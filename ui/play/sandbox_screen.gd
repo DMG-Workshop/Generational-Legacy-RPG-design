@@ -1020,10 +1020,10 @@ func _open_world_map() -> void:
 
 
 ## Whether a modal panel (the workshop) is open over the map.
-## A panel has the gamepad (PadFocus is on, and it only stays on while a panel is open): the stick, the d-pad and the buttons are its.
+## A panel has the gamepad (PadFocus is on, which it only stays for a frame or two after the last panel closes): the stick, the d-pad and the buttons are its.
 func _pad_in_panel() -> bool:
 	var pad: Variant = app.get("pad")
-	return pad != null and bool(pad.on) and not pad_free()
+	return pad != null and bool(pad.on)
 
 
 func _modal_open() -> bool:

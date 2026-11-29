@@ -19,6 +19,7 @@ var on := false
 var used := false        # a pad was the last thing touched (a click or a touch puts it away): the button hints are shown
 var style := ""          # the glyph style of that pad (GamePadHints)
 var bar: Control
+var _free_for := 0       # frames the world has had the pad while pad mode was still on
 
 
 func _ready() -> void:
@@ -111,9 +112,13 @@ func set_on(value: bool) -> void:
 
 func _process(_delta: float) -> void:
 	if on and _world_free():   # the panel that had the focus is gone and the world has the pad again: it moves the heir, not a ring
-		set_on(false)
-	elif on and not _inside(get_viewport().gui_get_focus_owner(), layer()):
-		refocus()
+		_free_for += 1
+		if _free_for >= 2:   # (a frame later, so the B that closed the panel is not also read by the world as "back")
+			set_on(false)
+	elif on:
+		_free_for = 0
+		if not _inside(get_viewport().gui_get_focus_owner(), layer()):
+			refocus()
 	if is_instance_valid(bar) and bar.is_inside_tree():
 		bar.show_for(context() if used else "", style, used)
 
