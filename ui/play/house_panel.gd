@@ -8,6 +8,7 @@ const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const CraftPanel := preload("res://ui/play/craft_panel.gd")
 const HeirloomPanel := preload("res://ui/play/heirloom_panel.gd")
 const TrialsPanel := preload("res://ui/play/trials_panel.gd")
+const GoalsPanel := preload("res://ui/play/goals_panel.gd")
 const MenuKit := preload("res://ui/play/menu_kit.gd")
 const WIDE := 760.0
 
@@ -51,6 +52,9 @@ func _build(column: float) -> void:
 	var trials := Kit.button("Trials: tests of the realms", func(): _trials(), Vector2(column, 48))
 	trials.name = "Trials"
 	_body.add_child(trials)
+	var goals := Kit.button("Goals, letters and rivals", func(): _goals(), Vector2(column, 48))
+	goals.name = "Goals"
+	_body.add_child(goals)
 	_body.add_child(Kit.button("Close", func(): queue_free(), Vector2(column, 48)))
 
 
@@ -59,6 +63,14 @@ func _open_over(panel: Control) -> void:
 	if has_meta("pane"):
 		panel.set_meta("pane", panel.get_script().resource_path.get_file().get_basename())
 	get_parent().add_child(panel)
+
+
+## The goals, letters and rivals open over the house, as the trials do.
+func _goals() -> void:
+	var panel: Control = GoalsPanel.new()
+	panel.dynasty = dynasty
+	panel.on_change = on_change
+	_open_over(panel)
 
 
 ## The trials open over the house, as the heirlooms do.

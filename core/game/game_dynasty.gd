@@ -20,6 +20,9 @@ var world_seconds: float = 0.0  # seconds the world clock has run, the day follo
 var map_pin: Dictionary = {}    # the place or point the family has pinned on the world map: {place: id} or {x, z, name} (see GameTravel); saved only when set
 var house_titles: Array = []    # ids of the house titles the dynasty has earned (see GameTitles); saved only once there is one
 var achievements: Dictionary = {}   # milestones the house has reached, id -> {gen, year, heir} (see GameAchievements); saved only once there is one
+var house_goals: Dictionary = {}    # the goal the house chases and the ones it has reached (see GameHouseGoals); saved only when not empty
+var letters: Array = []             # letters from the dead, one per trigger (see GameLetters); saved only when not empty
+var rival_log: Dictionary = {}      # meetings with the rival houses and notices won from them (see GameRivals); saved only when not empty
 var hard: Dictionary = {}       # hard-mode options chosen at the founding (see GameHardMode); saved only when one is on
 var world_event: Dictionary = {}    # the war, famine or golden age running now, or the rest after one (see GameWorldEvents); saved only when not empty
 var trials: Dictionary = {}     # the family's trial state: quest steps done, legacy gains, the trial under way, tries and waits (see GameTrials); saved only when not empty
@@ -1142,6 +1145,12 @@ func to_dict() -> Dictionary:
 		out["house_titles"] = house_titles
 	if not achievements.is_empty():   # only once reached
 		out["achievements"] = achievements
+	if not house_goals.is_empty():   # only once a goal is picked or reached
+		out["house_goals"] = house_goals
+	if not letters.is_empty():   # only once an ancestor has written
+		out["letters"] = letters
+	if not rival_log.is_empty():   # only once a rival is met or a notice won from one
+		out["rival_log"] = rival_log
 	if not world_event.is_empty():   # only while one runs or the world rests after one
 		out["world_event"] = world_event
 	if not auto_party.is_empty():   # only once the player has set a switch: older saves and fresh ones stay alike
@@ -1202,6 +1211,9 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.dungeon_marks = GameDungeons.load_marks(d.get("dungeon_marks", {}))
 	g.house_titles = GameTitles.clean_ids(d.get("house_titles", []))
 	g.achievements = GameAchievements.load_state(d.get("achievements", {}))
+	g.house_goals = GameHouseGoals.load_state(d.get("house_goals", {}))
+	g.letters = GameLetters.load_list(d.get("letters", []))
+	g.rival_log = GameRivals.load_log(d.get("rival_log", {}))
 	g.world_event = GameWorldEvents.load_state(d.get("world_event", {}))
 	g.world_seconds = GameDay.load_seconds(d.get("world_seconds", 0.0))
 	g.smoke = GameSmoke.load_state(d.get("smoke", {}), g.world_seconds)

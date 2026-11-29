@@ -1,0 +1,108 @@
+{
+  "note": "Dynasty goals (core/game/game_house_goals.gd, checked by tools/check_data.gd). The house picks ONE goal at a time and chases it across heirs. A goal's `needs` are measured from what the dynasty already counts: {what: faction, faction, rank} (the faction's standing with the heir reaching a rank, GameFactions) or {what: count, count (a GameAchievements count), goal, since (true: that many MORE than when the goal was picked; false: the count itself)}. A goal's share is the mean of its needs' shares (0 to 1). `stages` pay a reward once each when the share reaches `at` (the last stage must be at 1.0 and finishes the goal). A reward is {gold (scaled by the generation as prices are), potions, xp (per heir level)}. `contest` says which rival schedule the goal races (see data/dynasty/rivals.json): {kind: legend | town | guild, town?}. Finishing before the rival has claimed it pays the last stage `first_mult` times, after it `contested_mult` times. Nothing here is random and the autopilot never picks a goal, so no fight changes.",
+  "text": {
+    "picked": "{heir} sets the house a goal: {name}.",
+    "dropped": "The house gives up its goal: {name}.",
+    "stage": "The house is on its way to \"{name}\": {gift}.",
+    "done": "The house has reached its goal: {name}! {gift}.",
+    "no_goal": "The house has no goal. Pick one to chase.",
+    "has_goal": "The house is already chasing a goal.",
+    "unknown": "There is no such goal.",
+    "already_done": "The house has already reached that goal.",
+    "not_alive": "Only a living heir can set a goal.",
+    "gift_gold": "{gold} gold",
+    "gift_potions": "{potions} potions",
+    "gift_xp": "{xp} XP",
+    "gift_none": "no reward",
+    "need_faction": "{faction}: {rank} ({have} of {goal})",
+    "need_count": "{label}: {have} of {goal}",
+    "contest_none": "No rival house is after this.",
+    "contest_chased": "{house} is racing you for this. Finish first for a bonus.",
+    "contest_taken": "{house} got there first, so the final reward is smaller.",
+    "bonus": "beat {house} to it, x{mult}",
+    "shared": "{house} was there first, x{mult}",
+    "done_line": "Done by {heir}, generation {gen}, year {year}."
+  },
+  "labels": {
+    "legends": "Legends slain",
+    "house": "House levels bought",
+    "crafted": "Pieces made",
+    "built": "Pieces built",
+    "heirlooms": "Heirlooms kept"
+  },
+  "goals": [
+    {
+      "id": "rule_hearthmere", "name": "Rule Hearthmere",
+      "about": "Be held in the highest honour by the Church, which keeps the family's home town.",
+      "needs": [{"what": "faction", "faction": "church", "rank": "honoured"}],
+      "contest": {"kind": "town", "town": "hearthmere"},
+      "stages": [
+        {"at": 0.5, "reward": {"gold": 60, "xp": 10}},
+        {"at": 1.0, "reward": {"gold": 220, "potions": 2, "xp": 30}}
+      ]
+    },
+    {
+      "id": "rule_kingshold", "name": "Rule Kingshold",
+      "about": "Win the highest honour of the Noble Houses, who hold Kingshold.",
+      "needs": [{"what": "faction", "faction": "noble_houses", "rank": "honoured"}],
+      "contest": {"kind": "town", "town": "kingshold"},
+      "stages": [
+        {"at": 0.5, "reward": {"gold": 90, "xp": 10}},
+        {"at": 1.0, "reward": {"gold": 320, "potions": 1, "xp": 30}}
+      ]
+    },
+    {
+      "id": "rule_ironford", "name": "Rule Ironford",
+      "about": "Win the highest honour of the Warrior's Order, who hold Ironford.",
+      "needs": [{"what": "faction", "faction": "warriors_order", "rank": "honoured"}],
+      "contest": {"kind": "town", "town": "ironford"},
+      "stages": [
+        {"at": 0.5, "reward": {"gold": 70, "xp": 12}},
+        {"at": 1.0, "reward": {"gold": 260, "potions": 2, "xp": 35}}
+      ]
+    },
+    {
+      "id": "rule_brinehaven", "name": "Rule Brinehaven",
+      "about": "Win the highest honour of the Thieves' Guild, who hold the docks of Brinehaven.",
+      "needs": [{"what": "faction", "faction": "thieves_guild", "rank": "honoured"}],
+      "contest": {"kind": "town", "town": "brinehaven"},
+      "stages": [
+        {"at": 0.5, "reward": {"gold": 110, "xp": 8}},
+        {"at": 1.0, "reward": {"gold": 380, "potions": 1, "xp": 25}}
+      ]
+    },
+    {
+      "id": "slay_legend", "name": "Slay a legend",
+      "about": "Bring down one of the legends that haunt the Age.",
+      "needs": [{"what": "count", "count": "legends", "goal": 1, "since": true}],
+      "contest": {"kind": "legend"},
+      "stages": [
+        {"at": 1.0, "reward": {"gold": 200, "potions": 2, "xp": 40}}
+      ]
+    },
+    {
+      "id": "slay_three_legends", "name": "Slay three legends",
+      "about": "Make the house the bane of legends: three of them, across any heirs.",
+      "needs": [{"what": "count", "count": "legends", "goal": 3, "since": true}],
+      "contest": {"kind": "legend"},
+      "stages": [
+        {"at": 0.33, "reward": {"gold": 120, "xp": 15}},
+        {"at": 0.66, "reward": {"gold": 200, "potions": 1, "xp": 20}},
+        {"at": 1.0, "reward": {"gold": 500, "potions": 3, "xp": 60}}
+      ]
+    },
+    {
+      "id": "found_guild", "name": "Found a guild",
+      "about": "Raise the house to four levels of building and make five pieces in its workshop: enough hands to call a guild.",
+      "needs": [
+        {"what": "count", "count": "house", "goal": 4, "since": false},
+        {"what": "count", "count": "crafted", "goal": 5, "since": true}
+      ],
+      "contest": {"kind": "guild"},
+      "stages": [
+        {"at": 0.5, "reward": {"gold": 80, "xp": 10}},
+        {"at": 1.0, "reward": {"gold": 300, "potions": 2, "xp": 30}}
+      ]
+    }
+  ]
+}
