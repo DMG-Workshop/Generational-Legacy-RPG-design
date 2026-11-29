@@ -44,6 +44,8 @@
   ],
   "text": {
     "hint": "Move toward one and let go",
-    "sticky_hint": "Click one, or Tab again to close"
+    "sticky_hint": "Click one, or Tab again to close",
+    "pad_hint": "Tilt the stick toward one and let go",
+    "pad_sticky_hint": "Tilt toward one and press A, or B to close"
   }
 }

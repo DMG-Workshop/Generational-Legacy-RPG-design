@@ -482,6 +482,9 @@ func _build_gear() -> void:
 	if h.inventory.is_empty():
 		rows.add_child(Kit.label("The pack is empty.", 15, Kit.dim()))
 	var can_sell := not GameItems.shops_here(dynasty).is_empty()   # (the old shops buy gear; a new shop buys its own goods)
+	var junk_hint := GameInventory.junk_hint(dynasty)
+	if can_sell and junk_hint != "":   # spare gear no better than what is worn, sold in one go
+		rows.add_child(Kit.button("Sell junk (%s)" % junk_hint, func(): _act(GameInventory.sell_junk(dynasty)), Vector2(0, 38)))
 	var listed := {}
 	for id in h.inventory:
 		var iid: String = id

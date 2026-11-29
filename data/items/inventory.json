@@ -1,0 +1,30 @@
+{
+  "note": "The pack's housekeeping (core/game/game_inventory.gd, checked by tools/check_data.gd): the ways to sort it, how gear is compared with what is worn, and what counts as junk for the Sell junk button. Junk is gear in the pack that does nothing the worn piece of the same slot does not already do at least as well (a strict downgrade or an equal), never a unique piece, a bag or a consumable. Nothing here draws a die.",
+  "settings": {
+    "same_epsilon": 0.0005
+  },
+  "sorts": [
+    {"id": "kind", "label": "Kind", "note": "Gear first, then remedies, toxins and vials, by tier and price"},
+    {"id": "name", "label": "Name", "note": "A to Z"},
+    {"id": "value", "label": "Value", "note": "The dearest first"},
+    {"id": "weight", "label": "Weight", "note": "The heaviest first"}
+  ],
+  "text": {
+    "sorted": "{name} sorts the pack by {sort}.",
+    "sorted_bag": "{name} sorts the {bag} by {sort}.",
+    "moved": "{item} moved.",
+    "no_move": "That cannot be moved there.",
+    "worn_here": "Worn.",
+    "nothing_worn": "Nothing is worn in this slot.",
+    "versus": "Against the {worn} you wear: {delta}",
+    "same": "no different",
+    "better": "better",
+    "worse": "worse",
+    "mixed": "mixed",
+    "junk_none": "Nothing in the pack is junk.",
+    "junk_sold": "{name} sells {n} spare things for {gold} gold.",
+    "junk_one": "{name} sells a spare thing for {gold} gold.",
+    "junk_hint": "{n} spare for {gold} gold",
+    "no_shop": "No one in {place} buys gear."
+  }
+}

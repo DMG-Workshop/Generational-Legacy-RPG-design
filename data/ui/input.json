@@ -53,7 +53,7 @@
     "world_climb_down": {"name": "Climb down", "keys": ["Z"], "pad_buttons": ["left_stick"]},
     "world_cancel": {"name": "Back", "keys": ["Escape"], "pad_buttons": ["b"]},
     "world_menu": {"name": "Menu", "keys": ["F10"], "pad_buttons": ["start"]},
-    "world_radial": {"name": "Panel ring (hold, or tap and click)", "keys": ["Tab"], "pointer_only": true},
+    "world_radial": {"name": "Panel ring (hold, or tap and click)", "keys": ["Tab"], "pad_buttons": ["back"]},
     "world_slot_1": {"name": "Action bar slot 1", "keys": ["1"], "pointer_only": true},
     "world_slot_2": {"name": "Action bar slot 2", "keys": ["2"], "pointer_only": true},
     "world_slot_3": {"name": "Action bar slot 3", "keys": ["3"], "pointer_only": true},
