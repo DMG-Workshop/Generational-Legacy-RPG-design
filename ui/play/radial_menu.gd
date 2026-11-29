@@ -17,6 +17,7 @@ var items: Array = []        # [{id, label, key}]
 var centre := Vector2.ZERO   # where the ring is drawn, in this control's own space
 var hover := -1
 var sticky := false          # left up after a tap: a click chooses
+var by_pad := false          # opened by the pad's Select: the stick points at an item (the heir does not walk while the ring is up), and A chooses
 
 
 static func data() -> Dictionary:
@@ -74,10 +75,23 @@ func picked() -> String:
 
 
 func _process(_delta: float) -> void:
-	var now := pick(centre, get_local_mouse_position(), items.size(), setting("dead_radius"))
+	var now := pick(centre, get_local_mouse_position(), items.size(), setting("dead_radius")) if not by_pad else pad_pick(Input.get_vector("world_move_left", "world_move_right", "world_move_up", "world_move_down"), items.size())
 	if now != hover:
 		hover = now
 		queue_redraw()
+
+
+## The item a stick (or d-pad) points at: the same sectors as `pick`, nothing chosen until it is tilted past the dead middle.
+static func pad_pick(v: Vector2, count: int) -> int:
+	if v.length() < 0.5:
+		return -1
+	return pick(Vector2.ZERO, v * 100.0, count, 1.0)
+
+
+func _input(event: InputEvent) -> void:
+	if by_pad and sticky and event.is_action_pressed("ui_accept") and not event is InputEventMouseButton:
+		get_viewport().set_input_as_handled()
+		chosen.emit(picked())
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -105,7 +119,7 @@ func _draw() -> void:
 		draw_string(font, box.position + Vector2(0, h * 0.5 - 2.0), str(items[i]["label"]), HORIZONTAL_ALIGNMENT_CENTER, w, 15, Kit.TEXT)
 		if str(items[i]["key"]) != "":
 			draw_string(font, box.position + Vector2(0, h - 6.0), str(items[i]["key"]), HORIZONTAL_ALIGNMENT_CENTER, w, 11, Kit.dim())
-	var hint := text("sticky_hint") if sticky else text("hint")
+	var hint := (text("pad_sticky_hint") if sticky else text("pad_hint")) if by_pad else (text("sticky_hint") if sticky else text("hint"))
 	draw_string(font, centre + Vector2(-120, setting("radius") + h + 18.0), hint, HORIZONTAL_ALIGNMENT_CENTER, 240, 13, Kit.dim())
 
 
@@ -128,7 +142,7 @@ func _draw_skinned() -> void:
 		draw_string(font, box.position + Vector2(0, h * 0.5 - 2.0), str(items[i]["label"]), HORIZONTAL_ALIGNMENT_CENTER, w, 15, UiSkin.pal("crimson_dk") if on else UiSkin.pal("ink"))
 		if str(items[i]["key"]) != "":
 			draw_string(font, box.position + Vector2(0, h - 8.0), str(items[i]["key"]), HORIZONTAL_ALIGNMENT_CENTER, w, 11, UiSkin.pal("ink_dim"))
-	var hint := text("sticky_hint") if sticky else text("hint")
+	var hint := (text("pad_sticky_hint") if sticky else text("pad_hint")) if by_pad else (text("sticky_hint") if sticky else text("hint"))
 	var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 	var hbox := Rect2(centre + Vector2(-hs.x * 0.5 - px * 3.0, setting("radius") + h + 4.0), hs + Vector2(px * 6.0, px * 2.0))
 	draw_style_box(UiSkin.badge_box(false), hbox)
@@ -164,7 +178,7 @@ static func validate() -> Array:
 		seen[id] = true
 		if not WorldInput.data()["actions"].has("world_panel_" + id):
 			bad.append("radial.json: '%s' has no key action world_panel_%s in input.json" % [id, id])
-	for k in ["hint", "sticky_hint"]:
+	for k in ["hint", "sticky_hint", "pad_hint", "pad_sticky_hint"]:
 		if not dat["text"].has(k):
 			bad.append("radial.json: text.%s is missing" % k)
 	return bad

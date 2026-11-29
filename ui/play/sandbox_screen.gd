@@ -250,8 +250,8 @@ func _process(delta: float) -> void:
 		GoalView.place_first_foe(d, sb)
 		GoalView.sync_tip(self, d, BAR + 6.0)
 		_refresh_panes()
-	if _modal_open():
-		return   # the workshop is open: the world waits
+	if _modal_open() or _pad_in_panel():
+		return   # the workshop is open, or a panel has the pad: the world waits
 	var inp := WorldInput.read()
 	if int(inp["zoom"]) != 0:
 		camera.zoom_by(zoom, int(inp["zoom"]))   # eased in _update_camera
@@ -778,19 +778,20 @@ func _key_hint(id: String) -> String:
 ## the mouse for as long as it is held. Read here, not in `_process`, so they work with a panel open, when the world waits; a key a text
 ## field has taken never arrives.
 func _unhandled_input(event: InputEvent) -> void:
-	if _fight != null or not (event is InputEventKey) or (event as InputEventKey).echo:
+	var by_pad := event is InputEventJoypadButton   # the pad's Select works the ring too; every other panel key is a key
+	if _fight != null or not (event is InputEventKey or by_pad) or (event is InputEventKey and (event as InputEventKey).echo):
 		return
 	if event.is_action_pressed("world_radial"):
 		get_viewport().set_input_as_handled()
 		if _radial != null:
 			_radial_close("")   # the ring left up by a tap: the key again puts it away
 		else:
-			_radial_open()
+			_radial_open(by_pad)
 		return
 	if event.is_action_released("world_radial"):
 		_radial_release()
 		return
-	if not event.is_pressed():
+	if by_pad or not event.is_pressed():
 		return
 	if event.is_action_pressed("world_camp") and not _modal_open():
 		get_viewport().set_input_as_handled()
@@ -872,10 +873,11 @@ func _toggle_pane(key: String, opener: Callable) -> void:
 	opener.call()
 
 
-func _radial_open() -> void:
-	if UiSettings.touch():
+func _radial_open(by_pad: bool = false) -> void:
+	if UiSettings.touch() or (by_pad and not pad_free()):
 		return
-	_radial = RadialMenu.make(get_local_mouse_position(), size)
+	_radial = RadialMenu.make(size * 0.5 if by_pad else get_local_mouse_position(), size)
+	_radial.by_pad = by_pad
 	_radial.set_meta("modal", true)   # the world waits while the ring is up
 	_radial.chosen.connect(_radial_close)
 	_radial_down_ms = Time.get_ticks_msec()
@@ -901,7 +903,41 @@ func _radial_close(id: String) -> void:
 	_radial = null
 	ring.queue_free()
 	if id != "":
-		_toggle_panel.call_deferred(id)
+		_open_from_ring.call_deferred(id, ring.by_pad)
+
+
+## A panel chosen on the ring; when the pad chose it, the pad is handed to the panel (the focus goes into it, the world waits).
+func _open_from_ring(id: String, by_pad: bool) -> void:
+	_toggle_panel(id)
+	var pad: Variant = app.get("pad")
+	if by_pad and pad != null and not pad_free():
+		pad.set_on(true)
+
+
+## Whether the pad belongs to the world: nothing is over the map but, perhaps, the panel ring (which reads the pad itself) and the
+## panes that only show something (status, journal, nearby map). PadFocus keeps the focus asleep and the hints to "world" then.
+func pad_free() -> bool:
+	if _fight != null:
+		return false
+	for c in get_children():
+		if c.is_queued_for_deletion() or c == _radial:
+			continue
+		if c.has_meta("modal"):
+			return false
+	var top: Variant = app.call("_top_closable", self) if app.has_method("_top_closable") else null
+	return top == null
+
+
+func pad_ring_up() -> bool:
+	return _radial != null and _radial.by_pad
+
+
+## The back button, Escape and the pad's B: put away the panel ring if it is up, else let the app close a panel or open the pause screen.
+func back() -> bool:
+	if _radial != null:
+		_radial_close("")
+		return true
+	return false
 
 
 ## The workshop over the map, at the family's forge: while it is open the world waits and the keys do nothing here.
@@ -986,6 +1022,12 @@ func _open_world_map() -> void:
 
 
 ## Whether a modal panel (the workshop) is open over the map.
+## A panel has the gamepad (PadFocus is on, which it only stays for a frame or two after the last panel closes): the stick, the d-pad and the buttons are its.
+func _pad_in_panel() -> bool:
+	var pad: Variant = app.get("pad")
+	return pad != null and bool(pad.on)
+
+
 func _modal_open() -> bool:
 	for c in get_children():
 		if c.has_meta("modal") and not c.is_queued_for_deletion():

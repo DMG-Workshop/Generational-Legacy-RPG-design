@@ -1,0 +1,51 @@
+{
+  "note": "Button hints for a gamepad (core/game/game_pad_hints.gd draws on this, ui/play/pad_hint_bar.gd shows it, checked by tools/check_data.gd). A context is what the pad is doing now: the open world with nothing over it, the panel ring, a panel (the menu, a pane, a popup) and the pack. Each hint is a button and what it does; a hint that names an `action` of input.json must name a button that action is bound to, so the bar cannot tell the player a button that does nothing. `move` is the d-pad or the left stick. Glyph names come from the pad that is plugged in: a controller whose name has a word of a style's `words` shows that style's names (a PlayStation pad says Cross, not A).",
+  "settings": {
+    "default_style": "xbox",
+    "gap": 14,
+    "font_size": 14
+  },
+  "styles": {
+    "xbox": {
+      "words": ["xbox", "x-box", "microsoft"],
+      "names": {"a": "A", "b": "B", "x": "X", "y": "Y", "start": "Menu", "back": "View", "left_shoulder": "LB", "right_shoulder": "RB", "move": "D-pad", "stick": "Left stick"}
+    },
+    "playstation": {
+      "words": ["playstation", "ps3", "ps4", "ps5", "dualshock", "dualsense", "sony"],
+      "names": {"a": "Cross", "b": "Circle", "x": "Square", "y": "Triangle", "start": "Options", "back": "Share", "left_shoulder": "L1", "right_shoulder": "R1", "move": "D-pad", "stick": "Left stick"}
+    },
+    "nintendo": {
+      "words": ["nintendo", "switch", "joy-con", "pro controller"],
+      "names": {"a": "A", "b": "B", "x": "X", "y": "Y", "start": "+", "back": "-", "left_shoulder": "L", "right_shoulder": "R", "move": "D-pad", "stick": "Left stick"}
+    }
+  },
+  "contexts": {
+    "world": [
+      {"button": "stick", "label": "Move"},
+      {"button": "a", "label": "Use", "action": "world_interact"},
+      {"button": "x", "label": "Dig", "action": "world_dig"},
+      {"button": "y", "label": "Build", "action": "world_build"},
+      {"button": "back", "label": "Panels", "action": "world_radial"},
+      {"button": "start", "label": "Menu", "action": "world_menu"}
+    ],
+    "ring": [
+      {"button": "stick", "label": "Choose"},
+      {"button": "a", "label": "Open"},
+      {"button": "back", "label": "Open", "action": "world_radial"},
+      {"button": "b", "label": "Close", "action": "world_cancel"}
+    ],
+    "panel": [
+      {"button": "move", "label": "Move"},
+      {"button": "a", "label": "Press"},
+      {"button": "b", "label": "Back", "action": "world_cancel"},
+      {"button": "start", "label": "Menu", "action": "world_menu"}
+    ],
+    "pack": [
+      {"button": "move", "label": "Move"},
+      {"button": "a", "label": "Choose"},
+      {"button": "x", "label": "Sort"},
+      {"button": "y", "label": "Sell junk"},
+      {"button": "b", "label": "Back", "action": "world_cancel"}
+    ]
+  }
+}
