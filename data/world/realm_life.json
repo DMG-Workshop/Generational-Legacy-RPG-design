@@ -1,0 +1,82 @@
+{
+  "note": "What lives in each realm's arrival ground and what its warden asks (roadmap item 23; core/game/game_realm_life.gd, checked by tools/check_data.gd). Through a lit realm gate the heir comes out in a walled clearing of the realm (GameGates.arrival_cells). Each realm has `wildlife`, the creatures that stand on its floor (GameGates.arrival_creatures picks a few of them by a hash of the seed and the realm, never the dynasty's dice; they act by GameBehaviour in the clearing and a hunter that reaches the heir starts a fight, so a fight is the open world's: it is not the autopilot's and no golden digest moves). Each realm also has a `warden`, a person who stands on the floor at `at` (a cell of the clearing, x then z from the way in) and gives one small `quest`: kind `kill` (slay `count` of the `targets`, counted for kills made on that floor) or `relic` (find the thing lying at a far cell of the clearing, which is on the floor only while the quest is taken). Turning it in pays gold and XP (scaled as the notice boards' are: by the generation and the heir's level), an `item` if the heir can carry it, and sets the story flag `realm_quest_<realm>`. The state is kept in the dynasty's gates record (`realm`), only once a quest is taken, and a family quest: a later heir carries it on.",
+  "settings": {
+    "contact_range": 1.4,
+    "warden_reach": 2.0,
+    "relic_reach": 1.6,
+    "relic_min_distance": 7,
+    "flag_prefix": "realm_quest_",
+    "gold_mult": 1.0,
+    "xp_mult": 1.0
+  },
+  "realms": {
+    "verdant": {
+      "wildlife": ["thornhound", "moss_stag", "glimmer_moth"],
+      "warden": {"name": "Brannoch the Greenwarden", "race": "elf", "class": "ranger", "color": "#4f9a58", "at": [2, -2]},
+      "quest": {"id": "verdant_hounds", "name": "Thorns in the Court", "kind": "kill", "targets": ["thornhound"], "count": 2, "gold": 90, "xp": 60, "item": "willowbark_tonic"}
+    },
+    "hollow": {
+      "wildlife": ["skeleton", "ghoul", "wraith"],
+      "warden": {"name": "Sister Verel of the Pale Watch", "race": "human", "class": "cleric", "color": "#8a8fa8", "at": [-2, -2]},
+      "quest": {"id": "hollow_rest", "name": "Lay Them Down", "kind": "kill", "targets": ["skeleton", "ghoul", "wraith"], "count": 3, "gold": 120, "xp": 80, "item": "prayer_beads"}
+    },
+    "dragon_isles": {
+      "wildlife": ["drake", "harpy", "ash_wyrm"],
+      "warden": {"name": "Old Kessa, Ember-Keeper", "race": "dwarf", "class": "warrior", "color": "#c0603a", "at": [2, -2]},
+      "quest": {"id": "isles_cull", "name": "The Cliff Cull", "kind": "kill", "targets": ["harpy", "drake"], "count": 2, "gold": 150, "xp": 100, "item": "restorative_cordial"}
+    },
+    "elemental": {
+      "wildlife": ["fire_imp", "frost_wolf", "harpy"],
+      "warden": {"name": "Ilvane Stormwise", "race": "elf", "class": "mage", "color": "#5a8fd0", "at": [-2, -2]},
+      "quest": {"id": "elemental_calm", "name": "Calm the Wild Tides", "kind": "kill", "targets": ["fire_imp", "frost_wolf"], "count": 2, "gold": 130, "xp": 90, "item": "ring_of_vigor"}
+    },
+    "clockwork": {
+      "wildlife": ["stone_golem", "shard_crawler", "goblin"],
+      "warden": {"name": "Tinwick, Winder of Hours", "race": "halfling", "class": "rogue", "color": "#b89a4a", "at": [2, -2]},
+      "quest": {"id": "clockwork_heart", "name": "The Missing Gear-Heart", "kind": "relic", "relic": "a gear-heart, still ticking", "gold": 140, "xp": 90, "item": "lucky_charm"}
+    },
+    "dream": {
+      "wildlife": ["time_wraith", "rift_shade", "wraith"],
+      "warden": {"name": "The Sleeper Who Walks", "race": "human", "class": "mage", "color": "#9a7ac8", "at": [-2, -2]},
+      "quest": {"id": "dream_hour", "name": "An Hour That Never Struck", "kind": "relic", "relic": "a still hour, bright as glass", "gold": 140, "xp": 100, "item": "amulet_of_focus"}
+    },
+    "void": {
+      "wildlife": ["rift_shade", "shard_crawler", "void_stalker"],
+      "warden": {"name": "Orrun, Last Light of the Edge", "race": "dwarf", "class": "cleric", "color": "#6a5aa0", "at": [2, -2]},
+      "quest": {"id": "void_shards", "name": "Mend the Edge", "kind": "kill", "targets": ["rift_shade", "shard_crawler"], "count": 2, "gold": 170, "xp": 120, "item": "physicians_draught"}
+    }
+  },
+  "text": {
+    "near_warden": "{name} stands here. Use: speak with them.",
+    "near_relic": "{relic} lies here. Use: take it.",
+    "offer": "{name} says: \"{ask}\" {heir} takes up the errand: {objective}.",
+    "progress": "{name} says: \"Not yet. {objective}: {n} of {goal}.\"",
+    "progress_relic": "{name} says: \"Not yet. {objective}.\"",
+    "ready": "{name} says: \"You have done it.\" {heir} is paid {gold} gold and {xp} XP.",
+    "done": "{name} says: \"{thanks}\"",
+    "obj_kill": "Slay {goal} of {names} on this floor",
+    "obj_relic": "Find {relic} on this floor",
+    "relic_taken": "{heir} lifts {relic} from the floor.",
+    "relic_none": "There is nothing here the warden has asked for.",
+    "kill_count": "The warden's errand: {n} of {goal}.",
+    "quest_done_note": "The errand in {realm} is done: report to {name}.",
+    "ask": {
+      "verdant": "The thornhounds of the Court have gone wild. Drive off two, and the glade will be quiet.",
+      "hollow": "The unquiet will not lie still. Lay three of them down, and I will pay you.",
+      "dragon_isles": "The cliffs are thick with harpies and drakes. Cull two and the keepers can climb again.",
+      "elemental": "The tides of fire and frost are loose. Quiet two of the wild ones.",
+      "clockwork": "My gear-heart rolled off the floor and the hours are slipping. Fetch it, and I will wind your luck.",
+      "dream": "An hour fell out of the night and lies on this floor. Bring it to me before it wakes.",
+      "void": "The edge is fraying. Break two of the things that gnaw at it."
+    },
+    "thanks": {
+      "verdant": "The glade breathes easier. Go well.",
+      "hollow": "They sleep now. Thank you.",
+      "dragon_isles": "The keepers sing your name tonight.",
+      "elemental": "The tides settle. Well done.",
+      "clockwork": "Tick, tick. All is wound.",
+      "dream": "Time runs true again, in here at least.",
+      "void": "The edge holds. For now."
+    }
+  }
+}

@@ -18,8 +18,12 @@ var heirlooms: Array = []       # [{name, boss, gen}]
 var clock_carry: float = 0.0    # years the world clock has been fed but not yet lived through (see GameClock); saved only when above 0
 var world_seconds: float = 0.0  # seconds the world clock has run, the day follows from it (see GameDay); saved only when above 0
 var map_pin: Dictionary = {}    # the place or point the family has pinned on the world map: {place: id} or {x, z, name} (see GameTravel); saved only when set
+var map_pins: Array = []        # the family's own named pins on the world map: [{id, x, z, name, note}] (see GameMapPins); saved only once there is one
 var house_titles: Array = []    # ids of the house titles the dynasty has earned (see GameTitles); saved only once there is one
 var achievements: Dictionary = {}   # milestones the house has reached, id -> {gen, year, heir} (see GameAchievements); saved only once there is one
+var house_goals: Dictionary = {}    # the goal the house chases and the ones it has reached (see GameHouseGoals); saved only when not empty
+var letters: Array = []             # letters from the dead, one per trigger (see GameLetters); saved only when not empty
+var rival_log: Dictionary = {}      # meetings with the rival houses and notices won from them (see GameRivals); saved only when not empty
 var hard: Dictionary = {}       # hard-mode options chosen at the founding (see GameHardMode); saved only when one is on
 var world_event: Dictionary = {}    # the war, famine or golden age running now, or the rest after one (see GameWorldEvents); saved only when not empty
 var trials: Dictionary = {}     # the family's trial state: quest steps done, legacy gains, the trial under way, tries and waits (see GameTrials); saved only when not empty
@@ -27,6 +31,7 @@ var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open 
 var last_xp_line := ""          # the line a won fight of the open world left about its xp and band (runtime only; the sandbox's journal takes it)
 var drops: Array = []           # loot lying on the open world's ground (see GameDrops); saved only while some lies
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
+var rivals: Array = []          # heirs passed over who hold a grudge, [{name, race_id, class_id, gen, grudge}] (see GameGrudges); saved only when not empty
 var slain_bosses: Dictionary = {}
 var pending_archetype: String = ""
 var candidates: Array = []      # Array[GameHeir] during succession
@@ -884,6 +889,8 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	party.on_years(self, years, msgs)
 	GameRanch.on_years(self, years, msgs)
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided
+	GameMount.sync(self)   # a horse grown old, unhappy or lost to a raid carries as it now is
+	GameGrudges.on_years(self, years, msgs)   # a passed-over heir may make trouble (only once the player has passed one over)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -1067,6 +1074,7 @@ func choose_heir(index: int) -> Array:
 	c.refresh_derived()
 	c.full_heal()
 	heir = c
+	GameMount.sync(self)   # the mount stays with the house
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost
 	party.on_succession(self, msgs)
 	quests.on_succession(self, msgs)
@@ -1138,16 +1146,26 @@ func to_dict() -> Dictionary:
 		out["clock_carry"] = clock_carry
 	if not map_pin.is_empty():   # only once a place is pinned
 		out["map_pin"] = map_pin
+	if not map_pins.is_empty():   # only once a pin is dropped
+		out["map_pins"] = map_pins
 	if not house_titles.is_empty():   # only once earned
 		out["house_titles"] = house_titles
 	if not achievements.is_empty():   # only once reached
 		out["achievements"] = achievements
+	if not house_goals.is_empty():   # only once a goal is picked or reached
+		out["house_goals"] = house_goals
+	if not letters.is_empty():   # only once an ancestor has written
+		out["letters"] = letters
+	if not rival_log.is_empty():   # only once a rival is met or a notice won from one
+		out["rival_log"] = rival_log
 	if not world_event.is_empty():   # only while one runs or the world rests after one
 		out["world_event"] = world_event
 	if not auto_party.is_empty():   # only once the player has set a switch: older saves and fresh ones stay alike
 		out["auto_party"] = auto_party
 	if not hard.is_empty():   # only for a house founded with a hard-mode option
 		out["hard"] = hard
+	if not rivals.is_empty():   # only once an heir has been passed over on the succession screen
+		out["rivals"] = rivals
 	return out
 
 
@@ -1187,6 +1205,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.house = GameHouse.from_dict(d.get("house", {}))
 	g.trials = GameTrials.load_state(d.get("trials", {}))
 	g.roster = GameRoster.load_list(d.get("roster", []))
+	GameMount.sync(g)
 	g.stores = GameCraft.load_stores(d.get("stores", {}))
 	g.mine = GameMine.load_state(d.get("mine", {}))
 	g.built = GameBuild.load_state(d.get("built", {}))
@@ -1202,6 +1221,9 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.dungeon_marks = GameDungeons.load_marks(d.get("dungeon_marks", {}))
 	g.house_titles = GameTitles.clean_ids(d.get("house_titles", []))
 	g.achievements = GameAchievements.load_state(d.get("achievements", {}))
+	g.house_goals = GameHouseGoals.load_state(d.get("house_goals", {}))
+	g.letters = GameLetters.load_list(d.get("letters", []))
+	g.rival_log = GameRivals.load_log(d.get("rival_log", {}))
 	g.world_event = GameWorldEvents.load_state(d.get("world_event", {}))
 	g.world_seconds = GameDay.load_seconds(d.get("world_seconds", 0.0))
 	g.smoke = GameSmoke.load_state(d.get("smoke", {}), g.world_seconds)
@@ -1209,6 +1231,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	var carry = d.get("clock_carry", 0.0)
 	g.clock_carry = maxf(0.0, float(carry)) if (typeof(carry) == TYPE_FLOAT or typeof(carry) == TYPE_INT) and is_finite(float(carry)) else 0.0
 	g.map_pin = GameTravel.clean_pin(d.get("map_pin", {}))
+	g.map_pins = GameMapPins.clean(d.get("map_pins", []))
 	g.pending_event = _ints(d.get("pending_event", {}))
 	g.shop_state = _ints(d.get("shop_state", {}))
 	g.auto_battle = bool(d.get("auto_battle", false))
@@ -1219,6 +1242,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 				g.auto_party[k] = ap[k]
 	g.loot = GamePlague.load_loot(d.get("loot", {})) if g.state == "life" else {}
 	g.hard = GameHardMode.load_state(d.get("hard"))
+	g.rivals = GameGrudges.load_list(d.get("rivals", []))
 	var cause: Variant = g.last_death.get("cause", "")
 	# no heir is chosen past the last generation, or after a death that ends the line
 	if g.state == "succession" and (g.gen >= GameHardMode.last_gen(g) or GameHardMode.line_ends(g, cause if typeof(cause) == TYPE_STRING else "")):

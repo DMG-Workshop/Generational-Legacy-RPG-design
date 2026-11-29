@@ -287,6 +287,7 @@ static func _part(d: GameDynasty, e: Dictionary, key: String, extra: Dictionary)
 	var vals := {"h": d.heir.name, "name": str(e["name"]), "species": str(def.get("name", e["species"])).to_lower()}
 	vals.merge(extra)
 	d.roster.erase(e)
+	GameMount.sync(d)   # a ridden horse sold or freed carries no more
 	var line := text(key, vals)
 	d._say(line)
 	return line

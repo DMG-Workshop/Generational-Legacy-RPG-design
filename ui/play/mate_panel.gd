@@ -3,6 +3,7 @@
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const FamilyScene := preload("res://ui/play/family_scene.gd")
 const WIDE := 760.0
 
 var dynasty: GameDynasty
@@ -49,6 +50,12 @@ func _pick(index: int) -> void:
 	dynasty.found_family(index)
 	if on_change.is_valid():
 		on_change.call()
+	var host := get_parent()
+	if host != null and dynasty.heir != null and dynasty.heir.spouse != null:   # the wedding and the births, as a short scene (skippable)
+		var scene: Control = FamilyScene.new()
+		scene.dynasty = dynasty
+		scene.on_change = on_change
+		host.add_child.call_deferred(scene)
 	queue_free()
 
 

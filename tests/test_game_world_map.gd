@@ -225,14 +225,21 @@ func test_town_card() -> void:
 	ev.pressed = true
 	ev.position = at + Vector2(3, 2)
 	canvas._gui_input(ev)
+	ok(panel.selected == "", "a press alone selects nothing yet (it may turn into a drag)")
+	ev.pressed = false
+	canvas._gui_input(ev)
 	ok(panel.selected == "kingshold", "a click on Kingshold's marker selects it")
 	ok(str(canvas._get_tooltip(at)).contains("Kingshold") and str(canvas._get_tooltip(at)).contains("tiles"), "and the marker's tooltip names it and says how far: %s" % str(canvas._get_tooltip(at)).replace("\n", " / "))
 	ok(canvas._get_tooltip(Vector2(5, 5)) == "", "bare sea says nothing")
 	var wild: Dictionary = GameWorldMap.markers(d).filter(func(m): return m["kind"] == "wilds")[0]
 	var wp: Vector2 = (Vector2(wild["cell"]) + Vector2(0.5, 0.5)) * (canvas.size / float(GameWorldMap.cells()))
 	ev.position = wp
+	ev.pressed = true
 	canvas._gui_input(ev)
-	ok(panel.selected == "kingshold", "the wilds cannot be selected")
+	ev.pressed = false
+	canvas._gui_input(ev)
+	ok(panel.selected == "" and panel.selected_spot != GameTravel.NONE, "the wilds cannot be selected as a town: the tap is a bare spot")
+	panel.select("kingshold")
 	var title := panel.find_child("CardTitle", true, false) as Label
 	ok(title != null and title.text == "Kingshold (City)", "the card names it and what it is: %s" % (title.text if title != null else ""))
 	ok((panel.find_child("CardDistance", true, false) as Label).text.contains("tiles") and (panel.find_child("CardFare", true, false) as Label).text.contains("gold"), "with the distance, direction and fare")

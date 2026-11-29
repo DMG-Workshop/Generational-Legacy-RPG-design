@@ -32,7 +32,7 @@ static func capacity(h: GameHeir) -> float:
 	if not h.trials_done.is_empty():   # a Body trial's gain
 		cap *= 1.0 + GameTrials.bonus(h, "carry_weight")
 	GameBags.normalize(h)
-	return cap + GameBags.carry_bonus(h)   # what the bags add (nothing without one)
+	return cap + GameBags.carry_bonus(h) + h.mount_carry   # what the bags add (nothing without one) and what a mount carries
 
 
 ## What the heir carries now: the pack, what is worn, and the healing potions.

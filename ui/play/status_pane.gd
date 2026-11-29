@@ -76,7 +76,10 @@ func refresh() -> void:
 	var pin_text := GameTravel.pin_line(dynasty, sb.heir) if sb != null and sb.space == "world" else ""
 	_pin.text = pin_text
 	_pin.visible = pin_text != ""
-	var sky_text := "\n".join(GameWeatherFx.notes(dynasty, sb.heir)) if sb != null and sb.space == "world" else ""
+	var sky_notes: Array = GameWeatherFx.notes(dynasty, sb.heir) if sb != null and sb.space == "world" else []
+	if sb != null and sb.space == "world" and GameTownLife.note(dynasty, sb.heir) != "":
+		sky_notes.append(GameTownLife.note(dynasty, sb.heir))   # the town's market day or festival
+	var sky_text := "\n".join(sky_notes)
 	_sky.text = sky_text
 	_sky.visible = sky_text != ""
 	var goal_text := GoalView.line(sb.heir) if sb != null and sb.space == "world" else ""

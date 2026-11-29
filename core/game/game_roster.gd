@@ -75,6 +75,8 @@ static func load_list(v: Variant) -> Array:
 		if _flag(e.get("bred")):
 			entry["bred"] = true
 			entry["parents"] = _names(e.get("parents"))
+		if _flag(e.get("mounted")):
+			entry["mounted"] = true   # the horse the heir rides (GameMount)
 		if typeof(e.get("line")) == TYPE_STRING and str(e["line"]) != "":
 			entry["line"] = str(e["line"])
 		if not lines.is_empty():

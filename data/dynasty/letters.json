@@ -1,0 +1,67 @@
+{
+  "note": "Letters from the dead (core/game/game_letters.gd, checked by tools/check_data.gd). When the living heir reaches a milestone, finishes a goal or a stage of one, or meets a rival house for the first time, an ancestor the chronicle keeps in full leaves a short note, once per trigger. Who writes it, which words and which gift are chosen by a hash of the seed and the trigger (no dice). `triggers` maps a kind (ach, goal, stage, rival) to {lines (variants; {from}, {heir}, {what}), gifts}. A gift is {kind: gold | potions | xp | blessing, amount | spell}: gold is scaled by the generation as prices are, xp is per heir level, a blessing is a spell of data/shops/casting.json laid for the next fight (a gold gift instead when one is already laid). Letters are only asked for by the screens, so the autopilot gets none. A letter only tells; its gift waits until the living heir takes it (so a screen asking for letters changes nothing of the life), and a blessing gift is gold (`fallback_gold`, scaled) when one is already laid.",
+  "settings": {"max_kept": 40, "blessing_fights": 1, "blessing_years": 1.0, "fallback_gold": 40},
+  "text": {
+    "arrives": "A letter from {from} arrives: \"{text}\"",
+    "took": "{heir} takes the gift of {from}'s letter: {gift}.",
+    "taken": "That gift has been taken.",
+    "not_alive": "Only a living heir can take a gift.",
+    "no_letter": "There is no such letter.",
+    "gift_gold": "{n} gold",
+    "gift_potions": "{n} potions",
+    "gift_xp": "{n} XP",
+    "gift_blessing": "{spell} for the next fight",
+    "sign": "{from}, generation {gen}"
+  },
+  "triggers": {
+    "ach": {
+      "lines": [
+        "You reached {what}. I never did. Do not rest.",
+        "The family spoke of {what} in my day, as a dream. Well done.",
+        "{what}: I read it in the chronicle and smiled. Keep going, {heir}.",
+        "I carried the name before you. You made it worth carrying: {what}."
+      ],
+      "gifts": [
+        {"kind": "gold", "amount": 60},
+        {"kind": "xp", "amount": 12},
+        {"kind": "potions", "amount": 1},
+        {"kind": "blessing", "spell": "ward"}
+      ]
+    },
+    "stage": {
+      "lines": [
+        "I see you on the road to {what}. Half a road is still a road.",
+        "Keep your eyes on {what}, {heir}. The house is behind you.",
+        "{what} is nearer than it was. I am proud."
+      ],
+      "gifts": [
+        {"kind": "gold", "amount": 40},
+        {"kind": "potions", "amount": 1},
+        {"kind": "blessing", "spell": "haste"}
+      ]
+    },
+    "goal": {
+      "lines": [
+        "{what}! Our blood did it. Put my name in the chronicle.",
+        "You finished what some of us only began: {what}. Rest a night, then choose another.",
+        "I am told you have done it: {what}. We feasted in your name, wherever the dead feast."
+      ],
+      "gifts": [
+        {"kind": "gold", "amount": 150},
+        {"kind": "xp", "amount": 25},
+        {"kind": "blessing", "spell": "rejuvenation"}
+      ]
+    },
+    "rival": {
+      "lines": [
+        "I hear another house walks the roads as you do. Watch {what}, but do not fear them.",
+        "A rival house, you say? Every good family has one. Beat {what} to what matters.",
+        "{what} will test you, {heir}. We kept our pride and so will you."
+      ],
+      "gifts": [
+        {"kind": "gold", "amount": 50},
+        {"kind": "blessing", "spell": "ward"}
+      ]
+    }
+  }
+}

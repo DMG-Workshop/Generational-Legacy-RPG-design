@@ -3,6 +3,7 @@
 ## double click does, by the `on_drop`, `can_drop` and `on_double` callables. Rendering only.
 extends Button
 
+const Kit := preload("res://ui/play/ui_kit.gd")
 const ItemIcon := preload("res://ui/play/item_icon.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 
@@ -11,20 +12,25 @@ var tag := ""                      # what the square is, for the pane's callable
 var on_drop := Callable()          # func(data: Dictionary): something was dropped here
 var can_drop := Callable()         # func(data: Dictionary) -> bool
 var on_double := Callable()        # func(): a double click
+var index := -1                    # which square of the pack or bag this is (-1 when it is neither), carried by a drag so a drop can reorder
+var container := "?"               # the pane's bag ("" for the pack itself), carried by a drag; "?" for a square that is neither
+var dynasty: GameDynasty = null    # when set, the tooltip says how the item stands against what is worn (GameInventory.tooltip)
 
 
 func setup(id: String, size_px: float, shown_name: String = "") -> void:
 	item = id
 	custom_minimum_size = Vector2(size_px, size_px)
 	mouse_filter = Control.MOUSE_FILTER_PASS   # a drop on a square that does not want it goes to the pane behind
-	focus_mode = Control.FOCUS_NONE
+	focus_mode = Control.FOCUS_ALL   # a gamepad or the arrow keys can land on a square (PadFocus drops the ring for a mouse)
+	add_theme_stylebox_override("focus", Kit.focus_ring())
 	expand_icon = true
 	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if id != "":
 		icon = ItemIcon.texture(id)
-		tooltip_text = "%s\n%s" % [GameItems.item_name(id), GameItems.describe(id)]
+		tooltip_text = GameInventory.tooltip(dynasty, id)
 		text = ""
 	else:
+		focus_mode = Control.FOCUS_NONE   # nothing to choose on an empty square
 		text = shown_name
 		add_theme_font_size_override("font_size", 11)
 		modulate = Color(1, 1, 1, 0.55)
@@ -58,8 +64,11 @@ func _get_drag_data(_at: Vector2) -> Variant:
 	preview.custom_minimum_size = Vector2(36, 36)
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	set_drag_preview(preview)
-	return {"item": item, "from": tag}
+	if is_inside_tree() and get_viewport().gui_is_dragging():
+		set_drag_preview(preview)
+	else:
+		preview.free()   # (a drag asked for by code, not the mouse, has no preview to place)
+	return {"item": item, "from": tag, "index": index, "container": container}
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:

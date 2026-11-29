@@ -250,8 +250,8 @@ func _process(delta: float) -> void:
 		GoalView.place_first_foe(d, sb)
 		GoalView.sync_tip(self, d, BAR + 6.0)
 		_refresh_panes()
-	if _modal_open():
-		return   # the workshop is open: the world waits
+	if _modal_open() or _pad_in_panel():
+		return   # the workshop is open, or a panel has the pad: the world waits
 	var inp := WorldInput.read()
 	if int(inp["zoom"]) != 0:
 		camera.zoom_by(zoom, int(inp["zoom"]))   # eased in _update_camera
@@ -294,6 +294,10 @@ func _process(delta: float) -> void:
 		if not g.is_empty():
 			_say(str(g["who"]["id"]), str(g["text"]))
 			last_line = str(g["line"])
+		else:
+			var rm := sb.rival_meeting()   # or a rival house crosses the heir's path in the town
+			if not rm.is_empty():
+				last_line = str(rm["line"])
 	if not sb.dirty.is_empty():
 		for c in sb.dirty:
 			tile_view.refresh_cell(int(c.x), int(c.y))   # a node gathered, a shaft dug: its tile looks different
@@ -390,6 +394,7 @@ func _lift(key: String, cell: float) -> float:
 
 func _gui_input(event: InputEvent) -> void:
 	var area_size := Vector2(size.x, size.y - BAR)
+	fingers.home = TouchControls.home_for(area_size) if UiSettings.touch() else Vector2.INF   # a phone layout has its stick at rest where the thumb is
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		fingers.touch(st.index, st.position - Vector2(0, BAR), st.pressed, area_size)
@@ -777,19 +782,20 @@ func _key_hint(id: String) -> String:
 ## the mouse for as long as it is held. Read here, not in `_process`, so they work with a panel open, when the world waits; a key a text
 ## field has taken never arrives.
 func _unhandled_input(event: InputEvent) -> void:
-	if _fight != null or not (event is InputEventKey) or (event as InputEventKey).echo:
+	var by_pad := event is InputEventJoypadButton   # the pad's Select works the ring too; every other panel key is a key
+	if _fight != null or not (event is InputEventKey or by_pad) or (event is InputEventKey and (event as InputEventKey).echo):
 		return
 	if event.is_action_pressed("world_radial"):
 		get_viewport().set_input_as_handled()
 		if _radial != null:
 			_radial_close("")   # the ring left up by a tap: the key again puts it away
 		else:
-			_radial_open()
+			_radial_open(by_pad)
 		return
 	if event.is_action_released("world_radial"):
 		_radial_release()
 		return
-	if not event.is_pressed():
+	if by_pad or not event.is_pressed():
 		return
 	if event.is_action_pressed("world_camp") and not _modal_open():
 		get_viewport().set_input_as_handled()
@@ -871,10 +877,11 @@ func _toggle_pane(key: String, opener: Callable) -> void:
 	opener.call()
 
 
-func _radial_open() -> void:
-	if UiSettings.touch():
+func _radial_open(by_pad: bool = false) -> void:
+	if UiSettings.touch() or (by_pad and not pad_free()):
 		return
-	_radial = RadialMenu.make(get_local_mouse_position(), size)
+	_radial = RadialMenu.make(size * 0.5 if by_pad else get_local_mouse_position(), size)
+	_radial.by_pad = by_pad
 	_radial.set_meta("modal", true)   # the world waits while the ring is up
 	_radial.chosen.connect(_radial_close)
 	_radial_down_ms = Time.get_ticks_msec()
@@ -900,7 +907,41 @@ func _radial_close(id: String) -> void:
 	_radial = null
 	ring.queue_free()
 	if id != "":
-		_toggle_panel.call_deferred(id)
+		_open_from_ring.call_deferred(id, ring.by_pad)
+
+
+## A panel chosen on the ring; when the pad chose it, the pad is handed to the panel (the focus goes into it, the world waits).
+func _open_from_ring(id: String, by_pad: bool) -> void:
+	_toggle_panel(id)
+	var pad: Variant = app.get("pad")
+	if by_pad and pad != null and not pad_free():
+		pad.set_on(true)
+
+
+## Whether the pad belongs to the world: nothing is over the map but, perhaps, the panel ring (which reads the pad itself) and the
+## panes that only show something (status, journal, nearby map). PadFocus keeps the focus asleep and the hints to "world" then.
+func pad_free() -> bool:
+	if _fight != null:
+		return false
+	for c in get_children():
+		if c.is_queued_for_deletion() or c == _radial:
+			continue
+		if c.has_meta("modal"):
+			return false
+	var top: Variant = app.call("_top_closable", self) if app.has_method("_top_closable") else null
+	return top == null
+
+
+func pad_ring_up() -> bool:
+	return _radial != null and _radial.by_pad
+
+
+## The back button, Escape and the pad's B: put away the panel ring if it is up, else let the app close a panel or open the pause screen.
+func back() -> bool:
+	if _radial != null:
+		_radial_close("")
+		return true
+	return false
 
 
 ## The workshop over the map, at the family's forge: while it is open the world waits and the keys do nothing here.
@@ -980,10 +1021,17 @@ func _open_world_map() -> void:
 		last_line = line
 		cam = Vector2.ZERO
 		_refresh_status()
+	panel.on_change = func(): _save()   # the family's own pins are part of the save
 	add_child(panel)
 
 
 ## Whether a modal panel (the workshop) is open over the map.
+## A panel has the gamepad (PadFocus is on, which it only stays for a frame or two after the last panel closes): the stick, the d-pad and the buttons are its.
+func _pad_in_panel() -> bool:
+	var pad: Variant = app.get("pad")
+	return pad != null and bool(pad.on)
+
+
 func _modal_open() -> bool:
 	for c in get_children():
 		if c.has_meta("modal") and not c.is_queued_for_deletion():
@@ -1386,19 +1434,32 @@ func _cycle(id: String) -> void:
 	_refresh_status()
 
 
-## Dig and Place as big buttons at the right-hand thumb, for a touch layout (the top bar and the piece bar stay).
+## Use, Dig and Place as big buttons at the right-hand thumb, for a touch layout (the top bar and the piece bar stay): Use, the verb of
+## doors, gates, talk and shops, is the biggest; Dig and Place sit side by side under it. The stick rests at the left thumb (TouchControls).
 func _make_action_buttons() -> void:
 	var px := float(setting("action_button_px"))
+	var small := float(setting("action_button_small_px"))
 	actions = VBoxContainer.new()
+	actions.name = "Actions"
 	actions.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	actions.offset_left = -px - 12.0
+	actions.offset_left = -(small * 2.0 + 8.0) - 12.0
 	actions.offset_right = -12.0
-	actions.offset_top = -(px * 2.0 + 8.0) - BAR - 12.0
+	actions.offset_top = -(px + small + 8.0) - BAR - 12.0
 	actions.offset_bottom = -BAR - 12.0
 	actions.add_theme_constant_override("separation", 8)
 	add_child(actions)
-	actions.add_child(Kit.button("Dig", func(): _dig(), Vector2(px, px)))
-	actions.add_child(Kit.button("Place", func(): _build(), Vector2(px, px)))
+	var use := Kit.button("Use", func(): _use(), Vector2(small * 2.0 + 8.0, px))
+	use.name = "UseBig"
+	actions.add_child(use)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	actions.add_child(row)
+	var dig := Kit.button("Dig", func(): _dig(), Vector2(small, small))
+	dig.name = "DigBig"
+	row.add_child(dig)
+	var place := Kit.button("Place", func(): _build(), Vector2(small, small))
+	place.name = "PlaceBig"
+	row.add_child(place)
 
 
 ## Writes where the heir stands onto the dynasty, then saves it.
@@ -1449,6 +1510,9 @@ func _refresh_status() -> void:
 	if pin == "" and sb.space == "world" and not _pane_up(StatusPane):
 		pin = GoalView.line(sb.heir)   # no status pane to say it (a touch screen, a narrow window): the goal leads the line
 	var sky: Array = GameWeatherFx.notes(d, sb.heir) if sb.space == "world" else []   # what the night and the weather do, in words
+	var town_note := GameTownLife.note(d, sb.heir) if sb.space == "world" else ""   # the town's market day or festival, near it
+	if town_note != "":
+		sky.append(town_note)
 	var sky_line := " / ".join(sky)
 	status.text = "%s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], line] if pin == "" else "%s  %s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], pin, line]
 	if sky_line != "" and (UiSettings.touch() or UiSettings.compact(self) or not _pane_up(StatusPane)):
@@ -1553,11 +1617,16 @@ func _paint(c: Control) -> void:
 		var rc := sb.house_rect(int(sz[0]), int(sz[1]), facing_dir.x, facing_dir.y)
 		var rp := origin + (Vector2(rc.position) - centre) * cell + area * 0.5
 		c.draw_rect(Rect2(rp, Vector2(rc.size) * cell), Color(0.95, 0.85, 0.3, 0.9), false, maxf(2.0, cell * 0.1))
+	var radius := WorldInput.setting("touch_stick_radius_px")
 	if fingers.steering():
 		var base := _rgb(colors["stick_base"])
-		var radius := WorldInput.setting("touch_stick_radius_px")
 		c.draw_arc(origin + fingers.origin, radius, 0.0, TAU, 40, Color(base, 0.5), 3.0)
 		c.draw_circle(origin + fingers.knob(), radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.7))
+	elif UiSettings.touch() and not _modal_open():   # the stick at rest: a faint ring and knob where the thumb falls
+		var rest := origin + TouchControls.home_for(area)
+		c.draw_circle(rest, radius, Color(_rgb(colors["stick_base"]), 0.12))
+		c.draw_arc(rest, radius, 0.0, TAU, 40, Color(_rgb(colors["stick_base"]), 0.4), 3.0)
+		c.draw_circle(rest, radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.4))
 
 
 ## The night's lights, drawn added to the picture: hearths and anvils the family built, camp fires and other glyphs that shine, and the
@@ -1617,6 +1686,15 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(int(g["z"])) + 0.4, "glow", g])
 		for s in GameNightLife.stalls_in(d, view):   # the day's market stalls
 			items.append([float(int(s["z"])) + 0.9, "stall", s])
+		for s in GameTownLife.stalls_in(d, view):   # a town's market day: its stalls in the square
+			items.append([float(int(s["z"])) + 0.9, "stall", s])
+		for f in GameTownLife.fires_in(d, view):   # a town's festival: the feast fire
+			items.append([float(int(f["z"])) + 0.8, "fire", f])
+		for sq in GameTownLife.squares_in_bunting(d):   # and the bunting across its square
+			for j in 2:
+				var row := {"x": int(sq["x"]), "z": int(sq["z"]) + (-3 if j == 0 else 3), "half": 6, "shift": j}
+				if view.grow(8).has_point(Vector2i(row["x"], row["z"])):
+					items.append([float(row["z"]) + 0.2, "bunting", row])
 	if sb.storey() == 0:
 		for g in GateArt.in_view(d, view):   # the waygates: arches of old stone with a ring of runes
 			items.append([float((g["rect"] as Rect2i).end.y) - 0.5, "gate", g])
@@ -1663,6 +1741,10 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				SkyLife.paint_glowcap(c, it[2], origin, area, centre, cell)
 			"stall":
 				SkyLife.paint_stall(c, it[2], origin, area, centre, cell, dim)
+			"fire":
+				TownLifeArt.paint_fire(c, it[2], origin, area, centre, cell, dim)
+			"bunting":
+				TownLifeArt.paint_bunting(c, it[2], origin, area, centre, cell, dim)
 			"gate":
 				var g: Dictionary = it[2]
 				var gr: Rect2i = g["rect"]
@@ -1941,6 +2023,15 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	var items: Array = []   # [depth, kind, thing]
 	for pr in GamePeople.in_space(sb.space):
 		items.append([float(GamePeople.cell_of(pr).y) + 1.0, "person", pr])
+	var realm := sb.realm_here()
+	if realm != "":   # a realm's floor: its wildlife, its warden, the relic the warden asked for, and the party
+		for a in sb.denizens:
+			items.append([float(a["z"]) + 0.5, "foe", a])
+		for a in sb.companions:
+			items.append([float(a["z"]) + 0.5, "companion", a])
+		items.append([float(GameRealmLife.warden_cell(realm).y) + 1.0, "warden", realm])
+		if GameRealmLife.relic_on_floor(d, realm):
+			items.append([float(GameRealmLife.relic_cell(realm).y) + 0.6, "relic", realm])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
 	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
@@ -1957,6 +2048,42 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				c.draw_circle(p, maxf(3.0, cell * 0.35), _rgb(colors["companion"]))
 			else:
 				_stand(c, tex, p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(service["race"])), false, Color.WHITE, cell)
+		elif str(it[1]) == "foe":
+			var a: Dictionary = it[2]
+			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.creature(str(a["id"]))
+			if tex == null:
+				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["creature"]))
+			else:
+				var s := cell / 16.0 * float(setting("creature_pixel"))
+				var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
+				var h := w * float(tex.get_height()) / float(tex.get_width())
+				_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), Color.WHITE, cell, _lift("c%s" % a["uid"], cell))
+		elif str(it[1]) == "companion":
+			var a: Dictionary = it[2]
+			var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+			var tex: Texture2D = _party_figure(str(a["id"]))
+			if tex == null:
+				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
+			else:
+				_stand(c, _shown(_party_frames(str(a["id"])), tex, "p%s" % a["id"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * _party_scale(str(a["id"])), not _faces_right("p%s" % a["id"], float(a["x"])), Color.WHITE, cell, _lift("p%s" % a["id"], cell))
+		elif str(it[1]) == "warden":
+			var w: Dictionary = GameRealmLife.warden(str(it[2]))
+			var wc := GameRealmLife.warden_cell(str(it[2]))
+			var p := origin + (Vector2(wc) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
+			if tex == null:
+				c.draw_circle(p, maxf(3.0, cell * 0.35), Color.html(str(w["color"])))
+			else:
+				_stand(c, tex, p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(w["race"])), false, Color.WHITE, cell)
+		elif str(it[1]) == "relic":
+			var rc := GameRealmLife.relic_cell(str(it[2]))
+			var p := origin + (Vector2(rc) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+			var glow: Color = GameGates.look(str(it[2])).get("glow", Color(0.9, 0.9, 0.6))
+			var pulse := 1.0
+			c.draw_circle(p, cell * 0.42 * pulse, Color(glow, 0.28))
+			var r := cell * 0.22
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.7, 0), p + Vector2(0, r), p + Vector2(-r * 0.7, 0)]), glow)
 		else:
 			var hp := origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
 			var tex: Texture2D = SpriteArt.figure(d.heir)
@@ -1974,6 +2101,9 @@ func _warm_figures() -> void:
 	SpriteArt.figure(d.heir)
 	for pr in GameDungeons.layout(sb.space).get("people", []):
 		SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+	if sb.realm_here() != "":
+		var w := GameRealmLife.warden(sb.realm_here())
+		SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
 	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
 	if not service.is_empty():
 		SpriteArt.hero(str(service["race"]), str(service["class"]), Color.html(str(service["color"])))   # the one who works in the building we are in

@@ -127,6 +127,9 @@ func _offer_card(list: VBoxContainer, q: Dictionary) -> void:
 	v.add_child(_wrap(q.get("text", ""), 14, Kit.TEXT))
 	v.add_child(_wrap("Task: %s" % GameQuests.objective_text(q), 14, Kit.TEXT))
 	v.add_child(_wrap("Reward: %s" % GameQuests.reward_text(d, q), 14, Kit.good()))
+	var rival := GameRivals.quest_note(d, str(q["id"]))   # a rival house may be after the same notice
+	if rival != "":
+		v.add_child(_wrap(rival, 13, Kit.dim()))
 	var row := HFlowContainer.new()   # the reason wraps under the button on a narrow card
 	row.add_theme_constant_override("h_separation", 10)
 	v.add_child(row)
@@ -171,7 +174,7 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 	buttons.add_theme_constant_override("v_separation", 6)
 	v.add_child(buttons)
 	if complete:
-		var turn := PanelSkin.button(self, "Turn in", func(): _act(qs.turn_in(d, id)), Vector2(110, 32))
+		var turn := PanelSkin.button(self, "Turn in", func(): _turn_in(id), Vector2(110, 32))
 		turn.disabled = not here
 		buttons.add_child(turn)
 	if confirm_abandon == id:
@@ -185,6 +188,17 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 	var s := Kit.label(state, 13, Kit.good())
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	buttons.add_child(s)
+
+
+## Turning a notice in: when a rival house was also after it, the win over them pays a little more (GameRivals.beat_quest).
+func _turn_in(id: String) -> void:
+	var was_active := dynasty.quests.is_active(id)
+	var msgs: Array = dynasty.quests.turn_in(dynasty, id)
+	if was_active and not dynasty.quests.is_active(id):   # it was paid
+		var extra := GameRivals.beat_quest(dynasty, id)
+		if extra != "":
+			msgs.append(extra)
+	_act(msgs)
 
 
 func _abandon(id: String) -> void:

@@ -3,10 +3,16 @@
 ## it for the push of the stick and the zoom. A finger that lands in the left part of the view (`stick_zone_share` of it)
 ## when none is steering becomes the stick, drawn where it landed; any other finger is a spare, and exactly two spares
 ## pinch. The arithmetic is WorldInput's (`touch_stick`, `pinch_zoom`).
+##
+## A phone layout also has a resting thumb stick (roadmap item 34): the screen sets `home` (`home_for`, a spot near the bottom left corner,
+## where the thumb rests) and draws its base all the time; a finger that lands within `stick_home_grab_px` of it steers from the base's
+## middle, not from where it landed, so the thumb never has to find the stick. A finger that lands anywhere else in the left part of the
+## view still steers from where it landed, as before. With no `home` (a mouse layout) nothing changes.
 extends RefCounted
 
 const WorldInput := preload("res://ui/play/world_input.gd")
 
+var home := Vector2.INF          # the resting stick's middle (Vector2.INF for none: a mouse layout)
 var stick := -1                  # the steering finger's index, -1 for none
 var origin := Vector2.ZERO       # where it landed
 var now := Vector2.ZERO          # where it is
@@ -17,9 +23,9 @@ var _span := 0.0                 # the distance between the two spare fingers at
 ## A finger went down (`pressed`) or up at `pos`, in a view `area` big.
 func touch(index: int, pos: Vector2, pressed: bool, area: Vector2) -> void:
 	if pressed:
-		if stick < 0 and pos.x < area.x * WorldInput.setting("stick_zone_share"):
+		if stick < 0 and (pos.x < area.x * WorldInput.setting("stick_zone_share") or at_home(pos)):
 			stick = index
-			origin = pos
+			origin = home if at_home(pos) else pos
 			now = pos
 		else:
 			_spare[index] = pos
@@ -37,6 +43,17 @@ func drag(index: int, pos: Vector2) -> void:
 		now = pos
 	elif _spare.has(index):
 		_spare[index] = pos
+
+
+## Where the resting stick sits in a view `area` big: so far from the left edge and the bottom, never off the view.
+static func home_for(area: Vector2) -> Vector2:
+	var r := WorldInput.setting("touch_stick_radius_px")
+	return Vector2(clampf(WorldInput.setting("stick_home_x_px"), r * 0.5, maxf(r * 0.5, area.x - r * 0.5)), clampf(area.y - WorldInput.setting("stick_home_y_px"), r * 0.5, maxf(r * 0.5, area.y - r * 0.5)))
+
+
+## Whether a finger landing at `pos` lands on the resting stick.
+func at_home(pos: Vector2) -> bool:
+	return home != Vector2.INF and pos.distance_to(home) <= WorldInput.setting("stick_home_grab_px")
 
 
 func steering() -> bool:

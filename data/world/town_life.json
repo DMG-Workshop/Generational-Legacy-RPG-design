@@ -1,0 +1,119 @@
+{
+  "note": "The life of the towns on a calendar, and how their people take the heir's deeds (roadmap item 22; core/game/game_town_life.gd, checked by tools/check_data.gd). The calendar is the open world's day (GameDay.day_number: a day is one turn of the sun). MARKET DAYS: each town has a `market_day` (0 up to `market_every`, so the day number minus 1, modulo `market_every`, must equal it); on its market day, between `open` and `close` hours and not in `closed_weather`, `stalls` market stalls stand in the town square, each a trader dealing as the wandering merchant does (GameWildsTrade), at `discount` of the usual price. FESTIVALS: each town keeps one festival a `festival_cycle` of days, on its `day` of the cycle (1 up to the cycle), from `from` to midnight: bunting hangs in the square and a feast fire burns there; using the fire gives the feast (the fare `feast_gold`, scaled by the generation and nothing for a house with `honour_deeds` deeds to its name, a full heal and `feast_xp`), once for each festival day (the story flag `fest_<id>_<day>`), and the first feast of each festival gives its `gift` (flag `fest_gift_<id>`). DEEDS: what the family has done, read from the dynasty's own state by a `rule` (every key must hold: bosses slain, quests done, the heir's level, the generation, gold, a house built, creatures kept, a story flag, or any flag with a prefix). The people of the towns speak of a deed when the heir talks to them (`say`) and sometimes call out to the heir first (`call`), at `deed_say_percent` and `deed_call_percent`; on a festival or market day they may speak of that instead. Every choice is a hash of the seed, the person, the day and the heir's tile: no die of the dynasty's is drawn, and the only state saved is the festival flags. Words: {heir}, {house}, {town}, {festival}.",
+  "settings": {
+    "market_every": 4,
+    "open": 7.0,
+    "close": 18.0,
+    "closed_weather": ["storm", "snow"],
+    "stalls": 3,
+    "stall_reach": 1.8,
+    "stall_kind": "merchant",
+    "discount": 0.9,
+    "festival_cycle": 16,
+    "from": 8.0,
+    "fire_lit_from": 17.0,
+    "fire_reach": 2.2,
+    "feast_gold": 14,
+    "feast_xp": 25,
+    "honour_deeds": 4,
+    "deed_say_percent": 60,
+    "deed_call_percent": 45,
+    "market_say_percent": 40,
+    "note_reach": 44.0,
+    "ring_min": 3,
+    "ring_max": 8,
+    "spacing": 3,
+    "door_clear": 2,
+    "flag_festival": "fest_{id}_{day}",
+    "flag_gift": "fest_gift_{id}"
+  },
+  "towns": {
+    "hearthmere": {"market_day": 2, "festival": {"id": "harvest_home", "name": "Harvest Home", "day": 8, "gift": "willowbark_tonic"}},
+    "ironford": {"market_day": 0, "festival": {"id": "forgefire", "name": "Forgefire Night", "day": 12, "gift": "smoke_pot"}},
+    "kingshold": {"market_day": 1, "festival": {"id": "crown_night", "name": "Crown Night", "day": 16, "gift": "lucky_charm"}},
+    "brinehaven": {"market_day": 3, "festival": {"id": "tide_blessing", "name": "the Tide Blessing", "day": 4, "gift": "physicians_draught"}}
+  },
+  "deeds": [
+    {"id": "slayer", "rule": {"bosses": 1},
+     "say": ["They say {house} brought down one of the old legends. I thought it a tale until you walked in, {heir}.", "A slayer of legends, in {town}! Mind the mud on the boots, {heir}, and the glory."],
+     "call": ["Slayer of legends! {heir}, well met!", "There goes the one who felled a legend. Well met, {heir}!"]},
+    {"id": "legend", "rule": {"bosses": 3},
+     "say": ["Three legends dead by the hand of {house}. The bards will run out of rhymes before you run out of deeds, {heir}.", "Folk in {town} name their dogs for you, {heir}. Three legends! Who does that?"],
+     "call": ["Three legends laid low! Come, {heir}, be seen!", "The Bane of Legends, here in {town}! Well met!"]},
+    {"id": "errands", "rule": {"quests": 2},
+     "say": ["You are the one who does the notices, aren't you? Honest work, {heir}. {town} needs more of it.", "My neighbour says you cleared her road. Sooner you than me, {heir}."],
+     "call": ["Ah, {heir}! The notice-board's own champion!", "Well met, {heir}. Heard you finished another errand."]},
+    {"id": "errand_master", "rule": {"quests": 8},
+     "say": ["Eight errands and more done for {town}, and never a complaint. We owe {house} a good deal.", "If the reeve ever writes a book of the town's friends, {heir}, you will have a chapter."],
+     "call": ["{heir}! The friend of {town}! Well met!", "Good day, {heir}. The town is in your debt, and knows it."]},
+    {"id": "veteran", "rule": {"level": 12},
+     "say": ["You carry yourself like a veteran, {heir}. I have seen the look on old soldiers.", "I would not cross you in the lane, {heir}, and I would not want to."],
+     "call": ["A fighter's walk! Well met, {heir}.", "Mind your step, all, {heir} is passing."]},
+    {"id": "champion", "rule": {"level": 30},
+     "say": ["Blades dip when you pass, {heir}. Even the guard captain says so, and he says nothing of anyone.", "A champion of {house}, in our little {town}! Children will be telling it to their children."],
+     "call": ["Champion! Make way for {heir}!", "{heir}, champion of {house}! The town salutes you."]},
+    {"id": "old_house", "rule": {"generation": 4},
+     "say": ["{house} again. My grandmother knew your grandmother, {heir}, in a manner of speaking.", "Four heirs and more, and still the family comes through {town}. That is a name that lasts."],
+     "call": ["The old line of {house}! Well met, {heir}.", "Another {heir} of the house! Well met."]},
+    {"id": "rich", "rule": {"gold": 3000},
+     "say": ["The purse of {house} is a well-known thing in {town}, {heir}. Everyone is very polite to it.", "Rich as a reeve, they say. May I carry your bag, {heir}? Only to be near it."],
+     "call": ["Ah, {heir}! A fine day to be in {town}, and a finer to be you!", "Gold walks by! Well met, {heir}!"]},
+    {"id": "builder", "rule": {"built": true},
+     "say": ["I hear {house} has built a hall of its own. Roots, {heir}. That is what a town likes to see.", "Is it true you raised your own roof? Good timber, I hope. {town} is proud of you."],
+     "call": ["A householder! Well met, {heir}.", "{heir}, of the new hall! Well met."]},
+    {"id": "keeper", "rule": {"creatures": 3},
+     "say": ["They say {house} keeps beasts as others keep hens. I would pay to see the feeding.", "Three creatures or more at your steading, {heir}. The farriers talk of nothing else."],
+     "call": ["Beast-keeper! Well met, {heir}.", "{heir}! How fares the menagerie?"]},
+    {"id": "realm_walker", "rule": {"flag_prefix": "gate_"},
+     "say": ["Is it true, {heir}? That you stepped through a gate and out into another world? I will not sleep.", "They say the Old Roads opened for you. We fear it a little, and like it a little."],
+     "call": ["Walker between worlds! Well met, {heir}.", "{heir}! Back from beyond the arches, I hope?"]},
+    {"id": "warden_friend", "rule": {"flag_prefix": "realm_quest_"},
+     "say": ["A warden of another world sent you home with thanks, they say. That is a letter of character the like of which we have not seen.", "Wardens beyond the gates know your face, {heir}. Do not tell me what they look like."],
+     "call": ["A friend of the wardens! Well met, {heir}.", "{heir}, who answers to worlds! Well met."]},
+    {"id": "rift", "rule": {"flag": "rift_open"},
+     "say": ["The Rift is open, and they say {house} knows why. Do not tell me. I would rather sleep.", "Folk look north at night now, {heir}. They look at you, too, when you pass."],
+     "call": ["{heir}. The sky is not what it was. Well met anyway.", "Well met, {heir}. We are glad you are on our side of it."]}
+  ],
+  "festival_lines": {
+    "harvest_home": {
+      "say": ["Harvest Home, {heir}! There is more bread on the green than anyone can carry. Sit and eat.", "We do not give thanks for the barley so much as for the day it is all in. Come to the fire, {heir}."],
+      "call": ["Harvest Home, {heir}! Come and eat!", "Sheaves and songs, {heir}! The fire is lit on the green!"]
+    },
+    "forgefire": {
+      "say": ["Forgefire Night, {heir}. Every anvil in {town} rings once for the first smith. Hear it?", "We let the forges go cold for one night and light the one fire. Come and warm your hands."],
+      "call": ["Forgefire Night, {heir}! Come to the square!", "The anvils are singing, {heir}! Well met!"]
+    },
+    "crown_night": {
+      "say": ["Crown Night, {heir}. The old king's candle burns in the square till dawn, and we all stay up for it.", "The guard are in their best tonight. Do not tease them, {heir}. They practised for a month."],
+      "call": ["Crown Night, {heir}! A light for the king!", "Well met, {heir}! The candle is lit in the square."]
+    },
+    "tide_blessing": {
+      "say": ["The Tide Blessing, {heir}. We feed the sea and it feeds us. Take a share from the fire.", "Every boat is dressed in ribbon today. Look at them rock, {heir}! Come to the feast."],
+      "call": ["The Tide Blessing, {heir}! Come and be blessed!", "Ribbons on the boats, {heir}! Come to the fire!"]
+    }
+  },
+  "market_lines": {
+    "say": ["Market day in {town}, {heir}. Haggle hard, they expect it.", "The stalls are up in the square. A week of gossip for the price of a bun, {heir}.", "Mind your purse in the crush, {heir}. Market day is when {town} is at its liveliest and its lightest-fingered."],
+    "call": ["Market day, {heir}! Fine wares in the square!", "Well met, {heir}! The stalls are open!"]
+  },
+  "text": {
+    "stall_name": "Market stall",
+    "trader": "Market trader",
+    "stall_open": "A trader at the market stall lays out wares for market day.",
+    "near_stall": "Market day: Use to trade at the stall.",
+    "near_fire": "The feast fire of {festival} burns here. Use: join the feast.",
+    "near_fire_done": "The feast fire of {festival} burns here. {heir} has feasted today.",
+    "feast": "{heir} joins the feast of {festival} in {town}. {fare} Wounds close and spirits lift: {xp} XP.",
+    "feast_fare_paid": "The fare is {gold} gold.",
+    "feast_fare_free": "The town will not hear of a fare from one with such deeds to their name.",
+    "feast_gift": "A neighbour presses a gift on {heir}. {gift}",
+    "feast_none": "The feast fire is not lit here, and no feast is kept in {town} today.",
+    "feast_poor": "{heir} cannot pay the fare of {gold} gold for the feast.",
+    "feast_had": "{heir} has had their share of the feast today.",
+    "note_market": "Market day in {town}: stalls in the square from {open} to {close}.",
+    "note_festival": "{festival} is kept in {town} today: a feast fire in the square.",
+    "note_next": "Next market day in {town}: day {day}.",
+    "day_market": "Market day",
+    "day_festival": "Festival"
+  }
+}

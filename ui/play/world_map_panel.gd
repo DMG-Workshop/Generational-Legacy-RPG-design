@@ -4,6 +4,11 @@
 ## click or tap on its marker (or its key in the row under the picture), which opens its card: the name, how far and which way, what a
 ## coach costs, and Pin it, Walk there and Book travel (GameTravel). The pin is drawn as a flag. Rendering only: GameWorldMap and
 ## GameTravel say what is where and what the keys do.
+##
+## The picture pans and zooms (roadmap item 33; GameMapView holds the arithmetic): drag it, pinch it, roll the wheel, press + and - or the
+## arrow keys, or use the keys under it. A tap on bare ground selects the spot, whose card drops a named pin with a note there (the family's
+## own pins, GameMapPins, are teardrops on the map and a key each in the row of pins); a tap on a waygate opens its card (GameGateTrips: walk
+## to the gate, or, from an arch, step through to it). What a key cannot do is said as text under it, never in a tooltip.
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
@@ -14,8 +19,18 @@ const GoalView := preload("res://ui/play/goal_view.gd")
 var dynasty: GameDynasty
 var sb: GameSandbox = null          # the open world as it runs, for Walk there and Book travel (none: the card only pins)
 var on_line: Callable = Callable()  # called with the line to say when a walk starts or a coach is booked (the panel then closes)
+var on_change: Callable = Callable()   # called after the family's pins change, so the screen can save
 var heir_tile := Vector2i(-1, -1)   # where the heir stands on the open world, if shown
 var selected := ""                  # the town whose card is up
+var selected_gate := ""             # or the waygate
+var selected_pin := 0               # or the family's own pin (its id)
+var selected_spot := Vector2i(-1, -1)   # or a bare spot of the map
+var view := GameMapView.new()       # the zoom and where the picture looks (never saved)
+var pin_row: HFlowContainer
+var gate_row: HFlowContainer
+var zoom_label: Label
+var name_box: LineEdit
+var note_box: LineEdit
 var canvas: Control
 var card: VBoxContainer
 var image: Image
@@ -38,24 +53,162 @@ static func make_image(d: GameDynasty) -> Image:
 
 class MapCanvas extends Control:
 	var panel: Control
+	var _press := Vector2.ZERO        # where the left button (or the one finger) went down, while it is down
+	var _pressing := false
+	var _dragged := false             # the press has moved past the tap's slop: it is a pan, not a tap
+	var _touches := {}                # finger index -> position, for the pinch
+	var _span := 0.0                  # the distance between two fingers at the last pinch step
 
-	func _cell_size() -> Vector2:
-		return size / float(GameWorldMap.cells())
+	func _init() -> void:
+		clip_contents = true
+		focus_mode = Control.FOCUS_ALL
+
+	func _view() -> GameMapView:
+		return panel.view
+
+	## The pixel a map cell's middle is drawn at, with the view's zoom and pan.
+	func _at(c: Vector2i) -> Vector2:
+		return _view().cell_px(c, size)
+
+	func _cell_px() -> Vector2:
+		return size / float(GameWorldMap.cells()) * _view().zoom
+
+	func _near_screen(p: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).grow(80.0).has_point(p)
+
+	## The marker of `list` (dicts with x and z, a tile) under a point of the picture (within a fingertip or a few pixels), or {}.
+	func _hit(list: Array, p: Vector2, reach_px: float) -> Dictionary:
+		return _view().nearest(list, p, size, reach_px)
+
+	func _reach(setting_key: String, group: String) -> float:
+		var px := float(GameWorldMap.data()[group][setting_key])
+		return maxf(px, float(UiSettings.setting("touch_target_px")) * 0.5) if UiSettings.touch() else px
 
 	## The town marker under a point of the canvas (within a fingertip or a few pixels), or {}.
 	func town_at(p: Vector2) -> Dictionary:
-		var cell := _cell_size()
+		var cell := _cell_px()
 		var reach_px := float(UiSettings.setting("touch_target_px")) * 0.5 if UiSettings.touch() else 14.0
-		return GameWorldMap.town_near_cell(panel.dynasty, p / cell, reach_px / maxf(cell.x, 1.0))
+		var at := _view().to_map(p, size) * float(GameWorldMap.cells())
+		return GameWorldMap.town_near_cell(panel.dynasty, at, reach_px / maxf(cell.x, 1.0))
+
+	func pin_at(p: Vector2) -> Dictionary:
+		return _hit(GameMapPins.markers(panel.dynasty), p, _reach("reach_px", "pins"))
+
+	func gate_at(p: Vector2) -> Dictionary:
+		return _hit(GameGates.markers(panel.dynasty), p, _reach("gate_reach_px", "view"))
+
+	## A tap: a pin of the family's, else a waygate, else a town, else the bare spot under the finger.
+	func tap(p: Vector2) -> void:
+		var pin := pin_at(p)
+		if not pin.is_empty():
+			panel.select_pin(int(pin["id"]))
+			return
+		var g := gate_at(p)
+		if not g.is_empty():
+			panel.select_gate(str(g["id"]))
+			return
+		var m := town_at(p)
+		if not m.is_empty():
+			panel.select(str(m["id"]))
+			return
+		panel.select_spot(_view().tile_at(p, size))
 
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			var m := town_at((event as InputEventMouseButton).position)
-			if not m.is_empty():
-				panel.select(str(m["id"]))
+		var v := _view()
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				if mb.pressed:
+					v.step(1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1, mb.position, size, true)
+					panel.view_changed()
 				accept_event()
+			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					grab_focus()
+					_press = mb.position
+					_pressing = true
+					_dragged = _touches.size() >= 2
+				else:
+					if _pressing and not _dragged and _touches.size() < 2:
+						tap(mb.position)
+					_pressing = false
+				accept_event()
+		elif event is InputEventMouseMotion:
+			var mm := event as InputEventMouseMotion
+			if _pressing and _touches.size() < 2:
+				if not _dragged and mm.position.distance_to(_press) > float(GameWorldMap.data()["view"]["tap_slop_px"]):
+					_dragged = true
+				if _dragged:
+					v.pan_px(mm.relative, size)
+					panel.view_changed()
+				accept_event()
+		elif event is InputEventScreenTouch:
+			var st := event as InputEventScreenTouch
+			if st.pressed:
+				_touches[st.index] = st.position
+				_span = _pinch_span()
+				if _touches.size() >= 2:
+					_dragged = true   # a second finger: the first is not a tap
+			else:
+				_touches.erase(st.index)
+				_span = _pinch_span()
+			accept_event()
+		elif event is InputEventScreenDrag:
+			var sd := event as InputEventScreenDrag
+			if _touches.has(sd.index):
+				var before := _pinch_mid()
+				_touches[sd.index] = sd.position
+				if _touches.size() == 2:
+					var span := _pinch_span()
+					if _span > 1.0 and span > 1.0:
+						v.zoom_at(v.zoom * span / _span, _pinch_mid(), size)
+						v.pan_px(_pinch_mid() - before, size)
+						panel.view_changed()
+					_span = span
+			accept_event()
+		elif event is InputEventMagnifyGesture:
+			var mg := event as InputEventMagnifyGesture
+			v.zoom_at(v.zoom * mg.factor, mg.position, size)
+			panel.view_changed()
+			accept_event()
+		elif event is InputEventPanGesture:
+			v.pan_px(-(event as InputEventPanGesture).delta * 8.0, size)
+			panel.view_changed()
+			accept_event()
+		elif event is InputEventKey and (event as InputEventKey).pressed:
+			var k := event as InputEventKey
+			var dir := Vector2.ZERO
+			match k.keycode:
+				KEY_LEFT: dir = Vector2.LEFT
+				KEY_RIGHT: dir = Vector2.RIGHT
+				KEY_UP: dir = Vector2.UP
+				KEY_DOWN: dir = Vector2.DOWN
+				KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: v.step(1, size * 0.5, size)
+				KEY_MINUS, KEY_KP_SUBTRACT: v.step(-1, size * 0.5, size)
+				_: return
+			if dir != Vector2.ZERO:
+				v.nudge(dir)
+			panel.view_changed()
+			accept_event()
+
+	func _pinch_span() -> float:
+		if _touches.size() != 2:
+			return 0.0
+		var k := _touches.keys()
+		return (_touches[k[0]] as Vector2).distance_to(_touches[k[1]])
+
+	func _pinch_mid() -> Vector2:
+		if _touches.is_empty():
+			return size * 0.5
+		var sum := Vector2.ZERO
+		for k in _touches:
+			sum += _touches[k]
+		return sum / float(_touches.size())
 
 	func _get_tooltip(at_position: Vector2) -> String:
+		var pin := pin_at(at_position)
+		if not pin.is_empty():
+			return "%s\n%s" % [pin["name"], pin["note"] if str(pin["note"]) != "" else GameWorldMap.text("mypin_none")]
 		var m := town_at(at_position)
 		if m.is_empty():
 			return ""
@@ -63,18 +216,20 @@ class MapCanvas extends Control:
 
 	func _draw() -> void:
 		var d: GameDynasty = panel.dynasty
-		draw_texture_rect(panel.texture, Rect2(Vector2.ZERO, size), false)
-		var n := float(GameWorldMap.cells())
-		var cell := size / n
+		var v := _view()
+		draw_texture_rect(panel.texture, Rect2(v.from_map(Vector2.ZERO, size), size * v.zoom), false)
+		var cell := _cell_px()
 		var mpx := float(GameWorldMap.setting("marker_px"))
 		var font := ThemeDB.fallback_font
 		var ink := Color(0.1, 0.08, 0.14)
 		for l in GameRoads.known_links(d):   # the roads out of the places the family has been to, under the markers
-			var ra := (Vector2(GameWorldMap.cell_of(int(l["ax"]), int(l["az"]))) + Vector2(0.5, 0.5)) * cell
-			var rb := (Vector2(GameWorldMap.cell_of(int(l["bx"]), int(l["bz"]))) + Vector2(0.5, 0.5)) * cell
+			var ra := _at(GameWorldMap.cell_of(int(l["ax"]), int(l["az"])))
+			var rb := _at(GameWorldMap.cell_of(int(l["bx"]), int(l["bz"])))
 			draw_line(ra, rb, Color(0.46, 0.34, 0.2, 0.85), 1.5)
 		for m in GameWorldMap.markers(d):
-			var at: Vector2 = (Vector2(m["cell"]) + Vector2(0.5, 0.5)) * cell
+			var at := _at(m["cell"])
+			if not _near_screen(at):
+				continue
 			var kind := str(m["kind"])
 			if kind == "town":
 				_house(at, mpx, ink)
@@ -92,36 +247,63 @@ class MapCanvas extends Control:
 				draw_string_outline(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
 				draw_string(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 		for m in GameWorldMap.landmark_markers(d):
-			var lp: Vector2 = (Vector2(m["cell"]) + Vector2(0.5, 0.5)) * cell
+			var lp := _at(m["cell"])
 			var q := maxf(2.0, mpx * 0.4)
 			draw_colored_polygon(PackedVector2Array([lp + Vector2(0, -q), lp + Vector2(q, 0), lp + Vector2(0, q), lp + Vector2(-q, 0)]), Color(0.95, 0.8, 0.4))
 		for m in GameWorldMap.trial_markers(d):
-			var tp: Vector2 = (Vector2(m["cell"]) + Vector2(0.5, 0.5)) * cell
+			var tp := _at(m["cell"])
 			var tq := maxf(3.0, mpx * 0.55)
 			var tcol: Color = Kit.good() if bool(m["passed"]) else Color(0.8, 0.55, 0.95)
 			var tri := PackedVector2Array([tp + Vector2(0, -tq), tp + Vector2(tq, tq * 0.8), tp + Vector2(-tq, tq * 0.8)])
 			draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(0, -1), tri[1] + Vector2(1.5, 1), tri[2] + Vector2(-1.5, 1)]), ink)
 			draw_colored_polygon(tri, tcol)
 		for m in GameGates.markers(d):   # the waygates the family has found or that are awake: an arch, in the colour of its state
-			var gp: Vector2 = (Vector2(m["cell"]) + Vector2(0.5, 0.5)) * cell
+			var gp := v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size)
 			var gq := maxf(3.0, mpx * 0.5)
 			var arch := PackedVector2Array([gp + Vector2(-gq, gq), gp + Vector2(-gq, -gq * 0.2), gp + Vector2(-gq * 0.5, -gq), gp + Vector2(gq * 0.5, -gq), gp + Vector2(gq, -gq * 0.2), gp + Vector2(gq, gq), gp + Vector2(gq * 0.4, gq), gp + Vector2(gq * 0.4, -gq * 0.2), gp + Vector2(-gq * 0.4, -gq * 0.2), gp + Vector2(-gq * 0.4, gq)])
 			var halo := PackedVector2Array()
-			for v in arch:
-				halo.append(gp + (v - gp) * 1.35)
+			for av in arch:
+				halo.append(gp + (av - gp) * 1.35)
 			draw_colored_polygon(halo, Color(0.1, 0.08, 0.14))
 			draw_colored_polygon(arch, GateArt.icon_color(str(m["mode"])))
+			if str(m["id"]) == panel.selected_gate:
+				draw_arc(gp, gq * 2.0, 0.0, TAU, 28, Kit.ACCENT, 3.0)
+			if v.zoom >= 2.0:
+				draw_string_outline(font, gp + Vector2(gq * 1.4, -gq), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, ink)
+				draw_string(font, gp + Vector2(gq * 1.4, -gq), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GateArt.icon_color(str(m["mode"])))
 		if GameTravel.has_pin(d):
-			var pt := GameTravel.pin_tile(d)
-			var pc := GameWorldMap.cell_of(pt.x, pt.y)
-			_flag((Vector2(pc) + Vector2(0.5, 0.5)) * cell, mpx, ink)
-		GoalView.paint_map(self, d, cell, mpx)   # the goal arrow's marker
+			_flag(v.tile_px(GameTravel.pin_tile(d), size), mpx, ink)
+		for m in GameMapPins.markers(d):   # the family's own pins: a teardrop with its name beside it, the one the minimap points at in gold
+			var pp := v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size)
+			if not _near_screen(pp):
+				continue
+			_drop(pp, mpx, ink, bool(m["tracked"]), int(m["id"]) == panel.selected_pin)
+			draw_string_outline(font, pp + Vector2(mpx * 0.9, -mpx * 1.6), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+			draw_string(font, pp + Vector2(mpx * 0.9, -mpx * 1.6), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.92, 0.6))
+		if panel.selected_spot != GameTravel.NONE:   # the bare spot the card is about: a cross
+			var sp := v.tile_px(panel.selected_spot, size)
+			draw_line(sp + Vector2(-8, 0), sp + Vector2(8, 0), ink, 4.0)
+			draw_line(sp + Vector2(0, -8), sp + Vector2(0, 8), ink, 4.0)
+			draw_line(sp + Vector2(-8, 0), sp + Vector2(8, 0), Kit.ACCENT, 2.0)
+			draw_line(sp + Vector2(0, -8), sp + Vector2(0, 8), Kit.ACCENT, 2.0)
+		GoalView.paint_map(self, d, cell, mpx, v.from_map(Vector2.ZERO, size))   # the goal arrow's marker
 		if panel.heir_tile.x >= 0:
-			var c := GameWorldMap.cell_of(panel.heir_tile.x, panel.heir_tile.y)
-			var hp := (Vector2(c) + Vector2(0.5, 0.5)) * cell
+			var hp := v.tile_px(panel.heir_tile, size)
 			var r := float(GameWorldMap.setting("heir_px"))
 			draw_circle(hp, r * 0.5 + 1.0, ink)
 			draw_circle(hp, r * 0.5, Color(0.95, 0.3, 0.3))
+
+	## One of the family's pins: a teardrop with its point on the place.
+	func _drop(at: Vector2, s: float, ink: Color, tracked: bool, chosen: bool) -> void:
+		var head := at + Vector2(0, -s * 1.5)
+		var col := Kit.ACCENT if tracked else Color(0.55, 0.8, 1.0)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, 1), head + Vector2(-s * 0.9, 0), head + Vector2(s * 0.9, 0)]), ink)
+		draw_circle(head, s * 0.9 + 1.0, ink)
+		draw_colored_polygon(PackedVector2Array([at, head + Vector2(-s * 0.75, 0), head + Vector2(s * 0.75, 0)]), col)
+		draw_circle(head, s * 0.75, col)
+		draw_circle(head, s * 0.28, ink)
+		if chosen:
+			draw_arc(head, s * 1.6, 0.0, TAU, 24, Color.WHITE, 2.0)
 
 	## A town: a small house, a gable roof over a plank wall.
 	func _house(at: Vector2, s: float, ink: Color) -> void:
@@ -217,6 +399,7 @@ func _ready() -> void:
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	canvas.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # a square, whatever the room beside it
 	left.add_child(canvas)
+	left.add_child(_zoom_row(side))
 	var here := Kit.label(GameWorldMap.here_line(dynasty), 14, Kit.TEXT)
 	here.name = "HereLine"
 	here.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -245,6 +428,17 @@ func _ready() -> void:
 		b.name = "Town_" + id
 		b.tooltip_text = tip_for(id)
 		row.add_child(b)
+	pin_row = HFlowContainer.new()   # the family's pins, as keys
+	pin_row.name = "Pins"
+	pin_row.add_theme_constant_override("h_separation", 6)
+	pin_row.add_theme_constant_override("v_separation", 6)
+	right.add_child(pin_row)
+	gate_row = HFlowContainer.new()   # the waygates the family knows, as keys
+	gate_row.name = "Gates"
+	gate_row.add_theme_constant_override("h_separation", 6)
+	gate_row.add_theme_constant_override("v_separation", 6)
+	right.add_child(gate_row)
+	_build_keys()
 	card = VBoxContainer.new()
 	card.name = "Card"
 	card.add_theme_constant_override("separation", 6)
@@ -279,21 +473,149 @@ func tip_for(id: String) -> String:
 	return "%s\n%s" % [GameWorldMap.text("card_title", {"name": c["name"], "kind": c["kind"]}), GameWorldMap.text("card_distance", {"tiles": c["tiles"], "dir": c["dir"], "heir": dynasty.heir.name})]
 
 
-## A click, tap or key on a town: its card comes up.
-func select(id: String) -> void:
-	if not GameTravel.is_town(id):
-		return
-	selected = id
+## The keys under the picture: zoom out, zoom in, and back to the heir (fingertip tall on a touch screen).
+func _zoom_row(side: float) -> Control:
+	var row := HFlowContainer.new()
+	row.name = "ZoomRow"
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	row.custom_minimum_size = Vector2(minf(side, 600.0), 0)
+	var out := Kit.button(GameWorldMap.text("btn_zoom_out"), func(): _zoom_by(-1), Vector2(56, 38))
+	out.name = "ZoomOut"
+	row.add_child(out)
+	var inn := Kit.button(GameWorldMap.text("btn_zoom_in"), func(): _zoom_by(1), Vector2(56, 38))
+	inn.name = "ZoomIn"
+	row.add_child(inn)
+	var find := Kit.button(GameWorldMap.text("btn_centre", {"heir": dynasty.heir.name}), func(): _find_heir(), Vector2(0, 38))
+	find.name = "FindHeir"
+	row.add_child(find)
+	zoom_label = Kit.label("", 14, Kit.dim())
+	zoom_label.name = "ZoomLine"
+	zoom_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(zoom_label)
+	_sync_zoom_label()
+	return row
+
+
+func _zoom_by(dir: int) -> void:
+	view.step(dir, canvas.size * 0.5, canvas.size)
+	view_changed()
+
+
+## Looks at the heir at the zoom it is at (the family's place when the heir is not on the map).
+func _find_heir() -> void:
+	view.centre_on_tile(_from())
+	view_changed()
+
+
+## The view moved or zoomed: the picture is drawn again.
+func view_changed() -> void:
+	_sync_zoom_label()
+	if canvas != null:
+		canvas.queue_redraw()
+
+
+func _sync_zoom_label() -> void:
+	if zoom_label != null:
+		zoom_label.text = GameWorldMap.text("view_line", {"zoom": snappedf(view.zoom, 0.1)})
+
+
+## The rows of keys for the family's pins and the waygates it knows (drawn again when they change).
+func _build_keys() -> void:
+	for row in [pin_row, gate_row]:
+		for c in row.get_children():
+			row.remove_child(c)
+			c.queue_free()
+	var title := Kit.label(GameWorldMap.text("mypin_title_list") + ":", 14, Kit.dim())
+	title.name = "PinsTitle"
+	pin_row.add_child(title)
+	var pins := GameMapPins.markers(dynasty)
+	if pins.is_empty():
+		var none := Kit.label(GameWorldMap.text("mypin_list_none"), 14, Kit.dim())
+		none.name = "PinsNone"
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none.custom_minimum_size = Vector2(240, 0)
+		pin_row.add_child(none)
+	for m in pins:
+		var id := int(m["id"])
+		var b := Kit.button(str(m["name"]), func(): select_pin(id), Vector2(0, 38))
+		b.name = "PinKey_%d" % id
+		pin_row.add_child(b)
+	for g in GameGates.markers(dynasty):
+		var gid := str(g["id"])
+		var c := GameGateTrips.card(dynasty, _from(), gid)
+		var gb := Kit.button("%s (%d %s)" % [c["name"], c["tiles"], c["dir"]], func(): select_gate(gid), Vector2(0, 38))
+		gb.name = "GateKey_" + gid
+		gate_row.add_child(gb)
+
+
+func _clear_selection() -> void:
+	selected = ""
+	selected_gate = ""
+	selected_pin = 0
+	selected_spot = GameTravel.NONE
+
+
+func _show_selection() -> void:
 	_build_card()
 	if canvas != null:
 		canvas.queue_redraw()
 
 
-## Draws the card of the selected town afresh (the pin and the gold change what it shows).
+## A click, tap or key on a town: its card comes up.
+func select(id: String) -> void:
+	if not GameTravel.is_town(id):
+		return
+	_clear_selection()
+	selected = id
+	_show_selection()
+
+
+## A tap or key on a waygate the family knows.
+func select_gate(id: String) -> void:
+	if not GameGates.has(id):
+		return
+	_clear_selection()
+	selected_gate = id
+	_show_selection()
+
+
+## A tap or key on one of the family's pins.
+func select_pin(id: int) -> void:
+	if GameMapPins.find(dynasty, id).is_empty():
+		return
+	_clear_selection()
+	selected_pin = id
+	_show_selection()
+
+
+## A tap on bare ground: its card offers a pin there.
+func select_spot(tile: Vector2i) -> void:
+	if not GameWorldGen.in_bounds(tile.x, tile.y):
+		return
+	_clear_selection()
+	selected_spot = tile
+	_show_selection()
+
+
+## Draws the card of what is selected afresh (the pin and the gold change what it shows).
 func _build_card() -> void:
 	for c in card.get_children():
 		card.remove_child(c)
 		c.queue_free()
+	name_box = null
+	note_box = null
+	if selected_pin > 0:
+		_card_pin()
+	elif selected_gate != "":
+		_card_gate()
+	elif selected_spot != GameTravel.NONE:
+		_card_spot()
+	else:
+		_card_town()
+
+
+func _card_town() -> void:
 	if selected == "":
 		var none := Kit.label(GameWorldMap.text("card_none"), 14, Kit.dim())
 		none.name = "CardNone"
@@ -351,6 +673,189 @@ func _build_card() -> void:
 		reason.name = "Reason"
 		reason.custom_minimum_size = Vector2(maxf(120.0, width - 40.0), 0)
 		col.add_child(reason)
+
+
+## The card's box and its column, as the town's card dresses them.
+func _card_box() -> VBoxContainer:
+	var slot := PanelSkin.row(_skin, Color("#232036"))
+	slot.name = "CardBox"
+	card.add_child(slot)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	slot.add_child(col)
+	return col
+
+
+func _line(col: Control, text: String, nm: String, size: int = 15, color: Color = Kit.TEXT) -> Label:
+	var l := PanelSkin.label(_skin, text, size, color)
+	l.name = nm
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(maxf(120.0, card.custom_minimum_size.x - 40.0), 0)
+	col.add_child(l)
+	return l
+
+
+func _keys(col: Control) -> HFlowContainer:
+	var keys := HFlowContainer.new()
+	keys.add_theme_constant_override("h_separation", 6)
+	keys.add_theme_constant_override("v_separation", 6)
+	col.add_child(keys)
+	return keys
+
+
+func _reason(col: Control, text: String) -> void:
+	if text == "":
+		return
+	var reason := PanelSkin.reason(_skin, text, true, 14)
+	reason.name = "Reason"
+	reason.custom_minimum_size = Vector2(maxf(120.0, card.custom_minimum_size.x - 40.0), 0)
+	col.add_child(reason)
+
+
+## A line to type in (the pin's name or its note), as wide as the card.
+func _edit(col: Control, hint: String, value: String, max_len: int, nm: String) -> LineEdit:
+	var e := LineEdit.new()
+	e.name = nm
+	e.placeholder_text = hint
+	e.text = value
+	e.max_length = max_len
+	e.custom_minimum_size = Vector2(maxf(120.0, card.custom_minimum_size.x - 40.0), UiSettings.tap_h(36.0))
+	col.add_child(e)
+	return e
+
+
+## The card of a bare spot: where it is, and a pin to drop there with a name and a note.
+func _card_spot() -> void:
+	var col := _card_box()
+	var from := _from()
+	_line(col, GameWorldMap.text("spot_title"), "CardTitle", 18, Kit.ACCENT)
+	_line(col, GameWorldMap.text("spot_line", {"tiles": GameTravel.tiles(from, selected_spot), "dir": GameTravel.compass(from, selected_spot), "heir": dynasty.heir.name,
+		"x": selected_spot.x, "z": selected_spot.y}), "CardDistance")
+	name_box = _edit(col, GameWorldMap.text("pin_name_hint"), "", int(GameMapPins.setting("name_max")), "PinName")
+	note_box = _edit(col, GameWorldMap.text("pin_note_hint"), "", int(GameMapPins.setting("note_max")), "PinNote")
+	var drop := PanelSkin.button(_skin, GameWorldMap.text("btn_drop"), func(): _drop_pin(), Vector2(0, 40))
+	drop.name = "DropButton"
+	_keys(col).add_child(drop)
+	var near := _spot_refusal()
+	drop.disabled = near != ""
+	_reason(col, near)
+
+
+## Why a pin cannot go down on the selected spot, or "".
+func _spot_refusal() -> String:
+	if dynasty.map_pins.size() >= int(GameMapPins.setting("max")):
+		return GameWorldMap.text("mypin_full", {"max": GameMapPins.setting("max")})
+	for p in dynasty.map_pins:
+		if Vector2(Vector2i(int(p["x"]), int(p["z"])) - selected_spot).length() <= float(GameMapPins.setting("clear_tiles")):
+			return GameWorldMap.text("mypin_near", {"tiles": GameMapPins.setting("clear_tiles"), "name": p["name"]})
+	return ""
+
+
+func _drop_pin() -> void:
+	var r := GameMapPins.add(dynasty, selected_spot.x, selected_spot.y, name_box.text if name_box != null else "", note_box.text if note_box != null else "")
+	if not bool(r["ok"]):
+		_build_card()
+		return
+	var p := GameMapPins.find(dynasty, int(r["id"]))
+	_say(GameWorldMap.text("mypin_dropped", {"x": p["x"], "z": p["z"], "name": p["name"]}), false)
+	_changed()
+	select_pin(int(r["id"]))
+
+
+## The card of one of the family's pins: its note, to change; point the minimap at it; take it down.
+func _card_pin() -> void:
+	var p := GameMapPins.find(dynasty, selected_pin)
+	var col := _card_box()
+	var from := _from()
+	_line(col, GameWorldMap.text("mypin_title", {"name": p["name"]}), "CardTitle", 18, Kit.ACCENT)
+	_line(col, GameMapPins.line(p, from), "CardDistance")
+	_line(col, str(p["note"]) if str(p["note"]) != "" else GameWorldMap.text("mypin_none"), "PinNoteText", 15, Kit.TEXT if str(p["note"]) != "" else Kit.dim())
+	name_box = _edit(col, GameWorldMap.text("pin_name_hint"), str(p["name"]), int(GameMapPins.setting("name_max")), "PinName")
+	note_box = _edit(col, GameWorldMap.text("pin_note_hint"), str(p["note"]), int(GameMapPins.setting("note_max")), "PinNote")
+	var keys := _keys(col)
+	var save := PanelSkin.button(_skin, GameWorldMap.text("btn_save_pin"), func(): _save_pin(), Vector2(0, 40))
+	save.name = "SaveButton"
+	keys.add_child(save)
+	var tracked := GameMapPins.tracking(dynasty, selected_pin)
+	var track := PanelSkin.button(_skin, GameWorldMap.text("btn_untrack_pin" if tracked else "btn_track_pin"), func(): _track_pin(), Vector2(0, 40))
+	track.name = "TrackButton"
+	keys.add_child(track)
+	var down := PanelSkin.button(_skin, GameWorldMap.text("btn_remove_pin"), func(): _remove_pin(), Vector2(0, 40))
+	down.name = "RemoveButton"
+	keys.add_child(down)
+
+
+func _save_pin() -> void:
+	if GameMapPins.update(dynasty, selected_pin, name_box.text if name_box != null else "", note_box.text if note_box != null else ""):
+		_say(GameWorldMap.text("mypin_saved", {"name": GameMapPins.find(dynasty, selected_pin)["name"]}), false)
+		_changed()
+		_show_selection()
+
+
+func _track_pin() -> void:
+	GameMapPins.track(dynasty, selected_pin)
+	_changed()
+	_show_selection()
+
+
+func _remove_pin() -> void:
+	var p := GameMapPins.find(dynasty, selected_pin)
+	if p.is_empty():
+		return
+	GameMapPins.remove(dynasty, selected_pin)
+	_say(GameWorldMap.text("mypin_removed", {"name": p["name"]}), false)
+	_clear_selection()
+	_changed()
+	_show_selection()
+
+
+## The family's pins changed: the keys are drawn again and the screen is told so it saves.
+func _changed() -> void:
+	_build_keys()
+	if on_change.is_valid():
+		on_change.call()
+
+
+## The card of a waygate: its state and place, and the two ways to use it from the map.
+func _card_gate() -> void:
+	var c := GameGateTrips.card(dynasty, _from(), selected_gate)
+	var col := _card_box()
+	_line(col, GameWorldMap.text("gate_title", {"name": c["name"], "mode": c["mode_name"]}), "CardTitle", 18, Kit.ACCENT)
+	_line(col, GameWorldMap.text("gate_where", {"place": c["place"], "tiles": c["tiles"], "dir": c["dir"], "heir": dynasty.heir.name}), "CardDistance")
+	var keys := _keys(col)
+	var walk := PanelSkin.button(_skin, GameWorldMap.text("gate_btn_walk"), func(): _walk_gate(), Vector2(0, 40))
+	walk.name = "GateWalkButton"
+	var walk_why := ""
+	if sb == null:
+		walk_why = GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name})
+	walk.disabled = walk_why != ""
+	keys.add_child(walk)
+	var go := PanelSkin.button(_skin, GameWorldMap.text("gate_btn_go"), func(): _step_gate(), Vector2(0, 40))
+	go.name = "GateGoButton"
+	var why := GameGateTrips.refusal(sb, selected_gate) if sb != null else GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name})
+	go.disabled = why != ""
+	keys.add_child(go)
+	_reason(col, why if why != "" else walk_why)   # what shuts a key is said as text under the keys, never in a tooltip
+
+
+func _walk_gate() -> void:
+	if sb == null:
+		return
+	var r := GameGateTrips.walk(sb, selected_gate)
+	_say(str(r["text"]), bool(r["ok"]))
+	if not bool(r["ok"]):
+		_build_card()
+
+
+func _step_gate() -> void:
+	if sb == null:
+		return
+	var r := GameGateTrips.go(sb, selected_gate)
+	if bool(r["ok"]):
+		_say(str(r["text"]), true)
+	else:
+		_build_card()
+		canvas.queue_redraw()
 
 
 func _pin() -> void:

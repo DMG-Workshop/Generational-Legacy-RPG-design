@@ -9,19 +9,26 @@
 extends Node
 
 const MenuPanel := preload("res://ui/play/menu_panel.gd")
+const HintBar := preload("res://ui/play/pad_hint_bar.gd")
 
 const STICK_DEADZONE := 0.5
 const MOVES := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_focus_next", "ui_focus_prev"]
 
 var app: Node
 var on := false
+var used := false        # a pad was the last thing touched (a click or a touch puts it away): the button hints are shown
+var style := ""          # the glyph style of that pad (GamePadHints)
+var bar: Control
+var _free_for := 0       # frames the world has had the pad while pad mode was still on
 
 
 func _ready() -> void:
 	_bind("ui_accept", JOY_BUTTON_A)   # the engine's own menu actions know the d-pad and stick, but not these two
 	_bind("ui_cancel", JOY_BUTTON_B)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_process(false)
+	style = GamePadHints.style_of("")
+	bar = HintBar.new()
+	app.add_child.call_deferred(bar)   # (the app is still setting up its children)
 	get_viewport().gui_focus_changed.connect(_focus_changed)
 
 
@@ -93,7 +100,6 @@ func set_on(value: bool) -> void:
 	if on == value:
 		return
 	on = value
-	set_process(on)
 	if on:
 		var owner := get_viewport().gui_get_focus_owner()
 		if not _inside(owner, layer()):
@@ -105,8 +111,35 @@ func set_on(value: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not _inside(get_viewport().gui_get_focus_owner(), layer()):
-		refocus()
+	if on and _world_free():   # the panel that had the focus is gone and the world has the pad again: it moves the heir, not a ring
+		_free_for += 1
+		if _free_for >= 2:   # (a frame later, so the B that closed the panel is not also read by the world as "back")
+			set_on(false)
+	elif on:
+		_free_for = 0
+		if not _inside(get_viewport().gui_get_focus_owner(), layer()):
+			refocus()
+	if is_instance_valid(bar) and bar.is_inside_tree():
+		bar.show_for(context() if used else "", style, used)
+
+
+## Whether the open world has the pad: its screen says so when nothing is over the map (no panel, popup or fight), the panel ring
+## aside, which reads the pad itself. Then the buttons and the stick are the world's, and the focus does not wake.
+func _world_free() -> bool:
+	return app.current != null and app.current.has_method("pad_free") and bool(app.current.pad_free())
+
+
+## What the pad is doing now, for the hints: world, ring, panel or pack (data/ui/pad_hints.json).
+func context() -> String:
+	var cur: Control = app.current if app != null else null
+	if cur == null:
+		return "panel"
+	if cur.has_method("pad_ring_up") and bool(cur.pad_ring_up()):
+		return "ring"
+	var top := layer()
+	if top != null and top.has_meta("pad_context"):
+		return str(top.get_meta("pad_context"))
+	return "world" if _world_free() else "panel"
 
 
 func _focus_changed(c: Control) -> void:
@@ -127,8 +160,17 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton or ev is InputEventScreenTouch:
 		if ev.is_pressed():
 			set_on(false)
+			used = false
 		return
+	if (ev is InputEventJoypadButton and ev.is_pressed()) or (ev is InputEventJoypadMotion and absf((ev as InputEventJoypadMotion).axis_value) >= STICK_DEADZONE):
+		used = true
+		style = GamePadHints.style_of(Input.get_joy_name(ev.device))
 	if ev is InputEventJoypadButton and ev.is_pressed():
+		if _world_free():
+			if (ev as InputEventJoypadButton).button_index == JOY_BUTTON_START:
+				_menu()
+				get_viewport().set_input_as_handled()
+			return   # the rest belong to the world (A uses, X digs, Select opens the ring)
 		var was := on
 		set_on(true)
 		if (ev as InputEventJoypadButton).button_index == JOY_BUTTON_START:
@@ -140,6 +182,8 @@ func _input(ev: InputEvent) -> void:
 	if (ev is InputEventJoypadMotion or ev is InputEventKey) and _is_move(ev) and not on:
 		if get_viewport().gui_get_focus_owner() is LineEdit:
 			return   # arrows in a text box move its caret
+		if _world_free():
+			return   # the stick and the arrows walk the heir
 		set_on(true)
 		get_viewport().set_input_as_handled()   # the first move shows where the focus is; the next one moves it
 
