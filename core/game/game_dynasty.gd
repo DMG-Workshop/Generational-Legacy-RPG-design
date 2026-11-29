@@ -884,6 +884,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	party.on_years(self, years, msgs)
 	GameRanch.on_years(self, years, msgs)
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided
+	GameMount.sync(self)   # a horse grown old, unhappy or lost to a raid carries as it now is
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -1067,6 +1068,7 @@ func choose_heir(index: int) -> Array:
 	c.refresh_derived()
 	c.full_heal()
 	heir = c
+	GameMount.sync(self)   # the mount stays with the house
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost
 	party.on_succession(self, msgs)
 	quests.on_succession(self, msgs)
@@ -1187,6 +1189,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.house = GameHouse.from_dict(d.get("house", {}))
 	g.trials = GameTrials.load_state(d.get("trials", {}))
 	g.roster = GameRoster.load_list(d.get("roster", []))
+	GameMount.sync(g)
 	g.stores = GameCraft.load_stores(d.get("stores", {}))
 	g.mine = GameMine.load_state(d.get("mine", {}))
 	g.built = GameBuild.load_state(d.get("built", {}))

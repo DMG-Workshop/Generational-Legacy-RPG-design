@@ -184,6 +184,7 @@ func move(dx: int, dz: int) -> Dictionary:
 	if space == "world":
 		_leave_print(heir)
 	heir += Vector2i(dx, dz)
+	_stride_on()
 	_arrive()
 	GameTravel.after_step(self)   # a pin the heir has come to comes off
 	refresh()
@@ -340,7 +341,23 @@ func refresh() -> void:
 ## How the weather scales the seconds between the heir's steps on foot: 1 in clear weather, above 1 in snow (data/world/weather_effects.json).
 ## The sandbox screen multiplies its walk and run pace by it; nothing else in the open world's rules does.
 func step_pace() -> float:
-	return GameWeatherFx.walk_mult(d) if space == "world" else 1.0
+	return GameWeatherFx.walk_mult(d) * GameMount.pace(self) if space == "world" else 1.0
+
+
+## Steps taken in a row on the open world (a pause of GameMount's gap_seconds of world time, or going indoors, starts it again): a
+## mount warms up to its pace over it. Runtime only, never saved.
+var stride := 0
+var _stride_at := -1000000.0
+
+
+func _stride_on() -> void:
+	if space != "world":
+		stride = 0
+		return
+	if d.world_seconds - _stride_at > float(GameMount.setting("gap_seconds")):
+		stride = 0
+	stride += 1
+	_stride_at = d.world_seconds
 
 
 ## The tiles the heir has crossed in snow, newest last, as {x, z, at (world seconds)}: only the look (the screen draws them), never saved.

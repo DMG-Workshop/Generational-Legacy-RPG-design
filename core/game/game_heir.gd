@@ -44,6 +44,7 @@ var title_worn: String = ""     # the title worn after the name, from these or t
 var children: Array = []     # Array[GameHeir], born to this heir
 var spouse: GameHeir = null
 var heirloom_bonus: float = 0.0
+var mount_carry: float = 0.0   # what the ridden mount adds to the carry limit (see GameMount.sync); runtime, never saved
 var equipment: Dictionary = {"weapon": "", "armor": "", "trinket": ""}   # slot -> item id
 var inventory: Array = []    # item ids carried but not worn
 var bags: Dictionary = {}    # what each bag holds ({bag instance id: [item ids]}), see GameBags; empty without bags

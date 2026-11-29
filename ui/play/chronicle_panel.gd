@@ -570,6 +570,16 @@ func _fill_creatures() -> void:
 			var bb := PanelSkin.button(self, GameBreeding.text("breed_on" if on else "breed_off", {}), func(): _breed(id, not on), Vector2(190, 0))
 			bb.disabled = not alive
 			btns.add_child(bb)
+		if GameMount.is_mount(str(e["species"])):   # a horse can be ridden (needs a saddle in the pack): carries more, walks faster
+			var riding: bool = bool(e.get("mounted", false)) and GameMount.why_not(e) == ""
+			var why := "" if riding else GameMount.ride_why(dynasty, id)
+			var rb := PanelSkin.button(self, GameMount.text("dismount") if riding else GameMount.text("ride", {"carry": int(GameMount.data()["mounts"][str(e["species"])]["carry"])}), func(): _ride(id, not riding), Vector2(190, 0))
+			rb.disabled = not alive or why != ""
+			btns.add_child(rb)
+			if why != "" and not riding:
+				var wl := Kit.label(why, 13, Kit.dim())
+				wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				text.add_child(wl)
 		var acts: Array = ["sell", "free"]
 		if GameFarm.slaughter_value(e) > 0:
 			acts.insert(1, "slaughter")   # a farm animal that is past its egg can be slaughtered for meat and hide
@@ -698,6 +708,14 @@ func _fill_market(box: VBoxContainer, alive: bool) -> void:
 
 func _buy(species: String) -> void:
 	if GameFarm.buy(dynasty, species) != "" and on_change.is_valid():
+		on_change.call()
+	_fill_creatures()
+
+
+## Mounts the horse (or, with `on` false, climbs down), tells the screen behind, and redraws the tab.
+func _ride(id: int, on: bool) -> void:
+	var line := GameMount.ride(dynasty, id) if on else GameMount.dismount(dynasty)
+	if line != "" and on_change.is_valid():
 		on_change.call()
 	_fill_creatures()
 
