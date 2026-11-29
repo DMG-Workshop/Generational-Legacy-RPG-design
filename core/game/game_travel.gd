@@ -39,6 +39,8 @@ static func is_city(id: String) -> bool:
 
 
 static func name_of(id: String) -> String:
+	if id.begins_with("gate:"):   # a walk to a waygate (GameGateTrips.walk) is for the gate, not a town
+		return GameGates.name_of(id.substr(5))
 	return str(GameWorld.place(id).get("name", id))
 
 
@@ -201,7 +203,7 @@ static func walk(sb: GameSandbox, id: String) -> Dictionary:
 static func walk_stop(sb: GameSandbox) -> Vector2i:
 	var goal: Vector2i = sb.walk_goal
 	var place := sb.walk_place
-	if goal == NONE or place == "" or not GameWalls.shut_now(sb.d):
+	if goal == NONE or place == "" or place.begins_with("gate:") or not GameWalls.shut_now(sb.d):
 		return goal
 	if Vector2(sb.heir - goal).length() <= GameWalls.radius(place):
 		return goal   # already inside

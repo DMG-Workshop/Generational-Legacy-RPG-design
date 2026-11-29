@@ -291,13 +291,13 @@ static func paint_minimap(c: CanvasItem, size: Vector2, radius: int, b: Dictiona
 
 
 ## The goal's marker on the world map (GameWorldMap's cells): a ring and a down arrow over its cell. `cell` is a cell's pixels.
-static func paint_map(c: CanvasItem, d: GameDynasty, cell: Vector2, mpx: float) -> void:
+static func paint_map(c: CanvasItem, d: GameDynasty, cell: Vector2, mpx: float, origin: Vector2 = Vector2.ZERO) -> void:
 	var g := current()
 	if g.is_empty() or g["tile"] == GameGoal.NONE:
 		return
 	var tile: Vector2i = g["tile"]
 	var gc := GameWorldMap.cell_of(tile.x, tile.y)
-	var at := (Vector2(gc) + Vector2(0.5, 0.5)) * cell
+	var at := origin + (Vector2(gc) + Vector2(0.5, 0.5)) * cell   # `origin`: where the zoomed and panned map puts its top left corner
 	var ink := Color(0.05, 0.04, 0.08)
 	var col := Kit.good()
 	var r := maxf(4.0, mpx * 0.7)

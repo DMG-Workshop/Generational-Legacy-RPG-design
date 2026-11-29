@@ -980,6 +980,7 @@ func _open_world_map() -> void:
 		last_line = line
 		cam = Vector2.ZERO
 		_refresh_status()
+	panel.on_change = func(): _save()   # the family's own pins are part of the save
 	add_child(panel)
 
 
