@@ -243,7 +243,7 @@ func test_autopilot() -> void:
 	ok(not y.achievements.is_empty() or y.gen < 5, "(the asking house did reach something: %s)" % str(y.achievements.keys()))
 	var yd := y.to_dict()
 	var xd := x.to_dict()
-	for k in ["achievements", "house_titles", "journal"]:
+	for k in ["achievements", "house_titles", "journal", "letters"]:
 		yd.erase(k)
 		xd.erase(k)
 	for dd in [xd, yd]:

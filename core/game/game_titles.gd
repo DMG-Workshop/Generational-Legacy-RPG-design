@@ -179,7 +179,9 @@ static func update(d: GameDynasty) -> Array:
 ## Awards what is due and tells each new title in the journal. Returns the ids newly earned.
 static func announce(d: GameDynasty) -> Array:
 	GameSkillTree.announce_companions(d)   # the skill points a companion has earned since the last screen
-	GameAchievements.announce(d)   # milestones first: one may be what a title waits for
+	for id in GameAchievements.announce(d):   # milestones first: one may be what a title waits for
+		GameLetters.deliver(d, "ach", str(id), str(GameAchievements.def(str(id)).get("name", id)))   # an ancestor may write of it
+	GameHouseGoals.announce(d)   # a stage of the house's goal reached by what was just done
 	var fresh := update(d)
 	for id in fresh:
 		d._say(GameMessages.text("life", "earns_title", {"name": d.heir.name, "title": str(def(id)["name"])}))

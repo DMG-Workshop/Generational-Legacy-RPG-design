@@ -294,6 +294,10 @@ func _process(delta: float) -> void:
 		if not g.is_empty():
 			_say(str(g["who"]["id"]), str(g["text"]))
 			last_line = str(g["line"])
+		else:
+			var rm := sb.rival_meeting()   # or a rival house crosses the heir's path in the town
+			if not rm.is_empty():
+				last_line = str(rm["line"])
 	if not sb.dirty.is_empty():
 		for c in sb.dirty:
 			tile_view.refresh_cell(int(c.x), int(c.y))   # a node gathered, a shaft dug: its tile looks different

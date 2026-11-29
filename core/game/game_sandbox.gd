@@ -840,6 +840,17 @@ func greeting() -> Dictionary:
 	return g
 
 
+## A rival house met in the town the heir is in (GameRivals.meet): its line, kept in the log and the house's record, once per rival and
+## span of days; {} when nobody is met. Never indoors, upstairs, in a fight or with the heir fallen. A keyed hash, no dice.
+func rival_meeting() -> Dictionary:
+	if space != "world" or storey() > 0 or d.battle != null or d.state != "life":
+		return {}
+	var m := GameRivals.meet(d, d.world.location, GameDay.day_number(d))
+	if not m.is_empty():
+		log.append({"kind": "talk", "text": str(m["line"])})
+	return m
+
+
 ## Climbs from where the heir stands: `dir` -1 up (the cell must be stairs and the one above something to stand on), +1 down
 ## (the cell below must be stairs). The build level follows the heir. {ok, why}.
 func climb(dir: int) -> Dictionary:

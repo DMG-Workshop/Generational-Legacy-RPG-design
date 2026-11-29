@@ -1,0 +1,54 @@
+{
+  "note": "Rival families (core/game/game_rivals.gd, checked by tools/check_data.gd). `count` other houses share the world with the dynasty. Everything about them is a pure function of the dynasty's seed, the generation and the day, worked out with keyed hashes: they draw no die from the dynasty's own dice, so no existing fight, hunt or save changes. A rival's `focus` (legends, towns or guild) says what it races the house for. In each Age a rival chases a legend with `chase_percent` (and claims it up to `legend_spread` generations after the legend first walks), chases one town of `towns` or founds its guild in a cycle of `claim_cycle` generations (an Age is far longer), claiming it at some generation of that cycle. A goal that races a claim pays more before the claim (`first_mult`) and less after (`contested_mult`) (data/dynasty/goals.json). A rival also takes a board notice in a generation with `quest_percent` (turning that notice in earns `beat_gold`, scaled by the generation, and a record of the win), and is met in a town (by a hash of the day, held for `meet_span_days`) with `meet_percent`. Every `heads_change` generations a rival has a new head. Renown (generations x `renown_per_gen` plus a keyed spread, against the house's milestones, legends and goals) decides whether a rival is ahead of or behind the house when they meet.",
+  "settings": {
+    "count": 2,
+    "chase_percent": 60,
+    "legend_spread": 5,
+    "claim_cycle": 30,
+    "quest_percent": 30,
+    "meet_percent": 40,
+    "meet_span_days": 2,
+    "first_mult": 1.5,
+    "contested_mult": 0.5,
+    "beat_gold": 40,
+    "heads_change": 3,
+    "renown_per_gen": 2.0,
+    "renown_spread": 8,
+    "renown_house": {"milestone": 2.0, "legend": 3.0, "goal": 4.0},
+    "towns": ["hearthmere", "kingshold", "ironford", "brinehaven"],
+    "foci": ["legends", "towns", "guild"]
+  },
+  "text": {
+    "house": "House {surname}",
+    "head": "{given} {surname}, {epithet}",
+    "focus_legends": "hunts legends",
+    "focus_towns": "courts the towns",
+    "focus_guild": "builds a guild",
+    "ahead": "ahead of you",
+    "behind": "behind you",
+    "met": "met {count} times",
+    "none_met": "not yet met",
+    "legend_taken": "slew {legend} first",
+    "legend_chasing": "is hunting {legend}",
+    "town_taken": "rules {town}",
+    "town_chasing": "is courting {town}",
+    "guild_taken": "has founded its guild",
+    "guild_chasing": "is gathering a guild",
+    "quest_rival": "{house} is also after this notice.",
+    "quest_beat": "{heir} beat {house} to \"{title}\": {gold} gold more.",
+    "quest_count": "{n} notices won from rivals",
+    "no_rivals": "No other house walks the world."
+  },
+  "stance_lines": {
+    "ahead": [
+      "{head} greets you coolly. \"My house is ahead of yours, {heir}. Remember who walked here first.\"",
+      "\"The {surname}s do not rest,\" says {head}. \"Try to keep up, {heir}.\"",
+      "{head} smiles without warmth. \"Your tales are small beside ours.\""
+    ],
+    "behind": [
+      "{head} frowns at you. \"You are making a name, {heir}. Do not make it too large.\"",
+      "\"The {surname}s will not be outdone,\" says {head}, with less certainty than before.",
+      "{head} nods stiffly. \"Your house is on the rise. Ours will answer.\""
+    ]
+  }
+}
