@@ -27,6 +27,7 @@ var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open 
 var last_xp_line := ""          # the line a won fight of the open world left about its xp and band (runtime only; the sandbox's journal takes it)
 var drops: Array = []           # loot lying on the open world's ground (see GameDrops); saved only while some lies
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
+var rivals: Array = []          # heirs passed over who hold a grudge, [{name, race_id, class_id, gen, grudge}] (see GameRivals); saved only when not empty
 var slain_bosses: Dictionary = {}
 var pending_archetype: String = ""
 var candidates: Array = []      # Array[GameHeir] during succession
@@ -884,6 +885,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	party.on_years(self, years, msgs)
 	GameRanch.on_years(self, years, msgs)
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided
+	GameRivals.on_years(self, years, msgs)   # a passed-over heir may make trouble (only once the player has passed one over)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -1148,6 +1150,8 @@ func to_dict() -> Dictionary:
 		out["auto_party"] = auto_party
 	if not hard.is_empty():   # only for a house founded with a hard-mode option
 		out["hard"] = hard
+	if not rivals.is_empty():   # only once an heir has been passed over on the succession screen
+		out["rivals"] = rivals
 	return out
 
 
@@ -1219,6 +1223,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 				g.auto_party[k] = ap[k]
 	g.loot = GamePlague.load_loot(d.get("loot", {})) if g.state == "life" else {}
 	g.hard = GameHardMode.load_state(d.get("hard"))
+	g.rivals = GameRivals.load_list(d.get("rivals", []))
 	var cause: Variant = g.last_death.get("cause", "")
 	# no heir is chosen past the last generation, or after a death that ends the line
 	if g.state == "succession" and (g.gen >= GameHardMode.last_gen(g) or GameHardMode.line_ends(g, cause if typeof(cause) == TYPE_STRING else "")):
