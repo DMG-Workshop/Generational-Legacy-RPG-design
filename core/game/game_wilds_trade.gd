@@ -85,13 +85,13 @@ static func wares(d: GameDynasty, lm: Dictionary) -> Array:
 		var id := str(pool[i])
 		var key := "item:" + id
 		if not sold_out(d, lm, key):
-			out.append({"key": key, "id": id, "price": price_of(d, id)})
+			out.append({"key": key, "id": id, "price": GameTownLife.market_price(lm, price_of(d, id))})   # a town's market stall is a tenth cheaper
 	if bool(md.get("find", false)):
 		var find := GameWildsLoot.roll(d, str(lm["area"]), str(lm["id"]), str(lm["kind"]), {"boost": 1.0, "n": period(d), "biome": str(lm["biome"]), "slots": {}})
 		if find != "" and not GameItems.item_def(find).is_empty() and not bool(GameItems.item_def(find).get("unique", false)):
 			var fkey := "find:" + find
 			if not sold_out(d, lm, fkey):
-				out.append({"key": fkey, "id": find, "price": int(round(float(price_of(d, find)) * 1.1))})
+				out.append({"key": fkey, "id": find, "price": GameTownLife.market_price(lm, int(round(float(price_of(d, find)) * 1.1)))})
 	return out
 
 

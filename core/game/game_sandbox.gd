@@ -121,6 +121,10 @@ func storey() -> int:
 ## "Upstairs, storey 1." while above the ground, else the room the heir is in (or "").
 func place_line() -> String:
 	if space != "world":
+		if realm_here() != "":
+			var rh := GameRealmLife.hint(d, realm_here(), heir.x, heir.y)
+			if rh != "":
+				return rh
 		var name := str(GameSpaces.space(space).get("name", space))
 		var who := GamePeople.near(space, heir.x, heir.y)
 		if not who.is_empty() and heir != GameInterior.entry():
@@ -139,6 +143,8 @@ func place_line() -> String:
 	var u := GameBuild.room_use(d, heir.x, heir.y, heir_y)
 	if u.is_empty() and storey() == 0:
 		var stall_hint := GameNightLife.stall_hint(d, heir.x, heir.y)
+		if stall_hint == "":
+			stall_hint = GameTownLife.hint(d, heir.x, heir.y)
 		if stall_hint != "":
 			return stall_hint if line == "" else "%s %s" % [line, stall_hint]
 		var trial_site := GameTrials.site_hint(d, heir.x, heir.y)
@@ -506,7 +512,7 @@ func _enter_realm(gate: String, realm: String) -> String:
 	interior = GameGates.arrival_cells(realm)
 	heir = GameInterior.entry()
 	route = []
-	denizens = []
+	denizens = _realm_wildlife(realm)
 	fight_foes = []
 	return GameGates.text("realm_in", {"heir": d.heir.name, "name": GameGates.name_of(gate), "realm": GameRealms.name_of(realm)})
 
@@ -523,6 +529,109 @@ func time_flow() -> float:
 	return 1.0 if r == "" else float(GameRealms.flow({"in_realm": r}))
 
 
+## The creatures that stand on a realm's floor as agents (GameGates.arrival_creatures), each with a level of its own (a hash of the seed and its cell, the
+## heir's level and a danger of 1) and the keys the party's code reads of a dungeon's creatures (`room` never a room the heir stands in, `boss` false).
+func _realm_wildlife(realm: String) -> Array:
+	var out: Array = []
+	for h in GameGates.arrival_creatures(d, realm):
+		var a := GameBehaviour.new_agent(next_uid, str(h["id"]), float(h["x"]) + 0.5, float(h["z"]) + 0.5)
+		a["level"] = GameLevels.level_at(d.seed_value, 9000 + int(h["x"]), 9000 + int(h["z"]), d.heir.level, 1.0)
+		a["room"] = "floor"
+		a["boss"] = false
+		a["key"] = "%s:%d" % [realm, next_uid]
+		next_uid += 1
+		out.append(a)
+	return out
+
+
+## A tick on a realm's floor: its wildlife act (GameBehaviour, kept on the floor's cells, seeing the heir anywhere in the clearing), the party follows, and a
+## hunter that reaches the heir starts a fight. Dice are the behaviour's own (a hash), never the dynasty's.
+func _realm_tick() -> void:
+	if d.battle != null or d.state != "life":
+		return
+	if not denizens.is_empty():
+		var view := {"targets": [{"x": heir_point().x, "z": heir_point().y}], "night": false, "walkable": func(x: float, z: float) -> bool: return GameInterior.passable(interior, floori(x), floori(z))}
+		var moved := GameBehaviour.step_all(denizens, view, d.seed_value, tick)
+		for i in moved.size():
+			if not GameInterior.passable(interior, floori(float(moved[i]["x"])), floori(float(moved[i]["z"]))):
+				moved[i]["x"] = denizens[i]["x"]   # a flier does not go through a wall
+				moved[i]["z"] = denizens[i]["z"]
+		denizens = moved
+	_dungeon_companions()
+	_realm_contact()
+
+
+## A creature of the floor in `chase` that reaches the heir fights them, with the others hunting within `contact_join` (up to `contact_max`): the open world's
+## kind of fight (GameDynasty.start_encounter with each creature's own level). They are taken off the floor until it is over.
+func _realm_contact() -> bool:
+	var realm := realm_here()
+	var me := heir_point()
+	var first := -1
+	for i in denizens.size():
+		var a: Dictionary = denizens[i]
+		if str(a["mode"]) == "chase" and Vector2(float(a["x"]), float(a["z"])).distance_to(me) <= float(GameRealmLife.setting("contact_range")):
+			first = i
+			break
+	if first < 0:
+		return false
+	var ids: Array = []
+	var gone: Array = []
+	var levels: Array = []
+	var keys: Array = []
+	for i in denizens.size():
+		var a: Dictionary = denizens[i]
+		if ids.size() >= int(setting("contact_max")):
+			break
+		if i == first or (str(a["mode"]) == "chase" and Vector2(float(a["x"]), float(a["z"])).distance_to(me) <= float(setting("contact_join"))):
+			ids.append(str(a["id"]))
+			levels.append(level_of(a))
+			keys.append(["realm", realm, str(a["key"])])
+			gone.append(a)
+	var fight := d.start_encounter(ids, "", 1.0, levels, keys)
+	if fight == null:
+		return false
+	d.sandbox_escape = {"x": outside.x, "z": outside.y, "space": space}
+	for a in gone:
+		denizens.erase(a)
+	fight_foes = gone
+	var names: Array = fight.enemies.map(func(e): return str(e["name"]))
+	log.append({"kind": "fight", "text": _text("contact", {"foes": GameMessages.text("life", "list_comma").join(names), "heir": d.heir.name})})
+	return true
+
+
+## After a fight on a realm's floor: a win counts for the warden's errand and the creatures stay dead until the heir comes again; a flight or a defeat puts
+## them back where they stood and the heir at the way in.
+func _after_realm_fight(foes: Array) -> void:
+	var realm := realm_here()
+	if d.last_result == "victory":
+		for a in foes:
+			for line in GameRealmLife.on_kill(d, realm, str(a["id"])):
+				log.append({"kind": "quest", "text": str(line)})
+	else:
+		for a in foes:
+			a["x"] = float(a["home_x"])
+			a["z"] = float(a["home_z"])
+			a["mode"] = "idle"
+			a["target"] = {}
+			denizens.append(a)
+		heir = GameInterior.entry()
+		companions = _seat_companions()
+		log.append({"kind": "fight", "text": _text("escaped", {"heir": d.heir.name})})
+
+
+## Use on a realm's floor away from the way in: the warden's errand, or the relic the errand sent the heir for. {} when neither is near.
+func _realm_use() -> Dictionary:
+	var realm := realm_here()
+	var r := {}
+	if GameRealmLife.warden_near(realm, heir.x, heir.y):
+		r = GameRealmLife.talk(d, realm)
+	elif GameRealmLife.relic_near(d, realm, heir.x, heir.y).x > -1000:
+		r = GameRealmLife.take_relic(d, realm, heir.x, heir.y)
+	if not r.is_empty():
+		log.append({"kind": "talk", "text": str(r["text"])})
+	return r
+
+
 ## Casts one of the heir's spells on a dungeon's floor (GameCasting.self_cast): {ok, text, kind}. Only in a dungeon and out of a fight.
 func cast(id: String) -> Dictionary:
 	if space == "world" or not GameDungeons.is_dungeon(space) or d.battle != null:
@@ -537,6 +646,9 @@ func cast(id: String) -> Dictionary:
 func use() -> Dictionary:
 	if space != "world":
 		if heir != GameInterior.entry():
+			var realm_use := _realm_use() if realm_here() != "" else {}
+			if not realm_use.is_empty():
+				return realm_use
 			var p := GamePeople.near(space, heir.x, heir.y)
 			if not p.is_empty():
 				var t := GamePeople.talk(d, space, p)
@@ -569,6 +681,16 @@ func use() -> Dictionary:
 			var st := GameNightLife.stall_use(d, stall)
 			log.append({"kind": "site", "text": str(st["text"])})
 			return st
+		var mstall := GameTownLife.stall_near(d, heir.x, heir.y)   # a town's market day: its stalls in the square
+		if not mstall.is_empty():
+			var mt := GameTownLife.stall_use(mstall)
+			log.append({"kind": "site", "text": str(mt["text"])})
+			return mt
+		var fire := GameTownLife.fire_near(d, heir.x, heir.y)   # a town's festival: the feast fire in the square
+		if not fire.is_empty():
+			var ft := GameTownLife.feast(d, fire)
+			log.append({"kind": "site", "text": str(ft["text"])})
+			return ft
 	var u := GameBuild.room_use(d, heir.x, heir.y, heir_y)
 	if u.is_empty() and storey() == 0:
 		var roadside := GameRoadside.use(self)   # the camp fire, a caravan's wares, a signpost to read
@@ -635,6 +757,8 @@ func name_at(fx: float, fz: float) -> Dictionary:
 	if storey() == 0:
 		for s in GameNightLife.stalls_in(d, Rect2i(floori(fx) - 2, floori(fz) - 2, 5, 5)):
 			consider.call("person", GameNightLife.text("trader"), float(s["x"]) + 0.5, float(s["z"]) + 0.5)
+		for ms in GameTownLife.stalls_in(d, Rect2i(floori(fx) - 2, floori(fz) - 2, 5, 5)):
+			consider.call("person", GameTownLife.text("trader"), float(ms["x"]) + 0.5, float(ms["z"]) + 0.5)
 	for a in creatures:
 		var def := {}
 		for c in GameData.creatures:
@@ -773,7 +897,10 @@ func step(ticks: int = 1) -> void:
 	for _i in ticks:
 		tick += 1
 		if space != "world":
-			_dungeon_tick()
+			if realm_here() != "":
+				_realm_tick()
+			else:
+				_dungeon_tick()
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
 		_take_drops()
@@ -1456,6 +1583,9 @@ func _after_dungeon_fight() -> void:
 	fight_foes = []
 	d.sandbox_escape = {}
 	route = []
+	if realm_here() != "":
+		_after_realm_fight(foes)
+		return
 	if space == "world" or not GameDungeons.is_dungeon(space):
 		return
 	var place := GameDungeons.place_of(space)

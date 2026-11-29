@@ -166,6 +166,8 @@ static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 			if line != "":
 				parts.append(line)
 				added += 1
+	if str(who["creature"]) == "" and not bool(who.get("asleep", false)):
+		parts.append(GameTownLife.say(d, who, _h(base + ["town"])))   # the town's festival or market, or a deed of the family's (GameTownLife)
 	var said := " ".join(parts.filter(func(p): return p != ""))
 	return {"ok": true, "text": text("format.say", {"job": str(who["job"]), "text": said}), "bare": said, "who": who, "choices": choices_of(who)}
 
@@ -304,6 +306,9 @@ static func greeting(d: GameDynasty, tile: Vector2i, hour: float, seen: Dictiona
 			bare = _variant("gate.call" if str(vals["dest"]) != "" else "gate.call_plain", h, vals)
 		else:
 			bare = _variant("call.%s" % str(w["job_id"]), h, vals)
+			var town_call := GameTownLife.call_line(d, w, day)   # a festival, a deed of the family's or the market day calls out instead
+			if town_call != "":
+				bare = town_call
 		if bare == "":
 			continue
 		var offers := not choices_of(w).is_empty()

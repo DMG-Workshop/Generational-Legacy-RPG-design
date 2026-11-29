@@ -1506,6 +1506,9 @@ func _refresh_status() -> void:
 	if pin == "" and sb.space == "world" and not _pane_up(StatusPane):
 		pin = GoalView.line(sb.heir)   # no status pane to say it (a touch screen, a narrow window): the goal leads the line
 	var sky: Array = GameWeatherFx.notes(d, sb.heir) if sb.space == "world" else []   # what the night and the weather do, in words
+	var town_note := GameTownLife.note(d, sb.heir) if sb.space == "world" else ""   # the town's market day or festival, near it
+	if town_note != "":
+		sky.append(town_note)
 	var sky_line := " / ".join(sky)
 	status.text = "%s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], line] if pin == "" else "%s  %s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], pin, line]
 	if sky_line != "" and (UiSettings.touch() or UiSettings.compact(self) or not _pane_up(StatusPane)):
@@ -1679,6 +1682,15 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(int(g["z"])) + 0.4, "glow", g])
 		for s in GameNightLife.stalls_in(d, view):   # the day's market stalls
 			items.append([float(int(s["z"])) + 0.9, "stall", s])
+		for s in GameTownLife.stalls_in(d, view):   # a town's market day: its stalls in the square
+			items.append([float(int(s["z"])) + 0.9, "stall", s])
+		for f in GameTownLife.fires_in(d, view):   # a town's festival: the feast fire
+			items.append([float(int(f["z"])) + 0.8, "fire", f])
+		for sq in GameTownLife.squares_in_bunting(d):   # and the bunting across its square
+			for j in 2:
+				var row := {"x": int(sq["x"]), "z": int(sq["z"]) + (-3 if j == 0 else 3), "half": 6, "shift": j}
+				if view.grow(8).has_point(Vector2i(row["x"], row["z"])):
+					items.append([float(row["z"]) + 0.2, "bunting", row])
 	if sb.storey() == 0:
 		for g in GateArt.in_view(d, view):   # the waygates: arches of old stone with a ring of runes
 			items.append([float((g["rect"] as Rect2i).end.y) - 0.5, "gate", g])
@@ -1725,6 +1737,10 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				SkyLife.paint_glowcap(c, it[2], origin, area, centre, cell)
 			"stall":
 				SkyLife.paint_stall(c, it[2], origin, area, centre, cell, dim)
+			"fire":
+				TownLifeArt.paint_fire(c, it[2], origin, area, centre, cell, dim)
+			"bunting":
+				TownLifeArt.paint_bunting(c, it[2], origin, area, centre, cell, dim)
 			"gate":
 				var g: Dictionary = it[2]
 				var gr: Rect2i = g["rect"]
@@ -2003,6 +2019,15 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	var items: Array = []   # [depth, kind, thing]
 	for pr in GamePeople.in_space(sb.space):
 		items.append([float(GamePeople.cell_of(pr).y) + 1.0, "person", pr])
+	var realm := sb.realm_here()
+	if realm != "":   # a realm's floor: its wildlife, its warden, the relic the warden asked for, and the party
+		for a in sb.denizens:
+			items.append([float(a["z"]) + 0.5, "foe", a])
+		for a in sb.companions:
+			items.append([float(a["z"]) + 0.5, "companion", a])
+		items.append([float(GameRealmLife.warden_cell(realm).y) + 1.0, "warden", realm])
+		if GameRealmLife.relic_on_floor(d, realm):
+			items.append([float(GameRealmLife.relic_cell(realm).y) + 0.6, "relic", realm])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
 	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
@@ -2019,6 +2044,42 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				c.draw_circle(p, maxf(3.0, cell * 0.35), _rgb(colors["companion"]))
 			else:
 				_stand(c, tex, p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(service["race"])), false, Color.WHITE, cell)
+		elif str(it[1]) == "foe":
+			var a: Dictionary = it[2]
+			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.creature(str(a["id"]))
+			if tex == null:
+				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["creature"]))
+			else:
+				var s := cell / 16.0 * float(setting("creature_pixel"))
+				var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
+				var h := w * float(tex.get_height()) / float(tex.get_width())
+				_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), Color.WHITE, cell, _lift("c%s" % a["uid"], cell))
+		elif str(it[1]) == "companion":
+			var a: Dictionary = it[2]
+			var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+			var tex: Texture2D = _party_figure(str(a["id"]))
+			if tex == null:
+				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
+			else:
+				_stand(c, _shown(_party_frames(str(a["id"])), tex, "p%s" % a["id"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * _party_scale(str(a["id"])), not _faces_right("p%s" % a["id"], float(a["x"])), Color.WHITE, cell, _lift("p%s" % a["id"], cell))
+		elif str(it[1]) == "warden":
+			var w: Dictionary = GameRealmLife.warden(str(it[2]))
+			var wc := GameRealmLife.warden_cell(str(it[2]))
+			var p := origin + (Vector2(wc) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
+			if tex == null:
+				c.draw_circle(p, maxf(3.0, cell * 0.35), Color.html(str(w["color"])))
+			else:
+				_stand(c, tex, p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(w["race"])), false, Color.WHITE, cell)
+		elif str(it[1]) == "relic":
+			var rc := GameRealmLife.relic_cell(str(it[2]))
+			var p := origin + (Vector2(rc) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+			var glow: Color = GameGates.look(str(it[2])).get("glow", Color(0.9, 0.9, 0.6))
+			var pulse := 1.0
+			c.draw_circle(p, cell * 0.42 * pulse, Color(glow, 0.28))
+			var r := cell * 0.22
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.7, 0), p + Vector2(0, r), p + Vector2(-r * 0.7, 0)]), glow)
 		else:
 			var hp := origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
 			var tex: Texture2D = SpriteArt.figure(d.heir)
@@ -2036,6 +2097,9 @@ func _warm_figures() -> void:
 	SpriteArt.figure(d.heir)
 	for pr in GameDungeons.layout(sb.space).get("people", []):
 		SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+	if sb.realm_here() != "":
+		var w := GameRealmLife.warden(sb.realm_here())
+		SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
 	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
 	if not service.is_empty():
 		SpriteArt.hero(str(service["race"]), str(service["class"]), Color.html(str(service["color"])))   # the one who works in the building we are in

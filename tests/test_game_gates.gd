@@ -663,7 +663,7 @@ func test_realm_ground() -> void:
 		var cr := GameGates.arrival_creatures(d, realm)
 		ok(not cr.is_empty() and cr.size() <= int(GameGates.setting("realm_arrival")["creatures"]), "%s: a few creatures of the realm (%d)" % [realm, cr.size()])
 		for c in cr:
-			ok(str(GameRealms.data()["of"].get(str(c["id"]), "")) == realm and str(cells.get(GameInterior.key(int(c["x"]), int(c["z"])), "")) == "floor", "%s: %s is of the realm and stands on the floor" % [realm, c["id"]])
+			ok(str(c["id"]) in GameRealmLife.wildlife(realm) and str(cells.get(GameInterior.key(int(c["x"]), int(c["z"])), "")) == "floor", "%s: %s is the realm's wildlife and stands on the floor" % [realm, c["id"]])
 		ok(GameGates.arrival_creatures(d, realm) == cr, "%s: the same creatures again" % realm)
 		ok(GameGates.look(realm).has("floor") and GameGates.look(realm).has("glow"), "%s: it has a look of its own" % realm)
 	ok(GameGates.look("verdant")["floor"] != GameGates.look("void")["floor"], "the realms look different")
@@ -762,6 +762,8 @@ func test_known_and_marks() -> void:
 func test_autopilot_never_meets_it() -> void:
 	# the rules of a life never name a gate: nothing but the screens, the sandbox, the minimap and the saving ask for one (and the map: the gate trips and the walk to a gate, which only the screens call)
 	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_gate_trips.gd", "game_travel.gd"]
+	# the rules of a life never name a gate: nothing but the screens, the sandbox, the minimap and the saving ask for one
+	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_realm_life.gd"]
 	var offenders: Array = []
 	for f in DirAccess.get_files_at("res://core/game/"):
 		if f.get_extension() != "gd" or f in allowed:
