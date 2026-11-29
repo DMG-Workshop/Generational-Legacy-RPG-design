@@ -134,9 +134,9 @@ static func compare(cands: Array) -> Dictionary:
 	for i in cands.size():
 		var best_other := -1.0e9
 		for j in cands.size():
-			if j != i and GameRivals.is_child(cands[j]):
+			if j != i and GameGrudges.is_child(cands[j]):
 				best_other = maxf(best_other, score(cands[j]))
-		risk.append(GameRivals.risk_text(cands[i], best_other) if GameRivals.is_child(cands[i]) and best_other > -1.0e8 else "")
+		risk.append(GameGrudges.risk_text(cands[i], best_other) if GameGrudges.is_child(cands[i]) and best_other > -1.0e8 else "")
 	return {"names": names, "rows": rows, "risk": risk}
 
 

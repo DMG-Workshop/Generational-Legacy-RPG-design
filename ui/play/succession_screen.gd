@@ -137,7 +137,7 @@ func _skip_tip() -> void:
 func _choose(i: int) -> void:
 	if d.gen <= 1 and UiSettings.tutorial_on():
 		UiSettings.set_tutorial(false)   # the first succession is the last thing the tips teach
-	GameRivals.note_passed_over(d, i)   # the children not chosen may hold it against the house
+	GameGrudges.note_passed_over(d, i)   # the children not chosen may hold it against the house
 	d.choose_heir(i)
 	app.autosave()
 	app.show_state()

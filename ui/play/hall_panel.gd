@@ -1,5 +1,5 @@
 ## The family hall: a portrait of every heir the house keeps, the heirlooms on the wall, the grudges of heirs passed over (with a
-## button to make peace) and a timeline that scrolls. It draws what GameHall reads and calls GameRivals.make_peace; it computes nothing.
+## button to make peace) and a timeline that scrolls. It draws what GameHall reads and calls GameGrudges.make_peace; it computes nothing.
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
@@ -53,7 +53,7 @@ func _build() -> void:
 	for h in wall:
 		flow.add_child(_frame(h))
 	_heading(GameHall.text("hall_rivals"))
-	var rivals := GameRivals.active(dynasty)
+	var rivals := GameGrudges.active(dynasty)
 	if rivals.is_empty():
 		_body.add_child(_wrapped(Kit.label(GameHall.text("hall_rivals_empty"), 14, Kit.dim())))
 	for r in rivals:
@@ -116,17 +116,17 @@ func _rival(r: Dictionary) -> Control:
 	var t := _wrapped(Kit.label("%s  (grudge %d%% a year)" % [r["name"], int(round(float(r["grudge"]) * 100.0))], 15))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(t)
-	var cost := GameRivals.peace_cost(dynasty)
+	var cost := GameGrudges.peace_cost(dynasty)
 	var b := Kit.button("Make peace (%s gold)" % GameText.num(cost), func(): _peace(i), Vector2(220, 40))
-	b.disabled = GameRivals.peace_error(dynasty, i) != ""
+	b.disabled = GameGrudges.peace_error(dynasty, i) != ""
 	if b.disabled:
-		b.tooltip_text = GameRivals.peace_error(dynasty, i)
+		b.tooltip_text = GameGrudges.peace_error(dynasty, i)
 	row.add_child(b)
 	return row
 
 
 func _peace(i: int) -> void:
-	if not GameRivals.make_peace(dynasty, i)["ok"]:
+	if not GameGrudges.make_peace(dynasty, i)["ok"]:
 		return
 	if on_change.is_valid():
 		on_change.call()

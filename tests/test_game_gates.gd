@@ -761,9 +761,7 @@ func test_known_and_marks() -> void:
 
 func test_autopilot_never_meets_it() -> void:
 	# the rules of a life never name a gate: nothing but the screens, the sandbox, the minimap and the saving ask for one (and the map: the gate trips and the walk to a gate, which only the screens call)
-	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_gate_trips.gd", "game_travel.gd"]
-	# the rules of a life never name a gate: nothing but the screens, the sandbox, the minimap and the saving ask for one
-	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_realm_life.gd"]
+	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_gate_trips.gd", "game_travel.gd", "game_realm_life.gd"]
 	var offenders: Array = []
 	for f in DirAccess.get_files_at("res://core/game/"):
 		if f.get_extension() != "gd" or f in allowed:

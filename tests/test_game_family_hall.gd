@@ -212,26 +212,26 @@ func test_rivals() -> void:
 	var d := _succession()
 	ok(d.state == "succession" and d.rivals.is_empty(), "a fresh succession has no rivals")
 	var n := d.candidates.size()
-	var lines := GameRivals.note_passed_over(d, 0)
+	var lines := GameGrudges.note_passed_over(d, 0)
 	ok(d.rivals.size() == mini(n - 1, int(GameHall.setting("rival_max"))), "every child not chosen is kept as a rival (at most the cap)")
 	ok(lines.size() == d.rivals.size(), "each is told in the journal")
 	var rng_before := d.rng.state
-	GameRivals.note_passed_over(d, 0)
+	GameGrudges.note_passed_over(d, 0)
 	ok(d.rng.state == rng_before, "passing over rolls none of the dynasty's dice")
 	d.rivals = []
 	d.state = "succession"
 	# a cousin or an adopted companion cannot resent it
 	d.candidates[1].parent_names = ["(distant cousin of X)"]
-	GameRivals.note_passed_over(d, 0)
+	GameGrudges.note_passed_over(d, 0)
 	ok(d.rivals.all(func(r): return r["name"] != d.candidates[1].full_name()), "a distant cousin is not a rival")
-	ok(GameRivals.note_passed_over(d, 99).is_empty(), "a bad index passes over no one")
+	ok(GameGrudges.note_passed_over(d, 99).is_empty(), "a bad index passes over no one")
 	# a stronger sibling resents more than a weaker one
 	var strong := _succession(31)
 	var weak := _succession(31)
 	for k in ["str", "mag", "agi", "vit"]:
 		strong.candidates[0].training[k] = 0.0
-	var gap_hi := GameRivals.grudge_for(strong.candidates[0], GameHall.score(strong.candidates[0]) - 20.0)
-	var gap_lo := GameRivals.grudge_for(weak.candidates[0], GameHall.score(weak.candidates[0]) + 20.0)
+	var gap_hi := GameGrudges.grudge_for(strong.candidates[0], GameHall.score(strong.candidates[0]) - 20.0)
+	var gap_lo := GameGrudges.grudge_for(weak.candidates[0], GameHall.score(weak.candidates[0]) + 20.0)
 	ok(gap_hi > gap_lo, "the more they outshone the heir chosen, the longer the grudge")
 	ok(gap_lo == GameHall.setting("grudge_base") and gap_hi <= GameHall.setting("grudge_max"), "a grudge is at least the base and never above the cap")
 
@@ -240,7 +240,7 @@ func test_trouble() -> void:
 	var d := _family(5, 5000)
 	var none_before := d.rng.state
 	var msgs: Array = []
-	GameRivals.on_years(d, 3.0, msgs)
+	GameGrudges.on_years(d, 3.0, msgs)
 	ok(msgs.is_empty() and d.rng.state == none_before, "a house with no rival meets no trouble and draws no dice")
 	d.rivals = [{"name": "Edda Vale", "race_id": "human", "class_id": "warrior", "gen": d.gen, "grudge": 0.5}]
 	d.heir.potions = 3
@@ -249,7 +249,7 @@ func test_trouble() -> void:
 	var gold_before := d.heir.gold
 	for y in range(100, 160):
 		var m: Array = []
-		GameRivals.on_years(d, 1.0, m, float(y) + 0.5)
+		GameGrudges.on_years(d, 1.0, m, float(y) + 0.5)
 		hits += m.size()
 	ok(hits > 10 and hits < 50, "a rival with a grudge of one half makes trouble in about half the years (%d of 60)" % hits)
 	ok(d.rng.state == rng_before, "the trouble rolls none of the dynasty's dice")
@@ -262,35 +262,35 @@ func test_trouble() -> void:
 	var ma: Array = []
 	var mb: Array = []
 	for y in range(100, 130):
-		GameRivals.on_years(a, 1.0, ma, float(y) + 0.5)
-		GameRivals.on_years(b, 1.0, mb, float(y) + 0.5)
+		GameGrudges.on_years(a, 1.0, ma, float(y) + 0.5)
+		GameGrudges.on_years(b, 1.0, mb, float(y) + 0.5)
 	ok(ma == mb and not ma.is_empty(), "the same house meets the same trouble")
 	# a grudge is let go after rival_gens generations
 	a.gen += int(GameHall.setting("rival_gens"))
 	var late: Array = []
-	GameRivals.on_years(a, 50.0, late, 400.0)
-	ok(late.is_empty() and GameRivals.active(a).is_empty(), "an old grudge is forgotten")
+	GameGrudges.on_years(a, 50.0, late, 400.0)
+	ok(late.is_empty() and GameGrudges.active(a).is_empty(), "an old grudge is forgotten")
 	# a poor heir with nothing to take is left alone
 	var broke := _family(5, 0)
 	broke.heir.potions = 0
 	broke.heir.hp = 1
 	broke.rivals = [{"name": "Edda Vale", "race_id": "human", "class_id": "warrior", "gen": broke.gen, "grudge": 0.5}]
 	var mm: Array = []
-	GameRivals.on_years(broke, 40.0, mm, 300.0)
+	GameGrudges.on_years(broke, 40.0, mm, 300.0)
 	ok(mm.is_empty(), "with nothing to take there is no trouble")
 
 
 func test_peace() -> void:
 	var d := _family(5, 1000)
 	d.rivals = [{"name": "Edda Vale", "race_id": "human", "class_id": "warrior", "gen": d.gen, "grudge": 0.3}]
-	var cost := GameRivals.peace_cost(d)
+	var cost := GameGrudges.peace_cost(d)
 	ok(cost >= int(GameHall.setting("peace_cost_min")), "peace costs at least the minimum")
-	var r := GameRivals.make_peace(d, 0)
+	var r := GameGrudges.make_peace(d, 0)
 	ok(bool(r["ok"]) and d.rivals.is_empty() and d.heir.gold == 1000 - cost, "paying makes peace and ends the grudge")
 	d.rivals = [{"name": "Edda Vale", "race_id": "human", "class_id": "warrior", "gen": d.gen, "grudge": 0.3}]
 	d.heir.gold = 1
-	ok(not bool(GameRivals.make_peace(d, 0)["ok"]) and d.rivals.size() == 1 and d.heir.gold == 1, "without the gold there is no peace")
-	ok(GameRivals.peace_error(d, 5) != "", "no such grudge")
+	ok(not bool(GameGrudges.make_peace(d, 0)["ok"]) and d.rivals.size() == 1 and d.heir.gold == 1, "without the gold there is no peace")
+	ok(GameGrudges.peace_error(d, 5) != "", "no such grudge")
 
 
 func test_save() -> void:
