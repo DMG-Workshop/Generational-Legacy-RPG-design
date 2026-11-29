@@ -937,14 +937,15 @@ static func arrival_cells(realm: String) -> Dictionary:
 
 
 ## The creatures of a realm that stand in its arrival ground: [{id, x, z}], a few of the creatures `realms.json` puts in that realm, on floor tiles
-## `keep` or more from the way in, picked by a hash of the seed and the realm (never the dynasty's dice). The seam for the realm's wildlife: the
-## ground lists them and tests check them; the sandbox does not yet set them on the floor.
+## `keep` or more from the way in, picked by a hash of the seed and the realm (never the dynasty's dice). The sandbox sets them on the floor when
+## the heir comes in (GameSandbox._enter_realm).
 static func arrival_creatures(d: GameDynasty, realm: String) -> Array:
-	var pool: Array = []
-	var of: Dictionary = GameRealms.data()["of"]
-	for c in of:
-		if str(of[c]) == realm:
-			pool.append(str(c))
+	var pool: Array = GameRealmLife.wildlife(realm)   # the realm's own wildlife (data/world/realm_life.json); else any creature `realms.json` gives it
+	if pool.is_empty():
+		var of: Dictionary = GameRealms.data()["of"]
+		for c in of:
+			if str(of[c]) == realm:
+				pool.append(str(c))
 	pool.sort()
 	var cells := arrival_cells(realm)
 	var floors: Array = []
@@ -1014,6 +1015,9 @@ static func load_state(v: Variant) -> Dictionary:
 				g[k] = {"id": str(r["id"]), "since": int(r["since"]), "seen": int(r["seen"]), "past": past}
 		if not g.is_empty():
 			out["guard"] = g
+	var life := GameRealmLife.load_state(v.get(GameRealmLife.KEY))   # the realms' wardens' errands (GameRealmLife)
+	if not life.is_empty():
+		out[GameRealmLife.KEY] = life
 	return out
 
 
