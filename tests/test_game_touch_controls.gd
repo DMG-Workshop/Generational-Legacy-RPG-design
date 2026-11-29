@@ -30,6 +30,7 @@ func _run() -> void:
 	test_stick()
 	test_spares()
 	test_pinch()
+	test_home()
 	print("touch controls tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -98,3 +99,36 @@ func test_pinch() -> void:
 	ok(t.pinch(1.0) <= WorldInput.setting("zoom_max") and t.pinch(1.0) >= WorldInput.setting("zoom_min"), "a pinch never goes past the zoom limits")
 	t.touch(2, Vector2(520, 300), false, area)
 	ok(t.pinch(1.0) == 1.0, "lifting one finger ends the pinch")
+
+
+## The resting thumb stick of a phone layout (roadmap item 34).
+func test_home() -> void:
+	var home := TouchControls.home_for(area)
+	ok(home.x > 0.0 and home.x < area.x * WorldInput.setting("stick_zone_share") and home.y > area.y * 0.5 and home.y < area.y, "the resting stick is in the lower left of the view: %s" % str(home))
+	var tiny := TouchControls.home_for(Vector2(120, 100))
+	ok(tiny.x >= 0.0 and tiny.x <= 120.0 and tiny.y >= 0.0 and tiny.y <= 100.0, "and never off even a tiny view")
+	var plain := TouchControls.new()
+	plain.touch(0, home + Vector2(20, 10), true, area)
+	ok(plain.steering() and plain.origin == home + Vector2(20, 10), "with no resting stick (a mouse layout) a finger steers from where it landed, as before")
+	var h := TouchControls.new()
+	h.home = home
+	h.touch(0, home + Vector2(25, -15), true, area)
+	ok(h.steering() and h.origin == home, "a finger on the resting stick steers from its middle")
+	h.drag(0, home + Vector2(WorldInput.setting("touch_stick_radius_px"), 0))
+	ok(h.move().x > 0.99, "pushed a radius right from the middle it is a full push right, not a push from where it landed")
+	ok(h.knob().distance_to(home) <= WorldInput.setting("touch_stick_radius_px") + 0.001, "and the knob stays within the radius of the base")
+	var away := TouchControls.new()
+	away.home = home
+	var far_in_zone := Vector2(area.x * 0.4, 40)
+	away.touch(0, far_in_zone, true, area)
+	ok(away.steering() and away.origin == far_in_zone, "a finger elsewhere in the left part still steers from where it landed")
+	var right := TouchControls.new()
+	right.home = home
+	right.touch(0, Vector2(area.x * 0.9, area.y * 0.5), true, area)
+	ok(not right.steering() and right.fingers() == 1, "and one on the right is a spare")
+	var second := TouchControls.new()
+	second.home = home
+	second.touch(0, Vector2(area.x * 0.4, 40), true, area)
+	second.touch(1, home, true, area)
+	ok(second.stick == 0 and second.fingers() == 2, "a second finger on the base does not take the stick from the first")
+	ok(WorldInput.validate().is_empty(), "the input data with the stick's home is sound (%s)" % str(WorldInput.validate()))

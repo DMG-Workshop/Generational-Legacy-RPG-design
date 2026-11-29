@@ -12,6 +12,8 @@ const GameApp := preload("res://ui/play/game_app.gd")
 const DeathPanel := preload("res://ui/play/death_panel.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
+const TouchControls := preload("res://ui/play/touch_controls.gd")
+const WorldInput := preload("res://ui/play/world_input.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const ShopPanel := preload("res://ui/play/shop_panel.gd")
@@ -87,6 +89,7 @@ func _run() -> void:
 	await test_scale_layouts()
 	await test_pseudo_layouts()
 	await test_world_map_card()
+	await test_phone_sandbox()
 	await test_command_text_fits()
 	test_cooldown_logic()
 	await test_cooldown_buttons()
@@ -1182,6 +1185,56 @@ func test_world_map_card() -> void:
 	UiSettings.force_touch = 0
 	app.set_ui_scale(1.0)
 	await _frames(2)
+
+
+## The phone's open world (roadmap item 34): the stick rests under the left thumb and a finger on it steers from its middle, Use, Dig and
+## Place are fingertip-sized buttons at the right thumb that stay on the screen and clear of the stick, and the hold bubble is not small print.
+func test_phone_sandbox() -> void:
+	for wsize in LAYOUT_SIZES:
+		for touch in [1, 0]:
+			UiSettings.force_touch = touch
+			root.size = wsize
+			await _frames(3)
+			_game()
+			app.show_sandbox()
+			await _frames(4)
+			var scr: Control = app.current
+			var tag := "%dx%d %s" % [wsize.x, wsize.y, "touch" if touch == 1 else "mouse"]
+			var room := Rect2(UiSettings.insets.position, UiSettings.room(app))
+			var use := scr.find_child("UseBig", true, false)
+			if touch == 0:
+				ok(use == null and scr.find_child("Actions", true, false) == null, "%s: a mouse layout has no thumb buttons" % tag)
+				continue
+			ok(use != null and scr.find_child("DigBig", true, false) != null and scr.find_child("PlaceBig", true, false) != null, "%s: Use, Dig and Place are thumb buttons" % tag)
+			if use == null:
+				continue
+			var acts: Control = scr.find_child("Actions", true, false)
+			var arect := acts.get_global_rect()
+			ok(room.grow(1.0).encloses(arect), "%s: the thumb buttons stay on the screen (%s in %s)" % [tag, str(arect), str(room)])
+			for nm in ["UseBig", "DigBig", "PlaceBig"]:
+				var b: Control = scr.find_child(nm, true, false)
+				ok(b.size.x >= float(UiSettings.setting("touch_target_px")) and b.size.y >= float(UiSettings.setting("touch_target_px")), "%s: %s is at least a fingertip (%s)" % [tag, nm, str(b.size)])
+			var area := Vector2(scr.size.x, scr.size.y - 56.0)
+			var home := TouchControls.home_for(area)
+			var r := WorldInput.setting("touch_stick_radius_px")
+			ok(Rect2(Vector2.ZERO, area).has_point(home - Vector2(r, 0)) and Rect2(Vector2.ZERO, area).has_point(home + Vector2(0, r * 0.5)), "%s: the resting stick is on the screen" % tag)
+			var stick_rect := Rect2(Vector2(0, 56.0) + home - Vector2(r, r), Vector2(r, r) * 2.0)
+			ok(not stick_rect.intersects(arect), "%s: the stick and the thumb buttons do not overlap" % tag)
+			# a finger landing near the base steers from its middle
+			var t := InputEventScreenTouch.new()
+			t.index = 0
+			t.pressed = true
+			t.position = Vector2(0, 56.0) + home + Vector2(30, -20)
+			scr._gui_input(t)
+			ok(scr.fingers.steering() and scr.fingers.origin == home, "%s: a finger by the stick steers from its middle" % tag)
+			t.pressed = false
+			scr._gui_input(t)
+			ok(not scr.fingers.steering(), "%s: and lifting it lets go" % tag)
+	ok(int(UiSettings.setting("hint_font_size")) >= 18, "the hold bubble's text is at least 18 points, not small print")
+	UiSettings.force_touch = 0
+	root.size = Vector2i(1280, 720)
+	await _frames(2)
+
 
 
 ## The same layouts in the pseudo-language (GameLocale: every catalogued line accented and a third longer), on the
