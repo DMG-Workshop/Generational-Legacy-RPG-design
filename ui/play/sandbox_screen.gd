@@ -390,6 +390,7 @@ func _lift(key: String, cell: float) -> float:
 
 func _gui_input(event: InputEvent) -> void:
 	var area_size := Vector2(size.x, size.y - BAR)
+	fingers.home = TouchControls.home_for(area_size) if UiSettings.touch() else Vector2.INF   # a phone layout has its stick at rest where the thumb is
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		fingers.touch(st.index, st.position - Vector2(0, BAR), st.pressed, area_size)
@@ -1387,19 +1388,32 @@ func _cycle(id: String) -> void:
 	_refresh_status()
 
 
-## Dig and Place as big buttons at the right-hand thumb, for a touch layout (the top bar and the piece bar stay).
+## Use, Dig and Place as big buttons at the right-hand thumb, for a touch layout (the top bar and the piece bar stay): Use, the verb of
+## doors, gates, talk and shops, is the biggest; Dig and Place sit side by side under it. The stick rests at the left thumb (TouchControls).
 func _make_action_buttons() -> void:
 	var px := float(setting("action_button_px"))
+	var small := float(setting("action_button_small_px"))
 	actions = VBoxContainer.new()
+	actions.name = "Actions"
 	actions.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	actions.offset_left = -px - 12.0
+	actions.offset_left = -(small * 2.0 + 8.0) - 12.0
 	actions.offset_right = -12.0
-	actions.offset_top = -(px * 2.0 + 8.0) - BAR - 12.0
+	actions.offset_top = -(px + small + 8.0) - BAR - 12.0
 	actions.offset_bottom = -BAR - 12.0
 	actions.add_theme_constant_override("separation", 8)
 	add_child(actions)
-	actions.add_child(Kit.button("Dig", func(): _dig(), Vector2(px, px)))
-	actions.add_child(Kit.button("Place", func(): _build(), Vector2(px, px)))
+	var use := Kit.button("Use", func(): _use(), Vector2(small * 2.0 + 8.0, px))
+	use.name = "UseBig"
+	actions.add_child(use)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	actions.add_child(row)
+	var dig := Kit.button("Dig", func(): _dig(), Vector2(small, small))
+	dig.name = "DigBig"
+	row.add_child(dig)
+	var place := Kit.button("Place", func(): _build(), Vector2(small, small))
+	place.name = "PlaceBig"
+	row.add_child(place)
 
 
 ## Writes where the heir stands onto the dynasty, then saves it.
@@ -1554,11 +1568,16 @@ func _paint(c: Control) -> void:
 		var rc := sb.house_rect(int(sz[0]), int(sz[1]), facing_dir.x, facing_dir.y)
 		var rp := origin + (Vector2(rc.position) - centre) * cell + area * 0.5
 		c.draw_rect(Rect2(rp, Vector2(rc.size) * cell), Color(0.95, 0.85, 0.3, 0.9), false, maxf(2.0, cell * 0.1))
+	var radius := WorldInput.setting("touch_stick_radius_px")
 	if fingers.steering():
 		var base := _rgb(colors["stick_base"])
-		var radius := WorldInput.setting("touch_stick_radius_px")
 		c.draw_arc(origin + fingers.origin, radius, 0.0, TAU, 40, Color(base, 0.5), 3.0)
 		c.draw_circle(origin + fingers.knob(), radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.7))
+	elif UiSettings.touch() and not _modal_open():   # the stick at rest: a faint ring and knob where the thumb falls
+		var rest := origin + TouchControls.home_for(area)
+		c.draw_circle(rest, radius, Color(_rgb(colors["stick_base"]), 0.12))
+		c.draw_arc(rest, radius, 0.0, TAU, 40, Color(_rgb(colors["stick_base"]), 0.4), 3.0)
+		c.draw_circle(rest, radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.4))
 
 
 ## The night's lights, drawn added to the picture: hearths and anvils the family built, camp fires and other glyphs that shine, and the
