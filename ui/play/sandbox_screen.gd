@@ -1449,6 +1449,9 @@ func _refresh_status() -> void:
 	if pin == "" and sb.space == "world" and not _pane_up(StatusPane):
 		pin = GoalView.line(sb.heir)   # no status pane to say it (a touch screen, a narrow window): the goal leads the line
 	var sky: Array = GameWeatherFx.notes(d, sb.heir) if sb.space == "world" else []   # what the night and the weather do, in words
+	var town_note := GameTownLife.note(d, sb.heir) if sb.space == "world" else ""   # the town's market day or festival, near it
+	if town_note != "":
+		sky.append(town_note)
 	var sky_line := " / ".join(sky)
 	status.text = "%s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], line] if pin == "" else "%s  %s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], pin, line]
 	if sky_line != "" and (UiSettings.touch() or UiSettings.compact(self) or not _pane_up(StatusPane)):
@@ -1617,6 +1620,15 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(int(g["z"])) + 0.4, "glow", g])
 		for s in GameNightLife.stalls_in(d, view):   # the day's market stalls
 			items.append([float(int(s["z"])) + 0.9, "stall", s])
+		for s in GameTownLife.stalls_in(d, view):   # a town's market day: its stalls in the square
+			items.append([float(int(s["z"])) + 0.9, "stall", s])
+		for f in GameTownLife.fires_in(d, view):   # a town's festival: the feast fire
+			items.append([float(int(f["z"])) + 0.8, "fire", f])
+		for sq in GameTownLife.squares_in_bunting(d):   # and the bunting across its square
+			for j in 2:
+				var row := {"x": int(sq["x"]), "z": int(sq["z"]) + (-3 if j == 0 else 3), "half": 6, "shift": j}
+				if view.grow(8).has_point(Vector2i(row["x"], row["z"])):
+					items.append([float(row["z"]) + 0.2, "bunting", row])
 	if sb.storey() == 0:
 		for g in GateArt.in_view(d, view):   # the waygates: arches of old stone with a ring of runes
 			items.append([float((g["rect"] as Rect2i).end.y) - 0.5, "gate", g])
@@ -1663,6 +1675,10 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				SkyLife.paint_glowcap(c, it[2], origin, area, centre, cell)
 			"stall":
 				SkyLife.paint_stall(c, it[2], origin, area, centre, cell, dim)
+			"fire":
+				TownLifeArt.paint_fire(c, it[2], origin, area, centre, cell, dim)
+			"bunting":
+				TownLifeArt.paint_bunting(c, it[2], origin, area, centre, cell, dim)
 			"gate":
 				var g: Dictionary = it[2]
 				var gr: Rect2i = g["rect"]

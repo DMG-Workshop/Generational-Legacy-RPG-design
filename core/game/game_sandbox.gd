@@ -143,6 +143,8 @@ func place_line() -> String:
 	var u := GameBuild.room_use(d, heir.x, heir.y, heir_y)
 	if u.is_empty() and storey() == 0:
 		var stall_hint := GameNightLife.stall_hint(d, heir.x, heir.y)
+		if stall_hint == "":
+			stall_hint = GameTownLife.hint(d, heir.x, heir.y)
 		if stall_hint != "":
 			return stall_hint if line == "" else "%s %s" % [line, stall_hint]
 		var trial_site := GameTrials.site_hint(d, heir.x, heir.y)
@@ -662,6 +664,16 @@ func use() -> Dictionary:
 			var st := GameNightLife.stall_use(d, stall)
 			log.append({"kind": "site", "text": str(st["text"])})
 			return st
+		var mstall := GameTownLife.stall_near(d, heir.x, heir.y)   # a town's market day: its stalls in the square
+		if not mstall.is_empty():
+			var mt := GameTownLife.stall_use(mstall)
+			log.append({"kind": "site", "text": str(mt["text"])})
+			return mt
+		var fire := GameTownLife.fire_near(d, heir.x, heir.y)   # a town's festival: the feast fire in the square
+		if not fire.is_empty():
+			var ft := GameTownLife.feast(d, fire)
+			log.append({"kind": "site", "text": str(ft["text"])})
+			return ft
 	var u := GameBuild.room_use(d, heir.x, heir.y, heir_y)
 	if u.is_empty() and storey() == 0:
 		var roadside := GameRoadside.use(self)   # the camp fire, a caravan's wares, a signpost to read
@@ -728,6 +740,8 @@ func name_at(fx: float, fz: float) -> Dictionary:
 	if storey() == 0:
 		for s in GameNightLife.stalls_in(d, Rect2i(floori(fx) - 2, floori(fz) - 2, 5, 5)):
 			consider.call("person", GameNightLife.text("trader"), float(s["x"]) + 0.5, float(s["z"]) + 0.5)
+		for ms in GameTownLife.stalls_in(d, Rect2i(floori(fx) - 2, floori(fz) - 2, 5, 5)):
+			consider.call("person", GameTownLife.text("trader"), float(ms["x"]) + 0.5, float(ms["z"]) + 0.5)
 	for a in creatures:
 		var def := {}
 		for c in GameData.creatures:
