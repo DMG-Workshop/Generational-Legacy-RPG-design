@@ -33,6 +33,8 @@ const Cooldown := preload("res://ui/play/autopilot_cooldown.gd")
 const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
 const EndingScreen := preload("res://ui/play/ending_screen.gd")
 const WorldMapPanel := preload("res://ui/play/world_map_panel.gd")
+const HallPanel := preload("res://ui/play/hall_panel.gd")
+const FamilyScene := preload("res://ui/play/family_scene.gd")
 const DIR := "user://test_mobile/"
 
 var checks := 0
@@ -833,6 +835,28 @@ func test_every_tooltip_reachable() -> void:
 	d.heir.age = maxf(d.heir.age, d.heir.family_min_age())
 	if not d.heir.family_founded:
 		d.found_family()
+	# the family hall (a grudge's disabled peace button carries its reason) and the wedding scene (a feast the heir cannot afford)
+	var kept_gold := d.heir.gold
+	d.heir.gold = 1
+	d.rivals = [{"name": "Edda Vale", "race_id": "human", "class_id": "warrior", "gen": d.gen, "grudge": 0.3}]
+	app.show_state()
+	await _frames(3)
+	var hall: Control = HallPanel.new()
+	hall.dynasty = d
+	app.current.add_child(hall)
+	await _frames(3)
+	await _probe(hall, "hall_panel.gd")
+	hall.queue_free()
+	await _frames(2)
+	var fam: Control = FamilyScene.new()
+	fam.dynasty = d
+	app.current.add_child(fam)
+	await _frames(3)
+	await _probe(fam, "family_scene.gd")
+	fam.queue_free()
+	await _frames(2)
+	d.rivals = []
+	d.heir.gold = kept_gold
 	d.retire()
 	app.show_state()
 	await _frames(4)

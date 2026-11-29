@@ -6,6 +6,8 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
+const HallPanel := preload("res://ui/play/hall_panel.gd")
+const ComparePanel := preload("res://ui/play/compare_panel.gd")
 
 var app: Node
 var d: GameDynasty
@@ -67,6 +69,15 @@ func _ready() -> void:
 		var c := Chronicle.new()
 		c.dynasty = d
 		add_child(c), Vector2(160, 40)))
+	if d.candidates.size() > 1:
+		foot.add_child(Kit.button("Compare heirs", func():
+			var c := ComparePanel.new()
+			c.dynasty = d
+			add_child(c), Vector2(160, 40)))
+	foot.add_child(Kit.button("Family Hall", func():
+		var hp := HallPanel.new()
+		hp.dynasty = d
+		add_child(hp), Vector2(160, 40)))
 	foot.add_child(Kit.button("Main menu", func(): app.show_title(), Vector2(160, 40)))
 
 
@@ -126,6 +137,7 @@ func _skip_tip() -> void:
 func _choose(i: int) -> void:
 	if d.gen <= 1 and UiSettings.tutorial_on():
 		UiSettings.set_tutorial(false)   # the first succession is the last thing the tips teach
+	GameRivals.note_passed_over(d, i)   # the children not chosen may hold it against the house
 	d.choose_heir(i)
 	app.autosave()
 	app.show_state()
