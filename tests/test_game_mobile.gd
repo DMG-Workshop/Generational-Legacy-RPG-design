@@ -771,6 +771,7 @@ func test_every_tooltip_reachable() -> void:
 		app.current.add_child(ip)
 		await _frames(3)
 		await _probe(ip, "item_slot.gd")
+		await _probe(ip, panel.resource_path.get_file())   # (the pack's Sort and Sell junk buttons carry tooltips too)
 		ip.queue_free()
 		await _frames(2)
 	# the open world's action bar slots (a desktop bar; a hold still shows what each is and its keys)
