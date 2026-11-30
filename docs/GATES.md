@@ -40,6 +40,13 @@ gate is moved to the nearest **dry, flat (height within 1), clear ground, off ev
 before a town gate**, with an open tile in front (`placed`, a pure function of the seed and the land, no dice). The wilds keep off the ground
 round an arch (`GameGates.claims`, asked by `GameWildsSites._spot_ok`).
 
+**The pillars are solid.** An arch's footprint is three tiles wide and two deep; every tile of it but the **passage** (the gate's own tile) is a
+pillar (`GameGates.pillars`, `GameGates.blocks`). A pillar is solid ground like a wall's stone: `GamePath.world_ground` marks it `block` (so
+walkers, the heir's pathing and the builder's "in the way" all see it) and creatures keep off it (`GameBehaviour.world_view`). The passage and
+the tile in front stay open and joined, so the arch is used from the front, within `reach`; nobody can walk round into the passage from behind or
+through the legs. It is a pure function of the seed (placement already needs a plain footprint and an open front), so `GameWorldGen` and every
+seeded fight are unchanged, and `tests/test_game_gates.gd` checks that a walker still reaches every place and every arch's front tile.
+
 * **Four at the towns**, just outside the wall and beside the road, not on it: Hearthmere, Ironford, Kingshold, Brinehaven. A **road smith**
   keeps a stall at each and sells silver (40 gold, scaled by generation, ten at a time at most).
 * **Six in the wilds beside ruins** (fallen stones at their feet): Greenvale, Whisperwood, Elderglade, Frostreach, Highcrag, Stormcoast.
