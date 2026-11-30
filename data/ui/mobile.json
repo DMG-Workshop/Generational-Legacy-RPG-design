@@ -4,6 +4,7 @@
 		"big_text_from": 1.75,
 		"narrow_rows_w": 820,
 		"figure_min_scale": 0.15,
+		"battle_tight_gap": 4,
 		"strip_in_bar_min_w": 760,
 		"default_scale_mobile": 1.25,
 		"default_scale_desktop": 1.0,

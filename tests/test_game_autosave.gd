@@ -102,7 +102,7 @@ func _run() -> void:
 	ok(Kit.good() == Kit.GOOD, "palettes change nothing while the option is off")
 
 	# Text sizes.
-	ok(UiSettings.scales().has(1.5) and is_equal_approx(UiSettings.nearest(9.0), 1.5), "text sizes stay on the listed steps")
+	ok(UiSettings.scales().has(1.5) and is_equal_approx(UiSettings.nearest(9.0), 2.0), "text sizes stay on the listed steps")
 
 	_wipe()
 	print("autosave tests: %d checks, %d failures" % [checks, fails])

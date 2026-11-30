@@ -100,13 +100,11 @@ func _ready() -> void:
 	_size_commands()
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
 	add_child(margin)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 8)
 	margin.add_child(root)
 	root_box = root
+	_fit_gaps()
 
 	top_bar = HBoxContainer.new()
 	top_bar.add_theme_constant_override("separation", 12)
@@ -257,10 +255,23 @@ func _fit_bottom() -> void:
 	hint.custom_minimum_size = Vector2(cmd_w - 40.0, 0)
 
 
+## The screen's margins and the gaps between its rows: the usual 14 and 8, but at the largest text sizes on a short
+## screen (a phone at 175% or 200%) the tight gap, so the arena keeps the height they would take.
+func _fit_gaps() -> void:
+	if root_box == null:
+		return
+	var tight := _short() and UiSettings.get_scale() >= float(UiSettings.setting("big_text_from"))
+	var edge := int(UiSettings.setting("battle_tight_gap")) if tight else 14
+	for side in ["left", "right", "top", "bottom"]:
+		(root_box.get_parent() as MarginContainer).add_theme_constant_override("margin_" + side, edge)
+	root_box.add_theme_constant_override("separation", int(UiSettings.setting("battle_tight_gap")) if tight else 8)
+
+
 ## The text size changed mid-fight: the commands are laid out again for the new room (the field
 ## follows on its own as the arena resizes). Open lists close, as they were placed for the old size.
 func relayout() -> void:
 	Kit.retap(self)   # buttons built once (Auto-battle, the result's) take the touch layout's height
+	_fit_gaps()
 	_size_commands()
 	_fit_bottom()
 	_place_strip()
