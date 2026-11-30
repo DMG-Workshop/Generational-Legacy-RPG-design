@@ -274,18 +274,24 @@ static func fit_window(win: Window) -> void:
 	var usable := DisplayServer.screen_get_usable_rect(screen)
 	if usable.size.x <= 0 or usable.size.y <= 0:
 		return
-	win.size = fit_size(Vector2(usable.size))
+	var size := fit_size(Vector2(usable.size), win.size)
+	if size == win.size:
+		return
+	win.size = size
 	win.position = usable.position + (usable.size - win.size) / 2
 
 
 ## The window size for a usable screen area: `window_screen_share` of it, in the 16:9 shape of the base 1280 by 720.
-static func fit_size(usable: Vector2) -> Vector2i:
+## It only grows the window: where that share is no larger than `current` (a small screen), `current` is kept.
+static func fit_size(usable: Vector2, current := Vector2i.ZERO) -> Vector2i:
 	var want := usable * float(setting("window_screen_share"))
 	var aspect := 1280.0 / 720.0
 	if want.x / want.y > aspect:
 		want.x = want.y * aspect
 	else:
 		want.y = want.x / aspect
+	if int(want.x) <= current.x or int(want.y) <= current.y:
+		return current
 	return Vector2i(int(want.x), int(want.y))
 
 

@@ -199,5 +199,7 @@ func test_fit_size() -> void:
 	ok(s.y <= int(2100 * float(UiSettings.setting("window_screen_share"))) and s.y > 1500, "and takes most of a 4K screen (%s)" % str(s))
 	var narrow := UiSettings.fit_size(Vector2(1366, 728))
 	ok(narrow.x <= 1366 and narrow.y <= 728, "a small laptop's window fits its screen (%s)" % str(narrow))
+	ok(UiSettings.fit_size(Vector2(1280, 720), Vector2i(1280, 720)) == Vector2i(1280, 720), "a screen no larger than the window keeps the window's size (never shrunk)")
+	ok(UiSettings.fit_size(Vector2(3840, 2100), Vector2i(1280, 720)) == s, "a large screen still grows it")
 	UiSettings.fit_window(root)
 	ok(root.size == Vector2i(1280, 720), "headless runs leave the window alone")
