@@ -154,3 +154,6 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
 
 ### Mods
 - **Mod support.** Players can load their own mods or other people's, each in their own game. Content is already data-driven (JSON), which is the base for this.
+
+- Item 36 (loading and stutter): `tools/perf_harness.gd` times the open world's hot spots; the tile view now fills new chunks a few a frame, nearest first (`tiles.fills_per_frame`), cutting the worst walking frame from 378 ms to 133 ms and a far jump from 1 s to 90 ms. Figures and leftovers in `docs/PERF.md`; `tests/test_game_perf.gd`.
+- Item 38 (report on every screen): a small Report button sits over every screen and panel (`GameApp.report_button`), the pause screen has a Report a problem row, and the report (save and a fight in progress included) opens above any panel, one at a time; back closes it. Screens changed: the button is new on every screen, and the pause screen has one more row.

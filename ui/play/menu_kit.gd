@@ -81,7 +81,7 @@ static func validate() -> Array:
 			seen[str(r["id"])] = true
 			if str(r["label"]).length() > 28:
 				bad.append("menus.json: the label of %s row %s is longer than 28 characters" % [kind, r["id"]])
-	for id in ["resume", "options", "text", "main", "quit"]:
+	for id in ["resume", "options", "report", "text", "main", "quit"]:
 		if label_of("pause", id) == id:
 			bad.append("menus.json: the pause screen needs a %s row" % id)
 	for id in ["continue", "new", "options", "quit"]:

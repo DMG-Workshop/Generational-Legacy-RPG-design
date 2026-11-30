@@ -14,6 +14,8 @@ var d: GameDynasty
 var layers := {}          # Vector2i chunk -> TileMapLayer
 var tile_set: TileSet
 var fills := 0            # chunks filled so far (for tests)
+var fill_budget := 0      # most chunks one show_view may fill (0: no limit); the nearest to the view come first, the rest on the next calls (roadmap item 36)
+var waiting := 0          # chunks the last show_view wanted but left for later because of the budget
 var interior_id := ""     # the interior shown instead of the open world ("" shows the world)
 var interior := {}        # its cells, "x,z" -> floor, door, exit or wall (GameInterior.cells); nothing is drawn elsewhere
 var dungeon: DungeonView = null   # a dungeon's floor in its own theme (GameDungeonArt), drawn in place of the chunks while the heir is in one
@@ -236,9 +238,21 @@ func show_view(centre: Vector2, half: Vector2) -> void:
 		_still = UiSettings.reduced_motion()   # the option changed: the water plays or holds
 		GroundArt.set_still(tile_set.get_source(1), kinds(), _still)
 	var want := wanted(centre, half, int(settings()["keep"]))
+	var fills_now := 0
+	var missing: Array = []
 	for c in want:
 		if not layers.has(c):
-			_fill(c)   # a new chunk gets its storey layer here when a storey is shown
+			missing.append(c)
+	if fill_budget > 0 and missing.size() > fill_budget:
+		var mid := chunk_of(floori(centre.x), floori(centre.y))
+		missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
+	waiting = 0
+	for c in missing:
+		if fill_budget > 0 and fills_now >= fill_budget:
+			waiting += 1
+			continue
+		_fill(c)   # a new chunk gets its storey layer here when a storey is shown
+		fills_now += 1
 	for c in layers.keys():
 		if not want.has(c):
 			(layers[c] as TileMapLayer).queue_free()
@@ -672,6 +686,8 @@ static func validate() -> Array:
 		return bad
 	if int(s["px"]) < 4 or int(s["chunk"]) < 4 or int(s["keep"]) < 0:
 		bad.append("sandbox.json: tiles px and chunk must be at least 4 and keep 0 or more")
+	if int(s.get("fills_per_frame", 0)) < 0:
+		bad.append("sandbox.json: tiles.fills_per_frame must be 0 (no limit) or more")
 	if float(s["below_shade"]) <= 0.0 or float(s["below_shade"]) > 1.0:
 		bad.append("sandbox.json: tiles.below_shade must be above 0 and at most 1")
 	var glyphs: Dictionary = all_glyphs()
