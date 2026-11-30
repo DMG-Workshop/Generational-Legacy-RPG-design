@@ -333,7 +333,6 @@ func _make_report_button() -> void:
 	report_button.focus_mode = Control.FOCUS_NONE
 	report_button.flat = true
 	report_button.modulate = Color(1, 1, 1, 0.55)
-	report_button.tooltip_text = "Report a problem: makes a report with your save to copy or save. Nothing is sent."
 	report_button.add_theme_font_size_override("font_size", 12)
 	report_button.z_index = 50
 	report_button.custom_minimum_size = Vector2(64, UiSettings.tap_h(24))
