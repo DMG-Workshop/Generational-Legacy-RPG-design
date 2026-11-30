@@ -137,6 +137,15 @@ func _ready() -> void:
 		_choice(krow, "On", on, func(): app.set_access(key, true))
 		_choice(krow, "Off", not on, func(): app.set_access(key, false))
 		pg_access.add_child(_why(opt[2]))
+	pg_access.add_child(Kit.label("Colour-blind palette", 15, Kit.TEXT))
+	var palrow := HBoxContainer.new()
+	palrow.name = "PaletteRow"
+	palrow.add_theme_constant_override("separation", 8)
+	pg_access.add_child(palrow)
+	for pid in UiSettings.PALETTES:
+		var palette_id: String = pid
+		_choice(palrow, "Blue and orange" if palette_id == "blue_orange" else "Teal and red", UiSettings.palette() == palette_id, func(): app.set_palette(palette_id))
+	pg_access.add_child(_why("Used while Colour-blind colours is on. Blue and orange suit red-green colour blindness; teal and red suit blue-yellow."))
 	if GameLocale.offered().size() > 1:   # nothing to choose until there is a second language
 		pg_gen.add_child(Kit.label("Language", 17, Kit.ACCENT))
 		var lrow := HBoxContainer.new()

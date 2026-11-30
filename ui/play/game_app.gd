@@ -21,6 +21,8 @@ const DeathPanel := preload("res://ui/play/death_panel.gd")
 const EndingScreen := preload("res://ui/play/ending_screen.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const Toast := preload("res://ui/play/toast.gd")
+const SaveIcon := preload("res://ui/play/save_icon.gd")
+var save_icon: Control   # the "Saved" icon (watches the dynasty in use)
 
 var dynasty: GameDynasty
 var slot := 1   # the save slot in use (GameSaves); GameDynasty.save_path is its file
@@ -28,6 +30,8 @@ var boot_in_world := false   # set by main.gd for the real game: launch straight
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
 var current: Control
+var report_button: Button   # on every screen, over the panels: Report a problem (the report holds the save, a fight in progress included)
+var _report: Control        # the report panel while it is open
 var bg: ColorRect
 var frame: Control
 var hints: Node
@@ -46,6 +50,7 @@ func _ready() -> void:
 	GameSaves.base = GameDynasty.save_path   # slot 1 is the file the game already saved to
 	use_slot(maxi(1, GameSaves.newest()))   # start on the slot played last
 	UiSettings.apply(get_window())
+	get_window().title = GameProduct.window_title()
 	GraphicsSettings.apply()
 	GameLocale.set_locale(UiSettings.locale())
 	WorldInput.install()   # the open world's actions: nothing reads them until there is a sandbox screen
@@ -70,6 +75,9 @@ func _ready() -> void:
 	add_child(frame)
 	hints = TouchHint.new()
 	add_child(hints)
+	save_icon = SaveIcon.new()
+	add_child(save_icon)
+	_make_report_button()
 	get_viewport().size_changed.connect(apply_safe_area)
 	apply_safe_area()
 	# The real game (main.gd) opens the 2D open world at once when the player wants it (the menu's Start in), a house is saved and the
@@ -143,6 +151,7 @@ func show_title() -> void:
 
 func new_game(p_name: String, class_id: String, bloodline: String, p_seed: int, race_id: String = "human", p_sex: String = GameSex.MALE, p_subclass: String = "", p_hard: Dictionary = {}, open_world: bool = false) -> void:
 	dynasty = GameDynasty.new_game(p_seed, p_name, class_id, bloodline, race_id, p_sex, p_subclass, p_hard)
+	save_icon.watch(dynasty)
 	dynasty.save_to_disk()
 	show_state()
 	if open_world:
@@ -156,6 +165,7 @@ func continue_game(open_world: bool = false, booting: bool = false) -> void:
 	if booting and d.battle != null:
 		return   # a launch never drops the player into a fight that was left open: the title comes first, and Continue resumes it
 	dynasty = d
+	save_icon.watch(dynasty)
 	show_state()
 	if open_world:
 		_open_world_first()
@@ -261,6 +271,11 @@ func set_access(key: String, on: bool) -> void:
 	_relayout()
 
 
+func set_palette(id: String) -> void:
+	UiSettings.set_palette(id)
+	_relayout()
+
+
 ## The menu's Language (shown once there is more than one to offer).
 func set_locale(id: String) -> void:
 	if UiSettings.set_locale(id):
@@ -306,10 +321,36 @@ func open_controls() -> Control:
 
 
 func open_report() -> Control:
+	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
+		return _report   # one at a time, whichever button asked
 	var r: Control = ReportPanel.new()
 	r.app = self
-	current.add_child(r)
+	add_child(r)   # over every screen and panel, whatever is open
+	r.z_index = 100
+	_report = r
+	if report_button != null:
+		report_button.visible = false
+		r.tree_exited.connect(func():
+			if report_button != null:
+				report_button.visible = true)
 	return r
+
+
+## The small Report button every screen has (title, life, fight, open world and its pause screen and panels). It sits low in the
+## middle, faint until looked for, and is as tall as a touch target on a phone.
+func _make_report_button() -> void:
+	report_button = Button.new()
+	report_button.text = "Report"
+	report_button.name = "ReportButton"
+	report_button.focus_mode = Control.FOCUS_NONE
+	report_button.flat = true
+	report_button.modulate = Color(1, 1, 1, 0.55)
+	report_button.add_theme_font_size_override("font_size", 12)
+	report_button.z_index = 50
+	report_button.custom_minimum_size = Vector2(64, UiSettings.tap_h(24))
+	report_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	report_button.pressed.connect(func(): open_report())
+	add_child(report_button)
 
 
 ## The menu's Tutorial tips: whether the first-heir tips show.
@@ -379,6 +420,9 @@ func go_back() -> String:
 		return "hint"
 	if current.has_method("back") and current.back():
 		return "screen"
+	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
+		_report.queue_free()
+		return "closed"
 	var top := _top_closable(current)
 	if top != null:
 		(top.get_meta("back_close") as Callable).call()

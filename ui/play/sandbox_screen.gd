@@ -229,6 +229,7 @@ func _ready() -> void:
 		_make_action_buttons()
 	_refresh_status()
 	_sync_tiles()
+	tile_view.fill_budget = int(TileView.settings().get("fills_per_frame", 0))   # the first view is whole; after it new chunks come in a few a frame (no hitch crossing a chunk border)
 	toast = Toast.attach(self)
 	_open_hud.call_deferred()   # the panes that stay up (once the screen has its size)
 
@@ -304,6 +305,8 @@ func _process(delta: float) -> void:
 		sb.dirty.clear()
 	if sb.arrived != "":
 		last_line = str(sb.log[sb.log.size() - 1]["text"])   # walked into a place: say so
+		if GameTravel.is_town(sb.arrived):
+			_save()   # every town visit is saved (no dice; the same write as the timed save)
 		sb.arrived = ""
 	_tick_wait -= delta
 	while _tick_wait <= 0.0:

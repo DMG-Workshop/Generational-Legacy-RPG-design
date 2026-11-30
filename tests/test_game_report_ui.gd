@@ -54,6 +54,7 @@ func _run() -> void:
 	await test_report_from_the_title()
 	await test_report_in_a_fight()
 	await test_closed_badly()
+	await test_button_everywhere()
 	test_env()
 	GameErrorLog.remove()
 	_wipe()
@@ -99,7 +100,7 @@ func _menu() -> Control:
 
 
 func _panel() -> Control:
-	for c in app.current.get_children():
+	for c in app.get_children() + app.current.get_children():
 		if c is ReportPanel and not c.is_queued_for_deletion():
 			return c
 	return null
@@ -271,6 +272,70 @@ func test_report_in_a_fight() -> void:
 	ok(d != null and d.battle != null and d.battle.enemies.size() == app.dynasty.battle.enemies.size(), "a report made in a fight opens in that fight")
 	_panel().queue_free()
 	_menu().queue_free()
+	await _frames(2)
+
+
+## The Report button is on every screen, over the panels, opens one panel at a time, and the report carries the save.
+func test_button_everywhere() -> void:
+	app.show_title()
+	await _frames(3)
+	ok(app.report_button != null and app.report_button.is_visible_in_tree(), "the title has a Report button")
+	app.new_game("Tess", "warrior", "faetouched", 31)
+	await _frames(3)
+	ok(app.report_button.is_visible_in_tree(), "the life screen has one")
+	app.report_button.pressed.emit()
+	await _frames(2)
+	var p1: Control = _panel()
+	ok(p1 != null and not app.report_button.visible, "pressing it opens the report and tucks the button away")
+	app.report_button.visible = true
+	app.report_button.pressed.emit()
+	ok(_panel() == p1, "a second press opens no second panel")
+	Clipboard.fake_text = ""
+	_btn("Copy report", p1).pressed.emit()
+	await _frames(2)
+	var read := GameReport.from_text(Clipboard.fake_text)
+	ok(read["ok"] and read["report"]["save"] != null and str(read["report"]["save"].get("dynasty_name", "")) == app.dynasty.dynasty_name, "the report carries the save of the house")
+	ok(app.go_back() == "closed", "back closes the report")
+	await _frames(3)
+	ok(_panel() == null and app.report_button.visible, "and the button comes back")
+	# a fight
+	app.dynasty.start_hunt("hunt")
+	app.show_state()
+	await _frames(3)
+	ok(app.dynasty.battle != null and app.report_button.is_visible_in_tree(), "a fight has one")
+	app.report_button.pressed.emit()
+	await _frames(2)
+	Clipboard.fake_text = ""
+	_btn("Copy report", _panel()).pressed.emit()
+	read = GameReport.from_text(Clipboard.fake_text)
+	var d := GameReport.dynasty(read["report"]) if read["ok"] else null
+	ok(d != null and d.battle != null, "a report from the fight's button holds the fight")
+	_panel().queue_free()
+	await _frames(3)
+	# the open world's pause screen
+	app.dynasty.battle = null
+	app.dynasty.state = "life"
+	app.show_state()
+	await _frames(2)
+	var scr: Control = load("res://ui/play/sandbox_screen.gd").new()
+	scr.app = app
+	app.current.add_child(scr)
+	scr.size = Vector2(1280, 720)
+	await _frames(3)
+	scr.open_pause()
+	await _frames(3)
+	var pause: Control = null
+	for c in scr.get_children():
+		if c.get_script() != null and str(c.get_script().resource_path).ends_with("pause_panel.gd"):
+			pause = c
+	ok(pause != null and pause.buttons.has("report"), "the pause screen has a Report a problem row")
+	if pause != null:
+		pause.do("report")
+		await _frames(2)
+		ok(_panel() != null, "and it opens the report")
+		_panel().queue_free()
+		await _frames(2)
+	scr.queue_free()
 	await _frames(2)
 
 

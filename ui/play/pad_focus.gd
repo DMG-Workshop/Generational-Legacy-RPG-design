@@ -47,6 +47,9 @@ static func _bind(action: String, button: JoyButton) -> void:
 func layer() -> Control:
 	if app.current == null:
 		return null
+	var rep: Variant = app._report   # a Variant: a freed panel cannot be held in a typed variable
+	if rep != null and is_instance_valid(rep) and not (rep as Control).is_queued_for_deletion():
+		return rep as Control   # the report panel sits on the app itself, over every screen and panel
 	var top: Control = app._top_closable(app.current)
 	return top if top != null else app.current
 

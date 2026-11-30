@@ -172,7 +172,7 @@ func test_back_and_start() -> void:
 	app.open_report()
 	await _frames(4)
 	var report: Control = null
-	for c in app.current.get_children():
+	for c in app.current.get_children() + app.get_children():   # the report opens on the app itself, above every screen (item 38)
 		if c is ReportPanel:
 			report = c
 	ok(report != null and _inside(_focus(), report), "a panel opened over the menu takes the focus from it")

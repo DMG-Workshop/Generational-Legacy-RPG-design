@@ -51,6 +51,8 @@ static func stored(key: String, fallback: Variant) -> Variant:
 	var cf := ConfigFile.new()
 	if cf.load(path) != OK:
 		return fallback
+	if not cf.has_section_key("ui", key):
+		return fallback   # a null fallback counts as "no default" to get_value and logs an error
 	return cf.get_value("ui", key, fallback)
 
 
@@ -76,6 +78,20 @@ static func access_on(key: String) -> bool:
 
 static func colour_blind() -> bool:
 	return access_on("colour_blind")
+
+
+## Which colour-blind palette the option uses: "blue_orange" (red-green trouble, the default) or "teal_red" (blue-yellow trouble).
+## A missing or damaged value reads as the default. Only matters while colour_blind() is on.
+const PALETTES := ["blue_orange", "teal_red"]
+
+
+static func palette() -> String:
+	var v: Variant = stored("colour_palette", "blue_orange")
+	return str(v) if typeof(v) == TYPE_STRING and PALETTES.has(str(v)) else "blue_orange"
+
+
+static func set_palette(id: String) -> bool:
+	return PALETTES.has(id) and store("colour_palette", id)
 
 
 static func high_contrast() -> bool:

@@ -19,7 +19,7 @@ var said: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_meta("back_close", func(): queue_free())
-	z_index = 21   # above the menu it was opened from
+	z_index = 100   # above the menu, battle or panel it was opened from
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.7)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

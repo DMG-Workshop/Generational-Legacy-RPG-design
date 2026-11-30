@@ -1,0 +1,121 @@
+name: Weekly build
+
+# Every Monday: the smoke play (a seeded life through the real screens), every game suite and the data check, then
+# the Windows exe, kept for 14 days as the week's build to play through with docs/PLAYTEST.md. It also starts by
+# hand from the Actions tab. It does not touch release.yml, which stays a manual and release-triggered build.
+
+on:
+  schedule:
+    - cron: "43 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-build
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Smoke play and data check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+      - name: Data check
+        run: |
+          set -o pipefail
+          godot --headless --path . -s res://tools/check_data.gd 2>&1 | tee data.log
+          if grep -q 'SCRIPT ERROR' data.log; then echo "::error::The data check printed a script error."; exit 1; fi
+      - name: Smoke play on three seeds
+        run: |
+          set -o pipefail
+          for seed in 7 21 77; do
+            godot --headless --path . -s res://tools/smoke_play.gd -- seed=$seed gens=3 2>&1 | tee -a smoke.log
+          done
+          if grep -q 'SCRIPT ERROR' smoke.log; then echo "::error::The smoke play printed a script error."; exit 1; fi
+          [ "$(grep -c 'smoke play: OK' smoke.log)" = "3" ] || { echo "::error::A smoke play did not finish OK."; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logs
+          path: "*.log"
+          retention-days: 14
+
+  suites:
+    name: List suites
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.list.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          list=$(ls tests/test_game_*.gd tests/test_round_determinism.gd | sed 's#^tests/##; s#\.gd$##' | grep -E '^[a-z0-9_]+$' | jq -R . | jq -sc .)
+          echo "suites=$list" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.suite }}
+    needs: suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJson(needs.suites.outputs.suites) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+      - name: Run the suite
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -o pipefail
+          godot --headless --path . -s "res://tests/${SUITE}.gd" 2>&1 | tee suite.log
+          if grep -q 'SCRIPT ERROR' suite.log; then
+            echo "::error::${SUITE} printed a script error; the checks after it did not run."
+            exit 1
+          fi
+
+  windows:
+    name: Build the Windows exe
+    needs: [smoke, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+        with:
+          templates: "true"
+      - name: Build the Windows exe
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          godot --headless --path . --export-release "Windows Desktop" dist/GenerationalLegacy-windows-x86_64-weekly.exe 2>&1 | tee windows.log
+          if grep -q '^ERROR:' windows.log; then
+            echo "::error::The Windows export printed an error."
+            exit 1
+          fi
+          test "$(stat -c %s dist/GenerationalLegacy-windows-x86_64-weekly.exe)" -gt 10000000
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekly-windows-build
+          path: dist/*
+          retention-days: 14
+          if-no-files-found: error
+
+  summary:
+    name: Weekly result
+    needs: [smoke, test, windows]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Everything passed
+        env:
+          RESULTS: ${{ needs.smoke.result }} ${{ needs.test.result }} ${{ needs.windows.result }}
+        run: |
+          echo "smoke, suites, windows: ${RESULTS}"
+          [ "${RESULTS}" = "success success success" ]
