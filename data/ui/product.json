@@ -1,0 +1,51 @@
+{
+  "_about": "The product's name, tagline and store text, in one place. Rename the game here (name, short_name, full_name), then run tools/store_page.gd to remake docs/STORE.md. full_name must match application/config/name in project.godot, which Godot reads before any script runs. The Android and Windows export names in export_presets.cfg are listed in docs/STORE.md under Renaming.",
+  "name": "Generational Legacy",
+  "short_name": "Legacy",
+  "full_name": "Generational Legacy RPG",
+  "tagline": "Live a life. Die. Your heir carries the house on.",
+  "window_title": "{name}",
+  "title_sub": "Found a dynasty. Every heir inherits your blood, your curses and your legend.",
+  "company": "DMG Workshop",
+  "splash": {
+    "image": "res://assets/product/splash.png",
+    "background": "#14121c",
+    "seconds": 1.5
+  },
+  "icon": {
+    "source": "res://icon.svg",
+    "files": ["assets/product/icon_1024.png", "assets/product/icon_512.png", "assets/product/icon_foreground_432.png", "assets/product/icon_background_432.png", "assets/product/icon_monochrome_432.png"]
+  },
+  "store": {
+    "category": "Role Playing",
+    "genres": ["RPG", "Dynasty", "Roguelite", "Pixel art"],
+    "short": "A family saga of a million generations: live one life, then play the heir.",
+    "long": [
+      "Play an entire family across millions of years. Each hero lives one life: train, hunt, trade, wed, and fall. Then you play the child, and your old hero becomes the parent in the family tree.",
+      "What you do passes down. Traits mutate, heirlooms are handed on, debts and curses follow the bloodline, and the world remembers what your grandparents did.",
+      "Fight side-view battles with a party of companions, learn class skills and feats, and take on the legends that rise again with every Age. Or turn auto-battle on and let the family fight on its own.",
+      "Walk the open world, dig, build a homestead, raise creatures and open gates to other realms. Choose Hard mode with permadeath or an iron-man save if you want the stakes to be real.",
+      "Your saves and settings stay on your device. Nothing is sent anywhere."
+    ],
+    "features": [
+      "999,999 generations, grouped into Ages with their own legends",
+      "Inheritance of traits, heirlooms, titles and curses",
+      "Side-view party battles with auto-battle and manual commands",
+      "An open world to walk, dig and build in",
+      "Three save slots with backups, text size and colour-blind options",
+      "Plays on Windows, Linux, macOS and Android"
+    ],
+    "age_note": "Fantasy violence. No online features, purchases or ads.",
+    "keywords": ["dynasty", "legacy", "family", "generations", "jrpg", "pixel", "roguelite", "offline"]
+  },
+  "screenshots": [
+    {"id": "store_life", "caption": "Live a life: hunt, train, trade and build the house.", "preview": "tests/screenshots/life.png"},
+    {"id": "store_battle", "caption": "Side-view battles with your party and companions.", "preview": "tests/screenshots/battle_town.png"},
+    {"id": "store_battle_swamp", "caption": "Every region is its own fight, with weather and seasons.", "preview": "tests/screenshots/battle_swamp.png"},
+    {"id": "store_map", "caption": "Travel a map of towns, wilds and dungeons.", "preview": "tests/screenshots/map.png"},
+    {"id": "store_skill_tree", "caption": "Grow a skill tree that your heirs inherit.", "preview": "tests/screenshots/skill_tree.png"},
+    {"id": "store_chronicle", "caption": "The chronicle keeps the family tree and every deed.", "preview": "tests/screenshots/chronicle.png"},
+    {"id": "store_phone_life", "caption": "Made for the phone too, with big touch targets.", "preview": "tests/screenshots/phone_life.png"},
+    {"id": "store_phone_battle", "caption": "Fights fit a phone held sideways.", "preview": "tests/screenshots/phone_battle.png"}
+  ]
+}

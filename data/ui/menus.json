@@ -25,7 +25,7 @@
       {"id": "about", "label": "About", "hint": "Credits and where the game keeps its files."},
       {"id": "quit", "label": "Quit", "hint": "Leave the game."}
     ],
-    "titles": {"menu": "GENERATIONAL LEGACY", "new": "New dynasty", "slots": "Save slots"}
+    "titles": {"menu": "{name}", "new": "New dynasty", "slots": "Save slots"}
   },
   "pause": {
     "title": "Paused",
@@ -74,7 +74,7 @@
   "about": {
     "title": "About",
     "lines": [
-      "Generational Legacy: live a life, die, and your heir carries the house on.",
+      "{name}: live a life, die, and your heir carries the house on.",
       "Made with Godot 4. Pixel font: Silkscreen.",
       "Saves and settings stay on this device; nothing is sent anywhere."
     ]

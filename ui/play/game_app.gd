@@ -46,6 +46,7 @@ func _ready() -> void:
 	GameSaves.base = GameDynasty.save_path   # slot 1 is the file the game already saved to
 	use_slot(maxi(1, GameSaves.newest()))   # start on the slot played last
 	UiSettings.apply(get_window())
+	get_window().title = GameProduct.window_title()
 	GraphicsSettings.apply()
 	GameLocale.set_locale(UiSettings.locale())
 	WorldInput.install()   # the open world's actions: nothing reads them until there is a sandbox screen

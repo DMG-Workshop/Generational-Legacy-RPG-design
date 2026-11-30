@@ -60,12 +60,12 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	center.add_child(box)
 
-	var title := Kit.label(str(MenuKit.data()["main"]["titles"]["menu"]), 44 if not narrow else 34, Kit.ACCENT)
+	var title := Kit.label(GameProduct.title(), 44 if not narrow else 34, Kit.ACCENT)
 	title_label = title
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(SkinScreen.ribbon(title, 44 if not narrow else 30))
-	var sub := Kit.label("Found a dynasty. Every heir inherits your blood, your curses and your legend.", 16, Kit.dim())
+	var sub := Kit.label(GameProduct.text("title_sub"), 16, Kit.dim())
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub_label = sub
@@ -451,7 +451,7 @@ func _main_do(id: String) -> void:
 func _show_page(id: String) -> void:
 	page = id
 	var titles: Dictionary = MenuKit.data()["main"]["titles"]
-	title_label.text = str(titles.get(id, titles["menu"]))
+	title_label.text = GameProduct.title() if id == "menu" else str(titles.get(id, titles["menu"]))
 	sub_label.visible = id == "menu"
 	menu_box.visible = id == "menu"
 	new_box.visible = id != "menu"
