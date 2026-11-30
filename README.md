@@ -34,6 +34,9 @@ Play one heir's full life, then continue as their child while your old character
 /docs/GDD.md             Full game design
 /docs/ROADMAP.md         What is done and what is next
 /docs/MOBILE.md          Touch, text size and Android/iOS export
+/docs/STORE.md           Store page text, made from data/ui/product.json
+/docs/PLAYTEST.md        The 15-minute playtest checklist and the smoke play
+/docs/TRAILER.md         Trailer storyboard
 /CLAUDE.md               Project guidance & architecture
 /data/                   JSON content: classes, combat, game balance, ui, ...
 /core/game/              Game logic (no rendering)
