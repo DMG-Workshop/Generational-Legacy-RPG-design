@@ -369,10 +369,16 @@ func test_screen() -> void:
 		# the tiles the view needs are there (zoomed right out the view is wide)
 		var half := area * 0.5 / cell
 		var want := TileView.wanted(Vector2(scr.sb.heir) + scr.cam, half + Vector2(1, 1), int(TileView.settings()["keep"]))
-		var have := true
-		for c in want:
-			if not scr.tile_view.layers.has(c):
-				have = false
+		# the tile view fills a few new chunks a frame (item 36), the nearest first: give it frames to catch up
+		var have := false
+		for _f in 120:
+			have = true
+			for c in want:
+				if not scr.tile_view.layers.has(c):
+					have = false
+			if have:
+				break
+			scr._process(0.016)
 		ok(have, "zoom %s: every chunk of the view (and the %d beyond) is loaded: %d" % [str(z), int(TileView.settings()["keep"]), want.size()])
 		ok(absf(scr.tile_view.scale.x - cell / float(TileView.settings()["px"])) < 0.001, "zoom %s: and the tiles are scaled to the cell" % str(z))
 	# the wheel and the keys ease the zoom; the look keys still work
