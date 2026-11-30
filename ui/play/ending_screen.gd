@@ -3,11 +3,13 @@
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
 
 var app: Node
 var d: GameDynasty
+var stacked := false   # the three columns one above the other
 
 
 func _ready() -> void:
@@ -30,16 +32,29 @@ func _ready() -> void:
 	root.add_child(_wrapped("%s and %s, %s since %s set out from %s." % [GameAges.count(d.gen, "generation"), GameAges.count(d.age_number(), "Age"), GameAges.count(int(d.world.year), "year"), founder.get("name", "the founder"), start], 17, Kit.TEXT))
 	root.add_child(_wrapped(_last_heir_text(d.last_death), 16, Kit.dim()))
 
-	var cols := HBoxContainer.new()
+	# Three columns side by side; on a narrow screen (a phone at a big text size) they stack and the stack scrolls.
+	stacked = UiSettings.room(self).x < float(UiSettings.setting("narrow_rows_w"))
+	var cols := GridContainer.new()
+	cols.columns = 1 if stacked else 3
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cols.add_theme_constant_override("separation", 12)
-	root.add_child(cols)
+	cols.add_theme_constant_override("h_separation", 12)
+	cols.add_theme_constant_override("v_separation", 12)
+	if stacked:
+		var outer := ScrollContainer.new()
+		outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		outer.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		outer.add_child(cols)
+		root.add_child(outer)
+	else:
+		root.add_child(cols)
 	_greatest(_column(cols, "Greatest heirs"))
 	_legends(_column(cols, "Legends slain"))
 	_deaths(_column(cols, "How they died"))
 
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 10)
+	var foot := HFlowContainer.new()   # wraps to a second row when a big text size leaves no width for both
+	foot.add_theme_constant_override("h_separation", 10)
+	foot.add_theme_constant_override("v_separation", 10)
 	root.add_child(foot)
 	foot.add_child(Kit.button("Chronicle", func():
 		var c := Chronicle.new()
@@ -56,9 +71,12 @@ func _last_heir_text(rec: Dictionary) -> String:
 	return "The last heir, %s %s." % [who, how]
 
 
-func _column(cols: HBoxContainer, title: String) -> VBoxContainer:
+func _column(cols: GridContainer, title: String) -> VBoxContainer:
 	var p := Kit.panel()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if stacked:
+		p.custom_minimum_size.y = 200.0
 	cols.add_child(p)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

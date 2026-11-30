@@ -100,13 +100,11 @@ func _ready() -> void:
 	_size_commands()
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
 	add_child(margin)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 8)
 	margin.add_child(root)
 	root_box = root
+	_fit_gaps()
 
 	top_bar = HBoxContainer.new()
 	top_bar.add_theme_constant_override("separation", 12)
@@ -257,10 +255,23 @@ func _fit_bottom() -> void:
 	hint.custom_minimum_size = Vector2(cmd_w - 40.0, 0)
 
 
+## The screen's margins and the gaps between its rows: the usual 14 and 8, but at the largest text sizes on a short
+## screen (a phone at 175% or 200%) the tight gap, so the arena keeps the height they would take.
+func _fit_gaps() -> void:
+	if root_box == null:
+		return
+	var tight := _short() and UiSettings.get_scale() >= float(UiSettings.setting("big_text_from"))
+	var edge := int(UiSettings.setting("battle_tight_gap")) if tight else 14
+	for side in ["left", "right", "top", "bottom"]:
+		(root_box.get_parent() as MarginContainer).add_theme_constant_override("margin_" + side, edge)
+	root_box.add_theme_constant_override("separation", int(UiSettings.setting("battle_tight_gap")) if tight else 8)
+
+
 ## The text size changed mid-fight: the commands are laid out again for the new room (the field
 ## follows on its own as the arena resizes). Open lists close, as they were placed for the old size.
 func relayout() -> void:
 	Kit.retap(self)   # buttons built once (Auto-battle, the result's) take the touch layout's height
+	_fit_gaps()
 	_size_commands()
 	_fit_bottom()
 	_place_strip()
@@ -688,7 +699,7 @@ func _layout() -> void:
 	if arena == null or hero_node == null:
 		return
 	# The field is drawn for an arena about 460 tall; a shorter one shrinks the figures to match.
-	figure_scale = clampf(arena.size.y / 460.0, 0.45, 1.0)
+	figure_scale = clampf(arena.size.y / 460.0, float(UiSettings.setting("figure_min_scale")), 1.0)   # (a phone at 200% text leaves the arena very little height)
 	for n in [hero_node] + ally_nodes.map(func(a): return a["root"]) + enemy_nodes.map(func(e): return e["root"]):
 		(n as Control).scale = Vector2(figure_scale, figure_scale)
 	hero_node.position = _spot(hero_node, _px(b.unit_point(-1)), 90.0)
@@ -1401,7 +1412,8 @@ func set_auto(on: bool) -> void:
 func _place_strip() -> void:
 	if strip == null:
 		return
-	var in_bar := _short()
+	# On a short screen the strip stands in the top bar, if the bar has the width for it beside the buttons.
+	var in_bar := _short() and UiSettings.room(self).x >= float(UiSettings.setting("strip_in_bar_min_w"))
 	var want: Node = top_bar if in_bar else root_box
 	if strip.get_parent() != want:
 		if strip.get_parent() != null:
@@ -1410,7 +1422,7 @@ func _place_strip() -> void:
 		want.move_child(strip, 1)   # under the top bar, or between the title and the Auto-battle button
 	strip.visible = not auto
 	title_label.visible = not (in_bar and strip.visible)
-	_place_orders(in_bar)
+	_place_orders(_short())
 
 
 func _sync_strip() -> void:

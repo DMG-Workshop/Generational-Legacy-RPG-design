@@ -620,27 +620,38 @@ func _afford(cost: int) -> Color:
 
 func _row(title: String, color: Color, sub: String, middle: Control, price_text: String, buttons: Array, tip: String, price_color: Color = Kit.ACCENT) -> PanelContainer:
 	var p := PanelSkin.row(self, Kit.PANEL)
+	# A narrow room (a phone at 175% or 200% text) stacks the row: name and price on top, the effects under
+	# them, the buttons in a wrapping line below. The wide layout is one line, as before.
+	var narrow := Kit.overlay_room(self) < float(UiSettings.setting("narrow_rows_w"))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
-	p.add_child(hb)
+	if narrow:
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 4)
+		p.add_child(stack)
+		stack.add_child(hb)
+	else:
+		p.add_child(hb)
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 0)
-	left.custom_minimum_size = Vector2(left_w, 0)
+	left.custom_minimum_size = Vector2(0 if narrow else left_w, 0)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
 	left.mouse_filter = Control.MOUSE_FILTER_PASS
 	left.tooltip_text = tip
 	hb.add_child(left)
 	var t := Kit.label(title, 16, color)
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t.custom_minimum_size = Vector2(left_w, 0)
+	t.custom_minimum_size = Vector2(0 if narrow else left_w, 0)
 	left.add_child(t)
 	if sub != "":
 		var s := Kit.label(sub, 12, Kit.dim())
 		s.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		s.custom_minimum_size = Vector2(left_w, 0)
+		s.custom_minimum_size = Vector2(0 if narrow else left_w, 0)
 		left.add_child(s)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hb.add_child(middle)
+	if not narrow:
+		hb.add_child(middle)
 	var pr: Control
 	if PanelSkin.on(self) and price_text != "":
 		pr = PanelSkin.coin_text(self, price_text, price_color, 15)   # a gold coin beside the price
@@ -651,11 +662,20 @@ func _row(title: String, color: Color, sub: String, middle: Control, price_text:
 	pr.custom_minimum_size = Vector2(84, 0)
 	pr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(pr)
+	var btn_parent: Control = hb
+	if narrow:
+		(hb.get_parent() as Container).add_child(middle)
+		if not buttons.is_empty():
+			var flow := HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", 8)
+			flow.add_theme_constant_override("v_separation", 6)
+			hb.get_parent().add_child(flow)
+			btn_parent = flow
 	for b in buttons:
 		(b as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if PanelSkin.on(self) and b is Button:
 			PanelSkin.dress_button(b)
-		hb.add_child(b)
+		btn_parent.add_child(b)
 	PanelSkin.retint(self, p)
 	return p
 

@@ -236,7 +236,7 @@ func test_settings_file() -> void:
 	UiSettings.force_mobile = 0
 	UiSettings.scale = -1.0
 	ok(is_equal_approx(UiSettings.get_scale(), 1.0), "a desktop starts at 100%")
-	ok(is_equal_approx(UiSettings.nearest(1.31), 1.25) and is_equal_approx(UiSettings.nearest(9.0), 1.5), "only listed scales")
+	ok(is_equal_approx(UiSettings.nearest(1.31), 1.25) and is_equal_approx(UiSettings.nearest(9.0), 2.0), "only listed scales")
 	UiSettings.set_scale(1.5)
 	ok(FileAccess.file_exists(UiSettings.path), "the setting is written to its own file")
 	UiSettings.scale = -1.0

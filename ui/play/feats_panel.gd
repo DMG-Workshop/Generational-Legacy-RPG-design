@@ -3,6 +3,7 @@
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
 const SIDE_W := 150
 
 var dynasty: GameDynasty
@@ -35,6 +36,8 @@ func _build() -> void:
 	top.add_child(Kit.label("Feat points %s" % GameText.num(pts), 20, Kit.ACCENT))
 	top.add_child(Kit.label("Readied %d / %d" % [h.equipped_feats.size(), GameFeats.slots(h)], 20, Kit.ACCENT))
 	var next := Kit.label(_next_text(h), 14, Kit.dim())
+	next.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # wraps under a big text size instead of running off the screen
+	next.custom_minimum_size.x = minf(360.0, Kit.overlay_room(self) - 40.0)
 	next.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(next)
 	var why := GameFeats.manage_block(d)
@@ -211,7 +214,10 @@ func _card(id: String, action: String, cb: Callable, block: String) -> Control:
 	side.custom_minimum_size = Vector2(SIDE_W, 0)
 	side.add_theme_constant_override("separation", 4)
 	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(side)
+	if Kit.overlay_room(self) < float(UiSettings.setting("narrow_rows_w")):
+		v.add_child(side)   # a narrow room puts the button under the text, not beside it
+	else:
+		row.add_child(side)
 	if action != "":
 		var b := Kit.button(action, cb if cb.is_valid() else func(): pass, Vector2(SIDE_W, 34))
 		b.add_theme_font_size_override("font_size", 14)

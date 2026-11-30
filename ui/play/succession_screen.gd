@@ -25,35 +25,42 @@ func _ready() -> void:
 	root.add_theme_constant_override("separation", 12)
 	margin.add_child(root)
 
+	# The heading, the tip and the cards scroll together when a short screen (a phone at a large text size)
+	# cannot show them whole; the buttons below stay in reach.
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+
 	var dead := d.last_death
 	var passed := Kit.label("%s has passed." % dead["name"], 34, Kit.ACCENT)
 	passed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(SkinScreen.ribbon(passed, 30))
+	body.add_child(SkinScreen.ribbon(passed, 30))
 	var cname: String = "%s %s" % [GameData.races[dead.get("race_id", "human")]["name"], GameData.classes[dead["class_id"]]["name"]]
-	root.add_child(_wrapped(Kit.label("Generation %s  -  %s, level %s  -  died aged %d (%s)  -  %s, %s gold left" % [GameText.num(dead["gen"]), cname, GameText.num(dead["level"]), dead["age"], dead["cause"], "1 victory" if int(dead["battles_won"]) == 1 else "%s victories" % GameText.num(dead["battles_won"]), GameText.num(dead["gold"])], 16, Kit.dim())))
+	body.add_child(_wrapped(Kit.label("Generation %s  -  %s, level %s  -  died aged %d (%s)  -  %s, %s gold left" % [GameText.num(dead["gen"]), cname, GameText.num(dead["level"]), dead["age"], dead["cause"], "1 victory" if int(dead["battles_won"]) == 1 else "%s victories" % GameText.num(dead["battles_won"]), GameText.num(dead["gold"])], 16, Kit.dim())))
 	if d.pending_archetype != "":
 		var a := {"name": GameFate.archetype_name(d.pending_archetype), "desc": GameFate.archetype_desc(d.pending_archetype)}
-		root.add_child(_wrapped(Kit.label("Fate has left its mark. The next heir will be a %s: %s" % [a["name"], a["desc"]], 16, Kit.bad())))
+		body.add_child(_wrapped(Kit.label("Fate has left its mark. The next heir will be a %s: %s" % [a["name"], a["desc"]], 16, Kit.bad())))
 	var into := "generation %s" % GameText.num(d.gen + 1)
 	if d.gen + 1 == GameHardMode.last_gen(d):
 		into += ", the last of the saga"
 	elif GameAges.era_of(d.gen + 1) == 1:
 		into += ", the first of Age %s" % GameText.num(GameAges.age_of(d.gen + 1))
-	root.add_child(_wrapped(Kit.label("Choose who carries the family name into %s. They inherit %d%% of the gold left and every potion; legacy echoes fade by 15%%." % [into, int(round(float(GameData.bal("gold_inherit_fraction")) * 100.0))], 16)))
+	body.add_child(_wrapped(Kit.label("Choose who carries the family name into %s. They inherit %d%% of the gold left and every potion; legacy echoes fade by 15%%." % [into, int(round(float(GameData.bal("gold_inherit_fraction")) * 100.0))], 16)))
 	var tip := GameTutorial.current(d, "succession") if UiSettings.tutorial_on() else {}
 	if not tip.is_empty():
-		root.add_child(TutorialTip.make(tip, UiSettings.room(self).x - 48.0, _skip_tip))
+		body.add_child(TutorialTip.make(tip, UiSettings.room(self).x - 48.0 - scroll.get_v_scroll_bar().get_combined_minimum_size().x, _skip_tip))
 
-	# The cards scroll when a short screen cannot show a long-lived family whole.
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 12)
-	scroll.add_child(row)
+	body.add_child(row)
 	# Up to four children: cards share the width instead of running off-screen, leaving room for the
 	# scrollbar. Their text wraps so a card never grows past its share.
 	var gaps := 12.0 * float(d.candidates.size() - 1)
@@ -62,8 +69,9 @@ func _ready() -> void:
 	for i in d.candidates.size():
 		row.add_child(_card(i, d.candidates[i], card_w))
 
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 10)
+	var foot := HFlowContainer.new()   # wraps to a second row when a big text size leaves no width for all four
+	foot.add_theme_constant_override("h_separation", 10)
+	foot.add_theme_constant_override("v_separation", 10)
 	root.add_child(foot)
 	foot.add_child(Kit.button("Chronicle", func():
 		var c := Chronicle.new()

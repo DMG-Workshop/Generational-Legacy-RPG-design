@@ -505,7 +505,10 @@ func test_touch_and_fit() -> void:
 					var out: Array = []
 					_outside(app.frame, room, out)
 					ok(out.is_empty(), "%s: nothing off the screen %s" % [where, str(out.slice(0, 3))])
-					ok(bv.arena.size.y >= 120.0, "%s: the arena keeps %.0f px" % [where, bv.arena.size.y])
+					# A room under 400 tall (200% text on the smallest window: 360) has a touch-tall top bar, strip and two command
+					# rows to fit, so the arena's floor there is lower; every other shape and size keeps 120.
+					var floor_px := 80.0 if room.size.y < 400.0 else 120.0
+					ok(bv.arena.size.y >= floor_px, "%s: the arena keeps %.0f px" % [where, bv.arena.size.y])
 				d.battle = null
 	root.size = Vector2i(1280, 720)
 	UiSettings.force_touch = 0
