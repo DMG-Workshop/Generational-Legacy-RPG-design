@@ -94,6 +94,8 @@ func do(id: String) -> void:
 			s.app = app
 			s.screen = screen
 			add_child(s)
+		"report":
+			app.open_report()
 		"text":
 			app.show_state()
 		"main":

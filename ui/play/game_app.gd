@@ -28,6 +28,8 @@ var boot_in_world := false   # set by main.gd for the real game: launch straight
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
 var current: Control
+var report_button: Button   # on every screen, over the panels: Report a problem (the report holds the save, a fight in progress included)
+var _report: Control        # the report panel while it is open
 var bg: ColorRect
 var frame: Control
 var hints: Node
@@ -70,6 +72,7 @@ func _ready() -> void:
 	add_child(frame)
 	hints = TouchHint.new()
 	add_child(hints)
+	_make_report_button()
 	get_viewport().size_changed.connect(apply_safe_area)
 	apply_safe_area()
 	# The real game (main.gd) opens the 2D open world at once when the player wants it (the menu's Start in), a house is saved and the
@@ -306,10 +309,37 @@ func open_controls() -> Control:
 
 
 func open_report() -> Control:
+	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
+		return _report   # one at a time, whichever button asked
 	var r: Control = ReportPanel.new()
 	r.app = self
-	current.add_child(r)
+	add_child(r)   # over every screen and panel, whatever is open
+	r.z_index = 100
+	_report = r
+	if report_button != null:
+		report_button.visible = false
+		r.tree_exited.connect(func():
+			if report_button != null:
+				report_button.visible = true)
 	return r
+
+
+## The small Report button every screen has (title, life, fight, open world and its pause screen and panels). It sits low in the
+## middle, faint until looked for, and is as tall as a touch target on a phone.
+func _make_report_button() -> void:
+	report_button = Button.new()
+	report_button.text = "Report"
+	report_button.name = "ReportButton"
+	report_button.focus_mode = Control.FOCUS_NONE
+	report_button.flat = true
+	report_button.modulate = Color(1, 1, 1, 0.55)
+	report_button.tooltip_text = "Report a problem: makes a report with your save to copy or save. Nothing is sent."
+	report_button.add_theme_font_size_override("font_size", 12)
+	report_button.z_index = 50
+	report_button.custom_minimum_size = Vector2(64, UiSettings.tap_h(24))
+	report_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	report_button.pressed.connect(func(): open_report())
+	add_child(report_button)
 
 
 ## The menu's Tutorial tips: whether the first-heir tips show.
@@ -379,6 +409,9 @@ func go_back() -> String:
 		return "hint"
 	if current.has_method("back") and current.back():
 		return "screen"
+	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
+		_report.queue_free()
+		return "closed"
 	var top := _top_closable(current)
 	if top != null:
 		(top.get_meta("back_close") as Callable).call()

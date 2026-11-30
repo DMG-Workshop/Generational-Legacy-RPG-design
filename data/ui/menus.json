@@ -36,6 +36,7 @@
       {"id": "controls", "label": "Controls", "hint": "Change the open world's keys and buttons."},
       {"id": "save", "label": "Save", "hint": "Write the house to the slot in use."},
       {"id": "slots", "label": "Save slots", "hint": "Save into, or load from, another slot."},
+      {"id": "report", "label": "Report a problem", "hint": "Make a report with your save, to copy or save as a file. Nothing is sent."},
       {"id": "text", "label": "Back to the text game", "hint": "Leave the map for the life screen."},
       {"id": "main", "label": "Main menu", "hint": "Save and go to the title."},
       {"id": "quit", "label": "Quit", "hint": "Save and leave the game."}

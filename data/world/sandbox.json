@@ -116,6 +116,7 @@
     "px": 16,
     "chunk": 16,
     "keep": 1,
+    "fills_per_frame": 2,
     "below_shade": 0.5,
     "wall_edge": [0.2, 0.17, 0.15],
     "colors": {
