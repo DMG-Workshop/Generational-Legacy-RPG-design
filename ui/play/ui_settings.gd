@@ -5,6 +5,8 @@ extends RefCounted
 
 static var path := "user://settings.cfg"
 static var scale := -1.0         # -1 until read from disk
+static var auto_scale := false   # the text size follows the screen (the menu's Auto, the default); a chosen step turns it off
+static var force_dpi := -1       # tests: a pretend screen density (headless has none, so Auto keeps the device's default there)
 static var touch_layout := ""    # "auto", "on" or "off"; "" until read from disk
 static var force_touch := -1     # 1 or 0 overrides touch detection (tests, screenshots)
 static var force_mobile := -1    # 1 or 0 overrides OS.has_feature("mobile") (tests, screenshots)
@@ -41,6 +43,7 @@ static func nearest(s: float) -> float:
 ## Both settings read again from the file (each is also read on its own when first wanted).
 static func load_settings() -> void:
 	scale = -1.0
+	auto_scale = false
 	touch_layout = ""
 	get_scale()
 	get_touch_layout()
@@ -192,20 +195,104 @@ static func set_locale(id: String) -> bool:
 static func save_settings() -> bool:
 	var cf := ConfigFile.new()
 	cf.load(path)
-	cf.set_value("ui", "scale", get_scale())
+	var sc := get_scale()
+	cf.set_value("ui", "scale", "auto" if auto_scale else sc)
 	cf.set_value("ui", "touch_layout", get_touch_layout())
 	return cf.save(path) == OK
 
 
 static func get_scale() -> float:
 	if scale < 0.0:
-		scale = nearest(float(stored("scale", default_scale())))
+		var v: Variant = stored("scale", "auto")
+		if typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
+			auto_scale = false
+			scale = nearest(float(v))
+		else:   # "auto", no file, or a damaged value: follow the screen
+			auto_scale = true
+			scale = auto_value()
 	return scale
 
 
+## A step the player chose: it stays, whatever the screen.
 static func set_scale(s: float) -> void:
+	auto_scale = false
 	scale = nearest(s)
 	save_settings()
+
+
+## The menu's Auto: the text size follows the screen again.
+static func set_auto(win: Window = null) -> void:
+	auto_scale = true
+	scale = auto_value(win)
+	save_settings()
+
+
+## The screen's density in dots an inch, or 0 where it is not known (headless runs).
+static func screen_dpi() -> int:
+	if force_dpi >= 0:
+		return force_dpi
+	if DisplayServer.get_name() == "headless":
+		return 0
+	return DisplayServer.screen_get_dpi()
+
+
+## The step Auto picks for a window. The stretch already fits the screen's 1280 by 720 to the window's pixels; this
+## sizes the text to the window's real size in inches, so a phone (a few inches tall) gets larger text than a monitor.
+## Where the density is not known or not believable (`auto_min_dpi`), it is the device's default (phones 125%).
+static func auto_value(win: Window = null) -> float:
+	var dpi := screen_dpi()
+	if dpi < int(setting("auto_min_dpi")):
+		return nearest(default_scale())
+	var px := Vector2(win.size) if win != null else Vector2(DisplayServer.window_get_size())
+	if px.x <= 0.0 or px.y <= 0.0:
+		return nearest(default_scale())
+	# The height in inches that the base 720 lines span once the stretch has fitted them to the window.
+	var inches := minf(px.x * 720.0 / 1280.0, px.y) / float(dpi)
+	var want := float(setting("auto_inches_mobile" if is_mobile() else "auto_inches_desktop")) / inches
+	return nearest(clampf(want, float(setting("auto_scale_min")), float(setting("auto_scale_max"))))
+
+
+## The window changed size (or moved to another screen): with Auto on, the step it now picks. True when it changed.
+static func refresh_auto(win: Window) -> bool:
+	if not auto_scale or screen_dpi() < int(setting("auto_min_dpi")):
+		return false
+	var v := auto_value(win)
+	if is_equal_approx(v, scale):
+		return false
+	scale = v
+	return true
+
+
+## On a computer the first window is sized to the screen (`window_screen_share` of it, in the game's shape, centred)
+## rather than a fixed 1280 by 720 that is a postage stamp on a large monitor. Not on phones, fullscreen or headless.
+static func fit_window(win: Window) -> void:
+	if is_mobile() or DisplayServer.get_name() == "headless" or win.mode != Window.MODE_WINDOWED:
+		return
+	if Engine.has_method("is_embedded_in_editor") and bool(Engine.call("is_embedded_in_editor")):
+		return
+	var screen := DisplayServer.window_get_current_screen()
+	var usable := DisplayServer.screen_get_usable_rect(screen)
+	if usable.size.x <= 0 or usable.size.y <= 0:
+		return
+	var size := fit_size(Vector2(usable.size), win.size)
+	if size == win.size:
+		return
+	win.size = size
+	win.position = usable.position + (usable.size - win.size) / 2
+
+
+## The window size for a usable screen area: `window_screen_share` of it, in the 16:9 shape of the base 1280 by 720.
+## It only grows the window: where that share is no larger than `current` (a small screen), `current` is kept.
+static func fit_size(usable: Vector2, current := Vector2i.ZERO) -> Vector2i:
+	var want := usable * float(setting("window_screen_share"))
+	var aspect := 1280.0 / 720.0
+	if want.x / want.y > aspect:
+		want.x = want.y * aspect
+	else:
+		want.y = want.x / aspect
+	if int(want.x) <= current.x or int(want.y) <= current.y:
+		return current
+	return Vector2i(int(want.x), int(want.y))
 
 
 static func apply(win: Window) -> void:

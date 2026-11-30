@@ -80,10 +80,12 @@ func _ready() -> void:
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
 	pg_text.add_child(row)
+	var auto_on := UiSettings.auto_scale
+	_choice(row, "Auto (%d%%)" % int(round(UiSettings.get_scale() * 100.0)) if auto_on else "Auto", auto_on, func(): app.set_ui_scale_auto())
 	for s in UiSettings.scales():
 		var sc: float = s
-		_choice(row, "%d%%" % int(round(sc * 100.0)), is_equal_approx(sc, UiSettings.get_scale()), func(): app.set_ui_scale(sc))
-	pg_text.add_child(_why("Everything on screen grows together. Phones and tablets start at %d%%. 175%% and 200%% are extra large: lists scroll and some rows stack to fit." % int(round(float(UiSettings.setting("default_scale_mobile")) * 100.0))))
+		_choice(row, "%d%%" % int(round(sc * 100.0)), not auto_on and is_equal_approx(sc, UiSettings.get_scale()), func(): app.set_ui_scale(sc))
+	pg_text.add_child(_why("Everything on screen grows together. Auto sizes it to your screen and window, and follows when the window changes; pick a size to keep it. 75% fits more in; 175% and 200% are extra large: lists scroll and some rows stack to fit."))
 
 	var pg_touch: VBoxContainer = pages["touch"]
 	pg_touch.add_child(Kit.label("Touch layout", 17, Kit.ACCENT))
