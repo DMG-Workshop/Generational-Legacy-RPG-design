@@ -37,6 +37,7 @@ var header: Label
 var where: Label
 var column_w := COLUMN_W
 var compact := false
+var big_text := false     # 175% or 200% text size
 var mid_w := 0.0          # the width the middle column has, for what must wrap inside it
 var tip := {}             # the tutorial tip being shown (see GameTutorial), {} for none
 var tip_slot: VBoxContainer   # holds the tip strip, above the actions
@@ -48,6 +49,7 @@ func _ready() -> void:
 	d = app.dynasty
 	SkinScreen.apply(self)
 	compact = UiSettings.compact(self)
+	big_text = UiSettings.get_scale() >= float(UiSettings.setting("big_text_from"))
 	if compact:
 		column_w = COMPACT_COLUMN_W
 	var margin := MarginContainer.new()
@@ -86,7 +88,11 @@ func _ready() -> void:
 	journal = Kit.rich()
 	jp.add_child(journal)
 	tip_slot = VBoxContainer.new()
-	mid.add_child(tip_slot)
+	if big_text:   # at 175% and 200% the middle column is too narrow for the tip: it spans the screen under the place line
+		root.add_child(tip_slot)
+		root.move_child(tip_slot, where.get_index() + 1)
+	else:
+		mid.add_child(tip_slot)
 	# The actions scroll when a short screen (a phone, large text) cannot show every row.
 	actions_scroll = ScrollContainer.new()
 	actions_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -94,7 +100,8 @@ func _ready() -> void:
 	actions = GridContainer.new()
 	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid_w = UiSettings.room(self).x - 28.0 - (column_w + 10.0) * (1.0 if compact else 2.0)
-	actions.columns = 4 if mid_w >= 4.0 * 150.0 + 3.0 * 8.0 else 3
+	# Four columns of 150, else three or two of 140: a big text size leaves a phone little width.
+	actions.columns = 4 if mid_w >= 4.0 * 150.0 + 3.0 * 8.0 else (3 if mid_w >= 3.0 * 140.0 + 2.0 * 8.0 else 2)
 	actions.add_theme_constant_override("h_separation", 8)
 	actions.add_theme_constant_override("v_separation", 8)
 	actions_scroll.add_child(actions)
@@ -153,7 +160,7 @@ func _refresh() -> void:
 func _build_tip() -> void:
 	Kit.clear(tip_slot)
 	if not tip.is_empty():
-		tip_slot.add_child(TutorialTip.make(tip, mid_w, _skip_tips))
+		tip_slot.add_child(TutorialTip.make(tip, UiSettings.room(self).x - 28.0 if big_text else mid_w, _skip_tips))
 
 
 func _skip_tips() -> void:
@@ -370,12 +377,12 @@ func _fit_actions() -> void:
 	var col := actions_scroll.get_parent() as Control
 	# The actions get a share of what the column has left once the tip strip has its height; counting
 	# the strip in the share would make the actions grow with it and squeeze the journal away.
-	var room_h := col.size.y - tip_slot.get_combined_minimum_size().y
+	var room_h := col.size.y - (tip_slot.get_combined_minimum_size().y if tip_slot.get_parent() == col else 0.0)
 	actions_scroll.custom_minimum_size.y = minf(need, maxf(120.0, room_h * 0.6))
 
 
 func _act(text: String, cb: Callable) -> Button:
-	var b := Kit.button(text, cb, Vector2(140 if actions.columns == 3 else 150, 40))
+	var b := Kit.button(text, cb, Vector2(150 if actions.columns == 4 else 140, 40))
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
 	if text.length() > 15:

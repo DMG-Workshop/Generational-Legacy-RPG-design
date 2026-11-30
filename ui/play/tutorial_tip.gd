@@ -6,6 +6,7 @@ extends RefCounted
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
 
 const HIGHLIGHT := Color("#3d3860")
 const SKIP_W := 96.0
@@ -20,7 +21,8 @@ static func make(tip: Dictionary, width: float, on_skip: Callable) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	p.add_child(row)
-	var body := Kit.label(str(tip["text"]), 14)
+	var big := UiSettings.get_scale() >= float(UiSettings.setting("big_text_from"))   # a phone at 175% or 200% has no height to spare
+	var body := Kit.label(str(tip["text"]), 13 if big else 14)
 	body.name = "TipText"
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL

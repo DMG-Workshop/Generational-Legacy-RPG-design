@@ -76,13 +76,14 @@ func _ready() -> void:
 	# Built in the order the options were always listed, each into its tab's page.
 	var pg_text: VBoxContainer = pages["text"]
 	pg_text.add_child(Kit.label("Text size", 17, Kit.ACCENT))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := HFlowContainer.new()   # five sizes wrap on a narrow screen
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	pg_text.add_child(row)
 	for s in UiSettings.scales():
 		var sc: float = s
 		_choice(row, "%d%%" % int(round(sc * 100.0)), is_equal_approx(sc, UiSettings.get_scale()), func(): app.set_ui_scale(sc))
-	pg_text.add_child(_why("Everything on screen grows together. Phones and tablets start at %d%%." % int(round(float(UiSettings.setting("default_scale_mobile")) * 100.0))))
+	pg_text.add_child(_why("Everything on screen grows together. Phones and tablets start at %d%%. 175%% and 200%% are extra large: lists scroll and some rows stack to fit." % int(round(float(UiSettings.setting("default_scale_mobile")) * 100.0))))
 
 	var pg_touch: VBoxContainer = pages["touch"]
 	pg_touch.add_child(Kit.label("Touch layout", 17, Kit.ACCENT))
@@ -304,7 +305,7 @@ func _select(id: String, by_player: bool = true) -> void:
 
 
 ## One of a row of settings buttons, the one in use marked.
-func _choice(row: HBoxContainer, text: String, on: bool, cb: Callable) -> void:
+func _choice(row: Container, text: String, on: bool, cb: Callable) -> void:
 	var b := Kit.button(text, cb, Vector2(100, 40))
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if on and UiSkin.screen_active(b):

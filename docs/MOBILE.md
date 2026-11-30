@@ -13,7 +13,8 @@ Godot stores keystore paths and passwords in `.godot/export_credentials.cfg`,
 which git ignores.
 
 On a phone the game starts at 125% text size. Change it under **Menu > Text size**
-(100%, 125%, 150%); the choice is saved on the device, not in the dynasty save.
+(100%, 125%, 150%, 175%, 200%); the choice is saved on the device, not in the dynasty save.
+At 175% and 200% a phone window is under 750 UI units wide, so the layouts give way: the life screen's actions drop to two or three columns, shop and feat rows stack (name, effects, buttons; `narrow_rows_w`), the succession screen scrolls whole with its buttons wrapping below, the ending's columns stack, the battle's party strip leaves the top bar (`strip_in_bar_min_w`) and the figures may shrink to `figure_min_scale`. The tip strip takes a smaller font from `big_text_from`. `tests/test_game_mobile.gd` checks all of it at every size.
 The skin's pixel font (Silkscreen) is crisp only at whole multiples of its 8-pixel grid, so it follows the text size: at 100% it
 is used at 16 and 24, at 150% at 16 and 32, and at 125% (a phone's start) almost nothing is near a crisp size, so the engine's font
 stays; **Menu > Accessibility > Plain font** turns it off everywhere. Body text never uses it. A button whose words do not fit in the
