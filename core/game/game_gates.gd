@@ -18,6 +18,7 @@ static var _cache: Dictionary = {}
 static var _seed := -1
 static var _placed: Dictionary = {}      # gate id -> {x, z, fx, fz} for the seed
 static var _order: Array = []            # the ids in data order
+static var _solid: Dictionary = {}       # "x,z" -> true for the pillars of every arch (see `blocks`)
 static var _thefts: Dictionary = {}      # "seed|gate" -> {upto: year, list: [[year, slot]]}
 static var _starts: Dictionary = {}      # "seed|gate|slot" -> what the world did to a slot before any repair (kept: the screen asks every frame)
 
@@ -109,6 +110,7 @@ static func _ensure(d: GameDynasty) -> void:
 	_seed = d.seed_value
 	_placed = {}
 	_order = []
+	_solid = {}
 	_thefts = {}
 	_starts = {}
 	for g in data()["gates"]:
@@ -119,6 +121,8 @@ static func _ensure(d: GameDynasty) -> void:
 		var f := _front(d, t.x, t.y)
 		_placed[id] = {"x": t.x, "z": t.y, "fx": f.x, "fz": f.y}
 		_order.append(id)
+		for pt in pillars(t.x, t.y):
+			_solid["%d,%d" % [pt.x, pt.y]] = true
 
 
 ## The tile a gate's data names before it is moved to good ground.
@@ -157,6 +161,22 @@ static func footprint(x: int, z: int) -> Array:
 		for dx in range(-1, 2):
 			out.append(Vector2i(x + dx, z + dz))
 	return out
+
+
+## The solid tiles of an arch whose passage tile is (x, z): its footprint but the passage itself. The two legs and the lintel's shadow stop a walker
+## (GamePath.world_ground, so building and creatures too); the passage tile is open and reached from the tile in front, where the arch is used.
+static func pillars(x: int, z: int) -> Array:
+	var out: Array = []
+	for t in footprint(x, z):
+		if t != Vector2i(x, z):
+			out.append(t)
+	return out
+
+
+## Whether a tile is a pillar of an arch (solid, like a wall's stone). A pure function of the seed and the land.
+static func blocks(d: GameDynasty, x: int, z: int) -> bool:
+	_ensure(d)
+	return _solid.has("%d,%d" % [x, z])
 
 
 ## Whether a tile is plain walkable ground as the land makes it: dry, no node, no wall, no building.

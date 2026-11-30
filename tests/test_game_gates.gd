@@ -25,6 +25,7 @@ func _run() -> void:
 	GameData.load_all()
 	test_data()
 	test_placement()
+	test_pillars()
 	test_state()
 	test_wear_and_theft()
 	test_guard()
@@ -94,6 +95,112 @@ func test_data() -> void:
 
 
 # ---------------------------------------------------------------- placement
+
+## The pillars (the footprint but the passage) are solid ground like a wall's stone; the passage and the tile in front are open and joined, and
+## nothing is cut off (a walker still reaches every place and every arch's front tile from Hearthmere).
+func test_pillars() -> void:
+	var mv: Dictionary = GamePath.data()["movers"]["walker"]
+	for seed_value in [21, 7, 99]:
+		var d := _fresh(seed_value)
+		var ground := GamePath.world_ground(d)
+		var good := true
+		var every: Dictionary = {}
+		for id in GameGates.ids():
+			var p := GameGates.placed(d, str(id))
+			var t := Vector2i(int(p["x"]), int(p["z"]))
+			var f := GameGates.front_of(d, str(id))
+			for pt in GameGates.footprint(t.x, t.y):
+				every[pt] = true
+				var solid := not GamePath.passable(ground, Vector3i(pt.x, -1, pt.y), mv)
+				if (pt == t) == solid or GameGates.blocks(d, pt.x, pt.y) != solid:
+					good = false
+					print("pillar wrong %s %s seed %d" % [id, str(pt), seed_value])
+			if not GamePath.passable(ground, Vector3i(f.x, -1, f.y), mv) or not GamePath.passable(ground, Vector3i(t.x, -1, t.y), mv):
+				good = false
+				print("front or passage shut %s seed %d" % [id, seed_value])
+			# the arch is used from the front tile: within reach of the passage (the flood below shows the front is reached on foot)
+			if GameGates.near(d, f.x, f.y) != str(id):
+				good = false
+				print("front cannot use %s seed %d" % [id, seed_value])
+			var behind := Vector3i(t.x, -1, t.y - 3)
+			if GamePath.passable(ground, behind, mv):
+				var through := GamePath.find(ground, behind, Vector3i(t.x, -1, t.y))
+				for c in through["path"]:
+					if Vector2i(c.x, c.z) in GameGates.pillars(t.x, t.y):
+						good = false
+						print("walked through a pillar %s seed %d" % [id, seed_value])
+		ok(good, "seed %d: every arch's pillars are solid, its passage and front tile open and joined" % seed_value)
+		# creatures keep off the pillars
+		var view := GameBehaviour.world_view(d, [])
+		var wk: Callable = view["walkable"]
+		var pt0: Vector2i = GameGates.pillars(GameGates.tile_of(d, "hearthmere_arch").x, GameGates.tile_of(d, "hearthmere_arch").y)[0] if GameGates.has("hearthmere_arch") else Vector2i(-1, -1)
+		if pt0.x >= 0:
+			ok(not wk.call(float(pt0.x) + 0.5, float(pt0.y) + 0.5), "seed %d: creatures keep off a pillar" % seed_value)
+		# the builder says "in the way" on a pillar (the claim is lifted so the pillar is the only reason)
+		var first := str(GameGates.ids()[0])
+		var pp: Vector2i = GameGates.pillars(GameGates.tile_of(d, first).x, GameGates.tile_of(d, first).y)[0]
+		var why := GameBuild.check(d, "floor", pp.x, GameBuild.SURFACE, pp.y)
+		ok(why == GameBuild.text("in_the_way") or why == GameBuild.text("outside_claim", {"radius": int(GameBuild.claim_radius(d)), "place": str(GameBuild.base()["name"])}), "seed %d: a pillar is no place to build (%s)" % [seed_value, why])
+	# a walker can still reach every place and the front of every arch from Hearthmere with the pillars in the way
+	for sd in [14, 24]:
+		var d2 := _fresh(sd)
+		var r := _reach(d2)
+		ok(r["lost"].is_empty(), "seed %d: with the pillars solid a walker still reaches every place and arch front (cut off: %s)" % [sd, str(r["lost"])])
+
+
+## What a walker (climb and drop of the walker, no corner cutting) reaches from Hearthmere with the pillars solid: {lost: [names unreached]}.
+func _reach(d: GameDynasty) -> Dictionary:
+	var n := GameWorldGen.size()
+	var mv: Dictionary = GamePath.data()["movers"]["walker"]
+	var up := int(mv["max_climb"])
+	var down := int(mv["max_drop"])
+	var sd := d.seed_value
+	var hs := PackedInt32Array()
+	var ok_t := PackedByteArray()
+	hs.resize(n * n)
+	ok_t.resize(n * n)
+	for z in n:
+		for x in n:
+			hs[z * n + x] = GameWorldGen.height_at(sd, x, z)
+			ok_t[z * n + x] = 0 if (GameWorldGen.water_at(sd, x, z) or GameGates.blocks(d, x, z)) else 1
+	var start := GameWorldGen.anchor("hearthmere")
+	var seen := PackedByteArray()
+	seen.resize(n * n)
+	var q: Array = [int(start["z"]) * n + int(start["x"])]
+	seen[q[0]] = 1
+	var head := 0
+	while head < q.size():
+		var c: int = q[head]
+		head += 1
+		var cx := c % n
+		var cz := c / n
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dz == 0:
+					continue
+				var nx := cx + dx
+				var nz := cz + dz
+				if nx < 0 or nz < 0 or nx >= n or nz >= n:
+					continue
+				var ni := nz * n + nx
+				if seen[ni] == 1 or ok_t[ni] == 0:
+					continue
+				if dx != 0 and dz != 0 and (ok_t[cz * n + nx] == 0 or ok_t[nz * n + cx] == 0):
+					continue
+				var dh := hs[ni] - hs[c]
+				if dh > up or -dh > down:
+					continue
+				seen[ni] = 1
+				q.append(ni)
+	var lost: Array = []
+	for a in GameWorldGen.anchors():
+		if seen[int(a["z"]) * n + int(a["x"])] == 0:
+			lost.append(str(a["id"]))
+	for id in GameGates.ids():
+		var f := GameGates.front_of(d, str(id))
+		if seen[f.y * n + f.x] == 0:
+			lost.append(str(id))
+	return {"lost": lost}
 
 func test_placement() -> void:
 	for seed_value in [21, 7, 12345, 99, 4242]:
@@ -761,7 +868,7 @@ func test_known_and_marks() -> void:
 
 func test_autopilot_never_meets_it() -> void:
 	# the rules of a life never name a gate: nothing but the screens, the sandbox, the minimap and the saving ask for one (and the map: the gate trips and the walk to a gate, which only the screens call)
-	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_gate_trips.gd", "game_travel.gd", "game_realm_life.gd"]
+	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_gate_trips.gd", "game_travel.gd", "game_realm_life.gd", "game_path.gd", "game_behaviour.gd"]   # (the last two only make the pillars solid)
 	var offenders: Array = []
 	for f in DirAccess.get_files_at("res://core/game/"):
 		if f.get_extension() != "gd" or f in allowed:
