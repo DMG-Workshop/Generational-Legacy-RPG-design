@@ -19,15 +19,22 @@ const MP_BLUE := Color("#5a8fe0")
 const GOOD_CB := Color("#56b4e9")
 const BAD_CB := Color("#e69f00")
 const DIM_HC := Color("#c4bfd6")
+# A second palette for the colour-blind option, for blue-yellow trouble (tritan): teal and a warm red, which stay apart there.
+const GOOD_TR := Color("#2fc4b2")
+const BAD_TR := Color("#e0605a")
 
 
 ## The colours of good and bad news, and of quiet text, honouring the accessibility options.
 static func good() -> Color:
-	return GOOD_CB if UiSettings.colour_blind() else GOOD
+	if not UiSettings.colour_blind():
+		return GOOD
+	return GOOD_TR if UiSettings.palette() == "teal_red" else GOOD_CB
 
 
 static func bad() -> Color:
-	return BAD_CB if UiSettings.colour_blind() else BAD
+	if not UiSettings.colour_blind():
+		return BAD
+	return BAD_TR if UiSettings.palette() == "teal_red" else BAD_CB
 
 
 static func dim() -> Color:
@@ -37,16 +44,16 @@ static func dim() -> Color:
 ## Good and bad news in a state's colour where a label is drawn in it: the palette's own green-free or red-free
 ## colour in the accessible modes, the given colour otherwise (so the standard screens do not change).
 static func good_muted() -> Color:
-	return GOOD_CB.darkened(0.25) if UiSettings.colour_blind() else Color("#6a8f6a")
+	return good().darkened(0.25) if UiSettings.colour_blind() else Color("#6a8f6a")
 
 
 ## A dark fill behind a good or bad state (an open skill, a queued member, a held one). Normal mode keeps `normal`.
 static func good_fill(normal: Color) -> Color:
-	return GOOD_CB.darkened(0.7) if UiSettings.colour_blind() else normal
+	return good().darkened(0.7) if UiSettings.colour_blind() else normal
 
 
 static func bad_fill(normal: Color) -> Color:
-	return BAD_CB.darkened(0.7) if UiSettings.colour_blind() else normal
+	return bad().darkened(0.7) if UiSettings.colour_blind() else normal
 
 
 ## Quiet text as BBCode, in the current quiet colour (so high contrast reaches it too). `on_parchment`: the text sits on a pane's

@@ -304,6 +304,8 @@ func _process(delta: float) -> void:
 		sb.dirty.clear()
 	if sb.arrived != "":
 		last_line = str(sb.log[sb.log.size() - 1]["text"])   # walked into a place: say so
+		if GameTravel.is_town(sb.arrived):
+			_save()   # every town visit is saved (no dice; the same write as the timed save)
 		sb.arrived = ""
 	_tick_wait -= delta
 	while _tick_wait <= 0.0:

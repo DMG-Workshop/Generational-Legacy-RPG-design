@@ -78,6 +78,20 @@ static func colour_blind() -> bool:
 	return access_on("colour_blind")
 
 
+## Which colour-blind palette the option uses: "blue_orange" (red-green trouble, the default) or "teal_red" (blue-yellow trouble).
+## A missing or damaged value reads as the default. Only matters while colour_blind() is on.
+const PALETTES := ["blue_orange", "teal_red"]
+
+
+static func palette() -> String:
+	var v: Variant = stored("colour_palette", "blue_orange")
+	return str(v) if typeof(v) == TYPE_STRING and PALETTES.has(str(v)) else "blue_orange"
+
+
+static func set_palette(id: String) -> bool:
+	return PALETTES.has(id) and store("colour_palette", id)
+
+
 static func high_contrast() -> bool:
 	return access_on("high_contrast")
 

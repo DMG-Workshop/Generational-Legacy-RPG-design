@@ -1313,9 +1313,17 @@ static func _ints(v: Variant) -> Variant:
 ## undoes it.
 func save_to_disk() -> bool:
 	if not GameSaves.write_atomic(save_path, JSON.stringify(to_save())):
+		save_failures += 1
 		return false
 	GameHardMode.after_save(self, save_path)
+	saves_made += 1
 	return true
+
+
+## Runtime only, never saved and never read by a rule: how many times the file was written, and how many writes failed. The
+## "Saved" icon watches these. Writing a save draws no dice.
+var saves_made := 0
+var save_failures := 0
 
 
 ## True when the save file, or the ".bak" kept beside it, exists.

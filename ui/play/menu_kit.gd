@@ -17,6 +17,10 @@ static func data() -> Dictionary:
 	return _cache
 
 
+static func save_icon(key: String) -> Variant:
+	return data()["save_icon"][key]
+
+
 static func toast(key: String) -> Variant:
 	return data()["toast"][key]
 
@@ -43,7 +47,7 @@ static func hint_of(kind: String, id: String) -> String:
 static func validate() -> Array:
 	var bad: Array = []
 	var d := data()
-	for k in ["toast", "main", "pause", "options", "slots_panel", "about", "confirm"]:
+	for k in ["toast", "save_icon", "main", "pause", "options", "slots_panel", "about", "confirm"]:
 		if not d.has(k):
 			bad.append("menus.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -59,6 +63,9 @@ static func validate() -> Array:
 			bad.append("menus.json: toast.max_visible must be 1 to 5")
 		if float(t["seconds"]) < 1.0 or float(t["width"]) < 160.0 or int(t["history_max"]) < 10 or int(t["font_size"]) < 10:
 			bad.append("menus.json: a toast needs seconds >= 1, width >= 160, history_max >= 10 and font_size >= 10")
+	for k in ["seconds", "failed_seconds", "margin"]:
+		if typeof(d["save_icon"].get(k)) not in [TYPE_INT, TYPE_FLOAT] or float(d["save_icon"][k]) <= 0.0:
+			bad.append("menus.json: save_icon.%s must be a positive number" % k)
 	for kind in ["main", "pause", "options"]:
 		var list: Variant = d[kind].get("tabs" if kind == "options" else "rows")
 		if typeof(list) != TYPE_ARRAY or (list as Array).is_empty():

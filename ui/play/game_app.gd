@@ -21,6 +21,8 @@ const DeathPanel := preload("res://ui/play/death_panel.gd")
 const EndingScreen := preload("res://ui/play/ending_screen.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const Toast := preload("res://ui/play/toast.gd")
+const SaveIcon := preload("res://ui/play/save_icon.gd")
+var save_icon: Control   # the "Saved" icon (watches the dynasty in use)
 
 var dynasty: GameDynasty
 var slot := 1   # the save slot in use (GameSaves); GameDynasty.save_path is its file
@@ -70,6 +72,8 @@ func _ready() -> void:
 	add_child(frame)
 	hints = TouchHint.new()
 	add_child(hints)
+	save_icon = SaveIcon.new()
+	add_child(save_icon)
 	get_viewport().size_changed.connect(apply_safe_area)
 	apply_safe_area()
 	# The real game (main.gd) opens the 2D open world at once when the player wants it (the menu's Start in), a house is saved and the
@@ -143,6 +147,7 @@ func show_title() -> void:
 
 func new_game(p_name: String, class_id: String, bloodline: String, p_seed: int, race_id: String = "human", p_sex: String = GameSex.MALE, p_subclass: String = "", p_hard: Dictionary = {}, open_world: bool = false) -> void:
 	dynasty = GameDynasty.new_game(p_seed, p_name, class_id, bloodline, race_id, p_sex, p_subclass, p_hard)
+	save_icon.watch(dynasty)
 	dynasty.save_to_disk()
 	show_state()
 	if open_world:
@@ -156,6 +161,7 @@ func continue_game(open_world: bool = false, booting: bool = false) -> void:
 	if booting and d.battle != null:
 		return   # a launch never drops the player into a fight that was left open: the title comes first, and Continue resumes it
 	dynasty = d
+	save_icon.watch(dynasty)
 	show_state()
 	if open_world:
 		_open_world_first()
@@ -258,6 +264,11 @@ func set_touch_layout(t: String) -> void:
 ## stored, then the screen is laid out again so the colours and motion follow it.
 func set_access(key: String, on: bool) -> void:
 	UiSettings.set_access(key, on)
+	_relayout()
+
+
+func set_palette(id: String) -> void:
+	UiSettings.set_palette(id)
 	_relayout()
 
 
