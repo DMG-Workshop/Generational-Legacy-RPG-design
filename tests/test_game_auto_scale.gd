@@ -67,8 +67,8 @@ func _win(w: int, h: int) -> Window:
 
 func test_steps() -> void:
 	var s := UiSettings.scales()
-	ok(s.has(0.8) and s.has(0.9) and s.has(1.0) and s.has(2.0), "the player can go below 100% as well as above")
-	ok(is_equal_approx(UiSettings.nearest(0.1), 0.8) and is_equal_approx(UiSettings.nearest(9.0), 2.0), "and only to the listed steps")
+	ok(s.has(0.75) and s.has(1.0) and s.has(2.0), "the player can go below 100% as well as above")
+	ok(is_equal_approx(UiSettings.nearest(0.1), 0.75) and is_equal_approx(UiSettings.nearest(9.0), 2.0), "and only to the listed steps")
 
 
 func test_auto_value() -> void:
@@ -109,10 +109,10 @@ func test_file() -> void:
 	UiSettings.force_mobile = 0
 	UiSettings.load_settings()
 	ok(UiSettings.auto_scale, "no settings file: Auto")
-	UiSettings.set_scale(0.9)
-	ok(not UiSettings.auto_scale and is_equal_approx(UiSettings.get_scale(), 0.9), "a chosen step turns Auto off")
+	UiSettings.set_scale(0.75)
+	ok(not UiSettings.auto_scale and is_equal_approx(UiSettings.get_scale(), 0.75), "a chosen step turns Auto off")
 	UiSettings.load_settings()
-	ok(not UiSettings.auto_scale and is_equal_approx(UiSettings.get_scale(), 0.9), "and is read back")
+	ok(not UiSettings.auto_scale and is_equal_approx(UiSettings.get_scale(), 0.75), "and is read back")
 	UiSettings.set_auto()
 	var cf := ConfigFile.new()
 	cf.load(UiSettings.path)
@@ -150,10 +150,10 @@ func test_resize() -> void:
 	ok(after > 1.0, "the window made smaller: Auto grows the text (%s)" % str(after))
 	ok(is_equal_approx(root.content_scale_factor, after), "and the window follows at once")
 	ok(app.current != null and is_instance_valid(app.current), "the screen is laid out again")
-	app.set_ui_scale(0.8)
+	app.set_ui_scale(0.75)
 	root.size = Vector2i(1920, 1040)
 	await _frames(3)
-	ok(is_equal_approx(UiSettings.get_scale(), 0.8) and is_equal_approx(root.content_scale_factor, 0.8), "a chosen size stays whatever the window does")
+	ok(is_equal_approx(UiSettings.get_scale(), 0.75) and is_equal_approx(root.content_scale_factor, 0.75), "a chosen size stays whatever the window does")
 	UiSettings.force_dpi = -1
 	app.set_ui_scale_auto()
 	root.size = Vector2i(1280, 800)
@@ -182,7 +182,7 @@ func test_menu_row() -> void:
 	await _frames(2)
 	var auto_b := _find(m.pages["text"], "Auto")
 	ok(auto_b != null and auto_b.text == "Auto", "the Text size row offers Auto, not in use while a size is chosen")
-	ok(_find(m.pages["text"], "80%") != null and _find(m.pages["text"], "90%") != null, "and 80% and 90% to go smaller")
+	ok(_find(m.pages["text"], "75%") != null, "and 75% to go smaller")
 	auto_b.pressed.emit()
 	await _frames(3)
 	ok(UiSettings.auto_scale, "pressing Auto turns it on")

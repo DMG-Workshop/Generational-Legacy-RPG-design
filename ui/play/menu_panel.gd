@@ -85,7 +85,7 @@ func _ready() -> void:
 	for s in UiSettings.scales():
 		var sc: float = s
 		_choice(row, "%d%%" % int(round(sc * 100.0)), not auto_on and is_equal_approx(sc, UiSettings.get_scale()), func(): app.set_ui_scale(sc))
-	pg_text.add_child(_why("Everything on screen grows together. Auto sizes it to your screen and window, and follows when the window changes; pick a size to keep it. 80% and 90% fit more in; 175% and 200% are extra large: lists scroll and some rows stack to fit."))
+	pg_text.add_child(_why("Everything on screen grows together. Auto sizes it to your screen and window, and follows when the window changes; pick a size to keep it. 75% fits more in; 175% and 200% are extra large: lists scroll and some rows stack to fit."))
 
 	var pg_touch: VBoxContainer = pages["touch"]
 	pg_touch.add_child(Kit.label("Touch layout", 17, Kit.ACCENT))

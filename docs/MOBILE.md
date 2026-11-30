@@ -16,7 +16,7 @@ The whole screen is stretched to fit the window (`canvas_items` stretch over a 1
 by default: `UiSettings.auto_value` sizes it to the window's real height in inches (the screen's density, `auto_inches_mobile` 5 and
 `auto_inches_desktop` 7, between `auto_scale_min` and `auto_scale_max`), so a 400 dpi phone gets 150% and a monitor 100%, and it follows when the
 window is resized (`GameApp._follow_screen`). Where the density is unknown or under `auto_min_dpi` (headless runs, a plain 96 dpi
-monitor), Auto is the device's default: 125% on a phone, 100% on a computer. Pick a size under **Menu > Text size** (Auto, 80%, 90%,
+monitor), Auto is the device's default: 125% on a phone, 100% on a computer. Pick a size under **Menu > Text size** (Auto, 75%,
 100%, 125%, 150%, 175%, 200%) to keep it whatever the window does; the choice is saved on the device as `scale` ("auto" or the number),
 not in the dynasty save, and a file from before Auto keeps its number. On a computer the first window is sized to
 `window_screen_share` (80%) of the screen in the game's shape, centred (`UiSettings.fit_window`). `tests/test_game_auto_scale.gd` checks.

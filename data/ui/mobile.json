@@ -1,6 +1,6 @@
 {
 	"settings": {
-		"ui_scales": [0.8, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0],
+		"ui_scales": [0.75, 1.0, 1.25, 1.5, 1.75, 2.0],
 		"auto_min_dpi": 120,
 		"auto_inches_desktop": 7.0,
 		"auto_inches_mobile": 5.0,
