@@ -51,6 +51,8 @@ static func stored(key: String, fallback: Variant) -> Variant:
 	var cf := ConfigFile.new()
 	if cf.load(path) != OK:
 		return fallback
+	if not cf.has_section_key("ui", key):
+		return fallback   # a null fallback counts as "no default" to get_value and logs an error
 	return cf.get_value("ui", key, fallback)
 
 
