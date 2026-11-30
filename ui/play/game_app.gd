@@ -49,6 +49,7 @@ func _ready() -> void:
 	GameData.load_all()
 	GameSaves.base = GameDynasty.save_path   # slot 1 is the file the game already saved to
 	use_slot(maxi(1, GameSaves.newest()))   # start on the slot played last
+	UiSettings.fit_window(get_window())   # a computer's first window is sized to its screen
 	UiSettings.apply(get_window())
 	get_window().title = GameProduct.window_title()
 	GraphicsSettings.apply()
@@ -79,6 +80,7 @@ func _ready() -> void:
 	add_child(save_icon)
 	_make_report_button()
 	get_viewport().size_changed.connect(apply_safe_area)
+	get_viewport().size_changed.connect(_follow_screen)
 	apply_safe_area()
 	# The real game (main.gd) opens the 2D open world at once when the player wants it (the menu's Start in), a house is saved and the
 	# last session ended properly (after a bad close the title offers the error report first). Otherwise, and for a house that
@@ -256,6 +258,22 @@ func set_ui_scale(s: float) -> void:
 	UiSettings.apply(get_window())
 	apply_safe_area()
 	_relayout()
+
+
+## The menu's Auto text size: it follows the screen from now on.
+func set_ui_scale_auto() -> void:
+	UiSettings.set_auto(get_window())
+	UiSettings.apply(get_window())
+	apply_safe_area()
+	_relayout()
+
+
+## The window was resized: with Auto on, the text size follows it (only when the step it picks changes).
+func _follow_screen() -> void:
+	if UiSettings.refresh_auto(get_window()):
+		UiSettings.apply(get_window())
+		apply_safe_area()
+		_relayout.call_deferred()   # not inside the resize itself
 
 
 ## The menu's Touch layout: "auto" (phones and tablets), "on" or "off".

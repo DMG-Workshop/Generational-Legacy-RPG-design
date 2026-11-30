@@ -1,6 +1,12 @@
 {
 	"settings": {
-		"ui_scales": [1.0, 1.25, 1.5, 1.75, 2.0],
+		"ui_scales": [0.8, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0],
+		"auto_min_dpi": 120,
+		"auto_inches_desktop": 7.0,
+		"auto_inches_mobile": 5.0,
+		"auto_scale_min": 1.0,
+		"auto_scale_max": 1.5,
+		"window_screen_share": 0.8,
 		"big_text_from": 1.75,
 		"narrow_rows_w": 820,
 		"figure_min_scale": 0.15,
