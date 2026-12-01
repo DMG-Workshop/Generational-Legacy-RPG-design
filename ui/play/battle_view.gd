@@ -2705,6 +2705,8 @@ func _show_result() -> void:
 	msgs.append_array(GameCraft.after_legend(d, b.result, b.enemies))   # and the parts of a slain legend
 	msgs.append_array(GameLoot.after_legend(d, b.result, b.enemies))   # a slain legend leaves something made (the screens ask, the rules of a life do not)
 	msgs.append_array(GameFinding.after_battle(d, b.result, b.enemies))   # a slain legend may have left its young (the screen asks, the rules do not)
+	msgs.append_array(GameSaga.after_battle(d, b.result))   # a fight of the saga (a nemesis, a thief, a war, the ruins) has its outcome
+	msgs.append_array(GameLife.after_battle(d, b.result))   # a hard fight may leave an injury or strain (the screen asks, the rules do not)
 	hero_label.text = "%s  Lv%s" % [d.heir.name, GameText.num(d.heir.level)]
 	app.autosave()
 	app.sound.cue(Sound.result_cue(b.result))

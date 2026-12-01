@@ -898,7 +898,7 @@ func unit_spell(by: int, id: String) -> Dictionary:
 
 
 func unit_feat(by: int, id: String) -> Dictionary:
-	return GameSkillTree.feat(_unit(by), id)
+	return GameArts.dress(_unit(by), id, GameSkillTree.feat(_unit(by), id))   # a Legacy Art of the house (unchanged without one)
 
 
 func can_cast(id: String) -> bool:
@@ -1043,6 +1043,8 @@ func _foe_mult(ab: Dictionary, i: int) -> float:
 		for tag in ab["bane"]:
 			if tag in tags:
 				m *= float(ab["bane"][tag])
+	if not fields.is_empty():   # the surface under the foe reacts to the blow's element (GameSurfaces); exactly 1 without one
+		m *= GameSurfaces.react_mult(self, ab, i)
 	return m
 
 
@@ -1191,6 +1193,10 @@ func resolve_ability(by: int, ab: Dictionary, target: int, power: float = -1.0) 
 					_say(GameMessages.line("foe_resists", {"name": shrugged[0], "what": what}) if shrugged.size() == 1 else GameMessages.line("foes_resist", {"n": shrugged.size(), "what": what}))
 	if ab.has("field") and not hits.is_empty():
 		_lay_field(by, ab, target, power)
+	if not fields.is_empty() and not hits.is_empty():   # an element striking a surface reacts (GameSurfaces; nothing without one)
+		GameSurfaces.after_hits(self, ab, hits)
+	if ab.has("surface") and not hits.is_empty():   # a Legacy Art leaves the ground wet, oiled, frozen or hallowed
+		GameSurfaces.lay(self, by, ab, target, power)
 	var drain := float(ab.get("drain", 0.0))
 	if drain > 0.0 and dealt > 0:
 		if by < 0:

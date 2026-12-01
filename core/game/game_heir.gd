@@ -44,6 +44,8 @@ var title_worn: String = ""     # the title worn after the name, from these or t
 var children: Array = []     # Array[GameHeir], born to this heir
 var spouse: GameHeir = null
 var heirloom_bonus: float = 0.0
+var life: Dictionary = {}       # lasting injuries, strain, an ambition, a hobby, years mentored (see GameLife); saved only when not empty
+var arts: Dictionary = {}       # the house's Legacy Arts this heir fights with, {feat: {name, rank, surface}} (see GameArts.sync); runtime, never saved
 var mount_carry: float = 0.0   # what the ridden mount adds to the carry limit (see GameMount.sync); runtime, never saved
 var equipment: Dictionary = {"weapon": "", "armor": "", "trinket": ""}   # slot -> item id
 var inventory: Array = []    # item ids carried but not worn
@@ -164,6 +166,8 @@ func stat(s: String) -> float:
 	v = (v + training[s] + (GameSkillTree.flat(self, s) if tree else 0.0)) * GameData.heir_scale(gen)
 	v *= 1.0 + float(archetype_bonus.get("all_stats", 0.0))
 	v *= 1.0 + float(archetype_bonus.get(s, 0.0))
+	if not life.is_empty():   # injuries and strain (GameLife); exactly 1 with neither
+		v *= GameLife.stat_mult(self, s)
 	return v * (1.0 + GameSkillTree.pct(self, s)) if tree else v
 
 
@@ -306,6 +310,8 @@ func to_dict() -> Dictionary:
 		out["boons"] = boons
 	if title_worn != "":
 		out["title_worn"] = title_worn
+	if not life.is_empty():   # only once something of GameLife has happened to this heir
+		out["life"] = life
 	return out
 
 
@@ -336,6 +342,7 @@ static func from_dict(d: Dictionary) -> GameHeir:
 		h.subclass = str(d["subclass"])
 		h.subclass_founded = typeof(d.get("subclass_founded")) == TYPE_BOOL and d["subclass_founded"]
 	h.title_worn = str(d.get("title_worn", "")) if GameTitles.known(d.get("title_worn", "")) else ""
+	h.life = GameLife.load_life(d.get("life", {}))
 	h.heirloom_bonus = float(d["heirloom_bonus"])
 	h.equipment = d.get("equipment", {"weapon": "", "armor": "", "trinket": ""})
 	h.inventory = Array(d.get("inventory", []))

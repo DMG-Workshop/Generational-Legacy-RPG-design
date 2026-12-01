@@ -37,6 +37,8 @@ const EndingScreen := preload("res://ui/play/ending_screen.gd")
 const WorldMapPanel := preload("res://ui/play/world_map_panel.gd")
 const HallPanel := preload("res://ui/play/hall_panel.gd")
 const BloodlinePanel := preload("res://ui/play/bloodline_panel.gd")
+const LifePanel := preload("res://ui/play/life_panel.gd")
+const SagaPanel := preload("res://ui/play/saga_panel.gd")
 const FamilyScene := preload("res://ui/play/family_scene.gd")
 const DIR := "user://test_mobile/"
 
@@ -860,6 +862,14 @@ func test_every_tooltip_reachable() -> void:
 	await _probe(blood, "bloodline_panel.gd")
 	blood.queue_free()
 	await _frames(2)
+	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"]]:   # a hobby's and a god's words are their tooltips
+		var pn: Control = (pair[0] as Script).new()
+		pn.dynasty = d
+		app.current.add_child(pn)
+		await _frames(3)
+		await _probe(pn, str(pair[1]))
+		pn.queue_free()
+		await _frames(2)
 	var fam: Control = FamilyScene.new()
 	fam.dynasty = d
 	app.current.add_child(fam)
