@@ -862,14 +862,6 @@ func test_every_tooltip_reachable() -> void:
 	await _probe(blood, "bloodline_panel.gd")
 	blood.queue_free()
 	await _frames(2)
-	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"]]:   # a hobby's and a god's words are their tooltips
-		var pn: Control = (pair[0] as Script).new()
-		pn.dynasty = d
-		app.current.add_child(pn)
-		await _frames(3)
-		await _probe(pn, str(pair[1]))
-		pn.queue_free()
-		await _frames(2)
 	var fam: Control = FamilyScene.new()
 	fam.dynasty = d
 	app.current.add_child(fam)
@@ -897,6 +889,16 @@ func test_every_tooltip_reachable() -> void:
 	await _probe(om, "menu_panel.gd")
 	om.queue_free()
 	_game()
+	app.show_state()
+	await _frames(3)
+	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
+		var pn: Control = (pair[0] as Script).new()
+		pn.dynasty = d
+		app.current.add_child(pn)
+		await _frames(3)
+		await _probe(pn, str(pair[1]))
+		pn.queue_free()
+		await _frames(2)
 	app.show_sandbox()
 	await _frames(3)
 	var pause: Control = app.current.open_pause()

@@ -32,18 +32,18 @@ func _build() -> void:
 		_body.add_child(Kit.button("Close", func(): queue_free(), Vector2(0, 48)))
 		return
 	# 88 nemesis
-	_heading(GameSaga.text("nemesis_heading"))
+	_heading(GameSaga.text("nemesis_heading"), GameSaga.text("nemesis_heading_tip"))
 	var n: Dictionary = d.saga.get("nemesis", {})
 	if n.is_empty():
 		_line(GameSaga.text("nemesis_none"), true)
 	else:
 		_line(GameSaga.text("nemesis_line", {"name": n["name"], "gen": GameText.num(int(n["since"])), "pct": GameText.num(int(round(GameSaga.nemesis_mult(d) * 100.0)))}))
-		_button(GameSaga.text("nemesis_face", {"name": n["name"]}), func(): _act(GameSaga.face_nemesis(d)), "", "FaceNemesis")
+		_button(GameSaga.text("nemesis_face", {"name": n["name"]}), func(): _act(GameSaga.face_nemesis(d)), "", "FaceNemesis", GameSaga.text("nemesis_tip"))
 	# 89 the Long Blade
 	_heading(GameSaga.text("quest_heading"))
 	_line(GameSaga.quest_line(d))
 	if not d.saga.has("quest"):
-		_button(GameSaga.text("quest_start"), func(): _act(GameSaga.start_quest(d)), "", "StartQuest")
+		_button(GameSaga.text("quest_start"), func(): _act(GameSaga.start_quest(d)), "", "StartQuest", GameSaga.text("quest_tip"))
 	elif int(d.saga["quest"]["stage"]) < GameSaga.quest_stages().size():
 		_button(GameSaga.text("quest_do"), func(): _act(GameSaga.finish_stage(d)), GameSaga.stage_error(d), "FinishStage")
 	# 90 a stolen heirloom
@@ -136,8 +136,10 @@ func _act(res: Dictionary) -> void:
 		_body.add_child(_wrapped(Kit.label(str(res["message"]), 14, Kit.bad())))
 
 
-func _button(t: String, f: Callable, why: String, node_name: String = "") -> void:
+func _button(t: String, f: Callable, why: String, node_name: String = "", tip: String = "") -> void:
 	var b := Kit.button(t, f, Vector2(0, 44))
+	if tip != "":
+		b.tooltip_text = tip
 	if node_name != "":
 		b.name = node_name
 	b.disabled = why != ""
@@ -146,8 +148,12 @@ func _button(t: String, f: Callable, why: String, node_name: String = "") -> voi
 		_reason(why)
 
 
-func _heading(t: String) -> void:
-	_body.add_child(Kit.label(t, 18, Kit.ACCENT))
+func _heading(t: String, tip: String = "") -> void:
+	var l := Kit.label(t, 18, Kit.ACCENT)
+	if tip != "":
+		l.tooltip_text = tip
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+	_body.add_child(l)
 
 
 func _line(t: String, dim: bool = false) -> void:

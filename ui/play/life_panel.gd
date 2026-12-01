@@ -33,7 +33,7 @@ func _build() -> void:
 	if d.state != "life" or h == null:
 		_body.add_child(Kit.button("Close", func(): queue_free(), Vector2(0, 48)))
 		return
-	_heading(GameLife.text("injuries_heading"))
+	_heading(GameLife.text("injuries_heading"), GameLife.text("injuries_tip"))
 	var inj := GameLife.injury_lines(h)
 	if inj.is_empty():
 		_line(GameLife.text("injuries_none"), true)
@@ -45,12 +45,12 @@ func _build() -> void:
 	_heading(GameLife.text("strain_heading"))
 	_line(GameLife.strain_line(h), not h.life.has("strain"))
 	if h.life.has("strain"):
-		_button(GameLife.text("counsel", {"gold": GameText.num(int(GameLife.setting("counsel_cost")))}), func(): _act(GameLife.counsel(d)), GameLife.counsel_error(d))
+		_button(GameLife.text("counsel", {"gold": GameText.num(int(GameLife.setting("counsel_cost")))}), func(): _act(GameLife.counsel(d)), GameLife.counsel_error(d), "", GameLife.text("counsel_tip"))
 	_heading(GameLife.text("ambition_heading"))
 	var amb := GameLife.ambition_state(d)
 	if amb.is_empty():
 		_line(GameLife.text("ambition_offer", {"heir": h.name, "words": GameLife.ambition_offer(d)["words"]}))
-		_button(GameLife.text("ambition_take"), func(): _act(GameLife.take_ambition(d)), "", "TakeAmbition")
+		_button(GameLife.text("ambition_take"), func(): _act(GameLife.take_ambition(d)), "", "TakeAmbition", GameLife.text("ambition_tip"))
 	else:
 		_line(GameLife.text("ambition_open", {"words": amb["words"], "now": GameText.num(int(amb.get("now", amb.get("n", 0)))), "n": GameText.num(int(amb.get("n", 0)))}))
 	_heading(GameLife.text("hobby_heading"))
@@ -130,8 +130,10 @@ func _act(res: Dictionary) -> void:
 		_body.add_child(_wrapped(Kit.label(str(res["message"]), 14, Kit.bad())))
 
 
-func _button(t: String, f: Callable, why: String, node_name: String = "") -> void:
+func _button(t: String, f: Callable, why: String, node_name: String = "", tip: String = "") -> void:
 	var b := Kit.button(t, f, Vector2(0, 44))
+	if tip != "":
+		b.tooltip_text = tip
 	if node_name != "":
 		b.name = node_name
 	b.disabled = why != ""
@@ -140,8 +142,12 @@ func _button(t: String, f: Callable, why: String, node_name: String = "") -> voi
 		_reason(why)
 
 
-func _heading(t: String) -> void:
-	_body.add_child(Kit.label(t, 18, Kit.ACCENT))
+func _heading(t: String, tip: String = "") -> void:
+	var l := Kit.label(t, 18, Kit.ACCENT)
+	if tip != "":
+		l.tooltip_text = tip
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+	_body.add_child(l)
 
 
 func _line(t: String, dim: bool = false) -> void:

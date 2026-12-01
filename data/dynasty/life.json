@@ -52,6 +52,9 @@
     { "id": "words", "name": "Words to remember", "say": "the house remembers them (a legacy echo)" }
   ],
   "text": {
+    "injuries_tip": "A fight that leaves the heir badly hurt may leave a lasting injury.",
+    "ambition_tip": "Fulfilled, it pays gold and the house remembers it.",
+    "counsel_tip": "Takes 30 strain away.",
     "panel_title": "The life of {heir}",
     "injuries_heading": "Injuries",
     "injuries_none": "No lasting injury. A fight that leaves the heir badly hurt may leave a mark.",
