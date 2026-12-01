@@ -134,7 +134,7 @@ Finding and raising creatures (eggs and young), ranching, breeding, and titles t
 
 ## Sixty more (December 2026)
 
-Items 70 to 79 (the bloodline) and 81 to 99 (a life's course, the saga, surfaces and Legacy Arts) are built; 80 and 100 to 129 are ideas, not yet designed in detail.
+Items 70 to 79 (the bloodline) and 81 to 99 (a life's course, the saga, surfaces and Legacy Arts) are built; 80 and 100 to 129 are ideas, not yet designed in detail; 130, the council of advisors, is next.
 
 70. **Marriage politics.** Built (`GameMatches`, `data/dynasty/bloodline.json`, the mate list). About half the mates offered come from a house: a family of one of the factions or one of the rival houses, some of them in debt (a pure function of the seed, the heir and the candidate, so the list itself is unchanged). Marrying into a faction's family raises its standing by 15, fading over three generations (a reason in `GameFactions.reasons`); marrying into a rival house pays a dowry and the house no longer races the family for legends, towns or the guild (`GameRivals.claim` skips it); a family in debt brings its debt. Not built: feuds a marriage starts with a house's enemies, and marriages arranged for the children.
 71. **Sibling rivalries.** Built (`GameKin.note_siblings`, called by the succession screen after `GameGrudges.note_passed_over`). Each child not chosen is given a way on keyed dice: a helper (sends gold now and then), a wanderer (leaves, and may come home with gold), or a rival with the grudge item 27 gave them, as before. They live on for three generations (the Bloodline panel's Kin). Not built: siblings who contest the succession outright, or who join the party.
@@ -196,6 +196,7 @@ Items 70 to 79 (the bloodline) and 81 to 99 (a life's course, the saga, surfaces
 127. **A New Game+ bloodline.** After a dynasty's ending, a new one that keeps one relic or trait.
 128. **A photo mode.** Freeze a moment and pose the family for a portrait to share.
 129. **An ending for every Age.** A closing scene for each Age, by how the dynasty stands when it ends.
+130. **A council of advisors (next in the queue).** A tutorial in the old Civilization style, to replace the first heir's one-line tips. Four advisors, each with a portrait, a voice and a domain: the Steward (gold, the house, debts, towns), the Marshal (fights, the party, the nemesis, war), the Keeper of the Blood (heirs, marriages, kin, traditions) and the Loremaster (the open world, the saga, Legacy Arts). They speak up the first time something new becomes possible or goes wrong (a family can be founded, a debt falls overdue, a war breaks out, an injury is taken), chosen from the house's own state as `GameTutorial` does today, so nothing is scripted and old saves work. An Advisors button asks each for their best advice right now. An heir who steps down (item 86) may take the seat of the advisor who suits them, so the council's faces become the family's own ancestors. One setting turns it off, a dismissed piece of advice is not repeated, and only the settings file remembers anything: no save, dice or autopilot changes.
 
 ## After the text game: the 2D/3D sandbox
 
