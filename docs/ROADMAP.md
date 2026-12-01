@@ -132,6 +132,71 @@ Finding and raising creatures (eggs and young), ranching, breeding, and titles t
 - **Store page, name and splash.** Built (`GameProduct`, `data/ui/product.json`, `tools/store_page.gd`, `tools/product_art.py`, `docs/STORE.md`, `docs/TRAILER.md`). The game's name, tagline, window title, title-screen text, short and long store text, keywords and the list of store pictures are in one data file that the title screen, the window title, the About panel and `docs/STORE.md` read; the final name is not chosen, so the working name stays and renaming is a change to that file plus `config/name` in `project.godot` (the data check fails when they differ) and the export names (`docs/STORE.md`, Renaming). Made: an icon set (1024 and 512, the Android adaptive layers), a 1920x1080 boot splash, the Android icons set in the export preset, and a store page whose pictures are the ones `tools/screenshots.gd mode=store` draws (previews from `tests/screenshots`). A trailer is a storyboard in `docs/TRAILER.md`; nothing has been filmed. Screens changed: the title screen's text now comes from the data (same words, so the stored title image is unchanged). Not done: Windows and macOS icons in the export presets (the Windows icon needs rcedit on the build machine), a final logo and art, a store listing.
 - **Playtest checklist and a weekly build.** Built (`docs/PLAYTEST.md`, `tools/smoke_play.gd`, `.github/workflows/weekly.yml`). A 15-minute script to play every build; a headless smoke play that has the autopilot live three generations through the real screens (title, life, battle, eleven panels, the open world, the death panel and succession) and then saves and loads, failing when a screen is not reached; and a Monday workflow that runs the data check, the smoke play on three seeds, every game suite and then builds the Windows exe as a 14-day artifact (`release.yml` is unchanged). Not done: the weekly workflow has not run on GitHub yet.
 
+## Sixty more (December 2026)
+
+Items 70 to 79 (the bloodline) are built; 80 to 129 are ideas, not yet designed in detail.
+
+70. **Marriage politics.** Built (`GameMatches`, `data/dynasty/bloodline.json`, the mate list). About half the mates offered come from a house: a family of one of the factions or one of the rival houses, some of them in debt (a pure function of the seed, the heir and the candidate, so the list itself is unchanged). Marrying into a faction's family raises its standing by 15, fading over three generations (a reason in `GameFactions.reasons`); marrying into a rival house pays a dowry and the house no longer races the family for legends, towns or the guild (`GameRivals.claim` skips it); a family in debt brings its debt. Not built: feuds a marriage starts with a house's enemies, and marriages arranged for the children.
+71. **Sibling rivalries.** Built (`GameKin.note_siblings`, called by the succession screen after `GameGrudges.note_passed_over`). Each child not chosen is given a way on keyed dice: a helper (sends gold now and then), a wanderer (leaves, and may come home with gold), or a rival with the grudge item 27 gave them, as before. They live on for three generations (the Bloodline panel's Kin). Not built: siblings who contest the succession outright, or who join the party.
+72. **Bastards and hidden heirs.** Built (`GameKin`). An heir may leave a child no one speaks of (rolled as the next heir is named); two to four generations later the claimant arrives. Accepted (for gold, on the Bloodline panel) they stand among the next heirs to choose, with the dead parent's traits at the cousin's penalty; denied, they hold the strongest grudge.
+73. **Adoption and fostering.** Built (`GameKin.foster`, the Bloodline panel). The living heir, from the age they may found a family, can foster up to two children of no blood for gold: no bloodline traits, the family's training in every stat, and no grudge if passed over. Adopting a companion when an heir dies childless is unchanged.
+74. **Twins.** Built (`GameKin.twins`, a pure function of the seed and two children born one after the other). The succession card names a twin; naming one heir asks whether the other stays close (a twin kin who sends gold and a potion more often) or leaves (a rival at the strongest grudge). Not built: twins sharing traits (that would change the children's rolls).
+75. **Regency.** Built (`GameKin.regency_for`, `note_regency`). An heir who dies within eight years of being able to found a family leaves young children: the other parent (else a sibling who helps the house) rules for four to ten years holding the purse, then hands it back less a cut, or (15%) keeps it all. The card says so before the heir is named.
+76. **Family motto and crest.** Built (`GameBloodline`, the Bloodline panel). A motto is chosen once from six, each naming a deed (slay a legend, live to old age, raise three children, die with 500 gold, win 25 battles, reach level 12); an heir who lives up to it leaves an echo and the next heir begins with 60 XP. A crest (shape, field, charge) shows how the house shows itself. Not built: the crest drawn on banners and the map.
+77. **Ancestral portraits.** Built (`GameBloodline.portrait_extras`, the Family Hall's portraits). Each portrait now has a frame for how the heir ended (gilt for old age, black for battle, plain otherwise, green for the living), an epitaph ("Fell to the Ash Wyrm") and a trophy (the legend they slew, else what they slew most). Not built: the heir's gear at death (it is not in the record, and adding it would change the save the golden digests check).
+78. **Dynasty traditions.** Built (`GameBloodline.offers`, `keep_tradition`). When the last three heirs share a calling, a blood or a way of dying (in their beds), the house may keep it as a tradition (up to three). An heir who keeps it trains harder in their best stat; one who breaks it loses a fifth of the inherited gold and the tradition ends.
+79. **Inherited debts and grudges.** Built (`GameDebts`, the Bloodline panel). The heir may borrow 100, 300 or 800 gold at 8% a year, due in ten years; past that, collectors take a quarter of the heir's gold now and then; an unpaid debt passes to the next heir. An oath (slay a legend that walks, found a family, reach a level) kept pays gold; unkept at death, an avenger waylays the next heirs for two generations (never killing).
+80. **Aging as a full curve.** A child stage, a peak and a decline: old heirs lose speed but gain wisdom, mentoring and lore.
+81. **Lasting injuries.** Lost eyes and limbs, the scars a fight leaves: some change stats, some open feats, some pass down as stories rather than blood.
+82. **Mental strain.** Fear, grief and obsession build from battles and losses, eased by rest, family and the temple.
+83. **Lifelong ambitions.** Each heir rolls a personal goal (build a tower, slay a named beast, find a lost sibling); fulfilling it strengthens their legacy echo.
+84. **Hobbies and crafts.** Fishing, music, painting and brewing pass time between hunts and build small skills and goods.
+85. **Mentors.** An aging heir trains their child directly, passing on part of a skill tree's progress.
+86. **Retirement as an advisor.** An heir who steps down early stays on as an NPC advisor instead of dying in the field.
+87. **Deathbed scenes.** A final choice of words, will or blessing that shapes the next heir's start.
+88. **Named nemesis lines.** A monster or bandit family that remembers the dynasty, grows across the Ages and returns stronger.
+89. **Legendary quests over generations.** A quest each heir finishes one stage of, such as a blade forged over three lifetimes.
+90. **A lost-and-found heirloom.** The family's prize blade stolen in one life and tracked across the map in later ones.
+91. **Prophecies.** Vague foretellings at birth that come true in different ways by the player's choices.
+92. **Ruins of the family's own past.** Houses the family abandoned decay into dungeons later heirs explore and reclaim.
+93. **Town growth.** Towns the family helps grow over generations into cities with new shops; towns it neglects shrink.
+94. **Plagues across the land.** Disease spreads between towns over time; heirs cure it, profit from it or flee.
+95. **Wars the family can join.** Choose a side in a faction war and send heirs to battles whose outcome changes the map.
+96. **Elections and offices.** Run for mayor or guild master to change taxes, laws and shop prices.
+97. **Religion and patron gods.** A family god whose favour grants blessings, asks for tithes and grows jealous of rival shrines.
+98. **Elemental surfaces.** Fire, ice and poison spreading on the battlefield, as the design document describes.
+99. **Legacy Arts.** Signature moves an ancestor invents that later heirs can learn or improve.
+100. **Formations.** Party layouts (shield wall, pincer, skirmish) chosen before a fight, each with its bonuses.
+101. **Boss phases and tells.** Bosses that change at health thresholds and telegraph big attacks a turn ahead, in the text game's hunts too.
+102. **Ambushes and scouting.** A scouting skill decides whether the heir springs an ambush or walks into one.
+103. **Duels of honour.** One-on-one fights with rules: first blood, to yield, or to the death.
+104. **Siege defence.** Raids grown into sieges of the family house, using its walls, guards and traps.
+105. **A bounty board.** Named targets on a rotation, with modifiers and large rewards.
+106. **An arena.** Fight for fame and gold; champions earn a title that lasts through the bloodline.
+107. **Weapon mastery.** Use builds mastery of a weapon kind, and some of it carries to the next heir who trains with it.
+108. **Family businesses.** Run a smithy, inn or caravan that earns between hunts and needs managing.
+109. **Trade caravans of the family's own.** Send goods between towns for profit, with risks on the road.
+110. **Servants and staff.** A cook, steward or guard captain, each with traits and loyalty, who may serve several heirs.
+111. **Gardens and orchards.** Slow crops that take generations to mature: ancient trees, vineyards.
+112. **A family vault and bank.** Save gold across generations with interest; inheritance taxes make timing matter.
+113. **Wills.** Divide the estate among the children; treat them unfairly and they turn on the family.
+114. **Market prices that move.** Prices shift with events and supply, and the family's trading moves them.
+115. **House decoration.** Comfort and prestige from decor, raising the chances of a good marriage.
+116. **Creature personalities.** Raised creatures grow loyal, skittish or vicious, which changes how they help.
+117. **Creature shows and races.** Compete with bred creatures for prizes and fame for the line.
+118. **Bonded familiars.** One creature bonds to an heir for life and grieves, or takes revenge, when they die.
+119. **Wild migrations.** Herds and rare creatures that move with the seasons, opening windows to hunt and find them.
+120. **Fishing and water travel.** Boats, rivers and islands, and fish with their own rarity tables.
+121. **Underground cities.** A dwarf or underworld town reached by digging deep enough.
+122. **Weather disasters.** Floods, droughts and wildfires that reshape the land and what is built on it.
+123. **Roads and bridges the family builds.** Shorter travel and more trade between the towns they join.
+124. **Map-making.** Exploring fills in a hand-drawn map the next heir can inherit or sell.
+125. **Daily and weekly challenges.** Seeded dynasties with special rules and a shared seed to compare results.
+126. **Ghost runs.** A friend's replay imported as a rival family living alongside yours.
+127. **A New Game+ bloodline.** After a dynasty's ending, a new one that keeps one relic or trait.
+128. **A photo mode.** Freeze a moment and pose the family for a portrait to share.
+129. **An ending for every Age.** A closing scene for each Age, by how the dynasty stands when it ends.
+
 ## After the text game: the 2D/3D sandbox
 
 Starts only once the text game is complete. The text game's systems (lineage, Fate, battles, diseases, companions, Ages) carry over: logic stays apart from rendering, so the new world is a new view on the same core.

@@ -171,6 +171,8 @@ static func guild_claim(d: GameDynasty, id: String) -> int:
 static func claim(d: GameDynasty, kind: String, key: String = "") -> Dictionary:
 	var best := {}
 	for id in ids():
+		if GameMatches.is_kin_house(d, id):   # a house bound by a marriage sets the race aside (GameMatches; never without a tie)
+			continue
 		var keys: Array = [key]
 		if kind == "legend" and key == "":
 			keys = legends().filter(func(c): return GameQuests.roams(d, str(c["id"]))).map(func(c): return str(c["id"]))

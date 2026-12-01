@@ -35,9 +35,21 @@ static func portraits(d: GameDynasty) -> Dictionary:
 	for g in tree["generations"]:
 		for n in g["heirs"]:
 			var cls: Dictionary = GameData.classes.get(str(n["class_id"]), {})
-			out.append({"gen": int(g["gen"]), "name": str(n["name"]), "race_id": str(n["race_id"]), "class_id": str(n["class_id"]),
-				"level": int(n["level"]), "living": bool(n["living"]), "cause": str(n["cause"]), "color": str(cls.get("color", "#cccccc"))})
+			var p := {"gen": int(g["gen"]), "name": str(n["name"]), "race_id": str(n["race_id"]), "class_id": str(n["class_id"]),
+				"level": int(n["level"]), "living": bool(n["living"]), "cause": str(n["cause"]), "color": str(cls.get("color", "#cccccc"))}
+			p.merge(GameBloodline.portrait_extras(d, {"gen": p["gen"], "living": p["living"], "cause": p["cause"], "kills": _kills_of(d, p["gen"], p["living"])}))
+			out.append(p)
 	return {"folded": int(tree["folded"]), "heirs": out}
+
+
+## What the heir of generation `gen` slew, from the living heir or the record history keeps ({} when it is not kept).
+static func _kills_of(d: GameDynasty, gen: int, living: bool) -> Dictionary:
+	if living and d.heir != null:
+		return d.heir.kills
+	for r in d.history:
+		if int(r.get("gen", -1)) == gen and typeof(r.get("kills")) == TYPE_DICTIONARY:
+			return r["kills"]
+	return {}
 
 
 ## The heirlooms on the wall, in the order the house took them: GameHeirlooms.describe for each, without its upgrade price.

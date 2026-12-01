@@ -31,6 +31,7 @@ var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open 
 var last_xp_line := ""          # the line a won fight of the open world left about its xp and band (runtime only; the sandbox's journal takes it)
 var drops: Array = []           # loot lying on the open world's ground (see GameDrops); saved only while some lies
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
+var bloodline: Dictionary = {}  # motto, crest, traditions, marriage ties, kin, hidden heirs, a regent, debts and oaths (see GameBloodline); saved only when not empty
 var rivals: Array = []          # heirs passed over who hold a grudge, [{name, race_id, class_id, gen, grudge}] (see GameGrudges); saved only when not empty
 var slain_bosses: Dictionary = {}
 var pending_archetype: String = ""
@@ -891,6 +892,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided
 	GameMount.sync(self)   # a horse grown old, unhappy or lost to a raid carries as it now is
 	GameGrudges.on_years(self, years, msgs)   # a passed-over heir may make trouble (only once the player has passed one over)
+	GameBloodline.on_years(self, years, msgs)   # kin, claimants, a regent, debts and avengers (only once the house has any)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -932,6 +934,7 @@ func _die(cause: String) -> Array:
 		rec["titles"] = heir.titles.duplicate()
 	history.append(rec)
 	ages.on_death(self, rec)
+	GameBloodline.on_death(self, rec, msgs)   # the motto and an oath are judged (only once the house has any of it)
 	msgs.append(GameMessages.text("life", "dies_old_age", {"name": heir.name, "age": int(heir.age)}) if cause == "old age" else GameMessages.text("life", "dies_cause", {"name": heir.name, "cause": _cause_text(cause), "age": int(heir.age)}))
 	if cause == "slain in battle":
 		if killer_id != "":
@@ -960,6 +963,9 @@ func _die(cause: String) -> Array:
 			if kids.size() < 2:
 				kids.append_array(_cousins(2 - kids.size()))
 	candidates = kids
+	if GameBloodline.active(self):   # an accepted claimant stands among them (GameKin); never otherwise
+		candidates = kids.duplicate()
+		GameKin.add_claimants(self, candidates)
 	state = "succession"
 	last_death = rec
 	for m in msgs:
@@ -1074,6 +1080,7 @@ func choose_heir(index: int) -> Array:
 	c.refresh_derived()
 	c.full_heal()
 	heir = c
+	GameBloodline.on_succession(self, parent, c, msgs)   # the motto's gift, traditions, a regent, the debt (only once the house has any)
 	GameMount.sync(self)   # the mount stays with the house
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost
 	party.on_succession(self, msgs)
@@ -1166,6 +1173,8 @@ func to_dict() -> Dictionary:
 		out["hard"] = hard
 	if not rivals.is_empty():   # only once an heir has been passed over on the succession screen
 		out["rivals"] = rivals
+	if not bloodline.is_empty():   # only once the player has chosen something of the bloodline (GameBloodline)
+		out["bloodline"] = bloodline
 	return out
 
 
@@ -1243,6 +1252,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.loot = GamePlague.load_loot(d.get("loot", {})) if g.state == "life" else {}
 	g.hard = GameHardMode.load_state(d.get("hard"))
 	g.rivals = GameGrudges.load_list(d.get("rivals", []))
+	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	var cause: Variant = g.last_death.get("cause", "")
 	# no heir is chosen past the last generation, or after a death that ends the line
 	if g.state == "succession" and (g.gen >= GameHardMode.last_gen(g) or GameHardMode.line_ends(g, cause if typeof(cause) == TYPE_STRING else "")):
