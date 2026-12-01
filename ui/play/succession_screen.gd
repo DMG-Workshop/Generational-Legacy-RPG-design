@@ -98,6 +98,11 @@ func _card(i: int, c: GameHeir, width: float) -> Control:
 	p.add_child(v)
 	v.add_child(_wrapped(Kit.label(c.full_name(), 24, Kit.ACCENT)))
 	v.add_child(_wrapped(Kit.label("%s %s  -  %s" % [c.race()["name"], c.cls()["name"], " & ".join(c.parent_names)], 14, Kit.dim())))
+	var note := GameKin.candidate_note(d, i)   # twin, claimant, fostered, a regent needed (GameKin)
+	if note != "":
+		var nl := _wrapped(Kit.label(note, 14, Kit.ACCENT))
+		nl.name = "KinNote"
+		v.add_child(nl)
 	v.add_child(_wrapped(Kit.label("Fate Value: %d%% (lifetime chance of major failure)" % int(round(c.fate_value * 100.0)), 15, Kit.bad() if c.fate_value > 0.2 else Kit.TEXT)))
 	v.add_child(_wrapped(Kit.label("Expected lifespan: ~%d years" % int(c.lifespan), 15)))
 	v.add_child(_wrapped(Kit.label(GameSkillTree.preview_text(d.heir, c), 14, Kit.dim())))
@@ -143,9 +148,31 @@ func _skip_tip() -> void:
 
 
 func _choose(i: int) -> void:
+	var c: GameHeir = d.candidates[i]
+	var twin := GameKin.twin_of(d, d.heir, c)
+	if twin != null and d.candidates.has(twin):   # naming a twin asks what becomes of the other (GameKin)
+		_ask_twin(i, c, twin)
+		return
+	_finish(i, true)
+
+
+func _ask_twin(i: int, c: GameHeir, twin: GameHeir) -> void:
+	var ask := Control.new()
+	ask.name = "TwinAsk"
+	add_child(ask)
+	var v := Kit.overlay(ask, GameBloodline.text("twin_title"))
+	ask.set_meta("modal", true)
+	v.add_child(_wrapped(Kit.label(GameBloodline.text("twin_choice", {"name": twin.name, "heir": c.name}), 16)))
+	v.add_child(Kit.button(GameBloodline.text("twin_bond"), func(): _finish(i, true), Vector2(0, 48)))
+	v.add_child(Kit.button(GameBloodline.text("twin_part"), func(): _finish(i, false), Vector2(0, 48)))
+
+
+func _finish(i: int, bond: bool) -> void:
 	if d.gen <= 1 and UiSettings.tutorial_on():
 		UiSettings.set_tutorial(false)   # the first succession is the last thing the tips teach
 	GameGrudges.note_passed_over(d, i)   # the children not chosen may hold it against the house
+	GameKin.note_siblings(d, i, bond)   # some of them help, wander or stay close instead; a hidden child may be rumoured
+	GameKin.note_regency(d, d.candidates[i])   # a child of an heir who died young is ruled for by a regent
 	d.choose_heir(i)
 	app.autosave()
 	app.show_state()

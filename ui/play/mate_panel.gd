@@ -40,6 +40,9 @@ func _candidate(m: GameHeir, index: int, column: float) -> Button:
 	var detail := "Traits: %s" % (", ".join(traits) if not traits.is_empty() else "none")
 	if not dormant.is_empty():
 		detail += "   Hidden: %s" % ", ".join(dormant)
+	var house := GameMatches.house_line(dynasty, index)   # a faction's family or a rival house (GameMatches)
+	if house != "":
+		lines += "  (%s)" % house
 	var b := Kit.button("%s\n%s" % [lines, detail], func(): _pick(index), Vector2(column, 64))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -48,6 +51,7 @@ func _candidate(m: GameHeir, index: int, column: float) -> Button:
 
 func _pick(index: int) -> void:
 	dynasty.found_family(index)
+	GameMatches.note_match(dynasty, index)   # marrying into a house binds the houses
 	if on_change.is_valid():
 		on_change.call()
 	var host := get_parent()

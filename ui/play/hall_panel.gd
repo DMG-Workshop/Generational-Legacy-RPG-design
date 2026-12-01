@@ -34,7 +34,7 @@ func _build() -> void:
 	var strip := ScrollContainer.new()
 	strip.name = "Portraits"
 	strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	strip.custom_minimum_size.y = 190
+	strip.custom_minimum_size.y = 240
 	_body.add_child(strip)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -75,6 +75,13 @@ func _heading(t: String) -> void:
 func _portrait(p: Dictionary) -> Control:
 	var panel := Kit.panel(Kit.PANEL)
 	panel.custom_minimum_size = Vector2(120, 0)
+	var box := panel.get_theme_stylebox("panel")
+	if box is StyleBoxFlat:   # the frame tells how the heir ended (GameBloodline.portrait_extras)
+		var framed := (box as StyleBoxFlat).duplicate() as StyleBoxFlat
+		framed.border_color = Color.html(str(p.get("frame_color", "#6b5b4a")))
+		framed.set_border_width_all(3)
+		panel.add_theme_stylebox_override("panel", framed)
+	panel.name = "Portrait_%d" % int(p["gen"])
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	panel.add_child(v)
@@ -93,6 +100,11 @@ func _portrait(p: Dictionary) -> Control:
 	var sub := _wrapped(Kit.label("Gen %s, level %s" % [GameText.num(int(p["gen"])), GameText.num(int(p["level"]))], 12, Kit.dim()))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
+	for k in ["epitaph", "trophy"]:
+		if str(p.get(k, "")) != "":
+			var l := _wrapped(Kit.label(str(p[k]), 12, Kit.dim()))
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
 	return panel
 
 

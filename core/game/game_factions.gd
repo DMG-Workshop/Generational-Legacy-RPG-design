@@ -139,6 +139,9 @@ static func reasons(d: GameDynasty, id: String) -> Array:
 		var p := house_points(rule, d)
 		if p != 0.0:
 			out.append({"points": p, "n": 0, "say": str(rule.get("say", ""))})
+	var wed := GameMatches.faction_points(d, id)   # a marriage into the faction's families (GameMatches; 0 without one)
+	if wed != 0.0:
+		out.append({"points": wed, "n": 0, "say": GameBloodline.text("faction_reason")})
 	out.sort_custom(func(a, b): return absf(a["points"]) > absf(b["points"]) or (absf(a["points"]) == absf(b["points"]) and str(a["say"]) < str(b["say"])))
 	return out
 

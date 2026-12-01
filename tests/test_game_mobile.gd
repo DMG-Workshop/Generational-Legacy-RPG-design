@@ -36,6 +36,7 @@ const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
 const EndingScreen := preload("res://ui/play/ending_screen.gd")
 const WorldMapPanel := preload("res://ui/play/world_map_panel.gd")
 const HallPanel := preload("res://ui/play/hall_panel.gd")
+const BloodlinePanel := preload("res://ui/play/bloodline_panel.gd")
 const FamilyScene := preload("res://ui/play/family_scene.gd")
 const DIR := "user://test_mobile/"
 
@@ -851,6 +852,13 @@ func test_every_tooltip_reachable() -> void:
 	await _frames(3)
 	await _probe(hall, "hall_panel.gd")
 	hall.queue_free()
+	await _frames(2)
+	var blood: Control = BloodlinePanel.new()   # the bloodline (a motto's deed is its tooltip)
+	blood.dynasty = d
+	app.current.add_child(blood)
+	await _frames(3)
+	await _probe(blood, "bloodline_panel.gd")
+	blood.queue_free()
 	await _frames(2)
 	var fam: Control = FamilyScene.new()
 	fam.dynasty = d
