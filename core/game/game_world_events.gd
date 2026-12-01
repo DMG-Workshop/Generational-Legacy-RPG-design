@@ -40,9 +40,10 @@ static func active(d: GameDynasty) -> String:
 ## What the running event does to one of the game's numbers: 1.0 when none runs or it does not touch it.
 static func mult(d: GameDynasty, key: String) -> float:
 	var id := active(d)
-	if id == "":
-		return 1.0
-	return float(event(id).get("effects", {}).get(key, 1.0))
+	var m := 1.0 if id == "" else float(event(id).get("effects", {}).get(key, 1.0))
+	if not d.saga.is_empty():   # towns grown, a plague, a war's holds, an office, a patron god (GameSaga); 1 for a house with none
+		m *= GameSaga.mult(d, key)
+	return m
 
 
 ## Whether an event can begin in this generation of the Age.

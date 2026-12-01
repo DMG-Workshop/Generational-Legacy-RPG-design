@@ -134,7 +134,7 @@ Finding and raising creatures (eggs and young), ranching, breeding, and titles t
 
 ## Sixty more (December 2026)
 
-Items 70 to 79 (the bloodline) are built; 80 to 129 are ideas, not yet designed in detail.
+Items 70 to 79 (the bloodline) and 81 to 99 (a life's course, the saga, surfaces and Legacy Arts) are built; 80 and 100 to 129 are ideas, not yet designed in detail; 130, the council of advisors, is next.
 
 70. **Marriage politics.** Built (`GameMatches`, `data/dynasty/bloodline.json`, the mate list). About half the mates offered come from a house: a family of one of the factions or one of the rival houses, some of them in debt (a pure function of the seed, the heir and the candidate, so the list itself is unchanged). Marrying into a faction's family raises its standing by 15, fading over three generations (a reason in `GameFactions.reasons`); marrying into a rival house pays a dowry and the house no longer races the family for legends, towns or the guild (`GameRivals.claim` skips it); a family in debt brings its debt. Not built: feuds a marriage starts with a house's enemies, and marriages arranged for the children.
 71. **Sibling rivalries.** Built (`GameKin.note_siblings`, called by the succession screen after `GameGrudges.note_passed_over`). Each child not chosen is given a way on keyed dice: a helper (sends gold now and then), a wanderer (leaves, and may come home with gold), or a rival with the grudge item 27 gave them, as before. They live on for three generations (the Bloodline panel's Kin). Not built: siblings who contest the succession outright, or who join the party.
@@ -147,25 +147,25 @@ Items 70 to 79 (the bloodline) are built; 80 to 129 are ideas, not yet designed 
 78. **Dynasty traditions.** Built (`GameBloodline.offers`, `keep_tradition`). When the last three heirs share a calling, a blood or a way of dying (in their beds), the house may keep it as a tradition (up to three). An heir who keeps it trains harder in their best stat; one who breaks it loses a fifth of the inherited gold and the tradition ends.
 79. **Inherited debts and grudges.** Built (`GameDebts`, the Bloodline panel). The heir may borrow 100, 300 or 800 gold at 8% a year, due in ten years; past that, collectors take a quarter of the heir's gold now and then; an unpaid debt passes to the next heir. An oath (slay a legend that walks, found a family, reach a level) kept pays gold; unkept at death, an avenger waylays the next heirs for two generations (never killing).
 80. **Aging as a full curve.** A child stage, a peak and a decline: old heirs lose speed but gain wisdom, mentoring and lore.
-81. **Lasting injuries.** Lost eyes and limbs, the scars a fight leaves: some change stats, some open feats, some pass down as stories rather than blood.
-82. **Mental strain.** Fear, grief and obsession build from battles and losses, eased by rest, family and the temple.
-83. **Lifelong ambitions.** Each heir rolls a personal goal (build a tower, slay a named beast, find a lost sibling); fulfilling it strengthens their legacy echo.
-84. **Hobbies and crafts.** Fishing, music, painting and brewing pass time between hunts and build small skills and goods.
-85. **Mentors.** An aging heir trains their child directly, passing on part of a skill tree's progress.
-86. **Retirement as an advisor.** An heir who steps down early stays on as an NPC advisor instead of dying in the field.
-87. **Deathbed scenes.** A final choice of words, will or blessing that shapes the next heir's start.
-88. **Named nemesis lines.** A monster or bandit family that remembers the dynasty, grows across the Ages and returns stronger.
-89. **Legendary quests over generations.** A quest each heir finishes one stage of, such as a blade forged over three lifetimes.
-90. **A lost-and-found heirloom.** The family's prize blade stolen in one life and tracked across the map in later ones.
-91. **Prophecies.** Vague foretellings at birth that come true in different ways by the player's choices.
-92. **Ruins of the family's own past.** Houses the family abandoned decay into dungeons later heirs explore and reclaim.
-93. **Town growth.** Towns the family helps grow over generations into cities with new shops; towns it neglects shrink.
-94. **Plagues across the land.** Disease spreads between towns over time; heirs cure it, profit from it or flee.
-95. **Wars the family can join.** Choose a side in a faction war and send heirs to battles whose outcome changes the map.
-96. **Elections and offices.** Run for mayor or guild master to change taxes, laws and shop prices.
-97. **Religion and patron gods.** A family god whose favour grants blessings, asks for tithes and grows jealous of rival shrines.
-98. **Elemental surfaces.** Fire, ice and poison spreading on the battlefield, as the design document describes.
-99. **Legacy Arts.** Signature moves an ancestor invents that later heirs can learn or improve.
+81. **Lasting injuries.** Built (`GameLife`, the Life panel). A fight that leaves the heir at a quarter of their health or less may leave one of six injuries (a lost eye or hand, a ruined knee, cracked ribs, a scarred face, burned hands), each lowering a stat by 8-12% or none; up to three. A temple treats the ones that can be mended. Only the battle screen asks, so the autopilot never meets one. Not built: injuries opening feats, and stories passed down.
+82. **Mental strain.** Built (`GameLife`). Fleeing, a defeat survived and a hard win add strain (0-100); past 50 every stat is 5% weaker, past 80 15%. It eases six a year, faster with a hobby, and counsel at a temple takes off 30 for gold. Not built: grief from deaths in the family.
+83. **Lifelong ambitions.** Built (`GameLife`). Each heir dreams of one of five ambitions (raise the house to four levels, slay a legend, reach level 15, hold 800 gold, raise three children), a pure function of the seed and the heir; taken up on the Life panel and fulfilled, it pays gold and leaves an echo.
+84. **Hobbies and crafts.** Built (`GameLife`). Music, painting, brewing or woodcarving, practised a year at a time: skill rises to 10, each year pays gold by skill, brewing makes a potion every third year, and each eases strain. Changing hobby costs gold and starts over. Fishing is its own system.
+85. **Mentors.** Built (`GameLife.mentor`). An heir past the middle of life spends a year teaching a child, who gains training in their best stat by the mentor's level, up to three years each.
+86. **Retirement as an advisor.** Built (`GameLife.step_down`). Stepping down hands the house on as retiring does, but the old heir stays as an advisor: XP for the heir each year by the advisor's level, for the years they had left.
+87. **Deathbed scenes.** Built (the death panel, `GameLife.choose_words`). Before the heir is named: a careful will (a quarter more of the gold), a blessing (the heir's fate softened by 30%) or words to remember (a legacy echo).
+88. **Named nemesis lines.** Built (`GameSaga`, the death panel and the Saga panel). The foe that slew an heir can be sworn the house's nemesis, named with an epithet; it grows 10% a generation and 15% for each heir it beats, raids the house's gold now and then, and can be faced in a fight; slain, it pays and leaves an echo.
+89. **Legendary quests over generations.** Built (`GameSaga`, the Long Blade). Three stages, each finished by a different heir: buy star-iron (300 gold), slay a legend in that life, reach level 12; the finished blade hangs on the family wall as an heirloom.
+90. **A lost-and-found heirloom.** Built (`GameSaga`). Once the saga has begun, thieves may take an heirloom from the wall (its bonus with it); word says where it went, and a fight there brings it back.
+91. **Prophecies.** Built (`GameSaga`). The oracle speaks once to each heir for gold: one of five foretellings (a death in battle or in bed, a level, children, a legend). Kept at death, an echo; defied, the next heir's fate is softened.
+92. **Ruins of the family's own past.** Built (`GameSaga`). From the second Age the old seat lies in ruins: explored a year at a time (gold, or a fight with what stirs there), reclaimed after four, for an echo; each Age a new ruin.
+93. **Town growth.** Built (`GameSaga.invest`). Gold invested in one of the four towns raises its goodwill: a thriving town and a city have prices 4% and 8% lower there; goodwill slips three a year. Not built: new shops in a city.
+94. **Plagues across the land.** Built (`GameSaga`). Once the saga has begun a plague may break out in a town and spread along the roads between towns; while it lasts prices are a quarter higher there and sickness takes hold half again as easily. Cure it (gold and potions; the church remembers) or sell false remedies (gold; the church remembers that too).
+95. **Wars the family can join.** Built (`GameSaga`). While the War of the River Lords runs, the house may join a side and fight its battles; when the war ends the side wins more often for each battle won, the spoils are shared, the factions remember, and a town changes hands (prices 10% lower there for the winners, higher for the losers).
+96. **Elections and offices.** Built (`GameSaga`). Stand for mayor or guildmaster of a town (a campaign's gold, the chance by the faction's standing); a term of eight years with taxes low (the town grows, prices there fall) or high (60 gold a year).
+97. **Religion and patron gods.** Built (`GameSaga`). Four gods, each with a boon on a number the game has (fights teach more, work pays more, sickness takes hold less, prices fall); a yearly tithe keeps favour, praying at a rival shrine heals but wakes jealousy, and at low favour the boon turns against the house.
+98. **Elemental surfaces.** Built (`GameSurfaces`). Water, oil, frost, fire and hallowed ground lie on the battlefield as fields: lightning on water strikes harder, fire lights oil, frost freezes water and fire melts frost, holy light blazes on hallowed ground; frost slows and fire burns those who stand in it. An open-world fight on swamp, coast, tundra, volcanic or crypt ground starts on its surface; Legacy Arts lay them. Hunts have none, so seeded fights do not change.
+99. **Legacy Arts.** Built (`GameArts`, the Life panel). From level 10 an heir may master a feat they know into an Art of the house, named for them, choosing the ground it leaves (water, oil, frost, hallowed or none); later heirs who may use it learn it, and any heir may improve it to rank 5 (8% stronger a rank).
 100. **Formations.** Party layouts (shield wall, pincer, skirmish) chosen before a fight, each with its bonuses.
 101. **Boss phases and tells.** Bosses that change at health thresholds and telegraph big attacks a turn ahead, in the text game's hunts too.
 102. **Ambushes and scouting.** A scouting skill decides whether the heir springs an ambush or walks into one.
@@ -196,6 +196,7 @@ Items 70 to 79 (the bloodline) are built; 80 to 129 are ideas, not yet designed 
 127. **A New Game+ bloodline.** After a dynasty's ending, a new one that keeps one relic or trait.
 128. **A photo mode.** Freeze a moment and pose the family for a portrait to share.
 129. **An ending for every Age.** A closing scene for each Age, by how the dynasty stands when it ends.
+130. **A council of advisors (next in the queue).** A tutorial in the old Civilization style, to replace the first heir's one-line tips. Four advisors, each with a portrait, a voice and a domain: the Steward (gold, the house, debts, towns), the Marshal (fights, the party, the nemesis, war), the Keeper of the Blood (heirs, marriages, kin, traditions) and the Loremaster (the open world, the saga, Legacy Arts). They speak up the first time something new becomes possible or goes wrong (a family can be founded, a debt falls overdue, a war breaks out, an injury is taken), chosen from the house's own state as `GameTutorial` does today, so nothing is scripted and old saves work. An Advisors button asks each for their best advice right now. An heir who steps down (item 86) may take the seat of the advisor who suits them, so the council's faces become the family's own ancestors. One setting turns it off, a dismissed piece of advice is not repeated, and only the settings file remembers anything: no save, dice or autopilot changes.
 
 ## After the text game: the 2D/3D sandbox
 

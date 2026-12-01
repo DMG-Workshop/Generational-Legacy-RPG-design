@@ -1,0 +1,51 @@
+{
+  "note": "Elemental surfaces and Legacy Arts (roadmap items 98-99; core/game/game_surfaces.gd, core/game/game_arts.gd). A surface is a battle field (GameBattle.fields) with a `surface` id: laid by a Legacy Art that carries one, or under the foes when an open-world fight (GameBattle.variety) starts on ground that has one. A foe standing in a surface takes its statuses each turn as any field's, and an element striking a foe in a surface reacts: more damage, and the surface may turn into another. Fights without a surface (every hunt, the autopilot's, the golden scenarios') draw no die and multiply by exactly 1. A Legacy Art is a feat an heir has mastered and named: later heirs of the house learn it, it strikes harder by rank, and it may lay a surface. Arts are made on the Life panel and kept in GameDynasty.saga `arts`.",
+  "surfaces": {
+    "water": { "name": "water", "color": "#4a7fb5", "turns": 3, "statuses": [] },
+    "oil": { "name": "oil", "color": "#5a4a2a", "turns": 3, "statuses": [] },
+    "frost": { "name": "frost", "color": "#bfe3f2", "turns": 2, "statuses": [{ "id": "slow", "chance": 0.4, "turns": 1, "potency": 0.2 }] },
+    "fire": { "name": "fire", "color": "#e0602a", "turns": 2, "statuses": [{ "id": "burn", "chance": 0.4, "turns": 2, "potency": 0.06 }] },
+    "hallowed": { "name": "hallowed ground", "color": "#ffe9a0", "turns": 3, "statuses": [{ "id": "weaken", "chance": 0.3, "turns": 1, "potency": 0.15 }] }
+  },
+  "reactions": {
+    "water": { "lightning": { "mult": 1.5, "say": "Lightning runs through the water!" }, "frost": { "mult": 1.2, "becomes": "frost", "say": "The water freezes over." } },
+    "oil": { "fire": { "mult": 1.6, "becomes": "fire", "say": "The oil goes up in flames!" } },
+    "frost": { "fire": { "mult": 0.9, "becomes": "water", "say": "The frost melts into water." }, "earth": { "mult": 1.25, "say": "Frozen ground shatters underfoot." } },
+    "fire": { "frost": { "mult": 0.8, "becomes": "water", "say": "The flames hiss out into water." } },
+    "hallowed": { "holy": { "mult": 1.3, "say": "The hallowed ground blazes with light." }, "shadow": { "mult": 0.8, "say": "The hallowed ground dims the shadow." } }
+  },
+  "terrain": { "swamp": "water", "coast": "water", "tundra": "frost", "volcanic": "fire", "crypt": "hallowed" },
+  "terrain_radius": 4.0,
+  "lay_radius": 3.0,
+  "arts": {
+    "min_level": 10,
+    "invent_gold": 200,
+    "improve_gold": 150,
+    "max_rank": 5,
+    "power_per_rank": 0.08,
+    "max_arts": 6,
+    "surfaces": ["", "water", "oil", "frost", "hallowed"]
+  },
+  "text": {
+    "arts_heading": "Legacy Arts",
+    "arts_none": "No Legacy Art yet. From level {level}, an heir may master a feat they know into an Art of the house ({gold} gold): later heirs learn it, and it grows stronger as they improve it.",
+    "art_line": "{name} (rank {rank}{surface}), mastered by {inventor} in generation {gen}",
+    "art_surface": ", lays {surface}",
+    "art_invent": "Master {feat} as an Art",
+    "art_surface_pick": "Ground it leaves: {surface}",
+    "art_surface_none": "none",
+    "art_invented": "{heir} masters {feat} into a Legacy Art: {name}.",
+    "art_improve": "Improve {name} ({gold} gold)",
+    "art_improved": "{heir} refines {name} to rank {rank}.",
+    "art_max": "{name} is as refined as it can be.",
+    "art_level": "An heir must reach level {level} to master an Art.",
+    "art_gold": "That costs {gold} gold.",
+    "art_one": "{heir} has already mastered an Art.",
+    "art_known": "That feat is already an Art of the house.",
+    "art_full": "The house keeps as many Arts as it can.",
+    "art_learned": "{heir} learns the house's Art: {name}.",
+    "art_name": "{heir}'s {feat}",
+    "lays": "{name} leaves the ground {surface}.",
+    "terrain": "The ground here is {surface}."
+  }
+}

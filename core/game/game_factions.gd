@@ -139,6 +139,8 @@ static func reasons(d: GameDynasty, id: String) -> Array:
 		var p := house_points(rule, d)
 		if p != 0.0:
 			out.append({"points": p, "n": 0, "say": str(rule.get("say", ""))})
+	if not d.saga.is_empty():   # plagues cured or profited from, wars fought, offices held (GameSaga)
+		out.append_array(GameSaga.faction_reasons(d, id))
 	var wed := GameMatches.faction_points(d, id)   # a marriage into the faction's families (GameMatches; 0 without one)
 	if wed != 0.0:
 		out.append({"points": wed, "n": 0, "say": GameBloodline.text("faction_reason")})
