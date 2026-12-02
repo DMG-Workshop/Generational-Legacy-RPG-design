@@ -14,9 +14,9 @@ const SKIP_W := 96.0
 
 ## The strip for `tip` (from GameTutorial.current), its text wrapped to fit `width` UI units. Pressing
 ## Skip tips calls `on_skip`.
-static func make(tip: Dictionary, width: float, on_skip: Callable) -> Control:
+static func make(tip: Dictionary, width: float, on_skip: Callable, skip_text: String = "Skip tips", node_name: String = "TutorialTip") -> Control:
 	var p := PanelContainer.new()
-	p.name = "TutorialTip"
+	p.name = node_name
 	p.add_theme_stylebox_override("panel", Kit.style(Color("#241f3a"), 8, Kit.ACCENT))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -29,7 +29,7 @@ static func make(tip: Dictionary, width: float, on_skip: Callable) -> Control:
 	body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.custom_minimum_size.x = maxf(120.0, width - 20.0 - 8.0 - SKIP_W - 12.0)
 	row.add_child(body)
-	var skip := Kit.button("Skip tips", on_skip, Vector2(SKIP_W, 28))
+	var skip := Kit.button(skip_text, on_skip, Vector2(SKIP_W, 28))
 	skip.name = "SkipTips"
 	skip.add_theme_font_size_override("font_size", 13)
 	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
