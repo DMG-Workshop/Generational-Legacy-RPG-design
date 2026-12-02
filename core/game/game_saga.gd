@@ -858,6 +858,7 @@ static func load_state(v: Variant) -> Dictionary:
 	GameLife.load_saga_into(v, out)
 	GameArts.load_into(v, out)
 	GameMartial.load_into(v, out)
+	GameBeasts.load_into(v, out)
 	return out
 
 

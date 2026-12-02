@@ -182,6 +182,7 @@ static func defend(d: GameDynasty, kind: String) -> Array:
 			var def := GameCombat.creature_def(str(e["species"]))
 			var vals := {"name": str(e["name"]), "species": str(def.get("name", e["species"])).to_lower()}
 			d.roster.erase(e)
+			GameBeasts.forget(d, int(e["id"]))
 			return _said(text("stole_animal" if str(k["takes"]) == "animal" else "killed_animal", vals), "bad")
 
 

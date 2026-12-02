@@ -30,6 +30,7 @@ static func sync(d: GameDynasty) -> void:
 	d.heir.arts = out
 	d.heir.ageing = typeof(d.saga.get("ageing")) == TYPE_BOOL and bool(d.saga["ageing"])   # the ageing curve and weapon mastery ride along (GameMartial)
 	d.heir.mastery = GameMartial.mastery(d).duplicate()
+	GameBeasts.sync(d)   # and a bonded familiar's boon
 
 
 ## The feat as the heir's Art makes it, or the feat unchanged.
