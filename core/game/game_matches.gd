@@ -13,7 +13,7 @@ static func house_of(d: GameDynasty, i: int) -> Dictionary:
 	if d.heir == null:
 		return {}
 	var r := GameBloodline.dice(d, ["match", d.heir.id, d.gen, i])
-	if r.randf() >= float(GameBloodline.setting("match_house_chance")):
+	if r.randf() >= float(GameBloodline.setting("match_house_chance")) + GameEstate.prestige(d):   # decor's prestige (exactly 0 with none)
 		return {}
 	var debt := 0
 	if r.randf() < float(GameBloodline.setting("match_debt_chance")):

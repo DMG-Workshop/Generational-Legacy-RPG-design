@@ -812,7 +812,7 @@ static func validate() -> Array:
 	if not (float(m["min"]) < 1.0 and float(m["max"]) > 1.0):
 		out.append("the market's bounds must hold 1")
 	var bank := false
-	for p in GameData.world["places"]:
+	for p in GameData.world["locations"]:
 		if str(d["vault"]["service"]) in p.get("services", []):
 			bank = true
 	if not bank:
