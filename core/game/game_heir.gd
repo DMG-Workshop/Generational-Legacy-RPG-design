@@ -47,6 +47,7 @@ var heirloom_bonus: float = 0.0
 var life: Dictionary = {}       # lasting injuries, strain, an ambition, a hobby, years mentored (see GameLife); saved only when not empty
 var ageing: bool = false        # the house lives by the full ageing curve (GameMartial; synced by GameArts.sync); runtime, never saved
 var mastery: Dictionary = {}    # the house's weapon mastery, {kind: points} (GameMartial; synced by GameArts.sync); runtime, never saved
+var familiar: Dictionary = {}   # the bonded familiar's boon, {stat: mult} (GameBeasts; synced by GameArts.sync); runtime, never saved
 var arts: Dictionary = {}       # the house's Legacy Arts this heir fights with, {feat: {name, rank, surface}} (see GameArts.sync); runtime, never saved
 var mount_carry: float = 0.0   # what the ridden mount adds to the carry limit (see GameMount.sync); runtime, never saved
 var equipment: Dictionary = {"weapon": "", "armor": "", "trinket": ""}   # slot -> item id
@@ -172,6 +173,8 @@ func stat(s: String) -> float:
 		v *= GameLife.stat_mult(self, s)
 	if ageing:   # the full ageing curve (GameMartial), for a house that lives by it
 		v *= GameMartial.stat_mult(self, s)
+	if not familiar.is_empty():   # a bonded familiar's boon (GameBeasts); exactly 1 without one
+		v *= GameBeasts.familiar_mult(self, s)
 	return v * (1.0 + GameSkillTree.pct(self, s)) if tree else v
 
 

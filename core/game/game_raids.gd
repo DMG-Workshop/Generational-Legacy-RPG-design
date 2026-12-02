@@ -159,7 +159,7 @@ static func defend(d: GameDynasty, kind: String) -> Array:
 		"gold":
 			if d.heir.gold <= 0:
 				return _said(text("nothing_to_take"), "info")
-			var want := maxi(int(setting("steal_gold_min")), int(round(float(d.heir.gold) * float(setting("steal_gold_share")))))
+			var want := maxi(int(setting("steal_gold_min")), int(round(float(d.heir.gold) * float(setting("steal_gold_share")) * GameSaga.mult(d, "loss_mult"))))
 			var lost := mini(GameRanch.guarded_loss(d, want), d.heir.gold)
 			d.heir.gold -= lost
 			var saved := maxi(0, mini(want, d.heir.gold + lost) - lost)
@@ -182,6 +182,7 @@ static func defend(d: GameDynasty, kind: String) -> Array:
 			var def := GameCombat.creature_def(str(e["species"]))
 			var vals := {"name": str(e["name"]), "species": str(def.get("name", e["species"])).to_lower()}
 			d.roster.erase(e)
+			GameBeasts.forget(d, int(e["id"]))
 			return _said(text("stole_animal" if str(k["takes"]) == "animal" else "killed_animal", vals), "bad")
 
 

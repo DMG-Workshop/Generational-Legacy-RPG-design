@@ -147,6 +147,32 @@ static func tutorial_on() -> bool:
 	return str(stored("tutorial", "on")) != "off"
 
 
+## The council of advisors (GameCouncil): whether they speak up on the life screen, and the counsel the player dismissed. Only here,
+## never in the save.
+static func council_on() -> bool:
+	return str(stored("council", "on")) != "off"
+
+
+static func set_council(on: bool) -> void:
+	store("council", "on" if on else "off")
+
+
+static func council_seen() -> Array:
+	var v: Variant = stored("council_seen", [])
+	return (v as Array).filter(func(x): return typeof(x) == TYPE_STRING) if typeof(v) == TYPE_ARRAY else []
+
+
+static func council_dismiss(id: String) -> void:
+	var seen := council_seen()
+	if id not in seen:
+		seen.append(id)
+	store("council_seen", seen)
+
+
+static func council_reset() -> void:
+	store("council_seen", [])
+
+
 static func set_tutorial(on: bool) -> void:
 	store("tutorial", "on" if on else "off")
 

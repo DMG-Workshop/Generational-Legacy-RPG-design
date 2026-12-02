@@ -381,7 +381,7 @@ func travel(to: String) -> Array:
 			link = r
 	if link.is_empty():
 		return [GameMessages.text("life", "no_open_road", {"here": world.here()["name"], "there": GameWorld.place(to).get("name", to)})]
-	var years := world.travel_years(link)
+	var years := GameFrontier.travel_years(self, world.location, to, world.travel_years(link))   # the house's own road or chart (only once it has any)
 	var dest: Dictionary = GameWorld.place(to)
 	var msgs: Array = []
 	var slow := "" if float(world.weather().get("travel", 1.0)) <= 1.0 else GameMessages.text("life", "slowed", {"weather": world.weather()["name"].to_lower()})
@@ -900,7 +900,10 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameBloodline.on_years(self, years, msgs)   # kin, claimants, a regent, debts and avengers (only once the house has any)
 	GameLife.on_years(self, years, msgs)   # strain eases, an ambition, the advisor (only once there is any)
 	GameSaga.on_years(self, years, msgs)   # the nemesis, a theft, plague, war, office, the tithe (only once the saga has begun)
+	GameBeasts.on_years(self, years, msgs)   # a familiar or studied creature gone from the roster is forgotten (only with a beasts state)
 	GameMartial.on_years(self, years, msgs)   # a siege of a house built up (only once the saga has begun)
+	GameFrontier.on_years(self, years, msgs)   # a flood, drought or wildfire; roads finished (only once the saga has begun)
+	GameEstate.on_years(self, years, msgs)   # businesses, caravans, staff, gardens, the vault, prices (only once the estate is opened)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -1096,6 +1099,9 @@ func choose_heir(index: int) -> Array:
 		GameLife.on_succession(self, c, msgs)
 		GameSaga.on_succession(self, c, msgs)
 		GameMartial.on_succession(self)   # the house keeps half its weapon mastery
+		GameFrontier.on_succession(self)   # the boat, the hold, the roads and the chart stay with the house
+		GameBeasts.on_succession(self, msgs)   # the familiar grieves, or takes revenge on the heir's slayer
+		GameEstate.on_succession(self, c, msgs)   # the will is read, the vault passes less its tax, the staff serve on
 		GameArts.on_succession(self, c, msgs)
 	GameMount.sync(self)   # the mount stays with the house
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost

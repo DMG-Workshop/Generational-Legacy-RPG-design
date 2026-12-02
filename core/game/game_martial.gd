@@ -193,7 +193,7 @@ static func _house_levels(d: GameDynasty) -> int:
 
 
 static func pay_cost(d: GameDynasty) -> int:
-	return int(float(d.heir.gold) * float(data()["sieges"]["pay_share"]))
+	return int(float(d.heir.gold) * float(data()["sieges"]["pay_share"]) * GameSaga.mult(d, "loss_mult"))   # a guard captain (GameEstate) cuts it
 
 
 static func defend(d: GameDynasty) -> Dictionary:
@@ -221,7 +221,7 @@ static func pay_off(d: GameDynasty) -> Dictionary:
 
 static func _breach(d: GameDynasty, msgs: Array) -> void:
 	var s: Dictionary = data()["sieges"]
-	var gold := int(float(d.heir.gold) * float(s["breach_share"]))
+	var gold := int(float(d.heir.gold) * float(s["breach_share"]) * GameSaga.mult(d, "loss_mult"))
 	d.heir.gold -= gold
 	var keys: Array = d.built.keys()
 	keys.sort()

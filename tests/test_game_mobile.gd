@@ -44,6 +44,10 @@ const LegacyPanel := preload("res://ui/play/legacy_panel.gd")
 const PhotoPanel := preload("res://ui/play/photo_panel.gd")
 const NgPlusPanel := preload("res://ui/play/ng_plus_panel.gd")
 const AgeEndPanel := preload("res://ui/play/age_end_panel.gd")
+const FrontierPanel := preload("res://ui/play/frontier_panel.gd")
+const BeastsPanel := preload("res://ui/play/beasts_panel.gd")
+const EstatePanel := preload("res://ui/play/estate_panel.gd")
+const CouncilPanel := preload("res://ui/play/council_panel.gd")
 const FamilyScene := preload("res://ui/play/family_scene.gd")
 const DIR := "user://test_mobile/"
 
@@ -901,7 +905,7 @@ func test_every_tooltip_reachable() -> void:
 	_game()
 	app.show_state()
 	await _frames(3)
-	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"], [LegacyPanel, "legacy_panel.gd"], [PhotoPanel, "photo_panel.gd"], [NgPlusPanel, "ng_plus_panel.gd"], [AgeEndPanel, "age_end_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
+	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"], [LegacyPanel, "legacy_panel.gd"], [PhotoPanel, "photo_panel.gd"], [NgPlusPanel, "ng_plus_panel.gd"], [AgeEndPanel, "age_end_panel.gd"], [FrontierPanel, "frontier_panel.gd"], [BeastsPanel, "beasts_panel.gd"], [EstatePanel, "estate_panel.gd"], [CouncilPanel, "council_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
 		var pn: Control = (pair[0] as Script).new()
 		pn.dynasty = d
 		app.current.add_child(pn)
