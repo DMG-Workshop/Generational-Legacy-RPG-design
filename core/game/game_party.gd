@@ -296,6 +296,9 @@ func available_here(d: GameDynasty) -> Array:
 func hire_block(d: GameDynasty, id: String) -> String:
 	if d.state != "life":
 		return GameMessages.text("life", "no_hire_mourning")
+	var rule := GameLegacyPlay.hire_block(d)   # a no-companions challenge ("" without one)
+	if rule != "":
+		return rule
 	if has_member(id):
 		return GameMessages.text("life", "already_rides", {"name": display_name(id), "heir": d.heir.name})
 	if not d.world.has_service("tavern") or id not in at_tavern(d, d.world.location):

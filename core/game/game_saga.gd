@@ -708,7 +708,7 @@ static func mult(d: GameDynasty, key: String) -> float:
 				m *= float(def["mult"])
 			elif f < int(setting("favor_curse")):
 				m /= float(def["mult"])
-	return m
+	return m * GameLegacyPlay.mult(d, key)   # a challenge's rules (1.0 without one)
 
 
 # ---------------------------------------------------------------- hooks
@@ -858,6 +858,7 @@ static func load_state(v: Variant) -> Dictionary:
 	GameLife.load_saga_into(v, out)
 	GameArts.load_into(v, out)
 	GameMartial.load_into(v, out)
+	GameLegacyPlay.load_into(v, out)
 	return out
 
 
