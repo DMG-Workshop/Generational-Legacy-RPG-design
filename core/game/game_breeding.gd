@@ -109,7 +109,7 @@ static func fertility(mother: Dictionary, father: Dictionary, d: GameDynasty = n
 		return 0.0
 	var base := float(setting("fertility")[k])
 	var skill := GameSubclass.perk(d.heir, "fertility_mult") if d != null else 1.0
-	return clampf(base * trait_mult(mother, "fertility_mult") * trait_mult(father, "fertility_mult") * skill, 0.0, 1.0)
+	return clampf(base * trait_mult(mother, "fertility_mult") * trait_mult(father, "fertility_mult") * skill * GameBeasts.mult(d, mother, "fertility_mult") * GameBeasts.mult(d, father, "fertility_mult"), 0.0, 1.0)
 
 
 static func _rng(d: GameDynasty, parts: Array) -> RandomNumberGenerator:

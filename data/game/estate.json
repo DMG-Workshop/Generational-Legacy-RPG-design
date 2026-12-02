@@ -1,0 +1,327 @@
+{
+  "note": "Batch B of the roadmap's sixty (items 108-115; core/game/game_estate.gd, the Estate panel ui/play/estate_panel.gd). Family businesses, the family's own trade caravans, servants and staff, gardens and orchards, the family vault, wills, market prices that move, and house decoration. Each begins from a choice on the Estate panel; every roll is on dice keyed on the seed; it lives in GameDynasty.saga.estate, saved only when set, so a house that never opens the estate (and the autopilot, and the golden digests) plays exactly as before. Gold figures are multiplied by GameData.enemy_scale of the generation.",
+  "businesses": {
+    "kinds": {
+      "smithy": {
+        "name": "Smithy",
+        "found": 400,
+        "income": 60,
+        "fail": 0.05
+      },
+      "inn": {
+        "name": "Inn",
+        "found": 300,
+        "income": 45,
+        "fail": 0.04
+      },
+      "caravan_company": {
+        "name": "Caravan company",
+        "found": 500,
+        "income": 80,
+        "fail": 0.08
+      }
+    },
+    "max_level": 5,
+    "upgrade_cost": 250,
+    "luck": [
+      0.7,
+      1.3
+    ],
+    "reinvest": [
+      0.0,
+      0.25,
+      0.5
+    ],
+    "manager_wage": 30,
+    "manager_mult": 1.15,
+    "manager_fail_mult": 0.5,
+    "mgmt_base": 1.0,
+    "mgmt_per_level": 0.02,
+    "mgmt_min": 0.8,
+    "mgmt_max": 1.3
+  },
+  "caravans": {
+    "min_gold": 50,
+    "max_out": 3,
+    "years": [
+      1,
+      2
+    ],
+    "profit": [
+      0.95,
+      1.5
+    ],
+    "bandits": 0.25,
+    "standing_cut": 0.15,
+    "guard_cut": 0.1,
+    "guard_fee": 0.1,
+    "min_risk": 0.02,
+    "loss": [
+      0.5,
+      1.0
+    ]
+  },
+  "staff": {
+    "roles": {
+      "cook": {
+        "name": "Cook",
+        "hire": 60,
+        "wage": 20,
+        "say": "eases the heir's strain each year"
+      },
+      "steward": {
+        "name": "Steward",
+        "hire": 120,
+        "wage": 35,
+        "say": "raises the businesses' income"
+      },
+      "guard_captain": {
+        "name": "Guard captain",
+        "hire": 150,
+        "wage": 40,
+        "say": "lowers road risk and what raids and sieges take"
+      }
+    },
+    "traits": {
+      "diligent": {
+        "name": "diligent",
+        "effect": 1.3,
+        "wage": 1.1,
+        "loyal": 1.0
+      },
+      "lazy": {
+        "name": "lazy",
+        "effect": 0.7,
+        "wage": 0.9,
+        "loyal": 1.0
+      },
+      "devoted": {
+        "name": "devoted",
+        "effect": 1.0,
+        "wage": 1.0,
+        "loyal": 1.5
+      },
+      "greedy": {
+        "name": "greedy",
+        "effect": 1.1,
+        "wage": 1.4,
+        "loyal": 0.7
+      },
+      "steady": {
+        "name": "steady",
+        "effect": 1.0,
+        "wage": 1.0,
+        "loyal": 1.0
+      }
+    },
+    "names": [
+      "Agatha",
+      "Bertram",
+      "Cressida",
+      "Dunstan",
+      "Elspeth",
+      "Fulke",
+      "Gwenna",
+      "Hamon",
+      "Isobel",
+      "Jory",
+      "Kettle",
+      "Lisbet"
+    ],
+    "loyalty_start": 50,
+    "loyalty_paid": 8,
+    "loyalty_unpaid": -25,
+    "loyalty_succession": -10,
+    "leave_below": 20,
+    "cook_ease": 6.0,
+    "steward_bonus": 0.2,
+    "captain_risk_cut": 0.08,
+    "captain_loss_cut": 0.25
+  },
+  "gardens": {
+    "kinds": {
+      "orchard": {
+        "name": "Orchard",
+        "cost": 200,
+        "mature": 25,
+        "yield": 40,
+        "tend": 8
+      },
+      "vineyard": {
+        "name": "Vineyard",
+        "cost": 300,
+        "mature": 40,
+        "yield": 65,
+        "tend": 12
+      },
+      "oak_grove": {
+        "name": "Ancient oak grove",
+        "cost": 500,
+        "mature": 100,
+        "yield": 180,
+        "tend": 10
+      }
+    },
+    "max": 4,
+    "neglect_growth": 0.25,
+    "neglect_yield": 0.5
+  },
+  "vault": {
+    "interest": 0.03,
+    "tax": 0.05,
+    "amounts": [
+      100,
+      500,
+      2000
+    ],
+    "service": "bank"
+  },
+  "wills": {
+    "shares": [
+      0.0,
+      0.1,
+      0.25,
+      0.4
+    ],
+    "fair": 0.25,
+    "grudge_per_share": 0.4
+  },
+  "market": {
+    "drift": 0.12,
+    "revert": 0.25,
+    "min": 0.6,
+    "max": 1.6,
+    "trade_step": 0.03,
+    "lot_price": 50,
+    "sell_share": 0.95,
+    "max_goods": 20
+  },
+  "decor": {
+    "items": {
+      "tapestries": {
+        "name": "Tapestries",
+        "cost": 150,
+        "comfort": 1.0,
+        "prestige": 0.03
+      },
+      "portrait_gallery": {
+        "name": "A portrait gallery",
+        "cost": 300,
+        "comfort": 1.0,
+        "prestige": 0.06
+      },
+      "fountain": {
+        "name": "A fountain",
+        "cost": 500,
+        "comfort": 2.0,
+        "prestige": 0.07
+      },
+      "library": {
+        "name": "A library",
+        "cost": 400,
+        "comfort": 2.0,
+        "prestige": 0.05
+      },
+      "great_hearth": {
+        "name": "A great hearth",
+        "cost": 250,
+        "comfort": 3.0,
+        "prestige": 0.02
+      }
+    },
+    "max_prestige": 0.25
+  },
+  "text": {
+    "panel_title": "The Estate of House {house}",
+    "panel_tip": "The house's wealth beyond the heir's purse: businesses, caravans, staff, gardens, the vault, a will, the market and decor. Nothing here starts until you choose it.",
+    "busy": "Not now.",
+    "no_gold": "Not enough gold.",
+    "not_town": "Only in a town.",
+    "biz_heading": "Family businesses",
+    "biz_none": "The house runs no business. Found one in a town; it earns each year by its level and the heir's management.",
+    "biz_line": "{name} in {town}, level {level}/{max}: about {gold} gold a year; reinvests {pct}%{manager}.",
+    "biz_manager": ", a manager kept on",
+    "biz_found": "Found a {name} here ({gold}g)",
+    "biz_have": "The house already runs one.",
+    "biz_upgrade": "Upgrade the {name} ({gold}g)",
+    "biz_max": "At its highest level.",
+    "biz_reinvest": "Reinvest {pct}%",
+    "biz_manager_on": "Keep a manager ({gold}g a year)",
+    "biz_manager_off": "Let the manager go",
+    "biz_founded": "{heir} founds a {name} in {town}.",
+    "biz_upgraded": "The {name} grows to level {level}.",
+    "biz_paid": "The {name} earns {gold} gold.",
+    "biz_grew": "The {name} grows on what it kept to level {level}.",
+    "biz_bad": "A bad year: the {name} falls to level {level}.",
+    "biz_failed": "The {name} fails and closes its doors.",
+    "caravan_heading": "Trade caravans",
+    "caravan_none": "No caravan of the house is on the road.",
+    "caravan_line": "{gold} gold of goods from {from} to {to}, back in {year}{guard}.",
+    "caravan_guarded": ", guarded",
+    "caravan_send": "Send {gold}g of goods to {to}",
+    "caravan_send_guard": "Send {gold}g to {to} with a guard (+{fee}g)",
+    "caravan_full": "Too many caravans are out.",
+    "caravan_sent": "A caravan of {gold} gold sets out for {to}.",
+    "caravan_back": "The caravan from {to} comes home with {gold} gold.",
+    "caravan_robbed": "Bandits fall on the caravan to {to}: it comes home with {gold} gold.",
+    "caravan_risk": "Road risk to {to}: {pct}%.",
+    "staff_heading": "Servants and staff",
+    "staff_line": "{name} the {trait} {role} ({say}): loyalty {loyalty}, {wage}g a year, has served {heirs} heir(s).",
+    "staff_hire": "Hire a {role} ({gold}g, then {wage}g a year)",
+    "staff_dismiss": "Dismiss the {role}",
+    "staff_hired": "{name} enters the house's service as {role}.",
+    "staff_unpaid": "{name} the {role} goes unpaid.",
+    "staff_left": "{name} the {role} leaves the house's service.",
+    "staff_dismissed": "{name} the {role} is let go.",
+    "staff_cook": "{name}'s cooking eases {heir}'s strain.",
+    "garden_heading": "Gardens and orchards",
+    "garden_none": "Nothing planted. Slow crops take generations to grow, then yield every year; untended they grow slowly.",
+    "garden_line": "{name}: {grown} of {mature} years grown{ripe}; tending {tend}g a year.",
+    "garden_ripe": ", bearing",
+    "garden_plant": "Plant {name} ({gold}g, ripe in {years} years)",
+    "garden_full": "No room for more.",
+    "garden_home": "Only at the family's home.",
+    "garden_planted": "{heir} plants {name}.",
+    "garden_ripened": "The {name} comes to bear at last.",
+    "garden_yield": "The {name} yields {gold} gold.",
+    "garden_neglect": "The {name} goes untended.",
+    "vault_heading": "The family vault",
+    "vault_line": "The vault holds {gold} gold, earning {pct}% a year. It passes whole to the next heir less a {tax}% tax; gold carried passes at {carry}%.",
+    "vault_deposit": "Deposit {gold}g",
+    "vault_withdraw": "Withdraw {gold}g",
+    "vault_all": "Deposit all",
+    "vault_where": "Only in a town with a bank, or at home.",
+    "vault_in": "{heir} puts {gold} gold in the vault.",
+    "vault_out": "{heir} takes {gold} gold from the vault.",
+    "vault_empty": "The vault does not hold that much.",
+    "vault_interest": "The vault earns {gold} gold.",
+    "vault_taxed": "The vault passes to {heir}, less {gold} gold in tax.",
+    "will_heading": "The will",
+    "will_none": "No will. Make one to divide the estate: a fair share for the other children ({fair}%) costs gold and eases their grudge, less raises it.",
+    "will_line": "{heir}'s will leaves the other children {pct}% of the gold.",
+    "will_set": "Leave them {pct}%",
+    "will_made": "{heir} makes a will: {pct}% to the other children.",
+    "will_paid": "The will gives the other children {gold} gold.",
+    "will_bitter": "The will's shares leave the passed-over children bitter.",
+    "will_soothed": "The will's shares soothe the passed-over children.",
+    "market_heading": "The market ledger",
+    "market_off": "The house keeps no ledger. Open it and prices move: each town's prices drift every year, and the house's own trade moves them.",
+    "market_open": "Open the market ledger",
+    "market_line": "{town}: prices at {pct}%",
+    "market_goods": "The house holds {n} lot(s) of goods.",
+    "market_buy": "Buy a lot of goods ({gold}g)",
+    "market_sell": "Sell a lot of goods ({gold}g)",
+    "market_none": "No goods to sell.",
+    "market_full": "The storehouse is full.",
+    "market_opened": "The house opens a market ledger.",
+    "market_bought": "{heir} buys a lot of goods for {gold} gold.",
+    "market_sold": "{heir} sells a lot of goods for {gold} gold.",
+    "decor_heading": "House decoration",
+    "decor_line": "Comfort {comfort} (eases strain each year), prestige +{pct}% to a mate from a great house.",
+    "decor_none": "The house is plainly kept. Decor brings comfort and prestige.",
+    "decor_buy": "Buy {name} ({gold}g)",
+    "decor_have": "Already in the house.",
+    "decor_bought": "{heir} buys {name} for the house.",
+    "close": "Close"
+  }
+}

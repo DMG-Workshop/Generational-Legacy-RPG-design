@@ -16,9 +16,12 @@ const HousePanel := preload("res://ui/play/house_panel.gd")
 const HallPanel := preload("res://ui/play/hall_panel.gd")
 const BloodlinePanel := preload("res://ui/play/bloodline_panel.gd")
 const LifePanel := preload("res://ui/play/life_panel.gd")
+const CouncilPanel := preload("res://ui/play/council_panel.gd")
 const SagaPanel := preload("res://ui/play/saga_panel.gd")
 const WarPanel := preload("res://ui/play/war_panel.gd")
 const FrontierPanel := preload("res://ui/play/frontier_panel.gd")
+const BeastsPanel := preload("res://ui/play/beasts_panel.gd")
+const EstatePanel := preload("res://ui/play/estate_panel.gd")
 const LooksPanel := preload("res://ui/play/looks_panel.gd")
 const LootPanel := preload("res://ui/play/loot_panel.gd")
 const Cooldown := preload("res://ui/play/autopilot_cooldown.gd")
@@ -46,6 +49,7 @@ var big_text := false     # 175% or 200% text size
 var mid_w := 0.0          # the width the middle column has, for what must wrap inside it
 var tip := {}             # the tutorial tip being shown (see GameTutorial), {} for none
 var tip_slot: VBoxContainer   # holds the tip strip, above the actions
+var counsel: Dictionary = {}   # what the council says now, when the tutorial has nothing (GameCouncil)
 var cool_buttons := {}   # autopilot id -> its button, rebuilt with the actions
 var cool_timer: Timer     # ticks the countdown text once a second while a cooldown runs
 
@@ -155,6 +159,7 @@ func _refresh() -> void:
 		left.add_child(HSeparator.new())
 	_build_right()
 	tip = GameTutorial.current(d) if UiSettings.tutorial_on() else {}
+	counsel = GameCouncil.current(d, UiSettings.council_seen()) if tip.is_empty() and UiSettings.council_on() else {}
 	_build_tip()
 	_build_actions()
 	_fit_actions.call_deferred()
@@ -166,6 +171,10 @@ func _build_tip() -> void:
 	Kit.clear(tip_slot)
 	if not tip.is_empty():
 		tip_slot.add_child(TutorialTip.make(tip, UiSettings.room(self).x - 28.0 if big_text else mid_w, _skip_tips))
+	elif not counsel.is_empty():   # once the first heir's tips are done, the council speaks up (GameCouncil)
+		var id := str(counsel["id"])
+		tip_slot.add_child(TutorialTip.make({"text": counsel["line"]}, UiSettings.room(self).x - 28.0 if big_text else mid_w,
+			func(): UiSettings.council_dismiss(id); _refresh(), GameCouncil.text("got_it"), "CouncilTip"))
 
 
 func _skip_tips() -> void:
@@ -360,12 +369,18 @@ func _build_actions() -> void:
 	house.tooltip_text = "Build the House Hall (companion places) and the Training Yard (training XP) with the heir's gold."
 	var hall := _act("Family Hall", func(): _open(HallPanel))
 	hall.tooltip_text = "Portraits of the family, the heirlooms on the wall, grudges, and a timeline of the generations."
+	var council := _act(GameCouncil.text("button"), func(): _open(CouncilPanel))
+	council.tooltip_text = GameCouncil.text("button_tip")
 	var life := _act("Life", func(): _open(LifePanel))
 	life.tooltip_text = "Injuries and strain, an ambition, a hobby, mentoring, stepping down, and the house's Legacy Arts."
 	var war := _act("War Room", func(): _open(WarPanel))
 	war.tooltip_text = "Formations, scouting, cunning legends, duels, sieges, bounties, the arena, weapon mastery and the ageing curve."
 	var frontier := _act("Frontier", func(): _open(FrontierPanel))
 	frontier.tooltip_text = "A boat and the islands, the dwarves' deep hold, floods and fires and their defences, roads and bridges, and the house's chart."
+	var beasts := _act("Beasts", func(): _open(BeastsPanel))
+	beasts.tooltip_text = "Study the kept creatures' temperaments, enter them in shows and races, bond a familiar, and hunt the season's migrations."
+	var estate := _act("Estate", func(): _open(EstatePanel))
+	estate.tooltip_text = "Family businesses, caravans, servants, gardens, the vault, a will, the market ledger and house decoration."
 	var saga := _act("Saga", func(): _open(SagaPanel))
 	saga.tooltip_text = "A nemesis, the Long Blade, the oracle, old ruins, towns, plague, war, offices and a patron god."
 	var blood := _act("Bloodline", func(): _open(BloodlinePanel))
