@@ -4,6 +4,7 @@ extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
+const PhotoPanel := preload("res://ui/play/photo_panel.gd")
 
 var dynasty: GameDynasty
 var on_change: Callable
@@ -65,6 +66,13 @@ func _build() -> void:
 			gen = int(line["gen"])
 			_body.add_child(Kit.label("Generation %s" % GameText.num(gen), 15, Kit.ACCENT))
 		_body.add_child(_wrapped(Kit.label("   -  " + str(line["text"]), 14, Kit.dim() if str(line["kind"]) in ["married", "children"] else Kit.TEXT)))
+	if dynasty.state == "life":   # photo mode (GameLegacyPlay, roadmap 128)
+		var photo := Kit.button(GameLegacyPlay.text("photo_button"), func():
+			var pp: Control = PhotoPanel.new()
+			pp.dynasty = dynasty
+			add_child(pp), Vector2(0, 44))
+		photo.name = "Photo"
+		_body.add_child(photo)
 	_body.add_child(Kit.button("Close", func(): queue_free(), Vector2(0, 48)))
 
 

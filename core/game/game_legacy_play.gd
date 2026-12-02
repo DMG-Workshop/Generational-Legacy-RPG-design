@@ -126,8 +126,8 @@ static func gen_cap(d: GameDynasty) -> int:
 
 ## What a founding carries (GameApp.new_game's last argument): {challenge: {...}} or {ng_plus: {...}}. Applied once, to a fresh house.
 static func apply_founding(d: GameDynasty, legacy: Dictionary) -> void:
-	if legacy.is_empty() or not GameHardMode.is_fresh(d):
-		return
+	if legacy.is_empty() or not GameHardMode.is_fresh(d) or d.saga.has("challenge") or d.saga.has("ng_plus"):
+		return   # once, at the founding
 	var c: Variant = legacy.get("challenge")
 	if typeof(c) == TYPE_DICTIONARY and not c.is_empty():
 		_found_challenge(d, c)

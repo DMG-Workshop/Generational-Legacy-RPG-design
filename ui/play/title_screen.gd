@@ -9,6 +9,7 @@ const UiSkin := preload("res://ui/play/ui_skin.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
 const MenuKit := preload("res://ui/play/menu_kit.gd")
 const AboutPanel := preload("res://ui/play/about_panel.gd")
+const ChallengePanel := preload("res://ui/play/challenge_panel.gd")
 
 var app: Node
 var name_edit: LineEdit
@@ -33,6 +34,7 @@ var confirm_row: HBoxContainer
 var _pending: Callable = Callable()
 var hard_opts: Dictionary = {}   # the founder's hard-mode choices (see GameHardMode), none by default
 var hard_button: Button
+var challenge_button: Button
 var page := "menu"          # "menu" (the main menu), "new" (the founding form) or "slots"
 var title_label: Label
 var sub_label: Label
@@ -126,6 +128,12 @@ func _ready() -> void:
 	hard_button.custom_minimum_size.y = UiSettings.tap_h(0)
 	hard_button.clip_text = true
 	form.add_child(hard_button)
+	challenge_button = Kit.button(GameLegacyPlay.text("challenge_form_button"), _open_challenges, Vector2(0, 0))   # roadmap 125
+	challenge_button.name = "Challenges"
+	challenge_button.custom_minimum_size.y = UiSettings.tap_h(0)
+	challenge_button.clip_text = true
+	challenge_button.tooltip_text = GameLegacyPlay.text("challenge_about")
+	form.add_child(challenge_button)
 
 	form2.add_child(Kit.label("Race"))
 	race_pick = OptionButton.new()
@@ -395,6 +403,19 @@ func _begin() -> void:
 	var s := seed_edit.text.strip_edges()
 	var seed_value: int = int(s) if s.is_valid_int() else int(Time.get_unix_time_from_system()) % 1000000
 	app.new_game(name_edit.text.strip_edges(), class_ids[class_pick.selected], bloodline_ids[bloodline_pick.selected], seed_value, race_ids[race_pick.selected], GameSex.SEXES[sex_pick.selected], subclass_ids[subclass_pick.selected], hard_opts, UiSettings.open_world_first())
+
+
+## Today's and this week's challenges (GameLegacyPlay, roadmap 125): the panel's Begin founds a house with the form's founder and
+## the challenge's seed and rules, asking first if the slot holds a house.
+func _open_challenges() -> ChallengePanel:
+	var p := ChallengePanel.new()
+	p.on_begin = func(c: Dictionary): _ask_if_full(func(): _begin_challenge(c), "Slot %d already has a house. Begin the challenge over it?" % app.slot)
+	add_child(p)
+	return p
+
+
+func _begin_challenge(c: Dictionary) -> void:
+	app.new_game(name_edit.text.strip_edges(), class_ids[class_pick.selected], bloodline_ids[bloodline_pick.selected], int(c["seed"]), race_ids[race_pick.selected], GameSex.SEXES[sex_pick.selected], subclass_ids[subclass_pick.selected], hard_opts, UiSettings.open_world_first(), {"challenge": c})
 
 
 ## The founder's hard-mode choices: a small panel over the title; the button says what is chosen.

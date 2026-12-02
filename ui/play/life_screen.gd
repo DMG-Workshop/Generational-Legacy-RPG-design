@@ -18,6 +18,9 @@ const BloodlinePanel := preload("res://ui/play/bloodline_panel.gd")
 const LifePanel := preload("res://ui/play/life_panel.gd")
 const SagaPanel := preload("res://ui/play/saga_panel.gd")
 const WarPanel := preload("res://ui/play/war_panel.gd")
+const LegacyPanel := preload("res://ui/play/legacy_panel.gd")
+const PhotoPanel := preload("res://ui/play/photo_panel.gd")
+const AgeEndPanel := preload("res://ui/play/age_end_panel.gd")
 const LooksPanel := preload("res://ui/play/looks_panel.gd")
 const LootPanel := preload("res://ui/play/loot_panel.gd")
 const Cooldown := preload("res://ui/play/autopilot_cooldown.gd")
@@ -121,6 +124,7 @@ func _ready() -> void:
 		_open.call_deferred(EventPanel)
 	elif not d.loot.is_empty():   # closed on a result screen before searching the dead
 		_open.call_deferred(LootPanel)
+	_age_ending.call_deferred()   # an Age's ending not yet seen (roadmap 129); nothing for a house in its first Age
 
 
 ## A fixed-width side panel that scrolls when a long life fills it.
@@ -363,6 +367,10 @@ func _build_actions() -> void:
 	life.tooltip_text = "Injuries and strain, an ambition, a hobby, mentoring, stepping down, and the house's Legacy Arts."
 	var war := _act("War Room", func(): _open(WarPanel))
 	war.tooltip_text = "Formations, scouting, cunning legends, duels, sieges, bounties, the arena, weapon mastery and the ageing curve."
+	var legacy := _act(GameLegacyPlay.text("legacy_button"), func(): _open(LegacyPanel))
+	legacy.tooltip_text = "The house's challenge and its score, a friend's ghost house beside yours, and the endings of the Ages passed."
+	var photo := _act(GameLegacyPlay.text("photo_button"), func(): _open(PhotoPanel))
+	photo.tooltip_text = "Pose the heir, spouse, children and companions on a backdrop and save the picture."
 	var saga := _act("Saga", func(): _open(SagaPanel))
 	saga.tooltip_text = "A nemesis, the Long Blade, the oracle, old ruins, towns, plague, war, offices and a patron god."
 	var blood := _act("Bloodline", func(): _open(BloodlinePanel))
@@ -423,10 +431,21 @@ func _changed() -> void:
 		app.show_state()
 		return
 	_refresh()
+	_age_ending()
 	if d.has_pending_event() and not _has_open(EventPanel):
 		_open(EventPanel)
 	elif not d.loot.is_empty() and not _has_open(LootPanel) and not _has_open(EventPanel):
 		_open(LootPanel)
+
+
+## The closing scene of an Age passed that the player has not seen (GameLegacyPlay.pending_age, roadmap 129), once.
+func _age_ending() -> void:
+	var a := GameLegacyPlay.pending_age(d)
+	if a > 0 and not _has_open(AgeEndPanel):
+		var p: Control = AgeEndPanel.new()
+		p.dynasty = d
+		p.age = a
+		add_child(p)
 
 
 func _open(panel_script: Script) -> void:
