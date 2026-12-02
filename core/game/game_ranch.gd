@@ -120,7 +120,7 @@ static func yearly_work(d: GameDynasty) -> Dictionary:
 		var share := work_share(e)
 		if w.is_empty() or share <= 0.0 or str(w["kind"]) == "guard":
 			continue
-		var g := float(w["gold"]) * share * GameBreeding.trait_mult(e, "work_mult") * GameFarm.yield_mult(d, e) * GameRealms.flow(e)   # a pen in a realm works at its realm's pace
+		var g := float(w["gold"]) * share * GameBreeding.trait_mult(e, "work_mult") * GameBeasts.mult(d, e, "work_mult") * GameFarm.yield_mult(d, e) * GameRealms.flow(e)   # a pen in a realm works at its realm's pace
 		by_kind[str(w["kind"])] = float(by_kind.get(str(w["kind"]), 0.0)) + g
 		total += g
 	return {"gold": total, "kinds": by_kind}
@@ -132,7 +132,7 @@ static func guard_cut(d: GameDynasty) -> float:
 	for e in d.roster:
 		var w := work_of(str(e["species"]))
 		if not w.is_empty() and str(w["kind"]) == "guard":
-			n += work_share(e) * GameBreeding.trait_mult(e, "guard_mult")
+			n += work_share(e) * GameBreeding.trait_mult(e, "guard_mult") * GameBeasts.mult(d, e, "guard_mult")
 	return minf(float(data()["work"]["guard_cut_max"]), n * float(data()["work"]["guard_cut_each"]))
 
 
@@ -254,7 +254,7 @@ static func sell_price(e: Dictionary, d: GameDynasty = null) -> int:
 	var v := float(size_of(str(e["species"])).get("value", 0))
 	var stage_mult := float(setting("stage_value").get(str(e.get("stage")), 1.0))
 	var mood := float(clampi(int(e.get("mood", setting("start_mood"))), 0, int(setting("mood_max")))) / float(setting("mood_max"))
-	return maxi(1, int(round(v * stage_mult * mood * GameBreeding.trait_mult(e, "value_mult") * (GameSubclass.perk(d.heir, "value_mult") if d != null else 1.0))))
+	return maxi(1, int(round(v * stage_mult * mood * GameBreeding.trait_mult(e, "value_mult") * GameBeasts.mult(d, e, "value_mult") * (GameSubclass.perk(d.heir, "value_mult") if d != null else 1.0))))
 
 
 ## Sells a kept creature for gold. Returns the line told, or "" if it could not be sold (not in a life, no such creature).
@@ -287,6 +287,7 @@ static func _part(d: GameDynasty, e: Dictionary, key: String, extra: Dictionary)
 	var vals := {"h": d.heir.name, "name": str(e["name"]), "species": str(def.get("name", e["species"])).to_lower()}
 	vals.merge(extra)
 	d.roster.erase(e)
+	GameBeasts.forget(d, int(e["id"]))   # its temperament, show entry and bond go with it (nothing for a house with none)
 	GameMount.sync(d)   # a ridden horse sold or freed carries no more
 	var line := text(key, vals)
 	d._say(line)

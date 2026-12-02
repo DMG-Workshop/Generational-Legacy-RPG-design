@@ -900,6 +900,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameBloodline.on_years(self, years, msgs)   # kin, claimants, a regent, debts and avengers (only once the house has any)
 	GameLife.on_years(self, years, msgs)   # strain eases, an ambition, the advisor (only once there is any)
 	GameSaga.on_years(self, years, msgs)   # the nemesis, a theft, plague, war, office, the tithe (only once the saga has begun)
+	GameBeasts.on_years(self, years, msgs)   # a familiar or studied creature gone from the roster is forgotten (only with a beasts state)
 	GameMartial.on_years(self, years, msgs)   # a siege of a house built up (only once the saga has begun)
 	GameEstate.on_years(self, years, msgs)   # businesses, caravans, staff, gardens, the vault, prices (only once the estate is opened)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
@@ -1097,6 +1098,7 @@ func choose_heir(index: int) -> Array:
 		GameLife.on_succession(self, c, msgs)
 		GameSaga.on_succession(self, c, msgs)
 		GameMartial.on_succession(self)   # the house keeps half its weapon mastery
+		GameBeasts.on_succession(self, msgs)   # the familiar grieves, or takes revenge on the heir's slayer
 		GameEstate.on_succession(self, c, msgs)   # the will is read, the vault passes less its tax, the staff serve on
 		GameArts.on_succession(self, c, msgs)
 	GameMount.sync(self)   # the mount stays with the house

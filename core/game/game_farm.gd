@@ -123,6 +123,7 @@ static func slaughter(d: GameDynasty, id: int) -> String:
 		return ""
 	d.heir.gold += gold
 	d.roster.erase(e)
+	GameBeasts.forget(d, int(e["id"]))
 	var line := text("slaughtered", {"h": d.heir.name, "name": str(e["name"]), "species": _name(str(e["species"])), "gold": GameText.num(gold)})
 	d._say(line)
 	return line
