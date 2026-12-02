@@ -40,6 +40,10 @@ const BloodlinePanel := preload("res://ui/play/bloodline_panel.gd")
 const LifePanel := preload("res://ui/play/life_panel.gd")
 const SagaPanel := preload("res://ui/play/saga_panel.gd")
 const WarPanel := preload("res://ui/play/war_panel.gd")
+const LegacyPanel := preload("res://ui/play/legacy_panel.gd")
+const PhotoPanel := preload("res://ui/play/photo_panel.gd")
+const NgPlusPanel := preload("res://ui/play/ng_plus_panel.gd")
+const AgeEndPanel := preload("res://ui/play/age_end_panel.gd")
 const FamilyScene := preload("res://ui/play/family_scene.gd")
 const DIR := "user://test_mobile/"
 
@@ -883,6 +887,11 @@ func test_every_tooltip_reachable() -> void:
 	app.show_title()
 	await _frames(3)
 	await _probe(app.current, "title_screen.gd")
+	var chp: Control = app.current._open_challenges()   # the founding form's daily and weekly challenges
+	await _frames(3)
+	await _probe(chp, "challenge_panel.gd")
+	chp.queue_free()
+	await _frames(2)
 	var om: Control = app.open_menu()
 	await _frames(3)
 	om._select("access")
@@ -892,7 +901,7 @@ func test_every_tooltip_reachable() -> void:
 	_game()
 	app.show_state()
 	await _frames(3)
-	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
+	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"], [LegacyPanel, "legacy_panel.gd"], [PhotoPanel, "photo_panel.gd"], [NgPlusPanel, "ng_plus_panel.gd"], [AgeEndPanel, "age_end_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
 		var pn: Control = (pair[0] as Script).new()
 		pn.dynasty = d
 		app.current.add_child(pn)

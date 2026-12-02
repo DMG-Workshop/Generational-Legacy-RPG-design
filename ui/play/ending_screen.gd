@@ -70,7 +70,6 @@ func _ready() -> void:
 		add_child(c), Vector2(160, 40)))
 	var ng := Kit.button(GameLegacyPlay.text("ng_button"), open_ng_plus, Vector2(160, 40))   # roadmap 127
 	ng.name = "NewGamePlus"
-	ng.tooltip_text = GameLegacyPlay.text("ng_about", {"house": d.dynasty_name, "heir": d.heir.name})
 	foot.add_child(ng)
 	foot.add_child(Kit.button("Main menu", func(): app.show_title(), Vector2(160, 40)))
 

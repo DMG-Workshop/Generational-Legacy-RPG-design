@@ -22,15 +22,14 @@ func _ready() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
 	scroll.add_child(body)
-	var first := true
+	var head := Kit.label(str(e.get("title", GameLegacyPlay.text("age_heading"))), 20, Kit.ACCENT)
+	head.tooltip_text = GameLegacyPlay.text("age_heading")
+	head.mouse_filter = Control.MOUSE_FILTER_STOP
+	body.add_child(head)
 	for line in e.get("lines", []):
-		var l := Kit.label(str(line), 18 if first else 16, Kit.ACCENT if first else Kit.TEXT)
+		var l := Kit.label(str(line), 16, Kit.TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if first:
-			l.tooltip_text = GameLegacyPlay.text("age_heading")
-			l.mouse_filter = Control.MOUSE_FILTER_STOP
 		body.add_child(l)
-		first = false
 	body.add_child(Kit.button(GameLegacyPlay.text("age_close"), func(): queue_free(), Vector2(0, 44)))
 	if not e.is_empty():
 		GameLegacyPlay.mark_seen(dynasty, age)
