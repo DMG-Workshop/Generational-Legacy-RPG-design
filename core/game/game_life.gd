@@ -324,7 +324,7 @@ static func step_down(d: GameDynasty) -> Dictionary:
 	if d.state != "life" or d.battle != null or not d.can_retire():
 		return {"ok": false, "message": text("cannot_step_down")}
 	var h := d.heir
-	d.saga["advisor"] = {"name": h.name, "level": h.level, "years": maxi(1, int(ceil(h.lifespan - h.age)))}
+	d.saga["advisor"] = {"name": h.name, "level": h.level, "years": maxi(1, int(ceil(h.lifespan - h.age))), "class_id": h.class_id, "race_id": h.race_id}
 	var line := text("steps_down", {"name": h.name, "age": GameText.num(int(h.age))})
 	d._say(line)
 	d._die("stepped down")
@@ -440,6 +440,10 @@ static func load_saga_into(v: Dictionary, out: Dictionary) -> void:
 	var a: Variant = v.get("advisor")
 	if typeof(a) == TYPE_DICTIONARY and typeof(a.get("name")) == TYPE_STRING:
 		out["advisor"] = {"name": a["name"], "level": maxi(1, GameSaga._i(a.get("level"), 1)), "years": clampi(GameSaga._i(a.get("years"), 1), 1, 500)}
+		if GameData.classes.has(str(a.get("class_id", ""))):   # the calling decides which council seat they take (GameCouncil)
+			out["advisor"]["class_id"] = str(a["class_id"])
+		if GameData.races.has(str(a.get("race_id", ""))):
+			out["advisor"]["race_id"] = str(a["race_id"])
 	if typeof(v.get("last_words")) == TYPE_STRING and not _find("last_words", v["last_words"]).is_empty():
 		out["last_words"] = v["last_words"]
 
