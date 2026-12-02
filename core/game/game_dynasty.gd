@@ -381,7 +381,7 @@ func travel(to: String) -> Array:
 			link = r
 	if link.is_empty():
 		return [GameMessages.text("life", "no_open_road", {"here": world.here()["name"], "there": GameWorld.place(to).get("name", to)})]
-	var years := world.travel_years(link)
+	var years := GameFrontier.travel_years(self, world.location, to, world.travel_years(link))   # the house's own road or chart (only once it has any)
 	var dest: Dictionary = GameWorld.place(to)
 	var msgs: Array = []
 	var slow := "" if float(world.weather().get("travel", 1.0)) <= 1.0 else GameMessages.text("life", "slowed", {"weather": world.weather()["name"].to_lower()})
@@ -901,6 +901,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameLife.on_years(self, years, msgs)   # strain eases, an ambition, the advisor (only once there is any)
 	GameSaga.on_years(self, years, msgs)   # the nemesis, a theft, plague, war, office, the tithe (only once the saga has begun)
 	GameMartial.on_years(self, years, msgs)   # a siege of a house built up (only once the saga has begun)
+	GameFrontier.on_years(self, years, msgs)   # a flood, drought or wildfire; roads finished (only once the saga has begun)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -1096,6 +1097,7 @@ func choose_heir(index: int) -> Array:
 		GameLife.on_succession(self, c, msgs)
 		GameSaga.on_succession(self, c, msgs)
 		GameMartial.on_succession(self)   # the house keeps half its weapon mastery
+		GameFrontier.on_succession(self)   # the boat, the hold, the roads and the chart stay with the house
 		GameArts.on_succession(self, c, msgs)
 	GameMount.sync(self)   # the mount stays with the house
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost

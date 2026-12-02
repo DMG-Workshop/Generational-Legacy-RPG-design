@@ -708,6 +708,7 @@ static func mult(d: GameDynasty, key: String) -> float:
 				m *= float(def["mult"])
 			elif f < int(setting("favor_curse")):
 				m /= float(def["mult"])
+	m *= GameFrontier.mult(d, key)   # a disaster's prices, the house's roads (1 for a house with no frontier)
 	return m
 
 
@@ -858,6 +859,7 @@ static func load_state(v: Variant) -> Dictionary:
 	GameLife.load_saga_into(v, out)
 	GameArts.load_into(v, out)
 	GameMartial.load_into(v, out)
+	GameFrontier.load_into(v, out)
 	return out
 
 
