@@ -1,0 +1,221 @@
+{
+  "settings": {
+    "home_town": "hearthmere",
+    "towns": ["brinehaven", "hearthmere", "ironford", "kingshold"]
+  },
+  "boat": {
+    "gold": 260,
+    "services": ["shipwright"],
+    "places": ["brinehaven"],
+    "coast": ["brinehaven", "stormcoast", "sunken_temple"],
+    "sea_routes": [
+      {"a": "brinehaven", "b": "stormcoast", "years": 0.125},
+      {"a": "brinehaven", "b": "sunken_temple", "years": 0.375},
+      {"a": "stormcoast", "b": "sunken_temple", "years": 0.5}
+    ]
+  },
+  "islands": {
+    "gullrock": {
+      "name": "Gullrock",
+      "about": "A bare stack of rock white with birds, a day's sail out; the shoals round it boil with fish.",
+      "years": 0.25,
+      "casts": 3,
+      "fish": [
+        {"id": "sprat", "name": "silver sprat", "rarity": "common", "weight": 60, "fish": 1, "gold": 3},
+        {"id": "gurnard", "name": "red gurnard", "rarity": "uncommon", "weight": 28, "fish": 2, "gold": 9},
+        {"id": "conger", "name": "rock conger", "rarity": "rare", "weight": 10, "fish": 3, "gold": 24},
+        {"id": "gull_king", "name": "gull-king bass", "rarity": "legendary", "weight": 2, "fish": 5, "gold": 90}
+      ],
+      "find": {"gold": 80, "materials": {"amber": 3}, "line": "Under a ledge of guano-white rock {heir} finds a drowned sailor's purse and three lumps of amber."}
+    },
+    "isle_of_mist": {
+      "name": "the Isle of Mist",
+      "about": "A green island that is there some mornings and gone by noon; its lagoon fish glow faintly.",
+      "years": 0.5,
+      "casts": 4,
+      "fish": [
+        {"id": "mistfin", "name": "mistfin", "rarity": "common", "weight": 50, "fish": 1, "gold": 5},
+        {"id": "pearl_ray", "name": "pearl ray", "rarity": "uncommon", "weight": 32, "fish": 2, "gold": 14},
+        {"id": "lantern_eel", "name": "lantern eel", "rarity": "rare", "weight": 15, "fish": 3, "gold": 36},
+        {"id": "moon_carp", "name": "moon carp", "rarity": "legendary", "weight": 3, "fish": 4, "gold": 140}
+      ],
+      "find": {"gold": 120, "materials": {"sapphire": 1, "crystal": 2}, "line": "In the lagoon's still heart {heir} lifts a sapphire and two crystals from an old shrine's offering bowl."}
+    },
+    "drowned_crown": {
+      "name": "the Drowned Crown",
+      "about": "A ring of broken towers far out where the old kings' city sank; the deep fish there are huge.",
+      "years": 0.75,
+      "casts": 5,
+      "fish": [
+        {"id": "deep_cod", "name": "deep cod", "rarity": "common", "weight": 45, "fish": 2, "gold": 8},
+        {"id": "crownfish", "name": "crownfish", "rarity": "uncommon", "weight": 33, "fish": 2, "gold": 18},
+        {"id": "tower_grouper", "name": "tower grouper", "rarity": "rare", "weight": 18, "fish": 4, "gold": 50},
+        {"id": "kings_leviathan", "name": "king's leviathan", "rarity": "legendary", "weight": 4, "fish": 8, "gold": 220}
+      ],
+      "find": {"gold": 220, "materials": {"gold": 2, "relic": 1}, "line": "Among the sunken towers {heir} hauls up a gilt chest: two bars of gold and a relic of the drowned kings."}
+    }
+  },
+  "hold": {
+    "name": "Karak Ostrum",
+    "about": "The deep hold of the dwarves, a city of lamplit halls far under the hills.",
+    "open_depth": 40,
+    "doors": ["ironford", "deepstone_halls", "goblin_warrens"],
+    "wares": [
+      {"material": "coal", "qty": 5, "gold": 20},
+      {"material": "silver_ore", "qty": 3, "gold": 55},
+      {"material": "mithril", "qty": 1, "gold": 140},
+      {"material": "diamond", "qty": 1, "gold": 240},
+      {"material": "starmetal", "qty": 1, "gold": 380}
+    ],
+    "buys": {"meat": 6, "fish": 5, "wheat": 3, "honey": 8, "leather": 7, "wool": 4, "dairy": 5},
+    "lot": 5,
+    "per_buy": 3,
+    "per_sell": 2,
+    "max_standing": 100,
+    "tiers": [
+      {"at": 0, "name": "Outsider", "buy": 1.0, "sell": 1.0},
+      {"at": 20, "name": "Guest of the Hold", "buy": 0.9, "sell": 1.1},
+      {"at": 50, "name": "Friend of the Hold", "buy": 0.8, "sell": 1.2},
+      {"at": 90, "name": "Oathkin", "buy": 0.7, "sell": 1.35}
+    ]
+  },
+  "disasters": {
+    "chance": 0.15,
+    "kinds": {
+      "flood": {"name": "flood", "defence": "levee", "hits": 3, "spoil": 0.3, "price": 1.25, "years": 2},
+      "drought": {"name": "drought", "defence": "cistern", "hits": 1, "spoil": 0.5, "price": 1.35, "years": 2},
+      "wildfire": {"name": "wildfire", "defence": "firebreak", "hits": 4, "spoil": 0.25, "price": 1.2, "years": 1}
+    },
+    "weights": {
+      "brinehaven": {"flood": 5, "drought": 1, "wildfire": 1},
+      "hearthmere": {"flood": 2, "drought": 2, "wildfire": 2},
+      "ironford": {"flood": 1, "drought": 2, "wildfire": 3},
+      "kingshold": {"flood": 2, "drought": 3, "wildfire": 1}
+    },
+    "spoils": ["wheat", "produce", "herb", "honey", "dairy"],
+    "defences": {
+      "levee": {"name": "levee", "gold": 180, "materials": {"stone": 15}, "cut": 0.75},
+      "cistern": {"name": "cistern", "gold": 140, "materials": {"stone": 8, "clay": 8}, "cut": 0.75},
+      "firebreak": {"name": "firebreak", "gold": 120, "materials": {}, "cut": 0.75}
+    }
+  },
+  "roads": {
+    "work_mult": 1.15,
+    "links": [
+      {"a": "hearthmere", "b": "ironford", "kind": "road", "years": 0.5, "build_years": 2, "gold": 380, "materials": {"stone": 20, "oak": 15}},
+      {"a": "hearthmere", "b": "kingshold", "kind": "bridge", "years": 0.75, "build_years": 3, "gold": 560, "materials": {"stone": 35, "oak": 25}},
+      {"a": "hearthmere", "b": "brinehaven", "kind": "bridge", "years": 1.0, "build_years": 3, "gold": 600, "materials": {"stone": 35, "oak": 30}},
+      {"a": "ironford", "b": "kingshold", "kind": "road", "years": 0.5, "build_years": 2, "gold": 360, "materials": {"stone": 20, "oak": 15}},
+      {"a": "ironford", "b": "brinehaven", "kind": "road", "years": 0.5, "build_years": 2, "gold": 360, "materials": {"stone": 20, "oak": 15}},
+      {"a": "brinehaven", "b": "kingshold", "kind": "bridge", "years": 1.0, "build_years": 3, "gold": 600, "materials": {"stone": 35, "oak": 30}}
+    ]
+  },
+  "chart": {
+    "gold": 15,
+    "travel_mult": 0.9,
+    "service": "cartographer",
+    "sale_per_place": 40,
+    "min_places": 3,
+    "note_default": "A road the house has walked and drawn.",
+    "notes": {
+      "hearthmere": "The house's home: the hall, the nursery, the long market.",
+      "greenvale": "Open fields along the old road; easy walking.",
+      "whisperwood": "Deep forest; the paths bend toward the elder trees.",
+      "mirefen": "Bog and reed; keep to the plank ways.",
+      "elderglade": "The fae ring at the glade's heart; do not dance.",
+      "ironford": "The forges, the ford and the smelters on the hill.",
+      "goblin_warrens": "Tunnels under the hills; goblins in every turning.",
+      "hollow_barrow": "The barrow-mound and its sealed door.",
+      "kingshold": "The crown's city: the barracks, the bank, the enchanter.",
+      "frostreach": "Snowfields; cairns mark the safe way.",
+      "highcrag": "High passes; the rift is beyond, if it is open.",
+      "emberpeak": "The burning mountain and its lava caves.",
+      "brinehaven": "The harbour, the shipwright and the cartographer.",
+      "stormcoast": "Cliffs and wrecks under a grey sky.",
+      "sunken_temple": "A temple half under the tide.",
+      "deepstone_halls": "The old dwarf halls, the way down to the deep.",
+      "the_rift": "The torn place; the map ends here."
+    }
+  },
+  "text": {
+    "panel_title": "The Frontier of House {house}",
+    "busy": "Not now.",
+    "intro": "Sail, delve, build roads, chart the land and weather what the years bring. Nothing here happens unless you choose it.",
+    "sea_heading": "Boats and the sea",
+    "sea_tip": "A boat bought from a shipwright sails between the coastal places faster than the roads and out to islands no road reaches.",
+    "boat_none": "The house has no boat.",
+    "boat_have": "The house keeps a boat at the harbour.",
+    "boat_buy": "Buy a boat ({gold} gold)",
+    "boat_where": "Only a shipwright sells a boat (Brinehaven).",
+    "boat_gold": "Not enough gold for a boat.",
+    "boat_bought": "{heir} buys a sturdy fishing boat for {gold} gold.",
+    "sail_coast": "Only from a coastal place: Brinehaven, the Stormcoast or the Sunken Temple.",
+    "sail_need_boat": "The house needs a boat.",
+    "sail_to": "Sail to {place} ({span})",
+    "sailed": "{heir} sails to {place} in {span}.",
+    "isle_line": "{name}: {about} Round trip {span}; visited {n} times.",
+    "isle_sail": "Sail out to {name} ({span})",
+    "isle_back": "{heir} sails out to {name} and back in {span}.",
+    "isle_catch": "The fishing ground gives up {list}: {fish} fish into the stores and {gold} gold from the catch.",
+    "fish_one": "a {rarity} {name}",
+    "hold_heading": "The deep hold",
+    "hold_tip": "Dig deep enough (or break into a gateway) and the dwarves' underground city opens to the house; trade there raises its standing with them.",
+    "hold_locked": "The way down is not found yet: dig to depth {n} (now {now}) or find a deep gateway.",
+    "hold_seek": "Seek out {name}",
+    "hold_opened": "Past the deepest shaft {heir} meets the wardens of {name}, who open their gates to the house.",
+    "hold_line": "{name}: standing {n} ({tier}).",
+    "hold_where": "The hold's gates are reached from Ironford, the Goblin Warrens or Deepstone Halls.",
+    "hold_buy": "Buy {qty} {material} ({gold} gold)",
+    "hold_bought": "{heir} buys {qty} {material} from the dwarves for {gold} gold.",
+    "hold_sell": "Sell {qty} {material} ({gold} gold)",
+    "hold_sold": "{heir} sells {qty} {material} to the dwarves for {gold} gold.",
+    "hold_none_to_sell": "The stores have nothing the dwarves buy.",
+    "hold_gold": "Not enough gold.",
+    "hold_have": "The stores hold none of it.",
+    "hold_rise": "The house's standing in the hold rises to {tier}.",
+    "storm_heading": "Floods, droughts and wildfires",
+    "storm_tip": "Once the saga has begun, a flood, a drought or a wildfire may strike a town in any year: it damages what the house built at home, spoils its stores and drives prices up there for a while. Defences cut the damage.",
+    "storm_none": "No town is suffering a disaster now.",
+    "storm_line": "{town}: {kind} until year {until} (prices up {pct}%).",
+    "storm_struck": "A {kind} strikes {town}! Prices there will rise for a while.",
+    "storm_home": "The {kind} reaches the house's own ground: {hits} built pieces damaged, {spoiled} goods spoiled.",
+    "storm_cut": "The house's {defence} holds back the worst of it.",
+    "storm_over": "{town} recovers from the {kind}.",
+    "defence_line": "{town}'s defences: {list}.",
+    "defence_none": "none",
+    "defence_build": "Build a {name} at {town} ({cost})",
+    "defence_built": "{heir} pays for a {name} at {town}.",
+    "defence_have": "Already built.",
+    "defence_town": "Only in a town.",
+    "cost_gold": "{gold} gold",
+    "cost_mat": "{n} {material}",
+    "need": "Not enough: {list}.",
+    "road_heading": "Roads and bridges",
+    "road_tip": "Fund a road or a bridge between two towns with gold and stores; once built, the house travels it faster and its work in those towns pays more.",
+    "road_line": "{kind} {a} - {b}: {state}.",
+    "road_state_none": "not built",
+    "road_state_building": "being built, ready in year {year}",
+    "road_state_built": "built ({span} a trip)",
+    "road_fund": "Fund the {kind} to {b} ({cost})",
+    "road_funded": "{heir} funds a {kind} from {a} to {b}; it will take {years} years to build.",
+    "road_where": "Only from one of its two towns.",
+    "road_done": "The house's {kind} between {a} and {b} is finished.",
+    "road_ride": "Take the house's {kind} to {b} ({span})",
+    "road_rode": "{heir} takes the house's {kind} to {place} in {span}.",
+    "chart_heading": "The house's chart",
+    "chart_tip": "Chart each place an heir has walked for a little gold; the chart passes to every heir, saves a little time on charted roads, and a cartographer will buy it once.",
+    "chart_none": "Nothing charted yet.",
+    "chart_line": "{place}: {note}",
+    "chart_here": "Chart {place} ({gold} gold)",
+    "chart_done": "{heir} charts {place} for the house's map.",
+    "chart_already": "{place} is already charted.",
+    "chart_unvisited": "Only a place the family has walked can be charted.",
+    "chart_gold": "Not enough gold.",
+    "chart_sell": "Sell a copy of the chart ({gold} gold)",
+    "chart_sold": "{heir} sells a copy of the house's chart to the cartographer for {gold} gold.",
+    "chart_sold_already": "The house has sold its chart once already.",
+    "chart_need_service": "Only a cartographer buys charts (Brinehaven).",
+    "chart_need_more": "The chart needs at least {n} places before a cartographer will pay for it.",
+    "chart_saving": "Charted roads are walked {pct}% faster."
+  }
+}
