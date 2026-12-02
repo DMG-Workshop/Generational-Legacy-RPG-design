@@ -425,7 +425,7 @@ static func load_life(v: Variant) -> Dictionary:
 	var a: Variant = v.get("ambition")
 	if typeof(a) == TYPE_DICTIONARY and not _find("ambitions", str(a.get("id", ""))).is_empty() and typeof(a.get("words")) == TYPE_STRING:
 		out["ambition"] = {"id": str(a["id"]), "words": str(a["words"]), "base": int(a.get("base", 0)) if typeof(a.get("base")) in [TYPE_INT, TYPE_FLOAT] else 0}
-		if a.get("done") == true:
+		if (typeof(a.get("done")) == TYPE_BOOL and a.get("done")):
 			out["ambition"]["done"] = true
 	var hb: Variant = v.get("hobby")
 	if typeof(hb) == TYPE_DICTIONARY and not _find("hobbies", str(hb.get("id", ""))).is_empty():

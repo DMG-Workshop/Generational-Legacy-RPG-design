@@ -45,6 +45,8 @@ var children: Array = []     # Array[GameHeir], born to this heir
 var spouse: GameHeir = null
 var heirloom_bonus: float = 0.0
 var life: Dictionary = {}       # lasting injuries, strain, an ambition, a hobby, years mentored (see GameLife); saved only when not empty
+var ageing: bool = false        # the house lives by the full ageing curve (GameMartial; synced by GameArts.sync); runtime, never saved
+var mastery: Dictionary = {}    # the house's weapon mastery, {kind: points} (GameMartial; synced by GameArts.sync); runtime, never saved
 var arts: Dictionary = {}       # the house's Legacy Arts this heir fights with, {feat: {name, rank, surface}} (see GameArts.sync); runtime, never saved
 var mount_carry: float = 0.0   # what the ridden mount adds to the carry limit (see GameMount.sync); runtime, never saved
 var equipment: Dictionary = {"weapon": "", "armor": "", "trinket": ""}   # slot -> item id
@@ -168,6 +170,8 @@ func stat(s: String) -> float:
 	v *= 1.0 + float(archetype_bonus.get(s, 0.0))
 	if not life.is_empty():   # injuries and strain (GameLife); exactly 1 with neither
 		v *= GameLife.stat_mult(self, s)
+	if ageing:   # the full ageing curve (GameMartial), for a house that lives by it
+		v *= GameMartial.stat_mult(self, s)
 	return v * (1.0 + GameSkillTree.pct(self, s)) if tree else v
 
 
@@ -195,7 +199,8 @@ func max_mp() -> int:
 
 
 func attack_power() -> float:
-	return (stat("str") * 1.6) * (1.0 + trait_total("melee_damage") + trait_total("strength") + heirloom_bonus) * GameSubclass.perk(self, "attack_mult")
+	var p := (stat("str") * 1.6) * (1.0 + trait_total("melee_damage") + trait_total("strength") + heirloom_bonus) * GameSubclass.perk(self, "attack_mult")
+	return p * GameMartial.mastery_mult(self) if not mastery.is_empty() else p   # the house's mastery of the weapon in hand (GameMartial)
 
 
 func magic_power() -> float:

@@ -47,6 +47,7 @@ var _foe_queue: Array = []        # foes still to act this round, in order
 var _foe_step: int = 0            # where the foe at the head of _foe_queue is in its turn (see _foe_turn_steps)
 var braced: Dictionary = {}    # ref -> true: a companion braced this round (see GameRound, settings.brace_taken)
 var resumed: bool = false      # not saved: this fight was loaded from a save made in the middle of it
+var formation: Dictionary = {}   # the party's formation, {taken, dealt} (GameMartial); empty for every fight a house without one fights
 var variety: bool = false      # an open-world fight: elites, attack patterns and a legend's phases are in play (GameVariety). Off for hunts and everything the autopilot plays
 
 
@@ -74,6 +75,8 @@ func to_dict() -> Dictionary:
 	}
 	if pin >= 0:   # only when the player set one: a fight nobody gave a focus to saves as it always did
 		out["pin"] = pin
+	if not formation.is_empty():   # likewise only with a formation (GameMartial)
+		out["formation"] = formation
 	return out
 
 
@@ -129,6 +132,9 @@ static func restore(v: Dictionary, p_heir: GameHeir, p_rng: RandomNumberGenerato
 	b.struck = v["struck"]
 	b.feat_ready = v["feat_ready"]
 	b.fields = v["fields"]
+	var fm: Variant = v.get("formation")
+	if typeof(fm) == TYPE_DICTIONARY and typeof(fm.get("taken")) == TYPE_FLOAT and typeof(fm.get("dealt")) == TYPE_FLOAT:
+		b.formation = {"taken": clampf(fm["taken"], 0.5, 1.5), "dealt": clampf(fm["dealt"], 0.5, 1.5)}
 	b.coating = v["coating"]
 	b.exposures = v["exposures"]
 	b._blade = v["blade"]
@@ -384,6 +390,8 @@ func status_mod(ref: String, key: String) -> float:
 
 func _dealt_mult(ref: String) -> float:
 	var m := maxf(0.1, 1.0 + status_mod(ref, "damage_dealt"))
+	if not formation.is_empty() and _side(ref) != "enemy":   # the party's formation (GameMartial)
+		m *= float(formation["dealt"])
 	return m * _rule_dealt(ref) if _side(ref) != "enemy" else m
 
 
@@ -406,6 +414,8 @@ func _taken_mult(ref: String) -> float:
 	var m := maxf(low, 1.0 + status_mod(ref, "damage_taken"))
 	if variety and _side(ref) == "enemy":
 		m *= GameVariety.taken_mult(self, _index(ref))   # a warded or braced foe takes less
+	if not formation.is_empty() and _side(ref) != "enemy":   # the party's formation (GameMartial)
+		m *= float(formation["taken"])
 	return m
 
 

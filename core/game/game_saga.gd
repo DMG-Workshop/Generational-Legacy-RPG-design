@@ -744,8 +744,8 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 static func after_battle(d: GameDynasty, result: String) -> Array:
 	var out: Array = []
 	var f := _part(d, "fight")
-	if f.is_empty():
-		return out
+	if f.is_empty() or str(f.get("kind", "")) not in ["nemesis", "heirloom", "war", "ruins"]:
+		return out   # a fight of GameMartial's (a siege, a bounty, the arena) is its to settle
 	d.saga.erase("fight")
 	var won := result == "victory"
 	match str(f["kind"]):
@@ -820,7 +820,7 @@ static func load_state(v: Variant) -> Dictionary:
 		out["defied"] = int(v["defied"])
 	var r: Variant = v.get("ruins")
 	if typeof(r) == TYPE_DICTIONARY:
-		out["ruins"] = {"age": _i(r.get("age"), 1), "n": maxi(0, _i(r.get("n"), 0)), "reclaimed": r.get("reclaimed") == true}
+		out["ruins"] = {"age": _i(r.get("age"), 1), "n": maxi(0, _i(r.get("n"), 0)), "reclaimed": (typeof(r.get("reclaimed")) == TYPE_BOOL and r.get("reclaimed"))}
 	for k in ["towns", "plague", "holds"]:
 		var t: Variant = v.get(k)
 		if typeof(t) != TYPE_DICTIONARY:
@@ -841,7 +841,7 @@ static func load_state(v: Variant) -> Dictionary:
 		out["war"] = {"side": str(w["side"]), "points": maxi(0, _i(w.get("points"), 0)), "began": _i(w.get("began"), 0)}
 	var o: Variant = v.get("office")
 	if typeof(o) == TYPE_DICTIONARY and not _office_def(str(o.get("id", ""))).is_empty() and str(o.get("town", "")) in GameTown.towns():
-		out["office"] = {"id": str(o["id"]), "town": str(o["town"]), "until": _i(o.get("until"), 0), "tax": "high" if o.get("tax") == "high" else "low", "gen": _i(o.get("gen"), 1)}
+		out["office"] = {"id": str(o["id"]), "town": str(o["town"]), "until": _i(o.get("until"), 0), "tax": "high" if str(o.get("tax", "")) == "high" else "low", "gen": _i(o.get("gen"), 1)}
 	var g: Variant = v.get("god")
 	if typeof(g) == TYPE_DICTIONARY and not _god(str(g.get("id", ""))).is_empty():
 		out["god"] = {"id": str(g["id"]), "favor": clampi(_i(g.get("favor"), int(setting("favor_start"))), 0, 100)}
@@ -857,6 +857,7 @@ static func load_state(v: Variant) -> Dictionary:
 		out["fight"] = {"kind": str(f["kind"])}
 	GameLife.load_saga_into(v, out)
 	GameArts.load_into(v, out)
+	GameMartial.load_into(v, out)
 	return out
 
 

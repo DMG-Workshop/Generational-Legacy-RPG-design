@@ -18,6 +18,7 @@ const BloodlinePanel := preload("res://ui/play/bloodline_panel.gd")
 const LifePanel := preload("res://ui/play/life_panel.gd")
 const CouncilPanel := preload("res://ui/play/council_panel.gd")
 const SagaPanel := preload("res://ui/play/saga_panel.gd")
+const WarPanel := preload("res://ui/play/war_panel.gd")
 const LooksPanel := preload("res://ui/play/looks_panel.gd")
 const LootPanel := preload("res://ui/play/loot_panel.gd")
 const Cooldown := preload("res://ui/play/autopilot_cooldown.gd")
@@ -369,6 +370,8 @@ func _build_actions() -> void:
 	council.tooltip_text = GameCouncil.text("button_tip")
 	var life := _act("Life", func(): _open(LifePanel))
 	life.tooltip_text = "Injuries and strain, an ambition, a hobby, mentoring, stepping down, and the house's Legacy Arts."
+	var war := _act("War Room", func(): _open(WarPanel))
+	war.tooltip_text = "Formations, scouting, cunning legends, duels, sieges, bounties, the arena, weapon mastery and the ageing curve."
 	var saga := _act("Saga", func(): _open(SagaPanel))
 	saga.tooltip_text = "A nemesis, the Long Blade, the oracle, old ruins, towns, plague, war, offices and a patron god."
 	var blood := _act("Bloodline", func(): _open(BloodlinePanel))
