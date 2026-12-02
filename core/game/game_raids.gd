@@ -159,7 +159,7 @@ static func defend(d: GameDynasty, kind: String) -> Array:
 		"gold":
 			if d.heir.gold <= 0:
 				return _said(text("nothing_to_take"), "info")
-			var want := maxi(int(setting("steal_gold_min")), int(round(float(d.heir.gold) * float(setting("steal_gold_share")))))
+			var want := maxi(int(setting("steal_gold_min")), int(round(float(d.heir.gold) * float(setting("steal_gold_share")) * GameSaga.mult(d, "loss_mult"))))
 			var lost := mini(GameRanch.guarded_loss(d, want), d.heir.gold)
 			d.heir.gold -= lost
 			var saved := maxi(0, mini(want, d.heir.gold + lost) - lost)
