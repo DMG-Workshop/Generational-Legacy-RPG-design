@@ -59,6 +59,9 @@ static func any(d: GameDynasty) -> bool:
 ## The generation whose heir is the last: the dynasty's cap when it has one, else the saga's own length.
 static func last_gen(d: GameDynasty) -> int:
 	var cap := gen_cap(d)
+	var lc := GameLegacyPlay.gen_cap(d)   # a challenge's cap (0 without one)
+	if lc > 0:
+		cap = lc if cap <= 0 else mini(cap, lc)
 	return mini(cap, GameAges.max_generations()) if cap > 0 else GameAges.max_generations()
 
 

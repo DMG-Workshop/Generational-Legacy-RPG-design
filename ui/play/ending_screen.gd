@@ -6,6 +6,7 @@ const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
+const NgPlusPanel := preload("res://ui/play/ng_plus_panel.gd")
 
 var app: Node
 var d: GameDynasty
@@ -31,6 +32,13 @@ func _ready() -> void:
 	var start: String = GameWorld.place(GameData.world["start"]).get("name", "home")
 	root.add_child(_wrapped("%s and %s, %s since %s set out from %s." % [GameAges.count(d.gen, "generation"), GameAges.count(d.age_number(), "Age"), GameAges.count(int(d.world.year), "year"), founder.get("name", "the founder"), start], 17, Kit.TEXT))
 	root.add_child(_wrapped(_last_heir_text(d.last_death), 16, Kit.dim()))
+	var ch := GameLegacyPlay.challenge_of(d)
+	if not ch.is_empty():   # a challenge's final score, kept as a best on this device (never in the save)
+		var sc := int(GameLegacyPlay.score_parts(d)["score"])
+		var new_best := GameLegacyPlay.record(str(ch["id"]), sc)
+		var score_line := _wrapped(GameLegacyPlay.text("challenge_new_best", {"id": ch["id"], "score": GameText.num(sc)}) if new_best else "%s %s" % [GameLegacyPlay.text("challenge_final", {"id": ch["id"], "score": GameText.num(sc)}), GameLegacyPlay.text("challenge_best", {"best": GameText.num(GameLegacyPlay.best(str(ch["id"])))})], 17, Kit.ACCENT)
+		score_line.name = "ChallengeScore"
+		root.add_child(score_line)
 
 	# Three columns side by side; on a narrow screen (a phone at a big text size) they stack and the stack scrolls.
 	stacked = UiSettings.room(self).x < float(UiSettings.setting("narrow_rows_w"))
@@ -60,7 +68,20 @@ func _ready() -> void:
 		var c := Chronicle.new()
 		c.dynasty = d
 		add_child(c), Vector2(160, 40)))
+	var ng := Kit.button(GameLegacyPlay.text("ng_button"), open_ng_plus, Vector2(160, 40))   # roadmap 127
+	ng.name = "NewGamePlus"
+	foot.add_child(ng)
 	foot.add_child(Kit.button("Main menu", func(): app.show_title(), Vector2(160, 40)))
+
+
+## New Game+: one relic or one bloodline trait carried into a new house founded in this slot (GameLegacyPlay.ng_founding).
+func open_ng_plus() -> Control:
+	var p: Control = NgPlusPanel.new()
+	p.dynasty = d
+	p.on_choose = func(f: Dictionary):
+		app.new_game("", str(f["class"]), str(f["bloodline"]), int(f["seed"]), str(f["race"]), str(f["sex"]), "", {}, false, f["legacy"])
+	add_child(p)
+	return p
 
 
 func _last_heir_text(rec: Dictionary) -> String:
