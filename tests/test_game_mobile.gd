@@ -39,6 +39,7 @@ const HallPanel := preload("res://ui/play/hall_panel.gd")
 const BloodlinePanel := preload("res://ui/play/bloodline_panel.gd")
 const LifePanel := preload("res://ui/play/life_panel.gd")
 const SagaPanel := preload("res://ui/play/saga_panel.gd")
+const WarPanel := preload("res://ui/play/war_panel.gd")
 const FamilyScene := preload("res://ui/play/family_scene.gd")
 const DIR := "user://test_mobile/"
 
@@ -891,7 +892,7 @@ func test_every_tooltip_reachable() -> void:
 	_game()
 	app.show_state()
 	await _frames(3)
-	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
+	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
 		var pn: Control = (pair[0] as Script).new()
 		pn.dynasty = d
 		app.current.add_child(pn)

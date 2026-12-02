@@ -92,7 +92,7 @@ func _build() -> void:
 	_heading(GameMartial.text("arena_heading"))
 	var tiers := int(GameMartial.data()["arena"]["tiers"])
 	var arena: Variant = d.saga.get("arena", {})
-	var champion := typeof(arena) == TYPE_DICTIONARY and arena.has("champion")
+	var champion: bool = typeof(arena) == TYPE_DICTIONARY and arena.has("champion")
 	_line(GameMartial.text("arena_line", {"tier": GameText.num(GameMartial.arena_tier(d)), "max": GameText.num(tiers), "champion": GameMartial.text("arena_champion") if champion else ""}))
 	_button(GameMartial.text("arena_fight", {"tier": GameText.num(mini(GameMartial.arena_tier(d) + 1, tiers))}), func(): _act(GameMartial.fight_arena(d)), GameMartial.arena_error(d), "Arena")
 	# 107 weapon mastery
