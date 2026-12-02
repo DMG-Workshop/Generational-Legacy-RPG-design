@@ -709,8 +709,8 @@ static func mult(d: GameDynasty, key: String) -> float:
 			elif f < int(setting("favor_curse")):
 				m /= float(def["mult"])
 	m *= GameFrontier.mult(d, key)   # a disaster's prices, the house's roads (1 for a house with no frontier)
+	m *= GameEstate.mult(d, key)   # the market ledger's prices, a guard captain's cut of losses (1.0 with no estate)
 	return m
-	return m * GameEstate.mult(d, key)   # the market ledger's prices, a guard captain's cut of losses (1.0 with no estate)
 
 
 # ---------------------------------------------------------------- hooks
