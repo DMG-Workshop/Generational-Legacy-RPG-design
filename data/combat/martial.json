@@ -1,0 +1,132 @@
+{
+  "note": "Batch A of the roadmap's sixty (items 80 and 100-107; core/game/game_martial.gd, the War Room panel ui/play/war_panel.gd). The ageing curve, formations, cunning legends, scouting before a hunt, duels of honour, sieges of the family house, the bounty board, the arena and weapon mastery. Each is switched on or begun from a screen; every roll is on dice keyed on the seed; it lives in GameDynasty.saga, saved only when set, so a house that never uses them (and the autopilot, and the golden digests) plays exactly as before.",
+  "ageing": {
+    "stages": [
+      { "id": "young", "until": 0.3, "stats": { "str": -0.04, "vit": -0.04, "agi": 0.04 }, "name": "young" },
+      { "id": "prime", "until": 0.6, "stats": { "str": 0.05, "mag": 0.05, "agi": 0.05, "vit": 0.05 }, "name": "in their prime" },
+      { "id": "seasoned", "until": 0.8, "stats": { "mag": 0.06 }, "name": "seasoned" },
+      { "id": "old", "until": 99.0, "stats": { "str": -0.15, "agi": -0.15, "vit": -0.1, "mag": 0.12 }, "name": "old, and wise" }
+    ]
+  },
+  "formations": {
+    "shield_wall": { "name": "Shield wall", "party_taken": 0.85, "party_dealt": 0.95, "say": "the party takes 15% less, deals 5% less" },
+    "pincer": { "name": "Pincer", "party_taken": 1.05, "party_dealt": 1.12, "say": "the party deals 12% more, takes 5% more" },
+    "skirmish": { "name": "Skirmish line", "party_taken": 0.95, "party_dealt": 1.03, "say": "spread out: 5% less taken, 3% more dealt" }
+  },
+  "scouting": {
+    "base": 0.45,
+    "per_agi": 0.01,
+    "class_bonus": { "ranger": 0.2, "rogue": 0.15, "ninja": 0.2, "beastmaster": 0.1 },
+    "max": 0.9,
+    "ambush_status": { "id": "vulnerable", "turns": 2, "potency": 0.2 },
+    "ambushed_status": { "id": "slow", "turns": 1, "potency": 0.2 }
+  },
+  "duels": {
+    "rules": {
+      "first_blood": { "name": "First blood", "risk": 0.0, "stake": 1.0, "injury": 0.1 },
+      "yield": { "name": "To the yield", "risk": 0.0, "stake": 2.0, "injury": 0.3 },
+      "death": { "name": "To the death", "risk": 1.0, "stake": 4.0, "injury": 0.0 }
+    },
+    "stake_gold": 40,
+    "rounds": 3,
+    "echo": 0.06,
+    "names": ["Ser Valen", "Kestrel Moor", "Old Brannock", "Isolde the Quick", "Garric Thorne", "Mira of the Ford"]
+  },
+  "sieges": {
+    "min_house": 3,
+    "yearly": 0.08,
+    "foes": 3,
+    "pay_share": 0.3,
+    "breach_share": 0.25,
+    "breach_hits": 3,
+    "hold_echo": 0.1,
+    "hold_gold": 150
+  },
+  "bounties": {
+    "count": 3,
+    "level_mult": [1.3, 1.8],
+    "reward": [120, 300],
+    "foes": ["wolf", "bandit", "goblin", "skeleton", "harpy", "bog_troll", "fire_imp", "ogre", "wraith", "frost_wolf", "drake"],
+    "epithets": ["the Butcher", "Redfang", "the Night Thief", "Grimhide", "the Widowmaker", "Ashtongue"]
+  },
+  "arena": {
+    "service": "barracks",
+    "tiers": 5,
+    "foes_per_tier": [1, 1, 2, 2, 3],
+    "level_mult": [1.0, 1.15, 1.2, 1.3, 1.45],
+    "purse": 60,
+    "champion_echo": 0.15
+  },
+  "mastery": {
+    "per_win": 1,
+    "per_point": 0.01,
+    "max": 15,
+    "carry": 0.5
+  },
+  "text": {
+    "panel_title": "The war room of the {house}",
+    "ageing_heading": "The full ageing curve",
+    "ageing_off": "Heirs fight the same at every age.",
+    "ageing_on": "Heirs live by the full curve: weaker when young, strong in their prime, slower but wiser when old.",
+    "ageing_switch_on": "Live by the full curve",
+    "ageing_switch_off": "Stop the full curve",
+    "ageing_now": "{heir} is {stage}.",
+    "formation_heading": "Formation",
+    "formation_none": "No formation: the party fights as it likes.",
+    "formation_is": "{name}: {say}.",
+    "formation_pick": "{name}",
+    "formation_clear": "No formation",
+    "formation_set": "The party will fight in a {name}.",
+    "formation_cleared": "The party will fight as it likes.",
+    "cunning_heading": "Cunning legends",
+    "cunning_on": "Legends on the hunt board fight with their full cunning: phases, and big blows warned a turn ahead.",
+    "cunning_off": "Legends on the hunt board fight as they always have.",
+    "cunning_switch_on": "Let legends fight with cunning",
+    "cunning_switch_off": "Let legends fight plainly",
+    "scout_heading": "Scouting",
+    "scout_on": "{heir} scouts before each hunt ({pct}% to spring an ambush; else walk into one).",
+    "scout_off": "Hunts begin as they always have.",
+    "scout_switch_on": "Scout before hunts",
+    "scout_switch_off": "Stop scouting",
+    "ambush": "{heir} spots them first and springs an ambush: the foes are caught off guard.",
+    "ambushed": "The foes saw {heir} first: an ambush! {heir} is caught on the back foot.",
+    "duel_heading": "Duels of honour",
+    "duel_about": "A one-on-one fight in a town square, by the rules agreed: a stake of gold rides on it.",
+    "duel_challenge": "{rule} with {foe} (stake {gold})",
+    "duel_town": "Only in a town, with the stake in hand.",
+    "duel_exchange": "{who} lands a blow.",
+    "duel_won": "{heir} wins the duel against {foe} ({rule}): {gold} gold, and the town talks of it.",
+    "duel_lost": "{heir} loses the duel against {foe} ({rule}) and the stake of {gold}.",
+    "duel_echo": "{heir} won a duel of honour",
+    "duel_killed": "{heir} falls in the duel to {foe}.",
+    "siege_heading": "Siege",
+    "siege_none": "No army stands before the house. A house built up (level {n} or more) may draw one.",
+    "siege_line": "An army of {n} besieges the house!",
+    "siege_begins": "An army comes to besiege the family house!",
+    "siege_fight": "Man the walls",
+    "siege_pay": "Pay them to leave ({gold} gold)",
+    "siege_paid": "{heir} pays the besiegers {gold} gold to go.",
+    "siege_held": "The walls hold! The besiegers break and run, leaving {gold} gold of spoil.",
+    "siege_breach": "The besiegers breach the house: {gold} gold is lost, and the walls are damaged.",
+    "siege_echo": "{heir} held the house against a siege",
+    "bounty_heading": "Bounty board",
+    "bounty_line": "{name} ({foe}), {pct}% the strength of its kind: {gold} gold.",
+    "bounty_take": "Hunt {name}",
+    "bounty_done": "Claimed this year.",
+    "bounty_paid": "{heir} brings in the bounty on {name}: {gold} gold.",
+    "arena_heading": "The arena",
+    "arena_none": "The arena is in a town with a barracks (Kingshold, Brinehaven).",
+    "arena_line": "Tier {tier} of {max}{champion}.",
+    "arena_champion": ", and the house has a champion",
+    "arena_fight": "Fight in the arena (tier {tier})",
+    "arena_won": "{heir} wins tier {tier} of the arena: {gold} gold.",
+    "arena_champion_now": "{heir} is champion of the arena! The house will be remembered for it.",
+    "arena_echo": "{heir} became champion of the arena",
+    "arena_lost": "{heir} is beaten in the arena and carried out.",
+    "mastery_heading": "Weapon mastery",
+    "mastery_none": "Victories won with a weapon teach the house its use; some of it passes to the next heir.",
+    "mastery_line": "{kind}: {n} of {max} (+{pct}% damage with it)",
+    "mastery_gain": "{heir}'s mastery of the {kind} grows ({n}).",
+    "busy": "Not now."
+  }
+}

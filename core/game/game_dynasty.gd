@@ -703,6 +703,8 @@ func start_legend() -> GameBattle:
 	var boss := available_boss()
 	if boss.is_empty():
 		return null
+	if typeof(saga.get("cunning")) == TYPE_BOOL and saga["cunning"]:   # cunning legends: phases and tells (GameMartial, GameVariety)
+		return start_legend_at(str(boss["id"]), true)
 	return _begin_battle([_make_enemy(boss, 1.0, 1.0, int(boss.get("min_level", 1)))], "legend")
 
 
@@ -724,6 +726,7 @@ func _begin_battle(foes: Array, kind: String) -> GameBattle:
 	battle.add_allies(party.battle_allies(self))
 	battle.open_with_breath()
 	GameCasting.on_battle(self, battle)   # a blessing a shop laid on the party is applied (none: nothing happens)
+	GameMartial.on_battle(self, battle, kind)   # a formation, an ambush on a scouted hunt (only for a house that chose them)
 	battle_kind = kind
 	_say(GameMessages.text("life", "battle_begins", {"foes": GameMessages.text("life", "list_comma").join(foes.map(func(e): return e["name"]))}))
 	return battle
@@ -897,6 +900,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameBloodline.on_years(self, years, msgs)   # kin, claimants, a regent, debts and avengers (only once the house has any)
 	GameLife.on_years(self, years, msgs)   # strain eases, an ambition, the advisor (only once there is any)
 	GameSaga.on_years(self, years, msgs)   # the nemesis, a theft, plague, war, office, the tithe (only once the saga has begun)
+	GameMartial.on_years(self, years, msgs)   # a siege of a house built up (only once the saga has begun)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -1091,6 +1095,7 @@ func choose_heir(index: int) -> Array:
 	if not saga.is_empty():   # last words, a defied prophecy, the house's Legacy Arts (GameLife, GameSaga, GameArts)
 		GameLife.on_succession(self, c, msgs)
 		GameSaga.on_succession(self, c, msgs)
+		GameMartial.on_succession(self)   # the house keeps half its weapon mastery
 		GameArts.on_succession(self, c, msgs)
 	GameMount.sync(self)   # the mount stays with the house
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost

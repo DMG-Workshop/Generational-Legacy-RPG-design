@@ -409,4 +409,4 @@ static func load_into(v: Dictionary, out: Dictionary) -> void:
 	var r: Variant = v.get("regent")
 	if typeof(r) == TYPE_DICTIONARY and typeof(r.get("name")) == TYPE_STRING:
 		out["regent"] = {"name": str(r["name"]), "years": clampi(GameBloodline._int(r.get("years"), 1), 0, 100),
-			"gold": maxi(-1, GameBloodline._int(r.get("gold"), -1)), "usurp": r.get("usurp") == true, "cut": clampf(GameBloodline._num(r.get("cut"), 0.0), 0.0, 1.0)}
+			"gold": maxi(-1, GameBloodline._int(r.get("gold"), -1)), "usurp": (typeof(r.get("usurp")) == TYPE_BOOL and r.get("usurp")), "cut": clampf(GameBloodline._num(r.get("cut"), 0.0), 0.0, 1.0)}

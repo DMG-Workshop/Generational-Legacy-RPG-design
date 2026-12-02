@@ -184,6 +184,7 @@ func _ready() -> void:
 		cv.add_child(hint)
 	command_box = HBoxContainer.new()
 	command_box.add_theme_constant_override("separation", 8)
+	command_box.minimum_size_changed.connect(_hold_bottom)
 	cv.add_child(command_box)
 	_fit_bottom()
 	SpriteArt.begin_batch()   # the whole party and every foe go to the graphics card together
@@ -240,6 +241,20 @@ func _say(text: String) -> void:
 
 
 ## The command panel's width for the room the screen has.
+## The commands under the arena change height as each party member's are drawn; the bottom keeps the tallest height it has had
+## in this layout, so the arena above does not jump from member to member (roadmap item 5).
+var _bottom_hold := 0.0
+
+
+func _hold_bottom() -> void:
+	if not is_instance_valid(bottom) or not is_instance_valid(command_box):
+		return
+	var h := command_box.get_combined_minimum_size().y
+	if h > _bottom_hold:
+		_bottom_hold = h
+		bottom.custom_minimum_size.y = maxf(170.0 if not _short() else 0.0, _bottom_hold)
+
+
 func _size_commands() -> void:
 	var room := UiSettings.room(self)
 	cmd_w = clampf(room.x - 420.0, 480.0, 600.0)
@@ -250,6 +265,7 @@ func _size_commands() -> void:
 
 
 func _fit_bottom() -> void:
+	_bottom_hold = 0.0   # a new layout (size, text size) measures again
 	bottom.custom_minimum_size = Vector2(0, 170 if not _short() else 0)
 	cmd_panel.custom_minimum_size = Vector2(cmd_w, 0)
 	hint.custom_minimum_size = Vector2(cmd_w - 40.0, 0)
@@ -2706,6 +2722,7 @@ func _show_result() -> void:
 	msgs.append_array(GameLoot.after_legend(d, b.result, b.enemies))   # a slain legend leaves something made (the screens ask, the rules of a life do not)
 	msgs.append_array(GameFinding.after_battle(d, b.result, b.enemies))   # a slain legend may have left its young (the screen asks, the rules do not)
 	msgs.append_array(GameSaga.after_battle(d, b.result))   # a fight of the saga (a nemesis, a thief, a war, the ruins) has its outcome
+	msgs.append_array(GameMartial.after_battle(d, b.result))   # a siege, a bounty, the arena; a victory teaches the house its weapon
 	msgs.append_array(GameLife.after_battle(d, b.result))   # a hard fight may leave an injury or strain (the screen asks, the rules do not)
 	hero_label.text = "%s  Lv%s" % [d.heir.name, GameText.num(d.heir.level)]
 	app.autosave()
