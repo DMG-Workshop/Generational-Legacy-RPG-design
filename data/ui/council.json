@@ -1,0 +1,55 @@
+{
+  "note": "The council of advisors (roadmap item 130; core/game/game_council.gd, the life screen's council strip and the Advisors panel ui/play/council_panel.gd). Four advisors in the old Civilization style, each with a portrait (a figure of their race and calling), a voice and a domain. A piece of `counsel` says when it applies (`when`: all of these hold, read from the dynasty as GameTutorial does) and which advisor speaks it; the strip shows the first that applies and has not been dismissed, once the first heir's tutorial has nothing to say. The Advisors panel asks each advisor for their best advice now, dismissed or not. An heir who steps down (GameLife) takes the seat that `seats` gives their calling while they live, and that advisor speaks with their name and face. Whether the council speaks, and what has been dismissed, live in user://settings.cfg only: nothing is saved in the dynasty and nothing changes play.",
+  "advisors": [
+    { "id": "steward", "title": "the Steward", "name": "Old Maren", "race": "human", "class": "cleric", "color": "#c9a23a", "domain": "Gold, the house, debts and the towns." },
+    { "id": "marshal", "title": "the Marshal", "name": "Sir Edric", "race": "human", "class": "warrior", "color": "#9b2335", "domain": "Fights, the party, the nemesis and war." },
+    { "id": "keeper", "title": "the Keeper of the Blood", "name": "Mother Ysolde", "race": "elf", "class": "druid", "color": "#3c7a3a", "domain": "Heirs, marriages, kin and the house's traditions." },
+    { "id": "loremaster", "title": "the Loremaster", "name": "Brother Aldous", "race": "dwarf", "class": "mage", "color": "#2f5d9b", "domain": "The open world, the saga, legends and Legacy Arts." }
+  ],
+  "seats": {
+    "warrior": "marshal", "paladin": "marshal", "duelist": "marshal", "dread_knight": "marshal", "templar": "marshal", "monk": "marshal",
+    "mage": "loremaster", "spellblade": "loremaster", "arcane_trickster": "loremaster", "warlock": "loremaster", "necromancer": "loremaster",
+    "cleric": "keeper", "druid": "keeper", "shaman": "keeper", "warden": "keeper", "beastmaster": "keeper",
+    "rogue": "steward", "ranger": "steward", "ninja": "steward"
+  },
+  "settings": { "wounded_below": 0.4, "idle_gold": 300, "old_share": 0.75, "text_max": 110 },
+  "counsel": [
+    { "id": "heal_first", "advisor": "marshal", "when": ["wounded"], "text": "You are bleeding, {name}. Rest or drink a potion before the next hunt." },
+    { "id": "take_a_mate", "advisor": "keeper", "when": ["can_found_family"], "text": "The house needs heirs, {name}. You are of age: find a match (Found family)." },
+    { "id": "debt_overdue", "advisor": "steward", "when": ["debt_overdue"], "text": "Our debt is overdue and the collectors are coming. Repay what you can (Bloodline)." },
+    { "id": "claim_waits", "advisor": "keeper", "when": ["claim_waiting"], "text": "A stranger claims our blood. Hear the claim before it festers (Bloodline)." },
+    { "id": "war_sides", "advisor": "marshal", "when": ["war_open", "no_war_side"], "text": "War has broken out. Choose a side and fight for it, or keep out of it (Saga)." },
+    { "id": "plague_here", "advisor": "steward", "when": ["plague_here"], "text": "Plague is in this town. Cure it for the church's favour, or move on (Saga)." },
+    { "id": "treat_injury", "advisor": "marshal", "when": ["injured"], "text": "That wound will not mend by itself. A temple can treat some injuries (Life)." },
+    { "id": "ease_strain", "advisor": "keeper", "when": ["strained"], "text": "Your nerve is fraying, {name}. Take up a hobby or seek counsel (Life)." },
+    { "id": "stolen_back", "advisor": "loremaster", "when": ["heirloom_stolen"], "text": "Thieves have our heirloom. Go where they fled and take it back (Saga)." },
+    { "id": "nemesis_waits", "advisor": "loremaster", "when": ["nemesis_open"], "text": "{nemesis} still hunts this house. Settle the score when you are strong (Saga)." },
+    { "id": "legend_here", "advisor": "marshal", "when": ["legend_here"], "text": "A legend makes its lair here. Face it when you are ready, and not before." },
+    { "id": "idle_gold", "advisor": "steward", "when": ["idle_gold", "no_house"], "text": "Gold in a chest earns nothing. Build up the family house (House)." },
+    { "id": "dream", "advisor": "keeper", "when": ["no_ambition", "hunted"], "text": "Every heir needs a dream. Take up an ambition and the house will remember it (Life)." },
+    { "id": "motto", "advisor": "keeper", "when": ["no_motto", "second_generation"], "text": "Our house has no motto. Give it words to live by (Bloodline)." },
+    { "id": "art", "advisor": "loremaster", "when": ["can_make_art"], "text": "You have mastered your craft. Make one of your feats a Legacy Art (Life)." },
+    { "id": "mentor", "advisor": "keeper", "when": ["can_mentor"], "text": "Your children are growing. Spend a year teaching one of them (Life)." },
+    { "id": "step_down", "advisor": "steward", "when": ["old", "no_advisor"], "text": "You grow old, {name}. You could step down and advise your heir (Life)." },
+    { "id": "walk_world", "advisor": "loremaster", "when": ["hunted", "second_generation"], "text": "There is more beyond the hunting grounds. Walk the world and see what waits there." }
+  ],
+  "idle": {
+    "steward": "The accounts are in order. Spend wisely, and keep a little back.",
+    "marshal": "No enemy presses us today. Train, and be ready when one does.",
+    "keeper": "The family is well. Remember that every life here is for the next.",
+    "loremaster": "The world is wide and old. There is always more to learn in it."
+  },
+  "text": {
+    "panel_title": "The council of the {house}",
+    "speaks": "{title} ({name}): {text}",
+    "got_it": "Got it",
+    "button": "Advisors",
+    "button_tip": "Ask the council (the Steward, the Marshal, the Keeper of the Blood and the Loremaster) for their advice.",
+    "seated": "{name}, who once led the house, sits as {title}.",
+    "domain": "{domain}",
+    "on": "Advisors speak up: on",
+    "off": "Advisors speak up: off",
+    "reset": "Hear all their advice again",
+    "reset_done": "The council will repeat its advice."
+  }
+}
