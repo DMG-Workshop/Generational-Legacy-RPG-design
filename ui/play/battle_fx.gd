@@ -11,7 +11,8 @@ const PATH := "res://data/art/effects.json"
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const BattleSpeed := preload("res://ui/play/battle_speed.gd")
-const SHAPES := ["arc", "ring", "rays", "puff", "plus", "shield", "ellipse", "diamond", "zap", "star"]
+const SHAPES := ["arc", "ring", "rays", "puff", "plus", "shield", "ellipse", "diamond", "zap", "star",
+	"thrust", "claws", "bite", "streaks", "fan", "beam", "flames", "drops", "chevrons", "glyph", "bars", "spiral", "cross"]
 const AT := ["target", "caster", "path"]
 const CLEAR := Color(0, 0, 0, 0)
 
@@ -130,10 +131,16 @@ static func warm() -> void:
 ## step like a sprite's, a jump each. Returns the node, or null when there is none to show (no such effect,
 ## or reduced motion, which keeps only the figures' quick state changes).
 static func play(parent: Control, action: String, element: String, at: Vector2, px: float, to: Vector2 = Vector2.INF, flip: bool = false, delay: float = 0.0) -> Control:
+	return play_effect(parent, effect_id(action, element), tint_of(action, element), at, px, to, flip, delay)
+
+
+## Shows the effect `id` in `tint` (what `play` does once it has looked the action up; the moves of
+## data/art/moves.json call it with their own effects and colours). With `beam`, the effect is stretched
+## from `at` to `to` and turned along the line between them, instead of flying there.
+static func play_effect(parent: Control, id: String, tint: Color, at: Vector2, px: float, to: Vector2 = Vector2.INF, flip: bool = false, delay: float = 0.0, beam: bool = false) -> Control:
 	if UiSettings.reduced_motion() or parent == null or not parent.is_inside_tree():
 		return null
-	var id := effect_id(action, element)
-	var texs := textures(id, tint_of(action, element)) if id != "" else []
+	var texs := textures(id, tint) if id != "" else []
 	if texs.is_empty():
 		return null
 	var e: Dictionary = data()["effects"][id]
@@ -148,7 +155,14 @@ static func play(parent: Control, action: String, element: String, at: Vector2, 
 	node.pivot_offset = size * 0.5
 	node.position = at - size * 0.5
 	node.z_index = 2
-	if flip and (to != Vector2.INF or bool(e.get("flip_for_foes", false))):
+	if beam and to != Vector2.INF:
+		var span := maxf(size.x, at.distance_to(to))
+		node.size = Vector2(span, size.y)
+		node.pivot_offset = Vector2(0, size.y * 0.5)
+		node.position = at - Vector2(0, size.y * 0.5)
+		node.rotation = (to - at).angle()
+		to = Vector2.INF
+	elif flip and (to != Vector2.INF or bool(e.get("flip_for_foes", false))):
 		node.scale.x = -1.0
 	node.visible = delay <= 0.0
 	parent.add_child(node)
@@ -332,6 +346,133 @@ static func _draw(img: Image, e: Dictionary, i: int, n: int, pal: Dictionary) ->
 				_dot(img, sx + d4.x, sy + d4.y, pal["m"])
 			_dot(img, sx, sy, pal["w"])
 
+		"thrust":   # a straight stab: a line driven in from the left, its point bright
+			var reach := int(round(float(w - 2) * minf(1.0, float(i + 1) / float(maxi(1, n - 1)))))
+			var yy := roundi(cy)
+			for x in range(1, reach + 1):
+				var c: Color = pal["w"] if x >= reach - 1 else (pal["l"] if x > reach * 0.5 else pal["m"])
+				if i == n - 1 and x % 2 == 0:
+					continue   # the last frame breaks up
+				_dot(img, x, yy, c)
+				if x > reach - 4 and x < reach:
+					_dot(img, x, yy - 1, pal["m"])
+					_dot(img, x, yy + 1, pal["m"])
+		"claws":   # three raking slashes, top right to bottom left, drawn in one after another
+			var count := int(e.get("count", 3))
+			var gap := float(e.get("gap", 4))
+			var len := float(h - 3) * minf(1.0, float(i + 1) / float(maxi(1, n - 1)))
+			for k in count:
+				var x0 := cx + (float(k) - float(count - 1) * 0.5) * gap + float(h) * 0.25
+				for s in range(int(len) + 1):
+					var x := roundi(x0 - float(s) * 0.5)
+					var y := 1 + s
+					if i == n - 1 and (s + k) % 2 == 0:
+						continue
+					_dot(img, x, y, pal["w"] if s < 2 else (pal["l"] if s < len * 0.6 else pal["m"]))
+		"bite":   # two rows of teeth closing on the middle
+			var open := float(e.get("open", 6)) * (1.0 - minf(1.0, float(i) / float(maxi(1, n - 2))))
+			var teeth := int(e.get("teeth", 4))
+			for k in teeth:
+				var tx := roundi(float(w) * (float(k) + 0.5) / float(teeth))
+				for s in 3:
+					_dot(img, tx, roundi(cy - open - 2.0 + float(s)), pal["w"] if s == 2 else pal["l"])
+					_dot(img, tx, roundi(cy + open + 2.0 - float(s)), pal["w"] if s == 2 else pal["l"])
+			for x in range(1, w - 1):
+				_dot(img, x, roundi(cy - open - 3.0), pal["m"])
+				_dot(img, x, roundi(cy + open + 3.0), pal["m"])
+		"streaks":   # lines falling from above (rain, a volley, a blow from the sky) or rising (a blessing, a rally)
+			var count := int(e.get("count", 5))
+			var len := int(e.get("length", 4))
+			var up := str(e.get("dir", "down")) == "up"
+			for k in count:
+				var x := roundi(float(w - 1) * (float(k) + 0.5) / float(count)) + ((k * 3) % 3) - 1
+				var head := fposmod(float(i) / float(n) * float(h + len) + float((k * 7) % 5), float(h + len))
+				for s in len:
+					var y := roundi(head) - s
+					if up:
+						y = h - 1 - y
+					_dot(img, x, y, pal["w"] if s == 0 else (pal["l"] if s < len / 2 else pal["m"]))
+		"fan":   # bits flying out in a cone from the left edge (a breath, a spray, a volley of blades)
+			var count := int(e.get("count", 9))
+			var half := deg_to_rad(float(e.get("angle", 50)) * 0.5)
+			var r := float(w - 2) * (0.25 + 0.75 * float(i + 1) / float(n))
+			for k in count:
+				var a := -half + 2.0 * half * float(k) / float(maxi(1, count - 1))
+				var rr := r * (0.35 + 0.65 * fposmod(float(k) * 0.618, 1.0))
+				for s in 3:   # each bit trails a short streak back toward the mouth of the cone
+					var q := maxf(0.0, rr - float(s) * 1.5)
+					_dot(img, roundi(1.0 + cos(a) * q), roundi(cy + sin(a) * q), pal["w"] if s == 0 and i < n - 1 else (pal["l"] if s < 2 else pal["m"]))
+		"beam":   # a band of light along the whole width, thick then thin (stretched from the caster to the target)
+			var half := float(e.get("width", 2)) * (1.0 - 0.6 * life)
+			for x in w:
+				for y in h:
+					var d := absf(float(y) - cy)
+					if d <= half + (0.5 if (x + i) % 3 == 0 else 0.0):
+						img.set_pixel(x, y, pal["w"] if d < half * 0.4 else (pal["l"] if d < half * 0.8 else pal["m"]))
+		"flames":   # tongues of fire licking up and flickering
+			var count := int(e.get("count", 4))
+			for k in count:
+				var x := roundi(float(w - 1) * (float(k) + 0.5) / float(count))
+				var tall := int(float(h - 2) * (0.5 + 0.5 * fposmod(float(k * 5 + i * 3) * 0.37, 1.0)))
+				for s in tall:
+					var sway := roundi(sin(float(s + i * 2 + k) * 0.9) * 1.0)
+					_dot(img, x + sway, h - 1 - s, pal["w"] if s < 2 else (pal["l"] if s < tall * 0.6 else pal["m"]))
+					if s < tall / 2:
+						_dot(img, x + sway + 1, h - 1 - s, pal["m"])
+		"drops":   # drops falling and splashing (blood, venom, water)
+			var count := int(e.get("count", 4))
+			for k in count:
+				var x := roundi(float(w - 1) * (float(k) + 0.5) / float(count))
+				var y := roundi(fposmod(float(i) * 2.0 + float((k * 5) % 7), float(h - 1)))
+				for dx in 2:   # a drop two pixels wide: white at the top, dark where it falls
+					_dot(img, x + dx, y - 1, pal["w"])
+					_dot(img, x + dx, y, pal["l"])
+					_dot(img, x + dx, y + 1, pal["m"])
+				_dot(img, x, y + 2, pal["d"])
+		"chevrons":   # a shout: arcs going out from the left, one after another
+			var count := int(e.get("count", 3))
+			for k in count:
+				var r := 2.0 + float(i) * 2.0 + float(k) * 4.0
+				if r > float(w) - 2.0:
+					continue
+				for y in h:
+					var dy := float(y) - cy
+					if absf(dy) > r * 0.8:
+						continue
+					var x := roundi(sqrt(maxf(0.0, r * r - dy * dy)))
+					_dot(img, x, y, pal["w"] if k == 0 else (pal["l"] if k == 1 else pal["m"]))
+		"glyph":   # a turning sigil: a square ring with a dot at each corner (marks, curses, hexes, wards)
+			var r := float(e.get("radius", 6))
+			var turn := float(i) * PI / float(maxi(2, n)) * 0.5
+			for k in 4:
+				var a := turn + PI * 0.5 * float(k) + PI * 0.25
+				var b := turn + PI * 0.5 * float(k + 1) + PI * 0.25
+				_line(img, Vector2i(roundi(cx + cos(a) * r), roundi(cy + sin(a) * r)), Vector2i(roundi(cx + cos(b) * r), roundi(cy + sin(b) * r)), pal)
+			_dot(img, roundi(cx), roundi(cy), pal["w"])
+		"bars":   # bars or roots rising round the target (a cage, a snare, a wall of thorns)
+			var count := int(e.get("count", 5))
+			var tall := int(float(h - 1) * minf(1.0, float(i + 1) / float(maxi(1, n - 1))))
+			for k in count:
+				var x := roundi(float(w - 1) * (float(k) + 0.5) / float(count))
+				for s in tall:
+					var bend := roundi(sin(float(s) * 0.6 + float(k)) * float(e.get("bend", 0)))
+					_dot(img, x + bend, h - 1 - s, pal["w"] if s == tall - 1 else (pal["l"] if s % 3 == 0 else pal["m"]))
+		"spiral":   # arms turning round the middle (a whirlwind, a vortex, a warp of time)
+			var arms := int(e.get("arms", 3))
+			var r := float(e.get("radius", 8))
+			for k in arms:
+				for s in 12:
+					var t := float(s) / 11.0
+					var a := TAU * float(k) / float(arms) + float(i) * 0.9 + t * 2.4
+					_dot(img, roundi(cx + cos(a) * r * t), roundi(cy + sin(a) * r * t * 0.8), pal["w"] if s > 9 else (pal["l"] if s > 4 else pal["m"]))
+		"cross":   # an X struck across the target (a killing blow, a double cut)
+			var arm := int(float(mini(w, h)) * 0.5 * minf(1.0, float(i + 1) / float(maxi(1, n - 1))))
+			for s in range(-arm, arm + 1):
+				if i == n - 1 and s % 2 == 0:
+					continue
+				var c: Color = pal["w"] if absi(s) < 2 else pal["l"]
+				_dot(img, roundi(cx) + s, roundi(cy) + s, c)
+				_dot(img, roundi(cx) + s, roundi(cy) - s, c)
 
 ## A line of pixels from `a` to `b`: the glow in the main colour, the core in white.
 static func _line(img: Image, a: Vector2i, b: Vector2i, pal: Dictionary) -> void:

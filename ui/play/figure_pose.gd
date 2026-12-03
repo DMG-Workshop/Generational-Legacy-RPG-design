@@ -21,6 +21,17 @@ const MOVES := {
 	"dodge": [[-3, 0, 0.08], [-3, 0, 0.1], [0, 0, 0.14]],
 	"guard": [[0, 1, 0.06], [0, 1, 0.3], [0, 0, 0.08]],
 	"flee": [[-2, -1, 0.06], [-4, 0, 0.06], [-6, -1, 0.06], [-8, 0, 0.06], [-10, -1, 0.06], [-12, 0, 0.2]],   # runs off, and stays gone
+	# the moves a feat, a spell or a weapon's blow can ask for (data/art/moves.json names them by "pose")
+	"heavy": [[-2, -1, 0.09], [4, 1, 0.07], [3, 1, 0.08], [0, 0, 0.12]],   # wound back, then brought down hard
+	"thrust": [[-1, 0, 0.05], [5, 0, 0.06], [4, 0, 0.06], [0, 0, 0.12]],   # a straight lunge, all reach
+	"shoot": [[-1, 0, 0.12], [-2, 0, 0.05], [0, 0, 0.14]],   # drawn back, loosed, the bow kicking
+	"kick": [[1, -3, 0.06], [4, -2, 0.07], [1, 0, 0.06], [0, 0, 0.1]],   # up off the ground and in
+	"flurry": [[2, 0, 0.05], [0, 0, 0.04], [3, -1, 0.05], [0, 0, 0.04], [2, 1, 0.05], [0, 0, 0.1]],   # blow on blow
+	"spin": [[1, -1, 0.05], [-1, -1, 0.05], [1, -1, 0.05], [-1, 0, 0.05], [0, 0, 0.1]],   # turning on the spot, the blade out
+	"shout": [[0, -1, 0.05], [1, -2, 0.18], [0, 0, 0.12]],   # chest out, head up
+	"channel": [[0, -1, 0.1], [0, -2, 0.12], [0, -1, 0.1], [0, 0, 0.12]],   # rising with the gathered power
+	"vanish": [[-2, 0, 0.05], [-1, 1, 0.12], [0, 0, 0.1]],   # a step back into the shadow
+	"leap": [[1, -3, 0.06], [3, -5, 0.07], [5, -2, 0.06], [2, 0, 0.06], [0, 0, 0.1]],   # off the feet, and down on the foe
 }
 
 var sprite: TextureRect

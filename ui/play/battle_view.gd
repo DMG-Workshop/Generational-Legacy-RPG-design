@@ -23,6 +23,7 @@ const DamageNumber := preload("res://ui/play/damage_number.gd")
 const LootPop := preload("res://ui/play/loot_pop.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const BossCard := preload("res://ui/play/boss_card.gd")
+const BattleMoves := preload("res://ui/play/battle_moves.gd")
 const AREA := Color("#ff9a3c")
 const MIN_COMMAND_FONT := 11   # the smallest a command shrinks to before its text is clipped
 
@@ -2227,12 +2228,19 @@ func _play_one(ev: Dictionary) -> void:
 		app.sound.creature(str(b.enemies[int(ev["index"])]["id"]), ev["type"] == "death")   # the foe's cry
 	match ev["type"]:
 		"cast":
-			_lunge(_unit_node(by), 22.0)
 			var el := str(ev.get("element", ""))
-			_move(_party_pose(by), "cast", Color(GameCombat.element_color(el)) if el != "" else Kit.ACCENT)
 			_float_text(_unit_node(by).position + Vector2(0, -30), str(ev["name"]), Color(GameCombat.element_color(el)) if el != "" else Kit.ACCENT, 20)
-			_fx("cast", el, _body("player", by), _body("player", by))
 			var hits: Array = ev.get("targets", [])
+			var move := BattleMoves.ability_style(BattleMoves.ability_id(str(ev["name"])))
+			if move != "":   # the move's own look (data/art/moves.json)
+				_show_move(move, el, by, hits.map(func(t): return _body("enemy", int(t))), false)
+				for t in hits:
+					if ev.get("aoe", false) and int(t) < enemy_nodes.size():
+						_pulse(enemy_nodes[t]["mark"])
+				return
+			_lunge(_unit_node(by), 22.0)
+			_move(_party_pose(by), "cast", Color(GameCombat.element_color(el)) if el != "" else Kit.ACCENT)
+			_fx("cast", el, _body("player", by), _body("player", by))
 			if not hits.is_empty() and int(hits[0]) < enemy_nodes.size():
 				_fx("bolt", el, _body("player", by), _body("enemy", int(hits[0])), false, true)
 			for t in hits:
@@ -2241,11 +2249,14 @@ func _play_one(ev: Dictionary) -> void:
 					_pulse(enemy_nodes[t]["mark"])
 		"damage":
 			if ev["side"] == "enemy":
-				if int(ev.get("cast", 0)) == 0:
+				var blow := _blow_style(by) if int(ev.get("cast", 0)) == 0 else ""
+				_move(_foe_pose(ev["index"]), "hurt")
+				if blow != "":   # the weapon in hand decides the blow's look
+					_show_move(blow, "", by, [_body("enemy", ev["index"])], false)
+					_fx("crit" if ev["crit"] else "hit", "", _body("enemy", ev["index"]), _body("enemy", ev["index"]), false, false, 0.16)
+				elif int(ev.get("cast", 0)) == 0:
 					_lunge(_unit_node(by), 22.0)
 					_move(_party_pose(by), "attack")
-				_move(_foe_pose(ev["index"]), "hurt")
-				if int(ev.get("cast", 0)) == 0:
 					_fx("attack", "", _body("enemy", ev["index"]), _body("enemy", ev["index"]), false, false, 0.08)
 					_fx("crit" if ev["crit"] else "hit", "", _body("enemy", ev["index"]), _body("enemy", ev["index"]), false, false, 0.12)
 				var en: Dictionary = enemy_nodes[ev["index"]]
@@ -2254,22 +2265,18 @@ func _play_one(ev: Dictionary) -> void:
 				_flash(en["body"])
 				en["hp"].value = maxf(float(b.enemies[ev["index"]]["hp"]), en["hp"].value - float(ev["amount"]))
 			elif ev["side"] == "ally":
-				_lunge(enemy_nodes[ev["index"]]["root"], -22.0)
-				_move(_foe_pose(ev["index"]), "attack")
 				_move(_party_pose(int(ev["ally"])), "hurt")
-				_fx("attack", "", _body("ally", ev["ally"]), _body("ally", ev["ally"]), true, false, 0.08)
-				_fx("hit", "", _body("ally", ev["ally"]), _body("ally", ev["ally"]), false, false, 0.12)
+				_foe_blow(int(ev["index"]), _body("ally", ev["ally"]))
+				_fx("hit", "", _body("ally", ev["ally"]), _body("ally", ev["ally"]), false, false, 0.16)
 				var an: Dictionary = ally_nodes[ev["ally"]]
 				_number(ev, an["root"].position + Vector2(34, -6), true, b.allies[ev["ally"]].max_hp(), "ally:%d" % int(ev["ally"]))
 				_feel(ev, b.allies[ev["ally"]].max_hp(), an["body"], -1.0)
 				_flash(an["body"])
 				_step_ally_hp(ev["ally"], -int(ev["amount"]))
 			else:
-				_lunge(enemy_nodes[ev["index"]]["root"], -22.0)
-				_move(_foe_pose(ev["index"]), "attack")
 				_move(hero_pose, "hurt")
-				_fx("attack", "", _body("player", -1), _body("player", -1), true, false, 0.08)
-				_fx("hit", "", _body("player", -1), _body("player", -1), false, false, 0.12)
+				_foe_blow(int(ev["index"]), _body("player", -1))
+				_fx("hit", "", _body("player", -1), _body("player", -1), false, false, 0.16)
 				_number(ev, hero_node.position + Vector2(40, 0), true, d.heir.max_hp(), "heir")
 				_feel(ev, d.heir.max_hp(), hero_node.get_child(0), -1.0)
 				_flash(hero_node.get_child(0))
@@ -2294,6 +2301,7 @@ func _play_one(ev: Dictionary) -> void:
 		"status":
 			var def := GameCombat.status_def(str(ev["id"]))
 			if ev.get("applied", false):
+				_status_look(str(ev["id"]), str(ev["ref"]))
 				DamageNumber.status_pop(arena, _side_point(str(ev["ref"])), str(def.get("name", ev["id"])), Color(def.get("color", "#ffffff")), str(ev["ref"]))
 			elif not ev.has("removed"):
 				_float_text(_side_point(str(ev["ref"])), "resisted", Kit.dim(), 16)
@@ -2557,6 +2565,77 @@ func _fx(action: String, element: String, from_body: Control, at_body: Control, 
 		BattleFx.play(arena, action, element, start, px, at, false, delay)
 	else:
 		BattleFx.play(arena, action, element, at if BattleFx.place(action) != "caster" else start, px, Vector2.INF, flip, delay)
+
+
+## The style of a plain blow by `by` (the heir below 0, else a companion): the weapon kind in their hand, or no weapon.
+func _blow_style(by: int) -> String:
+	var u: Variant = d.heir if by < 0 else (b.allies[by] if by < b.allies.size() else null)
+	if not (u is GameHeir):
+		return ""
+	return BattleMoves.weapon_style(GameFeats.weapon_kind(GameFeats.held_weapon(u)))
+
+
+## A foe's blow on a member's body, in the look of its kind (data/art/moves.json foes).
+func _foe_blow(i: int, at_body: Control) -> void:
+	var move := BattleMoves.foe_style(str(b.enemies[i]["id"])) if i >= 0 and i < b.enemies.size() else ""
+	if move == "" or at_body == null:
+		_lunge(enemy_nodes[i]["root"], -22.0)
+		_move(_foe_pose(i), "attack")
+		_fx("attack", "", at_body, at_body, true, false, 0.08)
+		return
+	var sty := BattleMoves.style(move)
+	if bool(sty.get("lunge", true)):
+		_lunge(enemy_nodes[i]["root"], -22.0)
+	_move(_foe_pose(i), str(sty.get("pose", "attack")))
+	BattleMoves.play(arena, move, str(b.enemies[i].get("element", "")), _centre(_body("enemy", i)), [_centre(at_body)], [], _art_px(), true, _above(at_body))
+
+
+## Plays the move `move` (data/art/moves.json) for the member `by` on the bodies `at`: the pose, the step in
+## and the effects. A look only: it adds nodes to the arena and nothing to the battle.
+func _show_move(move: String, element: String, by: int, at: Array, _foe: bool) -> void:
+	var sty := BattleMoves.style(move)
+	if bool(sty.get("lunge", true)):
+		_lunge(_unit_node(by), 22.0)
+	var pose := str(sty.get("pose", "attack"))
+	_move(_party_pose(by), pose, Color(GameCombat.element_color(element)) if element != "" and pose in ["cast", "channel"] else Color(0, 0, 0, 0))
+	var caster := _body("player", by)
+	if caster == null or arena == null:
+		return
+	var points: Array = []
+	var top := 0.0
+	for body in at:
+		if body != null:
+			points.append(_centre(body))
+			top = maxf(top, _above(body))
+	var party: Array = [_centre(_body("player", -1))] if _body("player", -1) != null else []
+	for k in ally_nodes.size():
+		if k < b.allies.size() and b.allies[k].hp > 0 and _body("ally", k) != null:
+			party.append(_centre(_body("ally", k)))
+	BattleMoves.play(arena, move, element, _centre(caster), points, party, _art_px(), false, top if top > 0.0 else _above(caster))
+
+
+## What shows over a member or foe when a status takes hold of them.
+func _status_look(id: String, ref: String) -> void:
+	var look := BattleMoves.status_look(id)
+	var i := int(ref.get_slice(":", 1))
+	var body: Control = _body("enemy", i) if ref.begins_with("enemy") else (_body("ally", i) if ref.begins_with("ally") else _body("player", -1))
+	if look.is_empty() or body == null or arena == null:
+		return
+	var at := _centre(body) - (Vector2(0, _above(body)) if str(look.get("at", "target")) == "above" else Vector2.ZERO)
+	BattleFx.play_effect(arena, str(look["fx"]), Color.html(str(look["tint"])), at, _art_px(), Vector2.INF, false, 0.1)
+
+
+func _centre(body: Control) -> Vector2:
+	return arena.make_canvas_position_local(body.get_global_rect().get_center()) if body != null else Vector2.ZERO
+
+
+## Half a body's height in the arena's units: how far above its middle "above" is.
+func _above(body: Control) -> float:
+	return body.get_global_rect().size.y * 0.5 / maxf(0.01, arena.get_global_transform().get_scale().y) if body != null else 0.0
+
+
+func _art_px() -> float:
+	return float(hero_pose.px) if hero_pose != null else 3.0
 
 
 ## A short step towards the other side and back, so it is clear who acted.
