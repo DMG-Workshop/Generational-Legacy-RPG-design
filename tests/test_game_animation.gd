@@ -203,7 +203,7 @@ func test_validators() -> void:
 	SpriteMotion.reset()
 	var fx := BattleFx.data().duplicate(true)
 	var fbreaks := {
-		"an unknown shape": func(d): d["effects"]["slash"]["shape"] = "spiral",
+		"an unknown shape": func(d): d["effects"]["slash"]["shape"] = "nonesuch",
 		"one frame": func(d): d["effects"]["slash"]["frames"] = 1,
 		"an action with no effect": func(d): d["actions"].erase("guard"),
 		"an action naming a missing effect": func(d): d["actions"]["hit"]["effect"] = "nothing",

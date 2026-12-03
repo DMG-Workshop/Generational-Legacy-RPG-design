@@ -10,6 +10,7 @@ extends SceneTree
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
+const BattleMoves := preload("res://ui/play/battle_moves.gd")
 const TRIO := ["sister_oriel", "bren_cask", "tarsk_ember_eye"]
 const DIR := "user://test_poses/"
 
@@ -176,13 +177,14 @@ func test_moves(bv: Control) -> void:
 	await _frames(2)
 	ok(slime.position.x < 0.0 and bren.position.x < 0.0, "the slime hops toward the party, the companion is knocked back")
 	_play(bv, {"type": "damage", "side": "heir", "index": 2, "amount": 1, "crit": false})
-	ok(hero.last == "hurt" and bv.enemy_nodes[2]["pose"].last == "attack", "a blow on the hero")
+	var foe_pose := str(BattleMoves.style(BattleMoves.foe_style(str(bv.b.enemies[2]["id"]))).get("pose", "attack"))   # each creature strikes in its own way (data/art/moves.json)
+	ok(hero.last == "hurt" and bv.enemy_nodes[2]["pose"].last == foe_pose, "a blow on the hero (the %s's %s)" % [bv.b.enemies[2]["id"], foe_pose])
 	_play(bv, {"type": "miss", "side": "heir", "index": 0})
 	ok(hero.last == "dodge", "a miss on the hero is a step back")
 	_play(bv, {"type": "miss", "side": "enemy", "index": 2, "by": 0})
 	ok(bv.enemy_nodes[2]["pose"].last == "dodge" and bv.ally_nodes[0]["pose"].last == "attack", "and a foe's dodge too")
 	_play(bv, {"type": "cast", "by": -1, "name": "Fireball", "element": "fire", "targets": []})
-	ok(hero.last == "cast", "a cast")
+	ok(hero.last == str(BattleMoves.style(BattleMoves.ability_style("fireball"))["pose"]), "a cast strikes its move's own pose")
 	await _frames(1)
 	ok(hero.sprite.modulate != Color.WHITE, "lit in the spell's colour")
 	await _wait(0.5)
