@@ -896,6 +896,11 @@ func test_every_tooltip_reachable() -> void:
 	await _probe(chp, "challenge_panel.gd")
 	chp.queue_free()
 	await _frames(2)
+	var crp: Control = app.current._open_creative()   # the founding form's creative mode
+	await _frames(3)
+	await _probe(crp, "creative_mode_panel.gd")
+	crp.queue_free()
+	await _frames(2)
 	var om: Control = app.open_menu()
 	await _frames(3)
 	om._select("access")
@@ -905,7 +910,10 @@ func test_every_tooltip_reachable() -> void:
 	_game()
 	app.show_state()
 	await _frames(3)
-	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"], [LegacyPanel, "legacy_panel.gd"], [PhotoPanel, "photo_panel.gd"], [NgPlusPanel, "ng_plus_panel.gd"], [AgeEndPanel, "age_end_panel.gd"], [FrontierPanel, "frontier_panel.gd"], [BeastsPanel, "beasts_panel.gd"], [EstatePanel, "estate_panel.gd"], [CouncilPanel, "council_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
+	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"], [LegacyPanel, "legacy_panel.gd"], [PhotoPanel, "photo_panel.gd"], [NgPlusPanel, "ng_plus_panel.gd"], [AgeEndPanel, "age_end_panel.gd"], [FrontierPanel, "frontier_panel.gd"], [BeastsPanel, "beasts_panel.gd"], [EstatePanel, "estate_panel.gd"], [CouncilPanel, "council_panel.gd"], [load("res://ui/play/creative_panel.gd"), "creative_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
+		var god := str(pair[1]) == "creative_panel.gd"
+		if god:
+			d.creative = GameCreative.preset()   # the God Tools are probed with a creative house
 		var pn: Control = (pair[0] as Script).new()
 		pn.dynasty = d
 		app.current.add_child(pn)
@@ -913,6 +921,8 @@ func test_every_tooltip_reachable() -> void:
 		await _probe(pn, str(pair[1]))
 		pn.queue_free()
 		await _frames(2)
+		if god:
+			d.creative = {}
 	app.show_sandbox()
 	await _frames(3)
 	var pause: Control = app.current.open_pause()
