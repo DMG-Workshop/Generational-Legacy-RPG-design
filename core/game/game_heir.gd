@@ -49,6 +49,8 @@ var ageing: bool = false        # the house lives by the full ageing curve (Game
 var mastery: Dictionary = {}    # the house's weapon mastery, {kind: points} (GameMartial; synced by GameArts.sync); runtime, never saved
 var familiar: Dictionary = {}   # the bonded familiar's boon, {stat: mult} (GameBeasts; synced by GameArts.sync); runtime, never saved
 var arts: Dictionary = {}       # the house's Legacy Arts this heir fights with, {feat: {name, rank, surface}} (see GameArts.sync); runtime, never saved
+var unkillable: bool = false   # a creative house's god tools keep this heir from falling in a fight (GameCreative.sync); runtime, never saved
+var xp_frozen: bool = false    # a creative house's god tools hold this heir's experience still (GameCreative.sync); runtime, never saved
 var mount_carry: float = 0.0   # what the ridden mount adds to the carry limit (see GameMount.sync); runtime, never saved
 var equipment: Dictionary = {"weapon": "", "armor": "", "trinket": ""}   # slot -> item id
 var inventory: Array = []    # item ids carried but not worn
@@ -236,6 +238,8 @@ func full_heal() -> void:
 
 ## Returns the number of levels gained.
 func gain_xp(amount: int) -> int:
+	if xp_frozen:
+		return 0   # a creative house froze this heir's experience (never set for any other)
 	var cap := int(GameData.bal("level_cap"))
 	if level >= cap:
 		xp = 0

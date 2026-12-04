@@ -720,6 +720,7 @@ var sandbox_escape: Dictionary = {}
 
 func _begin_battle(foes: Array, kind: String) -> GameBattle:
 	loot = {}
+	GameCreative.sync(self)   # an unkillable heir of a creative house (nothing for any other house)
 	if kind != "legend":
 		GamePlague.mark_infected(self, foes)
 	battle = GameBattle.new(heir, foes, rng)
@@ -1112,6 +1113,7 @@ func choose_heir(index: int) -> Array:
 		GameEstate.on_succession(self, c, msgs)   # the will is read, the vault passes less its tax, the staff serve on
 		GameArts.on_succession(self, c, msgs)
 	GameMount.sync(self)   # the mount stays with the house
+	GameCreative.sync(self)   # a creative house's god-tool switches ride with the new heir (nothing for any other house)
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost
 	party.on_succession(self, msgs)
 	quests.on_succession(self, msgs)
@@ -1286,6 +1288,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.loot = GamePlague.load_loot(d.get("loot", {})) if g.state == "life" else {}
 	g.hard = GameHardMode.load_state(d.get("hard"))
 	g.creative = GameCreative.load_state(d.get("creative")) if g.hard.is_empty() else {}   # never both (GameCreative.found)
+	GameCreative.sync(g)
 	g.rivals = GameGrudges.load_list(d.get("rivals", []))
 	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	g.saga = GameSaga.load_state(d.get("saga", {}))
