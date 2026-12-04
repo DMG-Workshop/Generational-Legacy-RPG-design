@@ -1,0 +1,385 @@
+{
+  "note": "Creative mode (core/game/game_creative.gd, checked by tools/check_data.gd): a sandbox way to play, chosen when founding a house. Five switches kept on the dynasty as `creative` (a key only for a switch that is on, the whole thing saved only when one is), each changing nothing for a house that did not turn it on. `free_building`: building pieces, a whole house, repairs and the family house's tracks cost nothing. `no_time`: the heir does not age, no death roll, no sickness, and the party draws no wages and does not age (the world's calendar and weather still move); the line passes on only when the player passes the torch. `safe_house`: no raids and no sieges. `peaceful`: creatures of the open world never start a fight (hunts and dungeons are still the player's choice). `god_tools`: the God Tools panel. A creative house cannot also be a hard-mode or challenge house, and keeps no challenge best score. The god tools also keep two switches of their own in `creative` (`unkillable`: in fights the heir's health never falls below 1; `frozen_xp`: the heir's experience stays where it is), saved only while on. The console (`commands`) runs the same tools from a typed line: `args` is how many words a command needs, `optional` how many more it may take.",
+  "settings": {
+    "gold_steps": [
+      100,
+      1000,
+      10000
+    ],
+    "material_step": 10,
+    "level_steps": [
+      1,
+      5
+    ],
+    "item_page": 10,
+    "spawn_range": 4,
+    "spawn_search": 6,
+    "hours": [
+      {
+        "name": "Dawn",
+        "hour": 6
+      },
+      {
+        "name": "Noon",
+        "hour": 12
+      },
+      {
+        "name": "Dusk",
+        "hour": 18
+      },
+      {
+        "name": "Midnight",
+        "hour": 0
+      }
+    ],
+    "max_gold": 1000000,
+    "max_count": 999,
+    "max_years": 500,
+    "min_years_left": 1,
+    "max_xp": 10000000,
+    "max_points": 99,
+    "xp_steps": [
+      100,
+      1000,
+      10000
+    ],
+    "life_steps": [
+      10,
+      50
+    ],
+    "potion_steps": [
+      1,
+      5
+    ],
+    "point_steps": [
+      1,
+      5
+    ]
+  },
+  "switches": {
+    "free_building": {
+      "name": "Free building",
+      "about": "Building pieces, whole houses, repairs and the family house's upgrades cost nothing.",
+      "active": "Free building: building costs nothing."
+    },
+    "no_time": {
+      "name": "Time stands still",
+      "about": "The heir never ages, sickness never comes, no death roll is made and companions draw no wages. The line passes on only when you pass the torch.",
+      "active": "Time stands still: the heir does not age, and the line passes on only by choice."
+    },
+    "safe_house": {
+      "name": "Safe house",
+      "about": "No raids on the house and no sieges.",
+      "active": "Safe house: no raids and no sieges."
+    },
+    "peaceful": {
+      "name": "Peaceful wilds",
+      "about": "Creatures in the open world never start a fight. Hunts can still be started by choice.",
+      "active": "Peaceful wilds: no creature starts a fight in the open world."
+    },
+    "god_tools": {
+      "name": "God tools",
+      "about": "A God Tools panel: gold, items, materials, the hour and the weather, levels, healing, creatures, teleporting and passing the torch.",
+      "active": "God tools: the God Tools panel is open to this house."
+    }
+  },
+  "text": {
+    "fight_button": "Win (God Tools)",
+    "fight_tip": "God Tools: every foe falls and the fight is won.",
+    "button": "Creative mode: {summary}",
+    "off": "off",
+    "all": "all switches",
+    "panel_title": "Creative mode",
+    "panel_note": "A sandbox way to play, chosen when the dynasty is founded. A creative house cannot also be a hard-mode or challenge house, and keeps no challenge scores.",
+    "panel_tip": "Each switch changes nothing unless it is on. They are chosen once, at the founding.",
+    "preset": "Creative: everything on",
+    "clear": "All off",
+    "on": "On",
+    "is_off": "Off",
+    "close": "Done",
+    "not_with_hard": "Hard-mode options are chosen: a creative house cannot also be a hard-mode house. Switch hard mode off first.",
+    "mark": "  -  Creative",
+    "stats_head": "Creative mode",
+    "too_late": "Creative mode is chosen at the founding. It cannot be switched on for a house that already lives.",
+    "already_set": "This house's creative switches were set at its founding and cannot be changed.",
+    "with_hard": "A creative house cannot also be a hard-mode house.",
+    "with_challenge": "A creative house cannot also be a challenge house.",
+    "unknown_switch": "'{key}' is not a creative switch.",
+    "bad_value": "'{key}' must be switched on or off.",
+    "founded": "House {house} is founded in creative mode: {summary}.",
+    "not_creative": "This is not a creative house.",
+    "no_god_tools": "This house was not founded with the god tools.",
+    "not_living": "There is no living heir to use the god tools on.",
+    "in_fight": "Not while a fight is on.",
+    "event_waiting": "Answer the waiting event first.",
+    "bad_amount": "That amount is not allowed: from 1 to {max}.",
+    "bad_item": "'{id}' is not an item.",
+    "bad_material": "'{id}' is not a material.",
+    "bad_hour": "That is not an hour of the day.",
+    "bad_weather": "'{id}' is not a weather.",
+    "bad_creature": "'{id}' is not a creature that can be called.",
+    "bad_town": "'{id}' is not a town.",
+    "at_cap": "{heir} is already at the highest level.",
+    "indoors": "Step out into the open world first.",
+    "gave_gold": "{gold} gold falls from the sky into {heir}'s purse.",
+    "gave_item": "{item} appears in {heir}'s pack.",
+    "gave_material": "{n} {material} appear in the family's stores.",
+    "set_hour": "The sun leaps to {name}.",
+    "set_weather": "The sky turns to {weather}.",
+    "levelled": "{heir} rises to level {level}.",
+    "healed": "Everyone is made whole.",
+    "spawned": "A {creature} appears near {heir}.",
+    "spawn_fight": "A {creature} appears before {heir}, ready to fight.",
+    "spawn_no_room": "There is no free ground near the heir for it.",
+    "teleported": "{heir} stands at once at the gate of {town}.",
+    "torch": "{heir} passes the torch of House {house}.",
+    "tools_title": "God Tools of House {house}",
+    "gold_heading": "Gold",
+    "gold_button": "+{gold} gold",
+    "item_heading": "Items",
+    "item_search": "Search items",
+    "item_give": "Give {item}",
+    "item_page": "Page {page} of {pages}",
+    "item_none": "No item matches.",
+    "prev": "Back a page",
+    "next": "Next page",
+    "material_heading": "Materials",
+    "material_give": "+{n} {material}",
+    "time_heading": "The hour",
+    "time_now": "It is {time}.",
+    "weather_heading": "The weather",
+    "weather_now": "The weather is {weather}.",
+    "level_heading": "Levels",
+    "level_now": "{heir} is level {level}.",
+    "level_button": "+{n} level",
+    "level_buttons": "+{n} levels",
+    "heal_heading": "Healing",
+    "heal_button": "Heal everyone",
+    "spawn_heading": "Creatures",
+    "spawn_about_world": "A creature called up appears a few steps from the heir in the open world.",
+    "spawn_about_fight": "A creature called up here comes straight into a fight.",
+    "spawn_button": "Call a {creature}",
+    "teleport_heading": "Teleport",
+    "teleport_button": "Go to {town}",
+    "torch_heading": "Pass the torch",
+    "torch_about": "{heir} steps aside and the next heir of the house is chosen.",
+    "torch_button": "Pass the torch",
+    "button_label": "God Tools",
+    "button_tip": "Gold, items, materials, the hour and the weather, levels, healing, creatures, teleporting and passing the torch.",
+    "close_button": "Close",
+    "gave_potions": "{n} healing potions appear in {heir}'s pack.",
+    "bad_essence": "'{id}' is not an essence.",
+    "gave_essence": "{n} essence of {essence} appear in the family's stores.",
+    "life_longer": "{heir} is given {n} more years: a span of {span}.",
+    "life_shorter": "{heir}'s span is cut to {span} years.",
+    "life_floor": "{heir} has no years left to take.",
+    "bad_age": "An age must be from {low} to {high}.",
+    "aged": "{heir} is now {age} years old.",
+    "mana": "{heir}'s mana is full.",
+    "unkillable_on": "{heir} cannot fall in a fight.",
+    "unkillable_off": "{heir} can fall in a fight again.",
+    "frozen_xp_on": "{heir}'s experience is frozen.",
+    "frozen_xp_off": "{heir}'s experience moves again.",
+    "gave_xp": "{heir} gains {n} experience: level {level} ({up} levels up).",
+    "bad_level": "A level must be from 1 to {max}.",
+    "bad_feat": "'{id}' is not a feat.",
+    "bad_spell": "'{id}' is not a spell.",
+    "bad_skill": "'{id}' is not a skill of {heir}'s own trees.",
+    "bad_trait": "'{id}' is not a trait.",
+    "bad_legend": "'{id}' is not a legend.",
+    "bad_track": "'{id}' is not a part of the house: {tracks}.",
+    "knows": "{heir} already has {what}.",
+    "learned": "{heir} learns {what}.",
+    "trait_given": "{heir} is blessed with {what}.",
+    "skill_full": "{what} is already at its highest rank.",
+    "feat_points": "{heir} gains {n} feat points.",
+    "skill_points": "{heir} gains {n} skill points.",
+    "legend": "{creature} rises before {heir}.",
+    "no_fight": "There is no fight on.",
+    "won": "{heir}'s foes fall where they stand.",
+    "nothing_to_kill": "There is no fight on and no open world round the heir.",
+    "killed": "{n} creatures vanish from the world.",
+    "no_world": "This works only in the open world.",
+    "respawned": "{n} creatures come into the world.",
+    "revealed": "The whole world is drawn on the family's map ({n} places newly known).",
+    "track_top": "The {track} is already at its top.",
+    "track_up": "The {track} rises to level {level}.",
+    "cmd_empty": "Type a command, or help.",
+    "cmd_unknown": "'{cmd}' is not a command. Type help for the list.",
+    "cmd_usage": "Use it as: {usage}",
+    "cmd_number": "'{arg}' is not a number.",
+    "cmd_life": "Give the years as +N or -N.",
+    "cmd_on_off": "Say on or off.",
+    "cmd_help": "Commands: {list}",
+    "potion_heading": "Potions",
+    "potion_button": "+{n} potions",
+    "essence_heading": "Essences",
+    "essence_give": "+1 {essence}",
+    "life_heading": "The heir's life",
+    "life_now": "{heir} is {age} of a span of {span} years.",
+    "life_plus": "+{n} years",
+    "life_minus": "-{n} years",
+    "mana_button": "Full mana",
+    "unkillable_button_on": "Make unkillable",
+    "unkillable_button_off": "Make mortal again",
+    "xp_heading": "Experience",
+    "xp_button": "+{n} XP",
+    "freeze_button_on": "Freeze experience",
+    "freeze_button_off": "Thaw experience",
+    "learn_heading": "Feats, spells, skills and traits",
+    "feat_button": "Feat: {what}",
+    "spell_button": "Spell: {what}",
+    "skill_button": "Skill: {what}",
+    "trait_button": "Trait: {what}",
+    "featpoint_button": "+{n} feat points",
+    "skillpoint_button": "+{n} skill points",
+    "monster_heading": "Monsters",
+    "kill_button": "Kill all monsters",
+    "respawn_button": "Respawn the monsters",
+    "win_button": "Win the fight",
+    "legend_heading": "Legends",
+    "legend_button": "Fight {creature}",
+    "reveal_heading": "The map",
+    "reveal_button": "Reveal the whole world",
+    "house_heading": "The family house",
+    "house_button": "+1 {track} (level {level})",
+    "console_heading": "Console",
+    "console_hint": "Type a command, e.g. gold 500 or help",
+    "console_run": "Run"
+  },
+  "commands": {
+    "help": {
+      "args": 0,
+      "usage": "help"
+    },
+    "gold": {
+      "args": 1,
+      "usage": "gold N"
+    },
+    "item": {
+      "args": 1,
+      "usage": "item ID"
+    },
+    "potions": {
+      "args": 1,
+      "usage": "potions N"
+    },
+    "material": {
+      "args": 1,
+      "optional": 1,
+      "usage": "material ID [N]"
+    },
+    "essence": {
+      "args": 1,
+      "optional": 1,
+      "usage": "essence ID [N]"
+    },
+    "life": {
+      "args": 1,
+      "usage": "life +N | life -N"
+    },
+    "age": {
+      "args": 1,
+      "usage": "age N"
+    },
+    "heal": {
+      "args": 0,
+      "usage": "heal"
+    },
+    "mana": {
+      "args": 0,
+      "usage": "mana"
+    },
+    "unkillable": {
+      "args": 0,
+      "optional": 1,
+      "usage": "unkillable [on|off]"
+    },
+    "xp": {
+      "args": 1,
+      "usage": "xp N"
+    },
+    "levelup": {
+      "args": 1,
+      "usage": "levelup N"
+    },
+    "level": {
+      "args": 1,
+      "usage": "level N"
+    },
+    "freeze_xp": {
+      "args": 0,
+      "optional": 1,
+      "usage": "freeze_xp [on|off]"
+    },
+    "feat": {
+      "args": 1,
+      "usage": "feat ID"
+    },
+    "featpoints": {
+      "args": 1,
+      "usage": "featpoints N"
+    },
+    "spell": {
+      "args": 1,
+      "usage": "spell ID"
+    },
+    "skill": {
+      "args": 1,
+      "usage": "skill ID"
+    },
+    "skillpoints": {
+      "args": 1,
+      "usage": "skillpoints N"
+    },
+    "trait": {
+      "args": 1,
+      "usage": "trait ID"
+    },
+    "kill_all": {
+      "args": 0,
+      "usage": "kill_all"
+    },
+    "respawn": {
+      "args": 0,
+      "usage": "respawn"
+    },
+    "spawn": {
+      "args": 1,
+      "usage": "spawn CREATURE"
+    },
+    "boss": {
+      "args": 1,
+      "usage": "boss LEGEND"
+    },
+    "win": {
+      "args": 0,
+      "usage": "win"
+    },
+    "time": {
+      "args": 1,
+      "usage": "time HOUR"
+    },
+    "weather": {
+      "args": 1,
+      "usage": "weather ID"
+    },
+    "reveal": {
+      "args": 0,
+      "usage": "reveal"
+    },
+    "tp": {
+      "args": 1,
+      "usage": "tp TOWN"
+    },
+    "house": {
+      "args": 1,
+      "optional": 1,
+      "usage": "house TRACK [N]"
+    },
+    "torch": {
+      "args": 0,
+      "usage": "torch"
+    }
+  }
+}

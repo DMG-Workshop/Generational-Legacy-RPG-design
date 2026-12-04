@@ -397,7 +397,7 @@ static func after_battle(d: GameDynasty, result: String) -> Array:
 
 ## Each whole year once the saga has begun: a house built up may be besieged; a siege left a whole year breaches the walls.
 static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
-	if d.saga.is_empty() or d.state != "life" or d.heir == null or years <= 0.0:
+	if d.saga.is_empty() or d.state != "life" or d.heir == null or years <= 0.0 or GameCreative.safe(d):   # a creative safe house is never besieged
 		return
 	var s: Dictionary = data()["sieges"]
 	var told: Array = []

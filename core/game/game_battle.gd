@@ -671,7 +671,7 @@ func _absorb(ref: String, n: int, tell: bool = true) -> int:
 func _lose_hp(ref: String, n: int) -> void:
 	match _side(ref):
 		"heir":
-			heir.hp = maxi(0, heir.hp - n)
+			heir.hp = maxi(1 if heir.unkillable else 0, heir.hp - n)   # an unkillable heir of a creative house keeps 1 (never set for any other)
 		"enemy":
 			var i := _index(ref)
 			var e: Dictionary = enemies[i]

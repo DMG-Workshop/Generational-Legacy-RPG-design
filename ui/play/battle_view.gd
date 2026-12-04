@@ -121,6 +121,12 @@ func _ready() -> void:
 	auto_button = Kit.button("", func(): set_auto(not auto), Vector2(float(UiSettings.setting("party_auto_w")) if _party() else 190.0, 34))
 	auto_button.add_theme_font_size_override("font_size", 15)
 	top_bar.add_child(auto_button)
+	if GameCreative.god(d):   # a creative house with God Tools: kill every foe and win, through the usual end of a fight
+		var god := Kit.button(GameCreative.text("fight_button"), func(): _do(func(): GameCreative.defeat_foes(d)), Vector2(0, 34))
+		god.name = "GodWin"
+		god.tooltip_text = GameCreative.text("fight_tip")
+		god.add_theme_font_size_override("font_size", 15)
+		top_bar.add_child(god)
 	_show_auto()
 	if _party():
 		strip = PartyStrip.new()
@@ -2905,7 +2911,7 @@ func _fit_result() -> void:
 	if result_scroll == null or not is_instance_valid(result_scroll) or not is_inside_tree():
 		return
 	await get_tree().process_frame   # wrapped labels know their height once laid out at the panel's width
-	if not is_instance_valid(result_scroll):
+	if not is_instance_valid(result_scroll) or not is_inside_tree():   # the screen may have been closed meanwhile
 		return
 	var story := result_scroll.get_child(0) as Control
 	result_scroll.custom_minimum_size.y = 0
@@ -2913,7 +2919,7 @@ func _fit_result() -> void:
 	var room := maxf(80.0, get_viewport_rect().size.y - 40.0 - rest)
 	result_scroll.custom_minimum_size.y = minf(story.get_combined_minimum_size().y, room)
 	await get_tree().process_frame
-	if is_instance_valid(result_scroll):
+	if is_instance_valid(result_scroll) and is_inside_tree():
 		result_scroll.scroll_vertical = int(result_scroll.get_v_scroll_bar().max_value)
 
 

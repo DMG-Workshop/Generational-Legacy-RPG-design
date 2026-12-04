@@ -35,7 +35,7 @@ func _ready() -> void:
 	var ch := GameLegacyPlay.challenge_of(d)
 	if not ch.is_empty():   # a challenge's final score, kept as a best on this device (never in the save)
 		var sc := int(GameLegacyPlay.score_parts(d)["score"])
-		var new_best := GameLegacyPlay.record(str(ch["id"]), sc)
+		var new_best := GameLegacyPlay.record(str(ch["id"]), sc, d)
 		var score_line := _wrapped(GameLegacyPlay.text("challenge_new_best", {"id": ch["id"], "score": GameText.num(sc)}) if new_best else "%s %s" % [GameLegacyPlay.text("challenge_final", {"id": ch["id"], "score": GameText.num(sc)}), GameLegacyPlay.text("challenge_best", {"best": GameText.num(GameLegacyPlay.best(str(ch["id"])))})], 17, Kit.ACCENT)
 		score_line.name = "ChallengeScore"
 		root.add_child(score_line)

@@ -1127,6 +1127,8 @@ func _open_panels_menu() -> void:
 		["Gear" + _key_hint("gear"), func(): _toggle_panel("gear")],
 		["The text screen", func(): app.show_state()],
 	]
+	if GameCreative.god(app.dynasty):   # a creative house's God Tools, over the map (a creature called up appears near the heir)
+		rows.insert(rows.size() - 1, [GameCreative.text("button_label"), func(): open_god_tools()])
 	for i in rows.size():
 		menu.add_item(str(rows[i][0]), i)
 	menu.id_pressed.connect(func(i: int):
@@ -1211,6 +1213,17 @@ func _open_popup(panel_script: Script) -> void:
 	panel.on_change = func(): _refresh_status()
 	panel.set_meta("modal", true)
 	_add_pane(panel)
+
+
+## The God Tools of a creative house (GameCreative) over the map, given the open world so its creatures and teleports act on it.
+func open_god_tools() -> Control:
+	var panel: Control = load("res://ui/play/creative_panel.gd").new()
+	panel.dynasty = app.dynasty
+	panel.sandbox = sb
+	panel.on_change = func(): _refresh_status()
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+	return panel
 
 
 ## The shop panel's Gear tab on its own, over the map.

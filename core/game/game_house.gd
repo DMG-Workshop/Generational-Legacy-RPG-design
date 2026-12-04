@@ -31,6 +31,8 @@ static func cost(d: GameDynasty, track: String) -> int:
 	var lv := level(d, track)
 	if not TRACKS.has(track) or lv >= max_level():
 		return -1
+	if GameCreative.free_building(d):
+		return 0   # a creative house that builds for free
 	return int(round(float(GameData.bal("house_base_cost")) * pow(float(GameData.bal("house_cost_growth")), lv)))
 
 

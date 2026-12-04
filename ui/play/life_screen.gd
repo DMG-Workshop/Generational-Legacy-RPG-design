@@ -19,6 +19,7 @@ const LifePanel := preload("res://ui/play/life_panel.gd")
 const CouncilPanel := preload("res://ui/play/council_panel.gd")
 const SagaPanel := preload("res://ui/play/saga_panel.gd")
 const WarPanel := preload("res://ui/play/war_panel.gd")
+const CreativePanel := preload("res://ui/play/creative_panel.gd")
 const LegacyPanel := preload("res://ui/play/legacy_panel.gd")
 const PhotoPanel := preload("res://ui/play/photo_panel.gd")
 const AgeEndPanel := preload("res://ui/play/age_end_panel.gd")
@@ -154,6 +155,8 @@ func _refresh() -> void:
 	where.text = "%s (%s)  -  %s  -  %s: %s" % [place["name"], place["type"], d.world.date_text(), d.world.weather()["name"], d.world.weather().get("text", "")]
 	if GameWorldEvents.active(d) != "":   # a war, a famine or a golden age is named beside the weather while it runs
 		where.text += "  -  " + GameWorldEvents.describe(d)
+	if GameCreative.any(d):
+		header.text += GameCreative.text("mark")   # the house is marked as creative
 	header.tooltip_text = header.text
 	where.tooltip_text = where.text
 	Kit.clear(left)
@@ -379,6 +382,11 @@ func _build_actions() -> void:
 	life.tooltip_text = "Injuries and strain, an ambition, a hobby, mentoring, stepping down, and the house's Legacy Arts."
 	var war := _act("War Room", func(): _open(WarPanel))
 	war.tooltip_text = "Formations, scouting, cunning legends, duels, sieges, bounties, the arena, weapon mastery and the ageing curve."
+	if GameCreative.any(d):   # only a creative house has the God Tools (shut, with the reason, when it was founded without them)
+		var god := _act(GameCreative.text("button_label"), func(): _open(CreativePanel))
+		god.name = "GodTools"
+		god.disabled = not GameCreative.god(d)
+		god.tooltip_text = GameCreative.text("button_tip") if GameCreative.god(d) else GameCreative.text("no_god_tools")
 	var legacy := _act(GameLegacyPlay.text("legacy_button"), func(): _open(LegacyPanel))
 	legacy.tooltip_text = "The house's challenge and its score, a friend's ghost house beside yours, and the endings of the Ages passed."
 	var photo := _act(GameLegacyPlay.text("photo_button"), func(): _open(PhotoPanel))

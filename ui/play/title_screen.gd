@@ -5,6 +5,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Clipboard := preload("res://ui/play/clipboard.gd")
 const FilePicker := preload("res://ui/play/file_picker.gd")
 const HardModePanel := preload("res://ui/play/hard_mode_panel.gd")
+const CreativeModePanel := preload("res://ui/play/creative_mode_panel.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
 const MenuKit := preload("res://ui/play/menu_kit.gd")
@@ -35,6 +36,8 @@ var confirm_row: HBoxContainer
 var _pending: Callable = Callable()
 var hard_opts: Dictionary = {}   # the founder's hard-mode choices (see GameHardMode), none by default
 var hard_button: Button
+var creative_opts: Dictionary = {}   # the founder's creative-mode switches (see GameCreative), none by default; never beside hard mode
+var creative_button: Button
 var challenge_button: Button
 var page := "menu"          # "menu" (the main menu), "new" (the founding form) or "slots"
 var title_label: Label
@@ -129,6 +132,11 @@ func _ready() -> void:
 	hard_button.custom_minimum_size.y = UiSettings.tap_h(0)
 	hard_button.clip_text = true
 	form.add_child(hard_button)
+	creative_button = Kit.button("", _open_creative, Vector2(0, 0))
+	creative_button.name = "Creative"
+	creative_button.custom_minimum_size.y = UiSettings.tap_h(0)
+	creative_button.clip_text = true
+	form.add_child(creative_button)
 	challenge_button = Kit.button(GameLegacyPlay.text("challenge_form_button"), _open_challenges, Vector2(0, 0))   # roadmap 125
 	challenge_button.name = "Challenges"
 	challenge_button.custom_minimum_size.y = UiSettings.tap_h(0)
@@ -233,6 +241,9 @@ func _refresh() -> void:
 	var r: Dictionary = GameData.races[race_ids[race_pick.selected]]
 	race_desc.text = "%s  Lives ~%d years, adult at %d.  %s" % [r["description"], int(r["lifespan"]), int(r["start_age"]), "  ".join(r.get("traits", []).map(func(t): return "%s: %s" % [GameData.trait_name(t), GameData.trait_def(t).get("description", "")]))]
 	hard_button.text = GameHardMode.text("button", {"summary": GameHardMode.summary(hard_opts)})
+	if not hard_opts.is_empty():
+		creative_opts = {}   # hard mode chosen: a creative house cannot also be a hard-mode one
+	creative_button.text = GameCreative.text("button", {"summary": GameCreative.summary(creative_opts)})
 	bloodline_desc.text = GameData.trait_def(bloodline_ids[bloodline_pick.selected]).get("description", "")
 	var sid: String = subclass_ids[subclass_pick.selected]
 	subclass_desc.text = "Anyone can take one later. One chosen now is stronger." if sid == "" else "%s  %s" % [str(GameSubclass.def(sid)["about"]), "  ".join(GameSubclass.perk_lines(null, sid, true))]
@@ -403,7 +414,7 @@ func _start() -> void:
 func _begin() -> void:
 	var s := seed_edit.text.strip_edges()
 	var seed_value: int = int(s) if s.is_valid_int() else int(Time.get_unix_time_from_system()) % 1000000
-	app.new_game(name_edit.text.strip_edges(), class_ids[class_pick.selected], bloodline_ids[bloodline_pick.selected], seed_value, race_ids[race_pick.selected], GameSex.SEXES[sex_pick.selected], subclass_ids[subclass_pick.selected], hard_opts, UiSettings.open_world_first())
+	app.new_game(name_edit.text.strip_edges(), class_ids[class_pick.selected], bloodline_ids[bloodline_pick.selected], seed_value, race_ids[race_pick.selected], GameSex.SEXES[sex_pick.selected], subclass_ids[subclass_pick.selected], hard_opts, UiSettings.open_world_first(), {}, creative_opts)
 
 
 ## Today's and this week's challenges (GameLegacyPlay, roadmap 125): the panel's Begin founds a house with the form's founder and
@@ -427,6 +438,18 @@ func _open_hard() -> void:
 		hard_opts = o
 		_refresh()
 	add_child(p)
+
+
+## The founder's creative-mode switches: a small panel over the title; the button says what is chosen. Shut beside hard mode.
+func _open_creative() -> Control:
+	var p := CreativeModePanel.new()
+	p.opts = creative_opts
+	p.hard = hard_opts
+	p.on_change = func(o: Dictionary):
+		creative_opts = o
+		_refresh()
+	add_child(p)
+	return p
 
 
 # ---------------------------------------------------------------- the main menu
