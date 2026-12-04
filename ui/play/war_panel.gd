@@ -77,7 +77,8 @@ func _build() -> void:
 	_heading(GameMartial.text("siege_heading"))
 	var s := GameMartial.siege(d)
 	if s.is_empty():
-		_line(GameMartial.text("siege_none", {"n": GameText.num(int(GameMartial.data()["sieges"]["min_house"]))}), true)
+		var why := GameMartial.siege_why_not(d, int(floor(d.world.year)))   # a new house, an heir who has faced one, a quiet after one
+		_line(why if why != "" else GameMartial.text("siege_none", {"n": GameText.num(int(GameMartial.data()["sieges"]["min_house"]))}), true)
 	else:
 		_line(GameMartial.text("siege_line", {"n": GameText.num(int(s["foes"]))}))
 		_button(GameMartial.text("siege_fight"), func(): _act(GameMartial.defend(d)), "", "Defend")
