@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {"id": "moonlit_tithe", "when": "year", "if": "gold > 500", "chance": 0.1,
+     "then": [{"gold": -50}],
+     "text": "The moon-priests of {place} ask {heir} for a tithe of 50 gold, and it is paid."},
+    {"id": "moonlit_third_blood", "when": "succession", "if": "generation >= 3", "once": true,
+     "then": [{"flag": "moonlit_third_blood"}],
+     "text": "Under a full moon the house of {house} counts three generations of steel."}
+  ]
+}

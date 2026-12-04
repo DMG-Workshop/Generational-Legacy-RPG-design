@@ -3,6 +3,6 @@
   "name": "Moonlit Steel",
   "version": "1.0.0",
   "author": "Generational Legacy",
-  "description": "An example mod: a new warrior feat (Crescent Cut, with its own animation), a longer wait on Cleave, and tougher wolves.",
+  "description": "An example mod: a new warrior feat (Crescent Cut, with its own animation), a longer wait on Cleave, tougher wolves, and two rules: a yearly tithe asked of a rich heir and a line when the third generation takes the name.",
   "requires": []
 }

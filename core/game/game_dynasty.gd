@@ -60,6 +60,7 @@ var dungeon_marks: Dictionary = {}   # what the heir has opened, sprung, used or
 var last_result: String = ""    # runtime only: how the last battle ended (victory, fled, defeat), for the sandbox
 var stores: Dictionary = {}     # materials and essences the family has gathered, and how many pieces it has made (see GameCraft); saved only when not empty
 var world: GameWorld
+var rule_state: Dictionary = {}   # what mod rules remember: {once: [rule ids]} (see GameRules); saved as "rules" only once a once-rule fired
 var flags: Dictionary = {}      # story flags set by quests and events (flag -> generation set); never cleared
 var quests := GameQuests.new()
 var party := GameParty.new()
@@ -395,6 +396,7 @@ func travel(to: String) -> Array:
 	msgs = _pass_years(years, msgs)
 	if state == "life":
 		msgs.append_array(GameEvents.on_arrive(self, to))
+	GameRules.fire(self, "arrive", msgs)   # a mod's rules on arriving (nothing at all with none)
 	return msgs
 
 
@@ -862,6 +864,8 @@ func finish_battle() -> Array:
 			for m in msgs:
 				_say(m)
 	msgs.append_array(GameTrials.settle_master(self))   # a win over the master of a trial under way wins the trial (nothing at all with none)
+	if b.result == "victory" or b.result == "defeat":   # a mod's rules on a won or lost fight, while the heir lives (nothing at all with none)
+		GameRules.fire(self, "battle_won" if b.result == "victory" else "battle_lost", msgs)
 	return msgs
 
 
@@ -905,6 +909,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameMartial.on_years(self, years, msgs)   # a siege of a house built up (only once the saga has begun)
 	GameFrontier.on_years(self, years, msgs)   # a flood, drought or wildfire; roads finished (only once the saga has begun)
 	GameEstate.on_years(self, years, msgs)   # businesses, caravans, staff, gardens, the vault, prices (only once the estate is opened)
+	GameRules.on_years(self, years, msgs)   # a mod's yearly rules (nothing at all with none)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
 		_check_milestone("midlife")
@@ -1118,6 +1123,7 @@ func choose_heir(index: int) -> Array:
 	# Re-roll nothing: fate value was rolled at birth. Run the first milestone.
 	_check_milestone("coming_of_age")
 	_say(GameMessages.text("life", "inherited_gold", {"gold": GameText.num(c.gold)}))
+	GameRules.fire(self, "succession", msgs)   # a mod's rules for a new heir (nothing at all with none)
 	return msgs
 
 
@@ -1154,6 +1160,8 @@ func to_dict() -> Dictionary:
 		out["fishing"] = GameFishing.to_save(self)
 	if not blessing.is_empty():   # and only once a shop has blessed the party
 		out["blessing"] = blessing
+	if not rule_state.is_empty():   # and only once a mod's once-only rule has fired
+		out["rules"] = rule_state
 	if not casts_used.is_empty():   # and only once a shop has cast a spell
 		out["casts_used"] = casts_used
 	if not wilds.is_empty():   # and only once a landmark of the wilds is found
@@ -1253,6 +1261,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.wilds = GameWildsSites.load_state(d.get("wilds", {}))
 	g.gates = GameGates.load_state(d.get("gates", {}))
 	g.blessing = GameCasting.load_blessing(d.get("blessing", {}))
+	g.rule_state = GameRules.load_state(d.get("rules", {}))
 	g.casts_used = GameCasting.load_used(d.get("casts_used", {}))
 	g.shop_sold = GameShops.load_sold(d.get("shop_sold", {}))
 	g.dungeon_marks = GameDungeons.load_marks(d.get("dungeon_marks", {}))
