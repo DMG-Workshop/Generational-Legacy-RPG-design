@@ -1,0 +1,8 @@
+{
+  "id": "moonlit_steel",
+  "name": "Moonlit Steel",
+  "version": "1.0.0",
+  "author": "Generational Legacy",
+  "description": "An example mod: a new warrior feat (Crescent Cut, with its own animation), a longer wait on Cleave, and tougher wolves.",
+  "requires": []
+}

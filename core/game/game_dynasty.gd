@@ -31,6 +31,7 @@ var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open 
 var last_xp_line := ""          # the line a won fight of the open world left about its xp and band (runtime only; the sandbox's journal takes it)
 var drops: Array = []           # loot lying on the open world's ground (see GameDrops); saved only while some lies
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
+var mods: Array = []            # the mods this house was last saved with, as GameMods.stamp() gives them ([] with none; never written then)
 var saga: Dictionary = {}       # the advisor, last words, nemesis, quest, prophecy, towns, plague, war, office, god, Legacy Arts (see GameSaga, GameLife, GameArts); saved only when not empty
 var bloodline: Dictionary = {}  # motto, crest, traditions, marriage ties, kin, hidden heirs, a regent, debts and oaths (see GameBloodline); saved only when not empty
 var rivals: Array = []          # heirs passed over who hold a grudge, [{name, race_id, class_id, gen, grudge}] (see GameGrudges); saved only when not empty
@@ -1199,6 +1200,9 @@ func to_dict() -> Dictionary:
 		out["bloodline"] = bloodline
 	if not saga.is_empty():   # only once the player has begun something of the saga (GameSaga, GameLife, GameArts)
 		out["saga"] = saga
+	var stamp := GameMods.stamp()   # the mods in play now: a house saved with none writes nothing, as before
+	if not stamp.is_empty():
+		out["mods"] = stamp
 	return out
 
 
@@ -1278,6 +1282,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.rivals = GameGrudges.load_list(d.get("rivals", []))
 	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	g.saga = GameSaga.load_state(d.get("saga", {}))
+	g.mods = GameMods.load_stamp(d.get("mods", []))
 	GameArts.sync(g)
 	var cause: Variant = g.last_death.get("cause", "")
 	# no heir is chosen past the last generation, or after a death that ends the line

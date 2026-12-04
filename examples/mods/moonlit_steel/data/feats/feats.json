@@ -1,0 +1,6 @@
+{
+  "feats": [
+    {"id": "crescent_cut", "name": "Crescent Cut", "kind": "physical", "cost": 1, "cooldown": 3, "description": "A rising arc that opens a foe from hip to shoulder.", "scaling": {"str": 1.1, "weapon_tier": 0.08}, "mult": 1.2, "target": {"shape": "single"}, "requires": {"min_level": 4, "classes": ["warrior"], "weapon": ["blade"]}, "statuses": [{"id": "bleed", "chance": 0.35, "turns": 3, "potency": 0.04}]},
+    {"id": "cleave", "cooldown": 3}
+  ]
+}

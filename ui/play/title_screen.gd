@@ -8,6 +8,7 @@ const HardModePanel := preload("res://ui/play/hard_mode_panel.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
 const MenuKit := preload("res://ui/play/menu_kit.gd")
+const ModsPanel := preload("res://ui/play/mods_panel.gd")
 const AboutPanel := preload("res://ui/play/about_panel.gd")
 const ChallengePanel := preload("res://ui/play/challenge_panel.gd")
 
@@ -464,6 +465,10 @@ func _main_do(id: String) -> void:
 			app.open_controls()
 		"about":
 			add_child(AboutPanel.new())
+		"mods":
+			var mp := ModsPanel.new()
+			mp.app = app
+			add_child(mp)
 		"quit":
 			get_tree().quit()
 

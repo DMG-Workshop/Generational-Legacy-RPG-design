@@ -224,6 +224,8 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
 
 ### Mods
 - **Mod support.** Players can load their own mods or other people's, each in their own game. Content is already data-driven (JSON), which is the base for this.
+  - **Step 1, data mods: built** (`GameMods`, the Mods screen, `tools/mod_check.gd`, `docs/MODDING.md`, the example mod `examples/mods/moonlit_steel`). Mods patch the game's JSON by path (merge by key and by id, remove, replace); every set is checked by the game's own validators plus a shape rule before it plays and turned off with its reasons if it fails; saves and replays record their mods; challenge best scores are kept only without mods; a mod's .zip is imported with data and text only.
+  - Not built: the safe rules language (step 3), mods bringing pictures or sounds, per-house mod sets, and sharing (Steam Workshop or mod.io, step 4).
 
 - Item 36 (loading and stutter): `tools/perf_harness.gd` times the open world's hot spots; the tile view now fills new chunks a few a frame, nearest first (`tiles.fills_per_frame`), cutting the worst walking frame from 378 ms to 133 ms and a far jump from 1 s to 90 ms. Figures and leftovers in `docs/PERF.md`; `tests/test_game_perf.gd`.
 - Item 38 (report on every screen): a small Report button sits over every screen and panel (`GameApp.report_button`), the pause screen has a Report a problem row, and the report (save and a fight in progress included) opens above any panel, one at a time; back closes it. Screens changed: the button is new on every screen, and the pause screen has one more row.

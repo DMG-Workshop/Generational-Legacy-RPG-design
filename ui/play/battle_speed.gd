@@ -24,7 +24,7 @@ static var _loaded := false
 static func data() -> Dictionary:
 	if not _loaded:
 		_loaded = true
-		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		var v: Variant = GameData.read(PATH)
 		_data = v if typeof(v) == TYPE_DICTIONARY else {}
 	return _data
 
