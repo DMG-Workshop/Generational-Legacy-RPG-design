@@ -141,7 +141,10 @@ func test_siege() -> void:
 	d.house = {"hall": 2, "yard": 1}
 	GameMartial.data()["sieges"]["yearly"] = 1.0
 	GameMartial.on_years(d, 1.0, [])
-	ok(not GameMartial.siege(d).is_empty(), "a built-up house is besieged")
+	ok(GameMartial.siege(d).is_empty() and GameMartial.siege_why_not(d, int(d.world.year)).contains("generation 3"), "a new house is not besieged in its first two generations")
+	d.gen = 3
+	GameMartial.on_years(d, 1.0, [])
+	ok(not GameMartial.siege(d).is_empty(), "a built-up house is besieged once its grace is over")
 	ok(GameMartial.defend(d)["ok"] and d.battle != null, "the walls are manned")
 	var gold := d.heir.gold
 	_win(d)
@@ -153,6 +156,53 @@ func test_siege() -> void:
 	d.saga["siege"] = {"year": int(d.world.year), "foes": 3}
 	ok(GameMartial.pay_off(d)["ok"] and GameMartial.siege(d).is_empty(), "or is paid to go")
 	GameMartial._cache = {}
+	test_siege_rarity()
+
+
+## Sieges are rare: one an heir at most, years of quiet after each, and none in a new house's first generations.
+func test_siege_rarity() -> void:
+	var d := _house(63)
+	d.saga["formation"] = "pincer"
+	d.house = {"hall": 2, "yard": 1}
+	d.gen = 3
+	GameMartial.data()["sieges"]["yearly"] = 1.0
+	GameMartial.on_years(d, 1.0, [])
+	ok(not GameMartial.siege(d).is_empty() and int(GameMartial.last_siege(d)["count"]) == 1, "an army comes")
+	GameMartial.pay_off(d)
+	d.world.year += 40.0
+	GameMartial.on_years(d, 30.0, [])
+	ok(GameMartial.siege(d).is_empty() and GameMartial.siege_why_not(d, int(d.world.year)).contains(d.heir.name), "the same heir is never besieged twice, however long they live")
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(GameMartial.last_siege(back) == GameMartial.last_siege(d), "the last siege is remembered in the save")
+	d._die("old age")
+	d.choose_heir(0)
+	ok(GameMartial.siege_why_not(d, int(d.world.year)) == "", "the next heir can be besieged once the quiet is over")
+	var e := _house(64)
+	e.saga["formation"] = "pincer"
+	e.house = {"hall": 2, "yard": 1}
+	e.gen = 4
+	e.saga["siege_last"] = {"year": int(e.world.year) - 3, "gen": 3, "count": 1}
+	GameMartial.on_years(e, 1.0, [])
+	ok(GameMartial.siege(e).is_empty() and GameMartial.siege_why_not(e, int(e.world.year)).contains("years"), "and after a siege the land is quiet for years, whoever is heir")
+	e.saga["siege_last"] = {"year": int(e.world.year) - 40, "gen": 3, "count": 1}
+	GameMartial.on_years(e, 1.0, [])
+	ok(not GameMartial.siege(e).is_empty(), "then an army may come again")
+	GameMartial._cache = {}
+	var house := _house(65)
+	house.saga["formation"] = "pincer"
+	house.house = {"hall": 2, "yard": 1}
+	house.gen = 3
+	var sieges := 0
+	for y in 200:   # two hundred years at the shipped odds
+		var before := GameMartial.last_siege(house).duplicate()
+		GameMartial.on_years(house, 1.0, [])
+		if GameMartial.last_siege(house) != before:
+			sieges += 1
+			house.saga.erase("siege")
+		house.world.year += 1.0
+		if y % 50 == 49:
+			house.gen += 1   # a new heir every fifty years
+	ok(sieges >= 1 and sieges <= 4, "at the shipped odds, a few sieges in two hundred years, never one every year (%d)" % sieges)
 
 
 func test_bounties() -> void:
@@ -209,7 +259,7 @@ func test_save() -> void:
 		ok(back.saga.has(k), "%s is kept" % k)
 	ok(back.heir.ageing and back.heir.mastery.get("blade", 0) == 4, "and ride on the heir")
 	var bad := d.to_dict()
-	bad["saga"] = {"formation": "nope", "ageing": "yes", "mastery": {"blade": "x"}, "arena": 3, "siege": {"year": "?"}}
+	bad["saga"] = {"formation": "nope", "ageing": "yes", "mastery": {"blade": "x"}, "arena": 3, "siege": {"year": "?"}, "siege_last": {"year": "x"}}
 	ok(GameDynasty.from_dict(bad).saga.is_empty(), "damaged entries are dropped")
 
 
