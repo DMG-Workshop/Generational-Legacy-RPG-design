@@ -6,9 +6,10 @@
 ## and proof that a new view or renderer leaves the game alone. Logic only (no UI).
 ##
 ## A replay is {format, version, start, commands, checks, end}:
-##   start: {seed, name, class, bloodline, race, sex, hard?, subclass?}   how the dynasty was founded; `hard` (the house's
-##          hard-mode options exactly as GameHardMode keeps them) is written only when a house was founded with one, and
-##          `subclass` (the id of the calling the founder chose) only when one was chosen
+##   start: {seed, name, class, bloodline, race, sex, hard?, subclass?, creative?}   how the dynasty was founded; `hard` (the house's
+##          hard-mode options exactly as GameHardMode keeps them) is written only when a house was founded with one,
+##          `subclass` (the id of the calling the founder chose) only when one was chosen, and `creative` (the creative switches
+##          exactly as GameCreative keeps them, never beside `hard`) only for a creative house
 ##   commands: [{op, ...}]                                            see OPS
 ##   checks: [[index, fingerprint]]                                   after command `index` (0 based)
 ##   end: fingerprint after the last command
@@ -55,7 +56,7 @@ var dynasty: GameDynasty = null     # the dynasty being recorded (recording only
 ## would refuse found a plain house, as GameDynasty.new_game does, and the replay then says nothing about them.
 ## The autopilot is given none by default, so its replays do not change.
 static func begin(p_seed: int, founder_name: String, class_id: String, bloodline_id: String, race_id: String = "human",
-		p_sex: String = GameSex.MALE, p_check_every: int = 25, p_hard: Dictionary = {}, p_subclass: String = "") -> GameReplay:
+		p_sex: String = GameSex.MALE, p_check_every: int = 25, p_hard: Dictionary = {}, p_subclass: String = "", p_creative: Dictionary = {}) -> GameReplay:
 	var r := GameReplay.new()
 	r.check_every = maxi(1, p_check_every)
 	r.start = {"seed": p_seed, "name": founder_name, "class": class_id, "bloodline": bloodline_id, "race": race_id, "sex": p_sex}
@@ -65,6 +66,10 @@ static func begin(p_seed: int, founder_name: String, class_id: String, bloodline
 		var c := GameHardMode.choices(p_hard)
 		if c["ok"] and not (c["hard"] as Dictionary).is_empty():
 			r.start["hard"] = (c["hard"] as Dictionary).duplicate(true)
+	if not p_creative.is_empty() and not r.start.has("hard"):   # never both: a creative house is never a hard-mode one
+		var cc := GameCreative.choices(p_creative)
+		if cc["ok"] and not (cc["creative"] as Dictionary).is_empty():
+			r.start["creative"] = (cc["creative"] as Dictionary).duplicate(true)
 	r.dynasty = found(r.start)
 	return r
 
@@ -169,6 +174,12 @@ static func check(v: Variant) -> Dictionary:
 		var why := _hard_problem(s["hard"])
 		if why != "":
 			return _bad(why)
+	if s.has("creative"):
+		var why := _creative_problem(s["creative"])
+		if why == "" and s.has("hard"):
+			why = "The replay's founding is not allowed: " + GameCreative.text("with_hard")
+		if why != "":
+			return _bad(why)
 	var cmds: Variant = d.get("commands", null)
 	if typeof(cmds) != TYPE_ARRAY or (cmds as Array).size() > MAX_COMMANDS:
 		return _bad(GameMessages.text("life", "replay_commands"))
@@ -201,6 +212,18 @@ static func _hard_problem(h: Variant) -> String:
 	for k in kept:
 		if h[k] != kept[k]:
 			return "The replay's hard-mode options are not written as a house keeps them: '%s' is not as kept." % str(k)
+	return ""
+
+
+## Why a replay's creative switches cannot stand, or "" when they can: exactly what GameCreative keeps (only switches that are on).
+static func _creative_problem(c: Variant) -> String:
+	if typeof(c) != TYPE_DICTIONARY:
+		return "The replay's creative switches are damaged: they are not a list of switches."
+	var k := GameCreative.choices(c)
+	if not k["ok"]:
+		return "The replay's creative switches are not allowed: " + str(k["text"])
+	if (k["creative"] as Dictionary).size() != (c as Dictionary).size():
+		return "The replay's creative switches are not written as a house keeps them: only switches that are on are written."
 	return ""
 
 
@@ -253,7 +276,8 @@ static func play(rep: Dictionary, stop_at: int = -1) -> Dictionary:
 
 static func found(s: Dictionary) -> GameDynasty:
 	var hard: Dictionary = s["hard"] if typeof(s.get("hard")) == TYPE_DICTIONARY else {}
-	return GameDynasty.new_game(int(s["seed"]), str(s["name"]), str(s["class"]), str(s["bloodline"]), str(s["race"]), str(s["sex"]), str(s["subclass"]) if typeof(s.get("subclass")) == TYPE_STRING else "", hard)
+	var creative: Dictionary = s["creative"] if typeof(s.get("creative")) == TYPE_DICTIONARY else {}
+	return GameDynasty.new_game(int(s["seed"]), str(s["name"]), str(s["class"]), str(s["bloodline"]), str(s["race"]), str(s["sex"]), str(s["subclass"]) if typeof(s.get("subclass")) == TYPE_STRING else "", hard, creative)
 
 
 ## A short fingerprint of everything a run has made so far: the dynasty as it would be saved (a fight in

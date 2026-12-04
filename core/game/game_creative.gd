@@ -237,6 +237,15 @@ static func give_item(d: GameDynasty, id: String) -> Dictionary:
 	return _yes(d, text("gave_item", {"item": str(GameData.items[id].get("name", id)), "heir": d.heir.name}))
 
 
+## The materials the tools can give, by name: {items: [{id, name}], page, pages}.
+static func material_list(page: int = 0) -> Dictionary:
+	var all: Array = []
+	for id in GameMaterials.ids():
+		all.append({"id": str(id), "name": GameMaterials.name_of(str(id))})
+	all.sort_custom(func(a, b): return a["name"] < b["name"] if a["name"] != b["name"] else a["id"] < b["id"])
+	return _paged(all, page)
+
+
 static func give_material(d: GameDynasty, id: String) -> Dictionary:
 	var why := tool_error(d)
 	if why != "":
