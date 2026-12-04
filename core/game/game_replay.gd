@@ -6,9 +6,10 @@
 ## and proof that a new view or renderer leaves the game alone. Logic only (no UI).
 ##
 ## A replay is {format, version, start, commands, checks, end}:
-##   start: {seed, name, class, bloodline, race, sex, hard?, subclass?}   how the dynasty was founded; `hard` (the house's
+##   start: {seed, name, class, bloodline, race, sex, hard?, subclass?, mods?}   how the dynasty was founded; `hard` (the house's
 ##          hard-mode options exactly as GameHardMode keeps them) is written only when a house was founded with one, and
-##          `subclass` (the id of the calling the founder chose) only when one was chosen
+##          `subclass` (the id of the calling the founder chose) only when one was chosen; `mods` ([{id, version}],
+##          GameMods.stamp) only when mods were in play, and a replay plays only with the same mods
 ##   commands: [{op, ...}]                                            see OPS
 ##   checks: [[index, fingerprint]]                                   after command `index` (0 based)
 ##   end: fingerprint after the last command
@@ -61,6 +62,8 @@ static func begin(p_seed: int, founder_name: String, class_id: String, bloodline
 	r.start = {"seed": p_seed, "name": founder_name, "class": class_id, "bloodline": bloodline_id, "race": race_id, "sex": p_sex}
 	if GameSubclass.has(p_subclass):
 		r.start["subclass"] = p_subclass
+	if not GameMods.stamp().is_empty():   # a run made with mods says which: the same commands play otherwise on other data
+		r.start["mods"] = GameMods.stamp()
 	if not p_hard.is_empty():
 		var c := GameHardMode.choices(p_hard)
 		if c["ok"] and not (c["hard"] as Dictionary).is_empty():
@@ -165,6 +168,9 @@ static func check(v: Variant) -> Dictionary:
 		return _bad(GameMessages.text("life", "replay_unknown_start"))
 	if s.has("subclass") and (typeof(s["subclass"]) != TYPE_STRING or not GameSubclass.has(str(s["subclass"]))):
 		return _bad(GameMessages.text("life", "replay_unknown_start"))
+	var mods_line := GameMods.differs(GameMods.load_stamp(s.get("mods", [])))
+	if mods_line != "":
+		return _bad(GameMods.text("replay_differs", {"line": mods_line}))
 	if s.has("hard"):
 		var why := _hard_problem(s["hard"])
 		if why != "":

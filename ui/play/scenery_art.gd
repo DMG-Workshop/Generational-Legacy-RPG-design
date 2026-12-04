@@ -82,10 +82,9 @@ static func _load() -> void:
 		return
 	_loaded = true
 	_data = {}
-	if FileAccess.file_exists(PATH):
-		var v = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-		if typeof(v) == TYPE_DICTIONARY:
-			_data = v
+	var v: Variant = GameData.read(PATH)
+	if typeof(v) == TYPE_DICTIONARY:
+		_data = v
 
 
 ## Forget the scenes already painted (a graphics setting changed what a scene shows); the data stays loaded.

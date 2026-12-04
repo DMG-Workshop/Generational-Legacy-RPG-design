@@ -22,6 +22,7 @@ const EndingScreen := preload("res://ui/play/ending_screen.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const Toast := preload("res://ui/play/toast.gd")
 const SaveIcon := preload("res://ui/play/save_icon.gd")
+const ModsPanel := preload("res://ui/play/mods_panel.gd")
 var save_icon: Control   # the "Saved" icon (watches the dynasty in use)
 
 var dynasty: GameDynasty
@@ -46,6 +47,7 @@ var _safe_check := 0.0
 
 
 func _ready() -> void:
+	var mods_check := GameMods.boot()   # a set of mods not yet checked is checked before anything plays (GameMods)
 	GameData.load_all()
 	GameSaves.base = GameDynasty.save_path   # slot 1 is the file the game already saved to
 	use_slot(maxi(1, GameSaves.newest()))   # start on the slot played last
@@ -85,6 +87,14 @@ func _ready() -> void:
 	# The real game (main.gd) opens the 2D open world at once when the player wants it (the menu's Start in), a house is saved and the
 	# last session ended properly (after a bad close the title offers the error report first). Otherwise, and for a house that
 	# cannot be loaded, the title.
+	if bool(mods_check["restart"]):   # the set was turned off: every system has read its data, so start again without it
+		if GameMods.restart(get_tree()):
+			return
+		var mp := ModsPanel.new()
+		mp.app = self
+		mp.must_restart = true
+		add_child(mp)
+		return
 	if boot_in_world and UiSettings.open_world_first() and not closed_badly and GameSaves.newest() > 0:
 		continue_game(true, true)
 	if current == null:
@@ -168,6 +178,9 @@ func continue_game(open_world: bool = false, booting: bool = false) -> void:
 	if booting and d.battle != null:
 		return   # a launch never drops the player into a fight that was left open: the title comes first, and Continue resumes it
 	dynasty = d
+	var mods_line := GameMods.differs(d.mods)   # saved with other mods than are in play now: say so once, in the journal
+	if mods_line != "":
+		d._say(GameMods.text("save_differs", {"line": mods_line}))
 	save_icon.watch(dynasty)
 	show_state()
 	if open_world:

@@ -1,0 +1,5 @@
+{
+  "creatures": [
+    {"id": "wolf", "hp": 60}
+  ]
+}

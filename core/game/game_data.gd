@@ -47,7 +47,16 @@ static func load_json(path: String) -> Variant:
 	var parsed = JSON.parse_string(f.get_as_text())
 	if parsed == null:
 		push_error("GameData: invalid JSON in %s" % path)
-	return parsed
+	return GameMods.apply(path, parsed)   # the mods in play patch it (the game's own data, untouched, with none)
+
+
+## A data file as parsed and patched by the mods in play, or null (quietly) when there is no such file: for the
+## screens and systems that keep their own copy of one file. Every read of data/ goes through here or load_json,
+## so a mod reaches every system.
+static func read(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return GameMods.apply(path, null)
+	return GameMods.apply(path, JSON.parse_string(FileAccess.get_file_as_string(path)))
 
 
 static func load_all() -> void:

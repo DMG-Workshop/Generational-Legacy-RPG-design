@@ -20,7 +20,7 @@ static var _names: Dictionary = {}   # lower-case name -> ability id
 static func data() -> Dictionary:
 	if not _loaded:
 		_loaded = true
-		var v = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		var v: Variant = GameData.read(PATH)
 		_data = v if typeof(v) == TYPE_DICTIONARY else {}
 	return _data
 
@@ -32,7 +32,7 @@ static func reset() -> void:
 
 
 static func _json(path: String) -> Dictionary:
-	var v = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var v: Variant = GameData.read(path)
 	return v if typeof(v) == TYPE_DICTIONARY else {}
 
 
