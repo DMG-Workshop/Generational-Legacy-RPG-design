@@ -49,6 +49,7 @@ var ageing: bool = false        # the house lives by the full ageing curve (Game
 var mastery: Dictionary = {}    # the house's weapon mastery, {kind: points} (GameMartial; synced by GameArts.sync); runtime, never saved
 var familiar: Dictionary = {}   # the bonded familiar's boon, {stat: mult} (GameBeasts; synced by GameArts.sync); runtime, never saved
 var arts: Dictionary = {}       # the house's Legacy Arts this heir fights with, {feat: {name, rank, surface}} (see GameArts.sync); runtime, never saved
+var life_bonus: float = 0.0    # years a creative house's god tools added to (or took from) this heir's span (GameCreative); saved only when not 0
 var unkillable: bool = false   # a creative house's god tools keep this heir from falling in a fight (GameCreative.sync); runtime, never saved
 var xp_frozen: bool = false    # a creative house's god tools hold this heir's experience still (GameCreative.sync); runtime, never saved
 var mount_carry: float = 0.0   # what the ridden mount adds to the carry limit (see GameMount.sync); runtime, never saved
@@ -153,7 +154,7 @@ func compute_lifespan(include_divine: bool = true) -> float:
 				aging = min(aging, float(e["value"]))
 	span = span * mod / aging
 	span += float(archetype_bonus.get("lifespan", 0.0))
-	return clampf(span, float(GameData.bal("min_lifespan")), float(GameData.bal("max_lifespan")))
+	return clampf(span, float(GameData.bal("min_lifespan")), float(GameData.bal("max_lifespan"))) + life_bonus   # life_bonus is 0 but in a creative house
 
 
 ## Class base/growth plus the race's additive adjustments.
@@ -318,6 +319,8 @@ func to_dict() -> Dictionary:
 		out["subclass_founded"] = subclass_founded
 	if not titles.is_empty():   # likewise only once earned
 		out["titles"] = titles
+	if life_bonus != 0.0:   # only for the heir of a creative house whose span the god tools changed
+		out["life_bonus"] = life_bonus
 	if not boons.is_empty():   # likewise only once taken
 		out["boons"] = boons
 	if title_worn != "":
@@ -348,6 +351,8 @@ static func from_dict(d: Dictionary) -> GameHeir:
 	h.companion_id = str(d.get("companion_id", "")) if typeof(d.get("companion_id", "")) == TYPE_STRING else ""
 	h.shirt = str(d.get("shirt", "")) if typeof(d.get("shirt", "")) == TYPE_STRING else ""
 	h.titles = GameTitles.clean_ids(d.get("titles", []))
+	var lb: Variant = d.get("life_bonus", 0.0)
+	h.life_bonus = clampf(float(lb), -10000.0, 10000.0) if typeof(lb) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(lb)) else 0.0
 	h.boons = GameFactions.load_boons(d.get("boons", []))
 	h.trials_done = GameTrials.clean_done(d.get("trials_done", []))
 	if typeof(d.get("subclass")) == TYPE_STRING and GameSubclass.has(str(d["subclass"])):   # an id this game does not know is no subclass

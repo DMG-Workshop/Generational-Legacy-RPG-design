@@ -357,6 +357,7 @@ static func extend_life(d: GameDynasty, years: int) -> Dictionary:
 		return _no(why)
 	if not _amount_ok(years, "max_years"):
 		return _no(text("bad_amount", {"max": GameText.num(int(setting("max_years")))}))
+	d.heir.life_bonus += float(years)   # kept with the heir, so the span survives a save and any recomputing
 	d.heir.lifespan += float(years)
 	return _yes(d, text("life_longer", {"heir": d.heir.name, "n": GameText.num(years), "span": GameText.num(int(d.heir.lifespan))}))
 
@@ -371,7 +372,9 @@ static func reduce_life(d: GameDynasty, years: int) -> Dictionary:
 	var floor_span := d.heir.age + float(setting("min_years_left"))
 	if d.heir.lifespan <= floor_span:
 		return _no(text("life_floor", {"heir": d.heir.name}))
-	d.heir.lifespan = maxf(floor_span, d.heir.lifespan - float(years))
+	var to := maxf(floor_span, d.heir.lifespan - float(years))
+	d.heir.life_bonus += to - d.heir.lifespan
+	d.heir.lifespan = to
 	return _yes(d, text("life_shorter", {"heir": d.heir.name, "span": GameText.num(int(d.heir.lifespan))}))
 
 
@@ -600,8 +603,7 @@ static func trait_list(page: int = 0) -> Dictionary:
 	return _paged(_by_name(all), page)
 
 
-## Gives the heir a trait (a blessing, a bloodline, even a curse), as the house's own events do; the span the god tools gave or
-## took is kept on top of what the trait makes it.
+## Gives the heir a trait (a blessing, a bloodline, even a curse), as the house's own events do.
 static func add_trait(d: GameDynasty, id: String) -> Dictionary:
 	var why := tool_error(d)
 	if why != "":
@@ -611,10 +613,8 @@ static func add_trait(d: GameDynasty, id: String) -> Dictionary:
 		return _no(text("bad_trait", {"id": id}))
 	if id in h.traits:
 		return _no(text("knows", {"heir": h.name, "what": GameData.trait_name(id)}))
-	var extra := h.lifespan - h.compute_lifespan()
 	d._add_trait(h, id)
-	h.lifespan += extra
-	h.refresh_derived()
+	h.refresh_derived()   # the span follows the trait, with the god tools' own years (GameHeir.life_bonus) on top
 	return _yes(d, text("trait_given", {"heir": h.name, "what": GameData.trait_name(id)}))
 
 
@@ -754,9 +754,43 @@ static func respawn(d: GameDynasty, sb: GameSandbox = null) -> Dictionary:
 		return _no(text("no_world"))
 	var before := sb.creatures.size()
 	sb.rest_until = 0.0
-	for i in int(GameSandbox.setting("max_creatures")):
+	var cap := int(GameSandbox.setting("max_creatures"))
+	for i in cap:
 		sb.refresh()
+	if sb.creatures.size() < cap:   # the world's thinning set aside: any tile round the heir that would spawn a creature does
+		_fill(sb, cap)
 	return _yes(d, text("respawned", {"n": GameText.num(sb.creatures.size() - before)}))
+
+
+## Puts creatures on the tiles round the heir that spawn one (GameSpawn.spawn_at, keyed on the seed and tile, never the dynasty's
+## dice), nearest first, until there are `cap`; never in a town, a smoke cloud or on a creature.
+static func _fill(sb: GameSandbox, cap: int) -> void:
+	var d := sb.d
+	var night := GameDay.is_night(d)
+	var radius := int(GameSandbox.setting("radius"))
+	var taken := {}
+	for a in sb.creatures:
+		taken[Vector2i(floori(float(a["x"])), floori(float(a["z"])))] = true
+	var spots: Array = []
+	for dz in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var t := sb.heir + Vector2i(dx, dz)
+			if Vector2(dx, dz).length() < 2.0 or taken.has(t) or not GameWorldGen.in_bounds(t.x, t.y) or GameSandbox.in_town(t.x, t.y):
+				continue
+			if GameSmoke.covers(d, float(t.x) + 0.5, float(t.y) + 0.5):
+				continue
+			var id := GameSpawn.spawn_at(d, t.x, -1, t.y, 0, night)
+			if id != "":
+				spots.append([Vector2(dx, dz).length(), t, id])
+	spots.sort_custom(func(p, q): return p[0] < q[0] if p[0] != q[0] else (p[1].x < q[1].x if p[1].x != q[1].x else p[1].y < q[1].y))
+	for s in spots:
+		if sb.creatures.size() >= cap:
+			break
+		var t: Vector2i = s[1]
+		var agent := GameBehaviour.new_agent(sb.next_uid, str(s[2]), float(t.x) + 0.5, float(t.y) + 0.5)
+		agent["level"] = GameLevels.level_for(d, t.x, t.y)
+		sb.creatures.append(agent)
+		sb.next_uid += 1
 
 
 # -- the world
