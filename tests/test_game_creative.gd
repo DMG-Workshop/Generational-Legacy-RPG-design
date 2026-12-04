@@ -209,11 +209,13 @@ func test_safe_house() -> void:
 	var p2 := dyn()
 	p2.saga["formation"] = "pincer"
 	p2.house = {"hall": 3, "yard": 3}
+	p2.gen = 3   # past a new house's grace (GameMartial grace_gens), so only the safe house can stop it
 	GameMartial.on_years(p2, 1.0, [])
 	ok(not GameMartial.siege(p2).is_empty(), "a built-up plain house is besieged")
 	var s2 := dyn({"safe_house": true})
 	s2.saga["formation"] = "pincer"
 	s2.house = {"hall": 3, "yard": 3}
+	s2.gen = 3
 	GameMartial.on_years(s2, 1.0, [])
 	ok(GameMartial.siege(s2).is_empty(), "a safe house never is")
 	GameMartial._cache = ms
@@ -745,6 +747,34 @@ func test_screens() -> void:
 	ok("iron_sword" in d.heir.inventory, "and gives the item")
 	_btn(tools, "Close").pressed.emit()
 	await _frames(2)
+	# in a fight the battle screen has a Win button: every foe falls and the fight ends as any win does
+	d.auto_battle = false
+	d.start_hunt("hunt")
+	app.show_state()
+	await _frames(4)
+	var bv: Control = app.current
+	var win: Button = bv.find_child("GodWin", true, false)
+	ok(win != null, "a creative house's battle screen has a Win button")
+	var b := d.battle
+	win.pressed.emit()
+	for i in 240:
+		await process_frame
+		if b.is_over() and not bv.busy:
+			break
+	ok(b.result == "victory" and b.enemies.all(func(e): return int(e["hp"]) <= 0), "it wins the fight through the screen")
+	if d.battle != null:
+		d.finish_battle()
+	var plain := GameDynasty.new_game(8, "Bea", "warrior", "faetouched", "human")
+	plain.pending_event = {}
+	plain.auto_battle = false
+	plain.start_hunt("hunt")
+	app.dynasty = plain
+	app.show_state()
+	await _frames(4)
+	ok(app.current.find_child("GodWin", true, false) == null, "an ordinary house's battle screen has none")
+	plain.battle = null
+	app.dynasty = d
+	d.state = "life"
 	# a creative house without the god tools: the button is shut
 	d.creative.erase("god_tools")
 	app.show_state()

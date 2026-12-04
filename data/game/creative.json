@@ -84,6 +84,8 @@
     }
   },
   "text": {
+    "fight_button": "Win (God Tools)",
+    "fight_tip": "God Tools: every foe falls and the fight is won.",
     "button": "Creative mode: {summary}",
     "off": "off",
     "all": "all switches",

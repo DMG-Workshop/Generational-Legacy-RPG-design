@@ -714,10 +714,22 @@ static func boss(d: GameDynasty, id: String) -> Dictionary:
 
 ## Wins the fight now on: every foe still standing falls, and the fight is settled as a victory (its rewards as ever).
 static func win_fight(d: GameDynasty) -> Dictionary:
+	var down := defeat_foes(d)
+	if not bool(down["ok"]):
+		return down
+	var msgs := d.finish_battle()
+	var line := text("won", {"heir": d.heir.name})
+	d._say(line)
+	return {"ok": true, "message": line, "lines": msgs}
+
+
+## Every foe of the fight now on falls and the fight is won, but not yet settled: the battle screen calls this
+## through its own action path, so its victory, loot and result come next as after any win (`win_fight` settles too).
+static func defeat_foes(d: GameDynasty) -> Dictionary:
 	var why := tool_error(d, true)
 	if why != "":
 		return _no(why)
-	if d.battle == null:
+	if d.battle == null or d.battle.is_over():
 		return _no(text("no_fight"))
 	var b := d.battle
 	for e in b.enemies:
@@ -725,10 +737,7 @@ static func win_fight(d: GameDynasty) -> Dictionary:
 			e["hp"] = 0
 	b.reaction = {}
 	b._won()
-	var msgs := d.finish_battle()
-	var line := text("won", {"heir": d.heir.name})
-	d._say(line)
-	return {"ok": true, "message": line, "lines": msgs}
+	return {"ok": true, "message": text("won", {"heir": d.heir.name})}
 
 
 ## Kills every monster: the fight now on is won, or in the open world every creature round the heir is gone.
