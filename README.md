@@ -44,7 +44,7 @@ Play one heir's full life, then continue as their child while your old character
 /tests/                  Headless test suites (see TESTING.md)
 ```
 
-The older prototype folders (`core/battle`, `core/lineage`, `world/`, `ui/screens` and others) are not used by the game. See CLAUDE.md.
+The game's code is `core/game/` (the rules) and `ui/play/` (the screens). See CLAUDE.md.
 
 ## Play the Test Game
 
