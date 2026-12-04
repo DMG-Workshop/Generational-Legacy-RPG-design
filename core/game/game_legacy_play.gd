@@ -128,6 +128,8 @@ static func gen_cap(d: GameDynasty) -> int:
 static func apply_founding(d: GameDynasty, legacy: Dictionary) -> void:
 	if legacy.is_empty() or not GameHardMode.is_fresh(d) or d.saga.has("challenge") or d.saga.has("ng_plus"):
 		return   # once, at the founding
+	if GameCreative.any(d) and typeof(legacy.get("challenge")) == TYPE_DICTIONARY and not (legacy["challenge"] as Dictionary).is_empty():
+		return   # a creative house is never a challenge house (GameCreative.conflict)
 	var c: Variant = legacy.get("challenge")
 	if typeof(c) == TYPE_DICTIONARY and not c.is_empty():
 		_found_challenge(d, c)
@@ -205,7 +207,9 @@ static func best(id: String) -> int:
 
 
 ## Keeps `score` for `id` if it beats the best. Returns true when it is a new best.
-static func record(id: String, score: int) -> bool:
+static func record(id: String, score: int, d: GameDynasty = null) -> bool:
+	if GameCreative.any(d):
+		return false   # a creative house keeps no best score
 	if id == "" or score <= best(id):
 		return false
 	var cf := ConfigFile.new()

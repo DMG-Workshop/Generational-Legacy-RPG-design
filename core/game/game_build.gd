@@ -142,6 +142,8 @@ static func check(d: GameDynasty, kind: String, x: int, y: int, z: int) -> Strin
 ## What a piece costs this family: its listed cost, less for a calling that builds cheaply (`build_cost_mult`; each
 ## material at least 1 of what it was, and the gold at least 1 when the piece takes any). Exactly the list with no calling.
 static func cost_of(d: GameDynasty, p: Dictionary) -> Dictionary:
+	if GameCreative.free_building(d):
+		return {"cost": {}, "gold": 0}   # a creative house that builds for free (and so is refunded nothing)
 	var m := GameSubclass.perk(d.heir, "build_cost_mult")
 	var cost := {}
 	for k in p["cost"]:

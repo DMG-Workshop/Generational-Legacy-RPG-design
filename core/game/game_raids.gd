@@ -105,7 +105,7 @@ static func applicable(d: GameDynasty, kind: String) -> bool:
 ## Time passes: for each whole year the world clock crossed, a raid may come. At most one is started, and none while
 ## an event is waiting. `year_end` is the world's year now (a parameter so a test can set it).
 static func on_years(d: GameDynasty, years: float, msgs: Array, year_end: float = -1.0) -> void:
-	if not has_target(d) or years <= 0.0 or d.state != "life":
+	if not has_target(d) or years <= 0.0 or d.state != "life" or GameCreative.safe(d):   # a creative safe house is never raided
 		return
 	var end := d.world.year if year_end < 0.0 else year_end
 	for y in range(int(floor(end - years)) + 1, int(floor(end)) + 1):

@@ -49,7 +49,7 @@ static func hurt(d: GameDynasty, x: int, y: int, z: int, n: int = 1) -> Dictiona
 static func cost(d: GameDynasty, x: int, y: int, z: int) -> Dictionary:
 	var kind := GameBuild.kind_at(d, x, y, z)
 	var lv := level(d, x, y, z)
-	if kind == "" or lv <= 0:
+	if kind == "" or lv <= 0 or GameCreative.free_building(d):   # a creative house that builds for free mends for free
 		return {"materials": {}, "gold": 0}
 	var p: Dictionary = GameBuild.pieces()[kind]
 	var mats := {}

@@ -116,6 +116,8 @@ static func found(d: GameDynasty, opts: Dictionary) -> Dictionary:
 		return {"ok": false, "text": c["text"]}
 	if (c["hard"] as Dictionary).is_empty():
 		return {"ok": true, "text": ""}
+	if GameCreative.any(d):   # a creative house is never a hard-mode one
+		return {"ok": false, "text": GameCreative.text("with_hard")}
 	if not is_fresh(d):
 		return {"ok": false, "text": text("too_late")}
 	d.hard = c["hard"]

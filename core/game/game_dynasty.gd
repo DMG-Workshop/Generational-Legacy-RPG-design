@@ -25,6 +25,7 @@ var house_goals: Dictionary = {}    # the goal the house chases and the ones it 
 var letters: Array = []             # letters from the dead, one per trigger (see GameLetters); saved only when not empty
 var rival_log: Dictionary = {}      # meetings with the rival houses and notices won from them (see GameRivals); saved only when not empty
 var hard: Dictionary = {}       # hard-mode options chosen at the founding (see GameHardMode); saved only when one is on
+var creative: Dictionary = {}   # creative-mode switches chosen at the founding (see GameCreative); saved only when one is on
 var world_event: Dictionary = {}    # the war, famine or golden age running now, or the rest after one (see GameWorldEvents); saved only when not empty
 var trials: Dictionary = {}     # the family's trial state: quest steps done, legacy gains, the trial under way, tries and waits (see GameTrials); saved only when not empty
 var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open world: {x, z, until (world_seconds)} (see GameSmoke); saved only while it burns
@@ -73,7 +74,7 @@ var auto_party: Dictionary = {}      # the player's Auto switches for party comm
 var command_round: GameRound = null  # the battle's command round, made on first use (see battle_round)
 
 
-static func new_game(p_seed: int, founder_name: String, class_id: String, bloodline_id: String, race_id: String = "human", p_sex: String = GameSex.MALE, p_subclass: String = "", p_hard: Dictionary = {}) -> GameDynasty:
+static func new_game(p_seed: int, founder_name: String, class_id: String, bloodline_id: String, race_id: String = "human", p_sex: String = GameSex.MALE, p_subclass: String = "", p_hard: Dictionary = {}, p_creative: Dictionary = {}) -> GameDynasty:
 	GameData.load_all()
 	var d := GameDynasty.new()
 	d.seed_value = p_seed
@@ -98,6 +99,8 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	d._coming_of_age()
 	if not p_hard.is_empty():   # hard-mode options are chosen here or never (choices the rules refuse found a plain house)
 		GameHardMode.found(d, p_hard)
+	if not p_creative.is_empty():   # creative switches likewise, here or never (refused beside hard mode: see GameCreative.found)
+		GameCreative.found(d, p_creative)
 	return d
 
 
@@ -421,7 +424,7 @@ static func _span_text(years: float) -> String:
 
 
 func can_found_family() -> bool:
-	return not heir.family_founded and heir.age >= heir.family_min_age()
+	return not heir.family_founded and (heir.age >= heir.family_min_age() or GameCreative.ageless(self))   # a heir whose time stands still never reaches the age
 
 
 func can_retire() -> bool:
@@ -889,10 +892,13 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameSkills.on_years(self, msgs)
 	GameFeats.on_years(self, msgs)
 	GameSkillTree.on_years(self, msgs)
-	heir.age += years
+	var ageless: bool = GameCreative.ageless(self)   # a creative house whose time stands still (nothing changes for any other)
+	if not ageless:
+		heir.age += years
 	world.advance(years, rng)
 	GameWorldEvents.on_years(self, years, msgs)   # a war, a famine or a golden age may begin or end
-	party.on_years(self, years, msgs)
+	if not ageless:
+		party.on_years(self, years, msgs)
 	GameRanch.on_years(self, years, msgs)
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided
 	GameMount.sync(self)   # a horse grown old, unhappy or lost to a raid carries as it now is
@@ -909,6 +915,8 @@ func _pass_years(years: float, msgs: Array) -> Array:
 		_check_milestone("midlife")
 	if heir.age >= heir.lifespan * float(GameData.bal("elder_fraction")):
 		_check_milestone("elder_years")
+	if ageless:
+		return msgs   # no sickness and no death roll: the line passes on only when the player passes the torch
 	GameDisease.on_years(self, years, msgs)
 	# Covers every year since the last roll, including years lost to defeats and disasters.
 	var dies := rng.randf() < heir.old_age_death_chance(heir.hazard_age, heir.age)
@@ -1193,6 +1201,8 @@ func to_dict() -> Dictionary:
 		out["auto_party"] = auto_party
 	if not hard.is_empty():   # only for a house founded with a hard-mode option
 		out["hard"] = hard
+	if not creative.is_empty():   # only for a house founded in creative mode
+		out["creative"] = creative
 	if not rivals.is_empty():   # only once an heir has been passed over on the succession screen
 		out["rivals"] = rivals
 	if not bloodline.is_empty():   # only once the player has chosen something of the bloodline (GameBloodline)
@@ -1275,6 +1285,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 				g.auto_party[k] = ap[k]
 	g.loot = GamePlague.load_loot(d.get("loot", {})) if g.state == "life" else {}
 	g.hard = GameHardMode.load_state(d.get("hard"))
+	g.creative = GameCreative.load_state(d.get("creative")) if g.hard.is_empty() else {}   # never both (GameCreative.found)
 	g.rivals = GameGrudges.load_list(d.get("rivals", []))
 	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	g.saga = GameSaga.load_state(d.get("saga", {}))

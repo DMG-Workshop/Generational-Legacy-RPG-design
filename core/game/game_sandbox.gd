@@ -564,6 +564,8 @@ func _realm_tick() -> void:
 ## A creature of the floor in `chase` that reaches the heir fights them, with the others hunting within `contact_join` (up to `contact_max`): the open world's
 ## kind of fight (GameDynasty.start_encounter with each creature's own level). They are taken off the floor until it is over.
 func _realm_contact() -> bool:
+	if GameCreative.peaceful(d):
+		return false   # a creative house founded peaceful is never set on
 	var realm := realm_here()
 	var me := heir_point()
 	var first := -1
@@ -1279,6 +1281,8 @@ func _contact() -> bool:
 		return false   # nothing reaches the heir upstairs or indoors
 	if GameSmoke.covers(d, heir_point().x, heir_point().y):
 		return false   # nor a heir inside a smoke cloud
+	if GameCreative.peaceful(d):
+		return false   # nor anyone of a creative house founded peaceful
 	var me := heir_point()
 	var first := -1
 	for i in creatures.size():
@@ -1426,7 +1430,7 @@ func landmark_dwellers() -> Array:
 ## first of which starts its fight. A landmark is let off `armed` once the heir is `leave_mult` times its range away, so leaving and coming back is a new
 ## visit (still held by the landmark's own cooldown). Nothing happens upstairs, indoors, in a fight or with the heir fallen.
 func _landmark_approach() -> bool:
-	if d.battle != null or d.state != "life" or storey() > 0 or space != "world":
+	if d.battle != null or d.state != "life" or storey() > 0 or space != "world" or GameCreative.peaceful(d):
 		return false
 	var me := heir_point()
 	for id in armed.keys():
