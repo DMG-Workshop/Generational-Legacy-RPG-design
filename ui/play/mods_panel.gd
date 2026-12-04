@@ -122,11 +122,16 @@ func _refused() -> void:
 		_line(GameMods.text("refused_more", {"n": GameText.num(probs.size() - 12)}), true)
 
 
+## A computer restarts with one button; a phone is never quit from a button (iOS forbids it, Android leaves by
+## Home or Back), so there the screen only says to close the game and open it again.
 func _restart_row() -> void:
 	if GameMods.restart_possible():
 		_button(GameMods.text("restart"), func(): GameMods.restart(get_tree()), "", "Restart")
 	else:
-		_button(GameMods.text("quit"), func(): get_tree().quit(), "", "Restart")
+		var l := Kit.label(GameMods.text("pending_phone"), 15, Kit.ACCENT)
+		l.name = "Restart"
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_child(l)
 
 
 ## Whether what the player has chosen differs from the mods in play since the start.
