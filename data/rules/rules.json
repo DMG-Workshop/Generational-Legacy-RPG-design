@@ -1,0 +1,16 @@
+{
+  "about": "Rules a mod may add (GameRules, docs/MODDING.md 'Rules'). The game ships none: a mod adds rules by id. A rule is {id, when, if, chance, then, once, text}.",
+  "settings": {
+    "max_rules": 64,
+    "max_effects": 8,
+    "max_condition_length": 300,
+    "max_tokens": 96,
+    "max_depth": 24,
+    "max_text_length": 400,
+    "max_once_saved": 256
+  },
+  "text": {
+    "level_up": "{name} reaches level {level}."
+  },
+  "rules": []
+}

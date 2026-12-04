@@ -185,10 +185,6 @@ Regenerate the fixture only from the commit before a deliberate behaviour change
 
 Autopilot changes are balance changes. The balance harness is `tools/balance_harness.gd` (not a test suite, so CI does not run it): the autopilot plays many dynasties and it reports the share of heirs slain in battle, which should stay in the 3-7% band. Run it before and after a change with the same arguments and show both figures. How to run it and how to read it, including why single seeds are noisy, is in `docs/BALANCE.md`. Its logic (`tools/balance.gd`) is covered by `tests/test_game_balance_tool.gd`.
 
-## Older prototype tests
-
-The `tests/test_*.gd` files that don't start with `test_game_` test the older prototype code (`core/battle`, `core/lineage`, `world/`, `ui/screens` and others) that the game does not use. Many of them extend `GutTest`, and the GUT addon is not in this repo, so they don't run as they are. Don't treat them as a gate. Check them before relying on them.
-
 ## Screenshots
 
 `tools/screenshots.gd` draws 15 key screens (the title, the life screen, the shop, map, house, looks, skill tree and chronicle panels, the chronicle's Titles tab, the menu, an event, two battles in different lands, and the life and battle screens at phone size) with the real renderer on a virtual display, with reduced motion and fixed seeds, and compares them with the PNGs in `tests/screenshots`. It takes about 10 seconds. On one machine the drawing repeats exactly: a second run differs by 0 pixels, and a renamed button moves about 400. So the allowance is tiny (`tools/screenshot_diff.gd`), and `.github/workflows/screenshots.yml` fails a pull request that changes a screen without updating its stored image. The workflow always keeps what it drew, with a diff image for each screen that differs, as an artifact.

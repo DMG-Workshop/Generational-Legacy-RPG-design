@@ -47,9 +47,7 @@ static func _load() -> void:
 
 
 static func _read(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var v: Variant = GameData.read(path)
 	return v if typeof(v) == TYPE_DICTIONARY else {}
 
 

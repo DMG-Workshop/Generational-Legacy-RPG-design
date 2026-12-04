@@ -24,7 +24,7 @@ static var _cache: Dictionary = {}   # "id:tint" -> [Texture2D]
 static func data() -> Dictionary:
 	if not _loaded:
 		_loaded = true
-		var v = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		var v: Variant = GameData.read(PATH)
 		_data = v if typeof(v) == TYPE_DICTIONARY else {}
 	return _data
 
@@ -37,7 +37,7 @@ static func reset() -> void:
 
 ## The elements of data/combat/elements.json: every one has a bolt and a burst.
 static func element_ids() -> Array:
-	var v = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat/elements.json"))
+	var v: Variant = GameData.read("res://data/combat/elements.json")
 	return (v.get("elements", {}) as Dictionary).keys() if typeof(v) == TYPE_DICTIONARY and typeof(v.get("elements")) == TYPE_DICTIONARY else []
 
 

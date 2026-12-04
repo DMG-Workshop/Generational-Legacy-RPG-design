@@ -27,6 +27,7 @@
       {"id": "slots", "label": "Load / Save slots", "hint": "Choose a slot, copy or restore a backup, export or import a file."},
       {"id": "options", "label": "Options", "hint": "Sound, graphics, accessibility, text size and more."},
       {"id": "controls", "label": "Controls", "hint": "Change the open world's keys and buttons."},
+      {"id": "mods", "label": "Mods", "hint": "Turn data mods on and off, set their order, and see why a mod cannot be played."},
       {"id": "about", "label": "About", "hint": "Credits and where the game keeps its files."},
       {"id": "quit", "label": "Quit", "hint": "Leave the game."}
     ],

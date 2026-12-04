@@ -11,8 +11,7 @@ static var _spec: Dictionary = {}
 
 static func spec() -> Dictionary:
 	if _spec.is_empty():
-		var f := FileAccess.open(PATH, FileAccess.READ)
-		var parsed = JSON.parse_string(f.get_as_text()) if f != null else null
+		var parsed: Variant = GameData.read(PATH)
 		_spec = parsed.get("events", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
 	return _spec
 

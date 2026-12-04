@@ -185,6 +185,30 @@ static func siege(d: GameDynasty) -> Dictionary:
 	return v if typeof(v) == TYPE_DICTIONARY else {}
 
 
+## Why no army may come against the house in year `y`, as the War Room's line ("" when one may): a new house has
+## `grace_gens` generations of grace, an heir faces at most `per_heir` sieges, and `rest_years` pass after each.
+static func siege_why_not(d: GameDynasty, y: int) -> String:
+	var s: Dictionary = data()["sieges"]
+	if d.gen <= int(s["grace_gens"]):
+		return text("siege_grace", {"n": GameText.num(int(s["grace_gens"]) + 1)})
+	if _house_levels(d) < int(s["min_house"]):
+		return text("siege_none", {"n": GameText.num(int(s["min_house"]))})
+	var last := last_siege(d)
+	if not last.is_empty():
+		if int(last["gen"]) == d.gen and int(last["count"]) >= int(s["per_heir"]):
+			return text("siege_once", {"heir": d.heir.name})
+		var left := int(last["year"]) + int(s["rest_years"]) - y
+		if left > 0:
+			return text("siege_rest", {"n": GameText.num(left)})
+	return ""
+
+
+## When the last army came: {year, gen, count} (count: sieges this generation), or {} before the first.
+static func last_siege(d: GameDynasty) -> Dictionary:
+	var v: Variant = d.saga.get("siege_last", {})
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+
 static func _house_levels(d: GameDynasty) -> int:
 	var n := 0
 	for k in d.house:
@@ -386,8 +410,10 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 			if int(siege(d)["year"]) + 1 < y and not fighting:
 				_breach(d, told)
 			continue
-		if _house_levels(d) >= int(s["min_house"]) and _dice(d, ["siege", y]).randf() < float(s["yearly"]):
+		if siege_why_not(d, y) == "" and _dice(d, ["siege", y]).randf() < float(s["yearly"]):
+			var last := last_siege(d)
 			d.saga["siege"] = {"year": y, "foes": int(s["foes"])}
+			d.saga["siege_last"] = {"year": y, "gen": d.gen, "count": (int(last["count"]) if int(last.get("gen", -1)) == d.gen else 0) + 1}
 			told.append(text("siege_begins"))
 	for m in told:
 		msgs.append(m)
@@ -417,6 +443,9 @@ static func load_into(v: Dictionary, out: Dictionary) -> void:
 	var s: Variant = v.get("siege")
 	if typeof(s) == TYPE_DICTIONARY and typeof(s.get("year")) in [TYPE_INT, TYPE_FLOAT]:
 		out["siege"] = {"year": int(s["year"]), "foes": clampi(GameSaga._i(s.get("foes"), 3), 1, 6)}
+	var sl: Variant = v.get("siege_last")
+	if typeof(sl) == TYPE_DICTIONARY and typeof(sl.get("year")) in [TYPE_INT, TYPE_FLOAT] and typeof(sl.get("gen")) in [TYPE_INT, TYPE_FLOAT]:
+		out["siege_last"] = {"year": int(sl["year"]), "gen": maxi(1, int(sl["gen"])), "count": maxi(1, GameSaga._i(sl.get("count"), 1))}
 	var b: Variant = v.get("bounties")
 	if typeof(b) == TYPE_DICTIONARY:
 		for y in b:
@@ -457,6 +486,13 @@ static func validate() -> Array:
 		for st in s.get("stats", {}):
 			if st not in GameHeir.STATS:
 				out.append("ageing stage %s: unknown stat %s" % [s["id"], st])
+	var sg: Dictionary = d["sieges"]
+	if float(sg.get("yearly", 0)) <= 0.0 or float(sg.get("yearly", 0)) > 1.0:
+		out.append("sieges: yearly is a chance above 0, at most 1")
+	if int(sg.get("grace_gens", -1)) < 1:
+		out.append("sieges: a new house needs grace_gens of 1 or more")
+	if int(sg.get("rest_years", -1)) < 0 or int(sg.get("per_heir", 0)) < 1:
+		out.append("sieges: rest_years is 0 or more and per_heir 1 or more")
 	for f in d["formations"].values():
 		if float(f["party_taken"]) <= 0.0 or float(f["party_dealt"]) <= 0.0:
 			out.append("a formation needs positive multipliers")

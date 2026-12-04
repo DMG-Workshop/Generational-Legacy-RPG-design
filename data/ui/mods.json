@@ -1,0 +1,31 @@
+{
+  "note": "The Mods screen's words (ui/play/mods_panel.gd) and the limits on importing a mod (GameMods.import_zip). How a mod is made is in docs/MODDING.md.",
+  "import": {"max_files": 2000, "max_bytes": 20000000, "kept": ["json", "txt", "md"]},
+  "text": {
+    "title": "Mods",
+    "about": "Mods change the game's data: new feats, spells, creatures, items and events, or changed numbers. They are data only, never code. The game checks every mod set before playing it, and saves remember which mods they were made with.",
+    "where": "Mods live in {dir}.",
+    "none": "No mods are installed. Put a mod's folder in the mods folder, or import a mod's .zip.",
+    "on": "On",
+    "off": "Off",
+    "turn_on": "Turn on",
+    "turn_off": "Turn off",
+    "earlier": "Earlier",
+    "later": "Later",
+    "by": "{version} by {author}",
+    "order": "Mods apply in this order; where two change the same thing, the later one wins.",
+    "pending": "Your changes take effect when the game starts again.",
+    "pending_phone": "Your changes take effect when the game starts again: close the game and open it.",
+    "restart": "Restart now",
+    "refused_title": "Mods turned off",
+    "refused_more": "...and {n} more.",
+    "dismiss": "Dismiss",
+    "open_folder": "Open the mods folder",
+    "import": "Import a mod (.zip)",
+    "imported": "Installed {name} {version}. Turn it on, then restart.",
+    "close": "Close",
+    "must_restart": "The mods were turned off because the game's checks found problems. The game must start again without them.",
+    "save_differs": "This house was {line}. It may play differently.",
+    "replay_differs": "This replay was {line}: it would not play out the same."
+  }
+}

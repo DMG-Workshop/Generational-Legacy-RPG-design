@@ -24,11 +24,9 @@ static var _memo := {}   # every texture and box made, kept alive
 
 static func data() -> Dictionary:
 	if _cache.is_empty():
-		var f := FileAccess.open(PATH, FileAccess.READ)
-		if f != null:
-			var parsed: Variant = JSON.parse_string(f.get_as_text())
-			if typeof(parsed) == TYPE_DICTIONARY:
-				_cache = parsed
+		var parsed: Variant = GameData.read(PATH)
+		if typeof(parsed) == TYPE_DICTIONARY:
+			_cache = parsed
 	return _cache
 
 
