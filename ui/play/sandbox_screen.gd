@@ -44,6 +44,8 @@ const Glide := preload("res://ui/play/glide.gd")
 const SkyLife := preload("res://ui/play/sky_life.gd")
 const MoveMarker := preload("res://ui/play/move_marker.gd")
 const WorldCamera := preload("res://ui/play/world_camera.gd")
+const World3DView := preload("res://ui/play/world3d_view.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const BAR := 56.0
 
 ## Someone near the heir took a step, for the sound to answer (drawing only; see Glide): `who` is how the screen names them, `kind` heir,
@@ -91,6 +93,11 @@ var skinned := false        # the header, the action bar and the ring wear the s
 var header_plate: Control   # the heir's name and gold in the header (skinned only)
 var map: Control          # clips the tile view to the map area, under the bar and the overlay
 var tile_view: TileView   # the ground, as tile chunks
+## The 2.5D view of the open world (World3DView), made when the Graphics setting "World view" is 2.5D and shown in place of the tile
+## view on the open world's ground floor while walking; indoors, upstairs and while building the tile view is shown (batch 1).
+var view3d: World3DView = null
+var _frame_dt := 0.0
+var _last_figures: Array = []   # what the 2.5D view was handed this frame (its level tags are drawn from it)
 var glow_layer: Control   # over the map: the glow of hearths, forges and lit windows at night (WorldLook)
 var sky_layer: Control    # over that: fog, rain, snow and the vignette (WorldLook)
 var overlay: Control      # the route, buildings, creatures, heir, ghost and stick, over the tiles
@@ -236,6 +243,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var d: GameDynasty = app.dynasty
+	_frame_dt = delta
 	if _fight != null:
 		return   # a fight is on over the map: it ends in _fight_over, even if the heir falls in it
 	if d.state != "life":
@@ -263,6 +271,8 @@ func _process(delta: float) -> void:
 	var mv: Vector2 = inp["move"]
 	if fingers.steering() and fingers.move().length() > 0.0:
 		mv = fingers.move()   # a finger on the stick steers over the keys
+	if in_3d() and bool(World3DView.setting("screen_relative_moves")):
+		mv = view3d.screen_to_world(mv)   # 2.5D: up the screen is away from the camera, whichever way that is on the ground
 	if mv.length() < 0.001 and mode == "walk" and _walk_held() and not UiSettings.touch():
 		mv = _mouse_walk()   # holding the walk button walks toward the cursor
 	_walk_wait -= delta
@@ -301,7 +311,7 @@ func _process(delta: float) -> void:
 				last_line = str(rm["line"])
 	if not sb.dirty.is_empty():
 		for c in sb.dirty:
-			tile_view.refresh_cell(int(c.x), int(c.y))   # a node gathered, a shaft dug: its tile looks different
+			_refresh_cell(int(c.x), int(c.y))   # a node gathered, a shaft dug: its tile looks different
 		sb.dirty.clear()
 	if sb.arrived != "":
 		last_line = str(sb.log[sb.log.size() - 1]["text"])   # walked into a place: say so
@@ -582,7 +592,7 @@ func _thing_menu(p: Vector2, area: Vector2, at: Vector2) -> void:
 	var acts := sb.thing_actions(named)
 	if acts.is_empty():
 		return
-	var tile := tile_at(p, area, sb.heir, cam, _cell())
+	var tile := _tile_under(p, area)
 	var menu := PopupMenu.new()
 	menu.set_meta("modal", true)
 	if skinned:
@@ -633,6 +643,9 @@ func _thing_act(named: Dictionary, action: String, tile: Vector2i) -> void:
 ## The direction toward the cursor from the heir while the right button is held (a unit vector; zero close to the heir).
 func _mouse_walk() -> Vector2:
 	var area := Vector2(size.x, size.y - BAR)
+	if in_3d():   # 2.5D: toward the ground under the cursor, from where the heir is drawn
+		var off: Vector2 = view3d.pick_point(get_local_mouse_position() - Vector2(0, BAR)) - (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5))
+		return Vector2.ZERO if off.length() < float(setting("walk_deadzone_cells")) else off.normalized()
 	return walk_toward(get_local_mouse_position() - Vector2(0, BAR), area, cam, _cell(), float(setting("walk_deadzone_cells")))
 
 
@@ -645,9 +658,38 @@ static func walk_toward(p: Vector2, area: Vector2, cam_tiles: Vector2, cell: flo
 	return off.normalized()
 
 
-## The point of the open world under a screen position, in tiles (fractions kept).
+## The point of the open world under a screen position, in tiles (fractions kept). In 2.5D it is where the camera's ray through the point
+## meets the ground (or the feet of the figure drawn there): World3DView.pick_point.
 func _point_at(p: Vector2, area: Vector2) -> Vector2:
+	if in_3d():
+		return view3d.pick_point(p)
 	return Vector2(sb.heir) + cam + (p - area * 0.5) / _cell()
+
+
+## The tile under a point of the map area: `tile_at` from above, the tile of `_point_at` in 2.5D.
+func _tile_under(p: Vector2, area: Vector2) -> Vector2i:
+	if in_3d():
+		var pt := _point_at(p, area)
+		return Vector2i(floori(pt.x), floori(pt.y))
+	return tile_at(p, area, sb.heir, cam, _cell())
+
+
+## Whether the open world is drawn in 2.5D now: the setting is on and the view is up (the open world's ground floor, walking).
+func in_3d() -> bool:
+	return view3d != null and view3d.visible
+
+
+## Whether the 2.5D view should show: the setting, on the open world's ground floor, walking (indoors, upstairs and while building the
+## top-down tile view is shown: batch 1).
+func wants_3d() -> bool:
+	return GraphicsSettings.world_view() == "25d" and sb != null and sb.space == "world" and sb.storey() == 0 and sb.build_level == 0 and mode == "walk"
+
+
+## Redraws a tile whose look changed, in whichever view is kept.
+func _refresh_cell(x: int, z: int) -> void:
+	tile_view.refresh_cell(x, z)
+	if view3d != null:
+		view3d.refresh_cell(x, z)
 
 
 ## A double click, with a mouse: use what is clicked. Beside the heir (or on them), Use at once; further off, walk there and use it
@@ -655,7 +697,7 @@ func _point_at(p: Vector2, area: Vector2) -> Vector2:
 func _double_click(p: Vector2, area: Vector2) -> void:
 	if p.y < 0.0 or p.y > area.y or mode != "walk":
 		return
-	var tile := tile_at(p, area, sb.heir, cam, _cell())
+	var tile := _tile_under(p, area)
 	var named := sb.name_at(_point_at(p, area).x, _point_at(p, area).y)
 	if named.is_empty():
 		_tap(p, area)   # bare ground: a double click only walks there, like a click
@@ -681,7 +723,7 @@ func _tap(p: Vector2, area: Vector2) -> void:
 	if p.y < 0.0 or p.y > area.y:
 		return
 	_use_when_there = false
-	var tile := tile_at(p, area, sb.heir, cam, _cell())
+	var tile := _tile_under(p, area)
 	if mode == "walk" and not UiSettings.touch():   # with a mouse, a click on a thing names it, over it, and goes no further
 		var point := _point_at(p, area)
 		var named := sb.name_at(point.x, point.y)
@@ -1333,7 +1375,7 @@ func _build() -> void:
 	var r := sb.build(build_kind, facing_dir.x, facing_dir.y)
 	last_line = str(r["text"])
 	if r["ok"]:
-		tile_view.refresh_cell(sb.heir.x + facing_dir.x, sb.heir.y + facing_dir.y)
+		_refresh_cell(sb.heir.x + facing_dir.x, sb.heir.y + facing_dir.y)
 		_save()
 	_refresh_status()
 	queue_redraw()
@@ -1361,7 +1403,7 @@ func _raise_house() -> void:
 		var rect: Rect2i = r["rect"]
 		for x in range(rect.position.x - 1, rect.end.x + 1):
 			for z in range(rect.position.y - 1, rect.end.y + 1):
-				tile_view.refresh_cell(x, z)
+				_refresh_cell(x, z)
 		house_preview = false
 		_save()
 	_refresh_status()
@@ -1372,7 +1414,7 @@ func _repair() -> void:
 	var r := sb.repair_at(facing_dir.x, facing_dir.y)
 	last_line = str(r["text"])
 	if r["ok"]:
-		tile_view.refresh_cell(sb.heir.x + facing_dir.x, sb.heir.y + facing_dir.y)
+		_refresh_cell(sb.heir.x + facing_dir.x, sb.heir.y + facing_dir.y)
 		_save()
 	_refresh_status()
 	queue_redraw()
@@ -1382,7 +1424,7 @@ func _remove() -> void:
 	var r := sb.remove_at(facing_dir.x, facing_dir.y)
 	last_line = str(r["text"])
 	if r["ok"]:
-		tile_view.refresh_cell(sb.heir.x + facing_dir.x, sb.heir.y + facing_dir.y)
+		_refresh_cell(sb.heir.x + facing_dir.x, sb.heir.y + facing_dir.y)
 		_save()
 	_refresh_status()
 	queue_redraw()
@@ -1580,6 +1622,8 @@ func _sync_tiles() -> void:
 	var d: GameDynasty = app.dynasty
 	var area := Vector2(size.x, size.y - BAR)
 	var cell := _cell()
+	if _sync_3d(area):
+		return
 	var centre := Vector2(sb.heir) + cam
 	var light := clampf(float(GameDay.look(d)["light"]), float(setting("dim_floor")), 1.0)
 	map.size = area
@@ -1595,6 +1639,135 @@ func _sync_tiles() -> void:
 	GateArt.warm(d, Rect2i(floori(centre.x - half.x), floori(centre.y - half.y), ceili(half.x * 2.0), ceili(half.y * 2.0)), sb.realm_here())   # the arches' pictures are made here, not while drawing
 
 
+## The 2.5D view, when it is wanted (see `wants_3d`): made the first time, shown in place of the tile view and brought to this frame
+## (the camera after where the heir is drawn, the figures, the markers). True when it is shown. When it is not wanted it is hidden, and
+## let go once the setting is back to the view from above.
+func _sync_3d(area: Vector2) -> bool:
+	if not wants_3d():
+		if view3d != null:
+			if GraphicsSettings.world_view() != "25d":
+				view3d.queue_free()
+				view3d = null
+			else:
+				view3d.visible = false
+		tile_view.visible = true
+		return false
+	var d: GameDynasty = app.dynasty
+	if view3d == null:
+		view3d = World3DView.new()
+		view3d.setup(d)
+		map.add_child(view3d)
+	view3d.visible = true
+	tile_view.visible = false
+	map.size = area
+	var look := GameDay.look(d)
+	view3d.sync(Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) + camera.look_shown, _cell(), area, _frame_dt, look)
+	_last_figures = _figures_3d(look)
+	view3d.set_figures(_last_figures)
+	view3d.set_markers(_markers_3d())
+	return true
+
+
+## The figures of the open world for the 2.5D view, as World3DView.set_figures wants them: the heir, the companions, the creatures (and
+## the landmarks' dwellers) and the villagers and gate guards out of doors, from the same SpriteArt pictures and frames as from above,
+## at their glided places, facing the way they move, dimmed at night. The heads of those who speak are noted for their bubbles.
+func _figures_3d(look: Dictionary) -> Array:
+	var d: GameDynasty = app.dynasty
+	var light := float(look["light"])
+	var tint := World3DView.figure_tint(Color.WHITE.darkened(float(setting("night_dim")) * (1.0 - light)), look)
+	var fig_h := float(setting("figure_tiles"))
+	var out: Array = []
+	_bubble_pos.clear()
+	var tex: Texture2D = SpriteArt.figure(d.heir)
+	if tex != null:
+		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0)})
+	for a in sb.companions:
+		var ptex: Texture2D = _party_figure(str(a["id"]))
+		if ptex == null:
+			continue
+		var key := "p%s" % a["id"]
+		var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
+		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0)})
+	for a in sb.creatures + sb.landmark_dwellers():
+		if not GameWeatherFx.seen_by_heir(d, sb.heir_point(), float(a["x"]), float(a["z"])):
+			continue   # out in the fog past the heir's sight
+		var ctex: Texture2D = SpriteArt.creature(str(a["id"]))
+		if ctex == null:
+			continue
+		var key := "c%s" % a["uid"]
+		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
+		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles")))
+		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
+	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
+	for w in GameVillagers.walkers_near(d, centre.x, centre.y, view3d.view_radius(), GameDay.hour(d)):
+		var vtex := _villager_tex(w)
+		if vtex == null:
+			continue
+		var key := "v%s" % w["id"]
+		var gp := _gpos(key, "villager", float(w["x"]), float(w["z"]))
+		var vh := fig_h * float(w["scale"])
+		out.append({"key": key, "tex": _shown(_villager_frames(w), vtex, key, Vector2(float(w["x"]), float(w["z"]))), "x": gp.x, "z": gp.y,
+			"h": vh, "flip": _villager_flip(w, int(w["dx"]) < 0), "tint": tint, "lift": _lift(key, 1.0)})
+		_bubble_pos[str(w["id"])] = Vector2(0, BAR) + view3d.project(gp.x, gp.y, view3d.stand_y(gp.x, gp.y) + vh)
+	return out
+
+
+## The small boxes the 2.5D view stands in for things on the ground that have no 3D art yet (batch 1): loot lying where the dead fell,
+## the camp, caravans, market stalls, trial sites, waygates and dungeon entrances.
+func _markers_3d() -> Array:
+	var d: GameDynasty = app.dynasty
+	var view: Rect2i = view3d.visible_tiles
+	var out: Array = []
+	for p in GameDrops.lying(d):
+		if view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))):
+			out.append({"kind": "drop", "x": float(p["x"]), "z": float(p["z"])})
+	if GameCamp.active(sb):
+		out.append({"kind": "camp", "x": float(sb.camp["x"]) + 0.5, "z": float(sb.camp["z"]) + 0.5})
+	for st in GameCaravans.in_rect(d, view):
+		out.append({"kind": "caravan", "x": float(st["x"]), "z": float(st["z"])})
+	for st in GameNightLife.stalls_in(d, view) + GameTownLife.stalls_in(d, view):
+		out.append({"kind": "stall", "x": float(int(st["x"])) + 0.5, "z": float(int(st["z"])) + 0.5})
+	for t in GameTrials.sites(d):
+		if view.has_point(Vector2i(int(t["x"]), int(t["z"]))):
+			out.append({"kind": "site", "x": float(int(t["x"])) + 0.5, "z": float(int(t["z"])) + 0.5})
+	for g in GateArt.in_view(d, view):
+		var gr: Rect2i = g["rect"]
+		out.append({"kind": "gate", "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.5, "w": float(gr.size.x), "h": 1.0})
+	for e in GameDungeonArt.entrances_in(view):
+		var er: Rect2i = e["rect"]
+		out.append({"kind": "entrance", "x": float(er.position.x) + float(er.size.x) * 0.5, "z": float(er.position.y) + float(er.size.y) * 0.5, "w": float(er.size.x), "h": float(er.size.y)})
+	return out
+
+
+## What is drawn over the 2.5D view: the route and the mark where a click walks to, the creatures' level tags, the speech bubbles and a
+## click's name tag, each placed with World3DView.project (the night's light and tint are the 3D view's own).
+func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
+	var v := view3d
+	var cell: float = v.px_per_unit
+	for t in sb.route:
+		var rt: Vector2i = t
+		c.draw_circle(origin + v.project(float(rt.x) + 0.5, float(rt.y) + 0.5, v.stand_y(float(rt.x) + 0.5, float(rt.y) + 0.5)), maxf(2.0, cell * 0.12), _rgb(colors["route"]))
+	if move_marker.active:
+		var mt := Vector2(move_marker.tile) + Vector2(0.5, 0.5)
+		move_marker.paint(c, origin + v.project(mt.x, mt.y, v.stand_y(mt.x, mt.y)), cell, _rgb(colors["route"]))
+	for f in _last_figures:
+		if f.has("creature") and GameSandbox.level_of(f["creature"]) > 0:
+			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
+			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
+	_paint_bubbles(c)
+	if not _name_tag.is_empty():
+		if int(_name_tag["until"]) < Time.get_ticks_msec():
+			_name_tag = {}
+		else:
+			var pt: Vector2 = _name_tag["point"]
+			_paint_tag_at(c, origin + v.project(pt.x, pt.y, v.stand_y(pt.x, pt.y) + float(setting("figure_tiles"))) - Vector2(0, 6.0), str(_name_tag["text"]))
+			queue_redraw()
+
+
 ## What is drawn over the tiles: the night's tint, the route, creatures, companions, the build ghost, the heir and the touch stick.
 func _paint(c: Control) -> void:
 	if glow_layer != null:
@@ -1607,6 +1780,10 @@ func _paint(c: Control) -> void:
 	var colors: Dictionary = GameSandbox.data()["colors"]
 	var look := GameDay.look(d)
 	var centre := Vector2(sb.heir) + cam
+	if in_3d():
+		_paint_3d(c, origin, colors)
+		_paint_stick(c, origin, area, colors)
+		return
 	if sb.space == "world":
 		WorldLook.paint_grade(c, Rect2(origin, area), look)   # the sun's warmth by day, the night's tint as the light fails (indoors: no night, and none of the open world's route, creatures or companions to draw)
 	var outdoors := sb.space == "world"   # indoors none of the open world's route, creatures or companions is on this floor
@@ -1633,6 +1810,11 @@ func _paint(c: Control) -> void:
 		var rc := sb.house_rect(int(sz[0]), int(sz[1]), facing_dir.x, facing_dir.y)
 		var rp := origin + (Vector2(rc.position) - centre) * cell + area * 0.5
 		c.draw_rect(Rect2(rp, Vector2(rc.size) * cell), Color(0.95, 0.85, 0.3, 0.9), false, maxf(2.0, cell * 0.1))
+	_paint_stick(c, origin, area, colors)
+
+
+## The touch stick: where the thumb steers, or at rest a faint ring where it falls.
+func _paint_stick(c: Control, origin: Vector2, area: Vector2, colors: Dictionary) -> void:
 	var radius := WorldInput.setting("touch_stick_radius_px")
 	if fingers.steering():
 		var base := _rgb(colors["stick_base"])
@@ -1648,8 +1830,8 @@ func _paint(c: Control) -> void:
 ## The night's lights, drawn added to the picture: hearths and anvils the family built, camp fires and other glyphs that shine, and the
 ## lit windows of the town's buildings (WorldLook). Only the open world has any.
 func _paint_glow(c: Control) -> void:
-	if sb == null or sb.space != "world":
-		return
+	if sb == null or sb.space != "world" or in_3d():
+		return   # (the 2.5D view's lights come in a later batch)
 	var look := GameDay.look(app.dynasty)
 	if WorldLook.night_glow(look) <= 0.0:
 		return
@@ -1674,6 +1856,10 @@ func _paint_sky(c: Control) -> void:
 		WorldLook.paint_fog(c, rect, look)
 		var cell := _cell()
 		var heir_px := Vector2(0, BAR) + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - (Vector2(sb.heir) + cam)) * cell + rect.size * 0.5
+		if in_3d():
+			var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+			heir_px = Vector2(0, BAR) + view3d.project(hp.x, hp.y, view3d.stand_y(hp.x, hp.y))
+			cell = view3d.px_per_unit
 		SkyLife.paint_veil(c, app.dynasty, rect, heir_px, cell)   # past the heir's sight in fog and storm the world fades
 		WorldLook.paint_weather(c, rect, look)
 	WorldLook.paint_vignette(c, rect, look)
@@ -1897,9 +2083,13 @@ func _paint_name(c: Control, origin: Vector2, area: Vector2, centre: Vector2, ce
 	if int(_name_tag["until"]) < Time.get_ticks_msec():
 		_name_tag = {}
 		return
-	var font := ThemeDB.fallback_font
-	var text := str(_name_tag["text"])
 	var at: Vector2 = origin + (Vector2(_name_tag["point"]) - Vector2(0.5, 0.5) - centre) * cell + area * 0.5 - Vector2(0, cell * 0.9)
+	_paint_tag_at(c, at, str(_name_tag["text"]))
+
+
+## A name tag whose bottom middle is at `at`.
+func _paint_tag_at(c: Control, at: Vector2, text: String) -> void:
+	var font := ThemeDB.fallback_font
 	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
 	var box := Rect2(at + Vector2(-sz.x * 0.5 - 6.0, -sz.y - 4.0), sz + Vector2(12.0, 6.0))
 	if skinned:

@@ -322,6 +322,12 @@ func set_graphics(id: String) -> void:
 	_relayout()
 
 
+## The menu's World view: the open world drawn from above ("top") or in 2.5D ("25d"). The open world follows it at once.
+func set_world_view(id: String) -> void:
+	GraphicsSettings.set_world_view(id)
+	_relayout()
+
+
 func set_battery_saver(on: bool) -> void:
 	GraphicsSettings.set_battery_saver(on)
 	GraphicsSettings.apply()

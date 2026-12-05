@@ -1,7 +1,8 @@
 ## Graphics settings (roadmap item 37): a quality preset (pixel scale, effects, frame cap) and a battery saver that
 ## lies over it, from data/ui/graphics.json. The choice is kept in settings.cfg beside the text size, never in the
 ## save. `apply` hands the frame cap and the low-processor mode to the engine and the weather particles to the
-## scenery painter; `pixel_scale` waits for the 3D renderer. Rendering side only: nothing here touches a dynasty.
+## scenery painter; `pixel_scale` is read by the 2.5D world view (ui/play/world3d_view.gd). The world view itself ("top" or "25d",
+## `world_view`) is kept beside them. Rendering side only: nothing here touches a dynasty.
 extends RefCounted
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
@@ -9,6 +10,9 @@ const SceneryArt := preload("res://ui/play/scenery_art.gd")
 const PATH := "res://data/ui/graphics.json"
 
 static var _cache: Dictionary = {}
+static var _view := ""          # the world view read last, kept until a setting is stored or the settings file changes
+static var _view_rev := -1
+static var _view_path := ""
 
 
 static func data() -> Dictionary:
@@ -43,6 +47,39 @@ static func battery_saver() -> bool:
 
 static func set_battery_saver(on: bool) -> bool:
 	return UiSettings.store("battery_saver", "on" if on else "off")
+
+
+## The ways the open world can be drawn, in the menu's order ("top", "25d").
+static func world_views() -> Array:
+	return (data()["world_view"]["order"] as Array).duplicate()
+
+
+## How the open world is drawn: the stored view if the game knows it, else the data's default ("top"). Read once and kept until
+## a setting is stored (UiSettings.revision) or the settings file is another, so the open world may ask every frame.
+static func world_view() -> String:
+	if _view == "" or _view_rev != UiSettings.revision or _view_path != UiSettings.path:
+		var v: Variant = UiSettings.stored("world_view", "")
+		_view = str(v) if typeof(v) == TYPE_STRING and world_views().has(str(v)) else str(data()["world_view"]["default"])
+		_view_rev = UiSettings.revision
+		_view_path = UiSettings.path
+	return _view
+
+
+static func set_world_view(id: String) -> bool:
+	if not world_views().has(id):
+		return false
+	var done := UiSettings.store("world_view", id)
+	_view = ""
+	return done
+
+
+## The menu's words for a view: its name, and what it does.
+static func world_view_name(id: String) -> String:
+	return str(data()["world_view"]["names"].get(id, id))
+
+
+static func world_view_about(id: String) -> String:
+	return str(data()["world_view"]["about"].get(id, ""))
 
 
 static func preset_def(id: String) -> Dictionary:
@@ -90,7 +127,7 @@ static func apply() -> void:
 static func validate() -> Array:
 	var bad: Array = []
 	var dat: Dictionary = data()
-	for k in ["order", "default_desktop", "default_mobile", "levels", "presets", "battery_saver", "effect_levels"]:
+	for k in ["order", "default_desktop", "default_mobile", "levels", "presets", "battery_saver", "effect_levels", "world_view"]:
 		if not dat.has(k):
 			bad.append("graphics.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -130,4 +167,17 @@ static func validate() -> Array:
 	for e in dat["effect_levels"]:
 		if not levels.has(str(dat["effect_levels"][e])) or str(dat["effect_levels"][e]) == "off":
 			bad.append("graphics.json: effect '%s' needs a level other than off" % e)
+	var wv: Dictionary = dat["world_view"]
+	for k in ["label", "order", "default", "names", "about"]:
+		if not wv.has(k):
+			bad.append("graphics.json: world_view has no %s" % k)
+	if not bad.is_empty():
+		return bad
+	if (wv["order"] as Array) != ["top", "25d"]:
+		bad.append("graphics.json: world_view.order must be [\"top\", \"25d\"], the two views the open world can draw")
+	if not (wv["order"] as Array).has(str(wv["default"])):
+		bad.append("graphics.json: world_view.default '%s' is not a view" % wv["default"])
+	for id in wv["order"]:
+		if str(wv["names"].get(id, "")) == "" or str(wv["about"].get(id, "")) == "":
+			bad.append("graphics.json: world view '%s' needs a name and words about it" % id)
 	return bad
