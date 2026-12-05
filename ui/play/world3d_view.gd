@@ -36,6 +36,7 @@ var figures_root: Node3D        # the billboards
 var markers: MeshInstance3D     # the small boxes for things on the ground, rebuilt when they change
 var chunks := {}                # Vector2i chunk -> Node3D (children: ground, water, nodes, props)
 var sprites := {}               # figure key -> Sprite3D
+var ghosts := {}                # figure key -> its see-through copy, drawn over everything (`xray`: the heir and the party are never lost behind a roof)
 var build_budget := -1          # most chunks one sync may build (0: no limit; -1: the data's, after the first view)
 var builds := 0                 # chunks built so far (tests)
 var waiting := 0                # chunks the last sync wanted but left for later
@@ -49,6 +50,7 @@ var shift := Vector2.ZERO       # what the pixel snap took off, put back on the 
 var visible_tiles := Rect2i()   # the tiles the camera sees (within view_depth of the focus), for the screen's lists of what is near
 var _plane := Vector2.ZERO      # the focus in the camera's plane (not snapped)
 var _started := false
+var _jumped := false            # this sync put the camera somewhere new at once (the first, a gate, a door): that view is built whole
 var _dirty := {}                # chunk -> true: built again at the next sync
 var _mat_ground: StandardMaterial3D
 var _mat_water: StandardMaterial3D
@@ -184,7 +186,6 @@ func setup(dyn: GameDynasty) -> void:
 	_mat_ground.vertex_color_use_as_albedo = true
 	_mat_ground.roughness = 1.0
 	_mat_ground.metallic_specular = 0.0
-	_mat_ground.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_water = StandardMaterial3D.new()
 	_mat_water.vertex_color_use_as_albedo = true
 	_mat_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -231,7 +232,8 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 	pixel_scale = scale_in_force()
 	var goal := Vector3(target.x, stand_y(target.x, target.y), target.y)
 	var follow := UiSettings.motion_time(float(setting("follow_seconds")))
-	if not _started or follow <= 0.0 or dt <= 0.0 or Vector2(focus.x - goal.x, focus.z - goal.z).length() > float(setting("snap_tiles")):
+	_jumped = not _started or Vector2(focus.x - goal.x, focus.z - goal.z).length() > float(setting("snap_tiles"))
+	if _jumped or follow <= 0.0 or dt <= 0.0:
 		focus = goal
 		_started = true
 	else:
@@ -425,7 +427,7 @@ func _stream() -> void:
 	var want := wanted()
 	var budget := build_budget
 	if budget < 0:
-		budget = 0 if builds == 0 else int(setting("builds_per_frame"))   # the first view is whole, then a few a frame
+		budget = 0 if builds == 0 or _jumped else int(setting("builds_per_frame"))   # the first view is whole (and the view after a jump), then a few a frame
 	var missing: Array = []
 	for c in want:
 		if not chunks.has(c) or _dirty.has(c):
@@ -566,10 +568,13 @@ func _node_look(x: int, z: int) -> String:
 	return GameWilds.node_look(d.seed_value, tile)
 
 
+## A quad a, b, c, e facing `normal`: wound the way Godot takes for a front face (clockwise seen from in front), whichever way the corners
+## were given, so the light falls on the side that faces it.
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, e: Vector3, normal: Vector3, color: Color) -> void:
 	st.set_color(color)
 	st.set_normal(normal)
-	for v in [a, b, c, a, c, e]:
+	var order := [a, b, c, a, c, e] if (b - a).cross(c - a).dot(normal) < 0.0 else [a, c, b, a, e, c]
+	for v in order:
 		st.add_vertex(v)
 
 
@@ -685,10 +690,44 @@ func set_figures(list: Array) -> void:
 		s.set_meta("h", h)
 		s.set_meta("w", h * region.size.x / maxf(1.0, region.size.y))
 		s.visible = true
+		if bool(f.get("xray", false)):
+			_ghost(key, s)
 	for k in sprites.keys():
 		if not seen.has(k):
 			(sprites[k] as Sprite3D).queue_free()
 			sprites.erase(k)
+	for k in ghosts.keys():
+		if not seen.has(k) or not bool(sprites[k].get_meta("xray", false)):
+			(ghosts[k] as Sprite3D).queue_free()
+			ghosts.erase(k)
+
+
+## The see-through copy of a figure, drawn over whatever stands in front of it (no depth test), so the heir and the party show
+## through a building or a hill between them and the camera.
+func _ghost(key: String, s: Sprite3D) -> void:
+	s.set_meta("xray", true)
+	var g: Sprite3D = ghosts.get(key)
+	if g == null:
+		g = Sprite3D.new()
+		g.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		g.transparent = true
+		g.no_depth_test = true
+		g.shaded = false
+		g.double_sided = true
+		g.render_priority = 1
+		figures_root.add_child(g)
+		ghosts[key] = g
+	g.texture = s.texture
+	g.region_enabled = s.region_enabled
+	g.region_rect = s.region_rect
+	g.pixel_size = s.pixel_size
+	g.offset = s.offset
+	g.flip_h = s.flip_h
+	g.position = s.position
+	var c: Color = s.modulate
+	g.modulate = Color(c.r, c.g, c.b, float(setting("figures")["xray_alpha"]))
 
 
 ## The small boxes for things on the ground that have no 3D art yet: [{kind (a `markers` entry), x, z, w?, h? (tiles; else the kind's
@@ -762,8 +801,9 @@ static func validate() -> Array:
 	for k in ["sun_yaw", "sun_pitch", "day_energy", "night_energy", "ambient_day", "ambient_night", "tint_share"]:
 		if not (dat["light"] as Dictionary).has(k):
 			bad.append("world3d.json: light.%s is missing" % k)
-	if not (dat["figures"] as Dictionary).has("tint_share"):
-		bad.append("world3d.json: figures.tint_share is missing")
+	for k in ["tint_share", "xray_alpha"]:
+		if not (dat["figures"] as Dictionary).has(k):
+			bad.append("world3d.json: figures.%s is missing" % k)
 	var ph: Dictionary = dat["placeholders"]
 	for k in ["storey_tiles", "buildings", "walls", "pieces", "node_tiles", "markers"]:
 		if not ph.has(k):

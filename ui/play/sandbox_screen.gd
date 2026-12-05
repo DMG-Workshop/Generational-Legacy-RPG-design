@@ -1682,7 +1682,7 @@ func _figures_3d(look: Dictionary) -> Array:
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0)})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0), "xray": true})
 	for a in sb.companions:
 		var ptex: Texture2D = _party_figure(str(a["id"]))
 		if ptex == null:
@@ -1690,7 +1690,7 @@ func _figures_3d(look: Dictionary) -> Array:
 		var key := "p%s" % a["id"]
 		var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0)})
+			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0), "xray": true})
 	for a in sb.creatures + sb.landmark_dwellers():
 		if not GameWeatherFx.seen_by_heir(d, sb.heir_point(), float(a["x"]), float(a["z"])):
 			continue   # out in the fog past the heir's sight

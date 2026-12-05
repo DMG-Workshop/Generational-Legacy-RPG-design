@@ -160,17 +160,28 @@ func test_chunks() -> void:
 	ok(v.visible_tiles.has_point(Vector2i(floori(heir.x), floori(heir.y))), "the heir is in what the camera sees")
 	var budget := int(World3DView.setting("builds_per_frame"))
 	ok(budget > 0, "after the first view the chunks come a few a frame")
-	var before := v.builds
-	var far := heir + Vector2(200, 120)
-	v.sync(far, 16.0, v.area, 0.016, GameDay.look(d))
-	ok(v.builds - before <= budget, "a jump far away builds no more than the budget in a frame (%d)" % (v.builds - before))
-	ok(v.waiting > 0, "and leaves the rest for the next frames (%d waiting)" % v.waiting)
-	ok(not v.chunks.has(mid), "the chunks far behind are freed")
+	# walking: a few tiles a frame, the new chunks come no more than the budget a frame
+	var at := heir
+	var most := 0
+	var waited := 0
+	for i in 160:
+		at += Vector2(1.0, 0.7)
+		var before := v.builds
+		v.sync(at, 16.0, v.area, 0.1, GameDay.look(d))   # (a brisk walk: the camera keeps up, no jump)
+		most = maxi(most, v.builds - before)
+		waited = maxi(waited, v.waiting)
+	ok(most <= budget and most > 0, "walking builds new chunks, no more than the budget a frame (at most %d)" % most)
+	ok(waited > 0, "and leaves the rest for the next frames (%d waiting at most)" % waited)
+	ok(not v.chunks.has(mid), "the chunks left far behind are freed")
 	var frames := 0
 	while v.waiting > 0 and frames < 400:
-		v.sync(far, 16.0, v.area, 0.016, GameDay.look(d))
+		v.sync(at, 16.0, v.area, 0.016, GameDay.look(d))
 		frames += 1
-	ok(v.waiting == 0 and v.chunks.size() == v.wanted().size(), "in a few frames the new view is whole (%d frames)" % frames)
+	ok(v.waiting == 0 and v.chunks.size() == v.wanted().size(), "in a few frames the view is whole (%d frames)" % frames)
+	# a jump (a gate, a door, a teleport): the view there is built whole at once
+	var far := heir + Vector2(300, 160)
+	v.sync(far, 16.0, v.area, 0.016, GameDay.look(d))
+	ok(v.waiting == 0 and v.chunks.size() == v.wanted().size(), "after a jump the new view is whole at once")
 	ok(v.chunks.has(World3DView.chunk_of(floori(far.x), floori(far.y))), "round the new place")
 	for c in v.chunks:
 		ok(v.wanted().has(c), "only wanted chunks are kept")
