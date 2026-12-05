@@ -690,6 +690,7 @@ func set_figures(list: Array) -> void:
 		s.set_meta("h", h)
 		s.set_meta("w", h * region.size.x / maxf(1.0, region.size.y))
 		s.visible = true
+		s.set_meta("xray", bool(f.get("xray", false)))
 		if bool(f.get("xray", false)):
 			_ghost(key, s)
 	for k in sprites.keys():
@@ -705,7 +706,6 @@ func set_figures(list: Array) -> void:
 ## The see-through copy of a figure, drawn over whatever stands in front of it (no depth test), so the heir and the party show
 ## through a building or a hill between them and the camera.
 func _ghost(key: String, s: Sprite3D) -> void:
-	s.set_meta("xray", true)
 	var g: Sprite3D = ghosts.get(key)
 	if g == null:
 		g = Sprite3D.new()
