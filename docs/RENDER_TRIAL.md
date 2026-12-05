@@ -9,6 +9,17 @@ out of the game's builds, and can be deleted once the decision is made.
 blank until someone runs it. Nothing here has been measured on a phone, so no decision has been made yet. This
 page says how to measure, and what will count as a pass, so the verdict is not made up after the numbers are in.
 
+**The technique is now used by the game.** The open world's 2.5D view (`ui/play/world3d_view.gd`, `data/art/world3d.json`,
+the Graphics setting "World view") draws the world the trial's "lowres" way: an orthographic camera at the isometric angle,
+the 3D world rendered into a small `SubViewport` (the map area divided by the Graphics preset's pixel scale) and scaled up
+with nearest filtering, the camera snapped to whole rendered pixels (the picture shifted by what the snap took off, so the
+view still glides), `Sprite3D` figures with nearest filtering and alpha cut, no sun shadow and no torch lights yet. It is
+off by default (the view from above stays the default). **The phone measurements are still owed**: nothing in the game's
+2.5D view has been timed on the target phone, and the game's scene differs from the trial's (chunked terrain meshes over a
+much larger field, upright cards for the trees, boxes for buildings), so the trial's numbers, once taken, are a guide for it,
+not a pass for it. Measure the game's view too (the open world in 2.5D, walking through a town and a forest) before making
+2.5D the default on phones.
+
 ## What the trial is
 
 `trial/iso_trial.gd` is one scene:

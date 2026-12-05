@@ -176,6 +176,15 @@ func _ready() -> void:
 	_choice(brow, "On", GraphicsSettings.battery_saver(), func(): app.set_battery_saver(true))
 	_choice(brow, "Off", not GraphicsSettings.battery_saver(), func(): app.set_battery_saver(false))
 	pg_gfx.add_child(_why(str(GraphicsSettings.data()["battery_saver"]["about"])))
+	pg_gfx.add_child(Kit.label(str(GraphicsSettings.data()["world_view"]["label"]), 17, Kit.ACCENT))
+	var vrow := HBoxContainer.new()
+	vrow.name = "WorldViewRow"
+	vrow.add_theme_constant_override("separation", 8)
+	pg_gfx.add_child(vrow)
+	for vid in GraphicsSettings.world_views():
+		var view_id: String = vid
+		_choice(vrow, GraphicsSettings.world_view_name(view_id), view_id == GraphicsSettings.world_view(), func(): app.set_world_view(view_id))
+	pg_gfx.add_child(_why(GraphicsSettings.world_view_about(GraphicsSettings.world_view())))
 
 	var pg_sound: VBoxContainer = pages["sound"]
 	var stext: Dictionary = Sound.data()["text"]

@@ -1,5 +1,5 @@
 {
-  "note": "Graphics settings (roadmap item 37; ui/play/graphics_settings.gd, checked by tools/check_data.gd). A quality preset sets three things: `pixel_scale` (how many screen pixels one pixel of world art covers in the 3D renderer to come: a bigger number draws fewer pixels), `effects` (off, some or all: which decorative effects are drawn) and `fps_cap` (frames a second, 0 for as fast as the screen refreshes). The battery saver lies over whichever preset is chosen: its frame cap unless the preset's is lower, effects off, and the engine's low-processor mode, which redraws only when something changes. The choice is kept in settings.cfg, never in the save. An effect names the level it needs (`effect_levels`): `weather_particles` (rain, snow and embers in a fight's painted scene) is drawn at some and all. `pixel_scale` has nothing to read it until the 3D renderer exists.",
+  "note": "Graphics settings (roadmap item 37; ui/play/graphics_settings.gd, checked by tools/check_data.gd). A quality preset sets three things: `pixel_scale` (how many screen pixels one pixel of world art covers in the 3D renderer to come: a bigger number draws fewer pixels), `effects` (off, some or all: which decorative effects are drawn) and `fps_cap` (frames a second, 0 for as fast as the screen refreshes). The battery saver lies over whichever preset is chosen: its frame cap unless the preset's is lower, effects off, and the engine's low-processor mode, which redraws only when something changes. The choice is kept in settings.cfg, never in the save. An effect names the level it needs (`effect_levels`): `weather_particles` (rain, snow and embers in a fight's painted scene) is drawn at some and all. `pixel_scale` is read by the 2.5D world view (ui/play/world3d_view.gd, when data/art/world3d.json says `use_graphics_scale`). `world_view` is how the open world is drawn: `top` (the map from above, the default) or `25d` (real 3D blocks seen at an isometric angle); its label, names and words are here, the choice in settings.cfg.",
   "order": ["low", "medium", "high"],
   "default_desktop": "high",
   "default_mobile": "medium",
@@ -12,5 +12,15 @@
   "battery_saver": {"fps_cap": 30, "effects": "off", "low_processor": true, "about": "At most 30 frames a second, no effects, and the screen is redrawn only when something changes."},
   "effect_levels": {
     "weather_particles": "some"
+  },
+  "world_view": {
+    "label": "World view",
+    "order": ["top", "25d"],
+    "default": "top",
+    "names": {"top": "Top-down", "25d": "2.5D"},
+    "about": {
+      "top": "The open world drawn from above, as a map of tiles.",
+      "25d": "The open world in 3D blocks seen at an angle, with crisp pixels. Indoors, upstairs and while building, the map from above is shown."
+    }
   }
 }
