@@ -99,6 +99,12 @@ const LOOK_SHOTS := [
 	["world_25d", DESKTOP, false, "world25d"],
 	["world_25d_hills", DESKTOP, false, "world25d_hills"],
 	["world_25d_night", DESKTOP, false, "world25d_night"],
+	["world_25d_homestead", DESKTOP, false, "world25d_homestead"],
+	["world_25d_dollhouse", DESKTOP, false, "world25d_dollhouse"],
+	["world_25d_upstairs", DESKTOP, false, "world25d_upstairs"],
+	["world_25d_build", DESKTOP, false, "world25d_build"],
+	["world_25d_gate", DESKTOP, false, "world25d_gate"],
+	["world_25d_gate_night", DESKTOP, false, "world25d_gate_night"],
 ]
 
 ## The pictures for a store page: the same screens, bigger. Nothing compares them; they are made on demand.
@@ -296,6 +302,23 @@ func _screen(what: String) -> void:
 				await _frames(2)
 		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
 			await _open_world("river")
+		"world25d_homestead", "world25d_dollhouse", "world25d_upstairs", "world25d_build", "world25d_gate", "world25d_gate_night":
+			# (look-only) the 2.5D view of the family's two-storey house (inside it with its lid lifted, or at its door with the lid half
+			# lifted, upstairs, or building upstairs), and of a town gate by day and shut at night
+			var at := what.substr(9)
+			await _open_world("gate" if at.begins_with("gate") else ("dollhouse" if at == "dollhouse" else "homestead"))
+			var scr: Control = app.current
+			if at == "upstairs" or at == "build":
+				scr.sb.heir_y = GameBuild.SURFACE - 1
+				scr.sb.build_level = 1
+			if at == "build":
+				scr._set_mode("build")
+				scr.facing_dir = Vector2i(1, 0)
+			if at == "gate_night":
+				d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
+			scr._process(0.0)
+			scr.overlay.queue_redraw()
+			await _frames(3)
 		"worldmap", "worldpin", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
 			await _open_world(what)
 		"life":
