@@ -28,6 +28,7 @@ const MapPanel := preload("res://ui/play/map_panel.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const TavernPanel := preload("res://ui/play/tavern_panel.gd")
 const BoardPanel := preload("res://ui/play/board_panel.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const TMP := "user://screenshots_tmp/"
 const DESKTOP := Vector2i(1280, 720)
 const PHONE := Vector2i(844, 390)
@@ -95,6 +96,9 @@ const LOOK_SHOTS := [
 	["death_summary", DESKTOP, false, "death"],
 	["death_summary_phone", PHONE, true, "death"],
 	["drops", DESKTOP, false, "drops"],
+	["world_25d", DESKTOP, false, "world25d"],
+	["world_25d_hills", DESKTOP, false, "world25d_hills"],
+	["world_25d_night", DESKTOP, false, "world25d_night"],
 ]
 
 ## The pictures for a store page: the same screens, bigger. Nothing compares them; they are made on demand.
@@ -226,6 +230,7 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
+	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") else "top")   # (look-only) the 2.5D world view, else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
 	if what == "title":
@@ -283,6 +288,14 @@ func _screen(what: String) -> void:
 		await _waygate(what)
 		return
 	match what:
+		"world25d", "world25d_night":   # (look-only) the 2.5D view of the home town with the party and two creatures, by day and by night
+			await _open_world("town")
+			if what == "world25d_night":
+				d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
+				app.current._process(0.0)
+				await _frames(2)
+		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
+			await _open_world("river")
 		"worldmap", "worldpin", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
 			await _open_world(what)
 		"life":

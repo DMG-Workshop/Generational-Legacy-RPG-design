@@ -1,0 +1,51 @@
+{
+  "note": "The open world in 2.5D (ui/play/world3d_view.gd, rendering only; checked by tools/check_data.gd through its validate). Real 3D blocks seen by an orthographic camera at `pitch` degrees below the horizon, turned `yaw` degrees about the vertical (45 is the isometric diagonal), drawn into a small SubViewport and scaled up `pixel_scale` times with nearest filtering so each rendered pixel is a crisp square (the technique of trial/iso_trial.gd, docs/RENDER_TRIAL.md); with `use_graphics_scale` the Graphics preset's `pixel_scale` (data/ui/graphics.json) is used instead. A tile is one world unit across; `cell_scale` times the top-down view's cell (sandbox.json view.cell_px times the zoom) is how many screen pixels a world unit covers. Heights: GameWorldGen's height is rounded down to `height_step` and each unit of height is `height_unit` world units, measured from the sea level, so a step of 2 is a block one tile tall. The ground streams in `chunk` tiles a side, `keep` chunks beyond what the camera sees (looked for within `view_depth` units above and below the heir), at most `builds_per_frame` new chunks a frame after the first view (0: no limit). `follow_seconds` eases the camera after the heir's drawn place (none with reduced motion). Colours are [r, g, b] (0 to 1). `pick` is how far above and below the heir a click's ray is followed over the ground's heights. `light`: the sun's angle and strength by day and night, the ambient light, the background; at night the light takes GameDay's tint. `figures`: how much of the night's tint a figure takes, and how strongly the heir and the party show through what stands in front of them (`xray_alpha`). `placeholders` are the stand-ins batch 1 draws for what has no 3D art yet: town buildings, town walls and the family's built pieces as boxes (heights in tiles), nodes (trees, herbs, outcrops) as upright cards of their 8 by 8 glyphs, and markers (small boxes) for things on the ground.",
+  "pixel_scale": 3,
+  "use_graphics_scale": true,
+  "yaw": 45.0,
+  "pitch": 30.0,
+  "distance": 120.0,
+  "far": 400.0,
+  "cell_scale": 1.5,
+  "height_step": 2,
+  "height_unit": 0.5,
+  "chunk": 16,
+  "keep": 1,
+  "builds_per_frame": 2,
+  "view_depth": 12.0,
+  "follow_seconds": 0.12,
+  "snap_tiles": 6.0,
+  "screen_relative_moves": true,
+  "pick": {"above": 48.0, "below": 48.0, "max_cells": 1200},
+  "ground": {"top_jitter": 0.05, "side_shade": 0.72, "side_color": [0.36, 0.28, 0.2], "side_mix": 0.45},
+  "water": {"color": [0.16, 0.36, 0.56], "alpha": 0.62, "lift": 0.15, "ford_color": [0.45, 0.62, 0.72], "ford_alpha": 0.45},
+  "light": {
+    "sun_yaw": 20.0,
+    "sun_pitch": -52.0,
+    "day_energy": 1.1,
+    "night_energy": 0.35,
+    "sun_color": [1.0, 0.96, 0.88],
+    "ambient_day": 0.7,
+    "ambient_night": 0.4,
+    "ambient_color": [0.62, 0.66, 0.8],
+    "tint_share": 0.75,
+    "background": [0.05, 0.05, 0.08]
+  },
+  "figures": {"tint_share": 0.5, "xray_alpha": 0.4},
+  "placeholders": {
+    "storey_tiles": 3.0,
+    "buildings": {"height": 4.0, "wall": [0.72, 0.64, 0.52], "roof": [0.52, 0.27, 0.22], "heights": {"temple": 6.0, "house": 3.5, "board": 2.0, "family": 4.5}},
+    "walls": {"wall": 3.0, "tower": 4.0, "jamb": 4.0, "lintel": 3.0, "lintel_tiles": 1.0, "color": [0.6, 0.58, 0.55], "top": [0.7, 0.68, 0.64]},
+    "pieces": {"wall": 3.0, "door": 2.6, "floor": 0.12, "road": 0.06, "stairs": 1.5, "roof": 0.35, "bed": 0.5, "anvil": 0.8, "hearth": 0.9, "trough": 0.6},
+    "node_tiles": 1.6,
+    "markers": {
+      "drop": {"size": 0.4, "height": 0.3, "color": [0.95, 0.8, 0.3]},
+      "camp": {"size": 1.6, "height": 1.2, "color": [0.75, 0.55, 0.35]},
+      "caravan": {"size": 2.0, "height": 1.4, "color": [0.55, 0.38, 0.22]},
+      "stall": {"size": 1.6, "height": 1.3, "color": [0.8, 0.35, 0.3]},
+      "site": {"size": 2.2, "height": 0.4, "color": [0.7, 0.5, 0.9]},
+      "gate": {"size": 0.0, "height": 3.5, "color": [0.55, 0.55, 0.6]},
+      "entrance": {"size": 0.0, "height": 2.0, "color": [0.3, 0.26, 0.24]}
+    }
+  }
+}
