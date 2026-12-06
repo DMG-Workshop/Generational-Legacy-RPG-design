@@ -52,22 +52,16 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 	if bool(def.get("styled", false)):
 		var styles: Array = data()["styles"]
 		pal = styles[style % styles.size()]
-	var roof_l := Color.html(str(pal["roof"][0]))
-	var roof_d := Color.html(str(pal["roof"][1]))
-	var wall_l := Color.html(str(pal["wall"][0]))
-	var wall_d := Color.html(str(pal["wall"][1]))
+	var lay := layout(kind, style, w, h, door_scale)
+	var roof_l: Color = lay["roof"][0]
+	var roof_d: Color = lay["roof"][1]
+	var wall_l: Color = lay["wall"][0]
+	var wall_d: Color = lay["wall"][1]
 	var feats: Array = def.get("features", [])
-	# the door is made for the tallest who lives there, with headroom: a person is `figure_tiles` tall, so a human's door is a little over
-	# that. A small building thins its roof so the wall can hold it (a door never reaches into the roof), and a very tall resident's door
-	# is as tall as the wall allows.
-	var dd: Dictionary = data()["door"]
-	var person_px := float(TILE) * float(GameSandbox.data()["view"]["figure_tiles"])
-	var want := roundi(person_px * float(dd["headroom"]) * door_scale)
-	var most := ch - 4 - int(dd["min_roof"]) - 2 - int(dd["above"])
-	var dh := clampi(want, 11, maxi(11, most))
-	var roof_end := mini(3 + roundi(float(ch - 6) * 0.4), maxi(int(dd["min_roof"]), ch - 4 - dh - int(dd["above"])))   # where the roof's shingles end
-	var wall_top := roof_end + 2
-	var dcx := ((w - 1) / 2) * TILE + TILE / 2   # the door's middle: the bottom-middle tile's
+	var dh: int = lay["dh"]
+	var roof_end: int = lay["roof_end"]
+	var wall_top: int = lay["wall_top"]
+	var dcx: int = lay["dcx"]
 	# wall
 	_r(img, 3, wall_top, cw - 6, ch - 2 - wall_top, wall_l)
 	for x in range(3, cw - 3, 6):
@@ -82,24 +76,16 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 	_r(img, 1, 3, cw - 2, 1, roof_l.lightened(0.3))
 	_r(img, 0, roof_end, cw, 3, roof_d)
 	# windows: in the tiles an odd number of tiles from the door's, so they sit evenly either side of it; two rows on a tall wall
-	var wall_h := ch - 2 - wall_top
-	var ws := 8 if wall_h < 30 else 10
-	var rows := 2 if wall_h >= 40 else 1
 	var shut := _col("shutter")
-	var dcol := (w - 1) / 2
-	for i in w:
-		if absi(i - dcol) % 2 == 0:
-			continue
-		var wx := i * TILE + (TILE - ws) / 2
-		for r in rows:
-			var wy := wall_top + 4 + r * (ws + 8)
-			_r(img, wx - 1, wy - 1, ws + 2, ws + 2, shut)
-			_r(img, wx, wy, ws, ws, _col("glass"))
-			_r(img, wx + ws / 2 - 1, wy, 1, ws, _col("glass_dark"))
-			_r(img, wx, wy + ws / 2, ws, 1, _col("glass_dark"))
+	for wr in lay["windows"]:
+		var r: Rect2i = wr
+		_r(img, r.position.x - 1, r.position.y - 1, r.size.x + 2, r.size.y + 2, shut)
+		_r(img, r.position.x, r.position.y, r.size.x, r.size.y, _col("glass"))
+		_r(img, r.position.x + r.size.x / 2 - 1, r.position.y, 1, r.size.y, _col("glass_dark"))
+		_r(img, r.position.x, r.position.y + r.size.y / 2, r.size.x, 1, _col("glass_dark"))
 	# door: its height is `dh` above; as wide as the race needs, up to a whole tile
-	var dw := clampi(roundi(float(dd["width"]) * minf(door_scale, 1.6)), 8, TILE)
-	var dy := ch - 2 - dh
+	var dw: int = lay["dw"]
+	var dy: int = lay["dy"]
 	var door := _col("glow") if feats.has("glow") else _col("door")
 	_r(img, dcx - dw / 2, dy, dw, dh, _col("door_dark"))
 	_r(img, dcx - dw / 2 + 1, dy + 1, dw - 2, dh - 1, door)
@@ -112,6 +98,50 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 	for f in feats:
 		_feature(img, str(f), def, wall_d, roof_d, at)
 	return _outline(img)
+
+
+## Where the parts of a building's picture are (pixels of `image`): {roof [light, dark], wall [light, dark] (its palette), roof_end (the
+## last row of the shingles' eave), wall_top (the first row of the wall), dcx (the door's middle), dw, dh, dy (the door's width, height
+## and top row), windows [Rect2i]}. The picture is drawn from it, and the 2.5D view (World3DView) cuts its front wall from it.
+static func layout(kind: String, style: int = 0, w: int = 3, h: int = 2, door_scale: float = 1.0) -> Dictionary:
+	var ch := h * TILE
+	var def: Dictionary = data()["kinds"].get(kind, {})
+	var pal: Dictionary = def
+	if bool(def.get("styled", false)):
+		var styles: Array = data()["styles"]
+		pal = styles[style % styles.size()]
+	var roof: Array = pal.get("roof", ["#7a5a34", "#563d20"])
+	var wall: Array = pal.get("wall", ["#cfb48a", "#a58d63"])
+	var out := {"roof": [Color.html(str(roof[0])), Color.html(str(roof[1]))], "wall": [Color.html(str(wall[0])), Color.html(str(wall[1]))]}
+	# the door is made for the tallest who lives there, with headroom: a person is `figure_tiles` tall, so a human's door is a little over
+	# that. A small building thins its roof so the wall can hold it (a door never reaches into the roof), and a very tall resident's door
+	# is as tall as the wall allows.
+	var dd: Dictionary = data()["door"]
+	var person_px := float(TILE) * float(GameSandbox.data()["view"]["figure_tiles"])
+	var want := roundi(person_px * float(dd["headroom"]) * door_scale)
+	var most := ch - 4 - int(dd["min_roof"]) - 2 - int(dd["above"])
+	var dh := clampi(want, 11, maxi(11, most))
+	var roof_end := mini(3 + roundi(float(ch - 6) * 0.4), maxi(int(dd["min_roof"]), ch - 4 - dh - int(dd["above"])))   # where the roof's shingles end
+	var wall_top := roof_end + 2
+	out["dh"] = dh
+	out["roof_end"] = roof_end
+	out["wall_top"] = wall_top
+	out["dcx"] = ((w - 1) / 2) * TILE + TILE / 2   # the door's middle: the bottom-middle tile's
+	out["dw"] = clampi(roundi(float(dd["width"]) * minf(door_scale, 1.6)), 8, TILE)
+	out["dy"] = ch - 2 - dh
+	var wall_h := ch - 2 - wall_top
+	var ws := 8 if wall_h < 30 else 10
+	var rows := 2 if wall_h >= 40 else 1
+	var dcol := (w - 1) / 2
+	var wins: Array = []
+	for i in w:
+		if absi(i - dcol) % 2 == 0:
+			continue
+		var wx := i * TILE + (TILE - ws) / 2
+		for r in rows:
+			wins.append(Rect2i(wx, wall_top + 4 + r * (ws + 8), ws, ws))
+	out["windows"] = wins
+	return out
 
 
 static func _feature(img: Image, f: String, def: Dictionary, wall_d: Color, roof_d: Color, at: Dictionary) -> void:

@@ -1,4 +1,4 @@
-## The open world in 2.5D, batch 1 (the foundation; the Graphics setting "World view", GraphicsSettings.world_view()): real 3D
+## The open world in 2.5D (the Graphics setting "World view", GraphicsSettings.world_view()): real 3D
 ## blocks with a pixel-art look, seen by an orthographic camera at an isometric angle. The technique is the rendering trial's
 ## "lowres" one (trial/iso_trial.gd, docs/RENDER_TRIAL.md): the world is drawn into a small SubViewport (the map area divided by the
 ## pixel scale) and that picture is scaled up with nearest filtering, so every rendered pixel is a crisp square; the camera is put on
@@ -6,9 +6,13 @@
 ##
 ## What it draws: the ground as chunked meshes from GameWorldGen's heights (rounded to `height_step`), each column's top in its ground
 ## kind's colour (GroundArt.base_color), its sides where a neighbour is lower (so cliffs show), water and fords as a flat translucent
-## surface; the figures the sandbox screen hands it (`set_figures`) as Sprite3D billboards of the same SpriteArt pictures; and, as
-## stand-ins until their art comes, town buildings, town walls and the family's built pieces as boxes, nodes as upright cards of their
-## glyphs, and markers for things on the ground. The light and its tint follow GameDay.look. All numbers are data/art/world3d.json.
+## surface; the figures the sandbox screen hands it (`set_figures`) as Sprite3D billboards of the same SpriteArt pictures; the town
+## buildings as boxes their own size with BuildingArt's front and colours and a roof that thins and lifts as the heir comes near (doll
+## houses, with the inside and its people under it); the town walls, towers and gates from WallArt's pictures, stippled away where they
+## stand between the camera and the heir, the leaves across a shut gate; the family's built pieces as blocks of their glyphs on the
+## ground and every storey, their storeys and roofs lifting as the town's do, and a storey shown with the ground dimmed (`set_level`);
+## and, still as stand-ins, nodes as upright cards of their glyphs and markers for things on the ground. The light and its tint follow
+## GameDay.look, and windows glow at night. All numbers are data/art/world3d.json.
 ##
 ## A rendering node: it reads the dynasty and draws, never changes it, draws no die. `project` and `pick` are the maths the screen's
 ## clicks, taps and overlay use: `project(x, z, y)` is where a world point shows in the map area, `pick(p)` the tile a point of the map
@@ -23,6 +27,38 @@ const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)
 static var _cache: Dictionary = {}
 static var _glyph_tex: ImageTexture = null
 static var _glyph_at: Dictionary = {}   # glyph id -> its column in the glyph atlas
+static var _looks: Dictionary = {}      # a town building's look (kind, style, size, door) -> its texture and rectangles (building_look)
+static var _wall_atlas: Dictionary = {} # the town walls' pictures in one texture (wall_atlas)
+static var _cut_shader: Shader = null
+
+## The walls' and the built pieces' shader: their picture cut to its outline, lit, dimmed by `shade` upstairs, and stippled away (a
+## 4 by 4 ordered dither keeping `keep` of the pixels) where it stands between the camera and the heir (`heir`, the middle of their
+## figure) within `radius` of them on the screen. `cuts_away` is the same test in GDScript.
+const CUT_SHADER := """
+shader_type spatial;
+render_mode cull_back, specular_disabled;
+uniform sampler2D tex : source_color, filter_nearest;
+uniform vec3 heir = vec3(0.0, -10000.0, 0.0);
+uniform float radius = 2.5;
+uniform float keep = 0.35;
+uniform float shade = 1.0;
+const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+void fragment() {
+	vec4 c = texture(tex, UV);
+	if (c.a < 0.5) {
+		discard;
+	}
+	vec3 hv = (VIEW_MATRIX * vec4(heir, 1.0)).xyz;
+	if (VERTEX.z > hv.z + 0.6 && length(VERTEX.xy - hv.xy) < radius) {
+		int i = (int(FRAGCOORD.x) % 4) + (int(FRAGCOORD.y) % 4) * 4;
+		if ((BAYER[i] + 0.5) / 16.0 >= keep) {
+			discard;
+		}
+	}
+	ALBEDO = c.rgb * COLOR.rgb * shade;
+	ROUGHNESS = 1.0;
+}
+"""
 
 var d: GameDynasty
 var viewport: SubViewport
@@ -55,7 +91,28 @@ var _dirty := {}                # chunk -> true: built again at the next sync
 var _mat_ground: StandardMaterial3D
 var _mat_water: StandardMaterial3D
 var _mat_nodes: StandardMaterial3D
+var _mat_walls: ShaderMaterial    # the town walls (the stippling shader, the walls' pictures)
+var _mat_pieces: ShaderMaterial   # the family's pieces (the stippling shader, the glyphs)
+var _mat_lift: StandardMaterial3D # the family's storeys and roofs while they lift (see-through, the glyphs)
+var _mat_glow: StandardMaterial3D # lit windows at night, added to the picture
+var _bmats := {}                  # a building look's key -> its material in this view
 var _marker_key := ""
+var buildings := {}               # town building id -> {walls, roof, cut (MeshInstance3D), rect, base, top, alpha, chunk}: for the reveal
+var family_whole: MeshInstance3D  # the family's storeys and roofs, whole
+var family_lifting: MeshInstance3D   # and those lifting as the heir comes near
+var roof_steps := {}              # GameReveal.roof_steps as last drawn ("x,z" -> step)
+var level := 0                    # the storey shown (0 the ground)
+var heir_at := Vector2.INF        # where the heir stands (tiles), set by the screen; INF: the camera's target
+var _heir_mid := Vector3(0, -10000, 0)   # the middle of the heir's figure, for the walls' stippling
+var _family_dirty := true
+var _family_tile := Vector2i(-99999, -99999)
+var _built_hash := 0
+var _damage_hash := 0
+var _built_seen := {}
+var _damage_seen := {}
+var _shade := 1.0
+var _shut := false                # the town gates are shut (their leaves are drawn)
+var _glow_on := false             # the windows glow (night)
 
 
 # ---------------------------------------------------------------- the data
@@ -202,6 +259,42 @@ func setup(dyn: GameDynasty) -> void:
 	_mat_nodes.metallic_specular = 0.0
 	_mat_nodes.cull_mode = BaseMaterial3D.CULL_DISABLED
 	markers.material_override = _mat_ground
+	if _cut_shader == null:
+		_cut_shader = Shader.new()
+		_cut_shader.code = CUT_SHADER
+	var wd: Dictionary = setting("walls")
+	_mat_walls = ShaderMaterial.new()
+	_mat_walls.shader = _cut_shader
+	_mat_walls.set_shader_parameter("tex", wall_atlas()["tex"])
+	_mat_pieces = ShaderMaterial.new()
+	_mat_pieces.shader = _cut_shader
+	_mat_pieces.set_shader_parameter("tex", glyph_texture())
+	for m in [_mat_walls, _mat_pieces]:
+		m.set_shader_parameter("radius", float(wd["cutout_radius"]))
+		m.set_shader_parameter("keep", float(wd["cutout_keep"]))
+	_mat_lift = StandardMaterial3D.new()
+	_mat_lift.albedo_texture = glyph_texture()
+	_mat_lift.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_mat_lift.vertex_color_use_as_albedo = true
+	_mat_lift.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_lift.roughness = 1.0
+	_mat_lift.metallic_specular = 0.0
+	_mat_glow = StandardMaterial3D.new()
+	_mat_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_glow.vertex_color_use_as_albedo = true
+	_mat_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_mat_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var fam := Node3D.new()
+	fam.name = "Family"
+	world.add_child(fam)
+	family_whole = MeshInstance3D.new()
+	family_whole.name = "Whole"
+	family_whole.material_override = _mat_pieces
+	fam.add_child(family_whole)
+	family_lifting = MeshInstance3D.new()
+	family_lifting.name = "Lifting"
+	family_lifting.material_override = _mat_lift
+	fam.add_child(family_lifting)
 	view_basis = basis_of(float(setting("yaw")), float(setting("pitch")))
 
 
@@ -230,7 +323,7 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 	size = area
 	px_per_unit = maxf(1.0, cell * float(setting("cell_scale")))
 	pixel_scale = scale_in_force()
-	var goal := Vector3(target.x, stand_y(target.x, target.y), target.y)
+	var goal := Vector3(target.x, stand_y(target.x, target.y) + storey_lift(level), target.y)
 	var follow := UiSettings.motion_time(float(setting("follow_seconds")))
 	_jumped = not _started or Vector2(focus.x - goal.x, focus.z - goal.z).length() > float(setting("snap_tiles"))
 	if _jumped or follow <= 0.0 or dt <= 0.0:
@@ -240,7 +333,38 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 		focus = focus.lerp(goal, 1.0 - exp(-dt / follow))
 	_place_camera()
 	_light(look)
+	_watch_built()
+	_set_lights(look)
 	_stream()
+	_reveal()
+	_family()
+	var hp := _heir_point()
+	_heir_mid = Vector3(hp.x, stand_y(hp.x, hp.y) + storey_lift(level) + float(GameSandbox.data()["view"]["figure_tiles"]) * 0.5, hp.y)
+	for m in [_mat_walls, _mat_pieces]:
+		(m as ShaderMaterial).set_shader_parameter("heir", _heir_mid)
+
+
+## The things that change with the hour: the gates' leaves while they are shut, and the windows' glow as the light fails.
+func _set_lights(look: Dictionary) -> void:
+	var shut := GameWalls.shut_now(d)
+	var gd: Dictionary = setting("glow")
+	var lit := clampf(float(look.get("light", 1.0)), 0.0, 1.0)
+	var from := maxf(0.01, float(gd["from_light"]))
+	var k := clampf((from - lit) / from, 0.0, 1.0) * float(gd["strength"])
+	var on := k > 0.01
+	_mat_glow.albedo_color = Color(k, k, k, 1.0)
+	if shut == _shut and on == _glow_on:
+		return
+	_shut = shut
+	_glow_on = on
+	for c in chunks:
+		var node: Node3D = chunks[c]
+		var lv := node.get_node_or_null("Leaves")
+		if lv != null:
+			(lv as Node3D).visible = shut
+		var gl := node.get_node_or_null("Glow")
+		if gl != null:
+			(gl as Node3D).visible = on
 
 
 ## Puts the camera and the shown picture where the focus says: the camera on whole rendered pixels, the picture shifted by the rest.
@@ -304,13 +428,23 @@ func pick_hit(p: Vector2) -> Dictionary:
 		tdz = 1.0 / absf(dir.z)
 		tmax_z = ((float(iz + 1) - start.z) if dir.z > 0.0 else (start.z - float(iz))) * tdz
 	var t := 0.0
+	var lift := storey_lift(level)
 	for n in int(pk["max_cells"]):
 		var t_next := minf(tmax_x, tmax_z)
-		var top := float(column(d.seed_value, ix, iz)["surface"])
+		var top := float(column(d.seed_value, ix, iz)["surface"]) + lift
+		var y_in := start.y + dir.y * t
 		var y_out := start.y + dir.y * t_next
+		if level == 0:   # what stands on the ground first: a building's or wall's face or top, a built piece
+			for sp in solids_at(ix, iz):
+				var s: Vector3 = sp
+				if s.z > 0.5 and roof_steps.has("%d,%d" % [ix, iz]):
+					continue   # a lifting storey or roof lets the click through
+				if y_out <= s.y and y_in >= s.x:
+					var th2 := t if y_in <= s.y else (s.y - start.y) / dir.y
+					return {"tile": Vector2i(ix, iz), "point": start + dir * th2, "solid": true}
 		if y_out <= top:
-			var th := t if start.y + dir.y * t <= top else (top - start.y) / dir.y
-			return {"tile": Vector2i(ix, iz), "point": start + dir * th}
+			var th := t if y_in <= top else (top - start.y) / dir.y
+			return {"tile": Vector2i(ix, iz), "point": start + dir * th, "solid": false}
 		if t_next > t_end:
 			break
 		t = t_next
@@ -322,10 +456,20 @@ func pick_hit(p: Vector2) -> Dictionary:
 			tmax_z += tdz
 	var tf := (focus.y - o.y) / dir.y
 	var flat := o + dir * tf
-	return {"tile": Vector2i(floori(flat.x), floori(flat.z)), "point": flat}
+	return {"tile": Vector2i(floori(flat.x), floori(flat.z)), "point": flat, "solid": false}
 
 
-## The tile a point of the map area shows (the ground only: see `pick_point` for figures).
+## What stands over a tile above the ground, for a click: [Vector3(lo, hi, upper)] from its chunk (a town building's body, a piece of
+## the town wall, a built piece; `upper` 1 for the family's storeys and roofs), [] where its chunk is not built.
+func solids_at(x: int, z: int) -> Array:
+	var c := chunk_of(x, z)
+	if not chunks.has(c):
+		return []
+	var s: Dictionary = (chunks[c] as Node3D).get_meta("solids", {})
+	return s.get(Vector2i(x, z), [])
+
+
+## The tile a point of the map area shows (the ground and what stands on it: see `pick_point` for figures).
 func pick(p: Vector2) -> Vector2i:
 	return pick_hit(p)["tile"]
 
@@ -407,8 +551,6 @@ static func night_tint(look: Dictionary, share: float) -> Color:
 ## How a figure is tinted: the top-down view's dimming (`dim`) and some of the night's tint.
 static func figure_tint(dim: Color, look: Dictionary) -> Color:
 	return dim * night_tint(look, float(setting("figures")["tint_share"]))
-
-
 # ---------------------------------------------------------------- the chunks
 
 ## The chunks the camera sees, plus `keep` all round.
@@ -447,23 +589,33 @@ func _stream() -> void:
 		keep_set[c] = true
 	for c in chunks.keys():
 		if not keep_set.has(c):
-			(chunks[c] as Node3D).queue_free()
-			chunks.erase(c)
-			_dirty.erase(c)
+			_free_chunk(c)
 
 
-## A tile looks different (something built or taken down, a node gathered): its chunk is built again at the next sync.
+func _free_chunk(c: Vector2i) -> void:
+	(chunks[c] as Node3D).queue_free()
+	chunks.erase(c)
+	_dirty.erase(c)
+	for id in buildings.keys():
+		if buildings[id]["chunk"] == c:
+			buildings.erase(id)
+
+
+## A tile looks different (something built or taken down, damaged or mended, a node gathered): its chunk is built again at the next
+## sync, and the chunks of the tiles beside it (a wall's faces depend on its neighbours), and the family's storeys and roofs.
 func refresh_cell(x: int, z: int) -> void:
-	var c := chunk_of(x, z)
-	if chunks.has(c):
-		_dirty[c] = true
+	for o in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var c := chunk_of(x + o.x, z + o.y)
+		if chunks.has(c):
+			_dirty[c] = true
+	_family_dirty = true
 
 
-## Builds (or builds again) one chunk: its ground, its water, its nodes and its stand-ins.
+## Builds (or builds again) one chunk: its ground, its water, its nodes, the family's pieces on the ground, the town wall's pieces and
+## the town buildings whose corner is in it.
 func _build(c: Vector2i) -> void:
 	if chunks.has(c):
-		(chunks[c] as Node3D).queue_free()
-		chunks.erase(c)
+		_free_chunk(c)
 	_dirty.erase(c)
 	var n := int(setting("chunk"))
 	var node := Node3D.new()
@@ -472,20 +624,58 @@ func _build(c: Vector2i) -> void:
 	chunks[c] = node
 	builds += 1
 	var meshes := chunk_meshes(c)
-	for part in ["ground", "water", "nodes", "props"]:
+	var mats := {"ground": _mat_ground, "water": _mat_water, "nodes": _mat_nodes, "pieces": _mat_pieces, "walls": _mat_walls, "leaves": _mat_walls, "glow": _mat_glow}
+	for part in ["ground", "water", "nodes", "pieces", "walls", "leaves", "glow"]:
 		var m: ArrayMesh = meshes[part]
 		if m == null:
 			continue
 		var mi := MeshInstance3D.new()
 		mi.name = part.capitalize()
 		mi.mesh = m
-		mi.material_override = _mat_water if part == "water" else (_mat_nodes if part == "nodes" else _mat_ground)
+		mi.material_override = mats[part]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mi)
+		if part == "leaves":
+			mi.visible = _shut
+		if part == "glow":
+			mi.visible = _glow_on
+	for bm in meshes["buildings"]:
+		var rec := _place_building(node, bm)
+		rec["chunk"] = c
+		buildings[str(bm["id"])] = rec
 	node.set_meta("tiles", n * n)
+	node.set_meta("solids", meshes["solids"])
 
 
-## The meshes of a chunk: {ground, water, nodes, props} (an ArrayMesh each, or null where there is nothing), and `faces`, the count of
-## each kind of face (tests): {top, side, water, node, prop}.
+## A town building's meshes put in the chunk: its walls, its roof (with the chimney, cross, banner and the rest) and what shows when
+## the roof is off (the floor with its furniture and stub walls), each a MeshInstance3D of the building's one material, so a
+## building is at most three draw calls. Returns its record for the reveal: {walls, roof, cut, rect, base, top, alpha}.
+func _place_building(parent: Node3D, bm: Dictionary) -> Dictionary:
+	var mat := _building_mat(bm["look"])
+	var holder := Node3D.new()
+	holder.name = "B_" + str(bm["id"]).replace("/", "_")
+	parent.add_child(holder)
+	var rec := {"rect": bm["rect"], "base": bm["base"], "top": bm["top"], "alpha": -1.0, "id": bm["id"], "holder": holder}
+	for part in ["walls", "roof", "cut"]:
+		var m: ArrayMesh = bm[part]
+		if m == null:
+			rec[part] = null
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = part.capitalize()
+		mi.mesh = m
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi)
+		rec[part] = mi
+	_reveal_one(rec, _heir_point())
+	return rec
+
+
+## The meshes of a chunk: {ground, water, nodes, pieces, walls, leaves, glow} (an ArrayMesh each, or null where there is nothing),
+## `buildings` (the meshes of each town building whose corner is in it), `solids` ({Vector2i tile: [Vector3(lo, hi, upper)]}, what a
+## click's ray stops at above the ground) and `faces`, the count of each kind of face (tests): {top, side, water, node, piece, wall,
+## leaf, glow, building}.
 func chunk_meshes(c: Vector2i) -> Dictionary:
 	var n := int(setting("chunk"))
 	var w := n + 2
@@ -497,7 +687,7 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 	var g: Dictionary = setting("ground")
 	var side_base := _rgb(g["side_color"])
 	var wd: Dictionary = setting("water")
-	var faces := {"top": 0, "side": 0, "water": 0, "node": 0, "prop": 0}
+	var faces := {"top": 0, "side": 0, "water": 0, "node": 0, "piece": 0, "wall": 0, "leaf": 0, "glow": 0, "building": 0}
 	var ground := SurfaceTool.new()
 	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var water := SurfaceTool.new()
@@ -550,11 +740,43 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 					cards.set_uv(v[1])
 					cards.add_vertex(v[0])
 				faces["node"] += 1
-	var props := SurfaceTool.new()
-	props.begin(Mesh.PRIMITIVE_TRIANGLES)
-	faces["prop"] = _props(props, c)
+	var rect := Rect2i(c.x * n, c.y * n, n, n)
+	var solids := {}
+	var pieces := SurfaceTool.new()
+	pieces.begin(Mesh.PRIMITIVE_TRIANGLES)
+	faces["piece"] = _ground_pieces(pieces, rect, solids)
+	var walls := SurfaceTool.new()
+	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var leaves := SurfaceTool.new()
+	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wf := _town_walls(walls, leaves, rect, solids)
+	faces["wall"] = wf.x
+	faces["leaf"] = wf.y
+	var glow := SurfaceTool.new()
+	glow.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blds: Array = []
+	for b in GameTown.in_rect(rect):
+		if not rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):
+			continue   # each building once, in the chunk of its corner
+		var bm := building_meshes(b, glow)
+		faces["glow"] += int(bm["glows"])
+		faces["building"] += 1
+		blds.append(bm)
+		var r: Rect2i = bm["rect"]
+		for bz in range(r.position.y, r.end.y):
+			for bx in range(r.position.x, r.end.x):
+				_add_solid(solids, bx, bz, float(bm["base"]) - 0.01, float(bm["top"]), false)
 	return {"ground": ground.commit() if faces["top"] > 0 else null, "water": water.commit() if faces["water"] > 0 else null,
-		"nodes": cards.commit() if faces["node"] > 0 else null, "props": props.commit() if faces["prop"] > 0 else null, "faces": faces}
+		"nodes": cards.commit() if faces["node"] > 0 else null, "pieces": pieces.commit() if faces["piece"] > 0 else null,
+		"walls": walls.commit() if faces["wall"] > 0 else null, "leaves": leaves.commit() if faces["leaf"] > 0 else null,
+		"glow": glow.commit() if faces["glow"] > 0 else null, "buildings": blds, "solids": solids, "faces": faces}
+
+
+static func _add_solid(solids: Dictionary, x: int, z: int, lo: float, hi: float, upper: bool) -> void:
+	var t := Vector2i(x, z)
+	if not solids.has(t):
+		solids[t] = []
+	(solids[t] as Array).append(Vector3(lo, hi, 1.0 if upper else 0.0))
 
 
 ## The glyph a node is drawn with on a tile, "" for none: as the tile view's things layer (a node not gathered and nothing built).
@@ -568,6 +790,8 @@ func _node_look(x: int, z: int) -> String:
 	return GameWilds.node_look(d.seed_value, tile)
 
 
+# ---------------------------------------------------------------- faces
+
 ## A quad a, b, c, e facing `normal`: wound the way Godot takes for a front face (clockwise seen from in front), whichever way the corners
 ## were given, so the light falls on the side that faces it.
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, e: Vector3, normal: Vector3, color: Color) -> void:
@@ -576,6 +800,70 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, e: Vector
 	var order := [a, b, c, a, c, e] if (b - a).cross(c - a).dot(normal) < 0.0 else [a, c, b, a, e, c]
 	for v in order:
 		st.add_vertex(v)
+
+
+## A textured quad: corners `v` (four, round the edge) with their texture points `uv`, facing `normal`, wound as `_quad` winds.
+static func _tquad(st: SurfaceTool, v: Array, uv: Array, normal: Vector3, color: Color) -> void:
+	st.set_color(color)
+	st.set_normal(normal)
+	var order := [0, 1, 2, 0, 2, 3] if (v[1] - v[0]).cross(v[2] - v[0]).dot(normal) < 0.0 else [0, 2, 1, 0, 3, 2]
+	for i in order:
+		st.set_uv(uv[i])
+		st.add_vertex(v[i])
+
+
+## A textured triangle facing `normal`.
+static func _ttri(st: SurfaceTool, v: Array, uv: Array, normal: Vector3, color: Color) -> void:
+	st.set_color(color)
+	st.set_normal(normal)
+	var order := [0, 1, 2] if (v[1] - v[0]).cross(v[2] - v[0]).dot(normal) < 0.0 else [0, 2, 1]
+	for i in order:
+		st.set_uv(uv[i])
+		st.add_vertex(v[i])
+
+
+## The corners of a rectangle of texture (normalised): top left, top right, bottom right, bottom left.
+static func _corners(r: Rect2) -> Array:
+	return [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+
+
+## A wall face standing on the line from (x0, z0) to (x1, z1), facing `s` (a side: N, E, S or W), from `lo` up to `hi`, with the texture
+## rectangle `r` laid on it as seen from outside (its left edge on the left as one looks at the face).
+static func _vface(st: SurfaceTool, s: Vector2i, x0: float, z0: float, x1: float, z1: float, lo: float, hi: float, r: Rect2, color: Color) -> void:
+	var rgt := Vector2(s.y, -s.x)   # the right hand of one facing the wall from outside
+	var p := Vector2(x0, z0)
+	var q := Vector2(x1, z1)
+	if p.dot(rgt) > q.dot(rgt):
+		var t := p
+		p = q
+		q = t
+	_tquad(st, [Vector3(p.x, hi, p.y), Vector3(q.x, hi, q.y), Vector3(q.x, lo, q.y), Vector3(p.x, lo, p.y)], _corners(r), Vector3(s.x, 0, s.y), color)
+
+
+## The side of a box from `lo` to `hi` (corners) that faces `s`, from `y0` up to `y1`, with the texture rectangle `r`.
+static func _box_side(st: SurfaceTool, lo: Vector3, hi: Vector3, s: Vector2i, y0: float, y1: float, r: Rect2, color: Color) -> void:
+	match s:
+		Vector2i(0, -1):
+			_vface(st, s, lo.x, lo.z, hi.x, lo.z, y0, y1, r, color)
+		Vector2i(1, 0):
+			_vface(st, s, hi.x, lo.z, hi.x, hi.z, y0, y1, r, color)
+		Vector2i(0, 1):
+			_vface(st, s, lo.x, hi.z, hi.x, hi.z, y0, y1, r, color)
+		_:
+			_vface(st, s, lo.x, lo.z, lo.x, hi.z, y0, y1, r, color)
+
+
+## The top of a box with the texture rectangle `r` (its top edge to the north).
+static func _box_top(st: SurfaceTool, lo: Vector3, hi: Vector3, r: Rect2, color: Color) -> void:
+	_tquad(st, [Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)], _corners(r), Vector3.UP, color)
+
+
+## A box from `lo` to `hi` with one texture rectangle on its top and every side (no bottom). Returns the faces made.
+static func _tbox(st: SurfaceTool, lo: Vector3, hi: Vector3, r: Rect2, color: Color) -> int:
+	_box_top(st, lo, hi, r, color)
+	for s in SIDES:
+		_box_side(st, lo, hi, s, lo.y, hi.y, r, color)
+	return 5
 
 
 ## The side of column (x, z) toward `s` from `low` up to `top`.
@@ -604,34 +892,552 @@ static func box(st: SurfaceTool, lo: Vector3, hi: Vector3, top_color: Color, sid
 	return 5
 
 
-## The stand-ins of a chunk (batch 1): the town buildings whose corner is in it, the town wall's pieces on it and the family's built
-## pieces on it, as boxes. Returns the faces made.
-func _props(st: SurfaceTool, c: Vector2i) -> int:
-	var n := int(setting("chunk"))
-	var rect := Rect2i(c.x * n, c.y * n, n, n)
-	var ph: Dictionary = setting("placeholders")
+# ---------------------------------------------------------------- town buildings
+
+## The look of a town building, made once for its kind, style, size and door and kept: one texture holding the front wall cut from
+## BuildingArt's picture (the rows of its wall, so its door, windows, sign, awning and lantern), a plain wall of boards in its colours,
+## shingles in its roof's colours, its inside (BuildingArt.inside) and a white square for the parts coloured by their vertices. Returns
+## {tex, key, front, plain, roof, inside, white (normalised rectangles; inside null for the board), px (pixel rectangles), lay
+## (BuildingArt.layout), w, h, board}.
+static func building_look(b: Dictionary) -> Dictionary:
+	var kind := str(b["kind"])
+	var w := int(b["w"])
+	var h := int(b["h"])
+	var ds := GameVillagers.door_scale(b)
+	var key := "%s:%d:%dx%d:%.2f" % [kind, int(b["style"]) if bool(BuildingArt.data()["kinds"].get(kind, {}).get("styled", false)) else 0, w, h, ds]
+	if _looks.has(key):
+		return _looks[key]
+	var T := BuildingArt.TILE
+	var cw := w * T
+	var ch := h * T
+	var art: Image = BuildingArt.image(kind, int(b["style"]), w, h, ds)
+	var lay := BuildingArt.layout(kind, int(b["style"]), w, h, ds)
+	var board := str(BuildingArt.data()["kinds"].get(kind, {}).get("shape", "")) == "board"
+	var front := Rect2i(0, 0, cw, ch) if board else Rect2i(3, int(lay["roof_end"]), cw - 6, ch - 2 - int(lay["roof_end"]))
+	var big := maxi(w, h)
+	var plain := Image.create_empty(big * T, maxi(front.size.y, 8), false, Image.FORMAT_RGBA8)
+	var wl: Color = lay["wall"][0]
+	var wdk: Color = lay["wall"][1]
+	var rl: Color = lay["roof"][0]
+	var rdk: Color = lay["roof"][1]
+	plain.fill(wl)
+	for x in range(0, plain.get_width(), 6):
+		plain.fill_rect(Rect2i(x, 0, 1, plain.get_height()), wdk)   # boards
+	plain.fill_rect(Rect2i(0, plain.get_height() - 2, plain.get_width(), 2), wdk)
+	plain.fill_rect(Rect2i(0, 0, plain.get_width(), 3), rdk)   # the eave's shadow
+	var roof := Image.create_empty((big + 2) * T, ceili((float(big) * 0.5 + 1.0) * 1.6 * T), false, Image.FORMAT_RGBA8)
+	roof.fill(rl)
+	for y in range(2, roof.get_height(), 3):
+		roof.fill_rect(Rect2i(0, y, roof.get_width(), 1), rdk)   # rows of shingles
+		for x in range(((y / 3) % 2) * 2, roof.get_width(), 4):
+			roof.fill_rect(Rect2i(x, y - 2, 1, 2), rdk)
+	var inside: Image = null
+	if not board:
+		inside = BuildingArt.inside_image(kind, w, h)
+	var aw := maxi(maxi(front.size.x, plain.get_width()), maxi(roof.get_width(), cw))
+	var ah := front.size.y + plain.get_height() + roof.get_height() + (ch if inside != null else 0) + 4
+	var atlas := Image.create_empty(aw, ah, false, Image.FORMAT_RGBA8)
+	var y0 := 0
+	atlas.blit_rect(art, front, Vector2i(0, y0))
+	var pf := Rect2i(0, y0, front.size.x, front.size.y)
+	y0 += front.size.y
+	atlas.blit_rect(plain, Rect2i(Vector2i.ZERO, plain.get_size()), Vector2i(0, y0))
+	var pp := Rect2i(0, y0, plain.get_width(), plain.get_height())
+	y0 += plain.get_height()
+	atlas.blit_rect(roof, Rect2i(Vector2i.ZERO, roof.get_size()), Vector2i(0, y0))
+	var pr := Rect2i(0, y0, roof.get_width(), roof.get_height())
+	y0 += roof.get_height()
+	var pi := Rect2i()
+	if inside != null:
+		atlas.blit_rect(inside, Rect2i(Vector2i.ZERO, inside.get_size()), Vector2i(0, y0))
+		pi = Rect2i(0, y0, cw, ch)
+		y0 += ch
+	atlas.fill_rect(Rect2i(0, y0, 4, 4), Color.WHITE)
+	var size := Vector2(aw, ah)
+	var norm := func(r: Rect2i) -> Rect2: return Rect2(Vector2(r.position) / size, Vector2(r.size) / size)
+	var out := {"tex": ImageTexture.create_from_image(atlas), "key": key, "front": norm.call(pf), "plain": norm.call(pp), "roof": norm.call(pr),
+		"inside": norm.call(pi) if inside != null else null, "white": Rect2((Vector2(1, y0 + 1) + Vector2(0.5, 0.5)) / size, Vector2(1, 1) / size),
+		"px": {"front": pf, "plain": pp, "roof": pr, "crop": front, "atlas": size}, "lay": lay, "w": w, "h": h, "board": board, "art_h": ch}
+	_looks[key] = out
+	return out
+
+
+## The material of a look, one for each look in this view (the light's dimming upstairs is set on it).
+func _building_mat(look: Dictionary) -> StandardMaterial3D:
+	var key := str(look["key"])
+	if not _bmats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = look["tex"]
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+		m.roughness = 1.0
+		m.metallic_specular = 0.0
+		m.albedo_color = Color(_shade, _shade, _shade)
+		if bool(look["board"]):
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_bmats[key] = m
+	return _bmats[key]
+
+
+## How tall a building's walls stand (tiles): the rows of its picture's wall at 16 pixels a tile, times `wall_scale`, or its kind's
+## `wall_tiles`.
+static func wall_height(look: Dictionary, kind: String) -> float:
+	var bd: Dictionary = setting("buildings")
+	var over: Dictionary = bd.get("wall_tiles", {})
+	if over.has(kind):
+		return float(over[kind])
+	var crop: Rect2i = look["px"]["crop"]
+	return float(crop.size.y) / float(BuildingArt.TILE) * float(bd["wall_scale"])
+
+
+## The meshes of one town building (world coordinates): {id, rect, base, top (the walls' top), ridge, look, walls, roof, cut (ArrayMesh
+## or null), glows (how many lit windows and doors went into `glow`)}. The front (the south side, where the door is) is the picture's
+## wall; the other sides plain boards; the roof pitched along the building or hipped; the cut is the inside's floor and stub walls.
+func building_meshes(b: Dictionary, glow: SurfaceTool) -> Dictionary:
+	var look := building_look(b)
+	var bd: Dictionary = setting("buildings")
+	var kind := str(b["kind"])
+	var x0 := float(int(b["x"]))
+	var z0 := float(int(b["z"]))
+	var w := int(b["w"])
+	var h := int(b["h"])
+	var x1 := x0 + float(w)
+	var z1 := z0 + float(h)
+	var base := float(column(d.seed_value, int(b["x"]) + w / 2, int(b["z"]) + h - 1)["top"])
+	var wall_h := wall_height(look, kind)
+	var top := base + wall_h
+	var out := {"id": str(b["id"]), "rect": Rect2i(int(b["x"]), int(b["z"]), w, h), "base": base, "top": top, "ridge": top, "look": look,
+		"walls": null, "roof": null, "cut": null, "glows": 0}
+	var white: Rect2 = look["white"]
+	if bool(look["board"]):   # the notice board: its picture standing upright across the middle of its tiles
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var zc := z0 + float(h) * 0.5
+		_vface(st, Vector2i(0, 1), x0, zc, x1, zc, base, base + wall_h, look["front"], Color.WHITE)
+		_vface(st, Vector2i(0, -1), x0, zc - 0.02, x1, zc - 0.02, base, base + wall_h, look["front"], Color(0.8, 0.8, 0.8))
+		out["walls"] = st.commit()
+		return out
+	# the walls: the picture's front to the south, plain boards round the rest
+	var walls := SurfaceTool.new()
+	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var plain: Rect2 = look["plain"]
+	var pw := plain.size.x / float(maxi(w, h))   # one tile of the plain wall
+	_vface(walls, Vector2i(0, 1), x0, z1, x1, z1, base, top, look["front"], Color.WHITE)
+	_vface(walls, Vector2i(0, -1), x0, z0, x1, z0, base, top, Rect2(plain.position, Vector2(pw * w, plain.size.y)), Color.WHITE)
+	_vface(walls, Vector2i(1, 0), x1, z0, x1, z1, base, top, Rect2(plain.position, Vector2(pw * h, plain.size.y)), Color.WHITE)
+	_vface(walls, Vector2i(-1, 0), x0, z0, x0, z1, base, top, Rect2(plain.position, Vector2(pw * h, plain.size.y)), Color.WHITE)
+	# the roof
+	var roof := SurfaceTool.new()
+	roof.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ridge := _roof(roof, look, kind, x0, z0, x1, z1, top)
+	out["ridge"] = ridge
+	_features(roof, walls, look, kind, x0, z0, x1, z1, base, top, ridge)
+	out["walls"] = walls.commit()
+	out["roof"] = roof.commit()
+	# what shows with the roof off: the inside on the floor and stub walls round it
+	var cut := SurfaceTool.new()
+	cut.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fy := base + float(bd["floor_lift"])
+	_tquad(cut, [Vector3(x0, fy, z0), Vector3(x1, fy, z0), Vector3(x1, fy, z1), Vector3(x0, fy, z1)], _corners(look["inside"]), Vector3.UP, Color.WHITE)
+	var stub := minf(float(bd["cut_tiles"]), wall_h)
+	var e := 0.03
+	var sr := Rect2(Vector2(plain.position.x, plain.end.y - plain.size.y * stub / wall_h), Vector2(0.0, plain.size.y * stub / wall_h))
+	_vface(cut, Vector2i(0, 1), x0 + e, z1 - e, x1 - e, z1 - e, base, base + stub, Rect2(sr.position, Vector2(pw * w, sr.size.y)), Color.WHITE)
+	_vface(cut, Vector2i(0, -1), x0 + e, z0 + e, x1 - e, z0 + e, base, base + stub, Rect2(sr.position, Vector2(pw * w, sr.size.y)), Color.WHITE)
+	_vface(cut, Vector2i(1, 0), x1 - e, z0 + e, x1 - e, z1 - e, base, base + stub, Rect2(sr.position, Vector2(pw * h, sr.size.y)), Color.WHITE)
+	_vface(cut, Vector2i(-1, 0), x0 + e, z0 + e, x0 + e, z1 - e, base, base + stub, Rect2(sr.position, Vector2(pw * h, sr.size.y)), Color.WHITE)
+	out["cut"] = cut.commit()
+	# lit windows (and a forge's glowing door) at night, on the front
+	var gd: Dictionary = setting("glow")
+	var lay: Dictionary = look["lay"]
+	var rects: Array = []
+	for wr in lay["windows"]:
+		rects.append([wr, _rgb(gd["window"])])
+	if (BuildingArt.data()["kinds"].get(kind, {}).get("features", []) as Array).has("glow"):
+		rects.append([Rect2i(int(lay["dcx"]) - int(lay["dw"]) / 2, int(lay["dy"]), int(lay["dw"]), int(lay["dh"])), _rgb(gd["door"])])
+	for pair in rects:
+		var r: Rect2i = pair[0]
+		var xa := _front_x(look, x0, r.position.x)
+		var xb := _front_x(look, x0, r.end.x)
+		var ya := _front_y(look, base, wall_h, r.end.y)
+		var yb := _front_y(look, base, wall_h, r.position.y)
+		_quad(glow, Vector3(xa, yb, z1 + 0.02), Vector3(xb, yb, z1 + 0.02), Vector3(xb, ya, z1 + 0.02), Vector3(xa, ya, z1 + 0.02), Vector3.BACK, pair[1])
+		out["glows"] += 1
+	return out
+
+
+## The world x of a column of pixels of a building's picture on its front (the front is the picture's wall, stretched to the width).
+static func _front_x(look: Dictionary, x0: float, px: int) -> float:
+	var crop: Rect2i = look["px"]["crop"]
+	return x0 + float(px - crop.position.x) / float(crop.size.x) * float(int(look["w"]))
+
+
+## The world y of a row of pixels of a building's picture on its front.
+static func _front_y(look: Dictionary, base: float, wall_h: float, py: int) -> float:
+	var crop: Rect2i = look["px"]["crop"]
+	return base + wall_h * float(crop.end.y - py) / float(crop.size.y)
+
+
+## A building's roof from the walls' top: pitched along its length with gable ends of plain boards, or hipped (the kinds in `hip`),
+## `roof_overhang` past the walls. Returns the ridge's height.
+func _roof(st: SurfaceTool, look: Dictionary, kind: String, x0: float, z0: float, x1: float, z1: float, top: float) -> float:
+	var bd: Dictionary = setting("buildings")
+	var p := float(bd["roof_pitch"])
+	var o := float(bd["roof_overhang"])
+	var w := x1 - x0
+	var h := z1 - z0
+	var hip := (bd["hip"] as Array).has(kind)
+	var along_x := w >= h or not hip
+	var half := (h if along_x else w) * 0.5
+	var ridge := top + p * half
+	var eave := top - p * o
+	var xm := (x0 + x1) * 0.5
+	var zm := (z0 + z1) * 0.5
+	var sw := Vector3(x0 - o, eave, z1 + o)
+	var se := Vector3(x1 + o, eave, z1 + o)
+	var ne := Vector3(x1 + o, eave, z0 - o)
+	var nw := Vector3(x0 - o, eave, z0 - o)
+	var pa: Vector3
+	var pb: Vector3   # the ridge's ends: west and east, or north and south
+	if along_x:
+		var inset := half if hip else -o
+		pa = Vector3(x0 + inset, ridge, zm)
+		pb = Vector3(x1 - inset, ridge, zm)
+	else:
+		pa = Vector3(xm, ridge, z0 + half)
+		pb = Vector3(xm, ridge, z1 - half)
+	var faces: Array = []
+	if along_x:
+		faces.append([sw, se, pb, pa])
+		faces.append([ne, nw, pa, pb])
+		if hip:
+			faces.append([se, ne, pb])
+			faces.append([nw, sw, pa])
+	else:
+		faces.append([se, ne, pa, pb])
+		faces.append([nw, sw, pb, pa])
+		faces.append([sw, se, pb])
+		faces.append([ne, nw, pa])
+	var rr: Rect2 = look["roof"]
+	var px: Dictionary = look["px"]
+	var asz: Vector2 = px["atlas"]
+	var slope := sqrt(1.0 + p * p)
+	for f in faces:
+		var n := ((f[1] as Vector3) - (f[0] as Vector3)).cross((f[2] as Vector3) - (f[0] as Vector3)).normalized()
+		if n.y < 0.0:
+			n = -n
+		var flat_x := absf(n.x) < absf(n.z)   # a face toward the south or north: its texture runs along x
+		var eave_c := (f[0] as Vector3).z if flat_x else (f[0] as Vector3).x
+		var uvs: Array = []
+		for v in f:
+			var vv: Vector3 = v
+			var u_px := ((vv.x - (x0 - o)) if flat_x else (vv.z - (z0 - o))) * float(BuildingArt.TILE)
+			var v_px := absf((vv.z if flat_x else vv.x) - eave_c) * slope * float(BuildingArt.TILE)
+			uvs.append(rr.position + Vector2(u_px, v_px) / asz)
+		if f.size() == 4:
+			_tquad(st, f, uvs, n, Color.WHITE)
+		else:
+			_ttri(st, f, uvs, n, Color.WHITE)
+	if not hip:   # the gable ends, boards up to the ridge
+		var plain: Rect2 = look["plain"]
+		var span := plain.size.x * h / float(maxi(int(look["w"]), int(look["h"])))   # the gable's width in the plain boards
+		var rise := plain.size.y
+		for end in [[x0, Vector3.LEFT], [x1, Vector3.RIGHT]]:
+			var ex: float = end[0]
+			var tri := [Vector3(ex, top, z0), Vector3(ex, top, z1), Vector3(ex, ridge, zm)]
+			var uv := [plain.position + Vector2(0.0, rise), plain.position + Vector2(span, rise), plain.position + Vector2(span * 0.5, 0.0)]
+			_ttri(st, tri, uv, end[1], Color(0.92, 0.92, 0.92))
+	return ridge
+
+
+## The parts of a kind that stand out of its picture: a chimney, a temple's cross, a banner, a mill's sails (on the roof, so they lift
+## with it) and an awning over the door (on the walls), each kind's own as BuildingArt draws it.
+func _features(roof: SurfaceTool, walls: SurfaceTool, look: Dictionary, kind: String, x0: float, z0: float, x1: float, z1: float, base: float, top: float, ridge: float) -> void:
+	var feats: Array = BuildingArt.data()["kinds"].get(kind, {}).get("features", [])
+	var bd: Dictionary = setting("buildings")
+	var lay: Dictionary = look["lay"]
+	var white: Rect2 = look["white"]
+	var T := float(BuildingArt.TILE)
+	var w := int(look["w"])
+	var cw := w * BuildingArt.TILE
+	var zm := (z0 + z1) * 0.5
+	var dx := x0 + float(int(lay["dcx"])) / T
+	for f in feats:
+		match str(f):
+			"chimney":
+				var cx := x0 + float(cw - 12) / T
+				_tbox(roof, Vector3(cx, top, zm - 0.75), Vector3(cx + 5.0 / T * 2.0, maxf(ridge + 0.35, top + float(bd["chimney_tiles"])), zm - 0.3), white, BuildingArt._col("stone"))
+			"cross":
+				var ct := float(bd["cross_tiles"])
+				_tbox(roof, Vector3(dx - 0.09, ridge - 0.1, zm - 0.09), Vector3(dx + 0.09, ridge + ct, zm + 0.09), white, BuildingArt._col("white"))
+				_tbox(roof, Vector3(dx - 0.4, ridge + ct * 0.6, zm - 0.09), Vector3(dx + 0.4, ridge + ct * 0.6 + 0.18, zm + 0.09), white, BuildingArt._col("gold"))
+			"banner":
+				var bt := float(bd["banner_tiles"])
+				_tbox(roof, Vector3(dx - 0.05, ridge - 0.1, zm - 0.05), Vector3(dx + 0.05, ridge + bt, zm + 0.05), white, BuildingArt._col("iron"))
+				_tbox(roof, Vector3(dx + 0.05, ridge + bt - 0.5, zm - 0.03), Vector3(dx + 0.75, ridge + bt - 0.05, zm + 0.03), white, BuildingArt._col("flag"))
+			"sails":
+				var sl := float(bd["sail_tiles"])
+				var hub := Vector3((x0 + x1) * 0.5, top + 0.1, z1 + 0.25)
+				_tbox(roof, hub - Vector3(0.18, sl * 0.5, 0.05), hub + Vector3(0.18, sl * 0.5, 0.05), white, BuildingArt._col("paper"))
+				_tbox(roof, hub - Vector3(sl * 0.5, 0.18, 0.08), hub + Vector3(sl * 0.5, 0.18, 0.02), white, BuildingArt._col("paper2"))
+				_tbox(roof, hub - Vector3(0.14, 0.14, 0.12), hub + Vector3(0.14, 0.14, 0.06), white, BuildingArt._col("wood_dark"))
+			"awning":   # the striped awning of the picture, standing out over the door
+				var n := 7 if cw <= 64 else 15
+				var ax0 := int(lay["dcx"]) - n * 3 / 2
+				var wt := int(lay["wall_top"])
+				var px: Dictionary = look["px"]
+				var asz: Vector2 = px["atlas"]
+				var fr: Rect2i = px["front"]
+				var crop: Rect2i = px["crop"]
+				var r := Rect2((Vector2(fr.position) + Vector2(ax0 - crop.position.x, wt - crop.position.y)) / asz, Vector2(n * 3, 5) / asz)
+				var wall_h := top - base
+				var ya := _front_y(look, base, wall_h, wt)
+				var xa := _front_x(look, x0, ax0)
+				var xb := _front_x(look, x0, ax0 + n * 3)
+				var out := float(bd["awning_out"])
+				var drop := float(bd["awning_drop"])
+				var quad := [Vector3(xa, ya, z1), Vector3(xb, ya, z1), Vector3(xb, ya - drop, z1 + out), Vector3(xa, ya - drop, z1 + out)]
+				_tquad(walls, quad, _corners(r), Vector3(0, out, drop).normalized(), Color.WHITE)
+
+
+# ---------------------------------------------------------------- the reveal (doll houses)
+
+## Where the heir is for the doll houses and the walls' fade: as set, else the camera's target.
+func _heir_point() -> Vector2:
+	return heir_at if heir_at != Vector2.INF else Vector2(focus.x, focus.z)
+
+
+## Tells the view where the heir stands (tiles, fractions kept): the roofs near them lift, the walls in front of them thin.
+func set_heir(x: float, z: float) -> void:
+	heir_at = Vector2(x, z)
+
+
+## How much of a town building's roof is left (GameReveal.alpha of the heir's distance to its body): 1 whole, 0 gone.
+func building_alpha(b: Dictionary, at: Vector2) -> float:
+	return GameReveal.alpha(GameReveal.distance_to(Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])), at.x, at.y))
+
+
+## Thins and lifts the roof of each building near the heir (and brings back those left behind), as the top-down view thins it.
+func _reveal() -> void:
+	var at := _heir_point()
+	for id in buildings:
+		_reveal_one(buildings[id], at)
+
+
+func _reveal_one(rec: Dictionary, at: Vector2) -> void:
+	var r: Rect2i = rec["rect"]
+	var a := GameReveal.alpha(GameReveal.distance_to(r, at.x, at.y))
+	if is_equal_approx(a, float(rec["alpha"])):
+		return
+	rec["alpha"] = a
+	var lift := float(setting("buildings")["lift_tiles"]) * (1.0 - a)
+	var roof: MeshInstance3D = rec["roof"]
+	var walls: MeshInstance3D = rec["walls"]
+	var cut: MeshInstance3D = rec["cut"]
+	if roof != null:
+		roof.visible = a > 0.001
+		roof.transparency = 1.0 - a
+		roof.position.y = lift
+	if walls != null and cut != null:   # (the board has no inside: it is always drawn)
+		walls.visible = a > 0.001
+		walls.transparency = 1.0 - a
+	if cut != null:
+		cut.visible = a < 0.999
+
+
+# ---------------------------------------------------------------- the town walls
+
+## The pictures of the town walls (WallArt) side by side in one texture, a column of 16 pixels each: the wall and tower in both brick
+## patterns, the three slices of an arch, the beam, the shut gate's leaf, and each walled town's banner tower. {tex, cols {key: column},
+## size}.
+static func wall_atlas() -> Dictionary:
+	if not _wall_atlas.is_empty():
+		return _wall_atlas
+	var pieces: Array = [["wall:0", "wall", 0, Color.WHITE], ["wall:1", "wall", 1, Color.WHITE], ["tower:0", "tower", 0, Color.WHITE], ["tower:1", "tower", 1, Color.WHITE],
+		["arch:-1", "arch", -1, Color.WHITE], ["arch:0", "arch", 0, Color.WHITE], ["arch:1", "arch", 1, Color.WHITE], ["beam:0", "beam", 0, Color.WHITE],
+		["beam:1", "beam", 1, Color.WHITE], ["leaf:0", "leaf", 0, Color.WHITE], ["leaf:1", "leaf", 1, Color.WHITE]]
+	for place in GameWalls.walled():
+		var banner := Color.html(str(GameVillagers.data()["guards"]["colors"].get(place, "#b8403a")))
+		for v in 2:
+			pieces.append(["jamb:%d:%s" % [v, place], "jamb", v, banner])
+	var T := WallArt.TILE
+	var tall := int(round(float(WallArt.data()["tower_tiles"]) * T))
+	var img := Image.create_empty(T * pieces.size(), tall, false, Image.FORMAT_RGBA8)
+	var cols := {}
+	var heights := {}
+	for i in pieces.size():
+		var p: Array = pieces[i]
+		var src: Image = WallArt.image(str(p[1]), int(p[2]), p[3])
+		img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(i * T, 0))
+		cols[p[0]] = i
+		heights[p[0]] = src.get_height()
+	_wall_atlas = {"tex": ImageTexture.create_from_image(img), "cols": cols, "heights": heights, "size": Vector2(img.get_size())}
+	return _wall_atlas
+
+
+## A rectangle of a wall picture in the atlas: columns c0 to c1 and rows r0 to r1 of the picture `key` (pixels).
+static func _wall_uv(key: String, c0: float, c1: float, r0: float, r1: float) -> Rect2:
+	var a := wall_atlas()
+	var col := int(a["cols"].get(key, 0))
+	var sz: Vector2 = a["size"]
+	var T := float(WallArt.TILE)
+	return Rect2(Vector2(float(col) * T + c0, r0) / sz, Vector2(c1 - c0, r1 - r0) / sz)
+
+
+## The solid span of a piece of town wall over its tile: [lo, hi (the body's top, under the battlements), tall (the picture's
+## tiles), the picture's key]: a wall or tower from the ground, a gate's lintel `lintel_height` up.
+func _wall_span(p: Dictionary) -> Array:
+	var x := int(p["x"])
+	var z := int(p["z"])
+	var k := str(p["k"])
+	var base := float(column(d.seed_value, x, z)["top"])
+	var mt := float(setting("walls")["merlon_tiles"])
+	var v := (x + z) % 2
+	if k == "gate":
+		var lo := base + float(WallArt.data()["lintel_height"])
+		var tall := WallArt.tiles_tall("arch")
+		return [lo, lo + tall - mt, tall, ("arch:%d" % int(p["i"])) if str(p.get("a", "ns")) == "ns" else ("beam:%d" % v)]
+	var tall2 := WallArt.tiles_tall(k)
+	var key := "%s:%d" % [k, v]
+	if k == "jamb":
+		key = "jamb:%d:%s" % [v, str(p["p"])]
+	return [base, base + tall2 - mt, tall2, key]
+
+
+## The town wall's pieces in a rectangle: each a block a tile square, its sides from WallArt's pictures where nothing of the wall stands
+## beside it, battlements along its open edges, and over a gate's passage the lintel; the shut gate's leaves go in `leaves`. Their
+## spans go in `solids` for a click. Returns (faces of the wall, faces of the leaves).
+func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dictionary) -> Vector2i:
 	var made := 0
-	var bd: Dictionary = ph["buildings"]
-	for b in GameTown.in_rect(rect):
-		if not rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):
-			continue   # each building once, in the chunk of its corner
-		var base := float(column(d.seed_value, int(b["x"]) + int(b["w"]) / 2, int(b["z"]) + int(b["h"]) - 1)["top"])
-		var hgt := float(bd["heights"].get(str(b["kind"]), bd["height"]))
-		made += box(st, Vector3(float(b["x"]), base, float(b["z"])), Vector3(float(b["x"] + b["w"]), base + hgt, float(b["z"] + b["h"])), _rgb(bd["roof"]), _rgb(bd["wall"]))
-	var wd: Dictionary = ph["walls"]
+	var wd: Dictionary = setting("walls")
+	var mt := float(wd["merlon_tiles"])
+	var md := float(wd["merlon_depth"])
+	var T := float(WallArt.TILE)
 	for p in GameWalls.pieces_in(rect):
-		var x := float(int(p["x"]))
-		var z := float(int(p["z"]))
+		var x := int(p["x"])
+		var z := int(p["z"])
 		var k := str(p["k"])
-		var base := float(column(d.seed_value, int(p["x"]), int(p["z"]))["top"])
-		var lo := base
-		var hi := base + float(wd.get(k, wd["wall"]))
-		if k == "gate":   # the lintel over the passage: a walker goes under it
-			lo = base + float(wd["lintel"])
-			hi = lo + float(wd["lintel_tiles"])
-		made += box(st, Vector3(x, lo, z), Vector3(x + 1.0, hi, z + 1.0), _rgb(wd["top"]), _rgb(wd["color"]))
-	var pieces: Dictionary = ph["pieces"]
-	var storey := float(ph["storey_tiles"])
+		var span := _wall_span(p)
+		var lo: float = span[0]
+		var hi: float = span[1]
+		var tall: float = span[2]
+		var key: String = span[3]
+		var px_tall := tall * T
+		var pic_base := hi + mt - tall   # where the picture's foot is
+		_add_solid(solids, x, z, lo, hi + mt, false)
+		var blo := Vector3(x, lo, z)
+		var bhi := Vector3(x + 1, hi, z + 1)
+		for s in SIDES:
+			var nb := GameWalls.record_at(x + s.x, z + s.y)
+			var cover := Vector2(INF, -INF)
+			if not nb.is_empty():
+				var ns := _wall_span(nb)
+				cover = Vector2(float(ns[0]), float(ns[1]))
+			var face_key := key
+			if k == "gate" and str(p.get("a", "ns")) == "ns" and s.x != 0:
+				face_key = "wall:%d" % ((x + z) % 2)   # the arch shows across the passage, plain courses toward the towers
+			for pv in [Vector2(lo, minf(hi, cover.x)), Vector2(maxf(lo, cover.y), hi)]:
+				var part: Vector2 = pv
+				if part.y - part.x < 0.01:
+					continue
+				var r0 := px_tall - (part.y - pic_base) * T
+				var r1 := px_tall - (part.x - pic_base) * T
+				_box_side(st, blo, bhi, s, part.x, part.y, _wall_uv(face_key, 0.0, T, r0, r1), Color.WHITE)
+				made += 1
+			if cover.y < hi - 0.01 or cover.x > hi:   # an open edge: battlements along it
+				for t in [0.0, 0.5]:
+					var a := Vector3(x, hi, z)
+					var b := Vector3(x, hi + mt, z)
+					match s:
+						Vector2i(0, -1):
+							a += Vector3(t, 0, 0)
+							b += Vector3(t + 0.3125, 0, md)
+						Vector2i(0, 1):
+							a += Vector3(t, 0, 1.0 - md)
+							b += Vector3(t + 0.3125, 0, 1.0)
+						Vector2i(1, 0):
+							a += Vector3(1.0 - md, 0, t)
+							b += Vector3(1.0, 0, t + 0.3125)
+						_:
+							a += Vector3(0, 0, t)
+							b += Vector3(md, 0, t + 0.3125)
+					made += _tbox(st, a, b, _wall_uv(key, 0.0, 5.0, 0.0, 6.0), Color.WHITE)
+		_box_top(st, blo, bhi, _wall_uv(key, 0.0, T, 6.0, 9.0), Color.WHITE)
+		made += 1
+	# the leaves of each gate, across the middle of its passage
+	var lf := 0
+	var ld := float(wd["leaf_depth"])
+	var lh := float(WallArt.data()["lintel_height"])
+	for place in GameWalls.walled():
+		for g in GameWalls.gates(place):
+			var dir: Vector2i = g["dir"]
+			var centre: Vector2i = g["centre"]
+			for t in g["tiles"]:
+				var tile: Vector2i = t
+				if not rect.has_point(tile) or (tile - centre).x * dir.x + (tile - centre).y * dir.y != 0:
+					continue
+				var base := float(column(d.seed_value, tile.x, tile.y)["top"])
+				var a := Vector3(tile.x, base, tile.y)
+				var b := Vector3(tile.x + 1, base + lh, tile.y + 1)
+				if dir.x == 0:
+					a.z += 0.5 - ld * 0.5
+					b.z -= 0.5 - ld * 0.5
+				else:
+					a.x += 0.5 - ld * 0.5
+					b.x -= 0.5 - ld * 0.5
+				var lk := "leaf:%d" % ((tile.x + tile.y) % 2)
+				lf += _tbox(leaves, a, b, _wall_uv(lk, 0.0, T, 0.0, lh * T), Color.WHITE)
+	return Vector2i(made, lf)
+
+
+## Whether a point of the world is stippled away because it stands between the camera and the heir (within `cutout_radius` of them
+## on the screen and nearer the camera): the same test the walls' shader makes for each pixel.
+func cuts_away(p: Vector3) -> bool:
+	var l := view_basis.inverse() * (p - _heir_mid)
+	return l.z > 0.6 and Vector2(l.x, l.y).length() < float(setting("walls")["cutout_radius"])
+
+
+# ---------------------------------------------------------------- the family's built pieces
+
+## The world y a built piece's layer stands at over (x, z): the ground's top, and `storey_tiles` more for each storey.
+func layer_y(x: int, y: int, z: int) -> float:
+	return float(column(d.seed_value, x, z)["top"]) + float(GameBuild.SURFACE - y) * float(setting("pieces")["storey_tiles"])
+
+
+## How far above the ground someone stands on storey `n`: the storeys under them and the floor's planks.
+static func storey_lift(n: int) -> float:
+	if n <= 0:
+		return 0.0
+	var pd: Dictionary = setting("pieces")
+	return float(n) * float(pd["storey_tiles"]) + float(pd["heights"].get("floor", 0.1))
+
+
+## A glyph's rectangle in the glyph texture (a hair inside, so the next glyph never bleeds in).
+static func _glyph_uv(kind: String) -> Rect2:
+	glyph_texture()
+	var n := float(maxi(1, _glyph_at.size()))
+	var i := float(_glyph_at.get(kind, 0))
+	var e := 0.02 / 8.0 / n
+	return Rect2(Vector2(i / n + e, 0.002), Vector2(1.0 / n - 2.0 * e, 0.996))
+
+
+## The colour a piece is drawn in: white, or toward `damage_color` for each level of damage it has taken.
+func piece_tint(x: int, y: int, z: int) -> Color:
+	var lv := GameRepair.level(d, x, y, z)
+	if lv <= 0:
+		return Color.WHITE
+	var pd: Dictionary = setting("pieces")
+	var most := maxf(1.0, float(GameRepair.setting("max_damage")))
+	return Color.WHITE.lerp(_rgb(pd["damage_color"]), clampf(float(lv) / most, 0.0, 1.0) * float(pd["damage_share"]))
+
+
+## The family's pieces on the ground (layer y = -1) in a rectangle, as blocks of their glyphs; every piece's span (any layer) goes in
+## `solids`, the storeys' marked upper. Returns the faces made.
+func _ground_pieces(st: SurfaceTool, rect: Rect2i, solids: Dictionary) -> int:
+	var made := 0
+	var hd: Dictionary = setting("pieces")["heights"]
 	for key in d.built:
 		var parts := str(key).split(",")
 		if parts.size() != 3:
@@ -640,14 +1446,189 @@ func _props(st: SurfaceTool, c: Vector2i) -> int:
 		var y := int(parts[1])
 		var z := int(parts[2])
 		if not rect.has_point(Vector2i(x, z)) or y > GameBuild.SURFACE:
-			continue   # (underground pieces are not drawn in batch 1)
+			continue   # (underground pieces are not drawn)
 		var kind := str(d.built[key])
-		var base := float(column(d.seed_value, x, z)["top"]) + float(GameBuild.SURFACE - y) * storey
-		var hgt := float(pieces.get(kind, 1.0))
-		var col := GroundArt.base_color(kind) if GameSandbox.data()["tiles"]["colors"].has(kind) else Color(0.6, 0.5, 0.4)
-		var inset := 0.0 if kind in ["wall", "door", "floor", "road", "roof"] else 0.2
-		made += box(st, Vector3(float(x) + inset, base, float(z) + inset), Vector3(float(x) + 1.0 - inset, base + hgt, float(z) + 1.0 - inset), col, col.darkened(0.25))
+		var base := layer_y(x, y, z)
+		if not (kind in ["floor", "road"] and y == GameBuild.SURFACE):
+			_add_solid(solids, x, z, base, base + float(hd.get(kind, 1.0)), y < GameBuild.SURFACE)
+		if y == GameBuild.SURFACE:
+			made += piece_faces(st, x, y, z, kind, base, piece_tint(x, y, z))
 	return made
+
+
+## One built piece at (x, y, z) standing on `base`, as blocks of its glyph: a wall a block `heights.wall` tall (no face where a wall or
+## door stands beside it), a door a lintel over a leaf across the wall's line, a floor, road or roof a slab, stairs four steps up the
+## storey, furniture a smaller block on a plank floor. Returns the faces made.
+func piece_faces(st: SurfaceTool, x: int, y: int, z: int, kind: String, base: float, tint: Color) -> int:
+	var pd: Dictionary = setting("pieces")
+	var hd: Dictionary = pd["heights"]
+	var hgt := float(hd.get(kind, 1.0))
+	var uv := _glyph_uv(kind)
+	var lo := Vector3(x, base, z)
+	var hi := Vector3(x + 1, base + hgt, z + 1)
+	var made := 0
+	var p: Dictionary = GameBuild.pieces().get(kind, {})
+	match kind:
+		"wall":
+			made += _stack_box(st, x, y, z, lo, hi, uv, tint, true)
+		"door":
+			var lintel := base + float(pd["lintel"])
+			made += _stack_box(st, x, y, z, Vector3(x, lintel, z), hi, _glyph_uv("wall"), tint, true)
+			var along_x := _walled(x - 1, y, z) or _walled(x + 1, y, z)
+			var a := Vector3(x, base, z + 0.42) if along_x else Vector3(x + 0.42, base, z)
+			var b := Vector3(x + 1, lintel, z + 0.58) if along_x else Vector3(x + 0.58, lintel, z + 1)
+			made += _stack_box(st, x, y, z, a, b, uv, tint, false)
+		"stairs":
+			var dir := Vector2i(0, -1)
+			for s in SIDES:
+				if not _walled(x + s.x, y, z + s.y):
+					dir = s
+					break
+			for i in 4:
+				var f0 := float(i) / 4.0
+				var a := lo
+				var b := Vector3(hi.x, base + hgt * float(i + 1) / 4.0, hi.z)
+				match dir:
+					Vector2i(0, -1):
+						b.z = float(z + 1) - f0
+					Vector2i(0, 1):
+						a.z = float(z) + f0
+					Vector2i(1, 0):
+						a.x = float(x) + f0
+					_:
+						b.x = float(x + 1) - f0
+				made += _tbox(st, a, b, uv, tint)
+		_:
+			if bool(p.get("inside", false)):   # furniture: on its planks, a little in from the tile's edge
+				var e := float(pd["inset"])
+				made += _tbox(st, lo, Vector3(hi.x, base + float(hd.get("floor", 0.1)), hi.z), _glyph_uv("floor"), tint)
+				made += _tbox(st, Vector3(x + e, base, z + e), Vector3(x + 1 - e, base + hgt, z + 1 - e), uv, tint)
+			else:
+				made += _tbox(st, lo, hi, uv, tint)
+	return made
+
+
+func _walled(x: int, y: int, z: int) -> bool:
+	var k := GameBuild.kind_at(d, x, y, z)
+	return k == "wall" or k == "door"
+
+
+## A block whose sides are the glyph a tile at a time up its height (a tall wall is three glyphs up, not one stretched), with no side
+## where a wall or door of the same layer stands beside it when `joined`.
+func _stack_box(st: SurfaceTool, x: int, y: int, z: int, lo: Vector3, hi: Vector3, uv: Rect2, tint: Color, joined: bool) -> int:
+	var made := 1
+	_box_top(st, lo, hi, uv, tint)
+	for s in SIDES:
+		if joined and _walled(x + s.x, y, z + s.y):
+			continue
+		var y0 := lo.y
+		while y0 < hi.y - 0.001:
+			var y1 := minf(hi.y, floorf(y0 - lo.y + 1.0) + lo.y)
+			var r := Rect2(Vector2(uv.position.x, uv.position.y + uv.size.y * (1.0 - (y1 - y0))), Vector2(uv.size.x, uv.size.y * (y1 - y0)))
+			_box_side(st, lo, hi, s, y0, y1, r, tint)
+			made += 1
+			y0 = y1
+	return made
+
+
+## The family's storeys and roofs, built again when the heir's tile, the shown storey or what is built changes. On the ground floor a
+## house the heir comes near lifts its storeys and roof as one (GameReveal.roof_steps: thinner and higher by each step); with a storey
+## shown (`level`) that storey is drawn in full light, those under it dimmed and those over it not at all, as the tile view shows it.
+func _family() -> void:
+	var at := _heir_point()
+	var tile := Vector2i(floori(at.x), floori(at.y))
+	if not _family_dirty and tile == _family_tile:
+		return
+	_family_dirty = false
+	_family_tile = tile
+	roof_steps = GameReveal.roof_steps(d, at.x, at.y) if level == 0 else {}
+	var whole := SurfaceTool.new()
+	whole.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lifting := SurfaceTool.new()
+	lifting.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nw := 0
+	var nl := 0
+	var steps := int(GameReveal.setting("steps"))
+	var lift := float(setting("pieces")["lift_tiles"])
+	var shade := float(TileView.settings()["below_shade"])
+	var near := visible_tiles.grow(int(setting("chunk")))
+	for key in d.built:
+		var parts := str(key).split(",")
+		if parts.size() != 3:
+			continue
+		var x := int(parts[0])
+		var y := int(parts[1])
+		var z := int(parts[2])
+		if y >= GameBuild.SURFACE or not near.has_point(Vector2i(x, z)):
+			continue
+		var storey := GameBuild.SURFACE - y
+		if level > 0 and storey > level:
+			continue   # over the storey shown: not drawn
+		var kind := str(d.built[key])
+		var tint := piece_tint(x, y, z)
+		if level > 0 and storey < level:
+			tint = Color(tint.r * shade, tint.g * shade, tint.b * shade)
+		var step := int(roof_steps.get("%d,%d" % [x, z], 0))
+		if step <= 0:
+			nw += piece_faces(whole, x, y, z, kind, layer_y(x, y, z), tint)
+		elif step < steps:
+			var k := float(step) / float(steps)
+			nl += piece_faces(lifting, x, y, z, kind, layer_y(x, y, z) + lift * k, Color(tint.r, tint.g, tint.b, 1.0 - k))
+	family_whole.mesh = whole.commit() if nw > 0 else null
+	family_lifting.mesh = lifting.commit() if nl > 0 else null
+
+
+## Shows a storey (0 the ground; the screen passes GameSandbox.build_level): the ground and everything under it dimmed by the tile
+## view's `below_shade`, that storey's pieces in full light, nothing over it; picking finds the cells of that storey.
+func set_level(n: int) -> void:
+	n = maxi(0, n)
+	if n == level:
+		return
+	level = n
+	_family_dirty = true
+	_set_shade(float(TileView.settings()["below_shade"]) if n > 0 else 1.0)
+
+
+func _set_shade(s: float) -> void:
+	_shade = s
+	var c := Color(s, s, s)
+	for m in [_mat_ground, _mat_nodes]:
+		(m as StandardMaterial3D).albedo_color = c
+	_mat_water.albedo_color = Color(s, s, s, 1.0)
+	for k in _bmats:
+		(_bmats[k] as StandardMaterial3D).albedo_color = c
+	for m in [_mat_walls, _mat_pieces]:
+		(m as ShaderMaterial).set_shader_parameter("shade", s)
+
+
+## What is built or damaged changed without the screen saying (a raid, a collapse, a test): the cells that changed are built again.
+func _watch_built() -> void:
+	var bh := d.built.hash()
+	var dh := d.damage.hash()
+	if bh == _built_hash and dh == _damage_hash:
+		return
+	_built_hash = bh
+	_damage_hash = dh
+	var changed := {}
+	for k in d.built:
+		if str(_built_seen.get(k, "")) != str(d.built[k]):
+			changed[k] = true
+	for k in _built_seen:
+		if not d.built.has(k):
+			changed[k] = true
+	for k in d.damage:
+		if int(_damage_seen.get(k, 0)) != int(d.damage[k]):
+			changed[k] = true
+	for k in _damage_seen:
+		if not d.damage.has(k):
+			changed[k] = true
+	_built_seen = d.built.duplicate()
+	_damage_seen = d.damage.duplicate()
+	for k in changed:
+		var parts := str(k).split(",")
+		if parts.size() == 3:
+			refresh_cell(int(parts[0]), int(parts[2]))
+	_family_dirty = true
 
 
 # ---------------------------------------------------------------- the figures and the markers
@@ -681,7 +1662,15 @@ func set_figures(list: Array) -> void:
 			s.region_enabled = false
 		var h := float(f["h"])
 		s.pixel_size = h / maxf(1.0, region.size.y)
-		s.offset = Vector2(0.0, region.size.y * 0.5)   # standing on its position
+		var lie := bool(f.get("lie", false))
+		if lie:   # asleep: lying flat on the floor, head to the west, as the view from above lays them along the bed
+			s.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			s.offset = Vector2.ZERO
+			s.basis = Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0)
+		else:
+			s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			s.offset = Vector2(0.0, region.size.y * 0.5)   # standing on its position
+			s.basis = Basis()
 		s.flip_h = bool(f.get("flip", false))
 		s.modulate = f.get("tint", Color.WHITE)
 		var x := float(f["x"])
@@ -785,43 +1774,56 @@ static func validate() -> Array:
 		if not (dat["pick"] as Dictionary).has(k) or float(dat["pick"][k]) <= 0.0:
 			bad.append("world3d.json: pick.%s must be above 0" % k)
 	var colors := [["ground", "side_color"], ["water", "color"], ["water", "ford_color"], ["light", "sun_color"], ["light", "ambient_color"], ["light", "background"],
-		["placeholders", "buildings", "wall"], ["placeholders", "buildings", "roof"], ["placeholders", "walls", "color"], ["placeholders", "walls", "top"]]
+		["pieces", "damage_color"], ["glow", "window"], ["glow", "door"]]
+	for k in ["buildings", "walls", "pieces", "glow", "residents"]:
+		if not dat.has(k):
+			bad.append("world3d.json: %s is missing" % k)
+	if not bad.is_empty():
+		return bad
 	for path in colors:
 		var v: Variant = dat
 		for part in path:
 			v = (v as Dictionary).get(part) if typeof(v) == TYPE_DICTIONARY else null
 		if typeof(v) != TYPE_ARRAY or (v as Array).size() != 3:
 			bad.append("world3d.json: %s needs [r, g, b]" % ".".join(path))
-	for k in ["top_jitter", "side_shade", "side_mix"]:
-		if not (dat["ground"] as Dictionary).has(k):
-			bad.append("world3d.json: ground.%s is missing" % k)
-	for k in ["alpha", "lift", "ford_alpha"]:
-		if not (dat["water"] as Dictionary).has(k):
-			bad.append("world3d.json: water.%s is missing" % k)
-	for k in ["sun_yaw", "sun_pitch", "day_energy", "night_energy", "ambient_day", "ambient_night", "tint_share"]:
-		if not (dat["light"] as Dictionary).has(k):
-			bad.append("world3d.json: light.%s is missing" % k)
-	for k in ["tint_share", "xray_alpha"]:
-		if not (dat["figures"] as Dictionary).has(k):
-			bad.append("world3d.json: figures.%s is missing" % k)
-	var ph: Dictionary = dat["placeholders"]
-	for k in ["storey_tiles", "buildings", "walls", "pieces", "node_tiles", "markers"]:
-		if not ph.has(k):
-			bad.append("world3d.json: placeholders.%s is missing" % k)
+	var need := {"ground": ["top_jitter", "side_shade", "side_mix"], "water": ["alpha", "lift", "ford_alpha"],
+		"light": ["sun_yaw", "sun_pitch", "day_energy", "night_energy", "ambient_day", "ambient_night", "tint_share"], "figures": ["tint_share", "xray_alpha"],
+		"buildings": ["wall_scale", "wall_tiles", "roof_pitch", "roof_overhang", "hip", "lift_tiles", "cut_tiles", "floor_lift", "awning_out", "awning_drop",
+			"chimney_tiles", "cross_tiles", "banner_tiles", "sail_tiles"],
+		"walls": ["merlon_tiles", "merlon_depth", "cutout_radius", "cutout_keep", "leaf_depth"],
+		"pieces": ["storey_tiles", "heights", "inset", "lintel", "lift_tiles", "damage_share"], "glow": ["strength", "from_light"], "residents": ["lie_lift"],
+		"placeholders": ["node_tiles", "markers"]}
+	for sec in need:
+		for k in need[sec]:
+			if not (dat[sec] as Dictionary).has(k):
+				bad.append("world3d.json: %s.%s is missing" % [sec, k])
 	if not bad.is_empty():
 		return bad
+	var bd: Dictionary = dat["buildings"]
+	if float(bd["wall_scale"]) <= 0.0 or float(bd["roof_pitch"]) <= 0.0 or float(bd["roof_overhang"]) < 0.0 or float(bd["lift_tiles"]) < 0.0:
+		bad.append("world3d.json: buildings.wall_scale and roof_pitch must be above 0, roof_overhang and lift_tiles 0 or more")
+	var kinds: Dictionary = BuildingArt.data()["kinds"]
+	for kind in (bd["wall_tiles"] as Dictionary):
+		if not kinds.has(kind) or float(bd["wall_tiles"][kind]) < 2.0:
+			bad.append("world3d.json: buildings.wall_tiles names '%s', which is no building's kind, or is under two tiles (a person is two)" % kind)
+	for kind in bd["hip"]:
+		if not kinds.has(str(kind)):
+			bad.append("world3d.json: buildings.hip names '%s', which is no building's kind" % kind)
+	var pd: Dictionary = dat["pieces"]
 	for kind in GameBuild.pieces():
-		if not (ph["pieces"] as Dictionary).has(kind):
-			bad.append("world3d.json: placeholders.pieces has no height for the built piece '%s'" % kind)
-	for kind in ph["pieces"]:
+		if not (pd["heights"] as Dictionary).has(kind):
+			bad.append("world3d.json: pieces.heights has no height for the built piece '%s'" % kind)
+	for kind in pd["heights"]:
 		if not GameBuild.pieces().has(kind):
-			bad.append("world3d.json: placeholders.pieces names '%s', which is not a piece" % kind)
-	for kind in ph["buildings"].get("heights", {}):
-		if not (GameTown.data().get("sizes", {}) as Dictionary).has(kind) and kind != "house" and kind != "board":
-			bad.append("world3d.json: placeholders.buildings.heights names '%s', which is no building's kind" % kind)
-	for k in ["wall", "tower", "jamb", "lintel", "lintel_tiles"]:
-		if not (ph["walls"] as Dictionary).has(k):
-			bad.append("world3d.json: placeholders.walls.%s is missing" % k)
+			bad.append("world3d.json: pieces.heights names '%s', which is not a piece" % kind)
+	if float(pd["storey_tiles"]) < 2.0 or float(pd["heights"].get("wall", 0.0)) > float(pd["storey_tiles"]) + 0.001:
+		bad.append("world3d.json: a storey is at least two tiles (a person is two) and a wall no taller than a storey")
+	if float(pd["lintel"]) < 2.0 or float(pd["lintel"]) >= float(pd["heights"].get("door", 0.0)):
+		bad.append("world3d.json: a door's lintel stands at least two tiles up and under the door's top")
+	var wd: Dictionary = dat["walls"]
+	if float(wd["cutout_keep"]) <= 0.0 or float(wd["cutout_keep"]) >= 1.0 or float(wd["cutout_radius"]) <= 0.0:
+		bad.append("world3d.json: walls.cutout_keep is between 0 and 1 and cutout_radius above 0")
+	var ph: Dictionary = dat["placeholders"]
 	for k in ph["markers"]:
 		var m: Dictionary = ph["markers"][k]
 		if not m.has("size") or not m.has("height") or typeof(m.get("color")) != TYPE_ARRAY or (m["color"] as Array).size() != 3:
