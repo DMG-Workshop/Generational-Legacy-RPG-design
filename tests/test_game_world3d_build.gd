@@ -502,7 +502,7 @@ func test_screen() -> void:
 	var lying := 0
 	var inside := 0
 	for k in v.sprites:
-		if str(k).begins_with("r"):
+		if str(k).begins_with("r%s:" % house["id"]):
 			inside += 1
 			if (v.sprites[k] as Sprite3D).billboard == BaseMaterial3D.BILLBOARD_DISABLED:
 				lying += 1
@@ -511,7 +511,7 @@ func test_screen() -> void:
 	var r: Rect2i = Rect2i(int(house["x"]), int(house["z"]), int(house["w"]), int(house["h"]))
 	var in_rect := 0
 	for k in v.sprites:
-		if str(k).begins_with("r"):
+		if str(k).begins_with("r%s:" % house["id"]):
 			var s: Sprite3D = v.sprites[k]
 			if Rect2(r).grow(0.01).has_point(Vector2(s.position.x, s.position.z)):
 				in_rect += 1
