@@ -679,10 +679,10 @@ func in_3d() -> bool:
 	return view3d != null and view3d.visible
 
 
-## Whether the 2.5D view should show: the setting, on the open world's ground floor, walking (indoors, upstairs and while building the
-## top-down tile view is shown: batch 1).
+## Whether the 2.5D view should show: the setting, in the open world (on the ground or a storey, walking or building; indoors, the
+## interiors, dungeons and realm grounds are drawn from above).
 func wants_3d() -> bool:
-	return GraphicsSettings.world_view() == "25d" and sb != null and sb.space == "world" and sb.storey() == 0 and sb.build_level == 0 and mode == "walk"
+	return GraphicsSettings.world_view() == "25d" and sb != null and sb.space == "world"
 
 
 ## Redraws a tile whose look changed, in whichever view is kept.
@@ -1661,6 +1661,8 @@ func _sync_3d(area: Vector2) -> bool:
 	tile_view.visible = false
 	map.size = area
 	var look := GameDay.look(d)
+	view3d.set_level(sb.build_level)   # a storey shown: the ground dimmed, that storey in full light, none over it
+	view3d.set_heir(float(sb.heir.x) + heir_off.x + 0.5, float(sb.heir.y) + heir_off.y + 0.5)   # the roofs near the heir lift, the walls before them thin
 	view3d.sync(Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) + camera.look_shown, _cell(), area, _frame_dt, look)
 	_last_figures = _figures_3d(look)
 	view3d.set_figures(_last_figures)
@@ -1682,7 +1684,7 @@ func _figures_3d(look: Dictionary) -> Array:
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0), "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()), "xray": true})
 	for a in sb.companions:
 		var ptex: Texture2D = _party_figure(str(a["id"]))
 		if ptex == null:
@@ -1713,6 +1715,45 @@ func _figures_3d(look: Dictionary) -> Array:
 		out.append({"key": key, "tex": _shown(_villager_frames(w), vtex, key, Vector2(float(w["x"]), float(w["z"]))), "x": gp.x, "z": gp.y,
 			"h": vh, "flip": _villager_flip(w, int(w["dx"]) < 0), "tint": tint, "lift": _lift(key, 1.0)})
 		_bubble_pos[str(w["id"])] = Vector2(0, BAR) + view3d.project(gp.x, gp.y, view3d.stand_y(gp.x, gp.y) + vh)
+	out.append_array(_residents_3d(tint, fig_h))
+	return out
+
+
+## The people inside the town buildings whose roofs are lifting (GameVillagers: those at home at this hour, where they stand, and by
+## night lying in their beds), as the view from above draws them over a building's inside.
+func _residents_3d(tint: Color, fig_h: float) -> Array:
+	var d: GameDynasty = app.dynasty
+	var out: Array = []
+	var hour := GameDay.hour(d)
+	var night := GameDay.is_night(d)
+	var at := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+	var lie_lift := float(World3DView.setting("residents")["lie_lift"])
+	var floor_lift := float(World3DView.setting("buildings")["floor_lift"])
+	for b in GameTown.in_rect(view3d.visible_tiles):
+		if view3d.building_alpha(b, at) >= 1.0:
+			continue
+		var who: Array = GameVillagers.residents(b)
+		for i in who.size():
+			var r: Dictionary = who[i]
+			if not GameVillagers.present(d, b, i, hour):
+				continue
+			var tex := _villager_tex(r)
+			if tex == null:
+				continue
+			var sp: Dictionary = GameVillagers.spot(b, i, hour, night)
+			var cellv: Vector2i = sp["cell"]
+			var key := "r%s" % r["id"]
+			var bx := float(int(b["x"]))
+			var bz := float(int(b["z"]))
+			if bool(sp["asleep"]):   # lying along the bed (two tiles long, a tile deep), head to the west
+				out.append({"key": key, "tex": tex, "x": bx + float(cellv.x) + 1.0, "z": bz + float(cellv.y) + 0.5, "h": fig_h * 0.9 * float(r["scale"]),
+					"flip": false, "tint": tint, "lift": lie_lift, "lie": true})
+			else:
+				var fx := bx + float(cellv.x) + 0.5
+				var fz := bz + float(cellv.y) + 0.85
+				out.append({"key": key, "tex": _shown(_villager_frames(r), tex, "v%s" % r["id"], Vector2(b["x"], b["z"]) + Vector2(cellv)),
+					"x": fx, "z": fz, "h": fig_h * float(r["scale"]), "flip": _villager_flip(r, false), "tint": tint, "lift": floor_lift})
+				_bubble_pos[str(r["id"])] = Vector2(0, BAR) + view3d.project(fx, fz, view3d.stand_y(fx, fz) + fig_h * float(r["scale"]))
 	return out
 
 
@@ -1759,6 +1800,15 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
 	_paint_bubbles(c)
+	if mode == "build":   # the piece's cell (or the house's plot) at the storey being built on, green where it may go
+		var lift := World3DView.storey_lift(sb.build_level)
+		var cell_t: Vector2i = sb.heir + facing_dir
+		var legal := sb.build_check(build_kind, facing_dir.x, facing_dir.y) == ""
+		var gc := Color(0.3, 0.9, 0.4, 0.9) if legal else Color(0.95, 0.3, 0.3, 0.9)
+		_paint_cell_3d(c, origin, Rect2i(cell_t, Vector2i.ONE), lift, gc, true)
+		if house_preview:
+			var sz: Array = sb.house_sizes()[house_size]
+			_paint_cell_3d(c, origin, sb.house_rect(int(sz[0]), int(sz[1]), facing_dir.x, facing_dir.y), lift, Color(0.95, 0.85, 0.3, 0.9), false)
 	if not _name_tag.is_empty():
 		if int(_name_tag["until"]) < Time.get_ticks_msec():
 			_name_tag = {}
@@ -1766,6 +1816,20 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 			var pt: Vector2 = _name_tag["point"]
 			_paint_tag_at(c, origin + v.project(pt.x, pt.y, v.stand_y(pt.x, pt.y) + float(setting("figure_tiles"))) - Vector2(0, 6.0), str(_name_tag["text"]))
 			queue_redraw()
+
+
+## A rectangle of tiles outlined on the 2.5D view at `lift` over the ground (each corner on its own column), filled faintly when `fill`.
+func _paint_cell_3d(c: Control, origin: Vector2, r: Rect2i, lift: float, col: Color, fill: bool) -> void:
+	var v := view3d
+	var pts := PackedVector2Array()
+	for k in [Vector2(r.position), Vector2(r.end.x, r.position.y), Vector2(r.end), Vector2(r.position.x, r.end.y)]:
+		var q: Vector2 = k
+		var gy := v.stand_y(clampf(q.x, float(r.position.x), float(r.end.x) - 0.01), clampf(q.y, float(r.position.y), float(r.end.y) - 0.01))
+		pts.append(origin + v.project(q.x, q.y, gy + lift + 0.02))
+	if fill:
+		c.draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.25))
+	pts.append(pts[0])
+	c.draw_polyline(pts, col, maxf(2.0, v.px_per_unit * 0.08))
 
 
 ## What is drawn over the tiles: the night's tint, the route, creatures, companions, the build ghost, the heir and the touch stick.

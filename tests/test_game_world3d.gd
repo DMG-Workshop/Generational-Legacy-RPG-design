@@ -206,6 +206,7 @@ func test_pick_and_project() -> void:
 	var exact := 0
 	var total := 0
 	var wrong := 0
+	var hidden := 0
 	for f in places:
 		var v := _view(d, f)
 		for dz in range(-14, 15, 2):
@@ -214,7 +215,11 @@ func test_pick_and_project() -> void:
 				var z := floori(f.y) + dz
 				var surf := float(World3DView.column(d.seed_value, x, z)["surface"])
 				var p := v.project(float(x) + 0.5, float(z) + 0.5, surf)
-				var t := v.pick(p)
+				var hit := v.pick_hit(p)
+				var t: Vector2i = hit["tile"]
+				if bool(hit["solid"]) and t != Vector2i(x, z):
+					hidden += 1   # behind a town building or wall standing in front of it (batch 2): that is what the click meets
+					continue
 				total += 1
 				if t == Vector2i(x, z):
 					exact += 1
@@ -222,7 +227,8 @@ func test_pick_and_project() -> void:
 					wrong += 1   # anything else must be a taller column in front of it
 		# the middle of the map area is the focus
 		ok(v.project(v.focus.x, v.focus.z, v.focus.y).distance_to(v.area * 0.5) < 0.01, "the focus shows at the middle of the map")
-		ok(v.pick(v.area * 0.5) == Vector2i(floori(v.focus.x), floori(v.focus.z)), "and the middle of the map picks the focus's tile")
+		var mid_hit := v.pick_hit(v.area * 0.5)
+		ok(bool(mid_hit["solid"]) or mid_hit["tile"] == Vector2i(floori(v.focus.x), floori(v.focus.z)), "and the middle of the map picks the focus's tile (or a building in front of it)")
 		var east := v.project(v.focus.x + 1.0, v.focus.z, v.focus.y) - v.area * 0.5
 		var south := v.project(v.focus.x, v.focus.z + 1.0, v.focus.y) - v.area * 0.5
 		ok(east.x > 0.0 and south.x < 0.0 and east.y > 0.0 and south.y > 0.0, "east is to the lower right and south to the lower left (yaw 45): %s %s" % [east, south])
@@ -232,7 +238,7 @@ func test_pick_and_project() -> void:
 		v.queue_free()
 		await _frames(1)
 	ok(wrong == 0, "every point picks its own tile or a taller one in front of it (%d wrong of %d)" % [wrong, total])
-	ok(exact >= total * 8 / 10, "most tiles are picked exactly: %d of %d" % [exact, total])
+	ok(exact >= total * 8 / 10, "most tiles are picked exactly: %d of %d (%d behind a building or wall)" % [exact, total, hidden])
 
 
 func test_figures() -> void:
@@ -425,7 +431,7 @@ func test_screen() -> void:
 	# indoors falls back to the tiles from above
 	map.mode = "build"
 	map._process(0.016)
-	ok(not map.in_3d() and map.tile_view.visible, "while building the tiles from above are shown")
+	ok(map.in_3d() and not map.tile_view.visible, "while building it stays in 2.5D (batch 2)")
 	map.mode = "walk"
 	map._process(0.016)
 	ok(map.in_3d(), "and back to 2.5D after")
