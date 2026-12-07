@@ -679,10 +679,10 @@ func in_3d() -> bool:
 	return view3d != null and view3d.visible
 
 
-## Whether the 2.5D view should show: the setting, in the open world (on the ground or a storey, walking or building; indoors, the
-## interiors, dungeons and realm grounds are drawn from above).
+## Whether the 2.5D view should show: the setting, in the open world (on the ground or a storey, walking or building), in an interior
+## and in a realm's arrival ground (batch 3, drawn as rooms); a dungeon is still drawn from above (its traps, chests and darkness).
 func wants_3d() -> bool:
-	return GraphicsSettings.world_view() == "25d" and sb != null and sb.space == "world"
+	return GraphicsSettings.world_view() == "25d" and sb != null and (sb.space == "world" or not GameDungeons.is_dungeon(sb.space))
 
 
 ## Redraws a tile whose look changed, in whichever view is kept.
@@ -1660,14 +1660,161 @@ func _sync_3d(area: Vector2) -> bool:
 	view3d.visible = true
 	tile_view.visible = false
 	map.size = area
-	var look := GameDay.look(d)
+	var indoors := sb.space != "world"
+	view3d.set_room(sb.space if indoors else "", sb.interior)   # indoors (batch 3): the interior as a room, in full light
+	var look := GameDay.look(d) if not indoors else INDOOR_LOOK
 	view3d.set_level(sb.build_level)   # a storey shown: the ground dimmed, that storey in full light, none over it
 	view3d.set_heir(float(sb.heir.x) + heir_off.x + 0.5, float(sb.heir.y) + heir_off.y + 0.5)   # the roofs near the heir lift, the walls before them thin
+	var sky: Node3D = view3d.sky
+	if indoors:
+		sky.extra_glows = []
+		sky.cloud = {}
+		sky.prints = []
+	else:   # what the screen knows of the night's lights, the smoke, the snow's prints (batch 3)
+		sky.extra_glows = RoadsideArt.glow_sources(sb) + _festival_glows()
+		var cloud: Variant = GameSmoke.centre(d)
+		sky.cloud = {} if cloud == null or sb.storey() != 0 else {"pos": cloud, "radius": GameSmoke.radius(), "puffs": int(GameSmoke.data()["puffs"]), "fade": GameSmoke.left(d) / float(GameSmoke.data()["seconds"])}
+		sky.prints = sb.prints
+		sky.now = d.world_seconds
 	view3d.sync(Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) + camera.look_shown, _cell(), area, _frame_dt, look)
+	if indoors:
+		_last_figures = _figures_3d_room()
+		view3d.set_figures(_last_figures)
+		view3d.set_markers([])
+		sky.set_props(_room_props_3d())
+		return true
 	_last_figures = _figures_3d(look)
 	view3d.set_figures(_last_figures)
 	view3d.set_markers(_markers_3d())
+	sky.set_props(_props_3d(look) if sb.storey() == 0 else [])
 	return true
+
+
+## The light indoors: always day, no weather (as from above, where an interior is drawn in full light).
+const INDOOR_LOOK := {"phase": 0.5, "hour": 12.0, "sun": 1.0, "light": 1.0, "tint": [1.0, 1.0, 1.0], "fog": 0.0, "precip": "none", "weather": "clear", "night": false}
+
+
+## A festival's feast fires as light sources (WorldLook.glow_sources' shape), for the 2.5D view's night.
+func _festival_glows() -> Array:
+	var out: Array = []
+	var spec: Dictionary = GroundArt.light_data()["glow"]["glyphs"]["campfire"]
+	for f in GameTownLife.fires_in(app.dynasty, view3d.visible_tiles):
+		out.append({"pos": Vector2(float(int(f["x"])) + 0.5, float(int(f["z"])) + 0.5), "spec": spec})
+	return out
+
+
+## The pictures standing on the open world's ground in 2.5D (batch 3, in place of batch 1's boxes), as the view's props: the camp's
+## tent and fire, each caravan's wagon and trader, the market stalls and their traders, a festival's fire, each trial site's ring of
+## stones and its master, the waygates' arches and the dungeons' entrances, from the same pictures as from above.
+func _props_3d(look: Dictionary) -> Array:
+	var d: GameDynasty = app.dynasty
+	var view: Rect2i = view3d.visible_tiles
+	var pd: Dictionary = World3DView.setting("props")
+	var tint := World3DView.figure_tint(Color.WHITE.darkened(float(setting("night_dim")) * (1.0 - float(look["light"]))), look)
+	var out: Array = []
+	if GameCamp.active(sb):
+		var fp := GameCamp.point(sb)
+		out.append({"key": "camp_tent", "kind": "camp", "tex": RoadsideArt.glyph_texture("tent_green"), "x": fp.x - 0.9, "z": fp.y - 0.45, "h": float(pd["tent"]), "tint": tint})
+		out.append({"key": "camp_fire", "kind": "camp", "tex": RoadsideArt.glyph_texture("campfire"), "x": fp.x, "z": fp.y, "h": float(pd["fire"])})
+	for st in GameCaravans.in_rect(d, view):
+		var dir := 1.0 if float(st.get("dx", 0)) >= 0.0 else -1.0
+		var key := "caravan%s" % st["index"]
+		out.append({"key": key, "kind": "caravan", "tex": RoadsideArt.glyph_texture("wagon"), "x": float(st["x"]), "z": float(st["z"]), "h": float(pd["wagon"]), "flip": dir < 0.0, "tint": tint})
+		out.append({"key": key + "_trader", "kind": "caravan", "tex": SpriteArt.hero("human", "rogue", Color(0.55, 0.3, 0.22)), "x": float(st["x"]) + 1.15 * dir, "z": float(st["z"]) + 0.1, "h": float(pd["trader"]), "flip": dir < 0.0, "tint": tint})
+	var i := 0
+	for stl in GameNightLife.stalls_in(d, view) + GameTownLife.stalls_in(d, view):
+		var sx := float(int(stl["x"])) + 0.5
+		var sz := float(int(stl["z"])) + 0.5
+		out.append({"key": "stall%d" % i, "kind": "stall", "tex": World3DView.Art.stall_texture(), "x": sx, "z": sz + 0.15, "h": float(pd["stall"]) * 0.8, "tint": tint})
+		out.append({"key": "stall%d_trader" % i, "kind": "stall", "tex": SpriteArt.hero("human", "rogue", Color(0.8, 0.55, 0.2)), "x": sx, "z": sz - 0.2, "h": float(pd["trader"]), "tint": tint})
+		i += 1
+	for f in GameTownLife.fires_in(d, view):
+		out.append({"key": "fest%d_%d" % [int(f["x"]), int(f["z"])], "kind": "fire", "tex": RoadsideArt.glyph_texture("campfire"), "x": float(int(f["x"])) + 0.5, "z": float(int(f["z"])) + 0.5, "h": float(pd["fire"]) * 1.4})
+	for t in GameTrials.sites(d):
+		if not view.has_point(Vector2i(int(t["x"]), int(t["z"]))):
+			continue
+		var c := Vector2(float(int(t["x"])) + 0.5, float(int(t["z"])) + 0.5)
+		var n := int(pd["stones"])
+		for k in n:
+			var a := TAU * float(k) / float(n)
+			out.append({"key": "site%s_%d" % [t["id"], k], "kind": "site", "tex": RoadsideArt.glyph_texture("standing_stone"), "x": c.x + cos(a) * float(pd["ring"]), "z": c.y + sin(a) * float(pd["ring"]), "h": float(pd["stone"]), "tint": tint})
+		var mtex: Texture2D = SpriteArt.master(str(t["id"]))
+		if mtex == null:
+			mtex = SpriteArt.creature(str(t["master_id"]))
+		out.append({"key": "site%s_master" % t["id"], "kind": "site", "tex": mtex, "x": c.x, "z": c.y, "h": float(pd["master"]), "tint": tint})
+	for g in GateArt.in_view(d, view):
+		var gr: Rect2i = g["rect"]
+		var gt: Texture2D = GateArt.texture_of(d, str(g["id"]))
+		if gt != null:
+			out.append({"key": "gate_%s" % g["id"], "kind": "gate", "tex": gt, "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.5,
+				"h": float(gr.size.x) * float(gt.get_height()) / maxf(1.0, float(gt.get_width())), "tint": tint})
+	for e in GameDungeonArt.entrances_in(view):
+		var er: Rect2i = e["rect"]
+		var et: Texture2D = DungeonEntranceArt.texture(str(e["place"]))
+		if et != null:
+			out.append({"key": "entrance_%s" % e["place"], "kind": "entrance", "tex": et, "x": float(er.position.x) + float(er.size.x) * 0.5, "z": float(er.end.y) - 0.3,
+				"h": float(er.size.x) * float(et.get_height()) / maxf(1.0, float(et.get_width())), "tint": tint})
+	return out
+
+
+## The figures of an interior or a realm's arrival ground in 2.5D (batch 3): the person who works there, the realm's wildlife, its
+## warden and the party, and the heir, standing on the room's floor in full light, as `_paint_interior` draws them from above.
+func _figures_3d_room() -> Array:
+	var d: GameDynasty = app.dynasty
+	var fig_h := float(setting("figure_tiles"))
+	var out: Array = []
+	_bubble_pos.clear()
+	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
+	for pr in GamePeople.in_space(sb.space):
+		if service.is_empty():
+			break
+		var t := GamePeople.cell_of(pr)
+		var tex: Texture2D = SpriteArt.hero(str(service["race"]), str(service["class"]), Color.html(str(service["color"])))
+		if tex != null:
+			out.append({"key": "person_%s" % pr.get("id", "%d,%d" % [t.x, t.y]), "tex": tex, "x": float(t.x) + 0.5, "z": float(t.y) + 0.5,
+				"h": fig_h * GameVillagers.scale_of(str(service["race"])), "flip": false, "tint": Color.WHITE})
+	var realm := sb.realm_here()
+	if realm != "":
+		for a in sb.denizens:
+			var ctex: Texture2D = SpriteArt.creature(str(a["id"]))
+			if ctex == null:
+				continue
+			var key := "c%s" % a["uid"]
+			var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
+			var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles")))
+			out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+				"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": Color.WHITE, "lift": _lift(key, 1.0), "creature": a})
+		for a in sb.companions:
+			var ptex: Texture2D = _party_figure(str(a["id"]))
+			if ptex == null:
+				continue
+			var key := "p%s" % a["id"]
+			var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
+			out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+				"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": Color.WHITE, "lift": _lift(key, 1.0)})
+		var w: Dictionary = GameRealmLife.warden(realm)
+		var wc := GameRealmLife.warden_cell(realm)
+		var wtex: Texture2D = SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
+		if wtex != null:
+			out.append({"key": "warden", "tex": wtex, "x": float(wc.x) + 0.5, "z": float(wc.y) + 0.5, "h": fig_h * GameVillagers.scale_of(str(w["race"])), "flip": false, "tint": Color.WHITE})
+	var tex: Texture2D = SpriteArt.figure(d.heir)
+	if tex != null:
+		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": Color.WHITE, "lift": _lift("heir", 1.0), "xray": true})
+	return out
+
+
+## What stands in a realm's arrival ground besides the figures: the return gate's arch over the way in.
+func _room_props_3d() -> Array:
+	var realm := sb.realm_here()
+	if realm == "":
+		return []
+	var arch: Texture2D = GateArt.arrival_arch(realm)
+	if arch == null:
+		return []
+	var w := 3.0
+	return [{"key": "return_gate", "kind": "gate", "tex": arch, "x": 0.5, "z": 0.95, "h": w * float(arch.get_height()) / maxf(1.0, float(arch.get_width()))}]
 
 
 ## The figures of the open world for the 2.5D view, as World3DView.set_figures wants them: the heir, the companions, the creatures (and
@@ -1757,8 +1904,8 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 	return out
 
 
-## The small boxes the 2.5D view stands in for things on the ground that have no 3D art yet (batch 1): loot lying where the dead fell,
-## the camp, caravans, market stalls, trial sites, waygates and dungeon entrances.
+## The small boxes the 2.5D view still stands in for loot lying where the dead fell (the camp, caravans, stalls, trial sites, waygates
+## and entrances are the view's props since batch 3: `_props_3d`).
 func _markers_3d() -> Array:
 	var d: GameDynasty = app.dynasty
 	var view: Rect2i = view3d.visible_tiles
@@ -1766,21 +1913,6 @@ func _markers_3d() -> Array:
 	for p in GameDrops.lying(d):
 		if view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))):
 			out.append({"kind": "drop", "x": float(p["x"]), "z": float(p["z"])})
-	if GameCamp.active(sb):
-		out.append({"kind": "camp", "x": float(sb.camp["x"]) + 0.5, "z": float(sb.camp["z"]) + 0.5})
-	for st in GameCaravans.in_rect(d, view):
-		out.append({"kind": "caravan", "x": float(st["x"]), "z": float(st["z"])})
-	for st in GameNightLife.stalls_in(d, view) + GameTownLife.stalls_in(d, view):
-		out.append({"kind": "stall", "x": float(int(st["x"])) + 0.5, "z": float(int(st["z"])) + 0.5})
-	for t in GameTrials.sites(d):
-		if view.has_point(Vector2i(int(t["x"]), int(t["z"]))):
-			out.append({"kind": "site", "x": float(int(t["x"])) + 0.5, "z": float(int(t["z"])) + 0.5})
-	for g in GateArt.in_view(d, view):
-		var gr: Rect2i = g["rect"]
-		out.append({"kind": "gate", "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.5, "w": float(gr.size.x), "h": 1.0})
-	for e in GameDungeonArt.entrances_in(view):
-		var er: Rect2i = e["rect"]
-		out.append({"kind": "entrance", "x": float(er.position.x) + float(er.size.x) * 0.5, "z": float(er.position.y) + float(er.size.y) * 0.5, "w": float(er.size.x), "h": float(er.size.y)})
 	return out
 
 
@@ -1917,7 +2049,8 @@ func _paint_sky(c: Control) -> void:
 	var look := GameDay.look(app.dynasty)
 	var rect := Rect2(Vector2(0, BAR), Vector2(size.x, size.y - BAR))
 	if sb.space == "world":
-		WorldLook.paint_fog(c, rect, look)
+		if not in_3d():
+			WorldLook.paint_fog(c, rect, look)   # (2.5D: the fog is the 3D view's own depth fog)
 		var cell := _cell()
 		var heir_px := Vector2(0, BAR) + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - (Vector2(sb.heir) + cam)) * cell + rect.size * 0.5
 		if in_3d():
@@ -1925,7 +2058,8 @@ func _paint_sky(c: Control) -> void:
 			heir_px = Vector2(0, BAR) + view3d.project(hp.x, hp.y, view3d.stand_y(hp.x, hp.y))
 			cell = view3d.px_per_unit
 		SkyLife.paint_veil(c, app.dynasty, rect, heir_px, cell)   # past the heir's sight in fog and storm the world fades
-		WorldLook.paint_weather(c, rect, look)
+		if not in_3d():
+			WorldLook.paint_weather(c, rect, look)   # (2.5D: rain and snow fall in the 3D view)
 	WorldLook.paint_vignette(c, rect, look)
 
 
