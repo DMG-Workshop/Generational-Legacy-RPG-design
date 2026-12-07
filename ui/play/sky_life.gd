@@ -125,14 +125,15 @@ static func _veil_texture(alpha: float, soft: float) -> Texture2D:
 
 
 ## The veil of fog past the heir's sight over `rect` (the map's area), the heir at `heir_px` on the screen. Nothing in clear weather.
-static func paint_veil(c: Control, d: GameDynasty, rect: Rect2, heir_px: Vector2, cell: float) -> void:
+## `squash` (2.5D): the sight's circle on the ground seen at the camera's pitch, an ellipse as tall as `squash` of its width.
+static func paint_veil(c: Control, d: GameDynasty, rect: Rect2, heir_px: Vector2, cell: float, squash := 1.0) -> void:
 	var tiles := GameWeatherFx.view_radius(d)
 	if tiles < 0.0:
 		return
 	var r := tiles * cell
 	var fc: Array = WorldLook.data()["weather"]["fog_color"]
 	var alpha := GameWeatherFx.setting("veil_alpha")
-	var square := Rect2(heir_px - Vector2(r, r), Vector2(r, r) * 2.0)
+	var square := Rect2(heir_px - Vector2(r, r * squash), Vector2(r, r * squash) * 2.0)
 	var clipped := square.intersection(rect)
 	if clipped.has_area():
 		var tex := _veil_texture(alpha, GameWeatherFx.setting("veil_soft"))

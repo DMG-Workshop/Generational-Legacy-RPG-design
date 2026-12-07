@@ -81,7 +81,8 @@ static func glow_sources(sb: GameSandbox) -> Array:
 
 
 ## The tags of the signposts within `tag_range` tiles of the heir: the places they name and how far, over the post, fading in as the heir comes near.
-static func paint_tags(c: Control, d: GameDynasty, heir: Vector2, origin: Vector2, area: Vector2, centre: Vector2, cell: float, zoom: float) -> void:
+## `to_screen` (2.5D): where a post's top shows, from its middle in tiles; none: from above.
+static func paint_tags(c: Control, d: GameDynasty, heir: Vector2, origin: Vector2, area: Vector2, centre: Vector2, cell: float, zoom: float, to_screen := Callable()) -> void:
 	var reach := GameRoads.setting("tag_range")
 	var view := Rect2i(floori(heir.x - reach), floori(heir.y - reach), ceili(reach * 2.0) + 1, ceili(reach * 2.0) + 1)
 	var font := ThemeDB.fallback_font
@@ -98,7 +99,7 @@ static func paint_tags(c: Control, d: GameDynasty, heir: Vector2, origin: Vector
 		var h := font.get_string_size("Ag", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).y
 		for l in lines:
 			width = maxf(width, font.get_string_size(str(l), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-		var top := _at(origin, area, centre, cell, pos) + Vector2(0, -cell * 0.55)
+		var top: Vector2 = to_screen.call(pos) if to_screen.is_valid() else _at(origin, area, centre, cell, pos) + Vector2(0, -cell * 0.55)
 		var box := Rect2(top + Vector2(-width * 0.5 - 5.0, -h * float(lines.size() + 1) - 6.0), Vector2(width + 10.0, h * float(lines.size() + 1) + 4.0))
 		c.draw_rect(box, Color(0.05, 0.04, 0.08, 0.78 * alpha))
 		c.draw_string(font, box.position + Vector2(5.0, h - 1.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Kit.ACCENT.r, Kit.ACCENT.g, Kit.ACCENT.b, alpha))

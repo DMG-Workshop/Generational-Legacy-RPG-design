@@ -248,3 +248,77 @@ static func tree_painted(look: String) -> bool:
 	var r: Rect2 = _trees["uv"][look]
 	var p := Vector2i((r.position + r.size * Vector2(0.5, 0.5)) * Vector2(img.get_size()))
 	return img.get_pixelv(p).a > 0.5
+
+
+# ---------------------------------------------------------------- loot and glowcaps (the extras: world3d_extras.gd)
+
+static var _drops: Dictionary = {}
+static var _glowcap: Texture2D = null
+
+
+## Loot lying on the ground as a 16 by 16 picture, as DropArt draws it from above: a coin pile, a gem in the rarity's colour, an egg
+## ringed in it, or a wooden bundle with a clasp in it. Kept per shape and colour.
+static func drop_texture(shape: String, col: Color) -> Texture2D:
+	var key := "%s|%s" % [shape, col.to_html()]
+	if _drops.has(key):
+		return _drops[key]
+	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	var ink := Color(0.1, 0.07, 0.05)
+	match shape:
+		"coins":
+			var gold := Color("#e8c14a")
+			var edge := Color("#7a5a14")
+			for c: Vector2 in [Vector2(5.0, 12.0), Vector2(10.5, 12.5), Vector2(7.5, 9.5)]:
+				for y in 16:
+					for x in 16:
+						var dx := (float(x) + 0.5 - c.x) / 3.2
+						var dy := (float(y) + 0.5 - c.y) / 1.9
+						var r2 := dx * dx + dy * dy
+						if r2 <= 1.0:
+							img.set_pixel(x, y, edge if r2 > 0.55 or dy > 0.3 else gold)
+		"gem":
+			for y in range(3, 15):
+				var half := 5 - absi(y - 8) if y <= 8 else int(round(5.0 * float(14 - y) / 6.0))
+				for x in range(8 - half, 8 + half):
+					var c := col.lightened(0.35) if y < 8 and x < 8 else (col if y < 9 else col.darkened(0.3))
+					img.set_pixel(x, y, c if (x != 8 - half and x != 8 + half - 1) else ink)
+			img.set_pixel(6, 5, Color.WHITE)
+		"egg":
+			for y in 16:
+				for x in 16:
+					var dx := (float(x) + 0.5 - 8.0) / 4.2
+					var dy := (float(y) + 0.5 - 9.5) / 5.6
+					var r2 := dx * dx + dy * dy
+					if r2 <= 1.0:
+						img.set_pixel(x, y, col if r2 > 0.72 else Color("#efe6cf"))
+			img.set_pixel(7, 7, col)
+			img.set_pixel(9, 10, col)
+		_:
+			for y in range(8, 15):
+				for x in range(3, 13):
+					var c := Color("#9a6b3f") if y < 10 else Color("#7b5330")
+					img.set_pixel(x, y, ink if x == 3 or x == 12 or y == 8 or y == 14 or y == 10 else c)
+			for y in range(9, 13):
+				img.set_pixel(7, y, col)
+				img.set_pixel(8, y, col)
+	var tex := ImageTexture.create_from_image(img)
+	_drops[key] = tex
+	return tex
+
+
+## A glowcap as an 8 by 8 picture: a pale stem and two caps in the glow's colour (SkyLife.paint_glowcap from above).
+static func glowcap_texture(col: Color) -> Texture2D:
+	if _glowcap != null:
+		return _glowcap
+	var img := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	var stem := Color(0.75, 0.9, 0.85)
+	for y in range(3, 8):
+		img.set_pixel(4, y, stem)
+	for p in [Vector2i(4, 2), Vector2i(3, 2), Vector2i(5, 2), Vector2i(4, 1), Vector2i(3, 1), Vector2i(5, 1), Vector2i(2, 2), Vector2i(6, 2)]:
+		img.set_pixel(p.x, p.y, col)
+	for p in [Vector2i(1, 5), Vector2i(2, 5), Vector2i(1, 4), Vector2i(6, 6), Vector2i(7, 6), Vector2i(6, 5)]:
+		img.set_pixel(p.x, p.y, col.darkened(0.1))
+	img.set_pixel(1, 6, stem)
+	img.set_pixel(6, 7, stem)
+	_glowcap = ImageTexture.create_from_image(img)
+	return _glowcap

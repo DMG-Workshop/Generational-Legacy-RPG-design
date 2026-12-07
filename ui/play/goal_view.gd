@@ -216,21 +216,24 @@ static func _pulse() -> float:
 
 ## The arrow over the open world: a bobbing marker above the goal's tile when it is in view, else an arrow at the edge of the view
 ## pointing the way, with the goal's words. `area` is the map area at `origin`, `centre` the tile at its middle, `cell` a tile's pixels.
-static func paint_world(c: Control, d: GameDynasty, origin: Vector2, area: Vector2, centre: Vector2, cell: float) -> void:
+## `to_screen` (2.5D): where the goal's marker tip shows, from the tile's middle; the 3D view draws the marker itself, so only its label
+## (or the arrow at the edge) is drawn here.
+static func paint_world(c: Control, d: GameDynasty, origin: Vector2, area: Vector2, centre: Vector2, cell: float, to_screen := Callable()) -> void:
 	var g := current()
 	if g.is_empty() or g["tile"] == GameGoal.NONE or GameTravel.has_pin(d):
 		return
 	var tile: Vector2i = g["tile"]
-	var p := origin + (Vector2(tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+	var p: Vector2 = to_screen.call(Vector2(tile) + Vector2(0.5, 0.5)) if to_screen.is_valid() else origin + (Vector2(tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
 	var col := Kit.good()
 	var ink := Color(0.05, 0.04, 0.08)
 	var rect := free_rect(c.get_parent() as Control, Rect2(origin, area)).grow(-18.0)
 	var font := ThemeDB.fallback_font
 	if rect.has_point(p):
 		var bob := _pulse() * 3.0
-		var tip := p + Vector2(0.0, -cell * 0.9 + bob)
+		var tip := p + Vector2(0.0, -cell * 0.9 + bob) if not to_screen.is_valid() else p
 		var w := maxf(7.0, cell * 0.28)
-		draw_down(c, tip, w, col, ink)
+		if not to_screen.is_valid():
+			draw_down(c, tip, w, col, ink)
 		var text := str(g["label"])
 		var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
 		var box := Rect2(tip + Vector2(-sz.x * 0.5 - 6.0, -w * 2.2 - sz.y - 6.0), sz + Vector2(12.0, 6.0))

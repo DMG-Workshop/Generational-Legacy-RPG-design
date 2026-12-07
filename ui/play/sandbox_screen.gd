@@ -1682,11 +1682,12 @@ func _sync_3d(area: Vector2) -> bool:
 		view3d.set_figures(_last_figures)
 		view3d.set_markers([])
 		sky.set_props(_room_props_3d())
-		return true
-	_last_figures = _figures_3d(look)
-	view3d.set_figures(_last_figures)
-	view3d.set_markers(_markers_3d())
-	sky.set_props(_props_3d(look) if sb.storey() == 0 else [])
+	else:
+		_last_figures = _figures_3d(look)
+		view3d.set_figures(_last_figures)
+		view3d.set_markers([])   # (loot on the ground is the extras' pictures now, no longer boxes)
+		sky.set_props(_props_3d(look) if sb.storey() == 0 else [])
+	view3d.extras.update(World3DView.Extras.state_of(self), look, _frame_dt)   # the marks, shadows, rings, goal, loot, glowcaps, bunting, deep dug ground
 	return true
 
 
@@ -1904,33 +1905,20 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 	return out
 
 
-## The small boxes the 2.5D view still stands in for loot lying where the dead fell (the camp, caravans, stalls, trial sites, waygates
-## and entrances are the view's props since batch 3: `_props_3d`).
-func _markers_3d() -> Array:
-	var d: GameDynasty = app.dynasty
-	var view: Rect2i = view3d.visible_tiles
-	var out: Array = []
-	for p in GameDrops.lying(d):
-		if view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))):
-			out.append({"kind": "drop", "x": float(p["x"]), "z": float(p["z"])})
-	return out
-
-
-## What is drawn over the 2.5D view: the route and the mark where a click walks to, the creatures' level tags, the speech bubbles and a
-## click's name tag, each placed with World3DView.project (the night's light and tint are the 3D view's own).
+## What is drawn over the 2.5D view: the route, the creatures' level tags, the signposts' tags, the loot's words, the goal's label, the
+## speech bubbles and a click's name tag (the mark where a click walks to is a ring on the ground in the view's extras), each placed
+## with World3DView.project (the night's light and tint are the 3D view's own).
 func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	var v := view3d
 	var cell: float = v.px_per_unit
 	for t in sb.route:
 		var rt: Vector2i = t
 		c.draw_circle(origin + v.project(float(rt.x) + 0.5, float(rt.y) + 0.5, v.stand_y(float(rt.x) + 0.5, float(rt.y) + 0.5)), maxf(2.0, cell * 0.12), _rgb(colors["route"]))
-	if move_marker.active:
-		var mt := Vector2(move_marker.tile) + Vector2(0.5, 0.5)
-		move_marker.paint(c, origin + v.project(mt.x, mt.y, v.stand_y(mt.x, mt.y)), cell, _rgb(colors["route"]))
 	for f in _last_figures:
 		if f.has("creature") and GameSandbox.level_of(f["creature"]) > 0:
 			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
+	World3DView.Extras.paint_overlay(self, c, origin)   # the signposts' tags, the loot's words, the goal's label (the ring, the arrow and the loot are in 3D)
 	_paint_bubbles(c)
 	if mode == "build":   # the piece's cell (or the house's plot) at the storey being built on, green where it may go
 		var lift := World3DView.storey_lift(sb.build_level)
@@ -2057,7 +2045,7 @@ func _paint_sky(c: Control) -> void:
 			var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 			heir_px = Vector2(0, BAR) + view3d.project(hp.x, hp.y, view3d.stand_y(hp.x, hp.y))
 			cell = view3d.px_per_unit
-		SkyLife.paint_veil(c, app.dynasty, rect, heir_px, cell)   # past the heir's sight in fog and storm the world fades
+		SkyLife.paint_veil(c, app.dynasty, rect, heir_px, cell, sin(deg_to_rad(float(World3DView.setting("pitch")))) if in_3d() else 1.0)   # past the heir's sight in fog and storm the world fades (2.5D: the sight's circle on the ground, seen at the camera's pitch)
 		if not in_3d():
 			WorldLook.paint_weather(c, rect, look)   # (2.5D: rain and snow fall in the 3D view)
 	WorldLook.paint_vignette(c, rect, look)

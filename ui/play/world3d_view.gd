@@ -24,6 +24,7 @@ const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const Art := preload("res://ui/play/world3d_art.gd")
 const SkyNode := preload("res://ui/play/world3d_sky.gd")
 const Rooms := preload("res://ui/play/world3d_rooms.gd")
+const Extras := preload("res://ui/play/world3d_extras.gd")
 const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const WHITE := "__white"
@@ -101,6 +102,7 @@ var _mat_trees: StandardMaterial3D   # the trees' pictures (Art.tree_atlas)
 var _mat_decal: StandardMaterial3D   # the wilds' tones and decoration, the trails and landmarks, laid flat on the ground (see-through)
 var sky: Node3D                      # the night's lights and halos, the weather, the smoke, the footprints and the props (world3d_sky.gd)
 var room: Node3D                     # an interior drawn as a room (world3d_rooms.gd), or null on the open world
+var extras: Node3D                   # the remaining look: marks, shadows, rings, the goal, loot, glowcaps, bunting, the deep dug ground (world3d_extras.gd)
 var indoor := ""                     # the interior shown ("" the open world)
 var room_cells := {}                 # its cells (GameInterior.cells' shape)
 var _room_solids := {}               # what a click's ray meets in the room: {tile: [Vector3(lo, hi, 0)]}
@@ -383,6 +385,10 @@ func setup(dyn: GameDynasty) -> void:
 	sky.name = "Sky"
 	world.add_child(sky)
 	sky.setup(self)
+	extras = Extras.new()
+	extras.name = "Extras"
+	world.add_child(extras)
+	extras.setup(self)   # (the screen hands it what it knows each frame: Extras.state_of, then extras.update)
 
 
 ## The 8 by 8 glyphs of the tile view (nodes, the wilds' trees), side by side in one texture, for the upright cards of the nodes.
