@@ -1,0 +1,324 @@
+## The world map in 2.5D (ui/play/world_map3d.gd): with the World view at 2.5D the world map panel shows a relief model in place of the
+## flat picture. The model builds for several seeds (one column a cell, the sea flat at the sea level, land above it), the camera shows
+## each point where `project` says, the places' billboards stand where the flat map puts them across and on their own column's ground,
+## a click or tap on a billboard selects its town and the card works as before (keys under the picture too), a tap on bare ground picks the
+## tile it shows, nothing is made with the view from above, no die is drawn, and reduced motion keeps the model still (no tilt).
+## Run: godot --headless --path . -s res://tests/test_game_world_map3d.gd
+extends SceneTree
+
+const WorldMapPanel := preload("res://ui/play/world_map_panel.gd")
+const WorldMap3D := preload("res://ui/play/world_map3d.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+
+var fails := 0
+var checks := 0
+
+
+class FakeApp extends Node:
+	var dynasty: GameDynasty
+
+	func show_state() -> void:
+		pass
+
+
+func ok(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", what)
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	GameData.load_all()
+	UiSettings.path = "user://test_world_map3d.cfg"
+	DirAccess.remove_absolute(UiSettings.path)
+	UiSettings.load_settings()
+	test_data()
+	await test_build()
+	await test_panel_25d()
+	await test_top()
+	await test_reduced_motion()
+	UiSettings.set_access("reduced_motion", false)
+	GraphicsSettings.set_world_view("top")
+	DirAccess.remove_absolute(UiSettings.path)
+	print("world map 2.5D tests: %d checks, %d failures" % [checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _fresh(seed_value: int = 7) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	return d
+
+
+func test_data() -> void:
+	ok(WorldMap3D.validate().is_empty(), "the shipped data passes: %s" % str(WorldMap3D.validate()))
+	var dat: Dictionary = WorldMap3D.data()
+	var keep: Variant = dat["pitch"]
+	dat["pitch"] = 95.0
+	ok(not WorldMap3D.validate().is_empty(), "a pitch past the limits is caught")
+	dat["pitch"] = keep
+	var rows: Array = dat["icons"]["town"]
+	var row: Variant = rows[0]
+	rows[0] = str(row) + "k"
+	ok(not WorldMap3D.validate().is_empty(), "an icon with rows of different widths is caught")
+	rows[0] = str(row).replace(".", "Z")
+	ok(not WorldMap3D.validate().is_empty(), "an icon using a character not in the palette is caught")
+	rows[0] = row
+	ok(WorldMap3D.validate().is_empty(), "and mending the data clears it")
+
+
+## A model on its own, in the tree, viewed whole on a 600-pixel picture.
+func _model(d: GameDynasty, heir := Vector2i(-1, -1)) -> Node:
+	var m: Node = WorldMap3D.new()
+	m.setup(d, heir)
+	root.add_child(m)
+	return m
+
+
+func test_build() -> void:
+	for seed_value in [7, 11, 23]:
+		var d := _fresh(seed_value)
+		var rng := d.rng.state
+		var t0 := Time.get_ticks_msec()
+		var m := _model(d, Vector2i(160, 296))
+		var built_ms := Time.get_ticks_msec() - t0
+		print("seed %d: the model built in %d ms" % [seed_value, built_ms])
+		var n := GameWorldMap.cells()
+		ok(m.tops.size() == n * n, "seed %d: a column for every cell (%d), built in %d ms" % [seed_value, n * n, built_ms])
+		var mesh: ArrayMesh = m.terrain.mesh
+		ok(mesh != null and mesh.get_surface_count() == 1 and mesh.surface_get_array_len(0) > n * n * 6, "seed %d: the columns are one mesh of tops and sides" % seed_value)
+		var grid := GameWorldMap.grid(d)
+		var sea_ok := true
+		var land_ok := true
+		var high := 0.0
+		for cz in n:
+			for cx in n:
+				var top: float = m.tops[cz * n + cx]
+				var t := GameWorldMap.tile_of(cx, cz)
+				if str(grid[cz][cx]) == "water":
+					if GameWorldGen.body_at(d.seed_value, t.x, t.y) == "sea" and not is_zero_approx(top):
+						sea_ok = false
+				elif top < float(WorldMap3D.setting("shore_lift")) - 0.001:
+					land_ok = false
+				high = maxf(high, top)
+		ok(sea_ok, "seed %d: the sea is flat at the sea level" % seed_value)
+		ok(land_ok and high > 20.0, "seed %d: land stands above it, the highest column %.0f units up" % [seed_value, high])
+		# the camera shows a point where `project` says
+		var view := GameMapView.new()
+		var side := Vector2(600, 600)
+		m.set_view(view, side)
+		await process_frame
+		var worst := 0.0
+		var pr: Rect2 = m.picture_rect()
+		for p in [Vector3(100.5, 0.0, 100.5), Vector3(320.0, 30.0, 320.0), Vector3(500.0, 12.0, 80.0), Vector3(40.0, 0.0, 600.0)]:
+			var through_camera: Vector2 = pr.position + m.camera.unproject_position(p) * float(m.pixel_scale)
+			worst = maxf(worst, through_camera.distance_to(m.project(p.x, p.z, p.y)))
+		ok(worst < 1.5, "seed %d: the camera draws a point where project says (worst %.2f px)" % [seed_value, worst])
+		# the billboards stand where the flat map puts the places across, on their own column, north above south
+		m.sync_marks(GameTravel.NONE)
+		var across := 0.0
+		var foot := 0.0
+		var places := 0
+		for mk in GameWorldMap.markers(d):
+			var s: Sprite3D = m.marks.get_node_or_null("Place_" + str(mk["id"]))
+			if s == null:
+				continue
+			places += 1
+			var flat := view.cell_px(mk["cell"], side)
+			across = maxf(across, absf(m.marker_px(mk).x - flat.x))
+			foot = maxf(foot, m.project(s.position.x, s.position.z, s.position.y).distance_to(m.marker_px(mk)))
+		ok(places == GameWorldMap.markers(d).size(), "seed %d: a billboard for every place (%d)" % [seed_value, places])
+		ok(across < 1.0, "seed %d: each stands where the flat map draws it across (worst %.2f px)" % [seed_value, across])
+		ok(foot < 1.0, "seed %d: and its middle is where a click hits it (worst %.2f px)" % [seed_value, foot])
+		var hm: Dictionary = GameWorldMap.markers(d).filter(func(x): return x["id"] == "hearthmere")[0]
+		var km: Dictionary = GameWorldMap.markers(d).filter(func(x): return x["id"] == "kingshold")[0]
+		ok((int(km["z"]) < int(hm["z"])) == (m.marker_px(km).y < m.marker_px(hm).y), "seed %d: north stays up" % seed_value)
+		ok(m.marks.get_node_or_null("Ring") != null and m.marks.get_node_or_null("Heir") != null, "seed %d: the family's place has its ring and the heir a dot" % seed_value)
+		# a point of the picture goes back to the tile it shows
+		var back := 0
+		var tried := 0
+		for cz in range(4, n - 4, 9):
+			for cx in range(4, n - 4, 9):
+				var t := GameWorldMap.tile_of(cx, cz)
+				tried += 1
+				var got: Vector2i = m.tile_at(m.tile_px(t))
+				if GameWorldMap.cell_of(got.x, got.y) == Vector2i(cx, cz) or m.tops[cz * n + cx] < m.top_of_cell(GameWorldMap.cell_of(got.x, got.y)):
+					back += 1   # (the right cell, or a taller column in front of it)
+		ok(back == tried, "seed %d: a point of the picture goes back to the column it shows (%d of %d)" % [seed_value, back, tried])
+		# zoomed and panned
+		view.zoom_at(3.0, side * 0.5, side)
+		view.centre_on_tile(Vector2i(160, 296))
+		m.set_view(view, side)
+		await process_frame
+		ok(absf(m.tile_px(Vector2i(160, 296)).x - side.x * 0.5) < 2.0, "seed %d: zoomed in on the heir, the heir is in the middle across" % seed_value)
+		ok(m.marks.get_node("Heir").pixel_size < float(m.pixel_scale) / (side.x / WorldMap3D.span()) * 0.5, "seed %d: and the billboards keep their size on the screen" % seed_value)
+		ok(d.rng.state == rng, "seed %d: no dice are drawn" % seed_value)
+		m.queue_free()
+		await process_frame
+
+
+func _panel(d: GameDynasty, sb: GameSandbox = null) -> Control:
+	var panel: Control = WorldMapPanel.new()
+	panel.dynasty = d
+	panel.sb = sb
+	panel.heir_tile = sb.heir if sb != null else Vector2i(160, 296)
+	root.add_child(panel)
+	return panel
+
+
+func _click(canvas: Control, at: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = at
+	canvas._gui_input(ev)
+	ev.pressed = false
+	canvas._gui_input(ev)
+
+
+func test_panel_25d() -> void:
+	GraphicsSettings.set_world_view("25d")
+	var d := _fresh()
+	d.heir.gold = 3
+	var sb := GameSandbox.start(d)
+	sb.creatures.clear()
+	var rng := d.rng.state
+	var panel := _panel(d, sb)
+	await process_frame
+	await process_frame
+	ok(panel.map3d != null and panel.find_child("Map3D", true, false) != null, "with 2.5D the panel holds the relief model")
+	var canvas: Control = panel.canvas
+	canvas.size = Vector2(640, 640)
+	canvas.queue_redraw()
+	await process_frame
+	await process_frame
+	var m3: Node = panel.map3d
+	ok(m3.size == canvas.size, "the model is set to the picture's size")
+	var k: Dictionary = GameWorldMap.markers(d).filter(func(x): return x["id"] == "kingshold")[0]
+	var at: Vector2 = m3.marker_px(k)
+	_click(canvas, at + Vector2(3, 2))
+	ok(panel.selected == "kingshold", "a click on Kingshold's billboard selects it")
+	ok(str(canvas._get_tooltip(at)).contains("Kingshold"), "and its tooltip names it")
+	var title := panel.find_child("CardTitle", true, false) as Label
+	ok(title != null and title.text == "Kingshold (City)", "the card comes up as on the flat map: %s" % (title.text if title != null else ""))
+	var book := panel.find_child("BookButton", true, false) as Button
+	ok(book != null and book.disabled and panel.find_child("Reason", true, false) != null, "Book travel is shut with 3 gold and says why under the keys")
+	(panel.find_child("PinButton", true, false) as Button).pressed.emit()
+	await process_frame
+	canvas.queue_redraw()
+	await process_frame
+	ok(GameTravel.pin_place(d) == "kingshold" and m3.marks.get_node_or_null("Flag") != null, "Pin it pins the town and the flag stands on the model")
+	(panel.find_child("Town_ironford", true, false) as Button).pressed.emit()
+	await process_frame
+	ok(panel.selected == "ironford" and (panel.find_child("CardTitle", true, false) as Label).text == "Ironford (Town)", "a town's key under the picture still selects it")
+	# a tap on bare ground: the tile it shows
+	var spot := Vector2i(300, 420)
+	var sp: Vector2 = m3.tile_px(spot)
+	var far_from_all := true
+	for mk in GameWorldMap.town_markers(d):
+		if m3.marker_px(mk).distance_to(sp) < 30.0:
+			far_from_all = false
+	_click(canvas, sp)
+	ok(far_from_all and panel.selected == "" and panel.selected_spot != GameTravel.NONE, "a tap on bare ground selects the spot")
+	ok(GameWorldMap.cell_of(panel.selected_spot.x, panel.selected_spot.y) == GameWorldMap.cell_of(spot.x, spot.y) or m3.top_of_cell(GameWorldMap.cell_of(panel.selected_spot.x, panel.selected_spot.y)) > m3.top_of_cell(GameWorldMap.cell_of(spot.x, spot.y)),
+		"and it is the ground under the finger (%s for %s)" % [panel.selected_spot, spot])
+	# the keys and the wheel move the same view
+	var before: Vector2 = m3.cell_px(k["cell"])
+	var key := InputEventKey.new()
+	key.keycode = KEY_EQUAL
+	key.pressed = true
+	canvas._gui_input(key)
+	canvas.queue_redraw()
+	await process_frame
+	ok(panel.view.zoom > 1.0 and m3.cell_px(k["cell"]) != before, "the + key zooms the model as it zooms the flat map")
+	panel.select("kingshold")
+	canvas.queue_redraw()
+	await process_frame
+	_click(canvas, m3.marker_px(k))
+	ok(panel.selected == "kingshold", "and a billboard is still hit where it is drawn when zoomed")
+	ok(d.rng.state == rng, "no dice are drawn by the panel in 2.5D")
+	panel.queue_free()
+	await process_frame
+	# the panel opened from the screen's Map button gets the model too, with the open world
+	var d2 := _fresh()
+	var app := FakeApp.new()
+	app.dynasty = d2
+	root.add_child(app)
+	var scr: Control = load("res://ui/play/sandbox_screen.gd").new()
+	scr.app = app
+	scr.size = Vector2(1280, 720)
+	root.add_child(scr)
+	await process_frame
+	await process_frame
+	scr.sb.creatures.clear()
+	scr._open_world_map()
+	await process_frame
+	var opened: Control = null
+	for c in scr.get_children():
+		if c.get_script() == WorldMapPanel and not c.is_queued_for_deletion():
+			opened = c
+	ok(opened != null and opened.map3d != null and opened.sb == scr.sb, "the screen's map opens in 2.5D with the open world")
+	scr.queue_free()
+	app.queue_free()
+	await process_frame
+	GraphicsSettings.set_world_view("top")
+
+
+func test_top() -> void:
+	GraphicsSettings.set_world_view("top")
+	var d := _fresh()
+	var panel := _panel(d)
+	await process_frame
+	await process_frame
+	ok(panel.map3d == null and panel.find_child("Map3D", true, false) == null, "with the view from above there is no model: the panel is as it was")
+	ok(panel.find_children("*", "SubViewport", true, false).is_empty(), "and no viewport")
+	panel.queue_free()
+	await process_frame
+
+
+func test_reduced_motion() -> void:
+	GraphicsSettings.set_world_view("25d")
+	var d := _fresh()
+	var panel := _panel(d)
+	await process_frame
+	await process_frame
+	var m3: Node = panel.map3d
+	var canvas: Control = panel.canvas
+	var p0: float = m3.pitch
+	UiSettings.set_access("reduced_motion", false)
+	var key := InputEventKey.new()
+	key.keycode = KEY_PAGEUP
+	key.pressed = true
+	canvas._gui_input(key)
+	ok(m3.pitch > p0, "Page Up tilts the model (%.0f to %.0f degrees)" % [p0, m3.pitch])
+	for i in 40:
+		m3.tilt(10.0)
+	ok(is_equal_approx(m3.pitch, float(WorldMap3D.setting("pitch_max"))), "a tilt stops at the data's limit")
+	var drag := InputEventMouseButton.new()
+	drag.button_index = MOUSE_BUTTON_RIGHT
+	drag.pressed = true
+	canvas._gui_input(drag)
+	var mm := InputEventMouseMotion.new()
+	mm.relative = Vector2(0, 40)
+	canvas._gui_input(mm)
+	ok(m3.pitch < float(WorldMap3D.setting("pitch_max")), "a drag with the right button tilts it back")
+	drag.pressed = false
+	canvas._gui_input(drag)
+	UiSettings.set_access("reduced_motion", true)
+	var still: float = m3.pitch
+	canvas._gui_input(key)
+	drag.pressed = true
+	canvas._gui_input(drag)
+	canvas._gui_input(mm)
+	ok(m3.pitch == still and not m3.tilt(5.0), "with reduced motion the model does not tilt")
+	ok(not m3.is_processing(), "and nothing in it moves by itself")
+	UiSettings.set_access("reduced_motion", false)
+	panel.queue_free()
+	await process_frame
+	GraphicsSettings.set_world_view("top")

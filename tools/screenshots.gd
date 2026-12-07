@@ -78,6 +78,8 @@ const SHOTS := [
 const LOOK_SHOTS := [
 	["world_map", DESKTOP, false, "worldmap"],
 	["world_map_phone", PHONE, true, "worldmap"],
+	["world_map_25d", DESKTOP, false, "worldmap25d"],
+	["world_map_25d_phone", PHONE, true, "worldmap25d"],
 	["world_pin", DESKTOP, false, "worldpin"],
 	["roadside", DESKTOP, false, "roadside"],
 	["roadside_night", DESKTOP, false, "roadside_night"],
@@ -243,7 +245,7 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
-	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
+	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
 	if what == "title":
@@ -334,7 +336,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldpin", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
+		"worldmap", "worldmap25d", "worldpin", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
 			await _open_world(what)
 		"life":
 			pass
@@ -520,7 +522,7 @@ func _select_tab(n: Node, name: String) -> void:
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
-	var town := what in ["town", "worldmap", "worldpin"]
+	var town := what in ["town", "worldmap", "worldmap25d", "worldpin"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)
 	if WILDS_SPOTS.has(what):
 		var wa := GameWorldGen.anchor(str(WILDS_SPOTS[what][0]))
@@ -660,12 +662,19 @@ func _open_world(what: String) -> void:
 				if f != null:
 					t.current_tab = f.get_index()
 		await _frames(3)
-	if what == "worldmap":   # (look-only) the world map with a town's card up
+	if what == "worldmap" or what == "worldmap25d":   # (look-only) the world map with a town's card up (in 2.5D: the relief model, with a pin on Kingshold)
+		if what == "worldmap25d":
+			GameTravel.set_pin(d, "kingshold")
+			d.world.visit("whisperwood")
+			d.world.visit("hearthmere")
 		scr._open_world_map()
 		await _frames(3)
 		for c in scr.get_children():
 			if c.has_method("select"):
 				c.select(_arg("town", "ironford"))
+				if _arg("zoom", "") != "":   # (look-only) zoom=N: the map zoomed in on the heir
+					c.view.zoom = float(_arg("zoom", "1"))
+					c._find_heir()
 		await _frames(3)
 
 
