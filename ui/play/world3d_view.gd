@@ -21,8 +21,12 @@ extends Control
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const Art := preload("res://ui/play/world3d_art.gd")
+const SkyNode := preload("res://ui/play/world3d_sky.gd")
+const Rooms := preload("res://ui/play/world3d_rooms.gd")
 const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const WHITE := "__white"
 
 static var _cache: Dictionary = {}
 static var _glyph_tex: ImageTexture = null
@@ -92,6 +96,16 @@ var _started := false
 var _jumped := false            # this sync put the camera somewhere new at once (the first, a gate, a door): that view is built whole
 var _dirty := {}                # chunk -> true: built again at the next sync
 var _mat_ground: StandardMaterial3D
+var _mat_plain: StandardMaterial3D   # faces coloured only by their vertices (the markers, the holes' insides)
+var _mat_trees: StandardMaterial3D   # the trees' pictures (Art.tree_atlas)
+var _mat_decal: StandardMaterial3D   # the wilds' tones and decoration, the trails and landmarks, laid flat on the ground (see-through)
+var sky: Node3D                      # the night's lights and halos, the weather, the smoke, the footprints and the props (world3d_sky.gd)
+var room: Node3D                     # an interior drawn as a room (world3d_rooms.gd), or null on the open world
+var indoor := ""                     # the interior shown ("" the open world)
+var room_cells := {}                 # its cells (GameInterior.cells' shape)
+var _room_solids := {}               # what a click's ray meets in the room: {tile: [Vector3(lo, hi, 0)]}
+var _perf := {}                      # the performance settings in force (perf())
+var frame_ms := 0.0                  # the last frames' time, eased (the debug line)
 var _mat_water: StandardMaterial3D
 var _mat_nodes: StandardMaterial3D
 var _mat_walls: ShaderMaterial    # the town walls (the stippling shader, the walls' pictures)
@@ -143,6 +157,46 @@ static func scale_in_force() -> int:
 	return maxi(1, int(setting("pixel_scale")))
 
 
+static var _perf_cache := {}
+static var _perf_rev := -1
+static var _perf_path := ""
+
+
+## The 2.5D view's performance settings in force: the graphics preset's row of `perf` (the chunks kept beyond the view, the real lights
+## and their cap, the weather's particles, the share of the decoration drawn), the battery saver turning the lights and the weather off,
+## the preset's weather effects (graphics.json `weather_particles`) and the data's `lights.enabled` switch over it. Read again when a
+## setting is stored.
+static func perf() -> Dictionary:
+	if not _perf_cache.is_empty() and _perf_rev == UiSettings.revision and _perf_path == UiSettings.path:
+		return _perf_cache
+	var rows: Dictionary = setting("perf")
+	var p: Dictionary = (rows.get(GraphicsSettings.preset(), rows.get(GraphicsSettings.default_id(), {})) as Dictionary).duplicate()
+	if GraphicsSettings.battery_saver():
+		p["lights"] = false
+		p["weather"] = false
+	if not GraphicsSettings.effect_on("weather_particles"):
+		p["weather"] = false
+	if not bool(setting("lights")["enabled"]):
+		p["lights"] = false
+	if not bool(p.get("lights", false)):
+		p["light_cap"] = 0
+	p["pixel_scale"] = scale_in_force()
+	_perf_cache = p
+	_perf_rev = UiSettings.revision
+	_perf_path = UiSettings.path
+	return p
+
+
+## Forgets the performance settings read (a test that changes the data).
+static func forget_perf() -> void:
+	_perf_cache = {}
+
+
+## A line for a debug readout: the chunks, lights and the frame time.
+func debug_line() -> String:
+	return "2.5D  %d chunks  %d lights  %d halos  %.1f ms" % [chunks.size(), sky.lights_on() if sky != null else 0, sky.halos() if sky != null else 0, frame_ms]
+
+
 ## The camera's turn: yaw about the vertical, then pitched down (Godot's YXZ order).
 static func basis_of(yaw_deg: float, pitch_deg: float) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(-pitch_deg), deg_to_rad(yaw_deg), 0.0))
@@ -184,6 +238,8 @@ static func column(seed_value: int, x: int, z: int) -> Dictionary:
 
 ## The world y something standing at (x, z) stands on: the top of its column, or the water over it.
 func stand_y(x: float, z: float) -> float:
+	if indoor != "":
+		return 0.0   # a room's floor
 	return float(column(d.seed_value, floori(x), floori(z))["surface"])
 
 
@@ -243,10 +299,33 @@ func setup(dyn: GameDynasty) -> void:
 	markers = MeshInstance3D.new()
 	markers.name = "Markers"
 	world.add_child(markers)
+	_perf = perf()
 	_mat_ground = StandardMaterial3D.new()
 	_mat_ground.vertex_color_use_as_albedo = true
 	_mat_ground.roughness = 1.0
 	_mat_ground.metallic_specular = 0.0
+	_mat_ground.albedo_texture = Art.ground_atlas(int(setting("decor")["texture_px"]))["tex"]
+	_mat_ground.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_mat_plain = StandardMaterial3D.new()
+	_mat_plain.vertex_color_use_as_albedo = true
+	_mat_plain.roughness = 1.0
+	_mat_plain.metallic_specular = 0.0
+	_mat_trees = StandardMaterial3D.new()
+	_mat_trees.albedo_texture = Art.tree_atlas(setting("trees"))["tex"]
+	_mat_trees.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_mat_trees.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	_mat_trees.alpha_scissor_threshold = 0.5
+	_mat_trees.vertex_color_use_as_albedo = true
+	_mat_trees.roughness = 1.0
+	_mat_trees.metallic_specular = 0.0
+	_mat_trees.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_decal = StandardMaterial3D.new()
+	_mat_decal.albedo_texture = glyph_texture()
+	_mat_decal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_mat_decal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_decal.vertex_color_use_as_albedo = true
+	_mat_decal.roughness = 1.0
+	_mat_decal.metallic_specular = 0.0
 	_mat_water = StandardMaterial3D.new()
 	_mat_water.vertex_color_use_as_albedo = true
 	_mat_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -262,7 +341,7 @@ func setup(dyn: GameDynasty) -> void:
 	_mat_nodes.roughness = 1.0
 	_mat_nodes.metallic_specular = 0.0
 	_mat_nodes.cull_mode = BaseMaterial3D.CULL_DISABLED
-	markers.material_override = _mat_ground
+	markers.material_override = _mat_plain
 	if _cut_shader == null:
 		_cut_shader = Shader.new()
 		_cut_shader.code = CUT_SHADER
@@ -300,6 +379,10 @@ func setup(dyn: GameDynasty) -> void:
 	family_lifting.material_override = _mat_lift
 	fam.add_child(family_lifting)
 	view_basis = basis_of(float(setting("yaw")), float(setting("pitch")))
+	sky = SkyNode.new()
+	sky.name = "Sky"
+	world.add_child(sky)
+	sky.setup(self)
 
 
 ## The 8 by 8 glyphs of the tile view (nodes, the wilds' trees), side by side in one texture, for the upright cards of the nodes.
@@ -309,10 +392,12 @@ static func glyph_texture() -> ImageTexture:
 	var glyphs: Dictionary = TileView.all_glyphs()
 	var ids: Array = glyphs.keys()
 	ids.sort()
-	var img := Image.create(8 * maxi(1, ids.size()), 8, false, Image.FORMAT_RGBA8)
+	var img := Image.create(8 * (ids.size() + 1), 8, false, Image.FORMAT_RGBA8)
 	for i in ids.size():
 		TileView._paint_glyph(img, i * 8, 8, glyphs[ids[i]])
 		_glyph_at[str(ids[i])] = i
+	img.fill_rect(Rect2i(ids.size() * 8, 0, 8, 8), Color.WHITE)   # a white glyph, for faces coloured only by their vertices
+	_glyph_at[WHITE] = ids.size()
 	_glyph_tex = ImageTexture.create_from_image(img)
 	return _glyph_tex
 
@@ -325,6 +410,14 @@ static func glyph_texture() -> ImageTexture:
 func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dictionary) -> void:
 	area = Vector2(maxf(2.0, map_area.x), maxf(2.0, map_area.y))
 	size = area
+	if dt > 0.0:
+		frame_ms = lerpf(frame_ms, dt * 1000.0, 0.1) if frame_ms > 0.0 else dt * 1000.0
+	var pf := perf()
+	if pf != _perf:
+		if float(pf.get("decor", 1.0)) != float(_perf.get("decor", 1.0)):
+			for c in chunks:
+				_dirty[c] = true   # the decoration is drawn again at its new density
+		_perf = pf
 	px_per_unit = maxf(1.0, cell * float(setting("cell_scale")))
 	pixel_scale = scale_in_force()
 	var goal := Vector3(target.x, stand_y(target.x, target.y) + storey_lift(level), target.y)
@@ -337,11 +430,13 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 		focus = focus.lerp(goal, 1.0 - exp(-dt / follow))
 	_place_camera()
 	_light(look)
-	_watch_built()
-	_set_lights(look)
-	_stream()
-	_reveal()
-	_family()
+	if indoor == "":
+		_watch_built()
+		_set_lights(look)
+		_stream()
+		_reveal()
+		_family()
+	sky.update(look, dt)
 	var hp := _heir_point()
 	_heir_feet = stand_y(hp.x, hp.y) + storey_lift(level)
 	_heir_mid = Vector3(hp.x, _heir_feet + float(GameSandbox.data()["view"]["figure_tiles"]) * 0.5, hp.y)
@@ -435,10 +530,10 @@ func pick_hit(p: Vector2) -> Dictionary:
 	var lift := storey_lift(level)
 	for n in int(pk["max_cells"]):
 		var t_next := minf(tmax_x, tmax_z)
-		var top := float(column(d.seed_value, ix, iz)["surface"]) + lift
+		var top := _pick_surface(ix, iz) + lift
 		var y_in := start.y + dir.y * t
 		var y_out := start.y + dir.y * t_next
-		if level == 0:   # what stands on the ground first: a building's or wall's face or top, a built piece
+		if level == 0 or indoor != "":   # what stands on the ground first: a building's or wall's face or top, a built piece
 			for sp in solids_at(ix, iz):
 				var s: Vector3 = sp
 				if s.z > 0.5 and roof_steps.has("%d,%d" % [ix, iz]):
@@ -463,9 +558,59 @@ func pick_hit(p: Vector2) -> Dictionary:
 	return {"tile": Vector2i(floori(flat.x), floori(flat.z)), "point": flat, "solid": false}
 
 
+## The height a click's ray meets a tile's ground at: its column's surface outdoors, a room's floor (0) indoors, and far below where
+## the room has no cell (the ray goes on).
+func _pick_surface(x: int, z: int) -> float:
+	if indoor != "":
+		return 0.0 if room_cells.has(GameInterior.key(x, z)) else -1000.0
+	return float(column(d.seed_value, x, z)["surface"])
+
+
+## Shows an interior (GameInterior.cells' shape: an interior, or a realm's arrival ground) as a room in place of the open world, or the
+## open world again (`id` ""). The camera jumps to the new place; picking finds the room's cells.
+func set_room(id: String, cells: Dictionary) -> void:
+	if id == indoor:
+		return
+	indoor = id
+	if room != null:
+		room.queue_free()
+		room = null
+	_room_solids = {}
+	room_cells = cells.duplicate() if id != "" else {}
+	terrain.visible = id == ""
+	family_whole.get_parent().visible = id == ""
+	markers.visible = id == ""
+	_started = false   # a new place: the camera is put there at once
+	if id != "":
+		var r := Rooms.build(self, id, cells)
+		room = r["node"]
+		room.set_meta("faces", r["faces"])
+		world.add_child(room)
+		_room_solids = r["solids"]
+
+
+## A wall of a room as blocks of the wall's glyph a tile at a time up its height, with no side where another wall stands beside it.
+func _stack_box_room(st: SurfaceTool, cells: Dictionary, x: int, z: int, lo: Vector3, hi: Vector3, uv: Rect2, tint: Color) -> int:
+	var made := 1
+	_box_top(st, lo, hi, uv, tint.darkened(0.2))
+	for s in SIDES:
+		if str(cells.get(GameInterior.key(x + s.x, z + s.y), "")) == "wall":
+			continue
+		var y0 := lo.y
+		while y0 < hi.y - 0.001:
+			var y1 := minf(hi.y, floorf(y0 - lo.y + 1.0) + lo.y)
+			var r := Rect2(Vector2(uv.position.x, uv.position.y + uv.size.y * (1.0 - (y1 - y0))), Vector2(uv.size.x, uv.size.y * (y1 - y0)))
+			_box_side(st, lo, hi, s, y0, y1, r, tint)
+			made += 1
+			y0 = y1
+	return made
+
+
 ## What stands over a tile above the ground, for a click: [Vector3(lo, hi, upper)] from its chunk (a town building's body, a piece of
 ## the town wall, a built piece; `upper` 1 for the family's storeys and roofs), [] where its chunk is not built.
 func solids_at(x: int, z: int) -> Array:
+	if indoor != "":
+		return _room_solids.get(Vector2i(x, z), [])
 	var c := chunk_of(x, z)
 	if not chunks.has(c):
 		return []
@@ -559,7 +704,7 @@ static func figure_tint(dim: Color, look: Dictionary) -> Color:
 
 ## The chunks the camera sees, plus `keep` all round.
 func wanted() -> Array:
-	var keep := int(setting("keep"))
+	var keep := int(_perf.get("keep", setting("keep")))
 	var lo := chunk_of(visible_tiles.position.x, visible_tiles.position.y)
 	var hi := chunk_of(visible_tiles.end.x, visible_tiles.end.y)
 	var out: Array = []
@@ -631,8 +776,9 @@ func _build(c: Vector2i) -> void:
 	chunks[c] = node
 	builds += 1
 	var meshes := chunk_meshes(c)
-	var mats := {"ground": _mat_ground, "water": _mat_water, "nodes": _mat_nodes, "pieces": _mat_pieces, "walls": _mat_walls, "leaves": _mat_walls}
-	for part in ["ground", "water", "nodes", "pieces", "walls", "leaves"]:
+	var mats := {"ground": _mat_ground, "water": _mat_water, "nodes": _mat_nodes, "pieces": _mat_pieces, "walls": _mat_walls, "leaves": _mat_walls,
+		"trees": _mat_trees, "decor": _mat_decal, "holes": _mat_plain}
+	for part in ["ground", "holes", "decor", "water", "nodes", "trees", "pieces", "walls", "leaves"]:
 		var m: ArrayMesh = meshes[part]
 		if m == null:
 			continue
@@ -650,6 +796,7 @@ func _build(c: Vector2i) -> void:
 		buildings[str(bm["id"])] = rec
 	node.set_meta("tiles", n * n)
 	node.set_meta("solids", meshes["solids"])
+	node.set_meta("glows", meshes["glows"])
 
 
 ## A town building's meshes put in the chunk: its walls, its roof (with the chimney, cross, banner and the rest) and what shows when
@@ -661,7 +808,7 @@ func _place_building(parent: Node3D, bm: Dictionary) -> Dictionary:
 	var holder := Node3D.new()
 	holder.name = "B_" + str(bm["id"]).replace("/", "_")
 	parent.add_child(holder)
-	var rec := {"rect": bm["rect"], "base": bm["base"], "top": bm["top"], "alpha": -1.0, "id": bm["id"], "holder": holder}
+	var rec := {"rect": bm["rect"], "base": bm["base"], "top": bm["top"], "alpha": -1.0, "id": bm["id"], "holder": holder, "kind": bm["kind"]}
 	for part in ["walls", "roof", "cut", "glow"]:
 		var m: ArrayMesh = bm[part]
 		if m == null:
@@ -698,12 +845,27 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var water := SurfaceTool.new()
 	water.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cards := SurfaceTool.new()
+	var cards := SurfaceTool.new()   # what stands upright: herbs, bones, outcrops, standing decor, signposts
 	cards.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var right := Vector3(view_basis.x.x, 0.0, view_basis.x.z).normalized()
-	var card := float(setting("placeholders")["node_tiles"])
+	var trees := SurfaceTool.new()
+	trees.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flat := SurfaceTool.new()    # what lies on the ground: tones, decoration, trails, landmarks
+	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var holes := SurfaceTool.new()
+	holes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	faces["tree"] = 0
+	faces["decor"] = 0
+	faces["stand"] = 0
+	faces["hole"] = 0
+	var glows: Array = []   # [{pos, y, spec}]: the glyphs that shine at night
+	var dd: Dictionary = setting("decor")
+	var tpx := int(dd["texture_px"])
+	var textured := bool(dd["ground_texture"])
+	var white_g: Rect2 = Art.ground_atlas(tpx)["white"]
+	var hd: Dictionary = setting("holes")
+	var density := float(_perf.get("decor", 1.0)) if not _perf.is_empty() else float(perf().get("decor", 1.0))
+	var glow_glyphs: Dictionary = GroundArt.light_data()["glow"]["glyphs"]
 	glyph_texture()
-	var atlas_n := float(maxi(1, _glyph_at.size()))
 	for dz in n:
 		for dx in n:
 			var x := c.x * n + dx
@@ -711,9 +873,28 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 			var col: Dictionary = cols[(dz + 1) * w + dx + 1]
 			var top := float(col["top"])
 			var jitter := (float(GroundArt.mix(x, z, 77) % 1000) / 1000.0 - 0.5) * 2.0 * float(g["top_jitter"])
-			var tc := GroundArt.base_color(str(col["kind"]))
+			var kind := str(col["kind"])
+			var tc := GroundArt.base_color(kind)
 			tc = Color(clampf(tc.r * (1.0 + jitter), 0.0, 1.0), clampf(tc.g * (1.0 + jitter), 0.0, 1.0), clampf(tc.b * (1.0 + jitter), 0.0, 1.0))
-			_quad(ground, Vector3(x, top, z), Vector3(x + 1, top, z), Vector3(x + 1, top, z + 1), Vector3(x, top, z + 1), Vector3.UP, tc)
+			var wet := bool(col["wet"])
+			var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
+			var dug := not wet and built == "" and GameMine.is_dug(d, GameWorldGen.MINE_SITE, x, 0, z)
+			var top_uv := white_g
+			var top_c := tc
+			if textured and GroundArt.has_kind(kind):   # the ground's own variant, shaded by the relief's light step like the tiles from above
+				top_uv = Art.ground_uv(kind, x, z, tpx)
+				var lv := (1.0 + jitter * 0.5) * (1.0 if wet else GameRelief.light(GameRelief.step_at(d, x, z)))
+				top_c = Color(clampf(lv, 0.0, 1.0), clampf(lv, 0.0, 1.0), clampf(lv, 0.0, 1.0))
+			if dug:   # a shaft dug at the first depth: a pit with earthen sides
+				var floor_y := top - float(hd["depth"])
+				_quad(holes, Vector3(x, floor_y, z), Vector3(x + 1, floor_y, z), Vector3(x + 1, floor_y, z + 1), Vector3(x, floor_y, z + 1), Vector3.UP, _rgb(hd["color"]))
+				var hw := _rgb(hd["wall"])
+				for s in SIDES:   # the pit's own walls, facing in
+					var inward := Vector2i(-s.x, -s.y)
+					_side(holes, x + s.x, z + s.y, inward, floor_y, top, hw.darkened(0.15 if s.y != 0 else 0.0))
+					faces["hole"] += 1
+			else:
+				_tquad(ground, [Vector3(x, top, z), Vector3(x + 1, top, z), Vector3(x + 1, top, z + 1), Vector3(x, top, z + 1)], _corners(top_uv), Vector3.UP, top_c)
 			faces["top"] += 1
 			var sc := tc.lerp(side_base, float(g["side_mix"])) * float(g["side_shade"])
 			sc.a = 1.0
@@ -722,30 +903,44 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 				var low := float(nb["top"])
 				if low >= top:
 					continue
-				_side(ground, x, z, s, low, top, sc)
+				_side(ground, x, z, s, low, top, sc, white_g)
 				faces["side"] += 1
-			if bool(col["wet"]):
+			var surf := float(col["surface"])
+			if wet:
 				var wy := float(col["water_y"])
 				var ford := str(col["body"]) == "ford"
 				var wc := _rgb(wd["ford_color"] if ford else wd["color"], float(wd["ford_alpha"] if ford else wd["alpha"]))
 				_quad(water, Vector3(x, wy, z), Vector3(x + 1, wy, z), Vector3(x + 1, wy, z + 1), Vector3(x, wy, z + 1), Vector3.UP, wc)
 				faces["water"] += 1
+			if built != "" or dug:
 				continue
-			var look := _node_look(x, z)
-			if look != "" and _glyph_at.has(look):
-				var i := float(_glyph_at[look])
-				var mid := Vector3(float(x) + 0.5, top, float(z) + 0.5)
-				var a := mid - right * card * 0.5
-				var b := mid + right * card * 0.5
-				var normal := -view_basis.z
-				cards.set_color(Color.WHITE)
-				cards.set_normal(Vector3(normal.x, 0.0, normal.z).normalized())
-				var u0 := i / atlas_n
-				var u1 := (i + 1.0) / atlas_n
-				for v in [[a + Vector3.UP * card, Vector2(u0, 0)], [b + Vector3.UP * card, Vector2(u1, 0)], [b, Vector2(u1, 1)], [a + Vector3.UP * card, Vector2(u0, 0)], [b, Vector2(u1, 1)], [a, Vector2(u0, 1)]]:
-					cards.set_uv(v[1])
-					cards.add_vertex(v[0])
-				faces["node"] += 1
+			var mid := Vector3(float(x) + 0.5, surf, float(z) + 0.5)
+			var look := "" if wet else _node_look(x, z)
+			if look != "":
+				faces[_stand_node(cards, trees, look, mid, x, z)] += 1
+				continue
+			# what lies on the ground (a landmark's glyph, a road's trail, a signpost, the wilds' own tones and decoration)
+			var glyph := GameWildsSites.glyph_at(d, x, z)
+			if glyph == "" and not wet:
+				glyph = GameRoads.trail_at(d, x, z)
+				if not GameRoads.post_at(d, x, z).is_empty():
+					_card(cards, mid, float(dd["standing"]["signpost"]), _glyph_uv("signpost"), Color.WHITE)
+					faces["stand"] += 1
+			if glyph == "":
+				glyph = GameWilds.ground_glyph(d.seed_value, GameWorldGen.tile(d, x, z))
+				if glyph != "" and density < 1.0 and float(GroundArt.mix(x, z, 4242) & 0xffff) / 65536.0 >= density:
+					glyph = ""   # a lighter preset draws less of the wilds' decoration
+			if glyph == "" or not _glyph_at.has(glyph):
+				continue
+			if glow_glyphs.has(glyph):
+				glows.append({"pos": Vector2(mid.x, mid.z), "y": surf, "spec": glow_glyphs[glyph]})
+			if (dd["standing"] as Dictionary).has(glyph):
+				_card(cards, mid, float(dd["standing"][glyph]), _glyph_uv(glyph), Color.WHITE)
+				faces["stand"] += 1
+			else:
+				var ly := surf + float(dd["lift"])
+				_tquad(flat, [Vector3(x, ly, z), Vector3(x + 1, ly, z), Vector3(x + 1, ly, z + 1), Vector3(x, ly, z + 1)], _corners(_glyph_uv(glyph)), Vector3.UP, Color.WHITE)
+				faces["decor"] += 1
 	var rect := Rect2i(c.x * n, c.y * n, n, n)
 	var solids := {}
 	var pieces := SurfaceTool.new()
@@ -771,7 +966,9 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 			for bx in range(r.position.x, r.end.x):
 				_add_solid(solids, bx, bz, float(bm["base"]) - 0.01, float(bm["top"]), false)
 	return {"ground": ground.commit() if faces["top"] > 0 else null, "water": water.commit() if faces["water"] > 0 else null,
-		"nodes": cards.commit() if faces["node"] > 0 else null, "pieces": pieces.commit() if faces["piece"] > 0 else null,
+		"nodes": cards.commit() if faces["node"] + faces["stand"] > 0 else null, "trees": trees.commit() if faces["tree"] > 0 else null,
+		"decor": flat.commit() if faces["decor"] > 0 else null, "holes": holes.commit() if faces["hole"] > 0 else null, "glows": glows,
+		"pieces": pieces.commit() if faces["piece"] > 0 else null,
 		"walls": walls.commit() if faces["wall"] > 0 else null, "leaves": leaves.commit() if faces["leaf"] > 0 else null,
 		"buildings": blds, "solids": solids, "faces": faces}
 
@@ -781,6 +978,43 @@ static func _add_solid(solids: Dictionary, x: int, z: int, lo: float, hi: float,
 	if not solids.has(t):
 		solids[t] = []
 	(solids[t] as Array).append(Vector3(lo, hi, 1.0 if upper else 0.0))
+
+
+## A picture standing upright on `mid` across the camera's view (as a billboard turned to the camera, but in the chunk's one mesh):
+## `h` tall and as wide as the picture's own shape (`aspect`, width over height), with the texture rectangle `uv`.
+func _card(st: SurfaceTool, mid: Vector3, h: float, uv: Rect2, color: Color, aspect := 1.0) -> void:
+	var right := Vector3(view_basis.x.x, 0.0, view_basis.x.z).normalized()
+	var half := right * h * aspect * 0.5
+	var v := [mid - half + Vector3.UP * h, mid + half + Vector3.UP * h, mid + half, mid - half]
+	var uvs := _corners(uv)
+	st.set_color(color)
+	st.set_normal(Vector3.UP)   # lit as the ground it stands on is, whichever way the sun falls
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_uv(uvs[i])
+		st.add_vertex(v[i])
+
+
+## A node on its tile: a tree of its look (Art.tree_atlas, a little larger or smaller by a hash of the tile), an outcrop a low block of
+## its glyph, a herb patch or bone pile a small upright glyph, any other look its glyph as an upright card. Returns the face kind made.
+func _stand_node(cards: SurfaceTool, trees: SurfaceTool, look: String, mid: Vector3, x: int, z: int) -> String:
+	var td: Dictionary = setting("trees")
+	var ta := Art.tree_atlas(td)
+	if (ta["uv"] as Dictionary).has(look):
+		var sz: Vector2 = ta["size"][look]
+		var k := 1.0 + (float(GroundArt.mix(x, z, 31) & 0xffff) / 65536.0 - 0.5) * 2.0 * float(td["jitter"])
+		var shade := 0.9 + 0.1 * float(GroundArt.mix(x, z, 37) & 0xff) / 255.0
+		_card(trees, mid + Vector3(0, -0.05, 0), sz.y * k, ta["uv"][look], Color(shade, shade, shade), sz.x / sz.y)
+		return "tree"
+	var nd: Dictionary = setting("nodes").get(look, {})
+	if nd.has("block"):   # an outcrop: a low lump of its rock
+		var b: Array = nd["block"]
+		var half := float(b[0]) * 0.5
+		_tbox(cards, mid + Vector3(-half, 0, -half), mid + Vector3(half, float(b[1]), half), _glyph_uv(look), Color.WHITE)
+		_tbox(cards, mid + Vector3(-half * 0.4, float(b[1]) - 0.05, -half * 0.6), mid + Vector3(half * 0.6, float(b[1]) * 1.45, half * 0.3), _glyph_uv(look), Color(0.9, 0.9, 0.9))
+		return "node"
+	var h := float(nd.get("tiles", setting("placeholders")["node_tiles"]))
+	_card(cards, mid, h, _glyph_uv(look), Color.WHITE)
+	return "node"
 
 
 ## The glyph a node is drawn with on a tile, "" for none: as the tile view's things layer (a node not gathered and nothing built).
@@ -870,11 +1104,14 @@ static func _tbox(st: SurfaceTool, lo: Vector3, hi: Vector3, r: Rect2, color: Co
 	return 5
 
 
-## The side of column (x, z) toward `s` from `low` up to `top`.
-static func _side(st: SurfaceTool, x: int, z: int, s: Vector2i, low: float, top: float, color: Color) -> void:
+## The side of column (x, z) toward `s` from `low` up to `top` (with `uv`, every corner on that texture point: a textured mesh's
+## flat colour).
+static func _side(st: SurfaceTool, x: int, z: int, s: Vector2i, low: float, top: float, color: Color, uv := Rect2()) -> void:
 	var x0 := float(x)
 	var z0 := float(z)
 	var normal := Vector3(s.x, 0, s.y)
+	if uv.size != Vector2.ZERO:
+		st.set_uv(uv.get_center())
 	match s:
 		Vector2i(0, -1):
 			_quad(st, Vector3(x0, top, z0), Vector3(x0 + 1, top, z0), Vector3(x0 + 1, low, z0), Vector3(x0, low, z0), normal, color)
@@ -1012,7 +1249,7 @@ func building_meshes(b: Dictionary) -> Dictionary:
 	var base := float(column(d.seed_value, int(b["x"]) + w / 2, int(b["z"]) + h - 1)["top"])
 	var wall_h := wall_height(look, kind)
 	var top := base + wall_h
-	var out := {"id": str(b["id"]), "rect": Rect2i(int(b["x"]), int(b["z"]), w, h), "base": base, "top": top, "ridge": top, "look": look,
+	var out := {"id": str(b["id"]), "kind": kind, "rect": Rect2i(int(b["x"]), int(b["z"]), w, h), "base": base, "top": top, "ridge": top, "look": look,
 		"walls": null, "roof": null, "cut": null, "glow": null, "glows": 0}
 	var white: Rect2 = look["white"]
 	if bool(look["board"]):   # the notice board: its picture standing upright across the middle of its tiles
@@ -1606,7 +1843,7 @@ func set_level(n: int) -> void:
 func _set_shade(s: float) -> void:
 	_shade = s
 	var c := Color(s, s, s)
-	for m in [_mat_ground, _mat_nodes]:
+	for m in [_mat_ground, _mat_nodes, _mat_trees, _mat_plain, _mat_decal]:
 		(m as StandardMaterial3D).albedo_color = c
 	_mat_water.albedo_color = Color(s, s, s, 1.0)
 	for k in _bmats:
@@ -1842,4 +2079,79 @@ static func validate() -> Array:
 		var m: Dictionary = ph["markers"][k]
 		if not m.has("size") or not m.has("height") or typeof(m.get("color")) != TYPE_ARRAY or (m["color"] as Array).size() != 3:
 			bad.append("world3d.json: marker '%s' needs size, height and an [r, g, b] colour" % k)
+	bad.append_array(_validate_life(dat))
+	return bad
+
+
+## Checks batch 3's blocks: the trees' looks, the nodes, the decoration, the holes, the lights, the weather, the fog, the footprints, the
+## smoke, the props, the rooms and the performance rows (one for each graphics preset).
+static func _validate_life(dat: Dictionary) -> Array:
+	var bad: Array = []
+	for k in ["trees", "nodes", "decor", "holes", "lights", "weather", "fog", "prints", "smoke", "props", "rooms", "perf"]:
+		if typeof(dat.get(k)) != TYPE_DICTIONARY:
+			bad.append("world3d.json: %s is missing" % k)
+	if not bad.is_empty():
+		return bad
+	var td: Dictionary = dat["trees"]
+	if int(td.get("px_per_tile", 0)) < 4 or typeof(td.get("looks")) != TYPE_DICTIONARY:
+		bad.append("world3d.json: trees needs px_per_tile (4 or more) and looks")
+		return bad
+	var shapes := ["round", "birch", "cone", "droop", "bare", "cap"]
+	var looks := {"oak_tree": true, "yew_tree": true}   # the nodes' own kinds, where a biome gives no look
+	var wd: Dictionary = GameWilds.data()
+	var tables: Array = []
+	for b in wd.get("ground", {}):
+		tables.append(wd["ground"][b])
+	for a in wd.get("areas", {}):
+		tables.append(wd["areas"][a])
+	for t in tables:
+		if typeof(t) == TYPE_DICTIONARY and typeof(t.get("trees")) == TYPE_DICTIONARY:
+			for kind in t["trees"]:
+				for r in t["trees"][kind]:
+					looks[str(r["glyph"])] = true
+	for look in looks:
+		if not (td["looks"] as Dictionary).has(look):
+			bad.append("world3d.json: trees.looks has no look for the tree '%s'" % look)
+	for look in td["looks"]:
+		var l: Dictionary = td["looks"][look]
+		if not shapes.has(str(l.get("shape", ""))) or float(l.get("w", 0.0)) <= 1.0 or float(l.get("h", 0.0)) <= 1.0:
+			bad.append("world3d.json: trees.looks.%s needs a shape (%s) and w and h above a tile (a tree stands taller than a tile)" % [look, ", ".join(shapes)])
+		for c in ["trunk", "leaf", "dark", "light", "mark", "snow"]:   # (a bare tree has no leaves: only the trunk is wanted)
+			if (c == "trunk" or l.has(c)) and (typeof(l.get(c)) != TYPE_ARRAY or (l[c] as Array).size() != 3):
+				bad.append("world3d.json: trees.looks.%s.%s needs [r, g, b]" % [look, c])
+	for k in ["herb_patch", "bone_pile", "outcrop"]:
+		if not (dat["nodes"] as Dictionary).has(k):
+			bad.append("world3d.json: nodes.%s is missing" % k)
+	var dd: Dictionary = dat["decor"]
+	if int(dd.get("texture_px", 0)) < 2 or typeof(dd.get("standing")) != TYPE_DICTIONARY:
+		bad.append("world3d.json: decor needs texture_px (2 or more) and standing")
+	else:
+		for g in dd["standing"]:
+			if float(dd["standing"][g]) <= 0.0:
+				bad.append("world3d.json: decor.standing.%s must be above 0 tiles" % g)
+	var ld: Dictionary = dat["lights"]
+	for k in ["enabled", "energy", "range_mult", "height", "halo_tiles", "halo_alpha", "flicker"]:
+		if not ld.has(k):
+			bad.append("world3d.json: lights.%s is missing" % k)
+	for kind in ["rain", "snow"]:
+		var w: Variant = (dat["weather"] as Dictionary).get(kind)
+		if typeof(w) != TYPE_DICTIONARY or int(w.get("amount", 0)) < 1 or float(w.get("speed", 0.0)) <= 0.0 or (w.get("color", []) as Array).size() != 4:
+			bad.append("world3d.json: weather.%s needs amount and speed above 0 and an [r, g, b, a] colour" % kind)
+	if float(dat["weather"].get("radius", 0.0)) <= 0.0 or float(dat["weather"].get("height", 0.0)) <= 0.0:
+		bad.append("world3d.json: weather.radius and height must be above 0")
+	if float(dat["fog"].get("depth_end", 0.0)) <= float(dat["fog"].get("depth_begin", 0.0)):
+		bad.append("world3d.json: fog.depth_end must lie beyond depth_begin")
+	for k in ["wall_tiles", "stub_tiles"]:
+		if float(dat["rooms"].get(k, 0.0)) <= 0.0:
+			bad.append("world3d.json: rooms.%s must be above 0" % k)
+	if float(dat["rooms"].get("wall_tiles", 0.0)) < 2.0:
+		bad.append("world3d.json: rooms.wall_tiles is at least two tiles (a person is two)")
+	for preset in GraphicsSettings.ids():
+		var row: Variant = (dat["perf"] as Dictionary).get(preset)
+		if typeof(row) != TYPE_DICTIONARY:
+			bad.append("world3d.json: perf has no row for the graphics preset '%s'" % preset)
+			continue
+		if int(row.get("keep", -1)) < 0 or int(row.get("light_cap", -1)) < 0 or float(row.get("decor", -1.0)) < 0.0 or float(row.get("decor", 2.0)) > 1.0 \
+				or typeof(row.get("lights")) != TYPE_BOOL or typeof(row.get("weather")) != TYPE_BOOL:
+			bad.append("world3d.json: perf.%s needs keep and light_cap 0 or more, decor 0 to 1, lights and weather true or false" % preset)
 	return bad
