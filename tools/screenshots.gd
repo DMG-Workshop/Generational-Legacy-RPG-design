@@ -111,6 +111,12 @@ const LOOK_SHOTS := [
 	["world_25d_rain", DESKTOP, false, "world25d_rain"],
 	["world_25d_interior", DESKTOP, false, "world25d_interior"],
 	["world_25d_camp", DESKTOP, false, "world25d_camp"],
+	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
+	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
+	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
+	["battle_25d_crypt", DESKTOP, false, "battle25d:hollow_barrow"],
+	["battle_25d_boss", DESKTOP, false, "battle25d_boss:hollow_king"],
+	["battle_25d_phone", PHONE, true, "battle25d:highcrag"],
 ]
 
 ## The pictures for a store page: the same screens, bigger. Nothing compares them; they are made on demand.
@@ -242,7 +248,7 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
-	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") else "top")   # (look-only) the 2.5D world view, else the view from above
+	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
 	if what == "title":
@@ -481,7 +487,24 @@ func _screen(what: String) -> void:
 					_select_tab(tc, _arg("tab", ""))
 				await _frames(2)
 		_:
-			if what.begins_with("boss:"):   # (look-only) a legend's fight of the open world: the title card, its lair, a phase on the way
+			if what.begins_with("battle25d"):   # (look-only) a fight on the 2.5D stage: battle25d:<place>[:night] or battle25d_boss:<legend>
+				if what.begins_with("battle25d_boss"):
+					d.heir.level = 30
+					d.heir.hp = d.heir.max_hp()
+					var lc := GameCombat.creature_def(what.get_slice(":", 1))
+					var lf := d._begin_battle([d._make_enemy(lc, 1.0, 1.0, 25)], "legend")
+					GameVariety.dress_boss(d, lf.enemies[0])
+					lf.variety = true
+				else:
+					d.world.visit(what.get_slice(":", 1))
+					d.world.location = what.get_slice(":", 1)
+					if what.get_slice(":", 2) == "night":
+						var ds: Dictionary = GameDay.data()["settings"]
+						d.world_seconds = (1.0 - fposmod(float(ds["start_phase"]), 1.0)) * float(ds["day_seconds"])   # midnight
+					d.start_hunt("hunt")
+				d.auto_battle = false
+				app.show_state()
+			elif what.begins_with("boss:"):   # (look-only) a legend's fight of the open world: the title card, its lair, a phase on the way
 				var c := GameCombat.creature_def(what.get_slice(":", 1))
 				d.heir.level = 30
 				d.heir.hp = d.heir.max_hp()
