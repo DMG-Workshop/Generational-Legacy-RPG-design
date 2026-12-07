@@ -2116,8 +2116,8 @@ static func _validate_life(dat: Dictionary) -> Array:
 		var l: Dictionary = td["looks"][look]
 		if not shapes.has(str(l.get("shape", ""))) or float(l.get("w", 0.0)) <= 1.0 or float(l.get("h", 0.0)) <= 1.0:
 			bad.append("world3d.json: trees.looks.%s needs a shape (%s) and w and h above a tile (a tree stands taller than a tile)" % [look, ", ".join(shapes)])
-		for c in ["trunk", "leaf", "dark", "light"]:
-			if typeof(l.get(c)) != TYPE_ARRAY or (l[c] as Array).size() != 3:
+		for c in ["trunk", "leaf", "dark", "light", "mark", "snow"]:   # (a bare tree has no leaves: only the trunk is wanted)
+			if (c == "trunk" or l.has(c)) and (typeof(l.get(c)) != TYPE_ARRAY or (l[c] as Array).size() != 3):
 				bad.append("world3d.json: trees.looks.%s.%s needs [r, g, b]" % [look, c])
 	for k in ["herb_patch", "bone_pile", "outcrop"]:
 		if not (dat["nodes"] as Dictionary).has(k):

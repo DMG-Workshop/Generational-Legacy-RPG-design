@@ -106,6 +106,11 @@ const LOOK_SHOTS := [
 	["world_25d_gate", DESKTOP, false, "world25d_gate"],
 	["world_25d_gate_night", DESKTOP, false, "world25d_gate_night"],
 	["world_25d_preview", DESKTOP, false, "world25d_preview"],
+	["world_25d_forest", DESKTOP, false, "world25d_forest"],
+	["world_25d_snow", DESKTOP, false, "world25d_snow"],
+	["world_25d_rain", DESKTOP, false, "world25d_rain"],
+	["world_25d_interior", DESKTOP, false, "world25d_interior"],
+	["world_25d_camp", DESKTOP, false, "world25d_camp"],
 ]
 
 ## The pictures for a store page: the same screens, bigger. Nothing compares them; they are made on demand.
@@ -303,6 +308,24 @@ func _screen(what: String) -> void:
 				await _frames(2)
 		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
 			await _open_world("river")
+		"world25d_forest", "world25d_snow", "world25d_rain":   # (look-only, batch 3) the 2.5D view in a forest, the tundra in snow, the swamp in rain
+			var wild := {"world25d_forest": "wilds_forest", "world25d_snow": "wilds_tundra", "world25d_rain": "wilds_swamp"}[what]
+			d.world.weather_id = {"world25d_forest": "clear", "world25d_snow": "snow", "world25d_rain": "rain"}[what]
+			UiSettings.set_access("reduced_motion", false)
+			await _open_world(wild)
+			if what == "world25d_snow":   # a trail of footprints behind the heir
+				for k in 8:
+					app.current.sb.prints.append({"x": app.current.sb.heir.x - 8 + k, "z": app.current.sb.heir.y + (k % 2), "at": d.world_seconds - float(8 - k)})
+			app.current._process(0.0)
+			await _frames(4)
+		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D
+			await _interior("hearthmere/forge")
+		"world25d_camp":   # (look-only, batch 3) a camp by the road at night, its tent and fire lit, and a smoke pot's cloud beside it
+			await _open_world("roadside_night")
+			var scr2: Control = app.current
+			GameSmoke.light(d, float(scr2.sb.heir.x) + 5.5, float(scr2.sb.heir.y) - 2.5)
+			scr2._process(0.0)
+			await _frames(3)
 		"world25d_homestead", "world25d_dollhouse", "world25d_upstairs", "world25d_build", "world25d_gate", "world25d_gate_night", "world25d_preview":
 			# (look-only) the 2.5D view of the family's two-storey house (inside it with its lid lifted, or at its door with the lid half
 			# lifted, upstairs, or building upstairs), and of a town gate by day and shut at night
