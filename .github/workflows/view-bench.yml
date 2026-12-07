@@ -1,0 +1,68 @@
+name: View benchmark
+
+# Times the open world's two views, the view from above and the 2.5D view, on CI's machine with software rendering
+# (tools/view_bench.gd; docs/VIEW_BENCH.md says how to read it). Started by hand only, never on a pull request: the
+# numbers are relative (one view against the other on the same machine), not what a player's computer or phone does.
+# The JSON and the log are kept as an artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Seconds walked in each scene and view"
+        default: "15"
+      scenes:
+        description: "Scenes (wilds, town_day, town_night_rain, plot)"
+        default: "wilds,town_day,town_night_rain,plot"
+      views:
+        description: "Views (top, 25d)"
+        default: "top,25d"
+      size:
+        description: "Window sizes (WxH, or phone for 1170x540 with the touch layout)"
+        default: "1280x720,phone"
+      preset:
+        description: "Graphics preset (low, medium, high; empty for the default)"
+        default: ""
+
+concurrency:
+  group: view-bench-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    name: Bench the world views
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+      - name: Install the virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxinerama1 libxrandr2 libxkbcommon0 || true
+      - name: Run the benchmark
+        env:
+          SECONDS_IN: ${{ inputs.seconds }}
+          SCENES_IN: ${{ inputs.scenes }}
+          VIEWS_IN: ${{ inputs.views }}
+          SIZE_IN: ${{ inputs.size }}
+          PRESET_IN: ${{ inputs.preset }}
+        run: |
+          set -o pipefail
+          mkdir -p bench
+          xvfb-run -a -s "-screen 0 1920x1200x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy \
+            -s res://tools/view_bench.gd -- "seconds=${SECONDS_IN}" "scenes=${SCENES_IN}" "views=${VIEWS_IN}" \
+            "size=${SIZE_IN}" "preset=${PRESET_IN}" out=bench/view_bench.json 2>&1 | tee bench/view_bench.log
+          if grep -q 'SCRIPT ERROR' bench/view_bench.log; then
+            echo "::error::The benchmark printed a script error."
+            exit 1
+          fi
+      - name: Keep the numbers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: view-bench
+          path: bench
+          if-no-files-found: ignore
