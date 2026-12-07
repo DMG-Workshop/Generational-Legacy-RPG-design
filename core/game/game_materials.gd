@@ -126,6 +126,9 @@ static func validate() -> Array:
 			bad.append("items.json: '%s' is not gear and needs a stack size" % id)
 		if str(id) != str(id).to_lower() or " " in str(id):
 			bad.append("items.json: '%s' is not a lower-case id with no spaces" % id)
+	for mat in seen:   # a wood or planks of woods.json is used by the trees and the carpenter's saw
+		if GameWoods.data()["planks"].has(str(mat)) or GameWoods.of_wood(str(mat)) != "":
+			used_mats[mat] = true
 	for mat in seen:
 		if not used_mats.has(mat):
 			bad.append("materials.json: '%s' is used by no item" % mat)

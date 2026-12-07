@@ -12,6 +12,12 @@ static func setting(key: String) -> Variant:
 	return GameBuild.data()["repair"][key]
 
 
+## The level at which a piece is wrecked: `max_damage`, plus the `sturdy` of the wood it was paid in (GameWoods; a plain piece of
+## its listed wood is exactly `max_damage`).
+static func max_for(d: GameDynasty, k: String) -> int:
+	return int(setting("max_damage")) + GameWoods.sturdy(GameWoods.timber_of(d, k))
+
+
 ## A piece's damage, 0 when it is whole.
 static func level(d: GameDynasty, x: int, y: int, z: int) -> int:
 	return int(d.damage.get(GameBuild.key(x, y, z), 0))
@@ -32,12 +38,14 @@ static func hurt(d: GameDynasty, x: int, y: int, z: int, n: int = 1) -> Dictiona
 	if kind == "" or n <= 0:
 		return {"ok": false, "wrecked": false, "fell": 0, "text": ""}
 	var piece := str(GameBuild.pieces()[kind]["name"]).to_lower()
-	var lv := mini(int(setting("max_damage")), int(d.damage.get(k, 0)) + n)
-	if lv < int(setting("max_damage")):
+	var top := max_for(d, k)
+	var lv := mini(top, int(d.damage.get(k, 0)) + n)
+	if lv < top:
 		d.damage[k] = lv
 		return {"ok": true, "wrecked": false, "fell": 0, "text": GameBuild.text("damaged_piece", {"piece": piece})}
 	d.built.erase(k)
 	d.damage.erase(k)
+	d.timber.erase(k)
 	var fell := GameBuild.collapse(d)
 	var line := GameBuild.text("ruined", {"piece": piece})
 	if fell > 0:
@@ -53,8 +61,9 @@ static func cost(d: GameDynasty, x: int, y: int, z: int) -> Dictionary:
 		return {"materials": {}, "gold": 0}
 	var p: Dictionary = GameBuild.pieces()[kind]
 	var mats := {}
-	for m in p["cost"]:
-		mats[str(m)] = maxi(1, int(ceil(float(p["cost"][m]) * float(setting("repair_share")) * lv)))
+	var listed: Dictionary = GameWoods.as_paid(d, GameBuild.key(x, y, z), p["cost"])   # mended in the wood it was built of
+	for m in listed:
+		mats[str(m)] = maxi(1, int(ceil(float(listed[m]) * float(setting("repair_share")) * lv)))
 	var gold := int(ceil(float(p["gold"]) * float(setting("repair_share")) * lv))
 	if mats.is_empty():
 		gold = maxi(gold, int(setting("repair_gold_min")) * lv)
@@ -106,7 +115,7 @@ static func vandalise(d: GameDynasty, r: RandomNumberGenerator) -> Array:
 
 
 ## The saved damage, checked: a built piece's key and a level from 1 up to just under the wreck. Anything else is dropped.
-static func load_state(v: Variant, built: Dictionary) -> Dictionary:
+static func load_state(v: Variant, built: Dictionary, timber: Dictionary = {}) -> Dictionary:
 	var out := {}
 	if typeof(v) != TYPE_DICTIONARY:
 		return out
@@ -114,7 +123,7 @@ static func load_state(v: Variant, built: Dictionary) -> Dictionary:
 		if not built.has(str(k)) or typeof(v[k]) not in [TYPE_INT, TYPE_FLOAT]:
 			continue
 		var lv := int(v[k])
-		if lv >= 1 and lv < int(setting("max_damage")):
+		if lv >= 1 and lv < int(setting("max_damage")) + GameWoods.sturdy(str(timber.get(str(k), ""))):
 			out[str(k)] = lv
 	return out
 

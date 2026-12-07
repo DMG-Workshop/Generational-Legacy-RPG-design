@@ -89,7 +89,8 @@ static func parse(k: String) -> Variant:
 # ---------------------------------------------------------------- rules
 
 ## Why a piece cannot be built in a cell, or "" when it can. Nothing is spent or changed.
-static func check(d: GameDynasty, kind: String, x: int, y: int, z: int) -> String:
+## `timber` names the wood or planks to pay a listed wood in ("" draws on the stores: the listed wood, then planks, then any wood; GameWoods.pay).
+static func check(d: GameDynasty, kind: String, x: int, y: int, z: int, timber: String = "") -> String:
 	if not pieces().has(kind):
 		return text("unknown", {"kind": kind})
 	var p: Dictionary = pieces()[kind]
@@ -136,7 +137,7 @@ static func check(d: GameDynasty, kind: String, x: int, y: int, z: int) -> Strin
 		return text("needs_frame")
 	if bool(p.get("inside", false)) and room_at(d, x, z, y).is_empty():
 		return text("needs_room", {"piece": piece})
-	return _cost_problem(d, p)
+	return _cost_problem(d, p, timber)
 
 
 ## What a piece costs this family: its listed cost, less for a calling that builds cheaply (`build_cost_mult`; each
@@ -154,9 +155,14 @@ static func cost_of(d: GameDynasty, p: Dictionary) -> Dictionary:
 	return {"cost": cost, "gold": gold}
 
 
-static func _cost_problem(d: GameDynasty, p: Dictionary) -> String:
+static func _cost_problem(d: GameDynasty, p: Dictionary, timber: String = "") -> String:
 	var c := cost_of(d, p)
+	var paid := GameWoods.pay(d, c["cost"], timber)
+	if not bool(paid["ok"]):
+		return text("missing", {"material": GameMaterials.name_of(str(paid["material"])).to_lower(), "need": int(paid["need"]), "have": int(paid["have"])})
 	for m in c["cost"]:
+		if GameWoods.is_timber(str(m)):
+			continue   # the wood is paid as GameWoods.pay found
 		if GameCraft.have(d, str(m)) < int(c["cost"][m]):
 			return text("missing", {"material": GameMaterials.name_of(str(m)).to_lower(), "need": int(c["cost"][m]), "have": GameCraft.have(d, str(m))})
 	if int(c["gold"]) > d.heir.gold:
@@ -240,16 +246,21 @@ static func _bridge_ok(d: GameDynasty, surf: Callable, x: int, z: int) -> bool:
 # ---------------------------------------------------------------- building and taking down
 
 ## Builds a piece: {ok, text}. Spends its materials and gold only when it is built.
-static func place(d: GameDynasty, kind: String, x: int, y: int, z: int) -> Dictionary:
-	var why := check(d, kind, x, y, z)
+static func place(d: GameDynasty, kind: String, x: int, y: int, z: int, timber: String = "") -> Dictionary:
+	var why := check(d, kind, x, y, z, timber)
 	if why != "":
 		return {"ok": false, "text": why}
 	var p: Dictionary = pieces()[kind]
 	var c := cost_of(d, p)
-	for m in c["cost"]:
-		GameCraft.add_material(d, str(m), -int(c["cost"][m]))
+	var paid := GameWoods.pay(d, c["cost"], timber)
+	for m in paid["cost"]:
+		GameCraft.add_material(d, str(m), -int(paid["cost"][m]))
 	d.heir.gold -= int(c["gold"])
 	d.built[key(x, y, z)] = kind
+	if str(paid["wood"]) != "" and str(paid["wood"]) != str(paid["listed"]):
+		d.timber[key(x, y, z)] = str(paid["wood"])   # built of another wood: refunds, repairs and its sturdiness follow it
+	else:
+		d.timber.erase(key(x, y, z))
 	return {"ok": true, "text": text("placed", {"piece": str(p["name"]).to_lower()})}
 
 
@@ -294,7 +305,7 @@ static func house_cost(w: int, h: int, roof: bool = true) -> Dictionary:
 
 
 ## Raises the house, or nothing: {ok, text, count}.
-static func build_house(d: GameDynasty, w: int, h: int, door_x: int, door_z: int, roof: bool = true) -> Dictionary:
+static func build_house(d: GameDynasty, w: int, h: int, door_x: int, door_z: int, roof: bool = true, timber: String = "") -> Dictionary:
 	var biggest := 0
 	for sz in setting("house_sizes"):
 		biggest = maxi(biggest, maxi(int(sz[0]), int(sz[1])))
@@ -302,14 +313,16 @@ static func build_house(d: GameDynasty, w: int, h: int, door_x: int, door_z: int
 	if w < 3 or h < 3 or w > biggest or h > biggest:
 		return {"ok": false, "text": text("house_size", {"max": biggest}), "count": 0}
 	var built_before: Dictionary = d.built.duplicate()
+	var timber_before: Dictionary = d.timber.duplicate()
 	var stores_before: Dictionary = d.stores.duplicate(true)
 	var gold_before: int = d.heir.gold
 	var count := 0
 	for step in house_plan(w, h, door_x, door_z, roof):
 		var at: Vector3i = step["at"]
-		var out := place(d, str(step["kind"]), at.x, at.y, at.z)
+		var out := place(d, str(step["kind"]), at.x, at.y, at.z, timber)
 		if not bool(out["ok"]):
 			d.built = built_before
+			d.timber = timber_before
 			d.stores = stores_before
 			d.heir.gold = gold_before
 			return {"ok": false, "text": text("house_failed", {"w": w, "h": h, "why": str(out["text"])}), "count": 0}
@@ -347,8 +360,10 @@ static func remove(d: GameDynasty, x: int, y: int, z: int) -> Dictionary:
 	d.damage.erase(k)
 	var back: Array = []
 	var paid := cost_of(d, p)   # the refund is a share of what this family paid, so a cheap builder cannot gain by pulling down
-	for m in paid["cost"]:
-		var n := int(floor(float(paid["cost"][m]) * float(p["refund"])))
+	var mats := GameWoods.as_paid(d, k, paid["cost"])   # in the wood it was built of
+	d.timber.erase(k)
+	for m in mats:
+		var n := int(floor(float(mats[m]) * float(p["refund"])))
 		if n > 0:
 			GameCraft.add_material(d, str(m), n)
 			back.append(GameMessages.text("life", "stock_units", {"n": int(n), "name": GameMaterials.name_of(str(m)).to_lower()}))
@@ -386,6 +401,7 @@ static func collapse(d: GameDynasty) -> int:
 			if fall:
 				d.built.erase(k)
 				d.damage.erase(k)
+				d.timber.erase(k)
 				n += 1
 				again = true
 				set = null

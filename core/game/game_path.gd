@@ -51,7 +51,7 @@ static func world_ground(d: GameDynasty, built: Variant = null, site: String = G
 			var h := GameWorldGen.height_at(d.seed_value, x, z)
 			var water := GameWorldGen.water_at(d.seed_value, x, z)   # sea, lake or river; a ford is shallow and walked
 			var node := GameWorldGen.node_at(d, x, z, biome, water)
-			info = {"h": h, "water": water, "biome": biome, "block": (not node.is_empty() and bool(data()["node_blocks"].get(str(node["kind"]), false))) or GameTown.blocks(x, z) or GameWalls.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z) or (shut and GameWalls.kind_at(x, z) == "gate")}
+			info = {"h": h, "water": water, "biome": biome, "block": (not node.is_empty() and bool(data()["node_blocks"].get(str(node["kind"]), false)) and not GameWoods.is_down(d, x, z)) or GameTown.blocks(x, z) or GameWalls.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z) or (shut and GameWalls.kind_at(x, z) == "gate")}
 		memo[k] = info
 		return info
 	return {"surface": surface, "dug": func(x: int, y: int, z: int) -> bool: return GameMine.is_dug(d, site, x, y, z), "built": d.built if built == null else built, "max_depth": int(GameMine.setting("max_depth"))}
@@ -309,7 +309,9 @@ static func new_cache() -> Dictionary:
 
 ## What the ground is now, as one number: changes when anything is built, taken down, damaged or dug.
 static func ground_stamp(d: GameDynasty) -> int:
-	return hash([d.built.hash(), d.mine.hash(), GameWalls.shut_now(d)])
+	if d.felled.is_empty():
+		return hash([d.built.hash(), d.mine.hash(), GameWalls.shut_now(d)])
+	return hash([d.built.hash(), d.mine.hash(), GameWalls.shut_now(d), GameWoods.stamp(d)])   # a felled tree no longer blocks
 
 
 ## Clears the cache if the ground has changed since it was filled.

@@ -2173,7 +2173,7 @@
      "oak",
      "yew"
     ],
-    "material_tags": [],
+    "material_tags": ["wood", "timber"],
     "all": false
    },
    "stock": [
@@ -2217,7 +2217,9 @@
       2
      ],
      "bundle": 6
-    }
+    },
+    {"type": "items", "kinds": [], "tags": [], "ids": ["hatchet", "iron_axe", "steel_axe", "mithril_axe"], "count": [2, 3], "tier_max": 9},
+    {"type": "materials", "ids": ["pine", "birch", "ash", "elm", "planks", "hardwood_planks"], "tags": [], "count": [1, 2], "bundle": 6}
    ],
    "services": []
   },

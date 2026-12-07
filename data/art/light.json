@@ -11,7 +11,7 @@
     },
     "kinds": {
       "oak_tree": "tree", "yew_tree": "tree", "birch_tree": "tree", "pine_tree": "tree", "snow_pine": "tree",
-      "willow_tree": "tree", "ancient_tree": "tree", "fae_tree": "tree", "giant_fungus": "tree", "dead_tree": "small_tree",
+      "willow_tree": "tree", "ancient_tree": "tree", "fae_tree": "tree", "giant_fungus": "tree", "elm_tree": "tree", "ash_tree": "tree", "maple_tree": "tree", "cedar_tree": "tree", "teak_tree": "tree", "mahogany_tree": "tree", "ghost_tree": "tree", "ironwood_tree": "tree", "ebony_tree": "tree", "bloodwood_tree": "tree", "stump": "bush", "sapling": "bush", "dead_tree": "small_tree",
       "outcrop": "rock", "boulder": "rock", "standing_stone": "rock", "cairn": "rock", "crystal": "rock", "rubble": "bush",
       "ruin_wall": "block", "herb_patch": "bush", "fern": "bush", "bone_pile": "bush", "fallen_log": "bush",
       "signpost": "bush", "tent_red": "block", "tent_green": "block", "tent_blue": "block", "wagon": "block", "haystack": "block",

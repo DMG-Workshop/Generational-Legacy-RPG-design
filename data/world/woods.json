@@ -1,0 +1,442 @@
+{
+ "note": "Tree species and woodcutting (core/game/game_woods.gd, checked by tools/check_data.gd). A tree on the open world is still the oak_tree or yew_tree node GameWorldGen places (`slots`: the species an old tree of that node is when no table says), and its species is the row its biome's or area's `trees` in wilds.json picks (a keyed hash of the seed and tile), so the look is the species' own `glyph`. Each species gives logs of its `wood` (a material in materials.json, tag wood); `axe` is the least axe tier that fells it (0: bare hands); `hardness` times `settings.base_seconds` over the axe's speed and the heir's Strength is the world-clock seconds a chop takes; `yield` is [min, max] logs; `regrow` is [stump years, sapling years] on the world calendar; `craft_quality` is added to a piece made of the wood (GameCraft.quality, with `settings.prefer_quality` more when the form's `prefers` tags in loot.json meet the wood's); `sturdy` is the extra damage levels a built piece paid in this wood takes before it is wrecked (GameRepair); `planks` is what it saws into at a `saw_shops` shop (`saw_yield` planks a log for `saw_fee` gold a log). `axes` names each axe tier for the refusals; an item with an `axe` block {tier, speed} is an axe.",
+ "settings": {
+  "reach": 1.5,
+  "base_seconds": 4.0,
+  "min_seconds": 2.0,
+  "bare_speed": 0.5,
+  "per_strength": 0.03,
+  "saw_yield": 2,
+  "saw_fee": 1,
+  "saw_shops": [
+   "carpenter"
+  ],
+  "redraw_radius": 48
+ },
+ "slots": {
+  "oak_tree": "oak",
+  "yew_tree": "yew"
+ },
+ "axes": {
+  "0": "bare hands",
+  "1": "a hatchet",
+  "2": "an iron axe",
+  "3": "a steel axe",
+  "4": "a mithril axe"
+ },
+ "planks": {
+  "planks": {
+   "sturdy": 0
+  },
+  "hardwood_planks": {
+   "sturdy": 1
+  },
+  "heartwood_planks": {
+   "sturdy": 2
+  }
+ },
+ "species": {
+  "pine": {
+   "name": "Pine",
+   "wood": "pine",
+   "glyph": "pine_tree",
+   "axe": 0,
+   "hardness": 2,
+   "yield": [
+    3,
+    5
+   ],
+   "regrow": [
+    2,
+    3
+   ],
+   "craft_quality": 0,
+   "sturdy": 0,
+   "planks": "planks",
+   "note": "soft and quick to fell; building and kindling"
+  },
+  "spruce": {
+   "name": "Spruce",
+   "wood": "spruce",
+   "glyph": "snow_pine",
+   "axe": 0,
+   "hardness": 2,
+   "yield": [
+    3,
+    5
+   ],
+   "regrow": [
+    2,
+    4
+   ],
+   "craft_quality": 0,
+   "sturdy": 0,
+   "planks": "planks",
+   "note": "straight soft timber for planks"
+  },
+  "birch": {
+   "name": "Birch",
+   "wood": "birch",
+   "glyph": "birch_tree",
+   "axe": 0,
+   "hardness": 2,
+   "yield": [
+    2,
+    4
+   ],
+   "regrow": [
+    2,
+    3
+   ],
+   "craft_quality": 0,
+   "sturdy": 0,
+   "planks": "planks",
+   "note": "pale and light; handles and arrows"
+  },
+  "willow": {
+   "name": "Willow",
+   "wood": "willow",
+   "glyph": "willow_tree",
+   "axe": 0,
+   "hardness": 1,
+   "yield": [
+    2,
+    3
+   ],
+   "regrow": [
+    1,
+    3
+   ],
+   "craft_quality": 0,
+   "sturdy": 0,
+   "planks": "planks",
+   "note": "soft and bending; baskets more than beams"
+  },
+  "deadwood": {
+   "name": "Dead tree",
+   "wood": "deadwood",
+   "glyph": "dead_tree",
+   "axe": 0,
+   "hardness": 1,
+   "yield": [
+    1,
+    2
+   ],
+   "regrow": [
+    3,
+    4
+   ],
+   "craft_quality": 0,
+   "sturdy": 0,
+   "planks": "planks",
+   "note": "dry and brittle; good for the fire"
+  },
+  "fungus": {
+   "name": "Giant fungus",
+   "wood": "fungwood",
+   "glyph": "giant_fungus",
+   "axe": 0,
+   "hardness": 1,
+   "yield": [
+    2,
+    3
+   ],
+   "regrow": [
+    1,
+    2
+   ],
+   "craft_quality": 0,
+   "sturdy": 0,
+   "planks": "planks",
+   "note": "a spongy stalk, light and weak"
+  },
+  "oak": {
+   "name": "Oak",
+   "wood": "oak",
+   "glyph": "oak_tree",
+   "axe": 1,
+   "hardness": 4,
+   "yield": [
+    3,
+    5
+   ],
+   "regrow": [
+    3,
+    6
+   ],
+   "craft_quality": 0,
+   "sturdy": 1,
+   "planks": "planks",
+   "note": "a strong, honest building wood"
+  },
+  "elm": {
+   "name": "Elm",
+   "wood": "elm",
+   "glyph": "elm_tree",
+   "axe": 1,
+   "hardness": 3,
+   "yield": [
+    3,
+    5
+   ],
+   "regrow": [
+    3,
+    5
+   ],
+   "craft_quality": 0,
+   "sturdy": 1,
+   "planks": "planks",
+   "note": "tough and twisting; beams and wheels"
+  },
+  "ash": {
+   "name": "Ash",
+   "wood": "ash",
+   "glyph": "ash_tree",
+   "axe": 1,
+   "hardness": 4,
+   "yield": [
+    2,
+    4
+   ],
+   "regrow": [
+    3,
+    5
+   ],
+   "craft_quality": 1,
+   "sturdy": 1,
+   "planks": "hardwood_planks",
+   "note": "springy and tough; bows, spears and handles"
+  },
+  "maple": {
+   "name": "Maple",
+   "wood": "maple",
+   "glyph": "maple_tree",
+   "axe": 1,
+   "hardness": 4,
+   "yield": [
+    2,
+    4
+   ],
+   "regrow": [
+    3,
+    5
+   ],
+   "craft_quality": 1,
+   "sturdy": 1,
+   "planks": "hardwood_planks",
+   "note": "hard and fine-grained; staves and furniture"
+  },
+  "cedar": {
+   "name": "Cedar",
+   "wood": "cedar",
+   "glyph": "cedar_tree",
+   "axe": 1,
+   "hardness": 3,
+   "yield": [
+    2,
+    4
+   ],
+   "regrow": [
+    4,
+    6
+   ],
+   "craft_quality": 0,
+   "sturdy": 2,
+   "planks": "hardwood_planks",
+   "note": "fragrant and rot-proof; houses that last"
+  },
+  "yew": {
+   "name": "Yew",
+   "wood": "yew",
+   "glyph": "yew_tree",
+   "axe": 2,
+   "hardness": 5,
+   "yield": [
+    1,
+    3
+   ],
+   "regrow": [
+    4,
+    8
+   ],
+   "craft_quality": 1,
+   "sturdy": 1,
+   "planks": "hardwood_planks",
+   "note": "fine bow wood"
+  },
+  "teak": {
+   "name": "Teak",
+   "wood": "teak",
+   "glyph": "teak_tree",
+   "axe": 2,
+   "hardness": 6,
+   "yield": [
+    2,
+    3
+   ],
+   "regrow": [
+    5,
+    8
+   ],
+   "craft_quality": 1,
+   "sturdy": 3,
+   "planks": "heartwood_planks",
+   "note": "oily and weatherproof; docks and long-lived walls"
+  },
+  "mahogany": {
+   "name": "Mahogany",
+   "wood": "mahogany",
+   "glyph": "mahogany_tree",
+   "axe": 2,
+   "hardness": 6,
+   "yield": [
+    2,
+    3
+   ],
+   "regrow": [
+    5,
+    8
+   ],
+   "craft_quality": 2,
+   "sturdy": 2,
+   "planks": "heartwood_planks",
+   "note": "a rich red hardwood; fine staves and furniture"
+  },
+  "ghostwood": {
+   "name": "Ghostwood",
+   "wood": "ghostwood",
+   "glyph": "ghost_tree",
+   "axe": 2,
+   "hardness": 4,
+   "yield": [
+    1,
+    2
+   ],
+   "regrow": [
+    5,
+    8
+   ],
+   "craft_quality": 2,
+   "sturdy": 1,
+   "planks": "hardwood_planks",
+   "note": "pale wood that whispers; staff wood"
+  },
+  "ancient": {
+   "name": "Ancient tree",
+   "wood": "elderwood",
+   "glyph": "ancient_tree",
+   "axe": 3,
+   "hardness": 8,
+   "yield": [
+    3,
+    5
+   ],
+   "regrow": [
+    8,
+    12
+   ],
+   "craft_quality": 2,
+   "sturdy": 3,
+   "planks": "heartwood_planks",
+   "note": "centuries of grain; staffs and great beams"
+  },
+  "ironwood": {
+   "name": "Ironwood",
+   "wood": "ironwood",
+   "glyph": "ironwood_tree",
+   "axe": 3,
+   "hardness": 9,
+   "yield": [
+    1,
+    3
+   ],
+   "regrow": [
+    6,
+    10
+   ],
+   "craft_quality": 1,
+   "sturdy": 4,
+   "planks": "heartwood_planks",
+   "note": "hard as iron; the sturdiest building wood"
+  },
+  "ebony": {
+   "name": "Ebony",
+   "wood": "ebony",
+   "glyph": "ebony_tree",
+   "axe": 3,
+   "hardness": 8,
+   "yield": [
+    1,
+    2
+   ],
+   "regrow": [
+    8,
+    12
+   ],
+   "craft_quality": 3,
+   "sturdy": 3,
+   "planks": "heartwood_planks",
+   "note": "black, dense and rare; staffs and wands"
+  },
+  "bloodwood": {
+   "name": "Bloodwood",
+   "wood": "bloodwood",
+   "glyph": "bloodwood_tree",
+   "axe": 3,
+   "hardness": 7,
+   "yield": [
+    1,
+    2
+   ],
+   "regrow": [
+    8,
+    12
+   ],
+   "craft_quality": 3,
+   "sturdy": 2,
+   "planks": "heartwood_planks",
+   "note": "red sap and a dark hum; staffs of power"
+  },
+  "silverbark": {
+   "name": "Silverbark",
+   "wood": "silverbark",
+   "glyph": "fae_tree",
+   "axe": 4,
+   "hardness": 6,
+   "yield": [
+    1,
+    2
+   ],
+   "regrow": [
+    10,
+    14
+   ],
+   "craft_quality": 3,
+   "sturdy": 2,
+   "planks": "heartwood_planks",
+   "note": "the fae's own wood; staffs that sing"
+  }
+ },
+ "text": {
+  "no_tree": "There is no standing tree within reach.",
+  "indoors": "There are no trees to fell indoors.",
+  "upstairs": "Come down to the ground to fell a tree.",
+  "fight": "Not in the middle of a fight.",
+  "felled_already": "That tree is already down.",
+  "needs_axe": "{tree} needs {axe} to fell.",
+  "chopped": "{heir} fells {tree} ({seconds}s) and takes {n} {wood} log{s} to the stores.",
+  "hint": "{tree_a} — {note}.",
+  "hint_axe": "Needs {axe}.",
+  "hint_ready": "Chop it with {axe} ({seconds}s).",
+  "hint_bare": "Chop it by hand ({seconds}s).",
+  "stump": "A {tree} stump. A sapling in {years} year{s}.",
+  "sapling": "A {tree} sapling. A tree in {years} year{s}.",
+  "saw_where": "Logs are sawn into planks at a carpenter's.",
+  "saw_shut": "The carpenter is shut.",
+  "saw_none": "There are no {wood} logs in the stores.",
+  "saw_gold": "Sawing {n} logs costs {fee} gold.",
+  "sawn": "The carpenter saws {n} {wood} logs into {planks} {plank_name} for {fee} gold.",
+  "timber_pick": "Wood: {wood}",
+  "timber_auto": "Wood: any"
+ }
+}
