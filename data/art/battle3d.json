@@ -1,0 +1,112 @@
+{
+  "note": "The battle's stage in 2.5D (ui/play/battle_stage3d.gd, rendering only; checked by tools/check_data.gd through its validate). Used only when the Graphics setting World view is 2.5D: the battle screen draws this behind its figures in place of the painted scenery. A small 3D diorama drawn into a SubViewport and scaled up `pixel_scale` times with nearest filtering (the Graphics preset's `pixel_scale` with `use_graphics_scale`), never more than `max_size` rendered pixels (`max_size_mobile` on a phone: the scale grows instead). An orthographic camera `distance` away at `pitch` degrees below the horizon, turned `yaw` degrees, sees `view_tiles` world units from top to bottom; the stage's back edge lies `horizon` of the way down from the top, the sky (the stage's `sky`, lit and tinted by GameDay.look) above it. The ground is a slab textured with GroundArt's look of the stage's `ground` kind (any kind with a colour in sandbox.json tiles.colors: a kind with a look in ground.json is painted with its variants, any other as flagstones of its colour), darkened by `ground_shade` (-0.8 to 0), `texture_tiles` tiles a side before it repeats. Props are boxes made in code by `shape` (broad, pine, dead, rock, bush, reeds, column, wall, spike, hut, brazier, bones, stone, arch, mushroom; each wants at least the colours its shape lists in battle_stage3d.gd SHAPE_COLORS), `size` [min, max] tall in tiles. A stage lists props as {kind, band, count} (placed by a hash of the place, the kind and the number, never a die) or {kind, band, at: [x...]} (fixed places across, -1 left to 1 right of `spread`); band `back` is along the back edge `back_depth` deep, `floor` anywhere on the ground in front of it, and only low things (size at most `floor_max`) go on the floor; a `wall` kind always runs the whole back edge. Every scenery scene (scenery.json scenes) needs a stage. `extras.town` is added in a town, `extras.legend` in a legend's fight. `light` is the sun and ambient light by day and night and how much of the night's tint they take; `sky_night` how dark the sky goes; `fog` the depth fog a foggy weather (GameDay.look fog) lays over the far ground. `motion`: the camera sways `sway_pixels` rendered pixels across every `sway_seconds` and a flame flickers by `flicker` every `flicker_seconds`; none with reduced motion. `veil` and `veil_high_contrast` are the screen's veil over the stage so the fighters read.",
+  "pixel_scale": 3,
+  "use_graphics_scale": true,
+  "max_size": [480, 220],
+  "max_size_mobile": [320, 150],
+  "yaw": 45.0,
+  "pitch": 30.0,
+  "distance": 60.0,
+  "far": 160.0,
+  "view_tiles": 9.0,
+  "horizon": 0.3,
+  "spread": 14.0,
+  "back_depth": 2.2,
+  "floor_max": 1.0,
+  "texture_tiles": 8,
+  "veil": 0.22,
+  "veil_high_contrast": 0.5,
+  "light": {
+    "sun_yaw": 20.0,
+    "sun_pitch": -52.0,
+    "day_energy": 1.1,
+    "night_energy": 0.7,
+    "sun_color": [1.0, 0.96, 0.88],
+    "ambient_day": 0.7,
+    "ambient_night": 0.8,
+    "ambient_color": [0.62, 0.66, 0.8],
+    "tint_share": 0.5,
+    "sky_night": 0.4
+  },
+  "fog": {"color": [0.7, 0.73, 0.78], "density": 0.85, "begin": 4.0, "end": 14.0, "sky_share": 0.6},
+  "motion": {"sway_pixels": 2.0, "sway_seconds": 9.0, "flicker": 0.3, "flicker_seconds": 0.45},
+  "kinds": {
+    "oak": {"shape": "broad", "colors": [[0.36, 0.25, 0.16], [0.3, 0.52, 0.24], [0.22, 0.42, 0.2]], "size": [2.6, 3.8]},
+    "pine": {"shape": "pine", "colors": [[0.34, 0.24, 0.16], [0.18, 0.38, 0.24], [0.13, 0.3, 0.2]], "size": [3.0, 4.4]},
+    "snow_pine": {"shape": "pine", "colors": [[0.34, 0.26, 0.2], [0.82, 0.88, 0.92], [0.24, 0.38, 0.34]], "size": [2.8, 4.0]},
+    "dead_tree": {"shape": "dead", "colors": [[0.32, 0.27, 0.22]], "size": [2.4, 3.6]},
+    "boulder": {"shape": "rock", "colors": [[0.56, 0.54, 0.5], [0.4, 0.38, 0.36]], "size": [0.6, 1.0]},
+    "crag": {"shape": "rock", "colors": [[0.5, 0.48, 0.46], [0.36, 0.34, 0.33]], "size": [1.6, 3.2]},
+    "black_rock": {"shape": "rock", "colors": [[0.24, 0.2, 0.2], [0.14, 0.12, 0.12]], "size": [1.0, 2.6]},
+    "bush": {"shape": "bush", "colors": [[0.32, 0.5, 0.22], [0.24, 0.4, 0.18]], "size": [0.6, 1.0]},
+    "reeds": {"shape": "reeds", "colors": [[0.46, 0.5, 0.26], [0.42, 0.32, 0.2]], "size": [0.6, 1.0]},
+    "pillar": {"shape": "column", "colors": [[0.58, 0.56, 0.52], [0.46, 0.44, 0.42]], "size": [3.0, 3.6]},
+    "broken_pillar": {"shape": "column", "colors": [[0.52, 0.56, 0.5], [0.4, 0.44, 0.4]], "size": [1.2, 2.6]},
+    "cave_wall": {"shape": "wall", "colors": [[0.36, 0.33, 0.32], [0.26, 0.24, 0.24]], "size": [3.4, 4.6]},
+    "hall_wall": {"shape": "wall", "colors": [[0.5, 0.47, 0.44], [0.38, 0.36, 0.34]], "size": [3.8, 4.2]},
+    "crypt_wall": {"shape": "wall", "colors": [[0.4, 0.4, 0.44], [0.3, 0.3, 0.34]], "size": [3.6, 4.0]},
+    "ruin_wall": {"shape": "wall", "colors": [[0.48, 0.52, 0.46], [0.36, 0.4, 0.36]], "size": [1.2, 3.0]},
+    "crystal": {"shape": "spike", "colors": [[0.46, 0.64, 0.78], [0.7, 0.86, 0.96]], "size": [1.0, 2.4]},
+    "obsidian": {"shape": "spike", "colors": [[0.16, 0.12, 0.14], [0.9, 0.42, 0.16]], "size": [1.2, 2.8]},
+    "void_crystal": {"shape": "spike", "colors": [[0.42, 0.26, 0.62], [0.82, 0.6, 1.0]], "size": [1.4, 3.4]},
+    "hut": {"shape": "hut", "colors": [[0.66, 0.6, 0.52], [0.54, 0.34, 0.28]], "size": [1.8, 2.4]},
+    "brazier": {"shape": "brazier", "colors": [[0.24, 0.22, 0.22], [1.0, 0.62, 0.22]], "size": [1.0, 1.0]},
+    "bones": {"shape": "bones", "colors": [[0.86, 0.82, 0.72]], "size": [0.5, 0.8]},
+    "tomb": {"shape": "stone", "colors": [[0.46, 0.46, 0.5], [0.36, 0.4, 0.34]], "size": [1.0, 1.4]},
+    "standing_stone": {"shape": "stone", "colors": [[0.58, 0.58, 0.6], [0.36, 0.5, 0.32]], "size": [1.8, 2.6]},
+    "lair_arch": {"shape": "arch", "colors": [[0.34, 0.3, 0.3], [0.2, 0.17, 0.18]], "size": [4.2, 4.2]},
+    "toadstool": {"shape": "mushroom", "colors": [[0.86, 0.82, 0.72], [0.62, 0.3, 0.7]], "size": [1.6, 3.0]}
+  },
+  "stages": {
+    "plains": {"ground": "plains", "sky": [0.55, 0.7, 0.88], "props": [
+      {"kind": "oak", "band": "back", "count": 4}, {"kind": "bush", "band": "back", "count": 5},
+      {"kind": "boulder", "band": "floor", "count": 3}, {"kind": "bush", "band": "floor", "count": 2}]},
+    "road": {"ground": "plains", "sky": [0.58, 0.72, 0.88], "props": [
+      {"kind": "oak", "band": "back", "count": 3}, {"kind": "pine", "band": "back", "count": 2}, {"kind": "hut", "band": "back", "count": 1},
+      {"kind": "boulder", "band": "floor", "count": 2}, {"kind": "bush", "band": "floor", "count": 3}]},
+    "forest": {"ground": "forest", "sky": [0.34, 0.46, 0.4], "props": [
+      {"kind": "oak", "band": "back", "count": 6}, {"kind": "pine", "band": "back", "count": 5},
+      {"kind": "bush", "band": "floor", "count": 5}, {"kind": "boulder", "band": "floor", "count": 1}]},
+    "fae": {"ground": "forest", "sky": [0.36, 0.28, 0.5], "props": [
+      {"kind": "toadstool", "band": "back", "count": 5}, {"kind": "oak", "band": "back", "count": 3}, {"kind": "standing_stone", "band": "back", "count": 3},
+      {"kind": "bush", "band": "floor", "count": 4}]},
+    "swamp": {"ground": "swamp", "sky": [0.42, 0.48, 0.42], "props": [
+      {"kind": "dead_tree", "band": "back", "count": 5}, {"kind": "oak", "band": "back", "count": 2},
+      {"kind": "reeds", "band": "floor", "count": 8}]},
+    "hills": {"ground": "hills", "sky": [0.56, 0.7, 0.86], "props": [
+      {"kind": "crag", "band": "back", "count": 4}, {"kind": "bush", "band": "back", "count": 4}, {"kind": "oak", "band": "back", "count": 2},
+      {"kind": "boulder", "band": "floor", "count": 3}]},
+    "mountains": {"ground": "mountains", "sky": [0.6, 0.68, 0.8], "props": [
+      {"kind": "crag", "band": "back", "count": 7}, {"kind": "pine", "band": "back", "count": 3},
+      {"kind": "boulder", "band": "floor", "count": 3}]},
+    "tundra": {"ground": "snow", "sky": [0.7, 0.76, 0.84], "props": [
+      {"kind": "snow_pine", "band": "back", "count": 5}, {"kind": "crag", "band": "back", "count": 3},
+      {"kind": "boulder", "band": "floor", "count": 2}]},
+    "coast": {"ground": "coast", "sky": [0.6, 0.76, 0.9], "props": [
+      {"kind": "crag", "band": "back", "count": 4}, {"kind": "bush", "band": "back", "count": 2},
+      {"kind": "reeds", "band": "floor", "count": 3}, {"kind": "boulder", "band": "floor", "count": 2}]},
+    "cave": {"ground": "mountains", "ground_shade": -0.35, "sky": [0.06, 0.05, 0.07], "props": [
+      {"kind": "cave_wall", "band": "back"}, {"kind": "crystal", "band": "back", "count": 6},
+      {"kind": "boulder", "band": "floor", "count": 4}]},
+    "halls": {"ground": "road", "ground_shade": -0.2, "sky": [0.08, 0.07, 0.08], "props": [
+      {"kind": "hall_wall", "band": "back"}, {"kind": "pillar", "band": "back", "at": [-0.85, -0.5, -0.15, 0.2, 0.55, 0.9]},
+      {"kind": "brazier", "band": "back", "at": [-0.32, 0.38]}, {"kind": "boulder", "band": "floor", "count": 2}]},
+    "crypt": {"ground": "road", "ground_shade": -0.32, "sky": [0.05, 0.05, 0.07], "props": [
+      {"kind": "crypt_wall", "band": "back"}, {"kind": "pillar", "band": "back", "at": [-0.8, -0.4, 0.4, 0.8]},
+      {"kind": "tomb", "band": "back", "count": 3}, {"kind": "brazier", "band": "back", "at": [-0.6, 0.6]},
+      {"kind": "bones", "band": "floor", "count": 5}]},
+    "ruins": {"ground": "hills", "ground_shade": -0.25, "sky": [0.12, 0.16, 0.18], "props": [
+      {"kind": "ruin_wall", "band": "back"}, {"kind": "broken_pillar", "band": "back", "count": 5},
+      {"kind": "reeds", "band": "floor", "count": 3}, {"kind": "boulder", "band": "floor", "count": 3}]},
+    "volcanic": {"ground": "volcanic", "sky": [0.3, 0.16, 0.12], "props": [
+      {"kind": "black_rock", "band": "back", "count": 6}, {"kind": "obsidian", "band": "back", "count": 3},
+      {"kind": "boulder", "band": "floor", "count": 2}]},
+    "rift": {"ground": "mountains", "ground_shade": -0.45, "sky": [0.12, 0.06, 0.18], "props": [
+      {"kind": "void_crystal", "band": "back", "count": 6}, {"kind": "black_rock", "band": "back", "count": 3},
+      {"kind": "boulder", "band": "floor", "count": 3}]}
+  },
+  "extras": {
+    "town": [{"kind": "hut", "band": "back", "count": 3}],
+    "legend": [{"kind": "lair_arch", "band": "back", "at": [0.0]}, {"kind": "brazier", "band": "back", "at": [-0.22, 0.22]}, {"kind": "bones", "band": "floor", "count": 6}]
+  }
+}

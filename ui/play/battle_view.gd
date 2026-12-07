@@ -24,6 +24,7 @@ const LootPop := preload("res://ui/play/loot_pop.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const BossCard := preload("res://ui/play/boss_card.gd")
 const BattleMoves := preload("res://ui/play/battle_moves.gd")
+const BattleStage3D := preload("res://ui/play/battle_stage3d.gd")
 const AREA := Color("#ff9a3c")
 const MIN_COMMAND_FONT := 11   # the smallest a command shrinks to before its text is clipped
 
@@ -35,6 +36,7 @@ var d: GameDynasty
 var b: GameBattle
 var arena: Control
 var scenery: TextureRect = null   # the land the fight is in (SceneryArt), under everything in the arena
+var stage: Control = null         # the land in 2.5D (BattleStage3D) in the scenery's place, only with the World view set to 2.5D
 var field: Control             # draws the area being aimed, under the figures
 var hero_node: Control
 var hero_pose: Control = null   # the hero's FigurePose, when drawn from a sprite
@@ -443,7 +445,7 @@ func _build_actors() -> void:
 		head.size = Vector2(40, 40)
 		head.position = Vector2(42, 0)
 		hero_node.add_child(head)
-	if scenery != null:
+	if _backdrop():
 		hero_node.add_child(_plate(Vector2(-3, 144), Vector2(130, 57)))
 	hero_label = Kit.label("%s  Lv%s" % [d.heir.name, GameText.num(d.heir.level)], 14)
 	hero_label.position = Vector2(0, 146)
@@ -533,7 +535,7 @@ func _build_foes(from: int) -> void:
 		lv.position = Vector2(4, h - 22)
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.add_child(lv)
-		if scenery != null:
+		if _backdrop():
 			var name_w := get_theme_default_font().get_string_size(str(e["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			root.add_child(_plate(Vector2(-3, h + 1), Vector2(maxf(w, minf(name_w, w + 64.0)) + 6.0, 32)))
 		var lbl := Kit.label(e["name"], 13, GamePlague.infected_color() if e.has("infected") else (Kit.ACCENT if e.has("elite") else Kit.TEXT))
@@ -591,7 +593,7 @@ func _build_ally(a: GameHeir) -> Dictionary:
 	ko.position = Vector2(38, 46)
 	ko.visible = a.hp <= 0
 	root.add_child(ko)
-	if scenery != null:
+	if _backdrop():
 		root.add_child(_plate(Vector2(-3, 101), Vector2(116, 54)))
 	var nm := Kit.label(a.name, 13)
 	nm.position = Vector2(0, 103)
@@ -622,8 +624,16 @@ func _build_ally(a: GameHeir) -> Dictionary:
 ## The land the fight is in (SceneryArt: the place's scene in its weather and season), filling the arena
 ## behind everything in it (cropped to the arena's shape in _layout), under a veil of the panel's colour so
 ## the fighters and their names stand out; a thicker veil with high contrast on. Nothing is drawn for a
-## place without a scene.
+## place without a scene. With the World view set to 2.5D the land is the 3D stage (BattleStage3D) instead, under a veil of its own.
 func _build_scenery() -> void:
+	if BattleStage3D.wanted():   # the World view is 2.5D: the land as a small 3D stage instead of the painted scene
+		stage = BattleStage3D.new()
+		stage.name = "Stage3D"
+		stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		arena.add_child(stage)
+		stage.setup(d, b)
+		_veil(float(BattleStage3D.setting("veil_high_contrast" if UiSettings.high_contrast() else "veil")))
+		return
 	var tex := SceneryArt.for_world(d.world)
 	var lair := GameVariety.arena_place(b)   # a legend is fought in its own lair
 	if lair != "":
@@ -642,11 +652,21 @@ func _build_scenery() -> void:
 	scenery.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scenery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	arena.add_child(scenery)
+	_veil(SceneryArt.veil(UiSettings.high_contrast()))
+
+
+## The veil of the panel's colour over the land, so the fighters and their names stand out.
+func _veil(alpha: float) -> void:
 	var veil := ColorRect.new()
-	veil.color = Color(Kit.BG, SceneryArt.veil(UiSettings.high_contrast()))
+	veil.color = Color(Kit.BG, alpha)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	arena.add_child(veil)
+
+
+## Whether the land is drawn behind the fight (painted or as the 2.5D stage): the figures' names then sit on plates.
+func _backdrop() -> bool:
+	return scenery != null or stage != null
 
 
 ## The dark plate under a figure's name and bars when scenery is drawn, so they read over any ground.
