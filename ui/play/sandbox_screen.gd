@@ -96,6 +96,7 @@ var tile_view: TileView   # the ground, as tile chunks
 ## The 2.5D view of the open world (World3DView), made when the Graphics setting "World view" is 2.5D and shown in place of the tile
 ## view on the open world's ground floor while walking; indoors, upstairs and while building the tile view is shown (batch 1).
 var view3d: World3DView = null
+static var _trips_warm := {}   # "seed|town" and "seed|town|building|i" -> true: the villagers' trips worked out ahead (_warm_trips)
 var _frame_dt := 0.0
 var _last_figures: Array = []   # what the 2.5D view was handed this frame (its level tags are drawn from it)
 var glow_layer: Control   # over the map: the glow of hearths, forges and lit windows at night (WorldLook)
@@ -1655,6 +1656,7 @@ func _sync_3d(area: Vector2) -> bool:
 	var d: GameDynasty = app.dynasty
 	if view3d == null:
 		view3d = World3DView.new()
+		view3d.staged = true   # what the screen shows at once, the rest over the next frames
 		view3d.setup(d)
 		map.add_child(view3d)
 	view3d.visible = true
@@ -1852,7 +1854,9 @@ func _figures_3d(look: Dictionary) -> Array:
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
-	for w in GameVillagers.walkers_near(d, centre.x, centre.y, view3d.view_radius(), GameDay.hour(d)):
+	var wr := view3d.view_radius()
+	_warm_trips(centre, wr)
+	for w in GameVillagers.walkers_near(d, centre.x, centre.y, wr, GameDay.hour(d)):
 		var vtex := _villager_tex(w)
 		if vtex == null:
 			continue
@@ -1902,6 +1906,34 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 					"x": fx, "z": fz, "h": fig_h * float(r["scale"]), "flip": _villager_flip(r, false), "tint": tint, "lift": floor_lift})
 				_bubble_pos[str(r["id"])] = Vector2(0, BAR) + view3d.project(fx, fz, view3d.stand_y(fx, fz) + fig_h * float(r["scale"]))
 	return out
+
+
+## The towns' walkers (GameVillagers.walkers_near) need the daily trip of every resident of a town (GameVillagers.trip_of, a way
+## GamePath finds, worked out the first time it is asked and kept): asked all at once, the first time a town came within the walkers'
+## `radius` of `centre`, they took seconds in one frame (2.6 s in the 2.5D view, which sees further than the view from above, at the
+## family plot in the phone layout). So while a town is within `trip_warm_tiles` more than that, one more of its trips is worked out
+## each frame, ahead of need. It only reads (no die, nothing saved), and once a town's trips are all known it costs nothing.
+func _warm_trips(centre: Vector2, radius: float) -> void:
+	var d: GameDynasty = app.dynasty
+	var reach := radius + float(GameTown.setting("max_reach")) + float(setting("trip_warm_tiles"))
+	for place in GameTown.towns():
+		var tk := "%d|%s" % [d.seed_value, place]
+		if _trips_warm.has(tk):
+			continue
+		var a := GameWorldGen.anchor(str(place))
+		if Vector2(float(a["x"]), float(a["z"])).distance_to(centre) > reach:
+			continue
+		for b in GameTown.buildings(str(place)):
+			if str(b["kind"]) != "house":
+				continue
+			for i in GameVillagers.residents(b).size():
+				var key := "%s|%s|%d" % [tk, b["id"], i]
+				if _trips_warm.has(key):
+					continue
+				_trips_warm[key] = true
+				GameVillagers.trip_of(d, b, i)
+				return
+		_trips_warm[tk] = true   # every trip of this town is known
 
 
 ## The small boxes the 2.5D view still stands in for loot lying where the dead fell (the camp, caravans, stalls, trial sites, waygates

@@ -34,6 +34,9 @@ static var _glyph_at: Dictionary = {}   # glyph id -> its column in the glyph at
 static var _looks: Dictionary = {}      # a town building's look (kind, style, size, door) -> its texture and rectangles (building_look)
 static var _wall_atlas: Dictionary = {} # the town walls' pictures in one texture (wall_atlas)
 static var _cut_shader: Shader = null
+static var _tiles: Dictionary = {}      # "seed|cx|cz" -> what the seed says of a chunk's tiles (_tiles_of), kept across views
+static var _tiles_src: Dictionary = {}  # the data they were read with
+static var _bmeshes: Dictionary = {}    # "seed|building id|look" -> its meshes (building_meshes), kept across views
 
 ## The walls' and the built pieces' shader: their picture cut to its outline, lit, dimmed by `shade` upstairs, and stippled away (a
 ## 4 by 4 ordered dither keeping `keep` of the pixels) where it stands between the camera and the heir (`heir`, the middle of their
@@ -83,6 +86,8 @@ var ghosts := {}                # figure key -> its see-through copy, drawn over
 var build_budget := -1          # most chunks one sync may build (0: no limit; -1: the data's, after the first view)
 var builds := 0                 # chunks built so far (tests)
 var waiting := 0                # chunks the last sync wanted but left for later
+var staged := false             # the screen's view: the chunks on the screen first and at once, the rest over the next frames (_stream_staged)
+var first_built := 0            # chunks on the screen the last staged sync had to build at once
 var focus := Vector3.ZERO       # the world point the camera looks at (eased after the target)
 var area := Vector2(2, 2)       # the map area, in screen pixels
 var px_per_unit := 16.0         # screen pixels a world unit covers
@@ -678,9 +683,20 @@ func _visible_box() -> Rect2i:
 	return Rect2i(floori(lo.x), floori(lo.y), ceili(hi.x) - floori(lo.x) + 1, ceili(hi.y) - floori(lo.y) + 1)
 
 
-## How far from the focus (in tiles) the camera sees, for the screen's lists of who is near.
+## How far from the focus (in tiles) the camera sees, for the screen's lists of who is near: the farthest corner of the map area
+## followed to the ground within `first_depth` of the focus's height (not the whole `visible_tiles` box, which looks `view_depth` up
+## and down for the chunks and reaches much further than a figure on the screen: the towns' walkers were worked out from far off).
 func view_radius() -> float:
-	return Vector2(visible_tiles.size).length() * 0.5
+	var depth := float(setting("first_depth"))
+	var most := 0.0
+	for corner in [Vector2.ZERO, Vector2(area.x, 0.0), Vector2(0.0, area.y), area]:
+		var r := ray(corner)
+		var o: Vector3 = r[0]
+		var dir: Vector3 = r[1]
+		for y in [focus.y + depth, focus.y - depth]:
+			var q := o + dir * ((float(y) - o.y) / dir.y)
+			most = maxf(most, Vector2(q.x - focus.x, q.z - focus.z).length())
+	return most + 1.0
 
 
 # ---------------------------------------------------------------- the light
@@ -720,16 +736,47 @@ func wanted() -> Array:
 	return out
 
 
+## The chunks whose ground (between `depth` units under and over the focus) shows on the screen: each chunk of the camera's box whose
+## corners at those heights project onto the map area.
+func screen_chunks(depth: float) -> Array:
+	var n := int(setting("chunk"))
+	var lo := chunk_of(visible_tiles.position.x, visible_tiles.position.y)
+	var hi := chunk_of(visible_tiles.end.x, visible_tiles.end.y)
+	var screen := Rect2(Vector2.ZERO, area)
+	var out: Array = []
+	for cz in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var a := Vector2(INF, INF)
+			var b := Vector2(-INF, -INF)
+			for y in [focus.y - depth, focus.y + depth]:
+				for corner in [Vector2(cx * n, cz * n), Vector2((cx + 1) * n, cz * n), Vector2(cx * n, (cz + 1) * n), Vector2((cx + 1) * n, (cz + 1) * n)]:
+					var p := project(corner.x, corner.y, float(y))
+					a = Vector2(minf(a.x, p.x), minf(a.y, p.y))
+					b = Vector2(maxf(b.x, p.x), maxf(b.y, p.y))
+			if Rect2(a, b - a).intersects(screen):
+				out.append(Vector2i(cx, cz))
+	return out
+
+
 func _stream() -> void:
 	var want := wanted()
+	var keep_set := {}
+	for c in want:
+		keep_set[c] = true
+	for c in chunks.keys():
+		if not keep_set.has(c):
+			_free_chunk(c)
+	var mid := chunk_of(floori(focus.x), floori(focus.z))
+	if staged and build_budget != 0:
+		_stream_staged(want, mid)
+		return
 	var budget := build_budget
 	if budget < 0:
 		budget = 0 if builds == 0 or _jumped else int(setting("builds_per_frame"))   # the first view is whole (and the view after a jump), then a few a frame
 	var missing: Array = []
 	for c in want:
-		if not chunks.has(c) or _dirty.has(c):
+		if not chunks.has(c) or _dirty.has(c) or bool((chunks[c] as Node3D).get_meta("lite", false)):
 			missing.append(c)
-	var mid := chunk_of(floori(focus.x), floori(focus.z))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
 	waiting = 0
 	var made := 0
@@ -737,14 +784,59 @@ func _stream() -> void:
 		if budget > 0 and made >= budget and not _dirty.has(c):
 			waiting += 1
 			continue
+		chunk_tiles(c, -1)
 		_build(c)
 		made += 1
-	var keep_set := {}
+
+
+## The streaming of the screen's view (`staged`): no chunk the screen shows is ever a hole, and no frame does much more than
+## `build_ms` of work beyond that (`screen_ms` while a chunk on the screen still lacks its detail). First every chunk on the screen
+## (`screen_chunks` within `first_depth` of the focus) that is not built, or must be built again, is built now: whole when its tiles have been read before (`chunk_tiles`, kept across views), else
+## its ground, water, pieces, walls and buildings only (`lite`). Then, nearest first and the screen's chunks before the rest, the
+## tiles of what is left are read row by row until `build_ms` of the frame is spent, and each chunk whose tiles are all read is built
+## whole (at most `builds_per_frame` a frame, or `build_budget`).
+func _stream_staged(want: Array, mid: Vector2i) -> void:
+	var t0 := Time.get_ticks_usec()
+	var on_screen := {}
+	for c in screen_chunks(float(setting("first_depth"))):
+		on_screen[c] = true
+	var rest: Array = []
+	first_built = 0
 	for c in want:
-		keep_set[c] = true
-	for c in chunks.keys():
-		if not keep_set.has(c):
-			_free_chunk(c)
+		var built := chunks.has(c)
+		if not built or _dirty.has(c):
+			if on_screen.has(c):
+				_build(c)
+				first_built += 1
+				if not bool((chunks[c] as Node3D).get_meta("lite", false)):
+					continue
+			rest.append(c)
+		elif bool((chunks[c] as Node3D).get_meta("lite", false)):
+			rest.append(c)
+	rest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if on_screen.has(a) != on_screen.has(b):
+			return on_screen.has(a)
+		return (a - mid).length_squared() < (b - mid).length_squared())
+	var ms := float(setting("build_ms"))
+	if not rest.is_empty() and on_screen.has(rest[0]):
+		ms = float(setting("screen_ms"))   # the screen still lacks its trees and decoration: a larger share of these few frames
+	var deadline := t0 + int(ms * 1000.0)
+	var cap := build_budget if build_budget > 0 else int(setting("builds_per_frame"))
+	if cap <= 0:
+		cap = 1 << 30   # (0 in the data: no cap but the time)
+	var made := 0
+	var worked := false
+	waiting = 0
+	for c in rest:
+		if made >= cap or (worked and Time.get_ticks_usec() >= deadline):
+			waiting += 1
+			continue
+		worked = true
+		if chunk_tiles(c, deadline):
+			_build(c)
+			made += 1
+		else:
+			waiting += 1   # read part of the way: the rest of its rows next frame
 
 
 func _free_chunk(c: Vector2i) -> void:
@@ -769,8 +861,34 @@ func refresh_cell(x: int, z: int) -> void:
 	_family_dirty = true
 
 
+## Builds every wanted chunk whole at once (a tool or test that wants the view finished; the screen streams it over frames).
+func finish() -> void:
+	for c in wanted():
+		if not chunks.has(c) or _dirty.has(c) or bool((chunks[c] as Node3D).get_meta("lite", false)):
+			chunk_tiles(c, -1)
+			_build(c)
+	waiting = 0
+
+
+## Whether every chunk the screen shows is built whole (none missing or `lite`).
+func screen_whole() -> bool:
+	for c in screen_chunks(float(setting("first_depth"))):
+		if not chunks.has(c) or bool((chunks[c] as Node3D).get_meta("lite", false)):
+			return false
+	return true
+
+
+## Whether every wanted chunk is built whole (none missing, none `lite`, none waiting to be built again).
+func complete() -> bool:
+	for c in wanted():
+		if not chunks.has(c) or _dirty.has(c) or bool((chunks[c] as Node3D).get_meta("lite", false)):
+			return false
+	return true
+
+
 ## Builds (or builds again) one chunk: its ground, its water, its nodes, the family's pieces on the ground, the town wall's pieces and
-## the town buildings whose corner is in it.
+## the town buildings whose corner is in it. A chunk whose tiles are not all read yet (`chunk_tiles`) is built `lite`: without its
+## nodes, trees and decoration, which come when it is built again.
 func _build(c: Vector2i) -> void:
 	if chunks.has(c):
 		_free_chunk(c)
@@ -781,7 +899,7 @@ func _build(c: Vector2i) -> void:
 	terrain.add_child(node)
 	chunks[c] = node
 	builds += 1
-	var meshes := chunk_meshes(c)
+	var meshes := chunk_meshes(c, false)
 	var mats := {"ground": _mat_ground, "water": _mat_water, "nodes": _mat_nodes, "pieces": _mat_pieces, "walls": _mat_walls, "leaves": _mat_walls,
 		"trees": _mat_trees, "decor": _mat_decal, "holes": _mat_plain}
 	for part in ["ground", "holes", "decor", "water", "nodes", "trees", "pieces", "walls", "leaves"]:
@@ -803,6 +921,7 @@ func _build(c: Vector2i) -> void:
 	node.set_meta("tiles", n * n)
 	node.set_meta("solids", meshes["solids"])
 	node.set_meta("glows", meshes["glows"])
+	node.set_meta("lite", bool(meshes["lite"]))
 
 
 ## A town building's meshes put in the chunk: its walls, its roof (with the chimney, cross, banner and the rest) and what shows when
@@ -831,21 +950,179 @@ func _place_building(parent: Node3D, bm: Dictionary) -> Dictionary:
 	return rec
 
 
-## The meshes of a chunk: {ground, water, nodes, pieces, walls, leaves} (an ArrayMesh each, or null where there is nothing),
-## `buildings` (the meshes of each town building whose corner is in it), `solids` ({Vector2i tile: [Vector3(lo, hi, upper)]}, what a
-## click's ray stops at above the ground) and `faces`, the count of each kind of face (tests): {top, side, water, node, piece, wall,
-## leaf, glow, building}.
-func chunk_meshes(c: Vector2i) -> Dictionary:
+# ---------------------------------------------------------------- what the seed says of a chunk's tiles (kept across views)
+
+## Forgets the tiles read and the buildings' meshes made (a test that changes the data).
+static func forget_tiles() -> void:
+	_tiles = {}
+	_bmeshes = {}
+
+
+## What the seed alone says of a chunk's tiles, read once and kept (`cache_chunks` chunks, the oldest let go first) for every view
+## and every switch to 2.5D: the columns of the chunk and the ring round it (`top`, `height`), each tile's kind, water (`wet`: 0 dry,
+## 1 water, 2 a ford), water level, surface, ground texture rectangle and the relief's light; and, read `rows` rows at a time
+## (`chunk_tiles`), what stands or lies on it: its node's look (`look`; "" none) and, where there is none, its glyph (`glyph`, a
+## landmark's, a trail's or the wilds' own: `wild` 1 for the wilds' own, thinned by the preset) and whether a signpost stands there
+## (`post`). Nothing of the dynasty's but the seed goes in: what is built, dug or gathered is asked each build.
+func _tiles_of(c: Vector2i) -> Dictionary:
+	if not is_same(_tiles_src, data()):
+		forget_tiles()
+		_tiles_src = data()
+	var key := "%d|%d|%d" % [d.seed_value, c.x, c.y]
+	if _tiles.has(key):
+		return _tiles[key]
 	var n := int(setting("chunk"))
 	var w := n + 2
-	var cols: Array = []   # the chunk's columns and the ring round it
-	cols.resize(w * w)
+	var tpx := int(setting("decor")["texture_px"])
+	var white_g: Rect2 = Art.ground_atlas(tpx)["white"]
+	var sea := int(GameWorldGen.setting("sea_level"))
+	var top := PackedFloat32Array()
+	top.resize(w * w)
+	var hgt := PackedInt32Array()
+	hgt.resize(w * w)
+	var kind := PackedStringArray()
+	kind.resize(n * n)
+	var wet := PackedByteArray()
+	wet.resize(n * n)
+	var wy := PackedFloat32Array()
+	wy.resize(n * n)
+	var surf := PackedFloat32Array()
+	surf.resize(n * n)
+	var lv := PackedFloat32Array()
+	lv.resize(n * n)
+	var tex := PackedByteArray()
+	tex.resize(n * n)
+	var uv: Array = []
+	uv.resize(n * n)
 	for dz in w:
 		for dx in w:
-			cols[dz * w + dx] = column(d.seed_value, c.x * n + dx - 1, c.y * n + dz - 1)
+			var x := c.x * n + dx - 1
+			var z := c.y * n + dz - 1
+			var col := column(d.seed_value, x, z)
+			var i := dz * w + dx
+			top[i] = float(col["top"])
+			hgt[i] = int(col["height"]) if GameWorldGen.in_bounds(x, z) else GameWorldGen.height_at(d.seed_value, x, z)
+			if dx == 0 or dz == 0 or dx == w - 1 or dz == w - 1:
+				continue
+			var j := (dz - 1) * n + dx - 1
+			var k := str(col["kind"])
+			kind[j] = k
+			wet[j] = (2 if str(col["body"]) == "ford" else 1) if bool(col["wet"]) else 0
+			wy[j] = float(col["water_y"])
+			surf[j] = float(col["surface"])
+			var has := GroundArt.has_kind(k)
+			tex[j] = 1 if has else 0
+			uv[j] = Art.ground_uv(k, x, z, tpx) if has else white_g
+	for dz in n:
+		for dx in n:
+			var i := (dz + 1) * w + dx + 1
+			var h := hgt[i]
+			var step := 0 if h < sea else GameRelief.step_of(h, hgt[i - 1], hgt[i + 1], hgt[i - w], hgt[i + w])   # GameRelief.step_at, from the heights read
+			lv[dz * n + dx] = GameRelief.light(step)
+	var look := PackedStringArray()
+	look.resize(n * n)
+	var glyph := PackedStringArray()
+	glyph.resize(n * n)
+	var wild := PackedByteArray()
+	wild.resize(n * n)
+	var post := PackedByteArray()
+	post.resize(n * n)
+	var t := {"n": n, "top": top, "height": hgt, "kind": kind, "wet": wet, "wy": wy, "surf": surf, "lv": lv, "tex": tex, "uv": uv, "rows": 0,
+		"look": look, "glyph": glyph, "wild": wild, "post": post, "c": c}
+	_tiles[key] = t
+	var most := maxi(16, int(setting("cache_chunks")))
+	while _tiles.size() > most:
+		_tiles.erase(_tiles.keys()[0])
+	return t
+
+
+## Reads the rest of a chunk's tiles (`_tiles_of`'s `look`, `glyph`, `wild`, `post`), a row at a time until the clock passes
+## `deadline` (Time.get_ticks_usec; -1 none), at least one row a call. True once every row is read.
+func chunk_tiles(c: Vector2i, deadline: int) -> bool:
+	var t := _tiles_of(c)
+	var n := int(t["n"])
+	var r := int(t["rows"])
+	if r >= n:
+		return true
+	var look: PackedStringArray = t["look"]
+	var glyph: PackedStringArray = t["glyph"]
+	var wild: PackedByteArray = t["wild"]
+	var post: PackedByteArray = t["post"]
+	var wet: PackedByteArray = t["wet"]
+	while r < n:
+		for dx in n:
+			var x := c.x * n + dx
+			var z := c.y * n + r
+			var j := r * n + dx
+			var tile := GameWorldGen.tile(d, x, z)   # once for the node and the wilds' glyph
+			var lk := ""
+			if wet[j] == 0:
+				var node: Dictionary = tile.get("node", {})
+				if not node.is_empty() and not bool(tile.get("water", false)):
+					lk = GameWilds.node_look(d.seed_value, tile)
+			look[j] = lk
+			if lk == "":
+				var g := _glyph_here(x, z, wet[j] != 0, tile)
+				glyph[j] = str(g[0])
+				wild[j] = 1 if bool(g[1]) else 0
+				post[j] = 1 if bool(g[2]) else 0
+		r += 1
+		t["rows"] = r
+		if deadline >= 0 and Time.get_ticks_usec() >= deadline:
+			break
+	t["look"] = look
+	t["glyph"] = glyph
+	t["wild"] = wild
+	t["post"] = post
+	return r >= n
+
+
+## What lies on a tile with no node: [glyph ("" none), whether it is the wilds' own (thinned by the preset), whether a signpost
+## stands there]: a landmark's glyph, else a trail's (and the post), else the wilds' tones and decoration.
+func _glyph_here(x: int, z: int, wet: bool, tile: Dictionary) -> Array:
+	var g := GameWildsSites.glyph_at(d, x, z)
+	var p := false
+	if g == "" and not wet:
+		g = GameRoads.trail_at(d, x, z)
+		p = not GameRoads.post_at(d, x, z).is_empty()
+	if g == "":
+		g = GameWilds.ground_glyph(d.seed_value, tile)
+		return [g, g != "", p]
+	return [g, false, p]
+
+
+## The meshes of a chunk: {ground, water, nodes, pieces, walls, leaves} (an ArrayMesh each, or null where there is nothing),
+## `buildings` (the meshes of each town building whose corner is in it), `solids` ({Vector2i tile: [Vector3(lo, hi, upper)]}, what a
+## click's ray stops at above the ground), `glows`, `lite` (true when its tiles were not all read, so it has no nodes, trees or
+## decoration: only with `detail` false) and `faces`, the count of each kind of face (tests): {top, side, water, node, piece, wall,
+## leaf, glow, building}.
+func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
+	var n := int(setting("chunk"))
+	var w := n + 2
+	if detail:
+		chunk_tiles(c, -1)
+	var tl := _tiles_of(c)
+	var lite := int(tl["rows"]) < n
+	var top_a: PackedFloat32Array = tl["top"]
+	var kind_a: PackedStringArray = tl["kind"]
+	var wet_a: PackedByteArray = tl["wet"]
+	var wy_a: PackedFloat32Array = tl["wy"]
+	var surf_a: PackedFloat32Array = tl["surf"]
+	var lv_a: PackedFloat32Array = tl["lv"]
+	var tex_a: PackedByteArray = tl["tex"]
+	var uv_a: Array = tl["uv"]
+	var look_a: PackedStringArray = tl["look"]
+	var glyph_a: PackedStringArray = tl["glyph"]
+	var wild_a: PackedByteArray = tl["wild"]
+	var post_a: PackedByteArray = tl["post"]
 	var g: Dictionary = setting("ground")
 	var side_base := _rgb(g["side_color"])
+	var side_mix := float(g["side_mix"])
+	var side_shade := float(g["side_shade"])
+	var top_jitter := float(g["top_jitter"])
 	var wd: Dictionary = setting("water")
+	var water_c := _rgb(wd["color"], float(wd["alpha"]))
+	var ford_c := _rgb(wd["ford_color"], float(wd["ford_alpha"]))
 	var faces := {"top": 0, "side": 0, "water": 0, "node": 0, "piece": 0, "wall": 0, "leaf": 0, "glow": 0, "building": 0}
 	var ground := SurfaceTool.new()
 	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -865,31 +1142,38 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 	faces["hole"] = 0
 	var glows: Array = []   # [{pos, y, spec}]: the glyphs that shine at night
 	var dd: Dictionary = setting("decor")
+	var standing: Dictionary = dd["standing"]
+	var lift := float(dd["lift"])
 	var tpx := int(dd["texture_px"])
 	var textured := bool(dd["ground_texture"])
 	var white_g: Rect2 = Art.ground_atlas(tpx)["white"]
 	var hd: Dictionary = setting("holes")
 	var density := float(_perf.get("decor", 1.0)) if not _perf.is_empty() else float(perf().get("decor", 1.0))
 	var glow_glyphs: Dictionary = GroundArt.light_data()["glow"]["glyphs"]
+	var base_of := {}   # kind -> its colour (GroundArt.base_color), read once a chunk
+	var dug_any := d.mine.has(GameWorldGen.MINE_SITE)
 	glyph_texture()
 	for dz in n:
 		for dx in n:
 			var x := c.x * n + dx
 			var z := c.y * n + dz
-			var col: Dictionary = cols[(dz + 1) * w + dx + 1]
-			var top := float(col["top"])
-			var jitter := (float(GroundArt.mix(x, z, 77) % 1000) / 1000.0 - 0.5) * 2.0 * float(g["top_jitter"])
-			var kind := str(col["kind"])
-			var tc := GroundArt.base_color(kind)
+			var j := dz * n + dx
+			var i := (dz + 1) * w + dx + 1
+			var top := top_a[i]
+			var jitter := (float(GroundArt.mix(x, z, 77) % 1000) / 1000.0 - 0.5) * 2.0 * top_jitter
+			var kind := kind_a[j]
+			if not base_of.has(kind):
+				base_of[kind] = GroundArt.base_color(kind)
+			var tc: Color = base_of[kind]
 			tc = Color(clampf(tc.r * (1.0 + jitter), 0.0, 1.0), clampf(tc.g * (1.0 + jitter), 0.0, 1.0), clampf(tc.b * (1.0 + jitter), 0.0, 1.0))
-			var wet := bool(col["wet"])
+			var wet := wet_a[j] != 0
 			var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
-			var dug := not wet and built == "" and GameMine.is_dug(d, GameWorldGen.MINE_SITE, x, 0, z)
+			var dug := dug_any and not wet and built == "" and GameMine.is_dug(d, GameWorldGen.MINE_SITE, x, 0, z)
 			var top_uv := white_g
 			var top_c := tc
-			if textured and GroundArt.has_kind(kind):   # the ground's own variant, shaded by the relief's light step like the tiles from above
-				top_uv = Art.ground_uv(kind, x, z, tpx)
-				var lv := (1.0 + jitter * 0.5) * (1.0 if wet else GameRelief.light(GameRelief.step_at(d, x, z)))
+			if textured and tex_a[j] == 1:   # the ground's own variant, shaded by the relief's light step like the tiles from above
+				top_uv = uv_a[j]
+				var lv := (1.0 + jitter * 0.5) * (1.0 if wet else lv_a[j])
 				top_c = Color(clampf(lv, 0.0, 1.0), clampf(lv, 0.0, 1.0), clampf(lv, 0.0, 1.0))
 			if dug:   # a shaft dug at the first depth: a pit with earthen sides
 				var floor_y := top - float(hd["depth"])
@@ -902,49 +1186,50 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 			else:
 				_tquad(ground, [Vector3(x, top, z), Vector3(x + 1, top, z), Vector3(x + 1, top, z + 1), Vector3(x, top, z + 1)], _corners(top_uv), Vector3.UP, top_c)
 			faces["top"] += 1
-			var sc := tc.lerp(side_base, float(g["side_mix"])) * float(g["side_shade"])
+			var sc := tc.lerp(side_base, side_mix) * side_shade
 			sc.a = 1.0
 			for s in SIDES:
-				var nb: Dictionary = cols[(dz + 1 + s.y) * w + dx + 1 + s.x]
-				var low := float(nb["top"])
+				var low := top_a[i + s.y * w + s.x]
 				if low >= top:
 					continue
 				_side(ground, x, z, s, low, top, sc, white_g)
 				faces["side"] += 1
-			var surf := float(col["surface"])
+			var surf := surf_a[j]
 			if wet:
-				var wy := float(col["water_y"])
-				var ford := str(col["body"]) == "ford"
-				var wc := _rgb(wd["ford_color"] if ford else wd["color"], float(wd["ford_alpha"] if ford else wd["alpha"]))
-				_quad(water, Vector3(x, wy, z), Vector3(x + 1, wy, z), Vector3(x + 1, wy, z + 1), Vector3(x, wy, z + 1), Vector3.UP, wc)
+				var wy := wy_a[j]
+				_quad(water, Vector3(x, wy, z), Vector3(x + 1, wy, z), Vector3(x + 1, wy, z + 1), Vector3(x, wy, z + 1), Vector3.UP, ford_c if wet_a[j] == 2 else water_c)
 				faces["water"] += 1
-			if built != "" or dug:
+			if built != "" or dug or lite:
 				continue
 			var mid := Vector3(float(x) + 0.5, surf, float(z) + 0.5)
-			var look := "" if wet else _node_look(x, z)
+			var look := look_a[j]
+			var glyph := glyph_a[j]
+			var thin := wild_a[j] == 1
+			var has_post := post_a[j] == 1
+			if look != "" and GameCompanions.depleted(d, x, z):   # gathered and not grown back: what lies under it
+				var gh := _glyph_here(x, z, wet, GameWorldGen.tile(d, x, z))
+				look = ""
+				glyph = str(gh[0])
+				thin = bool(gh[1])
+				has_post = bool(gh[2])
 			if look != "":
 				faces[_stand_node(cards, trees, look, mid, x, z)] += 1
 				continue
 			# what lies on the ground (a landmark's glyph, a road's trail, a signpost, the wilds' own tones and decoration)
-			var glyph := GameWildsSites.glyph_at(d, x, z)
-			if glyph == "" and not wet:
-				glyph = GameRoads.trail_at(d, x, z)
-				if not GameRoads.post_at(d, x, z).is_empty():
-					_card(cards, mid, float(dd["standing"]["signpost"]), _glyph_uv("signpost"), Color.WHITE)
-					faces["stand"] += 1
-			if glyph == "":
-				glyph = GameWilds.ground_glyph(d.seed_value, GameWorldGen.tile(d, x, z))
-				if glyph != "" and density < 1.0 and float(GroundArt.mix(x, z, 4242) & 0xffff) / 65536.0 >= density:
-					glyph = ""   # a lighter preset draws less of the wilds' decoration
+			if has_post:
+				_card(cards, mid, float(standing["signpost"]), _glyph_uv("signpost"), Color.WHITE)
+				faces["stand"] += 1
+			if thin and density < 1.0 and float(GroundArt.mix(x, z, 4242) & 0xffff) / 65536.0 >= density:
+				glyph = ""   # a lighter preset draws less of the wilds' decoration
 			if glyph == "" or not _glyph_at.has(glyph):
 				continue
 			if glow_glyphs.has(glyph):
 				glows.append({"pos": Vector2(mid.x, mid.z), "y": surf, "spec": glow_glyphs[glyph]})
-			if (dd["standing"] as Dictionary).has(glyph):
-				_card(cards, mid, float(dd["standing"][glyph]), _glyph_uv(glyph), Color.WHITE)
+			if standing.has(glyph):
+				_card(cards, mid, float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
 				faces["stand"] += 1
 			else:
-				var ly := surf + float(dd["lift"])
+				var ly := surf + lift
 				_tquad(flat, [Vector3(x, ly, z), Vector3(x + 1, ly, z), Vector3(x + 1, ly, z + 1), Vector3(x, ly, z + 1)], _corners(_glyph_uv(glyph)), Vector3.UP, Color.WHITE)
 				faces["decor"] += 1
 	var rect := Rect2i(c.x * n, c.y * n, n, n)
@@ -976,7 +1261,7 @@ func chunk_meshes(c: Vector2i) -> Dictionary:
 		"decor": flat.commit() if faces["decor"] > 0 else null, "holes": holes.commit() if faces["hole"] > 0 else null, "glows": glows,
 		"pieces": pieces.commit() if faces["piece"] > 0 else null,
 		"walls": walls.commit() if faces["wall"] > 0 else null, "leaves": leaves.commit() if faces["leaf"] > 0 else null,
-		"buildings": blds, "solids": solids, "faces": faces}
+		"buildings": blds, "solids": solids, "faces": faces, "lite": lite}
 
 
 static func _add_solid(solids: Dictionary, x: int, z: int, lo: float, hi: float, upper: bool) -> void:
@@ -1244,6 +1529,13 @@ static func wall_height(look: Dictionary, kind: String) -> float:
 ## wall; the other sides plain boards; the roof pitched along the building or hipped; the cut is the inside's floor and stub walls.
 func building_meshes(b: Dictionary) -> Dictionary:
 	var look := building_look(b)
+	var key := "%d|%s|%s" % [d.seed_value, str(b["id"]), str(look["key"])]
+	if not _bmeshes.has(key):
+		_bmeshes[key] = _building_meshes(b, look)   # (a pure function of the seed and the building: made once, shared by every view)
+	return _bmeshes[key]
+
+
+func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	var bd: Dictionary = setting("buildings")
 	var kind := str(b["kind"])
 	var x0 := float(int(b["x"]))
@@ -2008,7 +2300,7 @@ static func validate() -> Array:
 	var bad: Array = []
 	var dat := data()
 	for k in ["pixel_scale", "use_graphics_scale", "yaw", "pitch", "distance", "far", "cell_scale", "height_step", "height_unit", "chunk", "keep",
-			"builds_per_frame", "view_depth", "follow_seconds", "snap_tiles", "screen_relative_moves", "pick", "ground", "water", "light", "figures", "placeholders"]:
+			"builds_per_frame", "build_ms", "screen_ms", "first_depth", "cache_chunks", "view_depth", "follow_seconds", "snap_tiles", "screen_relative_moves", "pick", "ground", "water", "light", "figures", "placeholders"]:
 		if not dat.has(k):
 			bad.append("world3d.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -2023,6 +2315,8 @@ static func validate() -> Array:
 		bad.append("world3d.json: height_step must be at least 1")
 	if int(dat["chunk"]) < 4 or int(dat["keep"]) < 0 or int(dat["builds_per_frame"]) < 0:
 		bad.append("world3d.json: chunk must be at least 4, keep and builds_per_frame 0 or more")
+	if float(dat["build_ms"]) <= 0.0 or float(dat["screen_ms"]) < float(dat["build_ms"]) or float(dat["first_depth"]) < 0.0 or int(dat["cache_chunks"]) < 16:
+		bad.append("world3d.json: build_ms must be above 0, screen_ms at least build_ms, first_depth 0 or more and cache_chunks at least 16")
 	if float(dat["distance"]) <= 0.0 or float(dat["far"]) <= float(dat["distance"]):
 		bad.append("world3d.json: the camera's far plane must lie beyond its distance")
 	if float(dat["follow_seconds"]) < 0.0 or float(dat["view_depth"]) <= 0.0 or float(dat["snap_tiles"]) <= 0.0:
