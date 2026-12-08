@@ -16,7 +16,7 @@
   "world_view": {
     "label": "World view",
     "order": ["top", "25d"],
-    "default": "top",
+    "default": "25d",
     "names": {"top": "Top-down", "25d": "2.5D"},
     "about": {
       "top": "The open world drawn from above, as a map of tiles.",

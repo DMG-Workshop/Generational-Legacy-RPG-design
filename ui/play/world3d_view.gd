@@ -1207,6 +1207,10 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			var glyph := glyph_a[j]
 			var thin := wild_a[j] == 1
 			var has_post := post_a[j] == 1
+			if look != "" and not d.felled.is_empty():   # a felled tree: its stump, then its sapling (dynasty state, so asked here and not cached)
+				var st := GameWoods.stage(d, x, z)
+				if st != "":
+					look = st
 			if look != "" and GameCompanions.depleted(d, x, z):   # gathered and not grown back: what lies under it
 				var gh := _glyph_here(x, z, wet, GameWorldGen.tile(d, x, z))
 				look = ""
