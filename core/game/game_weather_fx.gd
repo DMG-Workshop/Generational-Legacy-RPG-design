@@ -73,9 +73,13 @@ static func shelter_fliers(d: GameDynasty) -> bool:
 	return bool(_now(d).get("shelter_fliers", false))
 
 
-## How far the heir sees now, in tiles: `view_tiles` times the weather's sight; -1 when nothing is hidden (sight is 1, clear weather).
+## How far the heir sees now, in tiles: `view_tiles` times the weather's sight times the heir's own (GameSight.mult: a spyglass, a
+## lantern, the Wayfinder's eye); -1 when nothing is hidden (clear weather, or a sight that sees through this weather).
 static func view_radius(d: GameDynasty) -> float:
 	var s := GameDay.sight_mult(d)
+	if s >= 1.0:
+		return -1.0
+	s *= GameSight.mult(d)
 	return -1.0 if s >= 1.0 else setting("view_tiles") * s
 
 

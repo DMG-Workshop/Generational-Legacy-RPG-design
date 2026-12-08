@@ -545,6 +545,14 @@ func _use_smoke() -> Dictionary:
 	return r
 
 
+## Reads a surveyor's chart where the heir stands (GameSandbox.use_chart): from the pack's Use or a double click on it.
+func _use_chart() -> String:
+	var r: Dictionary = sb.use_chart()
+	last_line = str(r["text"])
+	_refresh_status()
+	return last_line
+
+
 ## Pitches a camp where the heir stands, or strikes the one there (GameCamp.toggle): the Camp key, the pack's Use on the tent and the heir's menu.
 func _camp() -> Dictionary:
 	var r: Dictionary = GameCamp.toggle(sb)
@@ -1231,6 +1239,7 @@ func _open_pack(bag: String) -> void:
 	panel.on_smoke = func() -> String: return str(_use_smoke()["text"])
 	panel.on_camp = func() -> String: return str(_camp()["text"])
 	panel.on_fish = func() -> String: return _fish()
+	panel.on_chart = func() -> String: return _use_chart()
 	panel.on_open_bag = func(id: String): _open_pack(id)
 	_add_pane(panel, "" if bag == "" else ":" + bag)
 
@@ -1571,6 +1580,8 @@ func _refresh_status() -> void:
 	var town_note := GameTownLife.note(d, sb.heir) if sb.space == "world" else ""   # the town's market day or festival, near it
 	if town_note != "":
 		sky.append(town_note)
+	if sb.space == "world" and GameSight.note(d) != "":
+		sky.append(GameSight.note(d))   # a spyglass, a lantern or the Wayfinder's eye seeing through the weather
 	var sky_line := " / ".join(sky)
 	status.text = "%s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], line] if pin == "" else "%s  %s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], pin, line]
 	if sky_line != "" and (UiSettings.touch() or UiSettings.compact(self) or not _pane_up(StatusPane)):

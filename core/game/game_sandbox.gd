@@ -1277,6 +1277,25 @@ func use_smoke() -> Dictionary:
 	return {"ok": true, "text": line}
 
 
+## Reads a surveyor's chart where the heir stands (GameSight.chart_at): {ok, text}; refused indoors, upstairs, in a fight, with none.
+## The chart is used up; what it marks is the landmarks and waygates found and the places charted (saved as those already are).
+func use_chart() -> Dictionary:
+	var h := d.heir
+	if space != "world":
+		return {"ok": false, "text": GameSight.text("indoors")}
+	if storey() > 0:
+		return {"ok": false, "text": GameSight.text("upstairs")}
+	if d.battle != null:
+		return {"ok": false, "text": GameSight.text("fight")}
+	if GameSight.take_chart(h) == "":
+		return {"ok": false, "text": GameSight.text("none", {"heir": h.name})}
+	var got := GameSight.chart_at(d, heir.x, heir.y)
+	var n := int(got["landmarks"]) + int(got["gates"]) + int(got["places"])
+	var line := GameSight.text("charted" if n > 0 else "charted_nothing", {"heir": h.name, "landmarks": got["landmarks"], "gates": got["gates"], "places": got["places"]})
+	log.append({"kind": "site", "text": line})
+	return {"ok": true, "text": line, "found": got}
+
+
 func _contact() -> bool:
 	if d.battle != null or d.state != "life" or storey() > 0 or space != "world":
 		return false   # nothing reaches the heir upstairs or indoors
