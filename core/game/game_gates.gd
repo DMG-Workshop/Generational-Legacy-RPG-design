@@ -533,10 +533,11 @@ static func is_known(d: GameDynasty, id: String) -> bool:
 	return has(id) and (is_found(d, id) or working(d, id))
 
 
-## Marks every gate within `see_range` of a tile found; returns the ones newly found.
-static func discover_near(d: GameDynasty, x: int, z: int) -> Array:
+## Marks every gate within `see_range` (widened by the heir's sight, GameSight.range_of) of a tile found, or within `reach` tiles when
+## one is given (a surveyor's chart); returns the ones newly found.
+static func discover_near(d: GameDynasty, x: int, z: int, reach: float = -1.0) -> Array:
 	var fresh: Array = []
-	var r := float(setting("see_range"))
+	var r := reach if reach > 0.0 else GameSight.range_of(d, float(setting("see_range")))
 	for id in all(d):
 		if is_found(d, id):
 			continue
