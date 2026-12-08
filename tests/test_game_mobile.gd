@@ -11,6 +11,7 @@ extends SceneTree
 const GameApp := preload("res://ui/play/game_app.gd")
 const DeathPanel := preload("res://ui/play/death_panel.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const TouchControls := preload("res://ui/play/touch_controls.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
@@ -77,6 +78,7 @@ func _run() -> void:
 	GameDynasty.save_path = DIR + "save.json"
 	UiSettings.path = DIR + "settings.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # the layout checks here read the top-down screens; the 2.5D backdrops and stages are checked in their own suites
 	UiSettings.scale = 1.0
 	UiSettings.force_mobile = 0
 	UiSettings.force_touch = 0
