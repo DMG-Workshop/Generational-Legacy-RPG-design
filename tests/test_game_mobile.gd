@@ -1116,6 +1116,8 @@ func _check_inside(n: Node, room: Rect2, where: String) -> void:
 
 
 func _walk_inside(n: Node, room: Rect2, where: String) -> void:
+	if n.name == "Backdrop3D" or n.name == "Stage3D":
+		return   # the 2.5D picture is scaled up inside its own clip, a pixel or two past it by design (checked in test_game_backdrop3d and test_game_battle3d)
 	if n is Control and (n as Control).is_visible_in_tree():
 		var c := n as Control
 		var r := c.get_global_rect()

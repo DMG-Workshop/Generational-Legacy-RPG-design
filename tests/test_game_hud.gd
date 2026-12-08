@@ -17,6 +17,7 @@ const JournalPane := preload("res://ui/play/journal_pane.gd")
 const FigurePane := preload("res://ui/play/figure_pane.gd")
 const PackPane := preload("res://ui/play/pack_pane.gd")
 const ItemSlot := preload("res://ui/play/item_slot.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -42,6 +43,7 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_hud.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameDynasty.save_path = "user://test_hud_save.json"
 	test_minimap()
 	test_icons()

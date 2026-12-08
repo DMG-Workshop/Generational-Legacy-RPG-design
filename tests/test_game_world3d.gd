@@ -76,7 +76,7 @@ func _view(d: GameDynasty, target: Vector2, area := Vector2(1280, 664)) -> World
 
 func test_setting() -> void:
 	ok(GraphicsSettings.world_views() == ["top", "25d"], "the two views are offered, top-down first")
-	ok(GraphicsSettings.world_view() == "top", "the view from above is the default")
+	ok(GraphicsSettings.world_view() == "25d", "the 2.5D view is the default")
 	ok(GraphicsSettings.set_world_view("25d") and GraphicsSettings.world_view() == "25d", "2.5D can be chosen")
 	ok(str(UiSettings.stored("world_view", "")) == "25d", "and it is kept in settings.cfg")
 	var cf := ConfigFile.new()
@@ -84,7 +84,7 @@ func test_setting() -> void:
 	ok(cf.get_value("ui", "world_view", "") == "25d", "under the ui section, beside the other screen settings")
 	ok(not GraphicsSettings.set_world_view("4d") and GraphicsSettings.world_view() == "25d", "an unknown view is refused and changes nothing")
 	UiSettings.store("world_view", "sideways")
-	ok(GraphicsSettings.world_view() == "top", "a damaged value reads as the default")
+	ok(GraphicsSettings.world_view() == "25d", "a damaged value reads as the default")
 	ok(GraphicsSettings.set_world_view("top") and GraphicsSettings.world_view() == "top", "and the view from above can be chosen again")
 	ok(GraphicsSettings.world_view_name("25d") != "" and GraphicsSettings.world_view_about("25d") != "", "the menu's words are data")
 

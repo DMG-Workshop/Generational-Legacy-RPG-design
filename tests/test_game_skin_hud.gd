@@ -11,6 +11,7 @@ const UiSkin := preload("res://ui/play/ui_skin.gd")
 const ActionSlot := preload("res://ui/play/action_slot.gd")
 const RadialMenu := preload("res://ui/play/radial_menu.gd")
 const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -36,6 +37,7 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_skin_hud.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameDynasty.save_path = "user://test_skin_hud_save.json"
 	UiSettings.scale = 1.0
 	test_data()

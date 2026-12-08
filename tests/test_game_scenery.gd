@@ -8,6 +8,7 @@ extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const SceneryArt := preload("res://ui/play/scenery_art.gd")
 const TRIO := ["sister_oriel", "bren_cask", "tarsk_ember_eye"]
@@ -134,6 +135,7 @@ func test_battle_screen() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	GameDynasty.save_path = DIR + "save.json"
 	UiSettings.path = DIR + "settings.cfg"
+	GraphicsSettings.set_world_view("top")   # this suite checks the painted scenery; the 2.5D stage has its own suite
 	UiSettings.scale = 1.0
 	UiSettings.force_mobile = 0
 	UiSettings.force_touch = 0

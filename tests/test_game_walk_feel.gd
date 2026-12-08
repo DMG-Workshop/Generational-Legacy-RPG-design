@@ -14,6 +14,7 @@ const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
 const Glide := preload("res://ui/play/glide.gd")
 const MoveMarker := preload("res://ui/play/move_marker.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -41,6 +42,7 @@ func _run() -> void:
 	UiSettings.path = "user://test_walk_feel.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
 	GameDynasty.save_path = "user://test_walk_feel_save.json"
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	test_smooth_damp()
 	test_glide()
 	test_reduced_motion()

@@ -9,6 +9,7 @@ const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -35,6 +36,7 @@ func _run() -> void:
 	UiSettings.path = "user://test_orders.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
 	GameDynasty.save_path = "user://test_orders_save.json"
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	WorldInput.forget_overrides()
 	test_core()
 	await test_screen()

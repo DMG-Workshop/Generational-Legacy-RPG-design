@@ -14,6 +14,7 @@ const MenuPanel := preload("res://ui/play/menu_panel.gd")
 const ReportPanel := preload("res://ui/play/report_panel.gd")
 const ReportEnv := preload("res://ui/play/report_env.gd")
 const DIR := "user://test_report_ui/"
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var checks := 0
 var fails := 0
@@ -36,6 +37,7 @@ func _run() -> void:
 	_wipe()
 	GameDynasty.save_path = DIR + "save.json"
 	UiSettings.path = DIR + "settings.cfg"
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	UiSettings.scale = 1.0
 	UiSettings.force_mobile = 0
 	UiSettings.force_touch = 0

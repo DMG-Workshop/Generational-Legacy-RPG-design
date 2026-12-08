@@ -7,6 +7,7 @@ extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const DIR := "user://test_boss_card/"
@@ -34,6 +35,7 @@ func _run() -> void:
 	GameDynasty.save_path = DIR + "save.json"
 	UiSettings.path = DIR + "settings.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the painted lair behind the card; the 2.5D stage has its own suite
 	UiSettings.scale = 1.0
 	UiSettings.force_mobile = 0
 	UiSettings.force_touch = 0

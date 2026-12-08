@@ -12,6 +12,7 @@ const PaneKit := preload("res://ui/play/pane_kit.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const HousePanel := preload("res://ui/play/house_panel.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -37,6 +38,7 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_panes.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameDynasty.save_path = "user://test_panes_save.json"
 	test_data()
 	test_sizes()
