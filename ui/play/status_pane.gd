@@ -79,6 +79,8 @@ func refresh() -> void:
 	var sky_notes: Array = GameWeatherFx.notes(dynasty, sb.heir) if sb != null and sb.space == "world" else []
 	if sb != null and sb.space == "world" and GameTownLife.note(dynasty, sb.heir) != "":
 		sky_notes.append(GameTownLife.note(dynasty, sb.heir))   # the town's market day or festival
+	if sb != null and sb.space == "world" and GameSight.note(dynasty) != "":
+		sky_notes.append(GameSight.note(dynasty))   # what helps the heir see through the weather
 	var sky_text := "\n".join(sky_notes)
 	_sky.text = sky_text
 	_sky.visible = sky_text != ""

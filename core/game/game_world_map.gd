@@ -62,7 +62,8 @@ static func grid(d: GameDynasty) -> Array:
 
 ## A marker for every place on the map: {id, name, type, kind, x, z, cell, visited, known, here}. A town or a city is known to everyone (named
 ## and marked from the start: `kind` "town" or "city"); any other place has no name here, only the `unknown` line, until the family has been
-## there, so the map does not give away what the family has not found (`kind` "dungeon" or "wilds").
+## there or charted it (GameWorld.charted: a bought map or a surveyor's chart), so the map does not give away what the family has not found
+## (`kind` "dungeon" or "wilds").
 static func markers(d: GameDynasty) -> Array:
 	var out: Array = []
 	for a in GameWorldGen.anchors():
@@ -70,7 +71,7 @@ static func markers(d: GameDynasty) -> Array:
 		var visited: bool = id in d.world.visited or id == str(d.world.location)
 		var place: Dictionary = GameWorld.place(id)
 		var town := GameTravel.is_town(id)
-		var known := visited or town
+		var known := visited or town or id in d.world.charted   # charted: a bought map or a surveyor's chart (GameSight)
 		var kind := ("city" if GameTravel.is_city(id) else "town") if town else ("dungeon" if str(place.get("type", "")) == "dungeon" else "wilds")
 		out.append({
 			"id": id, "name": str(place.get("name", id)) if known else text("unknown"), "type": str(place.get("type", "")), "kind": kind,

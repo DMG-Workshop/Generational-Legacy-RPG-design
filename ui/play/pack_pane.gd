@@ -17,6 +17,7 @@ var on_open_bag := Callable()   # func(bag_id): open that bag's pane
 var on_smoke := Callable()      # func() -> String: break a smoke pot where the heir stands, and say what came of it (the open world's screen)
 var on_camp := Callable()       # func() -> String: pitch (or strike) a camp where the heir stands, and say what came of it (the open world's screen)
 var on_fish := Callable()       # func() -> String: take the rod to the water (opens the fishing panel when the heir is at a bank), and say what came of it
+var on_chart := Callable()      # func() -> String: read a surveyor's chart where the heir stands, and say what came of it (the open world's screen)
 var _grid: GridContainer
 var _head: Label
 var _line: Label
@@ -148,6 +149,8 @@ func _build() -> void:
 			_actions.add_child(Kit.button("Use", func(): _say(_pitch()), Vector2(70, 32)))
 		if _picked == str(GameFishing.setting("rod")):
 			_actions.add_child(Kit.button("Use", func(): _say(_fish()), Vector2(70, 32)))
+		if GameSight.is_chart(_picked):
+			_actions.add_child(Kit.button("Use", func(): _say(_chart()), Vector2(70, 32)))
 		if GameItems.slot_of(_picked) in GameItems.SLOTS:
 			_actions.add_child(Kit.button("Wear", func(): _say(GameItems.equip(dynasty, _picked)), Vector2(70, 32)))
 		if bag != "":
@@ -176,6 +179,8 @@ func _open(id: String) -> void:
 		_say(_pitch())
 	elif id == str(GameFishing.setting("rod")):
 		_say(_fish())
+	elif GameSight.is_chart(id):
+		_say(_chart())
 	elif GameItems.slot_of(id) in GameItems.SLOTS:
 		_say(GameItems.equip(dynasty, id))
 
@@ -191,6 +196,11 @@ func _pitch() -> String:
 ## A fishing rod is used at the water's edge in the open world (the screen's `on_fish` opens the panel there); nowhere else has water to fish.
 func _fish() -> String:
 	return str(on_fish.call()) if on_fish.is_valid() else GameFishing.text("indoors")
+
+
+## A surveyor's chart is read in the open world (the screen's `on_chart` says what came of it); nowhere else.
+func _chart() -> String:
+	return str(on_chart.call()) if on_chart.is_valid() else GameSight.text("indoors")
 
 
 func _say(text: String) -> void:

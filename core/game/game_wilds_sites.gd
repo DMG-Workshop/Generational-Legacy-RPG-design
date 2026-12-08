@@ -299,10 +299,12 @@ static func found(d: GameDynasty) -> Array:
 	return out
 
 
-## Marks every landmark within `see_range` of a tile found; returns the ones newly found.
-static func discover_near(d: GameDynasty, x: int, z: int) -> Array:
+## Marks every landmark within `see_range` (widened by the heir's sight, GameSight.range_of) of a tile found, or within `r` tiles when
+## one is given (a surveyor's chart); returns the ones newly found.
+static func discover_near(d: GameDynasty, x: int, z: int, r: float = -1.0) -> Array:
 	var fresh: Array = []
-	for lm in within(d, float(x) + 0.5, float(z) + 0.5, float(GameWilds.setting("see_range"))):
+	var reach := r if r > 0.0 else GameSight.range_of(d, float(GameWilds.setting("see_range")))
+	for lm in within(d, float(x) + 0.5, float(z) + 0.5, reach):
 		if is_found(d, str(lm["id"])):
 			continue
 		var list: Array = d.wilds.get("found", [])

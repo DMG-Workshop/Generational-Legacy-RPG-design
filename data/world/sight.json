@@ -1,0 +1,16 @@
+{
+  "note": "How far the heir sees in the open world (core/game/game_sight.gd, checked by tools/check_data.gd). The heir's sight is a multiplier, 1 with nothing to help: the best `sight` of any item the heir carries (in the pack, a bag or worn; the best one counts, they do not stack) times the calling's `sight_mult` perk (the Wayfinder's), never above `max_mult`. It widens the veil of fog bad weather lays round the heir (GameWeatherFx.view_radius: `view_tiles` times the weather's sight times this; when the two together reach 1 the veil is gone) and the range at which landmarks of the wilds and waygates are found (`see_range` in wilds.json and gates.json, times this). An item with `chart: true` is a surveyor's chart: used in the open world it is spent and marks every landmark and waygate within `chart_tiles` of the heir found and every place within `chart_tiles` charted on the family's map (GameWorld.charted, which the world map names). No dice; the autopilot never walks the open world and no shop it knows sells these.",
+  "settings": {
+    "max_mult": 2.5,
+    "chart_tiles": 48.0
+  },
+  "text": {
+    "charted": "{heir} unrolls the surveyor's chart: {landmarks} landmarks, {gates} waygates and {places} places round about are marked on the map.",
+    "charted_nothing": "{heir} unrolls the surveyor's chart, but it shows nothing round here the family did not know.",
+    "none": "{heir} has no surveyor's chart.",
+    "indoors": "A surveyor's chart is read under the open sky.",
+    "upstairs": "A surveyor's chart is read on the ground floor.",
+    "fight": "Not in the middle of a fight.",
+    "sight": "Sight: {pct}% farther ({what})."
+  }
+}

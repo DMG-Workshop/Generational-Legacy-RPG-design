@@ -84,7 +84,7 @@ func test_perks_are_read() -> void:
 		if f.ends_with(".gd") and f != "game_subclass.gd":
 			src += FileAccess.get_file_as_string("res://core/game/" + f) + "\n"
 	var catalog: Dictionary = GameSubclass.data()["perks"]
-	ok(catalog.size() == 34, "34 perks in the catalog (%d)" % catalog.size())
+	ok(catalog.size() == 35, "35 perks in the catalog (%d)" % catalog.size())
 	for k in catalog:
 		ok(src.contains("perk(") and (src.contains('"%s"' % k)), "the perk %s is named by a place in the rules" % k)
 		var read := false
