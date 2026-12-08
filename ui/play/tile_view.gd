@@ -59,6 +59,7 @@ static func kinds() -> Array:
 	out.append("ford")   # the shallows across a river (GameRelief.kind), walked
 	out.append_array(GameWilds.glyph_ids())   # the look of the wilds: ground tones and decor, tree looks, landmarks (wilds.json)
 	out.append_array(GameRoads.glyph_ids())   # the worn trails along the roads and the signpost (roads.json)
+	out.append_array(GameDelve.glyph_ids())   # mines and caves: rock, floors, veins, ladders, chests; head frames and cave mouths (mining.json)
 	return out
 
 
@@ -67,6 +68,7 @@ static func all_glyphs() -> Dictionary:
 	var out: Dictionary = (settings().get("glyphs", {}) as Dictionary).duplicate()
 	out.merge(GameWilds.glyphs())
 	out.merge(GameRoads.glyphs())
+	out.merge(GameDelve.glyphs())
 	return out
 
 
@@ -574,6 +576,10 @@ func _thing_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 		var look := GameWoods.look_of(d, x, z, tile)   # the node's own glyph, a tree's species, a felled tree's stump or sapling
 		if look != "":
 			return look
+	if interior_id == "":
+		var way := GameDelve.entrance_at(d, x, z)
+		if not way.is_empty():
+			return {"shaft": "mine_head", "adit": "mine_adit"}.get(str(way["kind"]), "cave_mouth")   # the family's mine, or a cave mouth
 	if GameMine.is_dug(d, GameWorldGen.MINE_SITE, x, 0, z):
 		return "dug"
 	if interior_id == "" and not GameRoads.post_at(d, x, z).is_empty():
@@ -724,7 +730,7 @@ static func validate() -> Array:
 	if not glyphs.has("dug"):
 		bad.append("sandbox.json: a dug shaft has no glyph")
 	for k in kinds():
-		if (GameWilds.glyphs().has(k) or GameRoads.glyphs().has(k)) and not s["colors"].has(k):
+		if (GameWilds.glyphs().has(k) or GameRoads.glyphs().has(k) or GameDelve.glyphs().has(k)) and not s["colors"].has(k):
 			continue   # a glyph's kind is clear but for its drawing: it needs no flat colour
 		if not s["colors"].has(k) or typeof(s["colors"][k]) != TYPE_ARRAY or (s["colors"][k] as Array).size() != 3:
 			bad.append("sandbox.json: tiles.colors has no [r, g, b] for '%s'" % k)

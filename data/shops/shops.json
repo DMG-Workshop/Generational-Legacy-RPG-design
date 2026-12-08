@@ -1396,7 +1396,10 @@
      "ruby",
      "sapphire",
      "emerald",
-     "diamond"
+     "diamond",
+     "quartz",
+     "amethyst",
+     "topaz"
     ],
     "material_tags": [],
     "all": false
@@ -1490,6 +1493,9 @@
      "sapphire",
      "emerald",
      "diamond",
+     "quartz",
+     "amethyst",
+     "topaz",
      "crystal"
     ],
     "material_tags": [
@@ -2859,7 +2865,10 @@
      "ruby",
      "sapphire",
      "emerald",
-     "diamond"
+     "diamond",
+     "quartz",
+     "amethyst",
+     "topaz"
     ],
     "material_tags": [],
     "all": false

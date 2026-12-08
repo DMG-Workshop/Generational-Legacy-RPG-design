@@ -58,6 +58,7 @@ mark go to a folder of their own under `user://`, which is deleted afterwards. T
 | `draws`, `objects`, `prims` | the renderer's draw calls, objects and primitives in a frame (`Performance.RENDER_TOTAL_*_IN_FRAME`), averaged |
 | `vmem MB` | the most video memory in use during the walk (`RENDER_VIDEO_MEM_USED`) |
 | `switch` | ms from storing the setting to the first frame drawn in the new view. For `25d` this includes building the 3D world. |
+| `whole` | for `25d`: ms from storing the setting until every chunk the screen shows is built with its trees and decoration (`World3DView.screen_whole`). The JSON also has `whole_frames` and `filled_ms` (until every chunk kept round the screen is built too, `complete`; -1 if that did not happen during the run). |
 
 The last lines give the 2.5D view against the view from above for each scene: the ratio of mean and p95 frame times
 (below 1 means 2.5D is faster) and both views' draw calls.
@@ -102,14 +103,74 @@ night in rain 0.73 / 0.75, plot 0.92 / 0.83 at 1280x720. In the phone layout: 0.
   views are even. It makes about a third fewer draw calls and a twentieth of the objects: the top view draws every tile
   and glyph as a canvas item, while the 3D view draws merged chunk meshes into a small viewport. It draws more primitives
   in towns (about 28-36k against 20-27k: the buildings' boxes) and uses about 7 MB more video memory.
-- **Switching to 2.5D is slow.** The first frame after choosing 2.5D takes 1.4 to 2.1 s, against 0.1 to 0.26 s for the
+- **Switching to 2.5D is slow** (fixed: see the streaming pass below). The first frame after choosing 2.5D takes 1.4 to 2.1 s, against 0.1 to 0.26 s for the
   top view. The 3D world is built on that frame. It is slowest at the plot (1.8 s desktop, 2.1 s phone layout), where the
   built house adds its pieces. This is a one-off when entering the open world or changing the setting. On a phone it
   would show as a long freeze.
 - **A hitch at the plot in the phone layout.** One frame of 2.6 s appears during the walk round the family house in 2.5D
   (it appeared in two runs, 2608 and 2606 ms). The p95 there is 80 ms, so it is one rebuild, not a steady cost. The
   likely causes are the house's roof lifting or a chunk built as the heir walks, but neither has been confirmed. It does
-  not show at 1280x720, where more of the world is in view from the start.
+  not show at 1280x720, where more of the world is in view from the start. (The cause was the villagers' trips, not
+  either of these: see the streaming pass below.)
+
+## The streaming pass (branch `claude/world-25d-perf`)
+
+The two problems above, and their causes, found by timing each step of the switch and of the hitch frame:
+
+- **The switch.** The first frame built every wanted chunk whole: 6 x 5 to 8 x 7 chunks of 16 x 16 tiles, because
+  `visible_tiles` follows the screen corners to `view_depth` (12 units) above and below the focus and adds `keep`. About
+  80% of that time went to the pure seed functions asked per tile (`GameWorldGen.tile` and `_surface`, `GameWilds`,
+  `GameRelief.step_at`, `GameWildsSites.glyph_at`, `GameRoads.trail_at`/`post_at`), each asked several times per tile; the
+  meshes themselves were cheap. Each switch to 2.5D read it all again.
+- **The hitch.** Not a chunk or the roof: `GameVillagers.walkers_near` asks `GameVillagers.trip_of` for every resident
+  of a town within the walkers' radius, and each trip is a path search the first time it is asked (2 to 1200 ms each,
+  3.3 s for Hearthmere's 54 residents). The screen passed `view_radius()`, which was half the chunks' box, so in the phone
+  layout the 2.5D view reached Hearthmere from the plot partway through the walk, and all its trips were found in one frame.
+  The view from above has a smaller radius and never reached the town there.
+
+What changed (`ui/play/world3d_view.gd`, `ui/play/sandbox_screen.gd`; rendering only, `core/` untouched):
+
+- The screen's view is `staged`. A sync builds at once only the chunks the screen shows (`screen_chunks`: their corners
+  `first_depth` (4) units under and over the focus project onto the map area), so no chunk on the screen is ever a hole.
+  A chunk whose tiles have not been read yet is built `lite` (ground, water, pieces, walls and buildings: no trees, nodes or
+  decoration). The rest is read row by row within `build_ms` (14 ms) a frame (`screen_ms`, 90 ms, while a chunk on the
+  screen is still lite), screen first and nearest first, and each chunk is built whole when its tiles are all read.
+- What the seed says of a chunk's tiles is read once per tile (one `GameWorldGen.tile` per tile; the relief from the
+  heights already read) into packed arrays, and kept across views and switches (`cache_chunks`, 512). The town buildings'
+  meshes are kept too. A second switch to 2.5D builds the screen whole at once.
+- `view_radius()` is the farthest screen corner at `first_depth`, which matches what the screen shows. The screen's
+  `_warm_trips` finds one more resident's trip a frame for each town within that radius plus `max_reach` plus
+  `trip_warm_tiles` (16), so the trips are known before a walker needs them.
+- The look is unchanged: the look-only screenshots before and after differ only in the clock, smoke, particles and moving
+  figures (`tools/screenshots.gd` calls `finish()` so its shots are whole). Reduced motion and the presets work as before
+  (a change of `decor` builds the chunks again, those on the screen at once).
+- `tests/test_game_world3d_perf.gd` checks the structure, not the timing.
+
+Before and after, run back to back on 2026-12-07 with identical arguments (`seconds=15 scenes=plot,town_day
+preset=high`, both sizes, both views): "before" is the branch head without these changes and "after" is with them. The
+machine was shared with other agents' test suites (load 5 to 7, varying during the runs), so the frame times are 2 to 3
+times those in the table above and differ between rows by the load at the time. Compare the switch times and each
+2.5D row with the top row next to it, not the means between the two runs.
+
+| Size | Scene | View | Mean ms before | after | p95 before | after | Worst before | after | Switch ms before | after | Whole ms after |
+|------|-------|------|---------------:|------:|-----------:|------:|-------------:|------:|-----------------:|------:|---------------:|
+| 1280x720 | plot | top | 310.1 | 366.8 | 531.2 | 576.1 | 688.9 | 629.1 | 208 | 369 | |
+| 1280x720 | plot | 25d | 310.9 | 304.2 | 496.7 | 459.1 | 639.4 | 507.5 | **6244** | **423** | 643 (2 frames) |
+| 1280x720 | town_day | top | 311.3 | 210.9 | 536.0 | 336.0 | 603.3 | 419.2 | 317 | 335 | |
+| 1280x720 | town_day | 25d | 275.3 | 182.9 | 444.1 | 242.8 | 519.8 | 320.0 | **5113** | **412** | 412 (1 frame) |
+| phone | plot | top | 163.0 | 101.3 | 372.7 | 163.9 | 416.6 | 270.3 | 216 | 119 | |
+| phone | plot | 25d | 259.2 | 95.3 | 328.0 | 139.0 | **3836.1** | **162.4** | **6706** | **324** | 324 (1 frame) |
+| phone | town_day | top | 197.6 | 118.9 | 335.5 | 183.4 | 383.9 | 240.1 | 169 | 131 | |
+| phone | town_day | 25d | 188.3 | 107.8 | 332.0 | 137.4 | 414.9 | 171.7 | **5516** | **409** | 413 (1 frame) |
+
+An earlier, quieter "before" run (load about 5) gave switches of 4675, 3831, 5242 and 3972 ms and the phone plot's worst
+frame at 2535 ms against 159 ms from above.
+
+- **Switching:** from 5 to 7 s to about 0.3 to 0.4 s under this load, with the screen whole on the first or second frame;
+  the chunks round it follow over the next seconds (`filled_ms` 7 to 11 s in the phone layout) with no hole on the screen.
+- **The plot in the phone layout:** the worst frame went from 3.8 s to 162 ms, below the view from above's 270 ms in the
+  same run. 2.5D's worst frame is at or below top's in every row of the after run.
+- **Primitives** in towns are still about 45% more than from above (the buildings' boxes); this pass did not change them.
 
 ## What a phone measurement still needs
 

@@ -113,8 +113,8 @@ func _run() -> void:
 				results.append(r)
 				if r["dice_moved"]:
 					dice_moved += 1
-				print("  %-6s %-16s %-4s %5d frames  mean %6.2f ms  p95 %6.2f  p99 %6.2f  worst %7.2f  switch %7.1f ms" % [
-					z["name"], s, v, r["frames"], r["frame_ms"]["mean"], r["frame_ms"]["p95"], r["frame_ms"]["p99"], r["frame_ms"]["worst"], r["switch_ms"]])
+				print("  %-6s %-16s %-4s %5d frames  mean %6.2f ms  p95 %6.2f  p99 %6.2f  worst %7.2f  switch %7.1f ms  whole %7.1f ms (%d frames)  filled %7.1f ms" % [
+					z["name"], s, v, r["frames"], r["frame_ms"]["mean"], r["frame_ms"]["p95"], r["frame_ms"]["p99"], r["frame_ms"]["worst"], r["switch_ms"], r["whole_ms"], r["whole_frames"], r["filled_ms"]])
 	if app != null:
 		app.queue_free()
 		await _frames(2)
@@ -220,6 +220,9 @@ func _bench(z: Dictionary, scene: String, view: String, seconds: float, warm: fl
 	var vmem_peak := 0.0
 	var tiles := 0
 	var last_tile: Vector2i = scr.sb.heir
+	var whole_ms := -1.0   # the 2.5D view: until every chunk on the screen has its trees and decoration
+	var whole_frames := 0
+	var filled_ms := -1.0  # and until every chunk round it is built too
 	var start_us := Time.get_ticks_usec()
 	var measure_from := start_us + int(warm * 1000000.0)
 	var end_us := measure_from + int(seconds * 1000000.0)
@@ -234,6 +237,12 @@ func _bench(z: Dictionary, scene: String, view: String, seconds: float, warm: fl
 		_pin_clock(hold)
 		await process_frame
 		var now := Time.get_ticks_usec()
+		if shown_3d and whole_ms < 0.0:
+			whole_frames += 1
+			if scr.view3d.screen_whole():
+				whole_ms = float(now - t0) / 1000.0
+		if shown_3d and filled_ms < 0.0 and scr.view3d.complete():
+			filled_ms = float(now - t0) / 1000.0
 		if scr.sb.heir != last_tile:
 			last_tile = scr.sb.heir
 			if now >= measure_from:
@@ -261,6 +270,9 @@ func _bench(z: Dictionary, scene: String, view: String, seconds: float, warm: fl
 		"video_mem_mb": vmem_peak / 1048576.0,
 		"texture_mem_mb": Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
 		"switch_ms": switch_ms,
+		"whole_ms": whole_ms,
+		"whole_frames": whole_frames,
+		"filled_ms": filled_ms,
 		"dice_moved": moved,
 	}
 
@@ -347,11 +359,11 @@ static func _mean_max(v: Array) -> Dictionary:
 ## The results as a table: one row per size and scene, the two views side by side where both were run.
 func _table(results: Array) -> void:
 	print("")
-	print("%-10s %-16s %-4s %6s %7s %7s %7s %8s %7s %6s %8s %9s %7s %8s" % ["size", "scene", "view", "frames", "mean ms", "p95", "p99", "worst", "fps", "draws", "objects", "prims", "vmem MB", "switch"])
+	print("%-10s %-16s %-4s %6s %7s %7s %7s %8s %7s %6s %8s %9s %7s %8s %8s" % ["size", "scene", "view", "frames", "mean ms", "p95", "p99", "worst", "fps", "draws", "objects", "prims", "vmem MB", "switch", "whole"])
 	for r in results:
-		print("%-10s %-16s %-4s %6d %7.2f %7.2f %7.2f %8.2f %7.1f %6.0f %8.0f %9.0f %7.1f %8.1f" % [r["size"], r["scene"], r["view"], r["frames"],
+		print("%-10s %-16s %-4s %6d %7.2f %7.2f %7.2f %8.2f %7.1f %6.0f %8.0f %9.0f %7.1f %8.1f %8.1f" % [r["size"], r["scene"], r["view"], r["frames"],
 			r["frame_ms"]["mean"], r["frame_ms"]["p95"], r["frame_ms"]["p99"], r["frame_ms"]["worst"], r["fps"],
-			r["draw_calls"]["mean"], r["objects"]["mean"], r["primitives"]["mean"], r["video_mem_mb"], r["switch_ms"]])
+			r["draw_calls"]["mean"], r["objects"]["mean"], r["primitives"]["mean"], r["video_mem_mb"], r["switch_ms"], r["whole_ms"]])
 	var by := {}
 	for r in results:
 		by["%s|%s|%s" % [r["size"], r["scene"], r["view"]]] = r

@@ -98,7 +98,8 @@
     "creature_pixel": 0.42,
     "creature_max_tiles": 3.0,
     "shadow_alpha": 0.3,
-    "night_dim": 0.45
+    "night_dim": 0.45,
+    "trip_warm_tiles": 16
   },
   "colors": {
     "water": [0.12, 0.27, 0.42],
