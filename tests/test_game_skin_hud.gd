@@ -37,6 +37,7 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_skin_hud.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameDynasty.save_path = "user://test_skin_hud_save.json"
 	UiSettings.scale = 1.0
 	test_data()
@@ -45,7 +46,6 @@ func _run() -> void:
 	await test_bar()
 	await test_old_look()
 	DirAccess.remove_absolute(UiSettings.path)
-	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	print("skin hud tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 

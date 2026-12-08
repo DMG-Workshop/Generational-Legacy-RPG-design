@@ -38,6 +38,7 @@ func _frames(n: int) -> void:
 func _fresh() -> void:
 	UiSettings.path = "user://test_thing_menu.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	WorldInput.forget_mouse()
 	WorldInput.forget_overrides()
 
@@ -52,7 +53,6 @@ func _run() -> void:
 	await test_swapped()
 	await test_panel()
 	DirAccess.remove_absolute(UiSettings.path)
-	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	print("thing menu tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 

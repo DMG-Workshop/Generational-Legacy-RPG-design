@@ -37,6 +37,7 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_actionbar.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	UiSettings.set_tutorial(false)   # the guided start gives a first heir a smoke pot and these probes want none
 	GameDynasty.save_path = "user://test_actionbar_save.json"
 	WorldInput.forget_overrides()
@@ -44,7 +45,6 @@ func _run() -> void:
 	await test_bar()
 	await test_touch()
 	DirAccess.remove_absolute(UiSettings.path)
-	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	print("action bar tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 

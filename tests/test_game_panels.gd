@@ -38,6 +38,7 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_panels.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameDynasty.save_path = "user://test_panels_save.json"
 	WorldInput.forget_overrides()
 	test_geometry()
@@ -45,7 +46,6 @@ func _run() -> void:
 	await test_keys()
 	await test_ring()
 	DirAccess.remove_absolute(UiSettings.path)
-	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	print("panels tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 

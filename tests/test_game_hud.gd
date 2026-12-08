@@ -43,13 +43,13 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_hud.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameDynasty.save_path = "user://test_hud_save.json"
 	test_minimap()
 	test_icons()
 	await test_hud()
 	await test_figure_and_pack()
 	DirAccess.remove_absolute(UiSettings.path)
-	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	print("hud tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
