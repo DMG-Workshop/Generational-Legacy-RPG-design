@@ -1763,7 +1763,7 @@ func _props_3d(look: Dictionary) -> Array:
 ## warden and the party, and the heir, standing on the room's floor in full light, as `_paint_interior` draws them from above.
 func _figures_3d_room() -> Array:
 	var d: GameDynasty = app.dynasty
-	var fig_h := float(setting("figure_tiles"))
+	var fig_h := float(setting("figure_tiles")) * World3DView.figure_scale("person_scale")
 	var out: Array = []
 	_bubble_pos.clear()
 	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
@@ -1783,7 +1783,7 @@ func _figures_3d_room() -> Array:
 				continue
 			var key := "c%s" % a["uid"]
 			var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
-			var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles")))
+			var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 			out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 				"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": Color.WHITE, "lift": _lift(key, 1.0), "creature": a})
 		for a in sb.companions:
@@ -1826,7 +1826,7 @@ func _figures_3d(look: Dictionary) -> Array:
 	var d: GameDynasty = app.dynasty
 	var light := float(look["light"])
 	var tint := World3DView.figure_tint(Color.WHITE.darkened(float(setting("night_dim")) * (1.0 - light)), look)
-	var fig_h := float(setting("figure_tiles"))
+	var fig_h := float(setting("figure_tiles")) * World3DView.figure_scale("person_scale")
 	var out: Array = []
 	_bubble_pos.clear()
 	var tex: Texture2D = SpriteArt.figure(d.heir)
@@ -1850,7 +1850,7 @@ func _figures_3d(look: Dictionary) -> Array:
 			continue
 		var key := "c%s" % a["uid"]
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
-		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles")))
+		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)

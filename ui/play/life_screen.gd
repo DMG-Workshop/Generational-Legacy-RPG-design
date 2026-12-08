@@ -32,6 +32,7 @@ const Cooldown := preload("res://ui/play/autopilot_cooldown.gd")
 const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
+const Backdrop3D := preload("res://ui/play/backdrop3d.gd")
 
 const COLUMN_W := 300
 const COLUMN_TEXT_W := 250   # leaves room for the scroll bar and the parchment panel's margins
@@ -56,6 +57,8 @@ var tip_slot: VBoxContainer   # holds the tip strip, above the actions
 var counsel: Dictionary = {}   # what the council says now, when the tutorial has nothing (GameCouncil)
 var cool_buttons := {}   # autopilot id -> its button, rebuilt with the actions
 var cool_timer: Timer     # ticks the countdown text once a second while a cooldown runs
+var backdrop: Control     # the 2.5D diorama of the heir's place (Backdrop3D), null with the World view from above
+var place_window: Control # the framed window beside the journal the diorama shows in
 
 
 func _ready() -> void:
@@ -97,7 +100,33 @@ func _ready() -> void:
 	var jp := Kit.panel(Color("#1a1828"))
 	SkinScreen.well(jp)
 	jp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid.add_child(jp)
+	mid_w = UiSettings.room(self).x - 28.0 - (column_w + 10.0) * (1.0 if compact else 2.0)
+	backdrop = Backdrop3D.attach(self, "life", d)   # with the World view at 2.5D: the heir's place, in a window beside the journal
+	var lf: Dictionary = Backdrop3D.setting("life") if backdrop != null else {}
+	if backdrop != null and mid_w >= float(lf["min_mid"]):
+		var row := HBoxContainer.new()   # the window, then the journal: the journal keeps its height and its own dark well
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 8)
+		mid.add_child(row)
+		place_window = Panel.new()
+		place_window.name = "PlaceWindow"
+		place_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var frame_box := StyleBoxFlat.new()
+		frame_box.draw_center = false
+		frame_box.set_border_width_all(3)
+		frame_box.border_color = Backdrop3D._rgb(lf["frame_color"])
+		place_window.add_theme_stylebox_override("panel", frame_box)
+		place_window.custom_minimum_size.x = clampf(mid_w * float(lf["window_share"]), float(lf["window_min"]), float(lf["window_max"]))
+		row.add_child(place_window)
+		jp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(jp)
+		backdrop.set_frame(place_window)
+	elif backdrop != null:   # no room for a window: nothing to show the diorama in
+		backdrop.queue_free()
+		backdrop = null
+		mid.add_child(jp)
+	else:
+		mid.add_child(jp)
 	journal = Kit.rich()
 	jp.add_child(journal)
 	tip_slot = VBoxContainer.new()
@@ -171,6 +200,8 @@ func _refresh() -> void:
 	_build_actions()
 	_fit_actions.call_deferred()
 	journal.text = "\n".join(d.journal.slice(maxi(0, d.journal.size() - 60)).map(_colorize))
+	if backdrop != null:
+		backdrop.refresh()   # the place may have changed (travel), or the light (time passed)
 
 
 ## The tutorial's tip for what to do next, above the actions it points at (see GameTutorial).
