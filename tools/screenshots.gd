@@ -14,6 +14,7 @@
 extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
+const World3DDungeon := preload("res://ui/play/world3d_dungeon.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const Diff := preload("res://tools/screenshot_diff.gd")
@@ -113,6 +114,13 @@ const LOOK_SHOTS := [
 	["world_25d_rain", DESKTOP, false, "world25d_rain"],
 	["world_25d_interior", DESKTOP, false, "world25d_interior"],
 	["world_25d_camp", DESKTOP, false, "world25d_camp"],
+	["world_25d_dungeon", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,3:all,open"],
+	["world_25d_dungeon_boss", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,8:all"],
+	["world_25d_dungeon_dark", DESKTOP, false, "world25d_dungeon:the_rift:0,3"],
+	["world_25d_dungeon_ember", DESKTOP, false, "world25d_dungeon:emberpeak:5,7:all,open"],
+	["world_25d_dungeon_temple", DESKTOP, false, "world25d_dungeon:sunken_temple:-5,-1:all"],
+	["world_25d_dungeon_warren", DESKTOP, false, "world25d_dungeon:goblin_warrens:-4,-1:all,open"],
+	["world_25d_dungeon_halls", DESKTOP, false, "world25d_dungeon:deepstone_halls:11,-1:all,open"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -331,6 +339,9 @@ func _screen(what: String) -> void:
 	await _frames(3)
 	if what.begins_with("dungeon:") or what.begins_with("entrance:"):
 		await _dungeon(what)
+		return
+	if what.begins_with("world25d_dungeon:"):   # (look-only) a dungeon in 2.5D: `world25d_dungeon:<place>:<x>,<z>[:all,open]`
+		await _dungeon(what.trim_prefix("world25d_"))
 		return
 	if what.begins_with("interior:"):
 		await _interior(what)
@@ -824,6 +835,19 @@ func _dungeon(what: String) -> void:
 		var xz := parts[2].split(",")
 		scr.sb.heir = Vector2i(int(xz[0]), int(xz[1]))
 		scr.zoom = 1.8
+		var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
+		if "all" in opts:   # (look-only, 2.5D) every room already walked, so the whole floor is drawn
+			var seen: Dictionary = World3DDungeon.seen_of(d.seed_value, "world/" + place)
+			for r in GameSpaces.rooms("world/" + place):
+				seen[str(r["id"])] = true
+		if "open" in opts:   # (look-only, 2.5D) the containers of the heir's room opened and its traps found
+			var room := GameSpaces.room_at("world/" + place, scr.sb.heir.x, scr.sb.heir.y)
+			var lay := GameDungeons.layout("world/" + place)
+			for c in lay["containers"]:
+				if str(c["room"]) == room and not c.has("key"):
+					GameDungeons.mark(d, "o", place, str(c["id"]))
+			for t in lay["traps"]:
+				GameDungeons.mark(d, "t", place, str(t["id"]))
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
