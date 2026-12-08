@@ -1,8 +1,8 @@
-# Generational Legacy: store page
+# Generations: store page
 
 <!-- Made by tools/store_page.gd from data/ui/product.json. Edit the data, not this file. -->
 
-**Title:** Generational Legacy
+**Title:** Generations
 
 **Tagline:** Live a life. Die. Your heir carries the house on.
 
