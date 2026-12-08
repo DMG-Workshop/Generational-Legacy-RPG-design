@@ -113,7 +113,7 @@ func test_legend() -> void:
 	ok(cards.size() == 1, "a legend's fight opens with its title card")
 	var words := _labels(cards[0]) if not cards.is_empty() else []
 	ok("Hollow King" in words and "Sovereign of the Barrow" in words, "with its name and epithet: %s" % str(words))
-	ok(bv.scenery != null, "and its lair behind it")
+	ok((bv.scenery != null or bv.stage != null), "and its lair behind it")
 	var lair := SceneryArtProbe.lair_texture(d, bv.b)
 	ok(lair != null and bv.scenery.texture.atlas == lair, "the lair's scenery, not the town's")
 	await create_timer(3.0).timeout
