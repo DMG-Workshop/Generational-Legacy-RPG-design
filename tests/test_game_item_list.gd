@@ -69,10 +69,10 @@ func test_breaks() -> void:
 		func(): ok(not GameMaterials.validate().is_empty(), "a consumable that cannot stack is found"))
 	_with_items(func(): GameData.items["iron_sword"]["material"] = "glass",
 		func(): ok(GameMaterials.validate().is_empty(), "a different listed material is fine (control)"))
-	# a material left unused is found: point every item that used oak at iron
+	# a material left unused is found: point every item that used bone at iron (not a wood: the trees use every wood)
 	_with_items(func():
 		for id in GameData.items:
-			if GameData.items[id]["material"] == "oak":
+			if GameData.items[id]["material"] == "bone":
 				GameData.items[id]["material"] = "iron",
 		func(): ok(not GameMaterials.validate().is_empty(), "a material no item uses is found"))
 	ok(GameMaterials.validate().is_empty(), "and the data is put back")
@@ -86,7 +86,7 @@ func test_items() -> void:
 		n += 1
 		var m := GameItems.material_of(str(id))
 		ok(GameMaterials.has(m) and GameItems.weight_of(str(id)) > 0.0, "%s has a listed material and a weight" % id)
-	ok(n == 108 + 203 + 4 + 14 + 10, "the 108 items (54, the 40 works of the callings and the 14 uniques of the wilds), the 203 trade goods of the shops, the 4 bags, the 14 of the tent, the worm bait and the 12 fish, and the 10 of the mines (cut gems, fossils and three relics) are all still there (%d)" % n)
+	ok(n == 108 + 203 + 4 + 14 + 10 + 4, "the 108 items (54, the 40 works of the callings and the 14 uniques of the wilds), the 203 trade goods of the shops, the 4 bags, the 14 of the tent, the worm bait and the 12 fish, and the 10 of the mines (cut gems, fossils and three relics), and the 4 axes of woodcutting are all still there (%d)" % n)
 	ok(GameItems.material_of("iron_sword") == "iron" and GameItems.material_of("mithril_blade") == "mithril", "swords are made of their metal")
 	ok(GameItems.material_of("dragonscale_mail") == "dragonscale", "the dragonscale mail is dragonscale")
 	ok(GameItems.weight_of("plate_armor") > GameItems.weight_of("leather_armor") and GameItems.weight_of("leather_armor") > GameItems.weight_of("copper_ring"), "plate is heavier than leather, which is heavier than a ring")
