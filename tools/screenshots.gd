@@ -119,6 +119,15 @@ const LOOK_SHOTS := [
 	["battle_25d_crypt", DESKTOP, false, "battle25d:hollow_barrow"],
 	["battle_25d_boss", DESKTOP, false, "battle25d_boss:hollow_king"],
 	["battle_25d_phone", PHONE, true, "battle25d:highcrag"],
+	["title_25d", DESKTOP, false, "screens25d:title"],
+	["title_25d_new", DESKTOP, false, "screens25d:title_new"],
+	["title_25d_phone", PHONE, true, "screens25d:title"],
+	["life_25d", DESKTOP, false, "screens25d:life"],
+	["life_25d_phone", PHONE, true, "screens25d:life"],
+	["life_25d_home", DESKTOP, false, "screens25d:life:hearthmere"],
+	["life_25d_forest", DESKTOP, false, "screens25d:life:whisperwood:fog"],
+	["life_25d_swamp", DESKTOP, false, "screens25d:life:mirefen:night"],
+	["life_25d_dungeon", DESKTOP, false, "screens25d:life:hollow_barrow"],
 ]
 
 ## The pictures for a store page: the same screens, bigger. Nothing compares them; they are made on demand.
@@ -250,10 +259,12 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
-	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
+	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
-	if what == "title":
+	if what.begins_with("screens25d:"):   # (look-only) the title and the life screen with their 2.5D backdrops
+		await _screens25d(what.substr(11))
+	elif what == "title":
 		app.show_title()
 	elif what == "title_new":   # (look-only) the founding form, the title's second page
 		app.show_title()
@@ -270,6 +281,26 @@ func _shoot(shot: Array) -> Image:
 	await _frames(8)
 	await RenderingServer.frame_post_draw
 	return root.get_texture().get_image()
+
+
+## (look-only) The title (its menu, or the founding page) or the life screen with the 2.5D backdrop: `title`, `title_new`, or
+## `life[:place[:fog|night]]` (the house of _game moved to `place`, in a fog or at night).
+func _screens25d(what: String) -> void:
+	if what.begins_with("title"):
+		app.show_title()
+		await _frames(2)
+		if what == "title_new":
+			app.current._show_page("new")
+		return
+	var parts := what.split(":")
+	_game()
+	if parts.size() > 1:
+		d.world.visit(parts[1])
+	if parts.size() > 2 and parts[2] == "fog":
+		d.world.weather_id = "fog"
+	if parts.size() > 2 and parts[2] == "night":
+		d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
+	await _screen("life")
 
 
 ## A founded house with a party, always the same: a warrior of seed 77 in the king's town.

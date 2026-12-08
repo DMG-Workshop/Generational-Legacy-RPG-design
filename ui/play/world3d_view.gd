@@ -166,6 +166,12 @@ static var _perf_path := ""
 ## and their cap, the weather's particles, the share of the decoration drawn), the battery saver turning the lights and the weather off,
 ## the preset's weather effects (graphics.json `weather_particles`) and the data's `lights.enabled` switch over it. Read again when a
 ## setting is stored.
+## How much smaller than in the view from above a person ("person_scale") or a creature ("creature_scale") stands in 2.5D, so
+## they are in proportion to the houses and trees (`figures` in world3d.json; 1.0 if missing).
+static func figure_scale(key: String) -> float:
+	return float((setting("figures") as Dictionary).get(key, 1.0))
+
+
 static func perf() -> Dictionary:
 	if not _perf_cache.is_empty() and _perf_rev == UiSettings.revision and _perf_path == UiSettings.path:
 		return _perf_cache
@@ -2038,7 +2044,7 @@ static func validate() -> Array:
 		if typeof(v) != TYPE_ARRAY or (v as Array).size() != 3:
 			bad.append("world3d.json: %s needs [r, g, b]" % ".".join(path))
 	var need := {"ground": ["top_jitter", "side_shade", "side_mix"], "water": ["alpha", "lift", "ford_alpha"],
-		"light": ["sun_yaw", "sun_pitch", "day_energy", "night_energy", "ambient_day", "ambient_night", "tint_share"], "figures": ["tint_share", "xray_alpha"],
+		"light": ["sun_yaw", "sun_pitch", "day_energy", "night_energy", "ambient_day", "ambient_night", "tint_share"], "figures": ["tint_share", "xray_alpha", "person_scale", "creature_scale"],
 		"buildings": ["wall_scale", "wall_tiles", "roof_pitch", "roof_overhang", "hip", "lift_tiles", "cut_tiles", "floor_lift", "awning_out", "awning_drop",
 			"chimney_tiles", "cross_tiles", "banner_tiles", "sail_tiles"],
 		"walls": ["merlon_tiles", "merlon_depth", "cutout_radius", "cutout_keep", "leaf_depth"],

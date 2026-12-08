@@ -1,0 +1,427 @@
+{
+  "note": "The 2.5D backdrops of the screens that frame the game (ui/play/backdrop3d.gd, checked by tools/check_data.gd): the title's turning diorama of the family's home town on its hill, and the life screen's small diorama of the heir's place (a town, the wilds by biome, a dungeon's mouth) in a window beside the journal. Drawn only when the Graphics setting World view is 2.5D, into a small SubViewport scaled up with nearest filtering, seen by an orthographic camera at `yaw` and `pitch`. Rendering only: nothing here touches a rule, a die or the save. `island` is the diorama's ground (tiles from -half to half, a hill with a flat top), `kinds` the props (shapes as the battle stage's), `scenes` what stands on it for each kind of place. `skip_battery_saver`: no backdrop under the battery saver; `still_presets`: the Graphics presets under which the title does not turn. `title.strip_alpha` is the dark strip laid under text that sits on the diorama (the subtitle).",
+  "yaw": 45.0,
+  "pitch": 30.0,
+  "distance": 80.0,
+  "far": 240.0,
+  "pixel_scale": 3,
+  "max_size": [440, 250],
+  "max_size_mobile": [300, 140],
+  "skip_battery_saver": true,
+  "still_presets": ["low"],
+  "building_wall_scale": 0.85,
+  "figure_px_per_tile": 40,
+  "island": {
+    "half": 16,
+    "base": -2.0,
+    "step": 0.5,
+    "hill_radius": 15.0,
+    "earth": [0.42, 0.3, 0.2],
+    "texture_tiles": 8
+  },
+  "title": {
+    "place": "",
+    "turn_seconds": 240.0,
+    "fps": 12,
+    "day_seconds": 90.0,
+    "light_low": 0.12,
+    "light_high": 0.85,
+    "still_light": 0.35,
+    "fill": 1.2,
+    "focus_y": 0.62,
+    "strip_alpha": 0.94,
+    "strip_pad": 6,
+    "strip_color": [0.06, 0.06, 0.12]
+  },
+  "life": {
+    "window_share": 0.34,
+    "window_min": 150,
+    "window_max": 280,
+    "min_mid": 440,
+    "fill": 1.9,
+    "focus_heir": 0.7,
+    "pixel_scale": 2,
+    "heir": true,
+    "frame_color": [0.16, 0.11, 0.07]
+  },
+  "light": {
+    "sun_yaw": 20.0,
+    "sun_pitch": -52.0,
+    "day_energy": 1.1,
+    "night_energy": 0.55,
+    "sun_color": [1.0, 0.96, 0.88],
+    "ambient_day": 0.7,
+    "ambient_night": 0.75,
+    "ambient_color": [0.62, 0.66, 0.8],
+    "tint_share": 0.6,
+    "day_sky": [0.52, 0.7, 0.86],
+    "night_sky": [0.06, 0.07, 0.16]
+  },
+  "fog": {
+    "color": [0.7, 0.73, 0.78],
+    "density": 0.8,
+    "begin": 10.0,
+    "end": 26.0,
+    "sky_share": 0.7
+  },
+  "glow": {
+    "from_light": 0.55,
+    "strength": 1.0,
+    "color": [1.0, 0.78, 0.4]
+  },
+  "kinds": {
+    "oak": {
+      "shape": "broad",
+      "colors": [
+        [0.36, 0.25, 0.16],
+        [0.3, 0.52, 0.24],
+        [0.22, 0.42, 0.2]
+      ],
+      "size": [2.4, 3.4]
+    },
+    "pine": {
+      "shape": "pine",
+      "colors": [
+        [0.34, 0.24, 0.16],
+        [0.18, 0.38, 0.24],
+        [0.13, 0.3, 0.2]
+      ],
+      "size": [2.8, 4.0]
+    },
+    "snow_pine": {
+      "shape": "pine",
+      "colors": [
+        [0.34, 0.26, 0.2],
+        [0.82, 0.88, 0.92],
+        [0.24, 0.38, 0.34]
+      ],
+      "size": [2.6, 3.6]
+    },
+    "dead_tree": {
+      "shape": "dead",
+      "colors": [
+        [0.32, 0.27, 0.22]
+      ],
+      "size": [2.2, 3.2]
+    },
+    "boulder": {
+      "shape": "rock",
+      "colors": [
+        [0.56, 0.54, 0.5],
+        [0.4, 0.38, 0.36]
+      ],
+      "size": [0.6, 1.1]
+    },
+    "crag": {
+      "shape": "rock",
+      "colors": [
+        [0.5, 0.48, 0.46],
+        [0.36, 0.34, 0.33]
+      ],
+      "size": [1.6, 3.0]
+    },
+    "bush": {
+      "shape": "bush",
+      "colors": [
+        [0.32, 0.5, 0.22],
+        [0.24, 0.4, 0.18]
+      ],
+      "size": [0.6, 1.0]
+    },
+    "reeds": {
+      "shape": "reeds",
+      "colors": [
+        [0.46, 0.5, 0.26],
+        [0.42, 0.32, 0.2]
+      ],
+      "size": [0.6, 1.0]
+    },
+    "standing_stone": {
+      "shape": "stone",
+      "colors": [
+        [0.58, 0.58, 0.6],
+        [0.36, 0.5, 0.32]
+      ],
+      "size": [1.6, 2.4]
+    },
+    "toadstool": {
+      "shape": "mushroom",
+      "colors": [
+        [0.86, 0.82, 0.72],
+        [0.78, 0.28, 0.32]
+      ],
+      "size": [0.8, 1.4]
+    }
+  },
+  "biomes": {
+    "plains": {
+      "ground": "plains",
+      "hill": 2.5,
+      "props": [
+        {
+          "kind": "oak",
+          "count": 7
+        },
+        {
+          "kind": "bush",
+          "count": 8
+        },
+        {
+          "kind": "boulder",
+          "count": 3
+        }
+      ]
+    },
+    "forest": {
+      "ground": "forest",
+      "hill": 2.0,
+      "props": [
+        {
+          "kind": "oak",
+          "count": 9
+        },
+        {
+          "kind": "pine",
+          "count": 9
+        },
+        {
+          "kind": "bush",
+          "count": 6
+        }
+      ]
+    },
+    "fae": {
+      "ground": "forest",
+      "hill": 2.0,
+      "props": [
+        {
+          "kind": "oak",
+          "count": 7
+        },
+        {
+          "kind": "toadstool",
+          "count": 8
+        },
+        {
+          "kind": "standing_stone",
+          "count": 5
+        }
+      ]
+    },
+    "swamp": {
+      "ground": "swamp",
+      "hill": 1.0,
+      "water": -0.2,
+      "props": [
+        {
+          "kind": "dead_tree",
+          "count": 7
+        },
+        {
+          "kind": "reeds",
+          "count": 12
+        },
+        {
+          "kind": "toadstool",
+          "count": 3
+        }
+      ]
+    },
+    "hills": {
+      "ground": "hills",
+      "hill": 4.0,
+      "props": [
+        {
+          "kind": "crag",
+          "count": 4
+        },
+        {
+          "kind": "boulder",
+          "count": 6
+        },
+        {
+          "kind": "pine",
+          "count": 4
+        }
+      ]
+    },
+    "mountains": {
+      "ground": "mountains",
+      "hill": 5.0,
+      "props": [
+        {
+          "kind": "crag",
+          "count": 8
+        },
+        {
+          "kind": "snow_pine",
+          "count": 5
+        },
+        {
+          "kind": "boulder",
+          "count": 5
+        }
+      ]
+    },
+    "tundra": {
+      "ground": "tundra",
+      "hill": 2.0,
+      "props": [
+        {
+          "kind": "snow_pine",
+          "count": 9
+        },
+        {
+          "kind": "boulder",
+          "count": 6
+        }
+      ]
+    },
+    "coast": {
+      "ground": "coast",
+      "hill": 1.5,
+      "water": 0.1,
+      "props": [
+        {
+          "kind": "boulder",
+          "count": 6
+        },
+        {
+          "kind": "reeds",
+          "count": 6
+        },
+        {
+          "kind": "bush",
+          "count": 4
+        }
+      ]
+    },
+    "volcanic": {
+      "ground": "volcanic",
+      "hill": 4.0,
+      "props": [
+        {
+          "kind": "crag",
+          "count": 6
+        },
+        {
+          "kind": "dead_tree",
+          "count": 4
+        }
+      ]
+    }
+  },
+  "default_biome": "plains",
+  "scenes": {
+    "town": {
+      "clear": 2.0,
+      "slots": [
+        {
+          "x": -4,
+          "z": -6,
+          "w": 9,
+          "h": 6
+        },
+        {
+          "x": -12,
+          "z": -5,
+          "w": 7,
+          "h": 5
+        },
+        {
+          "x": 6,
+          "z": -6,
+          "w": 7,
+          "h": 5
+        },
+        {
+          "x": -11,
+          "z": 3,
+          "w": 6,
+          "h": 4
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "w": 6,
+          "h": 5
+        },
+        {
+          "x": -6,
+          "z": -13,
+          "w": 5,
+          "h": 4
+        },
+        {
+          "x": 2,
+          "z": -13,
+          "w": 5,
+          "h": 4
+        }
+      ],
+      "kinds": ["tavern", "forge", "temple", "store", "bakery", "greengrocer"],
+      "home_kind": "family",
+      "road": {
+        "from": [0, 0],
+        "to": [0, 16],
+        "width": 2,
+        "color": [0.62, 0.52, 0.38]
+      },
+      "wall": {
+        "radius": 15,
+        "height": 1.6,
+        "gap": 2,
+        "colors": [
+          [0.6, 0.58, 0.54],
+          [0.46, 0.44, 0.42]
+        ]
+      },
+      "props": [
+        {
+          "kind": "oak",
+          "count": 6
+        },
+        {
+          "kind": "bush",
+          "count": 6
+        }
+      ],
+      "lamps": 2,
+      "hill": 2.0
+    },
+    "wilds": {
+      "clear": 2.5
+    },
+    "dungeon": {
+      "clear": 2.0,
+      "mound": {
+        "x": 0,
+        "z": -6,
+        "radius": 10,
+        "height": 9.0
+      },
+      "mouth": {
+        "z": 0,
+        "width": 3.0,
+        "height": 2.6,
+        "depth": 3.0,
+        "colors": ["d", "c", "p", "i"]
+      },
+      "props": [
+        {
+          "kind": "crag",
+          "count": 4
+        },
+        {
+          "kind": "dead_tree",
+          "count": 4
+        },
+        {
+          "kind": "boulder",
+          "count": 5
+        }
+      ],
+      "ground": "hills"
+    }
+  }
+}
