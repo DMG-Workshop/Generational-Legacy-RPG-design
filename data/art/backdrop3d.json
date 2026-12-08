@@ -10,7 +10,7 @@
   "skip_battery_saver": true,
   "still_presets": ["low"],
   "building_wall_scale": 0.85,
-  "figure_px_per_tile": 22,
+  "figure_px_per_tile": 40,
   "island": {
     "half": 16,
     "base": -2.0,
