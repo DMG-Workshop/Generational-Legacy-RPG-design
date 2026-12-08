@@ -1,8 +1,8 @@
 {
   "_about": "The product's name, tagline and store text, in one place. Rename the game here (name, short_name, full_name), then run tools/store_page.gd to remake docs/STORE.md. full_name must match application/config/name in project.godot, which Godot reads before any script runs. The Android and Windows export names in export_presets.cfg are listed in docs/STORE.md under Renaming.",
-  "name": "Generational Legacy",
-  "short_name": "Legacy",
-  "full_name": "Generational Legacy RPG",
+  "name": "Generations",
+  "short_name": "Generations",
+  "full_name": "Generations",
   "tagline": "Live a life. Die. Your heir carries the house on.",
   "window_title": "{name}",
   "title_sub": "Found a dynasty. Every heir inherits your blood, your curses and your legend.",

@@ -1,4 +1,4 @@
-# Generational Legacy RPG — Game Design Document
+# Generations — Game Design Document
 
 Oct 2, 2026 · @Dennis the Leprechaun
 

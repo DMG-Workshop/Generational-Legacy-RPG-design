@@ -1,4 +1,4 @@
-# Generational Legacy RPG — Development Progress
+# Generations — Development Progress
 
 **Status:** Phase 6 (Progression & Item Systems) in progress. **Core engine complete, dialogue and consequence systems complete, animations and polish added, UI foundations solid, economy systems implemented, procedural legendary item generator complete.**
 

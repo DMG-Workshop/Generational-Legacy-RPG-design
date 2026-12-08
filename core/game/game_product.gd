@@ -4,7 +4,7 @@ class_name GameProduct
 extends RefCounted
 
 const PATH := "res://data/ui/product.json"
-const FALLBACK := {"name": "Generational Legacy", "short_name": "Legacy", "full_name": "Generational Legacy RPG", "tagline": "", "window_title": "{name}", "title_sub": ""}
+const FALLBACK := {"name": "Generations", "short_name": "Generations", "full_name": "Generations", "tagline": "", "window_title": "{name}", "title_sub": ""}
 
 static var _cache: Dictionary = {}
 

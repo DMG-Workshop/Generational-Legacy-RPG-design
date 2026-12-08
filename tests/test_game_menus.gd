@@ -185,14 +185,14 @@ func test_title() -> void:
 	await _frames(3)
 	var t: Control = app.current
 	ok(t is TitleScreen and t.page == "menu", "the title opens on the main menu")
-	ok(t.title_label.text == "GENERATIONAL LEGACY" and t.menu_box.visible and not t.new_box.visible, "its title is the game's and only the menu shows")
+	ok(t.title_label.text == "GENERATIONS" and t.menu_box.visible and not t.new_box.visible, "its title is the game's and only the menu shows")
 	for r in MenuKit.rows("main"):
 		ok(_button(t, str(r["label"])) != null, "the main menu has %s" % r["label"])
 	ok(_button(t, "Continue").disabled, "Continue is shut with no saved house")
 	ok(not t.form_panel.visible, "the founding form is out of the way")
 	_button(t, "New dynasty").pressed.emit()
 	ok(t.page == "new" and t.title_label.text == "New dynasty" and t.form_panel.visible and not t.menu_box.visible, "New dynasty shows the form, and the screen's title says so")
-	ok(app.go_back() == "screen" and t.page == "menu" and t.title_label.text == "GENERATIONAL LEGACY", "Escape (the app's back) steps back to the main menu")
+	ok(app.go_back() == "screen" and t.page == "menu" and t.title_label.text == "GENERATIONS", "Escape (the app's back) steps back to the main menu")
 	_button(t, "Load / Save slots").pressed.emit()
 	ok(t.page == "slots" and t.title_label.text == "Save slots" and not t.form_panel.visible and t.slot_box.is_visible_in_tree(), "Load / Save slots shows the slots alone, titled so")
 	ok(_button(t, "Back") != null, "with a Back button")

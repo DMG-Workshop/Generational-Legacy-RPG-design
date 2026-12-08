@@ -1,4 +1,4 @@
-# Generational Legacy RPG
+# Generations
 
 A 999,999-generation JRPG/CRPG hybrid where you play an entire family saga across millions of years of fantasy history. Every choice, trait, and failure ripples through your bloodline forever.
 
