@@ -440,6 +440,8 @@ static func _tree_problems(trees: Variant, where: String, known: Callable) -> Ar
 				bad.append("wilds.json: %s has a tree of an unknown species (woods.json) or no weight" % where)
 			elif not known.call(GameWoods.glyph_of(str(r["species"]))):
 				bad.append("wilds.json: %s has the species '%s', whose glyph is not drawn" % [where, r["species"]])
+			elif str(r.get("glyph", "")) != GameWoods.glyph_of(str(r["species"])):
+				bad.append("wilds.json: %s gives the species '%s' the glyph '%s', not its own '%s' (the 2.5D view's tree looks read it)" % [where, r["species"], r.get("glyph", ""), GameWoods.glyph_of(str(r["species"]))])
 	return bad
 
 

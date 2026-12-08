@@ -30,7 +30,7 @@
         {"glyph": "boulder", "p": 0.004},
         {"glyph": "reeds", "p": 0.3, "near": "water"}
       ],
-      "trees": {"oak_tree": [{"species": "birch", "w": 3}, {"species": "oak", "w": 2}, {"species": "elm", "w": 1}, {"species": "maple", "w": 0.6}], "yew_tree": [{"species": "yew", "w": 1}, {"species": "ash", "w": 1}]}
+      "trees": {"oak_tree": [{"species": "birch", "glyph": "birch_tree", "w": 3}, {"species": "oak", "glyph": "oak_tree", "w": 2}, {"species": "elm", "glyph": "elm_tree", "w": 1}, {"species": "maple", "glyph": "maple_tree", "w": 0.6}], "yew_tree": [{"species": "yew", "glyph": "yew_tree", "w": 1}, {"species": "ash", "glyph": "ash_tree", "w": 1}]}
     },
     "forest": {
       "tones": [{"glyph": "moss", "p": 0.3, "clump": 10}],
@@ -42,7 +42,7 @@
         {"glyph": "flowers_yellow", "p": 0.03, "clump": 8},
         {"glyph": "reeds", "p": 0.25, "near": "water"}
       ],
-      "trees": {"oak_tree": [{"species": "oak", "w": 6}, {"species": "birch", "w": 1}, {"species": "deadwood", "w": 0.4}, {"species": "ash", "w": 1.2}, {"species": "elm", "w": 0.8}, {"species": "maple", "w": 1.2}], "yew_tree": [{"species": "yew", "w": 4}, {"species": "pine", "w": 1}, {"species": "fungus", "w": 0.2}, {"species": "ebony", "w": 0.12}, {"species": "ironwood", "w": 0.15}, {"species": "bloodwood", "w": 0.06}]}
+      "trees": {"oak_tree": [{"species": "oak", "glyph": "oak_tree", "w": 6}, {"species": "birch", "glyph": "birch_tree", "w": 1}, {"species": "deadwood", "glyph": "dead_tree", "w": 0.4}, {"species": "ash", "glyph": "ash_tree", "w": 1.2}, {"species": "elm", "glyph": "elm_tree", "w": 0.8}, {"species": "maple", "glyph": "maple_tree", "w": 1.2}], "yew_tree": [{"species": "yew", "glyph": "yew_tree", "w": 4}, {"species": "pine", "glyph": "pine_tree", "w": 1}, {"species": "fungus", "glyph": "giant_fungus", "w": 0.2}, {"species": "ebony", "glyph": "ebony_tree", "w": 0.12}, {"species": "ironwood", "glyph": "ironwood_tree", "w": 0.15}, {"species": "bloodwood", "glyph": "bloodwood_tree", "w": 0.06}]}
     },
     "hills": {
       "tones": [{"glyph": "dry_patch", "p": 0.3, "clump": 11}],
@@ -53,7 +53,7 @@
         {"glyph": "flowers_yellow", "p": 0.02, "clump": 8},
         {"glyph": "reeds", "p": 0.25, "near": "water"}
       ],
-      "trees": {"oak_tree": [{"species": "oak", "w": 2}, {"species": "pine", "w": 3}, {"species": "ash", "w": 0.8}], "yew_tree": [{"species": "pine", "w": 3}, {"species": "yew", "w": 1}, {"species": "cedar", "w": 1}, {"species": "ironwood", "w": 0.3}]}
+      "trees": {"oak_tree": [{"species": "oak", "glyph": "oak_tree", "w": 2}, {"species": "pine", "glyph": "pine_tree", "w": 3}, {"species": "ash", "glyph": "ash_tree", "w": 0.8}], "yew_tree": [{"species": "pine", "glyph": "pine_tree", "w": 3}, {"species": "yew", "glyph": "yew_tree", "w": 1}, {"species": "cedar", "glyph": "cedar_tree", "w": 1}, {"species": "ironwood", "glyph": "ironwood_tree", "w": 0.3}]}
     },
     "mountains": {
       "tones": [{"glyph": "rock_tone", "p": 0.35, "clump": 9}],
@@ -64,7 +64,7 @@
         {"glyph": "cairn", "p": 0.002},
         {"glyph": "old_bones", "p": 0.003}
       ],
-      "trees": {"oak_tree": [{"species": "deadwood", "w": 1}, {"species": "spruce", "w": 1}], "yew_tree": [{"species": "pine", "w": 3}, {"species": "deadwood", "w": 2}, {"species": "cedar", "w": 1}, {"species": "ironwood", "w": 0.25}]}
+      "trees": {"oak_tree": [{"species": "deadwood", "glyph": "dead_tree", "w": 1}, {"species": "spruce", "glyph": "snow_pine", "w": 1}], "yew_tree": [{"species": "pine", "glyph": "pine_tree", "w": 3}, {"species": "deadwood", "glyph": "dead_tree", "w": 2}, {"species": "cedar", "glyph": "cedar_tree", "w": 1}, {"species": "ironwood", "glyph": "ironwood_tree", "w": 0.25}]}
     },
     "swamp": {
       "tones": [{"glyph": "mud", "p": 0.35, "clump": 8}, {"glyph": "moss", "p": 0.1}],
@@ -75,7 +75,7 @@
         {"glyph": "fallen_log", "p": 0.01},
         {"glyph": "wisp", "p": 0.004}
       ],
-      "trees": {"oak_tree": [{"species": "willow", "w": 5}, {"species": "deadwood", "w": 3}, {"species": "teak", "w": 0.6}], "yew_tree": [{"species": "deadwood", "w": 2}, {"species": "fungus", "w": 1}, {"species": "mahogany", "w": 0.6}, {"species": "ghostwood", "w": 0.4}, {"species": "bloodwood", "w": 0.15}]}
+      "trees": {"oak_tree": [{"species": "willow", "glyph": "willow_tree", "w": 5}, {"species": "deadwood", "glyph": "dead_tree", "w": 3}, {"species": "teak", "glyph": "teak_tree", "w": 0.6}], "yew_tree": [{"species": "deadwood", "glyph": "dead_tree", "w": 2}, {"species": "fungus", "glyph": "giant_fungus", "w": 1}, {"species": "mahogany", "glyph": "mahogany_tree", "w": 0.6}, {"species": "ghostwood", "glyph": "ghost_tree", "w": 0.4}, {"species": "bloodwood", "glyph": "bloodwood_tree", "w": 0.15}]}
     },
     "tundra": {
       "tones": [{"glyph": "snow_patch", "p": 0.4, "clump": 12}],
@@ -85,7 +85,7 @@
         {"glyph": "boulder", "p": 0.01},
         {"glyph": "old_bones", "p": 0.006}
       ],
-      "trees": {"oak_tree": [{"species": "spruce", "w": 1}, {"species": "birch", "w": 0.2}], "yew_tree": [{"species": "spruce", "w": 1}]}
+      "trees": {"oak_tree": [{"species": "spruce", "glyph": "snow_pine", "w": 1}, {"species": "birch", "glyph": "birch_tree", "w": 0.2}], "yew_tree": [{"species": "spruce", "glyph": "snow_pine", "w": 1}]}
     },
     "coast": {
       "tones": [{"glyph": "sand_ripple", "p": 0.35, "clump": 10}],
@@ -96,7 +96,7 @@
         {"glyph": "boulder", "p": 0.012},
         {"glyph": "reeds", "p": 0.3, "near": "water"}
       ],
-      "trees": {"oak_tree": [{"species": "oak", "w": 1}, {"species": "teak", "w": 1}], "yew_tree": [{"species": "yew", "w": 1}, {"species": "mahogany", "w": 1}]}
+      "trees": {"oak_tree": [{"species": "oak", "glyph": "oak_tree", "w": 1}, {"species": "teak", "glyph": "teak_tree", "w": 1}], "yew_tree": [{"species": "yew", "glyph": "yew_tree", "w": 1}, {"species": "mahogany", "glyph": "mahogany_tree", "w": 1}]}
     },
     "volcanic": {
       "tones": [{"glyph": "scorch", "p": 0.3, "clump": 9}, {"glyph": "ash", "p": 0.15}],
@@ -106,7 +106,7 @@
         {"glyph": "scree", "p": 0.03},
         {"glyph": "old_bones", "p": 0.006}
       ],
-      "trees": {"oak_tree": [{"species": "deadwood", "w": 1}], "yew_tree": [{"species": "deadwood", "w": 1}, {"species": "bloodwood", "w": 0.2}]}
+      "trees": {"oak_tree": [{"species": "deadwood", "glyph": "dead_tree", "w": 1}], "yew_tree": [{"species": "deadwood", "glyph": "dead_tree", "w": 1}, {"species": "bloodwood", "glyph": "bloodwood_tree", "w": 0.2}]}
     }
   },
   "water": {
@@ -126,7 +126,7 @@
         {"glyph": "scarecrow", "p": 0.002},
         {"glyph": "reeds", "p": 0.3, "near": "water"}
       ],
-      "trees": {"oak_tree": [{"species": "oak", "w": 3}, {"species": "birch", "w": 2}, {"species": "maple", "w": 1}, {"species": "elm", "w": 0.5}], "yew_tree": [{"species": "yew", "w": 1}, {"species": "ash", "w": 1}]},
+      "trees": {"oak_tree": [{"species": "oak", "glyph": "oak_tree", "w": 3}, {"species": "birch", "glyph": "birch_tree", "w": 2}, {"species": "maple", "glyph": "maple_tree", "w": 1}, {"species": "elm", "glyph": "elm_tree", "w": 0.5}], "yew_tree": [{"species": "yew", "glyph": "yew_tree", "w": 1}, {"species": "ash", "glyph": "ash_tree", "w": 1}]},
       "lattice": {"cell": 16, "hedge": "hedge", "hedge_p": 0.7, "field": "furrow", "field_p": 0.55, "crop": "wheat", "crop_p": 0.12},
       "placement": {
         "p": 0.7,
@@ -154,7 +154,7 @@
         {"glyph": "wisp", "p": 0.003},
         {"glyph": "reeds", "p": 0.2, "near": "water"}
       ],
-      "trees": {"oak_tree": [{"species": "ancient", "w": 6}, {"species": "oak", "w": 1}], "yew_tree": [{"species": "ancient", "w": 5}, {"species": "yew", "w": 2}, {"species": "ebony", "w": 0.5}, {"species": "ironwood", "w": 0.4}]},
+      "trees": {"oak_tree": [{"species": "ancient", "glyph": "ancient_tree", "w": 6}, {"species": "oak", "glyph": "oak_tree", "w": 1}], "yew_tree": [{"species": "ancient", "glyph": "ancient_tree", "w": 5}, {"species": "yew", "glyph": "yew_tree", "w": 2}, {"species": "ebony", "glyph": "ebony_tree", "w": 0.5}, {"species": "ironwood", "glyph": "ironwood_tree", "w": 0.4}]},
       "placement": {
         "p": 0.65,
         "kinds": {
@@ -186,7 +186,7 @@
         {"glyph": "mushrooms", "p": 0.03},
         {"glyph": "fallen_log", "p": 0.01}
       ],
-      "trees": {"oak_tree": [{"species": "willow", "w": 4}, {"species": "deadwood", "w": 4}, {"species": "teak", "w": 0.4}], "yew_tree": [{"species": "deadwood", "w": 3}, {"species": "fungus", "w": 2}, {"species": "ghostwood", "w": 2}, {"species": "bloodwood", "w": 0.5}, {"species": "mahogany", "w": 0.4}]},
+      "trees": {"oak_tree": [{"species": "willow", "glyph": "willow_tree", "w": 4}, {"species": "deadwood", "glyph": "dead_tree", "w": 4}, {"species": "teak", "glyph": "teak_tree", "w": 0.4}], "yew_tree": [{"species": "deadwood", "glyph": "dead_tree", "w": 3}, {"species": "fungus", "glyph": "giant_fungus", "w": 2}, {"species": "ghostwood", "glyph": "ghost_tree", "w": 2}, {"species": "bloodwood", "glyph": "bloodwood_tree", "w": 0.5}, {"species": "mahogany", "glyph": "mahogany_tree", "w": 0.4}]},
       "placement": {
         "p": 0.65,
         "kinds": {"herb_grove": 3, "fishing": 3, "hermit": 2, "ruin": 2, "well": 1, "standing_stones": 1, "bandit_camp": 1}
@@ -204,7 +204,7 @@
         {"glyph": "wisp", "p": 0.006},
         {"glyph": "crystal", "p": 0.003}
       ],
-      "trees": {"oak_tree": [{"species": "silverbark", "w": 4}, {"species": "fungus", "w": 2}, {"species": "birch", "w": 1}], "yew_tree": [{"species": "silverbark", "w": 4}, {"species": "fungus", "w": 1}, {"species": "ghostwood", "w": 1}]},
+      "trees": {"oak_tree": [{"species": "silverbark", "glyph": "fae_tree", "w": 4}, {"species": "fungus", "glyph": "giant_fungus", "w": 2}, {"species": "birch", "glyph": "birch_tree", "w": 1}], "yew_tree": [{"species": "silverbark", "glyph": "fae_tree", "w": 4}, {"species": "fungus", "glyph": "giant_fungus", "w": 1}, {"species": "ghostwood", "glyph": "ghost_tree", "w": 1}]},
       "ring": {
         "center": [0, 0],
         "rings": [{"radius": 7, "count": 12, "glyph": "standing_stone"}, {"radius": 12, "count": 18, "glyph": "mushrooms"}],
@@ -233,7 +233,7 @@
         {"glyph": "boulder", "p": 0.015},
         {"glyph": "crystal", "p": 0.004}
       ],
-      "trees": {"oak_tree": [{"species": "spruce", "w": 1}], "yew_tree": [{"species": "spruce", "w": 1}]},
+      "trees": {"oak_tree": [{"species": "spruce", "glyph": "snow_pine", "w": 1}], "yew_tree": [{"species": "spruce", "glyph": "snow_pine", "w": 1}]},
       "placement": {
         "p": 0.55,
         "kinds": {"hunters_camp": 3, "cave": 3, "ruin": 2, "battlefield": 2, "fishing": 1, "shrine": 1, "hermit": 1}
@@ -254,7 +254,7 @@
         {"glyph": "cairn", "p": 0.004},
         {"glyph": "old_bones", "p": 0.004}
       ],
-      "trees": {"oak_tree": [{"species": "deadwood", "w": 1}], "yew_tree": [{"species": "pine", "w": 3}, {"species": "deadwood", "w": 2}, {"species": "ironwood", "w": 0.5}, {"species": "cedar", "w": 0.8}]},
+      "trees": {"oak_tree": [{"species": "deadwood", "glyph": "dead_tree", "w": 1}], "yew_tree": [{"species": "pine", "glyph": "pine_tree", "w": 3}, {"species": "deadwood", "glyph": "dead_tree", "w": 2}, {"species": "ironwood", "glyph": "ironwood_tree", "w": 0.5}, {"species": "cedar", "glyph": "cedar_tree", "w": 0.8}]},
       "placement": {"p": 0.6, "kinds": {"cave": 3, "ore": 5, "ruin": 2, "battlefield": 1, "shrine": 1, "hermit": 1, "hunters_camp": 1}},
       "fixed": [{"kind": "ore", "at": [8, 6]}, {"kind": "cave", "at": [-14, -11]}, {"kind": "shrine", "at": [18, -12]}]
     },
@@ -268,7 +268,7 @@
         {"glyph": "scree", "p": 0.02},
         {"glyph": "reeds", "p": 0.3, "near": "water"}
       ],
-      "trees": {"oak_tree": [{"species": "oak", "w": 1}, {"species": "teak", "w": 1}], "yew_tree": [{"species": "yew", "w": 1}, {"species": "mahogany", "w": 1}]},
+      "trees": {"oak_tree": [{"species": "oak", "glyph": "oak_tree", "w": 1}, {"species": "teak", "glyph": "teak_tree", "w": 1}], "yew_tree": [{"species": "yew", "glyph": "yew_tree", "w": 1}, {"species": "mahogany", "glyph": "mahogany_tree", "w": 1}]},
       "placement": {
         "p": 0.6,
         "kinds": {"fishing": 4, "wreck": 4, "ruin": 2, "bandit_camp": 2, "traders_camp": 1, "hermit": 1, "merchant": 1, "well": 1}
