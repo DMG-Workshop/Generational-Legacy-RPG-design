@@ -265,6 +265,9 @@ func _shoot(shot: Array) -> Image:
 	else:
 		_game()
 		await _screen(what)
+	var cur: Node = app.current
+	if cur != null and "view3d" in cur and cur.view3d != null:
+		cur.view3d.finish()   # (the 2.5D view streams in over a few frames: the shot shows it whole)
 	await _frames(8)
 	await RenderingServer.frame_post_draw
 	return root.get_texture().get_image()
