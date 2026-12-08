@@ -11,6 +11,7 @@ extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const Sound := preload("res://ui/play/sound.gd")
 const SoundScape := preload("res://ui/play/sound_scape.gd")
@@ -38,6 +39,7 @@ func _run() -> void:
 	GameData.load_all()
 	GameDynasty.save_path = DIR + "save.json"
 	UiSettings.path = DIR + "settings.cfg"
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	UiSettings.scale = 1.0
 	UiSettings.force_mobile = 0
 	UiSettings.force_touch = 0
@@ -750,6 +752,7 @@ func _row_button(m: Node, heading: String, which: String) -> Button:
 func test_world() -> void:
 	_wipe()
 	UiSettings.set_access("reduced_motion", false)
+	GraphicsSettings.set_world_view("top")   # after set_access, which rewrites the file; this suite checks the top-down screen
 	app = GameApp.new()
 	root.add_child(app)
 	await _frames(2)
