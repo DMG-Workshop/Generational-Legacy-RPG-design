@@ -43,6 +43,7 @@ func _run() -> void:
 	await test_boot()
 	await test_map_menu()
 	DirAccess.remove_absolute(UiSettings.path)
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	print("start world tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -183,6 +184,7 @@ func test_menu() -> void:
 
 
 const TitleScreen := preload("res://ui/play/title_screen.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 
 ## The real game launches into the open world when a house is saved: main.gd sets boot_in_world; the tests and tools that make an app

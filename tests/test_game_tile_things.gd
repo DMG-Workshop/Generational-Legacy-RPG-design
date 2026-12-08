@@ -5,6 +5,8 @@
 ## Run: godot --headless --path . -s res://tests/test_game_tile_things.gd
 extends SceneTree
 
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+
 var fails := 0
 var checks := 0
 
@@ -22,6 +24,7 @@ func _init() -> void:
 
 func _run() -> void:
 	GameData.load_all()
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	test_data()
 	test_built_look()
 	test_atlas()

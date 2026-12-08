@@ -10,6 +10,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const WorldCamera := preload("res://ui/play/world_camera.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -38,6 +39,7 @@ func _run() -> void:
 	UiSettings.path = "user://test_camera.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
 	GameDynasty.save_path = "user://test_camera_save.json"
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	test_damp()
 	test_follow()
 	test_clamp_and_pixels()
@@ -332,6 +334,7 @@ func test_zoom() -> void:
 
 
 func test_screen() -> void:
+	GraphicsSettings.set_world_view("top")
 	var d := GameDynasty.new_game(7, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
 	var app := FakeApp.new()

@@ -10,6 +10,7 @@ extends SceneTree
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 # A digest of GameWorldGen.tile and GameRelief over a window of tiles of two seeds, taken before the world look was added.
 const WORLD_DIGEST := {7: 194272415, 77: 352431507}
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -44,6 +45,7 @@ func _dyn(seed_value: int = 7) -> GameDynasty:
 
 func _run() -> void:
 	GameData.load_all()
+	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	var was: bool = UiSettings.reduced_motion()
 	test_data()
 	test_variants()
