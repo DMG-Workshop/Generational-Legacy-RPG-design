@@ -47,8 +47,35 @@ static func color_of(id: String) -> Color:
 
 ## The icon of an item (12 by 12 pixels), made once for each look.
 static func texture(id: String) -> Texture2D:
-	var glyph := glyph_of(id)
-	var col := color_of(id)
+	return _make(glyph_of(id), color_of(id))
+
+
+## The icon of a material in the stores (logs of a wood, planks): the glyph `material_glyph` gives its first tag that has one (else the
+## default), in its own colour (`material_color`) or its first tag's.
+static func material_glyph(mat: String) -> String:
+	for t in GameMaterials.tags_of(mat):
+		if data().get("material_glyph", {}).has(str(t)):
+			return str(data()["material_glyph"][str(t)])
+	return "default"
+
+
+static func material_color(mat: String) -> Color:
+	var base: Array = data()["default_color"]
+	if data().get("material_color", {}).has(mat):
+		base = data()["material_color"][mat]
+	else:
+		for t in GameMaterials.tags_of(mat):
+			if data()["tag_colors"].has(str(t)):
+				base = data()["tag_colors"][str(t)]
+				break
+	return Color(float(base[0]), float(base[1]), float(base[2]))
+
+
+static func material_texture(mat: String) -> Texture2D:
+	return _make(material_glyph(mat), material_color(mat))
+
+
+static func _make(glyph: String, col: Color) -> Texture2D:
 	var key := "%s|%s" % [glyph, col.to_html()]
 	if _textures.has(key):
 		return _textures[key]
@@ -90,6 +117,14 @@ static func validate() -> Array:
 		for k in dat[map]:
 			if not dat["glyphs"].has(str(dat[map][k])):
 				bad.append("icons.json: %s %s names the glyph %s, which does not exist" % [map, k, dat[map][k]])
+	for k in dat.get("material_glyph", {}):
+		if not dat["glyphs"].has(str(dat["material_glyph"][k])):
+			bad.append("icons.json: material_glyph %s names the glyph %s, which does not exist" % [k, dat["material_glyph"][k]])
+		if k not in GameMaterials.data()["tags"]:
+			bad.append("icons.json: material_glyph names the tag %s, which materials.json does not have" % k)
+	for k in dat.get("material_color", {}):
+		if not GameMaterials.has(str(k)) or typeof(dat["material_color"][k]) != TYPE_ARRAY or (dat["material_color"][k] as Array).size() != 3:
+			bad.append("icons.json: material colour %s needs a known material and three numbers" % k)
 	for k in dat.get("item_glyph", {}):
 		if not dat["glyphs"].has(str(dat["item_glyph"][k])):
 			bad.append("icons.json: item_glyph %s names the glyph %s, which does not exist" % [k, dat["item_glyph"][k]])

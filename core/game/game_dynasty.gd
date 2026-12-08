@@ -56,6 +56,8 @@ var wilds: Dictionary = {}      # the landmarks of the wilds found and used, {fo
 var fishing: Dictionary = {}    # the angler's record book {caught: {fish item: {n, best}}, points} (see GameFishing); saved only once something is caught
 var fishing_casts := 0          # casts made this run, for the keyed dice (never saved)
 var sandbox_at: Dictionary = {} # where the heir last stood in the open world, {x, z, gen, place} (see GameSandbox); saved only when set
+var felled: Dictionary = {}     # trees cut down, {"x,z": world year} (see GameWoods: a stump, then a sapling, then the tree again); saved only when not empty
+var timber: Dictionary = {}     # the wood each built piece was paid in when it was not its listed one, {"x,y,z": material} (see GameWoods.pay); saved only when not empty
 var gathered: Dictionary = {}   # nodes companions have gathered, {"x,z": world year} (see GameCompanions); saved only when not empty
 var dungeon_marks: Dictionary = {}   # what the heir has opened, sprung, used or killed in the dungeons, {"kind:place:key": world year} (see GameDungeons); saved only when not empty
 var last_result: String = ""    # runtime only: how the last battle ended (victory, fled, defeat), for the sandbox
@@ -1160,6 +1162,10 @@ func to_dict() -> Dictionary:
 		out["built"] = built
 	if not damage.is_empty():   # and only once something is damaged
 		out["damage"] = damage
+	if not felled.is_empty():   # and only once a tree is cut down
+		out["felled"] = felled
+	if not timber.is_empty():   # and only once a piece is built of another wood
+		out["timber"] = timber
 	if not gathered.is_empty():   # and only once a companion has gathered
 		out["gathered"] = gathered
 	if not sandbox_at.is_empty():   # and only once the heir has walked the open world
@@ -1266,7 +1272,9 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.stores = GameCraft.load_stores(d.get("stores", {}))
 	g.mine = GameMine.load_state(d.get("mine", {}))
 	g.built = GameBuild.load_state(d.get("built", {}))
-	g.damage = GameRepair.load_state(d.get("damage", {}), g.built)
+	g.timber = GameWoods.load_timber(d.get("timber", {}), g.built)
+	g.damage = GameRepair.load_state(d.get("damage", {}), g.built, g.timber)
+	g.felled = GameWoods.load_felled(d.get("felled", {}), g.world.year, g.built)
 	g.gathered = GameCompanions.load_gathered(d.get("gathered", {}))
 	g.sandbox_at = GameSandbox.load_at(d.get("sandbox_at", {}))
 	g.fishing = GameFishing.load_state(d.get("fishing", {}))

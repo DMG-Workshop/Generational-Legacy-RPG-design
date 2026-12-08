@@ -286,6 +286,8 @@ static func materials_at(form: Dictionary, tier: int) -> Array:
 static func _materials_at(form: Dictionary, tier: int) -> Array:
 	var out: Array = []
 	for m in GameMaterials.of_tier(tier):
+		if bool(GameMaterials.get_material(str(m)).get("trade", false)):
+			continue   # a trade material (the woods of woods.json, planks, goods) is never dropped or made by the generator
 		for tag in form["needs"]:
 			if tag in GameMaterials.tags_of(str(m)):
 				out.append(m)

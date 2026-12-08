@@ -572,8 +572,10 @@ func _thing_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 	if built != "":
 		return ""
 	var node: Dictionary = tile.get("node", {})
-	if not node.is_empty() and not bool(tile.get("water", false)) and not GameCompanions.depleted(d, x, z):
-		return GameWilds.node_look(d.seed_value, tile)   # the node's own glyph, or the look its biome's trees give it
+	if not node.is_empty() and not bool(tile.get("water", false)):
+		var look := GameWoods.look_of(d, x, z, tile)   # the node's own glyph, a tree's species, a felled tree's stump or sapling
+		if look != "":
+			return look
 	if interior_id == "":
 		var way := GameDelve.entrance_at(d, x, z)
 		if not way.is_empty():

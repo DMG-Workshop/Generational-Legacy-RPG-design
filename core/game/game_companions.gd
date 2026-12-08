@@ -91,8 +91,10 @@ static func node_key(x: int, z: int) -> String:
 	return "%d,%d" % [x, z]
 
 
-## Whether a node was gathered less than `regrow_years` ago.
+## Whether a node was gathered less than `regrow_years` ago, or is a felled tree not yet grown back (GameWoods).
 static func depleted(d: GameDynasty, x: int, z: int) -> bool:
+	if GameWoods.is_down(d, x, z):
+		return true   # a felled tree (a stump or a sapling) has nothing to gather until it stands again
 	var k := node_key(x, z)
 	if not d.gathered.has(k):
 		return false

@@ -232,14 +232,14 @@ static func salvage(d: GameDynasty, item_id: String) -> String:
 
 ## The quality the next piece would have: the heir's level and Craft quality traits and a small roll keyed on the
 ## seed and how many pieces have been made, so the preview shows what the forge will make.
-static func quality(d: GameDynasty) -> int:
+static func quality(d: GameDynasty, material: String = "", form_id: String = "") -> int:
 	var h := d.heir
 	var base := int(floor(float(h.level) * float(setting("quality_per_level")) * GameSubclass.perk(h, "craft_quality_mult")))
 	var bonus := int(round(h.trait_total("craft_quality") * float(setting("quality_per_craft_quality"))))
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([d.seed_value, "craft", int(d.stores.get(str(setting("counter")), 0))])
 	var roll := r.randi_range(0, int(setting("quality_roll_max")))
-	return clampi(base + bonus + roll + GameHouse.smithy_quality(d), int(setting("quality_floor")), GameLoot.QUALITY_MAX)
+	return clampi(base + bonus + roll + GameHouse.smithy_quality(d) + GameWoods.craft_bonus(material, form_id), int(setting("quality_floor")), GameLoot.QUALITY_MAX)   # a fine wood makes a finer piece (0 for anything else)
 
 
 ## The materials that can make a form (their tags meet its `needs`), sorted by tier then id.
@@ -294,7 +294,7 @@ static func plan(d: GameDynasty, form_id: String, material: String, chosen: Arra
 		if essence_have(d, affix) < 1:
 			return fail.call("short_essence", {"affix": _affix_label(affix)})
 	var rarity := str(setting("rarity_by_essences")[str(chosen.size())])
-	var q := quality(d)
+	var q := quality(d, material, form_id)
 	var id := GameLoot.make_id(rarity, str(form["slot"]), form_id, material, chosen, "", GameLoot.grade_of(d.gen), q)
 	var item := GameLoot.build(id)
 	if item.is_empty():

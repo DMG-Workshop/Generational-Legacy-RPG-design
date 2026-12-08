@@ -267,6 +267,19 @@ static func node_look(seed_value: int, t: Dictionary) -> String:
 	var node: Dictionary = t.get("node", {})
 	if node.is_empty():
 		return ""
+	var sp := tree_species(seed_value, t)
+	if sp == "":
+		return str(node["kind"])
+	return GameWoods.glyph_of(sp)
+
+
+## The species of a tree node on a tile (GameWoods, data/world/woods.json): the row its biome's or area's `trees` table picks for the
+## node's kind, on a keyed hash of the seed and tile; the node kind's default species (woods.json `slots`) where the table has no rows;
+## "" for a node that is no tree. Pure.
+static func tree_species(seed_value: int, t: Dictionary) -> String:
+	var node: Dictionary = t.get("node", {})
+	if node.is_empty():
+		return ""
 	var kind := str(node["kind"])
 	var x := int(t["x"])
 	var z := int(t["z"])
@@ -275,7 +288,7 @@ static func node_look(seed_value: int, t: Dictionary) -> String:
 	var id := str(area["id"]) if float(area["s"]) > 0.0 and GameWorldGen._lat(seed_value, TAG + 3, x, z) < float(area["s"]) else ""
 	var rows: Array = table(biome, id)["trees"].get(kind, [])
 	if rows.is_empty():
-		return kind
+		return GameWoods.slot_default(kind)
 	var total := 0.0
 	for r in rows:
 		total += float(r["w"])
@@ -283,8 +296,8 @@ static func node_look(seed_value: int, t: Dictionary) -> String:
 	for r in rows:
 		roll -= float(r["w"])
 		if roll < 0.0:
-			return str(r["glyph"])
-	return str(rows.back()["glyph"])
+			return str(r["species"])
+	return str(rows.back()["species"])
 
 
 # ---------------------------------------------------------------- the data
@@ -420,9 +433,15 @@ static func _tree_problems(trees: Variant, where: String, known: Callable) -> Ar
 	for kind in trees:
 		if not GameWorldGen.data()["nodes"].has(kind):
 			bad.append("wilds.json: %s has trees for '%s', which is not a node" % [where, kind])
+		elif not GameWoods.is_tree_node(str(kind)):
+			bad.append("wilds.json: %s has trees for '%s', which woods.json does not call a tree (slots)" % [where, kind])
 		for r in trees[kind]:
-			if not known.call(str(r.get("glyph", ""))) or float(r.get("w", 0)) <= 0.0:
-				bad.append("wilds.json: %s has a tree look with an unknown glyph or no weight" % where)
+			if GameWoods.species(str(r.get("species", ""))).is_empty() or float(r.get("w", 0)) <= 0.0:
+				bad.append("wilds.json: %s has a tree of an unknown species (woods.json) or no weight" % where)
+			elif not known.call(GameWoods.glyph_of(str(r["species"]))):
+				bad.append("wilds.json: %s has the species '%s', whose glyph is not drawn" % [where, r["species"]])
+			elif str(r.get("glyph", "")) != GameWoods.glyph_of(str(r["species"])):
+				bad.append("wilds.json: %s gives the species '%s' the glyph '%s', not its own '%s' (the 2.5D view's tree looks read it)" % [where, r["species"], r.get("glyph", ""), GameWoods.glyph_of(str(r["species"]))])
 	return bad
 
 

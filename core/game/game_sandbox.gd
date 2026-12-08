@@ -157,6 +157,9 @@ func place_line() -> String:
 		var site := GameWildsSites.hint(d, heir.x, heir.y)
 		if site != "":
 			return site if line == "" else "%s %s" % [line, site]
+		var tree := GameWoods.hint(d, heir.x, heir.y)   # the tree beside the heir, its wood and what fells it
+		if tree != "":
+			return tree if line == "" else "%s %s" % [line, tree]
 	return line if u.is_empty() else "%s %s" % [line, str(u["hint"])]
 
 
@@ -799,6 +802,13 @@ func name_at(fx: float, fz: float) -> Dictionary:
 			for lm in GameWildsSites.within(d, fx, fz, reach + 2.0):
 				consider.call("landmark", GameWildsSites.name_of(lm), float(lm["x"]) + 0.5, float(lm["z"]) + 0.5, 0.5)
 		GameRoadside.consider(self, fx, fz, reach, consider)   # a signpost, a caravan, the camp
+		if found["best"].is_empty():   # a standing tree, named by its species so the thing menu can offer to fell it
+			var tx := floori(fx)
+			var tz := floori(fz)
+			if GameWorldGen.in_bounds(tx, tz) and not GameWoods.is_down(d, tx, tz) and GameBuild.kind_at(d, tx, GameBuild.SURFACE, tz) == "":
+				var sp := GameWoods.species_at(d, tx, tz)
+				if sp != "":
+					consider.call("tree", GameWoods.name_of(sp), float(tx) + 0.5, float(tz) + 0.5, 0.5, sp)
 		if found["best"].is_empty():
 			var b := GameTown.at(int(floor(fx)), int(floor(fz)))
 			if not b.is_empty():
@@ -940,6 +950,7 @@ func step(ticks: int = 1) -> void:
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
 		_take_drops()
+		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it
 		var night := GameDay.is_night(d)
 		var threats := _threats()
@@ -972,6 +983,22 @@ func step(ticks: int = 1) -> void:
 
 ## Tiles whose look has changed since the screen last drew them (a node gathered, a shaft dug), for it to redraw (runtime only).
 var dirty: Array = []
+
+
+## The whole world year the felled trees near the heir were last looked at (runtime only): when it turns, their tiles are redrawn, so a
+## stump that has become a sapling, or a sapling a tree, shows it.
+var _woods_year := -1
+
+
+func _woods_grow() -> void:
+	if d.felled.is_empty() or int(d.world.year) == _woods_year:
+		return
+	var first := _woods_year < 0
+	_woods_year = int(d.world.year)
+	if first:
+		return
+	for c in GameWoods.tiles_near(d, heir.x, heir.y, int(GameWoods.setting("redraw_radius"))):
+		dirty.append(c)
 
 
 ## The companions' step cache (runtime only): their routes are found once for each (from, to) while the ground holds.
@@ -1038,6 +1065,27 @@ func set_route(target: Vector2i) -> Dictionary:
 	for i in range(1, path.size()):
 		route.append(Vector2i(path[i].x, path[i].z))
 	return {"ok": true, "why": "", "steps": route.size()}
+
+
+## Plans a walk to a tile beside `target` (a tree, which blocks its own tile): the open neighbours nearest the heir first. As `set_route`.
+func route_beside(target: Vector2i) -> Dictionary:
+	var spots: Array = []
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			if dx != 0 or dz != 0:
+				spots.append(target + Vector2i(dx, dz))
+	spots.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := Vector2(a - heir).length()
+		var db := Vector2(b - heir).length()
+		return da < db or (da == db and (a.x < b.x or (a.x == b.x and a.y < b.y))))
+	var last := {"ok": false, "why": _text("no_route"), "steps": 0}
+	for s in spots:
+		if Vector2(s - target).length() > float(GameWoods.setting("reach")):
+			continue
+		last = set_route(s)
+		if bool(last["ok"]):
+			return last
+	return last
 
 
 ## The heir takes the next tile of the route. False when there is no route or the way is now blocked (the route is dropped).
@@ -1109,6 +1157,24 @@ func order_party(order: String, only: String = "") -> Array:
 
 ## The storey the build controls work on: 0 is the ground floor, 1 and up are above it (not saved; a visit starts on the ground).
 var build_level := 0
+var build_timber := ""   # the wood or planks the build bar pays a piece's wood in ("" draws on the stores, GameWoods.pay); runtime only
+
+
+## Steps the build bar's wood on through what the stores hold (GameWoods.held), then back to "" (the stores' own order).
+func cycle_timber() -> String:
+	var ids: Array = [""]
+	for h in GameWoods.held(d):
+		ids.append(str(h["id"]))
+	var i := ids.find(build_timber)
+	build_timber = str(ids[(i + 1) % ids.size()])
+	return build_timber
+
+
+## The build bar's wood, as the button says it.
+func timber_line() -> String:
+	if build_timber == "" or GameCraft.have(d, build_timber) <= 0:
+		return GameWoods.text("timber_auto")
+	return GameWoods.text("timber_pick", {"wood": GameMaterials.name_of(build_timber), "n": GameCraft.have(d, build_timber)})
 
 
 ## The layer of the build level (GameBuild's y).
@@ -1139,7 +1205,7 @@ func build_check(kind: String, dx: int, dz: int) -> String:
 	if space != "world":
 		return _text("indoors")
 	var t := heir + Vector2i(dx, dz)
-	return GameBuild.check(d, kind, t.x, build_y(), t.y)
+	return GameBuild.check(d, kind, t.x, build_y(), t.y, build_timber)
 
 
 ## Takes the piece on the tile `dx, dz` from the heir down, with its refund (GameBuild.remove): {ok, text}.
@@ -1177,6 +1243,32 @@ func forage() -> Dictionary:
 			out["text"] = "%s %s" % [out["text"], GameFishing.text("worms", {"heir": d.heir.name, "n": worms})]
 		log.append({"kind": "forage", "text": str(out["text"])})
 		dirty.append(Vector2i(int(out["x"]), int(out["z"])))
+	return out
+
+
+## Fells a tree (GameWoods.chop): the one at `target` when it stands within reach of the heir, else the nearest one in reach. Not
+## indoors, upstairs or in a fight. {ok, text, x, z, lines, ended?}: the tile goes to `dirty` (a stump now), the line to the log; the
+## seconds it took ran on the world clock, and `ended` says those years ended the heir's life. Never called by the autopilot.
+func chop(target: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+	if space != "world":
+		return {"ok": false, "text": GameWoods.text("indoors")}
+	if storey() > 0:
+		return {"ok": false, "text": GameWoods.text("upstairs")}
+	if d.battle != null:
+		return {"ok": false, "text": GameWoods.text("fight")}
+	var at := target
+	if at.x < 0 or Vector2(at - heir).length() > float(GameWoods.setting("reach")) or GameWoods.species_at(d, at.x, at.y) == "":
+		var t := GameWoods.nearest(d, heir.x, heir.y)
+		if t.is_empty():
+			return {"ok": false, "text": GameWoods.text("no_tree")}
+		at = Vector2i(int(t["x"]), int(t["z"]))
+	var out := GameWoods.chop(d, at.x, at.y)
+	if out["ok"]:
+		log.append({"kind": "chop", "text": str(out["text"])})
+		dirty.append(at)
+		GamePath.sync(path_cache, d)   # the felled tile no longer blocks the companions' routes
+		if d.state != "life":
+			out["ended"] = true
 	return out
 
 
@@ -1237,7 +1329,7 @@ func build(kind: String, dx: int, dz: int) -> Dictionary:
 	if space != "world":
 		return {"ok": false, "text": _text("indoors")}
 	var to := heir + Vector2i(dx, dz)
-	var out := GameBuild.place(d, kind, to.x, build_y(), to.y)
+	var out := GameBuild.place(d, kind, to.x, build_y(), to.y, build_timber)
 	if out["ok"]:
 		log.append({"kind": "build", "text": str(out["text"])})
 	return out
@@ -1262,7 +1354,7 @@ func build_house(w: int, h: int, dx: int, dz: int) -> Dictionary:
 	if build_level != 0:
 		return {"ok": false, "text": _text("house_ground"), "rect": Rect2i()}
 	var door := heir + Vector2i(dx, dz)
-	var out := GameBuild.build_house(d, w, h, door.x, door.y)
+	var out := GameBuild.build_house(d, w, h, door.x, door.y, true, build_timber)
 	out["rect"] = house_rect(w, h, dx, dz)
 	if out["ok"]:
 		log.append({"kind": "build", "text": str(out["text"])})

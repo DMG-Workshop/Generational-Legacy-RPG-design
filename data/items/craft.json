@@ -16,6 +16,7 @@
     "quality_per_level": 0.06,
     "quality_per_craft_quality": 10,
     "quality_roll_max": 2,
+    "prefer_quality": 2,
     "quality_floor": 0,
     "counter": "crafted",
     "brew_counter": "brewed"
