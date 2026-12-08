@@ -9,12 +9,16 @@
 ## arrow keys, or use the keys under it. A tap on bare ground selects the spot, whose card drops a named pin with a note there (the family's
 ## own pins, GameMapPins, are teardrops on the map and a key each in the row of pins); a tap on a waygate opens its card (GameGateTrips: walk
 ## to the gate, or, from an arch, step through to it). What a key cannot do is said as text under it, never in a tooltip.
+##
+## With the Graphics setting World view at 2.5D the picture is a relief model (ui/play/world_map3d.gd): the same view, the markers as
+## billboards on the ground, hit where they are drawn; a drag with the right button or Page Up and Page Down tilts it (not with reduced motion).
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
+const WorldMap3D := preload("res://ui/play/world_map3d.gd")
 
 var dynasty: GameDynasty
 var sb: GameSandbox = null          # the open world as it runs, for Walk there and Book travel (none: the card only pins)
@@ -36,6 +40,7 @@ var card: VBoxContainer
 var image: Image
 var texture: ImageTexture
 var _skin: Control                  # a hidden stand-in for a pane, so the skin's helpers dress the card as they dress the house's rows
+var map3d: Node = null              # the relief model when the World view is 2.5D (WorldMap3D), else none: the flat picture
 
 
 ## The picture of the world: one pixel a cell, in the tile view's colours.
@@ -58,6 +63,7 @@ class MapCanvas extends Control:
 	var _dragged := false             # the press has moved past the tap's slop: it is a pan, not a tap
 	var _touches := {}                # finger index -> position, for the pinch
 	var _span := 0.0                  # the distance between two fingers at the last pinch step
+	var _tilting := false             # 2.5D: the right button is down, tilting the model
 
 	func _init() -> void:
 		clip_contents = true
@@ -66,9 +72,13 @@ class MapCanvas extends Control:
 	func _view() -> GameMapView:
 		return panel.view
 
-	## The pixel a map cell's middle is drawn at, with the view's zoom and pan.
+	## The pixel a map cell's middle is drawn at, with the view's zoom and pan (in 2.5D: the ground of its column).
 	func _at(c: Vector2i) -> Vector2:
-		return _view().cell_px(c, size)
+		return panel.map3d.cell_px(c) if panel.map3d != null else _view().cell_px(c, size)
+
+	## The pixel a world tile's middle is drawn at.
+	func _tile(t: Vector2i) -> Vector2:
+		return panel.map3d.tile_px(t) if panel.map3d != null else _view().tile_px(t, size)
 
 	func _cell_px() -> Vector2:
 		return size / float(GameWorldMap.cells()) * _view().zoom
@@ -78,7 +88,16 @@ class MapCanvas extends Control:
 
 	## The marker of `list` (dicts with x and z, a tile) under a point of the picture (within a fingertip or a few pixels), or {}.
 	func _hit(list: Array, p: Vector2, reach_px: float) -> Dictionary:
-		return _view().nearest(list, p, size, reach_px)
+		if panel.map3d == null:
+			return _view().nearest(list, p, size, reach_px)
+		var best := {}
+		var best_d := reach_px
+		for m in list:
+			var dist := _tile(Vector2i(int(m["x"]), int(m["z"]))).distance_to(p)
+			if dist <= best_d:
+				best_d = dist
+				best = m
+		return best
 
 	func _reach(setting_key: String, group: String) -> float:
 		var px := float(GameWorldMap.data()[group][setting_key])
@@ -88,7 +107,16 @@ class MapCanvas extends Control:
 	func town_at(p: Vector2) -> Dictionary:
 		var cell := _cell_px()
 		var reach_px := float(UiSettings.setting("touch_target_px")) * 0.5 if UiSettings.touch() else 14.0
-		var at := _view().to_map(p, size) * float(GameWorldMap.cells())
+		if panel.map3d != null:   # in 2.5D a town is hit where its billboard stands
+			var best := {}
+			var best_d := reach_px
+			for m in GameWorldMap.town_markers(panel.dynasty):
+				var dist: float = panel.map3d.marker_px(m).distance_to(p)
+				if dist <= best_d:
+					best_d = dist
+					best = m
+			return best
+		var at :=_view().to_map(p, size) * float(GameWorldMap.cells())
 		return GameWorldMap.town_near_cell(panel.dynasty, at, reach_px / maxf(cell.x, 1.0))
 
 	func pin_at(p: Vector2) -> Dictionary:
@@ -111,7 +139,7 @@ class MapCanvas extends Control:
 		if not m.is_empty():
 			panel.select(str(m["id"]))
 			return
-		panel.select_spot(_view().tile_at(p, size))
+		panel.select_spot(panel.map3d.tile_at(p) if panel.map3d != null else _view().tile_at(p, size))
 
 	func _gui_input(event: InputEvent) -> void:
 		var v := _view()
@@ -121,6 +149,9 @@ class MapCanvas extends Control:
 				if mb.pressed:
 					v.step(1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1, mb.position, size, true)
 					panel.view_changed()
+				accept_event()
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and panel.map3d != null:   # 2.5D: a drag with the right button tilts the model
+				_tilting = mb.pressed
 				accept_event()
 			elif mb.button_index == MOUSE_BUTTON_LEFT:
 				if mb.pressed:
@@ -135,7 +166,11 @@ class MapCanvas extends Control:
 				accept_event()
 		elif event is InputEventMouseMotion:
 			var mm := event as InputEventMouseMotion
-			if _pressing and _touches.size() < 2:
+			if _tilting and panel.map3d != null:
+				if absf(mm.relative.y) > 0.0 and panel.map3d.tilt(-mm.relative.y / float(WorldMap3D.setting("tilt_px"))):
+					panel.view_changed()
+				accept_event()
+			elif _pressing and _touches.size() < 2:
 				if not _dragged and mm.position.distance_to(_press) > float(GameWorldMap.data()["view"]["tap_slop_px"]):
 					_dragged = true
 				if _dragged:
@@ -185,6 +220,10 @@ class MapCanvas extends Control:
 				KEY_DOWN: dir = Vector2.DOWN
 				KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: v.step(1, size * 0.5, size)
 				KEY_MINUS, KEY_KP_SUBTRACT: v.step(-1, size * 0.5, size)
+				KEY_PAGEUP, KEY_PAGEDOWN:   # 2.5D: tilt the model
+					if panel.map3d == null:
+						return
+					panel.map3d.tilt(float(WorldMap3D.setting("tilt_step")) * (1.0 if k.keycode == KEY_PAGEUP else -1.0))
 				_: return
 			if dir != Vector2.ZERO:
 				v.nudge(dir)
@@ -215,6 +254,9 @@ class MapCanvas extends Control:
 		return panel.tip_for(str(m["id"]))
 
 	func _draw() -> void:
+		if panel.map3d != null:
+			_draw_3d()
+			return
 		var d: GameDynasty = panel.dynasty
 		var v := _view()
 		draw_texture_rect(panel.texture, Rect2(v.from_map(Vector2.ZERO, size), size * v.zoom), false)
@@ -293,6 +335,60 @@ class MapCanvas extends Control:
 			draw_circle(hp, r * 0.5 + 1.0, ink)
 			draw_circle(hp, r * 0.5, Color(0.95, 0.3, 0.3))
 
+	## The 2.5D map: the relief model's picture with its billboards, and over it the names, the selection and the marks that have no
+	## billboard (trials, waygates, the family's pins, the selected spot, the goal), each at the ground it stands on.
+	func _draw_3d() -> void:
+		var d: GameDynasty = panel.dynasty
+		var m3 = panel.map3d
+		m3.set_view(_view(), size)
+		m3.sync_marks(GameTravel.pin_tile(d) if GameTravel.has_pin(d) else GameTravel.NONE)
+		draw_rect(Rect2(Vector2.ZERO, size), WorldMap3D._rgb(WorldMap3D.setting("background")))
+		draw_texture_rect(m3.texture(), m3.picture_rect(), false)
+		var mpx := float(GameWorldMap.setting("marker_px"))
+		var font := ThemeDB.fallback_font
+		var ink := Color(0.1, 0.08, 0.14)
+		for m in GameWorldMap.markers(d):
+			var at: Vector2 = m3.marker_px(m)
+			if not _near_screen(at):
+				continue
+			if str(m["id"]) == panel.selected:
+				draw_arc(at, mpx * 2.2, 0.0, TAU, 28, Kit.ACCENT, 3.0)
+			if bool(m["known"]):
+				var lp := at + Vector2(m3.half_w_px(WorldMap3D.icon_of(m)) + 3.0, 4.0)
+				draw_string_outline(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+				draw_string(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		for m in GameWorldMap.trial_markers(d):
+			var tp := _tile(Vector2i(int(m["x"]), int(m["z"])))
+			var tq := maxf(3.0, mpx * 0.55)
+			var tcol: Color = Kit.good() if bool(m["passed"]) else Color(0.8, 0.55, 0.95)
+			var tri := PackedVector2Array([tp + Vector2(0, -tq), tp + Vector2(tq, tq * 0.8), tp + Vector2(-tq, tq * 0.8)])
+			draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(0, -1), tri[1] + Vector2(1.5, 1), tri[2] + Vector2(-1.5, 1)]), ink)
+			draw_colored_polygon(tri, tcol)
+		for m in GameGates.markers(d):   # a waygate: a square in the colour of its state
+			var gp := _tile(Vector2i(int(m["x"]), int(m["z"])))
+			var gq := maxf(3.0, mpx * 0.5)
+			draw_rect(Rect2(gp - Vector2(gq, gq), Vector2(gq, gq) * 2.0), ink)
+			draw_rect(Rect2(gp - Vector2(gq - 1.0, gq - 1.0), Vector2(gq - 1.0, gq - 1.0) * 2.0), GateArt.icon_color(str(m["mode"])))
+			if str(m["id"]) == panel.selected_gate:
+				draw_arc(gp, gq * 2.0, 0.0, TAU, 28, Kit.ACCENT, 3.0)
+		for m in GameMapPins.markers(d):
+			var pp := _tile(Vector2i(int(m["x"]), int(m["z"])))
+			if not _near_screen(pp):
+				continue
+			_drop(pp, mpx, ink, bool(m["tracked"]), int(m["id"]) == panel.selected_pin)
+			draw_string_outline(font, pp + Vector2(mpx * 0.9, -mpx * 1.6), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+			draw_string(font, pp + Vector2(mpx * 0.9, -mpx * 1.6), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.92, 0.6))
+		if panel.selected_spot != GameTravel.NONE:
+			var sp := _tile(panel.selected_spot)
+			draw_line(sp + Vector2(-8, 0), sp + Vector2(8, 0), ink, 4.0)
+			draw_line(sp + Vector2(0, -8), sp + Vector2(0, 8), ink, 4.0)
+			draw_line(sp + Vector2(-8, 0), sp + Vector2(8, 0), Kit.ACCENT, 2.0)
+			draw_line(sp + Vector2(0, -8), sp + Vector2(0, 8), Kit.ACCENT, 2.0)
+		var g := GoalView.current()
+		if not g.is_empty() and g["tile"] != GameGoal.NONE:
+			var gt: Vector2i = g["tile"]
+			GoalView.paint_map(self, d, Vector2.ZERO, mpx, _at(GameWorldMap.cell_of(gt.x, gt.y)))   # (a cell of no size: the marker goes at the origin given)
+
 	## One of the family's pins: a teardrop with its point on the place.
 	func _drop(at: Vector2, s: float, ink: Color, tracked: bool, chosen: bool) -> void:
 		var head := at + Vector2(0, -s * 1.5)
@@ -347,8 +443,9 @@ func _ready() -> void:
 	_skin.set_meta("pane", "world_map_panel")
 	_skin.visible = false
 	add_child(_skin)
-	image = make_image(dynasty)
-	texture = ImageTexture.create_from_image(image)
+	if not WorldMap3D.wanted():   # (the flat picture; in 2.5D the relief model is drawn instead)
+		image = make_image(dynasty)
+		texture = ImageTexture.create_from_image(image)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", Kit.style(Color("#1a1828"), 8, Kit.ACCENT))
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -392,6 +489,9 @@ func _ready() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 6)
 	body.add_child(left)
+	if WorldMap3D.wanted():   # the World view is 2.5D: the relief model in place of the flat picture
+		map3d = WorldMap3D.new()
+		map3d.setup(dynasty, heir_tile)
 	canvas = MapCanvas.new()
 	(canvas as MapCanvas).panel = self
 	canvas.name = "Canvas"
@@ -399,6 +499,8 @@ func _ready() -> void:
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	canvas.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # a square, whatever the room beside it
 	left.add_child(canvas)
+	if map3d != null:
+		canvas.add_child(map3d)
 	left.add_child(_zoom_row(side))
 	var here := Kit.label(GameWorldMap.here_line(dynasty), 14, Kit.TEXT)
 	here.name = "HereLine"
