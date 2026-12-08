@@ -34,6 +34,8 @@ var walk_place := ""               # the town that walk is for
 var walk_replans := 0              # how many times it has been planned again after being stopped
 var _occupied := {}                # "x,z" -> true, the tiles a creature stands on at spawn time
 var camp: Dictionary = {}          # the camp pitched on the open world (GameCamp): {x, z, since, rests, cooks}, {} for none; runtime only, never saved
+var delve_at := Vector2i(-1, -1)   # the entrance of the mine or cave the heir is down (GameDelve), (-1, -1) for none; runtime only
+var delve_y := 0                   # the depth the heir stands at down there (GameDelve); runtime only
 
 
 ## A sandbox for a dynasty, with the heir where the text game has them and the world kept round them.
@@ -120,6 +122,8 @@ func storey() -> int:
 
 ## "Upstairs, storey 1." while above the ground, else the room the heir is in (or "").
 func place_line() -> String:
+	if GameDelve.in_mine(self):
+		return GameDelve.status_line(self)
 	if space != "world":
 		if realm_here() != "":
 			var rh := GameRealmLife.hint(d, realm_here(), heir.x, heir.y)
@@ -164,6 +168,10 @@ func can_step(dx: int, dz: int) -> Dictionary:
 	if space != "world":
 		# Indoors the heir walks the floor, a tile at a time, never cutting a corner of a wall.
 		var diagonal := dx != 0 and dz != 0
+		if GameDelve.in_mine(self):
+			if not GameDelve.passable(interior, to.x, to.y) or (diagonal and not (GameDelve.passable(interior, heir.x + dx, heir.y) and GameDelve.passable(interior, heir.x, heir.y + dz))):
+				return {"ok": false, "why": _text("blocked")}
+			return {"ok": true, "why": ""}
 		if not GameInterior.passable(interior, to.x, to.y) or (diagonal and not (GameInterior.passable(interior, heir.x + dx, heir.y) and GameInterior.passable(interior, heir.x, heir.y + dz))):
 			return {"ok": false, "why": _text("blocked")}
 		return {"ok": true, "why": ""}
@@ -194,7 +202,9 @@ func move(dx: int, dz: int) -> Dictionary:
 	_arrive()
 	GameTravel.after_step(self)   # a pin the heir has come to comes off
 	refresh()
-	if space != "world":
+	if GameDelve.in_mine(self):
+		GameDelve.arrive(self)
+	elif space != "world":
 		_dungeon_arrive()
 	return {"ok": true, "why": ""}
 
@@ -293,6 +303,8 @@ func refresh() -> void:
 	if storey() == 0:
 		for lm in GameWildsSites.discover_near(d, heir.x, heir.y):
 			log.append({"kind": "site", "text": GameWilds.text("found", {"heir": d.heir.name, "name": GameWildsSites.name_of(lm)})})
+		for line in GameDelve.discover_near(d, heir.x, heir.y):   # cave mouths in the hills (GameDelve)
+			log.append({"kind": "site", "text": str(line)})
 		for gid in GameGates.discover_near(d, heir.x, heir.y):
 			log.append({"kind": "site", "text": GameGates.text("gate_found", {"heir": d.heir.name, "name": GameGates.name_of(str(gid))})})
 		GameGates.tend(d)
@@ -421,6 +433,8 @@ func enter() -> Dictionary:
 
 ## Goes out by the entrance, back to the door on the open world. {ok, text}.
 func leave() -> Dictionary:
+	if GameDelve.in_mine(self):
+		return GameDelve.leave(self)
 	if space == "world":
 		return {"ok": false, "text": _text("no_door")}
 	if heir != GameInterior.entry():
@@ -647,6 +661,8 @@ func cast(id: String) -> Dictionary:
 ## The Use action: out by the entrance of an interior; on the open world, in by a door, else what the room the heir stands in
 ## lets them do (a bedroom the family built: rest). {ok, text}.
 func use() -> Dictionary:
+	if GameDelve.in_mine(self):
+		return GameDelve.use(self)
 	if space != "world":
 		if heir != GameInterior.entry():
 			var realm_use := _realm_use() if realm_here() != "" else {}
@@ -673,6 +689,8 @@ func use() -> Dictionary:
 		return leave()
 	if door_here() != "":
 		return enter()
+	if storey() == 0 and not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
+		return GameDelve.enter(self)   # down the family's mine, or into a cave mouth
 	if storey() == 0:
 		var who := GameTalk.beside(d, heir, GameDay.hour(d))
 		if not who.is_empty():
@@ -857,6 +875,8 @@ func rival_meeting() -> Dictionary:
 ## Climbs from where the heir stands: `dir` -1 up (the cell must be stairs and the one above something to stand on), +1 down
 ## (the cell below must be stairs). The build level follows the heir. {ok, why}.
 func climb(dir: int) -> Dictionary:
+	if GameDelve.in_mine(self):
+		return GameDelve.climb(self, dir)
 	if space != "world":
 		return {"ok": false, "why": _text("indoors")}
 	var ground := GamePath.world_ground(d)
@@ -913,6 +933,8 @@ func step(ticks: int = 1) -> void:
 		if space != "world":
 			if realm_here() != "":
 				_realm_tick()
+			elif GameDelve.in_mine(self):
+				GameDelve.tick(self)
 			else:
 				_dungeon_tick()
 			continue   # the open world is outside: its creatures and companions wait
@@ -1191,6 +1213,25 @@ func dig(depth: int) -> Dictionary:
 	return out
 
 
+## The Dig action of the screen. In a mine or cave: cuts the cell the heir faces (`dx`, `dz`; none is straight down). On the open
+## world's ground floor: goes down the family's mine or a cave mouth on the heir's tile, else opens a mine there (GameDelve's rule).
+## {ok, text, wait}.
+func mine_action(dx: int, dz: int) -> Dictionary:
+	if GameDelve.in_mine(self):
+		return GameDelve.dig(self, dx, 0, dz)
+	if space != "world":
+		return {"ok": false, "text": _text("indoors")}
+	if storey() > 0:
+		return {"ok": false, "text": _text("upstairs_dig")}
+	if not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
+		return GameDelve.enter(self)
+	var o := GameDelve.open_mine(d, heir.x, heir.y)
+	if o["ok"]:
+		log.append({"kind": "mine", "text": str(o["text"])})
+		dirty.append(heir)
+	return o
+
+
 ## Places a piece on the tile `dx, dz` from the heir at the surface (`GameBuild.place`): {ok, text}.
 func build(kind: String, dx: int, dz: int) -> Dictionary:
 	if space != "world":
@@ -1368,6 +1409,9 @@ func after_fight() -> void:
 	if d.last_xp_line != "":
 		log.append({"kind": "fight", "text": d.last_xp_line})   # "+N XP" in the journal
 		d.last_xp_line = ""
+	if not fight_foes.is_empty() and GameDelve.in_mine(self):
+		GameDelve.after_fight(self)
+		return
 	if not fight_foes.is_empty():
 		_after_dungeon_fight()
 		return

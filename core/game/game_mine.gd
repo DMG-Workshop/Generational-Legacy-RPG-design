@@ -304,6 +304,15 @@ static func dig(d: GameDynasty, site: String, x: int, y: int, z: int, strength: 
 	return out
 
 
+## Marks one cell open without digging it: no yield, no strain (a mine's mouth, a ladder's foot).
+static func mark_open(d: GameDynasty, site: String, x: int, y: int, z: int) -> void:
+	if y < 0 or y > int(setting("max_depth")) or is_dug(d, site, x, y, z):
+		return
+	var st: Dictionary = d.mine.get(site, {})
+	_mark(st, x, y, z)
+	d.mine[site] = st
+
+
 # ---------------------------------------------------------------- saving
 
 ## The mine as it is saved: only known shapes, in range, merged; {} for anything else.
@@ -357,6 +366,7 @@ static func load_state(v: Variant) -> Dictionary:
 						gates.append({"region": str(g["region"]), "at": [int(g["at"][0]), int(g["at"][1]), int(g["at"][2])]})
 		if not gates.is_empty():
 			st["gateways"] = gates
+		st.merge(GameDelve.clean_site(src))   # the family's mines, cave mouths, finds and cart
 		if not st.is_empty():
 			out[str(site)] = st
 	return out
