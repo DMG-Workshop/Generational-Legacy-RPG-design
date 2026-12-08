@@ -14,6 +14,7 @@
 extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
+const GoalView := preload("res://ui/play/goal_view.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const Diff := preload("res://tools/screenshot_diff.gd")
@@ -111,6 +112,12 @@ const LOOK_SHOTS := [
 	["world_25d_rain", DESKTOP, false, "world25d_rain"],
 	["world_25d_interior", DESKTOP, false, "world25d_interior"],
 	["world_25d_camp", DESKTOP, false, "world25d_camp"],
+	["world_25d_loot", DESKTOP, false, "world25d_loot"],
+	["world_25d_signs", DESKTOP, false, "world25d_signs"],
+	["world_25d_glowcaps", DESKTOP, false, "world25d_glowcaps"],
+	["world_25d_mine", DESKTOP, false, "world25d_mine"],
+	["world_25d_fog", DESKTOP, false, "world25d_fog"],
+	["world_25d_festival", DESKTOP, false, "world25d_festival"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -331,6 +338,73 @@ func _screen(what: String) -> void:
 			var scr2: Control = app.current
 			GameSmoke.light(d, float(scr2.sb.heir.x) + 5.5, float(scr2.sb.heir.y) - 2.5)
 			scr2._process(0.0)
+			await _frames(3)
+		"world25d_loot", "world25d_signs", "world25d_glowcaps", "world25d_mine", "world25d_fog", "world25d_festival":
+			# (look-only, the remaining gaps) loot on the ground with the move marker's ring and a chosen companion; a signpost's tags by
+			# the road with the ground's edges and shadows; glowcaps in a forest at night; a shaft and tunnel dug deep; the fog's veil; a
+			# festival's bunting and a trial site's ring in the town
+			var place: String = {"world25d_loot": "drops", "world25d_signs": "roadside", "world25d_glowcaps": "wilds_forest", "world25d_mine": "river",
+				"world25d_fog": "wilds_swamp", "world25d_festival": "town"}[what]
+			if what == "world25d_fog":
+				d.world.weather_id = "fog"
+			await _open_world(place)
+			var sc: Control = app.current
+			if what in ["world25d_loot", "world25d_mine", "world25d_festival"]:   # on the homestead's open plot (nothing built), where nothing hides them
+				var plot := GameBuild.base()
+				var to := Vector2i(int(plot["x"]), int(plot["z"]) + 2)
+				for p in d.drops:
+					p["x"] = float(p["x"]) + float(to.x - sc.sb.heir.x)
+					p["z"] = float(p["z"]) + float(to.y - sc.sb.heir.y)
+				sc.sb.heir = to
+				sc.sb.creatures.clear()
+				sc.sb.companions = GameCompanions.agents_for(d, float(to.x) + 0.5, float(to.y) + 0.5)
+			if what == "world25d_signs":   # beside the nearest signpost, so its name tag shows
+				var best := 1e9
+				for p in GameRoads.posts_in(d, Rect2i(sc.sb.heir.x - 20, sc.sb.heir.y - 20, 40, 40)):
+					var dd := Vector2(float(p["x"]), float(p["z"])).distance_to(Vector2(sc.sb.heir))
+					if dd < best:
+						best = dd
+						sc.sb.heir = Vector2i(int(p["x"]) + 2, int(p["z"]) + 1)
+				sc.sb.companions = GameCompanions.agents_for(d, float(sc.sb.heir.x) + 0.5, float(sc.sb.heir.y) + 0.5)
+				sc.zoom = 1.6
+			var h: Vector2i = sc.sb.heir
+			if what == "world25d_loot":
+				sc.sb.route = [h + Vector2i(3, -2)]
+				sc._walk_wait = 1000.0
+				if not sc.sb.companions.is_empty():
+					var a: Dictionary = sc.sb.companions[0]
+					sc.selected_companion = str(a["id"])
+					a["order"] = "stay"
+					a["post_x"] = float(h.x) - 3.5
+					a["post_z"] = float(h.y) - 1.5
+				sc.zoom = 1.6
+			if what == "world25d_glowcaps":
+				d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
+				for r in range(0, 60):   # a tile near the heir with glowcaps round it
+					var c := h + Vector2i(r, r / 2)
+					if GameNightLife.glow_in(d, Rect2i(c.x - 4, c.y - 4, 8, 8)).size() >= 2:
+						sc.sb.heir = c
+						break
+				sc.sb.companions = GameCompanions.agents_for(d, float(sc.sb.heir.x) + 0.5, float(sc.sb.heir.y) + 0.5)
+			if what == "world25d_mine":
+				var dug := {}
+				dug["%d,%d" % [h.x + 2, h.y]] = [[0, 22]]
+				for k in range(1, 6):
+					dug["%d,%d" % [h.x + 2 + k, h.y]] = [[14, 16]]
+					dug["%d,%d" % [h.x + 2, h.y + k]] = [[20, 22]]
+				d.mine = {GameWorldGen.MINE_SITE: {"dug": dug}}
+				sc.sb.dirty.append(h + Vector2i(2, 0))   # (the pit at the first depth is the chunk's own: built again)
+				sc.zoom = 1.4
+			if what == "world25d_festival":
+				sc.zoom = 1.3
+			sc._process(0.0)
+			if what == "world25d_festival":
+				sc.view3d.extras._bunting([{"x": h.x + 1, "z": h.y - 2}], Color.WHITE)
+				sc.view3d.extras._sites([{"x": h.x - 7, "z": h.y + 3, "passed": false}, {"x": h.x + 8, "z": h.y + 4, "passed": true}])
+			if what == "world25d_loot":   # the goal's arrow over a tile in sight
+				GoalView._shown = {"tile": h + Vector2i(5, -4), "label": "Walk to the marker", "kind": "marker"}
+				sc.view3d.extras._goal(h + Vector2i(5, -4))
+			sc.overlay.queue_redraw()
 			await _frames(3)
 		"world25d_homestead", "world25d_dollhouse", "world25d_upstairs", "world25d_build", "world25d_gate", "world25d_gate_night", "world25d_preview":
 			# (look-only) the 2.5D view of the family's two-storey house (inside it with its lid lifted, or at its door with the lid half

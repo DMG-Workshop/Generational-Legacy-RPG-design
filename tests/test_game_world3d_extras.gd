@@ -243,7 +243,8 @@ func test_screen() -> void:
 	# the move marker's ring on the ground
 	UiSettings.set_access("reduced_motion", true)
 	var to := sb.heir + Vector2i(4, 2)
-	map.move_marker.update(to, sb.heir, false, 0.016)
+	sb.route = [to]   # (the marker follows the route: a click's walk; held still so no step is taken)
+	map._walk_wait = 1000.0
 	map._process(0.0)
 	ok(e.ring.visible and e.ring.mesh != null and e.ring.get_meta("tile") == to, "the move marker is a ring on the ground at its tile")
 	if e.ring.mesh != null:
@@ -253,7 +254,8 @@ func test_screen() -> void:
 		ok(absf(mid.y - v.stand_y(float(to.x) + 0.5, float(to.y) + 0.5)) < 0.2, "lying on the ground")
 		var r := MoveMarker_radius()
 		ok(absf(bb.size.x * 0.5 - r - float(Extras.setting("ring")["width"]) * 0.5 - float(Extras.setting("ring")["edge"])) < 0.02, "with reduced motion it does not breathe: %s" % str(bb.size))
-	map.move_marker.clear()
+	sb.route = []
+	sb.heir = to
 	map._process(0.0)
 	ok(not e.ring.visible, "no marker, no ring")
 	# the chosen companion's ring and post

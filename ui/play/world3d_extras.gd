@@ -128,7 +128,7 @@ func setup(v) -> void:
 	_mat_flat = _material(true, true)
 	_mat_flat.render_priority = 1
 	_mat_blob = _material(true, true)
-	_mat_blob.albedo_texture = GroundArt.glow_texture()
+	_mat_blob.albedo_texture = blob_texture()
 	_mat_blob.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	_mat_add = _material(true, true)
 	_mat_add.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -167,6 +167,22 @@ func setup(v) -> void:
 	bunting = _mesh("Bunting", _material(false, false))
 	under = _mesh("Underground", _mat_under)
 	glints = _mesh("Glints", _mat_glint)
+
+
+static var _blob_tex: Texture2D = null
+
+
+## A soft round shadow: solid in the middle, fading over its outer half (the view from above's shadow under a figure, softened).
+static func blob_texture() -> Texture2D:
+	if _blob_tex == null:
+		var n := 32
+		var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var r := Vector2(float(x) + 0.5 - float(n) * 0.5, float(y) + 0.5 - float(n) * 0.5).length() / (float(n) * 0.5)
+				img.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - r) / 0.5, 0.0, 1.0)))
+		_blob_tex = ImageTexture.create_from_image(img)
+	return _blob_tex
 
 
 ## The overlay tile set's picture (GroundArt.overlay_set): the edges, the foam and the shadow shapes, laid flat on the ground here.
@@ -242,7 +258,7 @@ func update(s: Dictionary, look: Dictionary, _dt: float) -> void:
 
 func _marks(pr: Dictionary) -> void:
 	var budget := int(setting("marks")["builds_per_frame"])
-	var first := marks.is_empty()
+	var first: bool = marks.is_empty() or view._jumped   # the first view, and the view after a jump, whole (as the chunks are)
 	var todo: Array = []
 	for c in view.chunks:
 		var node: Node3D = view.chunks[c]
@@ -872,6 +888,7 @@ func under_mesh(cells: Array, with_glints := true) -> Dictionary:
 				continue
 			var shade := 0.85 if sv.y != 0 else 1.0
 			view._side(st, cv.x + sv.x, cv.z + sv.y, Vector2i(-sv.x, -sv.y), lo, hi, Color(base.r * shade, base.g * shade, base.b * shade, alpha))
+			view._side(st, cv.x + sv.x, cv.z + sv.y, Vector2i(-sv.x, -sv.y), hi - float(gk["seam"]), hi, Color(base.r * 0.45, base.g * 0.45, base.b * 0.45, alpha))   # the seam at the cell's top: the depths read as steps
 			faces += 1
 			if not with_glints:
 				continue
@@ -885,7 +902,7 @@ func under_mesh(cells: Array, with_glints := true) -> Dictionary:
 				var hsh := GroundArt.mix(cv.x * 31 + sv.x, cv.y * 17 + k, cv.z * 13 + sv.y)
 				var u := (float(hsh & 0xff) / 255.0 - 0.5) * 0.75
 				var vv := float((hsh >> 8) & 0xff) / 255.0
-				var p := plane + along * u + Vector3.UP * (lo + 0.15 + vv * (cell_h - 0.3))
+				var p := plane + along * u + Vector3.UP * (lo + cell_h * (0.2 + vv * 0.6))
 				var up := Vector3.UP * gsz * 0.5
 				var side := along * gsz * 0.5
 				gs.set_color(oc)
@@ -940,7 +957,7 @@ static func problems(dat: Dictionary) -> Array:
 		"ring": ["lift", "segments", "width", "edge"], "select": ["radius", "width", "post"], "goal": ["lift", "size", "bob", "bob_hz"],
 		"drops": ["height", "lift", "beam_width", "beam_alpha"], "glowcaps": ["height", "halo", "halo_alpha", "pulse_hz"],
 		"bunting": ["height", "sag", "flag", "line", "pole"], "site_ring": ["radius", "width", "passed", "open"],
-		"underground": ["cell", "alpha", "max_cells", "glint", "glints_per_face", "twinkle_hz", "layers", "ores"], "perf": []}
+		"underground": ["cell", "seam", "alpha", "max_cells", "glint", "glints_per_face", "twinkle_hz", "layers", "ores"], "perf": []}
 	for block in want:
 		if not (dat.get(block) is Dictionary):
 			bad.append("%s: %s is missing" % [f, block])
