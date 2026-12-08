@@ -109,6 +109,7 @@ var _moved_at := {}       # key -> the second it last moved
 var _fight: Control = null   # the battle screen, hosted over the map while a creature's fight is on
 var piece_button: Button
 var level_button: Button
+var timber_button: Button   # the build bar's wood: which wood or planks a piece's wood is paid in (GameSandbox.cycle_timber)
 var last_line := "" : set = _set_line   # the latest news: a toast says it (the status strip keeps only the place)
 var pause_closed_frame := -1   # the frame the pause screen was put away in: that frame's Escape does not open it again
 var toast: Control        # the toast layer over everything (Toast)
@@ -117,6 +118,7 @@ var _greet_wait := 0.0
 var _name_tag := {}       # what a click just named: {text, point (tiles), until (msec)}; drawn over it for a moment
 var _hud_wait := 0.0       # seconds to the next refresh of the panes that show the heir and the ground
 var _use_when_there := false   # a double click on something out of reach: use it when the walk gets there
+var _chop_when_there := Vector2i(-1, -1)   # a tree chosen to fell out of reach: fell it when the walk beside it ends
 var _double := false      # the press now down was the second of a double click
 var _bubbles := {}        # a person's id -> {text, until (msec)}: what they just said, over their head
 var _bubble_pos := {}     # a person's id -> where their head was drawn last (screen)
@@ -216,6 +218,9 @@ func _ready() -> void:
 	level_button = Kit.button("", func(): _next_level(), Vector2(104, BAR - 12))
 	build_bar.add_child(level_button)
 	_next_level(false)
+	timber_button = Kit.button("", func(): _next_timber(), Vector2(136, BAR - 12))
+	build_bar.add_child(timber_button)
+	_next_timber(false)
 	build_bar.add_child(Kit.button("Place", func(): _build(), Vector2(88, BAR - 12)))
 	build_bar.add_child(Kit.button("Take down", func(): _remove(), Vector2(108, BAR - 12)))
 	build_bar.add_child(Kit.button("Repair", func(): _repair(), Vector2(88, BAR - 12)))
@@ -279,6 +284,7 @@ func _process(delta: float) -> void:
 	var stepped := false
 	if step_for(mv) != Vector2i.ZERO:
 		_use_when_there = false
+		_chop_when_there = Vector2i(-1, -1)
 		sb.cancel_walk()   # any key or stick ends a walk, whole (GameTravel's legs too)
 		if mode == "build":
 			facing_dir = step_for(mv)   # in build mode the stick aims the piece; the heir stays where they are
@@ -294,8 +300,14 @@ func _process(delta: float) -> void:
 		if _use_when_there and sb.route.is_empty():   # a double click out of reach: they have arrived, so use it
 			_use_when_there = false
 			_use()
+		if _chop_when_there.x >= 0 and sb.route.is_empty():   # beside the tree now: fell it
+			var at := _chop_when_there
+			_chop_when_there = Vector2i(-1, -1)
+			_chop(at)
 	elif _use_when_there and sb.route.is_empty():
 		_use_when_there = false
+	elif _chop_when_there.x >= 0 and sb.route.is_empty():
+		_chop_when_there = Vector2i(-1, -1)
 	if stepped:
 		cam = Vector2.ZERO   # a step drops the look offset; the camera follows the heir on its own
 	_greet_wait -= delta
@@ -461,6 +473,7 @@ func _old_buttons(bar: HBoxContainer) -> void:
 	bar.add_child(Kit.button("Menu", func(): _open_menu(), Vector2(88, BAR - 12)))
 	bar.add_child(Kit.button("Dig", func(): _dig(), Vector2(72, BAR - 12)))
 	bar.add_child(Kit.button("Forage", func(): _forage(), Vector2(88, BAR - 12)))
+	bar.add_child(Kit.button("Chop", func(): _chop(), Vector2(72, BAR - 12)))
 	bar.add_child(Kit.button("Build", func(): _set_mode("walk" if mode == "build" else "build"), Vector2(88, BAR - 12)))
 	bar.add_child(Kit.button("Orders", func(): _toggle_orders(), Vector2(96, BAR - 12)))
 	bar.add_child(Kit.button("Map", func(): _open_world_map(), Vector2(64, BAR - 12)))
@@ -511,6 +524,8 @@ func _slot_do(id: String) -> void:
 			_dig()
 		"forage":
 			_forage()
+		"chop":
+			_chop()
 		"build":
 			_set_mode("walk" if mode == "build" else "build")
 		"cast":
@@ -619,6 +634,8 @@ func _thing_act(named: Dictionary, action: String, tile: Vector2i) -> void:
 			_open_pack("")
 		"camp", "rest", "cook", "strike":
 			last_line = str(GameCamp.act(sb, action)["text"])
+		"chop":
+			_chop_tree(named, tile)
 		"fish":
 			if GameFishing.spot(app.dynasty, sb.heir.x, sb.heir.y).is_empty():
 				last_line = GameFishing.text("walk_bank")   # a click on far water: nothing to cast into from here
@@ -704,6 +721,9 @@ func _double_click(p: Vector2, area: Vector2) -> void:
 		return
 	if named["kind"] == "heir":
 		_open_figure()   # a double click on yourself opens your character: the figure and what is worn
+		return
+	if named["kind"] == "tree":
+		_chop_tree(named, Vector2i(floori(_point_at(p, area).x), floori(_point_at(p, area).y)))   # a double click on a tree fells it
 		return
 	if absi(tile.x - sb.heir.x) <= 1 and absi(tile.y - sb.heir.y) <= 1:
 		_use()
@@ -845,6 +865,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("world_camp") and not _modal_open():
 		get_viewport().set_input_as_handled()
 		_camp()
+	if event.is_action_pressed("world_chop") and not _modal_open() and mode == "walk":
+		get_viewport().set_input_as_handled()
+		_chop()
+		return
 	if event.is_action_pressed("world_fish") and not _modal_open() and mode == "walk":
 		get_viewport().set_input_as_handled()
 		_fish()
@@ -1362,6 +1386,38 @@ func _open_fishing(spot: Dictionary) -> void:
 	_add_pane(panel)
 
 
+## Fells a tree (GameSandbox.chop): the one at `at` when it is in reach, else the nearest. The stump is redrawn on the next frame
+## (the sandbox's dirty tiles), the line said, the stores saved.
+func _chop(at: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+	var r := sb.chop(at)
+	last_line = str(r["text"])
+	if r["ok"]:
+		for e in r.get("lines", []):
+			if e is Dictionary and str(e.get("text", "")) != "":
+				last_line = "%s %s" % [last_line, str(e["text"])]
+		if app.dynasty.state == "life":
+			_save()
+	_refresh_status()
+	queue_redraw()
+	return r
+
+
+## The thing menu's or a double click's tree: felled at once when it is in reach, else the heir walks beside it first.
+func _chop_tree(named: Dictionary, tile: Vector2i) -> void:
+	if Vector2(tile - sb.heir).length() <= float(GameWoods.setting("reach")):
+		_chop(tile)
+		return
+	var planned := sb.route_beside(tile)
+	if planned["ok"]:
+		_chop_when_there = tile
+		_walk_wait = 0.0
+		last_line = str(named["name"])
+	else:
+		last_line = str(planned["why"])
+	cam = Vector2.ZERO
+	queue_redraw()
+
+
 func _forage() -> void:
 	var r := sb.forage()
 	last_line = str(r["text"])
@@ -1441,6 +1497,15 @@ func _next_level(step: bool = true) -> void:
 	if step:
 		sb.cycle_level()
 	level_button.text = "Level: %s" % sb.level_name()
+	_refresh_status()
+	queue_redraw()
+
+
+## The wood button steps through the woods and planks the stores hold, then back to drawing on the stores (GameWoods.pay).
+func _next_timber(step: bool = true) -> void:
+	if step:
+		sb.cycle_timber()
+	timber_button.text = sb.timber_line()
 	_refresh_status()
 	queue_redraw()
 
@@ -1558,6 +1623,8 @@ func _refresh_status() -> void:
 		line = room if line == "" else line
 	if level_button != null:
 		level_button.text = "Level: %s" % sb.level_name()
+	if timber_button != null:
+		timber_button.text = sb.timber_line()
 	_refresh_slots()
 	if cast_button != null:
 		cast_button.visible = GameDungeons.is_dungeon(sb.space) and not GameCasting.self_castable(d).is_empty()

@@ -301,6 +301,8 @@ func _build_shop(shop: String) -> void:
 		_build_casting(shop)
 	if not GameEnchant.row(shop).is_empty():
 		_build_enchant(shop)
+	if shop in GameWoods.setting("saw_shops"):
+		_build_saw()
 	for sv in sdef.get("services", []):
 		if str(sv.get("kind", "")) != "":
 			continue   # casting and enchanting have their own sections above
@@ -322,6 +324,24 @@ func _build_shop(shop: String) -> void:
 		var mid := str(m["id"])
 		var mb := Kit.button("Sell all", func(): _act(GameShops.sell_material(dynasty, shop, mid, 9999)), Vector2(96, 34))
 		rows.add_child(_service_row("%s x%d" % [GameMaterials.name_of(mid), int(m["have"])], "From the family's stores.", "", "%sg each" % GameText.num(int(m["price"])), Kit.TEXT, "", mb))
+
+
+## The carpenter's saw (GameWoods.saw): each wood in the stores, what it saws into and the fee, with a Saw all button.
+func _build_saw() -> void:
+	rows.add_child(_section("Saw logs into planks"))
+	var woods := GameWoods.sawable(dynasty)
+	if woods.is_empty():
+		rows.add_child(Kit.label("No logs in the stores. Fell trees with an axe (key 0) and bring them here.", 14, Kit.dim()))
+	for m in woods:
+		var mid := str(m)
+		var n := GameCraft.have(dynasty, mid)
+		var plan := GameWoods.saw_plan(dynasty, mid, n)
+		var b := Kit.button("Saw all", func(): _act(GameWoods.saw(dynasty, mid, n)), Vector2(96, 34))
+		b.disabled = not bool(plan["ok"])
+		if not bool(plan["ok"]):
+			b.tooltip_text = str(plan["why"])
+		var into := "%d %s" % [int(plan["planks"]), GameMaterials.name_of(str(plan["plank"])).to_lower()]
+		rows.add_child(_service_row("%s logs x%d" % [GameMaterials.name_of(mid), n], "Sawn into %s." % into, "", "%sg" % GameText.num(int(plan["fee"])), Kit.TEXT, "", b, _afford(int(plan["fee"]))))
 
 
 ## A casting shop's section (GameCasting): the spells it will cast for the party, each with what it does, the price and a Cast button (disabled

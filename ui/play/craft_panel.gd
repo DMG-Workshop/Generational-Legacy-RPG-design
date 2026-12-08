@@ -6,6 +6,7 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
+const ItemIcon := preload("res://ui/play/item_icon.gd")
 const WIDE := 760.0
 
 var dynasty: GameDynasty
@@ -177,7 +178,14 @@ func _build_make() -> void:
 	mat_pick.name = "MaterialPick"
 	for i in mats.size():
 		var m := str(mats[i])
-		mat_pick.add_item("%s (tier %d), %d in the stores" % [GameMaterials.name_of(m), GameMaterials.tier_of(m), GameCraft.have(dynasty, m)], i)
+		var label := "%s (tier %d), %d in the stores" % [GameMaterials.name_of(m), GameMaterials.tier_of(m), GameCraft.have(dynasty, m)]
+		var bonus := GameWoods.craft_bonus(m, form_id)   # a fine wood makes a better piece (and a bow wants a springy one)
+		if bonus > 0:
+			label += ", +%d quality" % bonus
+		if GameWoods.is_timber(m):
+			mat_pick.add_icon_item(ItemIcon.material_texture(m), label, i)   # logs and planks show their wood
+		else:
+			mat_pick.add_item(label, i)
 		if m == mat_id:
 			mat_pick.select(i)
 	mat_pick.item_selected.connect(func(i: int): mat_id = str(mats[i]); _build())

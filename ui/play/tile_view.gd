@@ -570,8 +570,10 @@ func _thing_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 	if built != "":
 		return ""
 	var node: Dictionary = tile.get("node", {})
-	if not node.is_empty() and not bool(tile.get("water", false)) and not GameCompanions.depleted(d, x, z):
-		return GameWilds.node_look(d.seed_value, tile)   # the node's own glyph, or the look its biome's trees give it
+	if not node.is_empty() and not bool(tile.get("water", false)):
+		var look := GameWoods.look_of(d, x, z, tile)   # the node's own glyph, a tree's species, a felled tree's stump or sapling
+		if look != "":
+			return look
 	if GameMine.is_dug(d, GameWorldGen.MINE_SITE, x, 0, z):
 		return "dug"
 	if interior_id == "" and not GameRoads.post_at(d, x, z).is_empty():
