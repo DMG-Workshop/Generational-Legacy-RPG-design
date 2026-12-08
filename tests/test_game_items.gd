@@ -98,6 +98,11 @@ func _test_every_item_obtainable() -> void:
 		_event_items(ev, found)
 	for id in GameWildsLoot.unique_ids():
 		found[id] = "wilds"   # the themed uniques of the wilds' landmarks
+	for u in GameDelve.data()["uniques"]:
+		found[str(u["id"])] = "mine"   # the relics found deep in the mines (mining.json)
+	for f in GameDelve.data()["finds"]:
+		for it in f.get("items", []):
+			found[str(it)] = "mine"   # the fossils dug out of the rock
 	for id in GameData.items:
 		_check(found.has(id) or GameSubclass.calling_of(str(id)) != "" or GameDungeonLoot.is_unique_found_somewhere(str(id)), "%s can be obtained (shop, quest, event, a calling's work or a dungeon)" % id)
 	# The Crown of Whispers comes from Lady Orsenne's table; a second one is sold on, not stacked.

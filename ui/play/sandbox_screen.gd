@@ -682,8 +682,11 @@ func in_3d() -> bool:
 
 ## Whether the 2.5D view should show: the setting, in the open world (on the ground or a storey, walking or building), in an interior,
 ## a realm's arrival ground (batch 3, drawn as rooms) and a dungeon (its theme, things and dark: world3d_dungeon.gd).
+## TODO(2.5D mine view): a mine or cave (GameDelve, `sb.space` "mine/x,z/y") is drawn top-down for now. The hook for the 2.5D
+## view is here and in `_paint_mine`: World3DView would take `GameDelve.level_cells` of a depth (rock as blocks, the floors at a
+## level, `vein_<material>` faces), the same way it takes the ground's chunks.
 func wants_3d() -> bool:
-	return GraphicsSettings.world_view() == "25d" and sb != null
+	return GraphicsSettings.world_view() == "25d" and sb != null and not sb.space.begins_with(GameDelve.SPACE)
 
 
 ## Redraws a tile whose look changed, in whichever view is kept.
@@ -1330,13 +1333,14 @@ func _climb(dir: int) -> void:
 	queue_redraw()
 
 
+## Dig: in a mine or cave cuts the cell the heir faces; on the open world goes down the mine or cave mouth the heir stands on, or opens
+## a mine there (GameSandbox.mine_action). The cut takes the time its effort says: the heir waits that long before the next step.
 func _dig() -> void:
-	var r := sb.dig(0)
+	var r := sb.mine_action(facing_dir.x, facing_dir.y)
+	last_line = str(r.get("text", r.get("why", "")))
 	if r["ok"]:
-		last_line = str(sb.log.back()["text"])   # GameSandbox.dig logged the line just now
+		_walk_wait = maxf(_walk_wait, float(r.get("wait", 0.0)))
 		_save()
-	else:
-		last_line = str(r["why"])
 	_refresh_status()
 	queue_redraw()
 
@@ -2089,6 +2093,8 @@ func _paint(c: Control) -> void:
 		SkyLife.paint_prints(c, d, sb.prints, origin, area, centre, cell)   # footprints in the snow (the look only)
 		_paint_standing(c, origin, area, centre, cell, colors, float(look["light"]))
 		GoalView.paint_world(c, d, origin, area, centre, cell)   # the goal arrow (a map pin wins over it)
+	elif GameDelve.in_mine(sb):
+		_paint_mine(c, origin, area, centre, cell, colors)
 	elif GameDungeons.is_dungeon(sb.space):
 		_paint_dungeon(c, origin, area, centre, cell, colors)
 	else:
@@ -2519,6 +2525,45 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 
 ## The inside of a town building or the family's house: the person who works there and the heir, each as their figure, the one further
 ## north first. (A circle only where there is no art, as everywhere.)
+## Down a mine or cave: the cave creatures and the heir, back to front, then the dark beyond the lamp's reach (`light_radius`).
+func _paint_mine(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary) -> void:
+	var d: GameDynasty = app.dynasty
+	var items: Array = []
+	for a in sb.denizens:
+		items.append([float(a["z"]) + 0.5, a])
+	items.append([float(sb.heir.y) + 1.0, null])
+	items.sort_custom(func(p, q): return p[0] < q[0])
+	for it in items:
+		if it[1] != null:
+			var a: Dictionary = it[1]
+			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.creature(str(a["id"]))
+			if tex == null:
+				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["creature"]))
+			else:
+				var s := cell / 16.0 * float(setting("creature_pixel"))
+				var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
+				var h := w * float(tex.get_height()) / float(tex.get_width())
+				_stand(c, tex, p + Vector2(0, cell * 0.3), Vector2(w, h), false, Color.WHITE, cell)
+		else:
+			var hp := origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.figure(d.heir)
+			if tex == null:
+				c.draw_circle(hp, maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
+			else:
+				_stand(c, tex, hp + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, Color.WHITE, cell, _lift("heir", cell))
+	var lamp := float(GameDelve.cfg("mines")["light_radius"])
+	var half := area / (2.0 * cell) + Vector2(1, 1)
+	var me := Vector2(sb.heir) + Vector2(0.5, 0.5)
+	for z in range(floori(centre.y - half.y), ceili(centre.y + half.y) + 1):
+		for x in range(floori(centre.x - half.x), ceili(centre.x + half.x) + 1):
+			var dist := (Vector2(x, z) + Vector2(0.5, 0.5)).distance_to(me)
+			if dist <= lamp - 1.0:
+				continue
+			var dark := clampf((dist - (lamp - 1.0)) / 2.0, 0.0, 1.0) * 0.85
+			c.draw_rect(Rect2(origin + (Vector2(x, z) - centre) * cell + area * 0.5, Vector2(cell, cell)), Color(0, 0, 0, dark))
+
+
 func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary) -> void:
 	var d: GameDynasty = app.dynasty
 	var items: Array = []   # [depth, kind, thing]
