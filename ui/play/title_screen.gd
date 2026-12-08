@@ -12,6 +12,7 @@ const MenuKit := preload("res://ui/play/menu_kit.gd")
 const ModsPanel := preload("res://ui/play/mods_panel.gd")
 const AboutPanel := preload("res://ui/play/about_panel.gd")
 const ChallengePanel := preload("res://ui/play/challenge_panel.gd")
+const Backdrop3D := preload("res://ui/play/backdrop3d.gd")
 
 var app: Node
 var name_edit: LineEdit
@@ -47,10 +48,12 @@ var new_box: VBoxContainer   # the form, the slots and their buttons
 var form_panel: Control
 var begin_row: Control
 var main_continue: Button
+var backdrop: Control   # the 2.5D diorama behind the menu (Backdrop3D), null with the World view from above
 
 
 func _ready() -> void:
 	SkinScreen.apply(self)
+	backdrop = Backdrop3D.attach(self, "title")   # with the World view at 2.5D: the home town turning on its hill behind the menu
 	var room := UiSettings.room(self)
 	var narrow := room.x < 1140.0
 	var scroll := ScrollContainer.new()   # large text on a short screen scrolls the form
@@ -84,6 +87,8 @@ func _ready() -> void:
 		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		crow.add_child(cl)
+		if backdrop != null:
+			backdrop.add_strip(cl)
 		crow.add_child(Kit.button("Report a problem", func(): app.open_report(), Vector2(170, 36)))
 		crow.add_child(Kit.button("Dismiss", func():
 			app.closed_badly = false
@@ -215,6 +220,8 @@ func _ready() -> void:
 	_refresh()
 	_build_slots()
 	_show_page("menu")
+	if backdrop != null:   # the text that sits on the sky gets a dark strip under it, so it reads over the diorama
+		backdrop.add_strip(sub_label)
 
 
 func _column(parent: Control) -> VBoxContainer:

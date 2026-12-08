@@ -1,0 +1,190 @@
+{
+  "note": "The world map in 2.5D (ui/play/world_map3d.gd, rendering only; checked by tools/check_data.gd through its validate). When the Graphics setting World view is 2.5D the world map panel shows the world as a small relief model in place of the flat picture: GameWorldMap's grid as one column a cell, its top GameWorldGen.height_at of the cell's middle tile rounded down to `height_step`, `height_unit` world units (a tile is one unit) for each height above the sea level, a land cell at least `shore_lift` over the sea; the sea is flat at the sea level and a lake at its own banks. A column is coloured as the tile view colours its kind (lighter by up to `alt_gain` across `alt_span` heights over the sea, with a hashed `jitter`), `snow` from `snow_height` up and `deep` where the sea's bed is `deep_depth` or more below the sea level. It is drawn into a small SubViewport by an orthographic camera looking north at the map's middle lifted `focus_lift` of the highest top, `pitch` degrees below the horizon (a drag with the right button, or Page Up and Page Down, tilts it between `pitch_min` and `pitch_max` by `tilt_step` degrees a key; never with reduced motion), and scaled up `pixel_scale` times with nearest filtering. The zoom and pan are the flat map's (GameMapView): a world unit across covers the same pixels as in the flat picture, so a place keeps its place left to right. Markers stand on the ground as billboards drawn from the `icons` (rows of palette characters, '.' clear; one icon pixel is one rendered pixel): a house for a town, a castle for a city, a banner for any other place (`place` known, `place_unknown` not), a diamond for a found landmark, the pin's flag and the heir's dot; the family's place has a ring on the ground (`ring_px`). The known roads are lines draped over the columns `road_lift` up. `light`: the sun's angle, strength, colour and the ambient light; `background` the colour round the model.",
+  "pixel_scale": 2,
+  "focus_lift": 0.4,
+  "pitch": 48.0,
+  "pitch_min": 35.0,
+  "pitch_max": 80.0,
+  "tilt_step": 5.0,
+  "tilt_px": 4.0,
+  "distance": 900.0,
+  "far": 2400.0,
+  "height_step": 4,
+  "height_unit": 1.1,
+  "shore_lift": 0.9,
+  "base_y": -3.0,
+  "snow_height": 104,
+  "deep_depth": 6,
+  "alt_gain": 0.18,
+  "alt_span": 70,
+  "jitter": 0.04,
+  "side_shade": 0.66,
+  "road_lift": 0.6,
+  "road_color": [
+    0.42,
+    0.3,
+    0.18
+  ],
+  "ring_px": 9,
+  "ring_color": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "light": {
+    "sun_yaw": 30.0,
+    "sun_pitch": -45.0,
+    "energy": 1.0,
+    "sun_color": [
+      1.0,
+      0.96,
+      0.88
+    ],
+    "ambient": 0.75,
+    "ambient_color": [
+      0.62,
+      0.66,
+      0.8
+    ]
+  },
+  "background": [
+    0.07,
+    0.09,
+    0.16
+  ],
+  "palette": {
+    "k": [
+      0.1,
+      0.08,
+      0.14
+    ],
+    "w": [
+      0.95,
+      0.93,
+      0.88
+    ],
+    "p": [
+      0.86,
+      0.72,
+      0.5
+    ],
+    "r": [
+      0.75,
+      0.28,
+      0.22
+    ],
+    "s": [
+      0.78,
+      0.76,
+      0.82
+    ],
+    "d": [
+      0.5,
+      0.48,
+      0.56
+    ],
+    "f": [
+      0.85,
+      0.2,
+      0.25
+    ],
+    "g": [
+      0.98,
+      0.78,
+      0.3
+    ],
+    "y": [
+      0.95,
+      0.8,
+      0.4
+    ],
+    "h": [
+      0.95,
+      0.3,
+      0.3
+    ],
+    "u": [
+      0.55,
+      0.53,
+      0.6
+    ],
+    "n": [
+      0.45,
+      0.35,
+      0.25
+    ]
+  },
+  "icons": {
+    "town": [
+      "....kk....",
+      "...krrk...",
+      "..krrrrk..",
+      ".krrrrrrk.",
+      "krrrrrrrrk",
+      ".kppppppk.",
+      ".kppkkppk.",
+      ".kppkkppk.",
+      ".kkkkkkkk."
+    ],
+    "city": [
+      "......k........",
+      "......kff......",
+      "......kfff.....",
+      "......k........",
+      "kkk..kkkkk..kkk",
+      "ksk..ksssk..ksk",
+      "kskkkksssskkksk",
+      "ksssssssssssssk",
+      "ksssssssssssssk",
+      "kssssskkksssssk",
+      "kssssskkksssssk",
+      "kkkkkkkkkkkkkkk"
+    ],
+    "place": [
+      "k.....",
+      "kggggk",
+      "kgggg.",
+      "kggggk",
+      "k.....",
+      "k.....",
+      "k.....",
+      "kk...."
+    ],
+    "place_unknown": [
+      "k.....",
+      "kuuuuk",
+      "kuuuu.",
+      "kuuuuk",
+      "k.....",
+      "k.....",
+      "k.....",
+      "kk...."
+    ],
+    "landmark": [
+      "..k..",
+      ".kyk.",
+      "kyyyk",
+      ".kyk.",
+      "..k.."
+    ],
+    "flag": [
+      "kgggggk.",
+      "kggggggk",
+      "kgggggk.",
+      "kggggk..",
+      "kw......",
+      "kw......",
+      "kw......",
+      "kw......",
+      "kw......",
+      "kk......"
+    ],
+    "heir": [
+      ".kkk.",
+      "khhhk",
+      "khhhk",
+      "khhhk",
+      ".kkk."
+    ]
+  }
+}

@@ -78,6 +78,8 @@ const SHOTS := [
 const LOOK_SHOTS := [
 	["world_map", DESKTOP, false, "worldmap"],
 	["world_map_phone", PHONE, true, "worldmap"],
+	["world_map_25d", DESKTOP, false, "worldmap25d"],
+	["world_map_25d_phone", PHONE, true, "worldmap25d"],
 	["world_pin", DESKTOP, false, "worldpin"],
 	["roadside", DESKTOP, false, "roadside"],
 	["roadside_night", DESKTOP, false, "roadside_night"],
@@ -106,12 +108,26 @@ const LOOK_SHOTS := [
 	["world_25d_gate", DESKTOP, false, "world25d_gate"],
 	["world_25d_gate_night", DESKTOP, false, "world25d_gate_night"],
 	["world_25d_preview", DESKTOP, false, "world25d_preview"],
+	["world_25d_forest", DESKTOP, false, "world25d_forest"],
+	["world_25d_snow", DESKTOP, false, "world25d_snow"],
+	["world_25d_rain", DESKTOP, false, "world25d_rain"],
+	["world_25d_interior", DESKTOP, false, "world25d_interior"],
+	["world_25d_camp", DESKTOP, false, "world25d_camp"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
 	["battle_25d_crypt", DESKTOP, false, "battle25d:hollow_barrow"],
 	["battle_25d_boss", DESKTOP, false, "battle25d_boss:hollow_king"],
 	["battle_25d_phone", PHONE, true, "battle25d:highcrag"],
+	["title_25d", DESKTOP, false, "screens25d:title"],
+	["title_25d_new", DESKTOP, false, "screens25d:title_new"],
+	["title_25d_phone", PHONE, true, "screens25d:title"],
+	["life_25d", DESKTOP, false, "screens25d:life"],
+	["life_25d_phone", PHONE, true, "screens25d:life"],
+	["life_25d_home", DESKTOP, false, "screens25d:life:hearthmere"],
+	["life_25d_forest", DESKTOP, false, "screens25d:life:whisperwood:fog"],
+	["life_25d_swamp", DESKTOP, false, "screens25d:life:mirefen:night"],
+	["life_25d_dungeon", DESKTOP, false, "screens25d:life:hollow_barrow"],
 ]
 
 ## The pictures for a store page: the same screens, bigger. Nothing compares them; they are made on demand.
@@ -243,10 +259,12 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
-	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
+	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
-	if what == "title":
+	if what.begins_with("screens25d:"):   # (look-only) the title and the life screen with their 2.5D backdrops
+		await _screens25d(what.substr(11))
+	elif what == "title":
 		app.show_title()
 	elif what == "title_new":   # (look-only) the founding form, the title's second page
 		app.show_title()
@@ -263,6 +281,26 @@ func _shoot(shot: Array) -> Image:
 	await _frames(8)
 	await RenderingServer.frame_post_draw
 	return root.get_texture().get_image()
+
+
+## (look-only) The title (its menu, or the founding page) or the life screen with the 2.5D backdrop: `title`, `title_new`, or
+## `life[:place[:fog|night]]` (the house of _game moved to `place`, in a fog or at night).
+func _screens25d(what: String) -> void:
+	if what.begins_with("title"):
+		app.show_title()
+		await _frames(2)
+		if what == "title_new":
+			app.current._show_page("new")
+		return
+	var parts := what.split(":")
+	_game()
+	if parts.size() > 1:
+		d.world.visit(parts[1])
+	if parts.size() > 2 and parts[2] == "fog":
+		d.world.weather_id = "fog"
+	if parts.size() > 2 and parts[2] == "night":
+		d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
+	await _screen("life")
 
 
 ## A founded house with a party, always the same: a warrior of seed 77 in the king's town.
@@ -309,6 +347,24 @@ func _screen(what: String) -> void:
 				await _frames(2)
 		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
 			await _open_world("river")
+		"world25d_forest", "world25d_snow", "world25d_rain":   # (look-only, batch 3) the 2.5D view in a forest, the tundra in snow, the swamp in rain
+			var wild: String = {"world25d_forest": "wilds_forest", "world25d_snow": "wilds_tundra", "world25d_rain": "wilds_swamp"}[what]
+			d.world.weather_id = {"world25d_forest": "clear", "world25d_snow": "snow", "world25d_rain": "rain"}[what]
+			UiSettings.set_access("reduced_motion", false)
+			await _open_world(wild)
+			if what == "world25d_snow":   # a trail of footprints behind the heir
+				for k in 8:
+					app.current.sb.prints.append({"x": app.current.sb.heir.x - 8 + k, "z": app.current.sb.heir.y + (k % 2), "at": d.world_seconds - float(8 - k)})
+			app.current._process(0.0)
+			await _frames(4)
+		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D
+			await _interior("hearthmere/forge")
+		"world25d_camp":   # (look-only, batch 3) a camp by the road at night, its tent and fire lit, and a smoke pot's cloud beside it
+			await _open_world("roadside_night")
+			var scr2: Control = app.current
+			GameSmoke.light(d, float(scr2.sb.heir.x) + 5.5, float(scr2.sb.heir.y) - 2.5)
+			scr2._process(0.0)
+			await _frames(3)
 		"world25d_homestead", "world25d_dollhouse", "world25d_upstairs", "world25d_build", "world25d_gate", "world25d_gate_night", "world25d_preview":
 			# (look-only) the 2.5D view of the family's two-storey house (inside it with its lid lifted, or at its door with the lid half
 			# lifted, upstairs, or building upstairs), and of a town gate by day and shut at night
@@ -334,7 +390,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldpin", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
+		"worldmap", "worldmap25d", "worldpin", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
 			await _open_world(what)
 		"life":
 			pass
@@ -520,7 +576,7 @@ func _select_tab(n: Node, name: String) -> void:
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
-	var town := what in ["town", "worldmap", "worldpin"]
+	var town := what in ["town", "worldmap", "worldmap25d", "worldpin"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)
 	if WILDS_SPOTS.has(what):
 		var wa := GameWorldGen.anchor(str(WILDS_SPOTS[what][0]))
@@ -660,12 +716,19 @@ func _open_world(what: String) -> void:
 				if f != null:
 					t.current_tab = f.get_index()
 		await _frames(3)
-	if what == "worldmap":   # (look-only) the world map with a town's card up
+	if what == "worldmap" or what == "worldmap25d":   # (look-only) the world map with a town's card up (in 2.5D: the relief model, with a pin on Kingshold)
+		if what == "worldmap25d":
+			GameTravel.set_pin(d, "kingshold")
+			d.world.visit("whisperwood")
+			d.world.visit("hearthmere")
 		scr._open_world_map()
 		await _frames(3)
 		for c in scr.get_children():
 			if c.has_method("select"):
 				c.select(_arg("town", "ironford"))
+				if _arg("zoom", "") != "":   # (look-only) zoom=N: the map zoomed in on the heir
+					c.view.zoom = float(_arg("zoom", "1"))
+					c._find_heir()
 		await _frames(3)
 
 

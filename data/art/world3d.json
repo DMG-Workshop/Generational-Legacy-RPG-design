@@ -1,5 +1,5 @@
 {
-  "note": "The open world in 2.5D (ui/play/world3d_view.gd, rendering only; checked by tools/check_data.gd through its validate). Real 3D blocks seen by an orthographic camera at `pitch` degrees below the horizon, turned `yaw` degrees about the vertical (45 is the isometric diagonal), drawn into a small SubViewport and scaled up `pixel_scale` times with nearest filtering so each rendered pixel is a crisp square (the technique of trial/iso_trial.gd, docs/RENDER_TRIAL.md); with `use_graphics_scale` the Graphics preset's `pixel_scale` (data/ui/graphics.json) is used instead. A tile is one world unit across; `cell_scale` times the top-down view's cell (sandbox.json view.cell_px times the zoom) is how many screen pixels a world unit covers. Heights: GameWorldGen's height is rounded down to `height_step` and each unit of height is `height_unit` world units, measured from the sea level, so a step of 2 is a block one tile tall. The ground streams in `chunk` tiles a side, `keep` chunks beyond what the camera sees (looked for within `view_depth` units above and below the heir), at most `builds_per_frame` new chunks a frame after the first view (0: no limit). `follow_seconds` eases the camera after the heir's drawn place (none with reduced motion). Colours are [r, g, b] (0 to 1). `pick` is how far above and below the heir a click's ray is followed over the ground's heights. `light`: the sun's angle and strength by day and night, the ambient light, the background; at night the light takes GameDay's tint. `figures`: how much of the night's tint a figure takes, and how strongly the heir and the party show through what stands in front of them (`xray_alpha`). `buildings` (batch 2): a town building is a box its own size (GameTown) whose front, the south side with its door, is cut from BuildingArt's picture (the wall's rows, so the door is the door made for its people and the wall is as tall as those rows, times `wall_scale`; `wall_tiles` may set a kind's height in tiles instead); the other walls are plain boards in its colours, and a roof of shingles in its roof colours sits on it, pitched along its length (`roof_pitch` of rise for each tile of run, `roof_overhang` tiles past the walls) or hipped for the kinds in `hip`, with the kind's chimney, cross, banner, sails and awning (sizes in tiles). As the heir comes near (GameReveal.alpha) the roof and walls thin, the roof rising `lift_tiles` as it goes, over the inside (BuildingArt.inside laid on the floor `floor_lift` up) and stub walls `cut_tiles` high. `walls` (batch 2): the town wall from WallArt's pictures, a tile thick, its battlements `merlon_tiles` tall and `merlon_depth` deep; a piece between the camera and the heir (within `cutout_radius` of them on the screen) is stippled away to `cutout_keep` of its pixels; a shut gate's leaves are `leaf_depth` thick. `pieces` (batch 2): the family's built pieces as blocks of their building.json glyphs, `heights` in tiles, storeys `storey_tiles` apart, furniture inset `inset` from its tile's edge, a door's lintel from `lintel` up; a damaged piece takes `damage_share` of `damage_color` for each level of damage out of the most; a lifted house's storeys and roof rise `lift_tiles`. `glow`: lit windows and a forge's door at night, added to the picture as the light fails below `from_light`. `residents`: a sleeper lies `lie_lift` over the floor. `placeholders` are what still stands in for 3D art: nodes (trees, herbs, outcrops) as upright cards of their 8 by 8 glyphs, and markers (small boxes) for things on the ground.",
+  "note": "The open world in 2.5D (ui/play/world3d_view.gd, rendering only; checked by tools/check_data.gd through its validate). Real 3D blocks seen by an orthographic camera at `pitch` degrees below the horizon, turned `yaw` degrees about the vertical (45 is the isometric diagonal), drawn into a small SubViewport and scaled up `pixel_scale` times with nearest filtering so each rendered pixel is a crisp square (the technique of trial/iso_trial.gd, docs/RENDER_TRIAL.md); with `use_graphics_scale` the Graphics preset's `pixel_scale` (data/ui/graphics.json) is used instead. A tile is one world unit across; `cell_scale` times the top-down view's cell (sandbox.json view.cell_px times the zoom) is how many screen pixels a world unit covers. Heights: GameWorldGen's height is rounded down to `height_step` and each unit of height is `height_unit` world units, measured from the sea level, so a step of 2 is a block one tile tall. The ground streams in `chunk` tiles a side, `keep` chunks beyond what the camera sees (looked for within `view_depth` units above and below the heir), at most `builds_per_frame` new chunks a frame after the first view (0: no limit). `follow_seconds` eases the camera after the heir's drawn place (none with reduced motion). Colours are [r, g, b] (0 to 1). `pick` is how far above and below the heir a click's ray is followed over the ground's heights. `light`: the sun's angle and strength by day and night, the ambient light, the background; at night the light takes GameDay's tint. `figures`: how much of the night's tint a figure takes, how much smaller than in the view from above a person (`person_scale`) and a creature (`creature_scale`) is drawn, so they stand in proportion to the houses and trees, and how strongly the heir and the party show through what stands in front of them (`xray_alpha`). `buildings` (batch 2): a town building is a box its own size (GameTown) whose front, the south side with its door, is cut from BuildingArt's picture (the wall's rows, so the door is the door made for its people and the wall is as tall as those rows, times `wall_scale`; `wall_tiles` may set a kind's height in tiles instead); the other walls are plain boards in its colours, and a roof of shingles in its roof colours sits on it, pitched along its length (`roof_pitch` of rise for each tile of run, `roof_overhang` tiles past the walls) or hipped for the kinds in `hip`, with the kind's chimney, cross, banner, sails and awning (sizes in tiles). As the heir comes near (GameReveal.alpha) the roof and walls thin, the roof rising `lift_tiles` as it goes, over the inside (BuildingArt.inside laid on the floor `floor_lift` up) and stub walls `cut_tiles` high. `walls` (batch 2): the town wall from WallArt's pictures, a tile thick, its battlements `merlon_tiles` tall and `merlon_depth` deep; a piece between the camera and the heir (within `cutout_radius` of them on the screen) is stippled away to `cutout_keep` of its pixels; a shut gate's leaves are `leaf_depth` thick. `pieces` (batch 2): the family's built pieces as blocks of their building.json glyphs, `heights` in tiles, storeys `storey_tiles` apart, furniture inset `inset` from its tile's edge, a door's lintel from `lintel` up; a damaged piece takes `damage_share` of `damage_color` for each level of damage out of the most; a lifted house's storeys and roof rise `lift_tiles`. `glow`: lit windows and a forge's door at night, added to the picture as the light fails below `from_light`. `residents`: a sleeper lies `lie_lift` over the floor. `placeholders`: what still stands in for 3D art (the markers, small boxes for what is dropped on the ground). Batch 3 (ui/play/world3d_art.gd, world3d_sky.gd, world3d_rooms.gd): `trees` are pixel pictures painted in code (`px_per_tile` pixels a tile) for each tree look GameWilds.node_look gives (a `shape` of round, birch, cone, droop, bare or cap, `w` by `h` tiles, its trunk, leaf, dark and light colours, a `mark` and `snow` where it has them), standing upright and turned to the camera, nudged `jitter` of a tile from the middle by a hash; `nodes`: herbs and bone piles as small upright pictures of their glyphs `tiles` tall, an outcrop as a block `block` [width, height] in tiles; `decor`: the wilds' tones, decoration, trails and landmark glyphs laid flat on the column tops `lift` up (the share drawn is the performance row's `decor`), those in `standing` upright that many tiles tall; with `ground_texture` the ground's tops take GroundArt's variants at `texture_px` pixels a tile; `holes`: a shaft dug at the first depth as a pit `depth` tiles deep; `lights`: at night the nearest glows (light.json) of up to the row's `light_cap` get a real light (`energy`, the glow's tiles times `range_mult` of range, `height` up, flickering by `flicker`), every glow an additive halo `halo_tiles` wide at `halo_alpha`; `enabled` false turns the real lights off; `weather`: rain and snow as particles (`amount`, `speed` in tiles a second, `slant`, `size`, [r, g, b, a]) falling in a box `radius` tiles round the camera's focus and `height` high, none with reduced motion or with the row's `weather` off; `fog`: the weather's fog as depth fog from `depth_begin` to `depth_end` units (times `density`); `prints`: snow's footprints as marks `size` tiles long at `alpha`; `smoke`: the smoke pot's cloud as soft puffs `size` tiles wide `lift` over the ground; `props`: the heights in tiles of the camp's tent and fire, the caravan's wagon and trader, the stalls, a trial site's stones (`stones` of them in a `ring`) and its master; `rooms`: an interior or a realm's arrival ground as a room, walls `wall_tiles` tall and those between the camera and the floor cut to `stub_tiles`; `perf`: for each graphics preset, the chunks kept beyond the view (`keep`), the real lights on or off and their cap, the weather's particles on or off and the share of the decoration drawn.",
   "pixel_scale": 3,
   "use_graphics_scale": true,
   "yaw": 45.0,
@@ -31,7 +31,7 @@
     "tint_share": 0.75,
     "background": [0.05, 0.05, 0.08]
   },
-  "figures": {"tint_share": 0.5, "xray_alpha": 0.4},
+  "figures": {"tint_share": 0.5, "xray_alpha": 0.4, "person_scale": 0.65, "creature_scale": 0.65},
   "buildings": {
     "wall_scale": 1.0,
     "wall_tiles": {"board": 2.0},
@@ -60,16 +60,55 @@
   },
   "glow": {"window": [1.0, 0.78, 0.42], "door": [1.0, 0.55, 0.2], "strength": 0.85, "from_light": 0.7},
   "residents": {"lie_lift": 0.12},
+  "trees": {
+    "px_per_tile": 8,
+    "jitter": 0.12,
+    "looks": {
+      "oak_tree": {"shape": "round", "w": 3.3, "h": 4.5, "trunk": [0.36, 0.24, 0.13], "leaf": [0.2, 0.46, 0.2], "dark": [0.1, 0.28, 0.12], "light": [0.36, 0.62, 0.28]},
+      "yew_tree": {"shape": "round", "w": 3.0, "h": 4.2, "trunk": [0.3, 0.2, 0.12], "leaf": [0.1, 0.32, 0.18], "dark": [0.05, 0.18, 0.1], "light": [0.2, 0.44, 0.26]},
+      "birch_tree": {"shape": "birch", "w": 2.7, "h": 4.5, "trunk": [0.9, 0.88, 0.82], "mark": [0.2, 0.18, 0.16], "leaf": [0.44, 0.64, 0.26], "dark": [0.26, 0.44, 0.16], "light": [0.64, 0.8, 0.36]},
+      "pine_tree": {"shape": "cone", "w": 2.7, "h": 4.8, "trunk": [0.34, 0.22, 0.12], "leaf": [0.12, 0.36, 0.24], "dark": [0.05, 0.2, 0.14], "light": [0.2, 0.48, 0.32]},
+      "snow_pine": {"shape": "cone", "w": 2.7, "h": 4.8, "trunk": [0.34, 0.22, 0.12], "leaf": [0.14, 0.34, 0.28], "dark": [0.06, 0.2, 0.18], "light": [0.24, 0.46, 0.38], "snow": [0.94, 0.96, 1.0]},
+      "willow_tree": {"shape": "droop", "w": 3.6, "h": 4.2, "trunk": [0.36, 0.26, 0.16], "leaf": [0.42, 0.6, 0.3], "dark": [0.26, 0.42, 0.2], "light": [0.6, 0.76, 0.4]},
+      "ancient_tree": {"shape": "round", "w": 4.5, "h": 5.7, "trunk": [0.3, 0.2, 0.12], "leaf": [0.16, 0.4, 0.18], "dark": [0.08, 0.24, 0.1], "light": [0.3, 0.56, 0.26]},
+      "fae_tree": {"shape": "round", "w": 3.3, "h": 4.5, "trunk": [0.4, 0.32, 0.4], "leaf": [0.46, 0.4, 0.74], "dark": [0.28, 0.22, 0.52], "light": [0.7, 0.66, 0.94]},
+      "dead_tree": {"shape": "bare", "w": 2.7, "h": 3.9, "trunk": [0.36, 0.3, 0.24], "dark": [0.22, 0.18, 0.14]},
+      "giant_fungus": {"shape": "cap", "w": 3.3, "h": 3.9, "trunk": [0.86, 0.82, 0.7], "leaf": [0.62, 0.24, 0.3], "dark": [0.4, 0.14, 0.2], "light": [0.92, 0.82, 0.74]}
+    }
+  },
+  "nodes": {"herb_patch": {"tiles": 0.8}, "bone_pile": {"tiles": 0.6}, "outcrop": {"block": [0.75, 0.7]}},
+  "decor": {
+    "lift": 0.03,
+    "ground_texture": true,
+    "texture_px": 8,
+    "standing": {"boulder": 0.8, "cairn": 1.0, "crystal": 1.0, "fallen_log": 0.6, "fern": 0.7, "haystack": 1.2, "mushrooms": 0.5,
+      "reeds": 0.9, "scarecrow": 1.6, "standing_stone": 1.6, "fae_stone": 1.4, "ruin_wall": 1.5, "shrine": 1.6, "well": 1.3,
+      "tent_red": 1.5, "tent_green": 1.5, "tent_blue": 1.5, "wagon": 1.5, "crate": 0.7, "hedge": 1.0, "wheat": 0.7,
+      "fishing_post": 1.2, "banner": 2.0, "herb_grove": 0.9, "merchant": 1.6, "hermit": 1.6, "signpost": 1.3, "wisp": 0.8,
+      "lair": 1.6, "cave": 1.6, "driftwood": 0.5, "old_bones": 0.5, "campfire": 0.8, "wreck": 1.2}
+  },
+  "holes": {"depth": 1.5, "color": [0.12, 0.09, 0.07], "wall": [0.26, 0.19, 0.13]},
+  "lights": {"enabled": true, "energy": 1.6, "range_mult": 1.4, "height": 1.2, "halo_tiles": 2.4, "halo_alpha": 0.55, "flicker": 0.12},
+  "weather": {
+    "radius": 26.0,
+    "height": 16.0,
+    "rain": {"amount": 420, "speed": 22.0, "slant": 0.25, "size": [0.05, 0.7], "color": [0.76, 0.84, 0.96, 0.55]},
+    "snow": {"amount": 320, "speed": 2.6, "slant": 0.1, "size": [0.14, 0.14], "color": [1.0, 1.0, 1.0, 0.9]}
+  },
+  "fog": {"density": 1.0, "depth_begin": -8.0, "depth_end": 60.0},
+  "prints": {"size": 0.14, "alpha": 0.4, "color": [0.25, 0.3, 0.4]},
+  "smoke": {"lift": 0.9, "size": 2.2, "color": [0.8, 0.8, 0.84]},
+  "props": {"wagon": 1.7, "trader": 1.8, "tent": 1.6, "fire": 0.9, "stall": 2.0, "stone": 1.2, "stones": 6, "ring": 1.6, "master": 2.0},
+  "rooms": {"wall_tiles": 2.5, "stub_tiles": 0.35, "floor": [0.55, 0.42, 0.3], "wall": [0.62, 0.6, 0.58], "exit": [0.85, 0.7, 0.35], "door": [0.5, 0.33, 0.2]},
+  "perf": {
+    "low": {"keep": 0, "lights": false, "light_cap": 0, "weather": false, "decor": 0.4},
+    "medium": {"keep": 1, "lights": true, "light_cap": 4, "weather": true, "decor": 0.7},
+    "high": {"keep": 1, "lights": true, "light_cap": 8, "weather": true, "decor": 1.0}
+  },
   "placeholders": {
     "node_tiles": 1.6,
     "markers": {
-      "drop": {"size": 0.4, "height": 0.3, "color": [0.95, 0.8, 0.3]},
-      "camp": {"size": 1.6, "height": 1.2, "color": [0.75, 0.55, 0.35]},
-      "caravan": {"size": 2.0, "height": 1.4, "color": [0.55, 0.38, 0.22]},
-      "stall": {"size": 1.6, "height": 1.3, "color": [0.8, 0.35, 0.3]},
-      "site": {"size": 2.2, "height": 0.4, "color": [0.7, 0.5, 0.9]},
-      "gate": {"size": 0.0, "height": 3.5, "color": [0.55, 0.55, 0.6]},
-      "entrance": {"size": 0.0, "height": 2.0, "color": [0.3, 0.26, 0.24]}
+      "drop": {"size": 0.4, "height": 0.3, "color": [0.95, 0.8, 0.3]}
     }
   }
 }
