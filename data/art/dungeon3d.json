@@ -1,0 +1,530 @@
+{
+ "note": "Dungeons in the 2.5D world view (ui/play/world3d_dungeon.gd, rendering only; checked by tools/check_data.gd through its validate). A dungeon's floor is drawn as a room of its theme (data/world/dungeon_themes.json: its floor, wall, door and exit glyphs, its props and container colours), a tile a world unit: walls `wall_tiles` tall, those between the camera and the floor cut to `stub_tiles`; a doorway has a lintel from `lintel` up, a shut (locked) door a leaf `leaf_depth` thick with the padlock on it. Each theme prop is drawn as one of: `flat` (laid on the floor `lift` up), `blocks` ([width, height] in tiles: a block of its glyph), `cards` (an upright picture that many tiles tall, turned to the camera) or `wall` ([height of its middle, size] in tiles: a picture on the face of the wall north of the room). `containers`: each container kind as a `box` ([width, height, depth]) or a `card` (tiles tall); an opened one shows its theme's open glyph. A found or sprung trap is its picture on the floor `trap_lift` up; a hidden one is not drawn. `roles`: set pieces for each room role, from `glyphs` (8 by 8, a palette of #rrggbb): `wall` pictures on the face of the room's north wall (`tiles` tall, up to `count`), `floor` pictures laid on free floor (up to `count`), `bars` an iron grill before the north wall (`tiles` tall, `gap` between bars, `color`), `pool` a sheet of shallow water over the room's middle (`inset` tiles from its walls, `color` [r, g, b, a], `lift`). None of it is solid or changes where anyone may walk. Darkness: every face takes GameDungeonArt.darkness of its cell (the theme's tint, the heir's light radius, the props that shine), the figures the same; `look_light` is the light of the room's look (GameDay.look's `light`: the sun and ambient). `lights`: the heir's own lamp and the shining props as OmniLight3Ds up to the graphics preset's `light_cap` (the heir's first; `energy`, the source's radius times `range_mult`, `height` up, a `flicker` that is still with reduced motion, `heir_color`, each theme's `colors`), every shining prop an additive halo `halo_tiles` times its radius at `halo_alpha`; `exit`: the way out's daylight halo. A room is drawn once the heir has stood in it (kept for the session, never saved) or it opens by an unlocked door onto the room the heir stands in; walls are drawn beside what is drawn. `max_lights`: the most shining props a dungeon may have.",
+ "wall_tiles": 2.5,
+ "stub_tiles": 0.35,
+ "lintel": 1.9,
+ "leaf_depth": 0.2,
+ "lift": 0.03,
+ "trap_lift": 0.045,
+ "look_light": 0.7,
+ "max_lights": 32,
+ "props": {
+  "flat": [
+   "bones",
+   "straw",
+   "skull_pile",
+   "puddle",
+   "slag",
+   "charred_bones",
+   "fish_bones",
+   "stardust",
+   "vent",
+   "lava_pool"
+  ],
+  "blocks": {
+   "rubble": [
+    0.8,
+    0.45
+   ],
+   "altar": [
+    0.9,
+    0.85
+   ],
+   "pillar": [
+    0.6,
+    2.5
+   ],
+   "column": [
+    0.6,
+    2.5
+   ],
+   "rune_pillar": [
+    0.6,
+    2.5
+   ],
+   "anvil": [
+    0.6,
+    0.55
+   ],
+   "minecart": [
+    0.8,
+    0.7
+   ],
+   "obelisk": [
+    0.55,
+    2.2
+   ]
+  },
+  "cards": {
+   "skull_stake": 1.3,
+   "campfire": 0.8,
+   "cobweb": 0.8,
+   "urn_deco": 0.8,
+   "candle": 0.6,
+   "statue": 2.0,
+   "idol": 1.6,
+   "coral": 0.8,
+   "kelp": 1.0,
+   "brazier": 1.1,
+   "spike": 1.2,
+   "crystal": 0.9,
+   "ore_sack": 0.6,
+   "shard": 1.2,
+   "floating_rock": 1.0,
+   "tear": 1.2,
+   "void_eye": 0.8,
+   "mushrooms": 0.6
+  },
+  "wall": {
+   "torch_wall": [
+    1.5,
+    0.8
+   ],
+   "candle_wall": [
+    1.4,
+    0.8
+   ],
+   "niche_wall": [
+    1.0,
+    1.0
+   ],
+   "lava_crack": [
+    0.7,
+    1.0
+   ],
+   "glow_moss": [
+    1.3,
+    0.9
+   ],
+   "lantern_wall": [
+    1.5,
+    0.8
+   ],
+   "crack_wall": [
+    1.1,
+    1.0
+   ]
+  }
+ },
+ "containers": {
+  "chest": {
+   "box": [
+    0.7,
+    0.5,
+    0.5
+   ]
+  },
+  "crate": {
+   "box": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  "sarcophagus": {
+   "box": [
+    0.9,
+    0.6,
+    0.9
+   ]
+  },
+  "rack": {
+   "card": 1.3
+  },
+  "hoard": {
+   "card": 0.8
+  },
+  "urn": {
+   "card": 0.8
+  }
+ },
+ "roles": {
+  "entrance_hall": [
+   {
+    "mount": "wall",
+    "glyph": "banner",
+    "tiles": 1.6,
+    "count": 2
+   }
+  ],
+  "guard_room": [
+   {
+    "mount": "wall",
+    "glyph": "shield",
+    "tiles": 1.0,
+    "count": 2
+   },
+   {
+    "mount": "floor",
+    "glyph": "rug",
+    "count": 1
+   }
+  ],
+  "barracks": [
+   {
+    "mount": "floor",
+    "glyph": "bedroll",
+    "count": 3
+   }
+  ],
+  "armoury": [
+   {
+    "mount": "wall",
+    "glyph": "weapon_rack",
+    "tiles": 1.4,
+    "count": 2
+   }
+  ],
+  "treasure_vault": [
+   {
+    "mount": "floor",
+    "glyph": "coins",
+    "count": 4
+   }
+  ],
+  "boss_lair": [
+   {
+    "mount": "wall",
+    "glyph": "throne",
+    "tiles": 2.1,
+    "count": 1
+   },
+   {
+    "mount": "floor",
+    "glyph": "bones",
+    "count": 4
+   }
+  ],
+  "shrine": [
+   {
+    "mount": "wall",
+    "glyph": "altar",
+    "tiles": 1.3,
+    "count": 1
+   },
+   {
+    "mount": "floor",
+    "glyph": "rug",
+    "count": 1
+   }
+  ],
+  "prison": [
+   {
+    "mount": "bars",
+    "tiles": 2.0,
+    "gap": 0.25,
+    "color": [
+     0.32,
+     0.32,
+     0.36
+    ]
+   },
+   {
+    "mount": "floor",
+    "glyph": "bones",
+    "count": 1
+   }
+  ],
+  "nest": [
+   {
+    "mount": "floor",
+    "glyph": "nest",
+    "count": 3
+   }
+  ],
+  "forge": [
+   {
+    "mount": "wall",
+    "glyph": "hearth",
+    "tiles": 1.5,
+    "count": 1
+   }
+  ],
+  "crypt": [
+   {
+    "mount": "wall",
+    "glyph": "coffin",
+    "tiles": 1.9,
+    "count": 3
+   },
+   {
+    "mount": "floor",
+    "glyph": "coffin",
+    "count": 2
+   }
+  ],
+  "cistern": [
+   {
+    "mount": "pool",
+    "inset": 0,
+    "lift": 0.06,
+    "color": [
+     0.18,
+     0.4,
+     0.5,
+     0.6
+    ]
+   }
+  ]
+ },
+ "glyphs": {
+  "banner": {
+   "rows": [
+    "kkkkkkkk",
+    ".rrrrrr.",
+    ".rryyrr.",
+    ".ryyyyr.",
+    ".rryyrr.",
+    ".rrrrrr.",
+    ".rr..rr.",
+    ".r....r."
+   ],
+   "palette": {
+    "k": "#4a3420",
+    "r": "#8c2a2a",
+    "y": "#d8b040"
+   }
+  },
+  "shield": {
+   "rows": [
+    "........",
+    "..ssss..",
+    ".sbbybs.",
+    ".sbyyys.",
+    ".sbbybs.",
+    "..sbbs..",
+    "...ss...",
+    "........"
+   ],
+   "palette": {
+    "s": "#9a9a9a",
+    "b": "#2a4a8c",
+    "y": "#d8b040"
+   }
+  },
+  "weapon_rack": {
+   "rows": [
+    "wwwwwwww",
+    ".s.a..s.",
+    ".s.a.ss.",
+    ".s.a..s.",
+    ".s.a..s.",
+    ".s.aa.s.",
+    "wwwwwwww",
+    "w......w"
+   ],
+   "palette": {
+    "w": "#5a3a1c",
+    "s": "#c0c4cc",
+    "a": "#7a5030"
+   }
+  },
+  "throne": {
+   "rows": [
+    "g.g..g.g",
+    "gsrrrrsg",
+    "gsrrrrsg",
+    "gsrrrrsg",
+    "ggssssgg",
+    "gsrrrrsg",
+    "gs....sg",
+    "gg....gg"
+   ],
+   "palette": {
+    "g": "#c8a040",
+    "s": "#5a5560",
+    "r": "#7a1e2a"
+   }
+  },
+  "coffin": {
+   "rows": [
+    "..wwww..",
+    ".wllllw.",
+    ".wlyylw.",
+    ".wllllw.",
+    ".wllllw.",
+    "..wllw..",
+    "..wllw..",
+    "...ww..."
+   ],
+   "palette": {
+    "w": "#2e1e12",
+    "l": "#5a3e26",
+    "y": "#b89040"
+   }
+  },
+  "altar": {
+   "rows": [
+    ".y....y.",
+    ".c....c.",
+    "ssssssss",
+    "srrrrrrs",
+    "sryyyyrs",
+    "srrrrrrs",
+    "s.ssss.s",
+    "ssssssss"
+   ],
+   "palette": {
+    "y": "#ffd070",
+    "c": "#e8e0c8",
+    "s": "#7a7480",
+    "r": "#5a2a6a"
+   }
+  },
+  "hearth": {
+   "rows": [
+    "ssssssss",
+    "s.kkkk.s",
+    "skoyyoks",
+    "skyffyks",
+    "skoffoks",
+    "ssssssss",
+    "..aaaa..",
+    ".aaaaaa."
+   ],
+   "palette": {
+    "s": "#6a5a50",
+    "k": "#1a1010",
+    "o": "#c04010",
+    "y": "#ffd040",
+    "f": "#ff8a20",
+    "a": "#3a3a40"
+   }
+  },
+  "bedroll": {
+   "rows": [
+    "........",
+    ".pbbbbb.",
+    ".pbbbbb.",
+    ".pbbbbb.",
+    ".pbbbbb.",
+    "........",
+    "........",
+    "........"
+   ],
+   "palette": {
+    "p": "#d8d0b8",
+    "b": "#5a6a3a"
+   }
+  },
+  "coins": {
+   "rows": [
+    "........",
+    "..y..o..",
+    ".yyy....",
+    ".oy..yy.",
+    "....yyy.",
+    ".y...o..",
+    "yyy.....",
+    "........"
+   ],
+   "palette": {
+    "y": "#e8c040",
+    "o": "#a07820"
+   }
+  },
+  "bones": {
+   "rows": [
+    "........",
+    "w.....w.",
+    ".wwwwww.",
+    "w.....w.",
+    "....w...",
+    "...www..",
+    "....w...",
+    "........"
+   ],
+   "palette": {
+    "w": "#d8d0b8"
+   }
+  },
+  "rug": {
+   "rows": [
+    "rrrrrrrr",
+    "ryyyyyyr",
+    "yrrrrrry",
+    "yrbbbbry",
+    "yrbbbbry",
+    "yrrrrrry",
+    "ryyyyyyr",
+    "rrrrrrrr"
+   ],
+   "palette": {
+    "r": "#7a2a2a",
+    "y": "#c8a040",
+    "b": "#2a3a6a"
+   }
+  },
+  "nest": {
+   "rows": [
+    "..ssss..",
+    ".ssssss.",
+    "sseesses",
+    "ssseesss",
+    "sseessss",
+    "ssssssss",
+    ".ssssss.",
+    "..ssss.."
+   ],
+   "palette": {
+    "s": "#a08a50",
+    "e": "#e8e4d0"
+   }
+  }
+ },
+ "lights": {
+  "energy": 1.2,
+  "range_mult": 1.3,
+  "height": 1.3,
+  "flicker": 0.12,
+  "heir_color": [
+   1.0,
+   0.82,
+   0.55
+  ],
+  "heir_energy": 1.0,
+  "halo_tiles": 1.6,
+  "halo_alpha": 0.45,
+  "colors": {
+   "warren": [
+    1.0,
+    0.62,
+    0.3
+   ],
+   "barrow": [
+    1.0,
+    0.85,
+    0.55
+   ],
+   "ember": [
+    1.0,
+    0.45,
+    0.15
+   ],
+   "temple": [
+    0.45,
+    0.9,
+    0.85
+   ],
+   "halls": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "rift": [
+    0.75,
+    0.45,
+    1.0
+   ]
+  }
+ },
+ "exit": {
+  "color": [
+   0.95,
+   0.92,
+   0.8
+  ],
+  "halo_tiles": 2.2,
+  "alpha": 0.5
+ }
+}

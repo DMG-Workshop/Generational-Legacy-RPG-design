@@ -211,7 +211,7 @@ func test_screens() -> void:
 	var ribbons := _boxes(t, "skin_ribbon")
 	ok(ribbons.size() == 1 and ribbons[0].get_theme_stylebox("panel") == UiSkin.ribbon_box(), "the title is on a crimson ribbon")
 	var title_l: Label = ribbons[0].get_child(0)
-	ok(title_l.get_theme_color("font_color") == UiSkin.pal("gold_hi") and title_l.text == "GENERATIONAL LEGACY", "in the ribbon's gold")
+	ok(title_l.get_theme_color("font_color") == UiSkin.pal("gold_hi") and title_l.text == "GENERATIONS", "in the ribbon's gold")
 	var begin := _find(t, "Begin Dynasty")
 	ok(begin != null and begin.get_theme_stylebox("normal") == UiSkin.button_box("on", "wood") and begin.get_theme_stylebox("hover") == UiSkin.button_box("on", "wood"), "Begin Dynasty is the crimson plank")
 	var quit_or_settings := _find(t, "Options")

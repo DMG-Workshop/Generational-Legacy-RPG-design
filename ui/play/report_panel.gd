@@ -9,7 +9,7 @@ const Clipboard := preload("res://ui/play/clipboard.gd")
 const FilePicker := preload("res://ui/play/file_picker.gd")
 const ReportEnv := preload("res://ui/play/report_env.gd")
 
-const FILTER := "*.glreport ; Generational Legacy error report"
+const FILTER := "*.glreport ; Generations error report"
 
 var app: Node
 var note_box: LineEdit

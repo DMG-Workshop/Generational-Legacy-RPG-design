@@ -24,6 +24,7 @@ const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const Art := preload("res://ui/play/world3d_art.gd")
 const SkyNode := preload("res://ui/play/world3d_sky.gd")
 const Rooms := preload("res://ui/play/world3d_rooms.gd")
+const Dungeon := preload("res://ui/play/world3d_dungeon.gd")
 const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const WHITE := "__white"
@@ -593,7 +594,7 @@ func set_room(id: String, cells: Dictionary) -> void:
 	markers.visible = id == ""
 	_started = false   # a new place: the camera is put there at once
 	if id != "":
-		var r := Rooms.build(self, id, cells)
+		var r: Dictionary = Dungeon.build(self, id, cells) if GameDungeons.is_dungeon(id) else Rooms.build(self, id, cells)   # a dungeon: its theme, things and dark (world3d_dungeon.gd)
 		room = r["node"]
 		room.set_meta("faces", r["faces"])
 		world.add_child(room)

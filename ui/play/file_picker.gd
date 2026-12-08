@@ -5,7 +5,7 @@
 extends RefCounted
 
 const EXT := "glsave"
-const FILTER := "*.glsave ; Generational Legacy save"
+const FILTER := "*.glsave ; Generations save"
 
 static var fake := false
 static var fake_path := ""          # what the fake "dialog" answers; "" is the same as cancelling

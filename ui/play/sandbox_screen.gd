@@ -688,13 +688,13 @@ func in_3d() -> bool:
 	return view3d != null and view3d.visible
 
 
-## Whether the 2.5D view should show: the setting, in the open world (on the ground or a storey, walking or building), in an interior
-## and in a realm's arrival ground (batch 3, drawn as rooms); a dungeon is still drawn from above (its traps, chests and darkness).
+## Whether the 2.5D view should show: the setting, in the open world (on the ground or a storey, walking or building), in an interior,
+## a realm's arrival ground (batch 3, drawn as rooms) and a dungeon (its theme, things and dark: world3d_dungeon.gd).
 ## TODO(2.5D mine view): a mine or cave (GameDelve, `sb.space` "mine/x,z/y") is drawn top-down for now. The hook for the 2.5D
 ## view is here and in `_paint_mine`: World3DView would take `GameDelve.level_cells` of a depth (rock as blocks, the floors at a
 ## level, `vein_<material>` faces), the same way it takes the ground's chunks.
 func wants_3d() -> bool:
-	return GraphicsSettings.world_view() == "25d" and sb != null and (sb.space == "world" or not (GameDungeons.is_dungeon(sb.space) or sb.space.begins_with(GameDelve.SPACE)))
+	return GraphicsSettings.world_view() == "25d" and sb != null and not sb.space.begins_with(GameDelve.SPACE)
 
 
 ## Redraws a tile whose look changed, in whichever view is kept.
@@ -1679,7 +1679,8 @@ func _sync_3d(area: Vector2) -> bool:
 	map.size = area
 	var indoors := sb.space != "world"
 	view3d.set_room(sb.space if indoors else "", sb.interior)   # indoors (batch 3): the interior as a room, in full light
-	var look := GameDay.look(d) if not indoors else INDOOR_LOOK
+	var dungeon := indoors and GameDungeons.is_dungeon(sb.space)
+	var look := GameDay.look(d) if not indoors else (_dungeon_look() if dungeon else INDOOR_LOOK)
 	view3d.set_level(sb.build_level)   # a storey shown: the ground dimmed, that storey in full light, none over it
 	view3d.set_heir(float(sb.heir.x) + heir_off.x + 0.5, float(sb.heir.y) + heir_off.y + 0.5)   # the roofs near the heir lift, the walls before them thin
 	var sky: Node3D = view3d.sky
@@ -1694,6 +1695,13 @@ func _sync_3d(area: Vector2) -> bool:
 		sky.prints = sb.prints
 		sky.now = d.world_seconds
 	view3d.sync(Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) + camera.look_shown, _cell(), area, _frame_dt, look)
+	if dungeon and view3d.room != null:   # the dark and what is seen follow the heir's tile, the lamp where the heir is drawn
+		view3d.room.update(sb.heir, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5))
+		_last_figures = _figures_3d_dungeon()
+		view3d.set_figures(_last_figures)
+		view3d.set_markers([])
+		sky.set_props([])
+		return true
 	if indoors:
 		_last_figures = _figures_3d_room()
 		view3d.set_figures(_last_figures)
@@ -1709,6 +1717,63 @@ func _sync_3d(area: Vector2) -> bool:
 
 ## The light indoors: always day, no weather (as from above, where an interior is drawn in full light).
 const INDOOR_LOOK := {"phase": 0.5, "hour": 12.0, "sun": 1.0, "light": 1.0, "tint": [1.0, 1.0, 1.0], "fog": 0.0, "precip": "none", "weather": "clear", "night": false}
+
+
+## The light in a dungeon: no sun or weather, the room's light dimmer than a town's interior (`look_light` in data/art/dungeon3d.json);
+## the dark itself is the dungeon's own (world3d_dungeon.gd).
+func _dungeon_look() -> Dictionary:
+	var l := INDOOR_LOOK.duplicate()
+	l["light"] = float(World3DView.Dungeon.setting("look_light"))
+	return l
+
+
+## The figures of a dungeon in 2.5D: its creatures, its people, the party and the heir, as `_paint_dungeon` draws them from above,
+## each tinted by the dark of its cell (world3d_dungeon.gd's `tint_at`) and none on a cell not drawn (a room not yet seen: `shows`).
+func _figures_3d_dungeon() -> Array:
+	var d: GameDynasty = app.dynasty
+	var room = view3d.room
+	var fig_h := float(setting("figure_tiles")) * World3DView.figure_scale("person_scale")
+	var out: Array = []
+	_bubble_pos.clear()
+	for a in sb.denizens:
+		var cx := floori(float(a["x"]))
+		var cz := floori(float(a["z"]))
+		if not room.shows(cx, cz):
+			continue
+		var ctex: Texture2D = SpriteArt.creature(str(a["id"]))
+		if ctex == null:
+			continue
+		var key := "c%s" % a["uid"]
+		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
+		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
+		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
+	for pr in GameDungeons.layout(sb.space).get("people", []):
+		var px := int(pr["x"])
+		var pz := int(pr["z"])
+		if not room.shows(px, pz):
+			continue
+		var col := Color.html(str(pr["color"]))
+		var ptex: Texture2D = SpriteArt.hero(str(pr["race"]), str(pr["class"]), col)
+		if ptex == null:
+			continue
+		var key := "d%s" % pr.get("id", "%s,%s" % [px, pz])
+		out.append({"key": key, "tex": _shown(SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), col), ptex, key, Vector2(px, pz)), "x": float(px) + 0.5, "z": float(pz) + 0.5,
+			"h": fig_h * GameVillagers.scale_of(str(pr["race"])), "flip": false, "tint": room.tint_at(px, pz)})
+	for a in sb.companions:
+		var ptex: Texture2D = _party_figure(str(a["id"]))
+		if ptex == null:
+			continue
+		var key := "p%s" % a["id"]
+		var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
+		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": room.tint_at(floori(float(a["x"])), floori(float(a["z"]))), "lift": _lift(key, 1.0), "xray": true})
+	var tex: Texture2D = SpriteArt.figure(d.heir)
+	if tex != null:
+		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": room.tint_at(sb.heir.x, sb.heir.y), "lift": _lift("heir", 1.0), "xray": true})
+	return out
 
 
 ## A festival's feast fires as light sources (WorldLook.glow_sources' shape), for the 2.5D view's night.

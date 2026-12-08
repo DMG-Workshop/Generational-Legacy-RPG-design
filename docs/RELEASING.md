@@ -55,7 +55,7 @@ Unpack the tar and run the program inside: `tar -xzf GenerationalLegacy-linux-x8
 
 ## macOS
 
-Unzip and open **Generational Legacy RPG.app**. The app is signed only "ad hoc" (no Apple developer account), not notarised, so macOS will refuse it the first time: right-click the app and choose **Open**, then **Open** again, or allow it under **System Settings > Privacy & Security**. If it says the app is damaged, the download was quarantined: run `xattr -dr com.apple.quarantine "Generational Legacy RPG.app"` in Terminal once. The Mac app is built and its contents checked on GitHub, but **nobody has run it on a Mac yet**; a signed, notarised build needs an Apple developer account.
+Unzip and open **Generations.app**. The app is signed only "ad hoc" (no Apple developer account), not notarised, so macOS will refuse it the first time: right-click the app and choose **Open**, then **Open** again, or allow it under **System Settings > Privacy & Security**. If it says the app is damaged, the download was quarantined: run `xattr -dr com.apple.quarantine "Generations.app"` in Terminal once. The Mac app is built and its contents checked on GitHub, but **nobody has run it on a Mac yet**; a signed, notarised build needs an Apple developer account.
 
 ## Changing the Godot version
 

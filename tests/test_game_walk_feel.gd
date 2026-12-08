@@ -408,9 +408,19 @@ func test_screen() -> void:
 	# the mouse roles: with select on the right, the left button no longer walks and the right one does
 	WorldInput.set_mouse("select", "right")
 	sb.cancel_walk()
-	_click(map, centre + Vector2(0.0, 3.0 * cell), MOUSE_BUTTON_LEFT)
+	# bare ground beside the heir: where the earlier walks left them depends on the frame times, so a fixed offset
+	# could land on a building (a click there names it and does not walk)
+	var bare := Vector2(0.0, 3.0)
+	for o in [Vector2(0, 3), Vector2(0, -3), Vector2(3, 0), Vector2(-3, 0), Vector2(3, 3), Vector2(-3, -3), Vector2(3, -3), Vector2(-3, 3)]:
+		var pt: Vector2 = map._point_at(area * 0.5 + o * cell, area)   # where the screen takes a click there to be
+		var tx := floori(pt.x)
+		var tz := floori(pt.y)
+		if sb.name_at(pt.x, pt.y).is_empty() and not GameTown.blocks(tx, tz) and not GameWalls.blocks(tx, tz):
+			bare = o
+			break
+	_click(map, centre + bare * cell, MOUSE_BUTTON_LEFT)
 	ok(sb.route.is_empty(), "with select remapped, the left button does not click to move")
-	_click(map, centre + Vector2(0.0, 3.0 * cell), MOUSE_BUTTON_RIGHT)
+	_click(map, centre + bare * cell, MOUSE_BUTTON_RIGHT)
 	ok(not sb.route.is_empty(), "the remapped button does")
 	await _frames(2)
 	ok(map.move_marker.active, "with its mark")
