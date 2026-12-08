@@ -8,7 +8,7 @@ description="A 999,999-generation JRPG where you play an entire family saga acro
 
 config/name="Generations"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="Godot/app_userdata/Generational Legacy RPG"
+config/custom_user_dir_name="godot/app_userdata/Generational Legacy RPG"
 config/version="0.1.0"
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.0784314, 0.0705882, 0.109804, 1)
