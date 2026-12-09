@@ -19,6 +19,7 @@ var clock_carry: float = 0.0    # years the world clock has been fed but not yet
 var world_seconds: float = 0.0  # seconds the world clock has run, the day follows from it (see GameDay); saved only when above 0
 var map_pin: Dictionary = {}    # the place or point the family has pinned on the world map: {place: id} or {x, z, name} (see GameTravel); saved only when set
 var map_pins: Array = []        # the family's own named pins on the world map: [{id, x, z, name, note}] (see GameMapPins); saved only once there is one
+var airship: Dictionary = {}    # the family's airship: {kind, name, moored: town id} once one is bought or built (see GameAirship); saved only when owned
 var house_titles: Array = []    # ids of the house titles the dynasty has earned (see GameTitles); saved only once there is one
 var achievements: Dictionary = {}   # milestones the house has reached, id -> {gen, year, heir} (see GameAchievements); saved only once there is one
 var house_goals: Dictionary = {}    # the goal the house chases and the ones it has reached (see GameHouseGoals); saved only when not empty
@@ -1202,6 +1203,8 @@ func to_dict() -> Dictionary:
 		out["map_pin"] = map_pin
 	if not map_pins.is_empty():   # only once a pin is dropped
 		out["map_pins"] = map_pins
+	if not airship.is_empty():   # only once the family owns an airship
+		out["airship"] = airship
 	if not house_titles.is_empty():   # only once earned
 		out["house_titles"] = house_titles
 	if not achievements.is_empty():   # only once reached
@@ -1298,6 +1301,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.clock_carry = maxf(0.0, float(carry)) if (typeof(carry) == TYPE_FLOAT or typeof(carry) == TYPE_INT) and is_finite(float(carry)) else 0.0
 	g.map_pin = GameTravel.clean_pin(d.get("map_pin", {}))
 	g.map_pins = GameMapPins.clean(d.get("map_pins", []))
+	g.airship = GameAirship.load_state(d.get("airship", {}))
 	g.pending_event = _ints(d.get("pending_event", {}))
 	g.shop_state = _ints(d.get("shop_state", {}))
 	g.auto_battle = bool(d.get("auto_battle", false))

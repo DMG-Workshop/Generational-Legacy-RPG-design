@@ -768,8 +768,16 @@ func _card_town() -> void:
 	var why := GameTravel.refusal(sb, selected) if sb != null else GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name})
 	book.disabled = why != ""
 	keys.add_child(book)
+	var fly_why := ""
+	if sb != null and GameAirship.owned(dynasty) and GameAirship.moored(dynasty) == GameTravel.town_at(sb.heir.x, sb.heir.y) and not bool(info["here"]):
+		# the family's airship rides at this town's mast: fly from it (GameAirship)
+		var fly := PanelSkin.button(_skin, GameAirship.text("map_fly"), func(): _fly(), Vector2(0, 40))
+		fly.name = "FlyButton"
+		fly_why = GameAirship.fly_refusal(sb, selected)
+		fly.disabled = fly_why != ""
+		keys.add_child(fly)
 	# What shuts a key is said as text under the keys, never in a tooltip (a finger has none).
-	var reason_text := why if why != "" else walk_why
+	var reason_text := why if why != "" else (walk_why if walk_why != "" else fly_why)
 	if reason_text != "":
 		var reason := PanelSkin.reason(_skin, reason_text, true, 14)
 		reason.name = "Reason"
@@ -983,6 +991,17 @@ func _book() -> void:
 	if sb == null:
 		return
 	var r := sb.book_travel(selected)
+	if bool(r["ok"]):
+		_say(str(r["text"]), true)
+	else:
+		_build_card()
+		canvas.queue_redraw()
+
+
+func _fly() -> void:
+	if sb == null:
+		return
+	var r := sb.fly_airship(selected)
 	if bool(r["ok"]):
 		_say(str(r["text"]), true)
 	else:

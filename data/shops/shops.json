@@ -2540,7 +2540,9 @@
      "bundle": 5
     }
    ],
-   "services": []
+   "services": [
+    {"id": "airship", "kind": "airship", "name": "Airships", "desc": "Hulls that fly, bought or built here (data/world/airships.json).", "price": 0}
+   ]
   },
   {
    "id": "nursery",
