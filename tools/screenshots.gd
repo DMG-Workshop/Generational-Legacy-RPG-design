@@ -316,7 +316,7 @@ func _screens25d(what: String) -> void:
 
 ## A founded house with a party, always the same: a warrior of seed 77 in the king's town.
 func _game() -> void:
-	app.new_game("Tess", "warrior", "faetouched", 77, "human")
+	app.new_game("Tess", "warrior", "faetouched", int(_arg("seed", "77")), "human")   # (look-only) seed=N draws another world
 	d = app.dynasty
 	d.pending_event = {}
 	d.heir.level = 18
