@@ -1,6 +1,6 @@
 ## The mines and caves on the sandbox screen (ui/play/sandbox_screen.gd `_dig`, `_paint_mine`; TileView): Dig opens a mine on a
 ## hill and goes down it, the tile view draws the level (rock, the exit, veins) and redraws a cut, Down changes the level drawn,
-## the open world draws the entrance, frames draw down there, and the 2.5D view is not asked for underground.
+## the open world draws the entrance and frames draw down there. (2.5D underground has its own suite, test_game_world3d_mine.gd.)
 ## Run: godot --headless --path . -s res://tests/test_game_mining_screen.gd
 extends SceneTree
 
@@ -82,7 +82,7 @@ func test_screen() -> void:
 	await process_frame
 	screen._dig()
 	ok(GameDelve.in_mine(screen.sb) and str(screen.last_line).find("climbs down") >= 0, "Dig again on it goes down")
-	ok(not screen.wants_3d(), "underground the view is the top-down one (the 2.5D mine view is not built)")
+	ok(not screen.wants_3d(), "with the top-down view set, underground is drawn from above")
 	await process_frame
 	await process_frame
 	ok(screen.tile_view.interior_id == screen.sb.space, "the tile view shows the level")
