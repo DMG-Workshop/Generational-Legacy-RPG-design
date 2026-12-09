@@ -1,0 +1,15 @@
+{
+  "note": "A mine or cave drawn in the 2.5D world view (ui/play/world3d_mine.gd): rock as blocks (cut to a stub where open ground lies north, west or north-west of them, so the floor is seen), the floors and ladders as flat pictures, stalagmites, chests and pools as small things on a cave floor, the dark of the lamp. All the pictures are the mine's own glyphs (mining.json look); every number is here.",
+  "wall_tiles": 2.5,
+  "stub_tiles": 0.4,
+  "rock_kinds": ["mine_rock", "vault_wall"],
+  "floor_kinds": ["mine_floor", "cave_floor", "vault_floor", "mine_exit", "ladder", "ladder_up", "ladder_down"],
+  "things": {
+    "stalagmite": {"floor": "cave_floor", "shape": "block", "size": 0.55, "height": 1.0},
+    "chest": {"floor": "cave_floor", "shape": "block", "size": 0.6, "height": 0.45},
+    "chest_open": {"floor": "cave_floor", "shape": "block", "size": 0.6, "height": 0.4},
+    "pool": {"floor": "cave_floor", "shape": "flat", "lift": 0.03}
+  },
+  "dark": {"from_edge": 1.0, "ramp": 2.0, "strength": 0.85},
+  "lamp": {"color": [1.0, 0.78, 0.5], "energy": 1.4, "range": 7.0, "height": 1.4, "flicker": 0.12}
+}
