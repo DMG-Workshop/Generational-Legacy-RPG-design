@@ -19,6 +19,7 @@
   "order": ["rest_home", "quest_pay", "quest_hunt", "quest_visit", "store_sell", "gold_spend", "landmark_use", "board_new", "hunt_near"],
   "text": {
     "line": "Goal: {label} ({tiles} tiles {dir})",
+    "line_one": "Goal: {label} (1 tile {dir})",
     "line_here": "Goal: {label} (here)",
     "line_words": "Goal: {label}",
     "cycled": "Goal: {label}. Press the goal key again for the next.",

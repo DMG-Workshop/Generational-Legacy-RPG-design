@@ -108,8 +108,7 @@ static func paint_prints(c: Control, d: GameDynasty, prints: Array, origin: Vect
 static func _veil_texture(alpha: float, soft: float) -> Texture2D:
 	var key := "%s|%s" % [alpha, soft]
 	if not _veil.has(key):
-		var fc: Array = WorldLook.data()["weather"]["fog_color"]
-		var col := Color(float(fc[0]), float(fc[1]), float(fc[2]))
+		var col := Color.WHITE   # (tinted by the fog's colour as it is drawn)
 		var g := Gradient.new()
 		g.offsets = PackedFloat32Array([0.0, 1.0 - soft, 1.0])
 		g.colors = PackedColorArray([Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, alpha)])
@@ -130,15 +129,15 @@ static func paint_veil(c: Control, d: GameDynasty, rect: Rect2, heir_px: Vector2
 	if tiles < 0.0:
 		return
 	var r := tiles * cell
-	var fc: Array = WorldLook.data()["weather"]["fog_color"]
+	var fog := WorldLook.fog_color(GameDay.look(d))   # dark at night, pale by day
 	var alpha := GameWeatherFx.setting("veil_alpha")
 	var square := Rect2(heir_px - Vector2(r, r), Vector2(r, r) * 2.0)
 	var clipped := square.intersection(rect)
 	if clipped.has_area():
 		var tex := _veil_texture(alpha, GameWeatherFx.setting("veil_soft"))
 		var k := Vector2(tex.get_width(), tex.get_height()) / square.size
-		c.draw_texture_rect_region(tex, clipped, Rect2((clipped.position - square.position) * k, clipped.size * k))
-	var solid := Color(float(fc[0]), float(fc[1]), float(fc[2]), alpha)
+		c.draw_texture_rect_region(tex, clipped, Rect2((clipped.position - square.position) * k, clipped.size * k), fog)
+	var solid := Color(fog.r, fog.g, fog.b, alpha)
 	for edge in [Rect2(rect.position, Vector2(rect.size.x, maxf(0.0, square.position.y - rect.position.y))),
 			Rect2(Vector2(rect.position.x, square.end.y), Vector2(rect.size.x, maxf(0.0, rect.end.y - square.end.y))),
 			Rect2(Vector2(rect.position.x, square.position.y), Vector2(maxf(0.0, square.position.x - rect.position.x), square.size.y)),

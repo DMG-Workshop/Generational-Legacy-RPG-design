@@ -357,7 +357,7 @@ static func validate() -> Array:
 			bad.append("goals.json: settings.%s is missing" % k)
 	if not bad.is_empty():
 		return bad
-	for k in ["line", "line_here", "line_words", "cycled", "none", "off"]:
+	for k in ["line", "line_one", "line_here", "line_words", "cycled", "none", "off"]:
 		if typeof(dat["text"].get(k)) != TYPE_STRING:
 			bad.append("goals.json: text.%s is missing" % k)
 	var cap := int(dat["settings"]["label_max"])

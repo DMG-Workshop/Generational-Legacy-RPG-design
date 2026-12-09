@@ -119,9 +119,15 @@ func _row(track: String, column: float) -> Control:
 	var next := PanelSkin.label(self, text, 15, Kit.dim())
 	next.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(next)
+	if price < 0:   # fully built: the line says so, and a dead key and a reason repeating it would only say it twice more
+		if not skinned:
+			return box
+		var done := PanelSkin.row(self)
+		done.add_child(box)
+		return done
 	var why := GameHouse.buy_error(dynasty, track)
-	var label := "Build (%s gold)" % GameText.num(price) if price >= 0 else "Fully built"
-	if confirm_track == track and price >= 0:
+	var label := "Build (%s gold)" % GameText.num(price)
+	if confirm_track == track:
 		label = "Sure? (%s gold)" % GameText.num(price)
 	var b := PanelSkin.button(self, label, func(): _buy(track, column), Vector2(column, 48))
 	b.disabled = why != ""
@@ -130,8 +136,7 @@ func _row(track: String, column: float) -> Control:
 		line.add_theme_constant_override("separation", 10)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.x = 0.0
-		if price >= 0:
-			line.add_child(PanelSkin.cost(self, price, dynasty.heir.gold >= price, 17))
+		line.add_child(PanelSkin.cost(self, price, dynasty.heir.gold >= price, 17))
 		line.add_child(b)
 		box.add_child(line)
 	else:

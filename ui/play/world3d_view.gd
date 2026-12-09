@@ -2453,6 +2453,8 @@ static func _validate_life(dat: Dictionary) -> Array:
 		bad.append("world3d.json: weather.radius and height must be above 0")
 	if float(dat["fog"].get("depth_end", 0.0)) <= float(dat["fog"].get("depth_begin", 0.0)):
 		bad.append("world3d.json: fog.depth_end must lie beyond depth_begin")
+	if not (float(dat["fog"].get("density", 0.0)) > 0.0 and float(dat["fog"].get("density", 0.0)) <= 1.0):
+		bad.append("world3d.json: fog.density must be above 0 and at most 1")
 	for k in ["wall_tiles", "stub_tiles"]:
 		if float(dat["rooms"].get(k, 0.0)) <= 0.0:
 			bad.append("world3d.json: rooms.%s must be above 0" % k)
