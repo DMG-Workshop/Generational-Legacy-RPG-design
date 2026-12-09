@@ -587,7 +587,7 @@ func _fill_creatures() -> void:
 				var ub := PanelSkin.button(self, GameMount.text("unlend", {"c": cname}), func(): _lend(id, rider, false), Vector2(190, 0))
 				ub.disabled = not alive
 				btns.add_child(ub)
-			elif not riding:
+			elif not riding and GameMount.why_not(e) == "":   # (a creature too young or unhappy to carry anyone offers no one a ride)
 				for m in dynasty.party.members:
 					var cid := str(m["id"])
 					var lb := PanelSkin.button(self, GameMount.text("lend", {"c": str(m.get("name", cid))}), func(): _lend(id, cid, true), Vector2(190, 0))
