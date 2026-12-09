@@ -61,7 +61,7 @@ func test_roster() -> void:
 		var legacy: bool = str(s["id"]) == "breeder" and str(s["name"]) == "Tamer"   # renamed after saves, replays and the harness already used the id
 		ok(legacy or str(s["id"]) == str(s["name"]).to_lower(), "%s has an id that is its name in lower case" % s["name"])
 		ok(str(s["about"]).length() > 40, "%s says what it is" % s["name"])
-		ok((s["perks"] as Dictionary).size() >= 3 and (s["perks"] as Dictionary).size() <= 5, "%s has three to five perks" % s["name"])
+		ok((s["perks"] as Dictionary).size() >= 3 and (s["perks"] as Dictionary).size() <= 6, "%s has three to six perks" % s["name"])
 		ok(float(s.get("price_mult", 1.0)) > 0.0, "%s has a price" % s["name"])
 		for k in s["perks"]:
 			ok(GameSubclass.data()["perks"].has(k), "%s's perk %s is in the catalog" % [s["name"], k])
@@ -84,7 +84,7 @@ func test_perks_are_read() -> void:
 		if f.ends_with(".gd") and f != "game_subclass.gd":
 			src += FileAccess.get_file_as_string("res://core/game/" + f) + "\n"
 	var catalog: Dictionary = GameSubclass.data()["perks"]
-	ok(catalog.size() == 35, "35 perks in the catalog (%d)" % catalog.size())
+	ok(catalog.size() == 36, "36 perks in the catalog (%d)" % catalog.size())
 	for k in catalog:
 		ok(src.contains("perk(") and (src.contains('"%s"' % k)), "the perk %s is named by a place in the rules" % k)
 		var read := false

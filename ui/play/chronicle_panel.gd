@@ -570,10 +570,10 @@ func _fill_creatures() -> void:
 			var bb := PanelSkin.button(self, GameBreeding.text("breed_on" if on else "breed_off", {}), func(): _breed(id, not on), Vector2(190, 0))
 			bb.disabled = not alive
 			btns.add_child(bb)
-		if GameMount.is_mount(str(e["species"])):   # a horse can be ridden (needs a saddle in the pack): carries more, walks faster
+		if GameMount.is_mount(str(e["species"])):   # a mount can be ridden (needs a saddle in the pack): carries more, walks faster, a drake flies
 			var riding: bool = bool(e.get("mounted", false)) and GameMount.why_not(e) == ""
 			var why := "" if riding else GameMount.ride_why(dynasty, id)
-			var rb := PanelSkin.button(self, GameMount.text("dismount") if riding else GameMount.text("ride", {"carry": int(GameMount.data()["mounts"][str(e["species"])]["carry"])}), func(): _ride(id, not riding), Vector2(190, 0))
+			var rb := PanelSkin.button(self, GameMount.text("dismount") if riding else GameMount.text("ride", {"carry": GameMount.carry_of(e)}), func(): _ride(id, not riding), Vector2(190, 0))
 			rb.disabled = not alive or why != ""
 			btns.add_child(rb)
 			if why != "" and not riding:
@@ -712,7 +712,7 @@ func _buy(species: String) -> void:
 	_fill_creatures()
 
 
-## Mounts the horse (or, with `on` false, climbs down), tells the screen behind, and redraws the tab.
+## Mounts the creature (or, with `on` false, climbs down), tells the screen behind, and redraws the tab.
 func _ride(id: int, on: bool) -> void:
 	var line := GameMount.ride(dynasty, id) if on else GameMount.dismount(dynasty)
 	if line != "" and on_change.is_valid():

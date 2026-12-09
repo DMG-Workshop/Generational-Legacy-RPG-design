@@ -114,6 +114,9 @@ const LOOK_SHOTS := [
 	["world_25d_rain", DESKTOP, false, "world25d_rain"],
 	["world_25d_interior", DESKTOP, false, "world25d_interior"],
 	["world_25d_camp", DESKTOP, false, "world25d_camp"],
+	["world_ride", DESKTOP, false, "world_ride:horse"],
+	["world_25d_ride", DESKTOP, false, "world25d_ride:wolf"],
+	["world_25d_ride_drake", DESKTOP, false, "world25d_ride:drake"],
 	["world_25d_dungeon", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,3:all,open"],
 	["world_25d_dungeon_boss", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,8:all"],
 	["world_25d_dungeon_dark", DESKTOP, false, "world25d_dungeon:the_rift:0,3"],
@@ -369,6 +372,19 @@ func _screen(what: String) -> void:
 			if what == "world25d_snow":   # a trail of footprints behind the heir
 				for k in 8:
 					app.current.sb.prints.append({"x": app.current.sb.heir.x - 8 + k, "z": app.current.sb.heir.y + (k % 2), "at": d.world_seconds - float(8 - k)})
+			app.current._process(0.0)
+			await _frames(4)
+		"world_ride:horse", "world25d_ride:wolf", "world25d_ride:drake":   # (look-only) the heir riding a mount of the family's ranch, from above or in 2.5D
+			var sp := what.get_slice(":", 1)
+			d.house[GameHouse.RANCH] = maxi(1, int(d.house.get(GameHouse.RANCH, 0)))
+			d.heir.inventory.append("saddle")
+			var e := GameRoster.add(d, sp, "Rook")
+			e["age"] = GameRanch.adult_at(e)
+			e["stage"] = "adult"
+			e["mood"] = 80
+			GameMount.ride(d, int(e["id"]))
+			UiSettings.set_access("reduced_motion", false)
+			await _open_world("wilds_forest" if sp == "drake" else "town")   # a flier over the trees, a walker in the street
 			app.current._process(0.0)
 			await _frames(4)
 		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D

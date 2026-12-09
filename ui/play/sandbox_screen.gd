@@ -414,6 +414,24 @@ func _gpos(key: String, kind: String, x: float, z: float) -> Vector2:
 
 
 ## How far (in pixels) `key` is lifted by its stride.
+## The mount the heir rides here, as the screen draws it: {species, tex, w, h (tiles), seat, fly} or {} on foot (indoors and upstairs
+## the heir is drawn on foot).
+func _riding() -> Dictionary:
+	if sb == null or sb.space != "world" or sb.storey() > 0:
+		return {}
+	var e := GameMount.mounted(app.dynasty)
+	if e.is_empty():
+		return {}
+	var sp := str(e["species"])
+	var tex: Texture2D = SpriteArt.creature(sp)
+	if tex == null:
+		return {}
+	var lk: Dictionary = GameMount.data()["look"]
+	var w := minf(tex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * float(lk["scale"])
+	var h := w * float(tex.get_height()) / float(tex.get_width())
+	return {"species": sp, "tex": tex, "w": w, "h": h, "seat": h * float(lk["seat"]), "fly": float(lk["fly_lift"]) if GameMount.flies(sp) else 0.0}
+
+
 func _lift(key: String, cell: float) -> float:
 	return glide.lift(key) * cell
 
@@ -643,6 +661,15 @@ func _thing_act(named: Dictionary, action: String, tile: Vector2i) -> void:
 			_open_pack("")
 		"camp", "rest", "cook", "strike":
 			last_line = str(GameCamp.act(sb, action)["text"])
+		"tame":   # beside it: a try with a bait; further off, walk up to it first
+			if GameMount.tame_why(sb, str(named.get("id", ""))) == GameMount.text("tame_far", {"species": GameMount._species_name(str(named.get("id", "")))}):
+				var planned := sb.set_route(tile)
+				last_line = GameMount.text("tame_far", {"species": GameMount._species_name(str(named.get("id", "")))}) if planned["ok"] else str(planned["why"])
+				cam = Vector2.ZERO
+			else:
+				last_line = str(sb.tame(str(named.get("id", "")))["text"])
+		"dismount":
+			last_line = str(sb.dismount()["text"])
 		"chop":
 			_chop_tree(named, tile)
 		"fish":
@@ -1979,8 +2006,15 @@ func _figures_3d(look: Dictionary) -> Array:
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+		var ride := _riding()
+		var up := 0.0
+		if not ride.is_empty():   # the mount under the rider, set a hair behind them so the rider is drawn in front
+			var k := World3DView.figure_scale("creature_scale")
+			up = float(ride["seat"]) * k + float(ride["fly"])
+			out.append({"key": "mount", "tex": ride["tex"], "x": hp.x - 0.02, "z": hp.y - 0.02, "h": float(ride["h"]) * k, "flip": facing_dir.x >= 0, "tint": tint,
+				"lift": _lift("heir", 1.0) + float(ride["fly"]), "xray": true})
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()), "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()) + up, "xray": true})
 	for a in sb.companions:
 		var ptex: Texture2D = _party_figure(str(a["id"]))
 		if ptex == null:
@@ -2398,10 +2432,15 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			"heir":
 				var p := origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
 				var tex: Texture2D = SpriteArt.figure(d.heir)
+				var ride := _riding()
+				var up := 0.0
+				if not ride.is_empty():   # the mount under the rider (its art faces left), a flier lifted off its shadow
+					up = (float(ride["seat"]) + float(ride["fly"])) * cell
+					_stand(c, ride["tex"], p + Vector2(0, cell * 0.3), Vector2(float(ride["w"]), float(ride["h"])) * cell, facing_dir.x >= 0, dim, cell, _lift("heir", cell) + float(ride["fly"]) * cell)
 				if tex == null:
-					c.draw_circle(p, maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
+					c.draw_circle(p - Vector2(0, up), maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
 				else:
-					_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, dim, cell, _lift("heir", cell))
+					_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, dim, cell, _lift("heir", cell) + up)
 	for t in tags:
 		_paint_level_tag(c, t[0], t[1], cell)
 	_paint_bubbles(c)
