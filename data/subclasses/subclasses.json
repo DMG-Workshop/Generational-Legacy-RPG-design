@@ -7,6 +7,7 @@
     "fertility_mult": "how often a breeding pair has young",
     "mutation_mult": "how often young are born with a new trait",
     "value_mult": "what creatures sell for",
+    "tame_mult": "the chance of taming a wild mount",
     "forge_fee_mult": "what a forge charges for a piece or a brew",
     "craft_quality_mult": "the craftsmanship a maker's level gives",
     "salvage_mult": "the material got back from broken-up gear",
@@ -39,7 +40,7 @@
     "sight_mult": "how far you see in the open world"
   },
   "subclasses": [
-    {"id": "breeder", "name": "Tamer", "about": "Raises creatures for a living: finds young more often, keeps them cheaper, breeds them better and sells them dearer.", "price_mult": 1.0, "perks": {"find_mult": 1.4, "keep_mult": 0.85, "fertility_mult": 1.25, "mutation_mult": 1.5, "value_mult": 1.15}},
+    {"id": "breeder", "name": "Tamer", "about": "Raises creatures for a living: finds young more often, keeps them cheaper, breeds them better and sells them dearer.", "price_mult": 1.0, "perks": {"find_mult": 1.4, "keep_mult": 0.85, "fertility_mult": 1.25, "mutation_mult": 1.5, "value_mult": 1.15, "tame_mult": 1.5}},
     {"id": "runescribe", "name": "Runescribe", "about": "Inscribes scrolls and sigils: pulls more essence from the dead, makes finer pieces for a smaller fee and gives spells an edge.", "price_mult": 1.1, "perks": {"essence_mult": 1.6, "spell_mult": 1.06, "forge_fee_mult": 0.85, "craft_quality_mult": 1.15}},
     {"id": "armorer", "name": "Armorer", "about": "Forges and mends armour and weapons: finer pieces, a cheaper forge, more back from broken gear and a tougher hide of one's own.", "price_mult": 1.1, "perks": {"defense_mult": 1.08, "craft_quality_mult": 1.25, "salvage_mult": 1.3, "forge_fee_mult": 0.8}},
     {"id": "bladewright", "name": "Bladewright", "about": "Hammers edges onto steel: harder blows, sharper made pieces, and a better price when gear is sold on.", "price_mult": 1.1, "perks": {"attack_mult": 1.08, "craft_quality_mult": 1.2, "forge_fee_mult": 0.85, "sell_mult": 1.1}},
@@ -50,7 +51,7 @@
     {"id": "hidewright", "name": "Hidewright", "about": "Tans hides and sews leather armour: more from every kill, more from every break-up, a thicker coat and a bigger pack.", "price_mult": 0.9, "perks": {"gather_mult": 1.35, "salvage_mult": 1.25, "defense_mult": 1.05, "carry_mult": 1.1}},
     {"id": "trapsmith", "name": "Trapsmith", "about": "Sets snares, deadfalls and spring-guns: raiders think twice, escapes come easier and a hunt pays a little more.", "price_mult": 1.0, "perks": {"raid_mult": 0.7, "flee_mult": 1.3, "hunt_gold_mult": 1.05, "build_cost_mult": 0.92}},
     {"id": "spiritbinder", "name": "Spiritbinder", "about": "Binds the restless dead into lanterns and staves: spells carry weight, hunts teach more and sickness finds little hold.", "price_mult": 1.3, "perks": {"spell_mult": 1.08, "hunt_xp_mult": 1.08, "disease_mult": 0.85, "essence_mult": 1.25}},
-    {"id": "wildcaller", "name": "Wildcaller", "about": "Calls and trains beasts of the field: companions haul more, young are found more often, creatures cost less to keep and training teaches more.", "price_mult": 1.0, "perks": {"haul_mult": 1.35, "find_mult": 1.2, "keep_mult": 0.9, "train_mult": 1.04}},
+    {"id": "wildcaller", "name": "Wildcaller", "about": "Calls and trains beasts of the field: companions haul more, young are found more often, creatures cost less to keep and training teaches more.", "price_mult": 1.0, "perks": {"haul_mult": 1.35, "find_mult": 1.2, "keep_mult": 0.9, "train_mult": 1.04, "tame_mult": 1.25}},
     {"id": "feastwright", "name": "Feastwright", "about": "Cooks for the road and the hall: forages more, stews that mend more than a potion, a hardy table and a well-provisioned pack.", "price_mult": 0.8, "perks": {"forage_mult": 1.35, "potion_mult": 1.2, "disease_mult": 0.9, "carry_mult": 1.1}},
     {"id": "wayfinder", "name": "Wayfinder", "about": "Maps the land and scouts ahead: sees farther through fog and finds landmarks from farther off, easier to slip away, more from a forage and finds on the dead.", "price_mult": 0.9, "perks": {"sight_mult": 1.3, "flee_mult": 1.25, "forage_mult": 1.2, "hunt_gold_mult": 1.05, "drop_mult": 1.1}},
     {"id": "delver", "name": "Delver", "about": "Digs deep and shores up: strikes more ore, digs harder, fears the roof less and carries the haul.", "price_mult": 1.0, "perks": {"ore_mult": 1.4, "dig_mult": 1.3, "cave_mult": 0.65, "carry_mult": 1.1}},

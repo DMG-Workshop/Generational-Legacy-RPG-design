@@ -188,6 +188,8 @@ func can_step(dx: int, dz: int) -> Dictionary:
 			if nb[0] == Vector3i(to.x, heir_y, to.y):
 				return {"ok": true, "why": ""}
 		return {"ok": false, "why": _text("blocked")}
+	if GameMount.flying(self):   # on a flying mount: over water, trees and rocks, never a building, a wall or a shut gate
+		return {"ok": true, "why": ""} if GameMount.fly_ok(d, to.x, to.y) else {"ok": false, "why": _text("blocked")}
 	if not GamePath.passable(ground, Vector3i(to.x, -1, to.y), {"water": false, "ignore_blocks": false}):
 		return {"ok": false, "why": _text("blocked")}
 	return {"ok": true, "why": ""}
@@ -380,6 +382,8 @@ func _stride_on() -> void:
 		stride = 0
 	stride += 1
 	_stride_at = d.world_seconds
+	if space == "world" and storey() == 0:
+		GameMount.train_step(d)   # each step ridden teaches the mount a little
 
 
 ## The tiles the heir has crossed in snow, newest last, as {x, z, at (world seconds)}: only the look (the screen draws them), never saved.
@@ -835,6 +839,10 @@ func thing_actions(named: Dictionary) -> Array:
 	var kind := str(named.get("kind", ""))
 	for id in data()["thing_menu"].get(kind, []):
 		out.append({"id": str(id), "label": _text("act_" + str(id))})
+	if kind == "creature" and GameMount.tameable(str(named.get("id", ""))):
+		out.push_front({"id": "tame", "label": GameMount.text("tame")})
+	if kind == "heir" and not GameMount.mounted(d).is_empty():
+		out.append({"id": "dismount", "label": GameMount.text("dismount")})
 	if kind == "companion" and d.party.has_member(str(named.get("id", ""))):
 		var now := str(d.party.member(str(named["id"])).get("order", GameCompanions.FOLLOW))
 		for o in GameCompanions.ORDERS:
@@ -940,6 +948,43 @@ func check_footing() -> void:
 	log.append({"kind": "climb", "text": _text("fell", {"heir": d.heir.name})})
 
 
+## A heir left over water or on a tree (a flying mount ridden there and then given up, or gone) is set down on the nearest
+## ground a walker can stand on.
+func check_landing() -> void:
+	if space != "world" or storey() > 0 or GameMount.flying(self):
+		return
+	var ground := GamePath.world_ground(d)
+	var walk := {"water": false, "ignore_blocks": false}
+	if GamePath.passable(ground, Vector3i(heir.x, GameBuild.SURFACE, heir.y), walk):
+		return
+	for r in range(1, int(GameMount.setting("land_radius")) + 1):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) == r and GamePath.passable(ground, Vector3i(heir.x + dx, GameBuild.SURFACE, heir.y + dz), walk):
+					heir += Vector2i(dx, dz)
+					route = []
+					log.append({"kind": "mount", "text": GameMount.text("landed", {"h": d.heir.name})})
+					refresh()
+					return
+
+
+## Tries to tame the nearest wild creature of `species` (GameMount.tame): {ok, tamed, text}; the words go to the log.
+func tame(species: String) -> Dictionary:
+	var r := GameMount.tame(self, species)
+	if str(r["text"]) != "":
+		log.append({"kind": "mount", "text": str(r["text"])})
+	return r
+
+
+## Gets down from the mount, unless the heir is in the air over somewhere they cannot stand: {ok, text}.
+func dismount() -> Dictionary:
+	if GameMount.mounted(d).is_empty():
+		return {"ok": false, "text": ""}
+	if GameMount.flying(self) and not GamePath.passable(GamePath.world_ground(d), Vector3i(heir.x, GameBuild.SURFACE, heir.y), {"water": false, "ignore_blocks": false}):
+		return {"ok": false, "text": GameMount.text("no_land")}
+	return {"ok": true, "text": GameMount.dismount(d)}
+
+
 ## One tick of the open world: the creatures act, then the companions (told of the creatures near them), and their events
 ## go to the log.
 func step(ticks: int = 1) -> void:
@@ -954,6 +999,7 @@ func step(ticks: int = 1) -> void:
 				_dungeon_tick()
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
+		check_landing()
 		_take_drops()
 		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it

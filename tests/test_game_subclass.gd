@@ -90,7 +90,7 @@ func test_perks() -> void:
 	_with(func(x): x["subclasses"][0]["perks"]["keep_mult"] = 0.2, func(): ok(GameSubclass.perk(d.heir, "keep_mult") >= 0.1, "a perk never falls below the floor"))
 	var plain := GameSubclass.perk_lines(d.heir, "breeder", false)
 	var founded := GameSubclass.perk_lines(d.heir, "breeder", true)
-	ok(plain.size() == 5 and founded.size() == 5, "five perks")
+	ok(plain.size() == 6 and founded.size() == 6, "six perks (taming is the Tamer's own)")
 	ok(plain.any(func(l): return l == "The chance of finding eggs and young: 40% more") and founded.any(func(l): return l == "The chance of finding eggs and young: 60% more"), "told in words, at either strength: %s | %s" % [plain, founded])
 	ok(plain.any(func(l): return "15% less" in l), "a perk below 1 is told as less")
 

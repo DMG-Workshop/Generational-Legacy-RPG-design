@@ -1145,6 +1145,16 @@
      ]
     },
     {
+     "type": "mounts",
+     "species": [
+      "horse"
+     ],
+     "count": [
+      1,
+      1
+     ]
+    },
+    {
      "type": "items",
      "kinds": [],
      "tags": [],
@@ -1290,6 +1300,16 @@
     "all": false
    },
    "stock": [
+    {
+     "type": "mounts",
+     "species": [
+      "wolf"
+     ],
+     "count": [
+      1,
+      1
+     ]
+    },
     {
      "type": "items",
      "kinds": [],

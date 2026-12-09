@@ -175,6 +175,8 @@ static func price(d: GameDynasty, shop_id: String, e: Dictionary) -> int:
 			return maxi(1, int(round(unit_price(str(e["id"])) * int(e["n"]) * markup * float(setting("bundle_markup")) * GameItems.price_mult(d))))
 		"animal":
 			return GameFarm.price(str(e["id"]))
+		"mount":
+			return GameMount.price(d, str(e["id"]))
 	return 0
 
 
@@ -190,6 +192,8 @@ static func entry_name(e: Dictionary) -> String:
 			return "%d %s" % [int(e["n"]), GameMaterials.name_of(str(e["id"])).to_lower()]
 		"animal":
 			return "%s (%s)" % [str(GameCombat.creature_def(str(e["id"])).get("name", e["id"])), GameFarm.young_name(str(e["id"]))]
+		"mount":
+			return GameMount.text("sold_name", {"species": str(GameCombat.creature_def(str(e["id"])).get("name", e["id"]))})
 	return str(e["id"])
 
 
@@ -221,6 +225,8 @@ static func _buy(d: GameDynasty, shop_id: String, key: String) -> String:
 			if why != "":
 				return why
 			return GameFarm.buy(d, str(e["id"]))
+		"mount":
+			return GameMount.buy(d, str(e["id"]), cost)
 		"material":
 			if h.gold < cost:
 				return text("no_gold", {"name": h.name, "item": nm, "price": GameText.num(cost)})
@@ -481,7 +487,7 @@ static func _pool_problems(id: String, p: Dictionary) -> Array:
 	var bad: Array = []
 	var tag := "shops.json: a pool of '%s'" % id
 	var t := str(p.get("type", ""))
-	if t not in ["items", "loot", "materials", "animals"]:
+	if t not in ["items", "loot", "materials", "animals", "mounts"]:
 		return [tag + " has the unknown type '%s'" % t]
 	var c: Array = p.get("count", [])
 	if c.size() != 2 or int(c[0]) < 0 or int(c[1]) < int(c[0]):
@@ -527,4 +533,8 @@ static func _pool_problems(id: String, p: Dictionary) -> Array:
 			for sp in p.get("species", []):
 				if GameFarm.price(str(sp)) <= 0:
 					bad.append(tag + " names '%s', which the farm market does not sell" % sp)
+		"mounts":
+			for sp in p.get("species", []):
+				if GameMount.base_price(str(sp)) <= 0:
+					bad.append(tag + " names '%s', which is not a mount sold grown (mount.json `sold`)" % sp)
 	return bad

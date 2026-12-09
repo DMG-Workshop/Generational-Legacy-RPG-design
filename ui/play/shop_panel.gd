@@ -291,11 +291,11 @@ func _build_shop(shop: String) -> void:
 				rows.add_child(_item_row(iid, "%sg" % GameText.num(cost), [b], "", Kit.ACCENT if owned else _afford(cost)))
 			_:
 				var b2 := Kit.button("Buy", func(): _act(GameShops.buy(dynasty, shop, key)), Vector2(96, 34))
-				var why := GameFarm.why_not_buy(dynasty, str(ent["id"])) if str(ent["kind"]) == "animal" else ""
+				var why := GameFarm.why_not_buy(dynasty, str(ent["id"])) if str(ent["kind"]) == "animal" else (GameMount.buy_why(dynasty, str(ent["id"]), cost) if str(ent["kind"]) == "mount" else "")
 				b2.disabled = h.gold < cost or why != ""
 				if why != "":
 					b2.tooltip_text = why
-				var what := "Raw material for crafting" if str(ent["kind"]) == "material" else "Kept at the family's ranch"
+				var what := "Raw material for crafting" if str(ent["kind"]) == "material" else ("Grown and broken to the saddle; kept at the family's ranch" if str(ent["kind"]) == "mount" else "Kept at the family's ranch")
 				rows.add_child(_service_row(GameShops.entry_name(ent).capitalize() if str(ent["kind"]) == "material" else GameShops.entry_name(ent), what, "", "%sg" % GameText.num(cost), Kit.TEXT, "", b2, _afford(cost)))
 	if not GameCasting.rows(shop).is_empty():
 		_build_casting(shop)

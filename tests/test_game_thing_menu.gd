@@ -225,7 +225,12 @@ func test_screen() -> void:
 	ok(m.size() == 1 and m[0].get_item_text(0) == "Dire Wolf", "a creature's popup is headed by its name")
 	ok(sb.route.is_empty(), "and opening it walks nowhere")
 	if m.size() == 1:
-		m[0].id_pressed.emit(0)
+		var walk_id := 0
+		var acts: Array = sb.thing_actions(sb.name_at(float(sb.creatures[0]["x"]), float(sb.creatures[0]["z"])))
+		for i in acts.size():
+			if str(acts[i]["id"]) == "walk":
+				walk_id = i
+		m[0].id_pressed.emit(walk_id)
 		await _frames(2)
 		ok(not sb.route.is_empty() and not map._use_when_there, "choosing Walk there sets a route and uses nothing: %s / %s" % [str(sb.route), map.last_line])
 		m[0].queue_free()
@@ -245,7 +250,7 @@ func test_screen() -> void:
 	# the select button still names
 	sb.creatures = [GameBehaviour.new_agent(1, "wolf", float(sb.heir.x) + 0.5, float(sb.heir.y) + float(off.y) + 0.5, 1.0)]
 	_click(map, on_wolf, MOUSE_BUTTON_LEFT)
-	ok(map.last_line == "Dire Wolf" and _menus(map).is_empty(), "a left click still names it, and opens no popup")
+	ok(map.last_line == "Dire Wolf" and _menus(map).is_empty(), "a left click still names it, and opens no popup: %s, %d menus" % [map.last_line, _menus(map).size()])
 	app.queue_free()
 	await _frames(2)
 

@@ -77,6 +77,12 @@ static func load_list(v: Variant) -> Array:
 			entry["parents"] = _names(e.get("parents"))
 		if _flag(e.get("mounted")):
 			entry["mounted"] = true   # the horse the heir rides (GameMount)
+		if typeof(e.get("trained")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(e["trained"])) and float(e["trained"]) > 0.0:
+			entry["trained"] = clampf(float(e["trained"]), 0.0, 1.0)   # how far riding has trained it (GameMount)
+		if typeof(e.get("rider")) == TYPE_STRING and str(e["rider"]) != "" and not _flag(e.get("mounted")):
+			entry["rider"] = str(e["rider"])   # the companion who rides it (GameMount.lend); a companion who left rides nothing
+		if _flag(e.get("tamed")):
+			entry["tamed"] = true   # taken from the wild (GameMount.tame)
 		if typeof(e.get("line")) == TYPE_STRING and str(e["line"]) != "":
 			entry["line"] = str(e["line"])
 		if not lines.is_empty():

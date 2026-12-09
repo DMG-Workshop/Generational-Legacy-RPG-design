@@ -43,6 +43,8 @@ static func build(seed_value: int, gen: int, place: String, tier: int, shop_id: 
 				rows = _materials(pool, r, cap)
 			"animals":
 				rows = _animals(pool)
+			"mounts":
+				rows = _mounts(pool)
 		for e in rows:
 			if not seen.has(e["key"]):
 				seen[e["key"]] = true
@@ -102,6 +104,15 @@ static func _animals(pool: Dictionary) -> Array:
 	for sp in pool["species"]:
 		if GameFarm.price(str(sp)) > 0:
 			out.append({"key": "animal:%s" % sp, "kind": "animal", "id": str(sp), "n": 1})
+	return out
+
+
+## Grown mounts broken to the saddle (GameMount: the species' `sold` price).
+static func _mounts(pool: Dictionary) -> Array:
+	var out: Array = []
+	for sp in pool["species"]:
+		if GameMount.base_price(str(sp)) > 0:
+			out.append({"key": "mount:%s" % sp, "kind": "mount", "id": str(sp), "n": 1})
 	return out
 
 

@@ -930,6 +930,27 @@ func test_every_tooltip_reachable() -> void:
 		await _frames(2)
 		if god:
 			d.creative = {}
+	# The Chronicle's Creatures tab: a grown horse and no spare saddle, so each companion's Give key is shut with its reason as a tooltip.
+	d.house[GameHouse.RANCH] = maxi(1, int(d.house.get(GameHouse.RANCH, 0)))
+	d.heir.inventory.erase("saddle")
+	var steed := GameRoster.add(d, "horse", "Rook")
+	steed["age"] = GameRanch.adult_at(steed)
+	steed["stage"] = "adult"
+	steed["mood"] = 80
+	var chron := ChroniclePanel.new()
+	chron.dynasty = d
+	app.current.add_child(chron)
+	await _frames(3)
+	chron._fill_creatures()
+	for tc in chron.find_children("*", "TabContainer", true, false):   # show the Creatures tab
+		for i in (tc as TabContainer).get_tab_count():
+			if (tc as TabContainer).get_tab_control(i).is_ancestor_of(chron._creatures_box):
+				(tc as TabContainer).current_tab = i
+	await _frames(2)
+	await _probe(chron, "chronicle_panel.gd")
+	chron.queue_free()
+	await _frames(2)
+	d.roster.erase(steed)
 	app.show_sandbox()
 	await _frames(3)
 	var pause: Control = app.current.open_pause()

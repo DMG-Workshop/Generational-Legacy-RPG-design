@@ -1,25 +1,118 @@
 {
-  "note": "Mounts (roadmap item 24; core/game/game_mount.gd, checked by tools/check_data.gd). A grown horse the family keeps on its ranch (bought at the stables, see farm.json) can be ridden: the heir needs a saddle in the pack when they mount, and the horse must be adult or elder and content (mood at least ranch work.min_mood). A mount carries `carry` more weight, and after `warmup_steps` steps in a row on the open world (a pause of `gap_seconds` of world time starts the count again) the heir walks at `pace` times the usual time a step takes. An elder horse gives only `elder_share` of both. The pace is drawn by the walking screen alone; nothing here touches a battle, a die or the autopilot, which has no horse.",
+  "note": "Mounts (roadmap item 24; core/game/game_mount.gd, checked by tools/check_data.gd). A grown creature the family keeps can be ridden when its species is listed here: the heir needs a saddle in the pack, and it must be adult or elder and content (mood at least ranch work.min_mood). A mount carries `carry` more weight and, after `warmup_steps` steps in a row on the open world (a pause of `gap_seconds` starts the count again), the heir walks at `pace` times the usual time a step takes; an elder gives only `elder_share`. Riding trains it: each step ridden adds `train_per_step` (times the heir's `train_mult`) to its `trained` (0 to 1), which moves carry and pace toward `trained_carry` and `trained_pace`. A `fly` mount crosses water, trees and rocks (never a building, a town wall or a shut gate). Wild creatures with a `tame` row can be tamed in the open world: within `tame_reach` of it, one `bait` from the stores a try, a chance of `chance` times the heir's level over the creature's (clamped to `level_clamp`) times the heir's `tame_mult`, on dice keyed on the seed, the creature and the try (never the dynasty's); after `tame_tries` failed tries it will not be tempted again. A mount can be given to a companion of the party instead (`rider` on its entry; one saddle in the pack for each rider, the heir included): in the open world they move `1 / pace` times as fast, carry `companion_load_share` of its carry more units of what they gather, fly on a flier, and train it a `train_per_step` a tile. A mount with a `sold` price is sold grown and half-trained (`sold_trained`) by the shops whose stock has a `mounts` row naming it. Nothing here touches a battle or the autopilot, which has no mount.",
   "settings": {
     "tack": "saddle",
-    "stages": ["adult", "elder"],
+    "stages": [
+      "adult",
+      "elder"
+    ],
     "elder_share": 0.6,
     "warmup_steps": 10,
-    "gap_seconds": 3.0
+    "gap_seconds": 3.0,
+    "train_per_step": 0.002,
+    "tame_reach": 2.5,
+    "tame_tries": 3,
+    "bait": "meat",
+    "level_clamp": [
+      0.5,
+      1.5
+    ],
+    "sold_trained": 0.5,
+    "land_radius": 40,
+    "companion_load_share": 0.2
   },
   "mounts": {
-    "horse": {"carry": 30, "pace": 0.7}
+    "horse": {
+      "carry": 30,
+      "pace": 0.7,
+      "trained_carry": 40,
+      "trained_pace": 0.6,
+      "fly": false,
+      "sold": 260
+    },
+    "wolf": {
+      "carry": 10,
+      "pace": 0.66,
+      "trained_carry": 16,
+      "trained_pace": 0.56,
+      "fly": false,
+      "tame": {
+        "chance": 0.35
+      },
+      "sold": 380
+    },
+    "frost_wolf": {
+      "carry": 12,
+      "pace": 0.64,
+      "trained_carry": 18,
+      "trained_pace": 0.54,
+      "fly": false,
+      "tame": {
+        "chance": 0.3
+      }
+    },
+    "moss_stag": {
+      "carry": 22,
+      "pace": 0.62,
+      "trained_carry": 30,
+      "trained_pace": 0.52,
+      "fly": false,
+      "tame": {
+        "chance": 0.4
+      }
+    },
+    "drake": {
+      "carry": 14,
+      "pace": 0.6,
+      "trained_carry": 20,
+      "trained_pace": 0.48,
+      "fly": true,
+      "tame": {
+        "chance": 0.15
+      }
+    }
   },
   "text": {
     "ridden": "{h} saddles {name} the {species} and rides.",
     "dismounted": "{h} climbs down from {name} and walks.",
+    "lent": "{c} saddles {name} the {species} and rides.",
+    "unlent": "{c} climbs down from {name} and walks.",
+    "lend": "Give to {c}",
+    "unlend": "Take from {c}",
+    "lent_to": "{c} rides it",
+    "no_companion": "There is no such companion in the party.",
+    "heir_rides": "{h} rides {name}; climb down first.",
+    "no_saddle_spare": "{h} has no spare saddle for another rider.",
     "no_saddle": "{h} has no saddle to ride with.",
-    "not_a_mount": "{name} is not a horse to ride.",
+    "not_a_mount": "{name} cannot be ridden.",
     "too_young": "{name} is not grown enough to carry a rider.",
     "unhappy": "{name} is too unhappy to be ridden.",
     "not_in_life": "There is no one to ride.",
     "ride": "Ride (+{carry} carry)",
     "dismount": "Dismount",
-    "riding": "Riding"
+    "riding": "Riding",
+    "tame": "Tame it",
+    "cannot_tame": "The {species} cannot be tamed.",
+    "tame_far": "Get closer to the {species} to tame it.",
+    "tame_no_bait": "{h} has no {bait} to tempt the {species} with.",
+    "tame_wary": "The {species} will not let anyone near it again.",
+    "tame_full": "There is no room on the ranch for another creature.",
+    "tame_not_here": "Nothing can be tamed here.",
+    "tamed": "{h} tempts the {species} with {bait} and it follows: {name} joins the family's creatures.",
+    "tame_failed": "The {species} snatches the {bait} and backs away. ({left} tries left)",
+    "tame_failed_last": "The {species} snatches the {bait} and will not be tempted again.",
+    "bought": "{h} buys {name}, a {species} broken to the saddle, for {gold} gold.",
+    "buy_not_enough": "{h} needs {gold} gold for the {species}.",
+    "sold_name": "{species} (broken to the saddle)",
+    "trained": "trained {pct}%",
+    "flying": "Flying",
+    "no_land": "Nowhere to land here.",
+    "landed": "{h} comes down on the nearest dry ground."
+  },
+  "look": {
+    "note": "How a rider is drawn (the sandbox screen, from above and in 2.5D; rendering only): the mount at `scale` times a creature's size, the rider sat `seat` of the mount's height up it, and a flying mount and its rider `fly_lift` tiles over the ground (the shadow stays on it).",
+    "scale": 1.4,
+    "seat": 0.45,
+    "fly_lift": 1.2
   }
 }
