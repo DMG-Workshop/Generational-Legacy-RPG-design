@@ -25,6 +25,7 @@ const Art := preload("res://ui/play/world3d_art.gd")
 const SkyNode := preload("res://ui/play/world3d_sky.gd")
 const Rooms := preload("res://ui/play/world3d_rooms.gd")
 const Dungeon := preload("res://ui/play/world3d_dungeon.gd")
+const Mine := preload("res://ui/play/world3d_mine.gd")
 const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const WHITE := "__white"
@@ -588,13 +589,19 @@ func set_room(id: String, cells: Dictionary) -> void:
 		room.queue_free()
 		room = null
 	_room_solids = {}
-	room_cells = cells.duplicate() if id != "" else {}
+	room_cells = (cells if id.begins_with(GameDelve.SPACE) else cells.duplicate()) if id != "" else {}   # a mine's cells are kept as they are: a dig changes them in place
 	terrain.visible = id == ""
 	family_whole.get_parent().visible = id == ""
 	markers.visible = id == ""
 	_started = false   # a new place: the camera is put there at once
 	if id != "":
-		var r: Dictionary = Dungeon.build(self, id, cells) if GameDungeons.is_dungeon(id) else Rooms.build(self, id, cells)   # a dungeon: its theme, things and dark (world3d_dungeon.gd)
+		var r: Dictionary
+		if id.begins_with(GameDelve.SPACE):
+			r = Mine.build(self, id, cells)   # a mine or cave: rock blocks, floors, the lamp's dark (world3d_mine.gd)
+		elif GameDungeons.is_dungeon(id):
+			r = Dungeon.build(self, id, cells)   # a dungeon: its theme, things and dark (world3d_dungeon.gd)
+		else:
+			r = Rooms.build(self, id, cells)
 		room = r["node"]
 		room.set_meta("faces", r["faces"])
 		world.add_child(room)
