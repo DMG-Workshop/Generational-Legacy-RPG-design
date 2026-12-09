@@ -29,6 +29,7 @@ func _init() -> void:
 	test_legacy()
 	test_save_and_old_saves()
 	test_realm_title()
+	test_hearsay()
 	test_bot_never_takes_one()
 	print("trials tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -318,6 +319,69 @@ func test_save_and_old_saves() -> void:
 	var w := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(worse)))
 	ok(w.trials.is_empty() and w.heir.trials_done.is_empty(), "values of the wrong type are dropped")
 
+
+
+## Townsfolk point the way: a tavern keeper names a trial the family has not found, with its master, how far and which way it lies; hearing of it
+## marks it on the world map (a rumour, no site to use) and the Trials panel says where; it is not the way in; saves keep it and drop it when damaged.
+func test_hearsay() -> void:
+	var d := _dyn()
+	var placed: Array = GameTrials.placed(d.seed_value, "material")
+	ok(not placed.is_empty(), "the open world has trials")
+	var keeper := {"id": "t1", "job_id": "tavern", "job": "Tavern keeper", "work": "tavern", "race": "human", "scale": 1.0, "creature": "", "place": "hearthmere", "gate": "", "asleep": false}
+	ok(GameTalk.any_choice(keeper, "trials"), "a tavern keeper can be asked about trials")
+	var day := GameDay.day_number(d)
+	var r := GameTrials.rumour(d, "hearthmere", day)
+	ok(not r.is_empty() and placed.any(func(p): return str(p["id"]) == str(r["id"])), "the rumour is of a trial standing in this world: %s" % str(r))
+	ok(GameTrials.rumour(d, "hearthmere", day) == r, "the same all day")
+	var state := d.rng.state
+	var rep := GameTalk.reply(d, keeper, "trials", 12.0)
+	ok(d.rng.state == state, "asking draws no die of the dynasty's")
+	ok(bool(rep["ok"]) and str(rep["bare"]).contains(str(r["name"])) and str(rep["bare"]).contains(str(r["master"])), "the keeper names the trial and its master: %s" % str(rep["bare"]))
+	var a := GameWorldGen.anchor("hearthmere")
+	var paces := int(round(Vector2(float(r["x"]) - float(a["x"]), float(r["z"]) - float(a["z"])).length() / 5.0) * 5)
+	ok(str(rep["bare"]).contains(str(paces)), "and how far it lies (%d paces)" % paces)
+	var id := str(r["id"])
+	ok(GameTrials.heard_in(d, id) == "hearthmere", "the family has heard of it in Hearthmere")
+	ok(GameTrials.quest_steps_done(d, id) == 0 and not GameTrials.found(d, id), "hearing is not finding: the way in is untouched")
+	var marks := GameWorldMap.trial_markers(d)
+	ok(marks.size() == 1 and str(marks[0]["id"]) == id and bool(marks[0]["rumour"]) and int(marks[0]["x"]) == int(r["x"]), "the world map marks it as a rumour at its site")
+	ok(GameWorldMap.trial_lines(d, 4)[0].contains(GameWorldMap.text("trial_rumour")), "and lists it as only heard of")
+	ok(GameTrials.sites(d).is_empty(), "a rumoured trial has no site to use until it is found")
+	ok(str(GameTrials.describe(d, id)["heard"]) == str(a["name"]), "the Trials panel says where it was heard")
+	GameTrials.hear(d, id, "kingshold")
+	ok(GameTrials.heard_in(d, id) == "hearthmere", "the first town to speak of it is kept")
+	# saves
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(GameTrials.heard_in(back, id) == "hearthmere", "what was heard saves and loads")
+	ok(not GameTrials.load_state({"heard": {"nope": "hearthmere", id: "nowhere", "x": 3}}).has("heard"), "a damaged hearing is dropped on load")
+	ok(not GameTrials.load_state({}).has("heard"), "an old save has heard of nothing")
+	# once found, it is no rumour; once all are found, nothing is said
+	_quest_first(d, id)
+	ok(GameTrials.found(d, id) and GameTrials.heard_in(d, id) == "" and not bool(GameWorldMap.trial_markers(d)[0]["rumour"]), "found, it is a site, not a rumour")
+	ok(str(GameTrials.describe(d, id)["heard"]) == "", "and the panel stops saying where it was heard")
+	for p in placed:
+		_quest_first(d, str(p["id"]))
+	ok(GameTrials.rumour(d, "hearthmere", day).is_empty(), "with every trial found there is no rumour")
+	var none := GameTalk.reply(d, keeper, "trials", 12.0)
+	ok(bool(none["ok"]) and not str(none["bare"]).contains("{"), "and the keeper says so: %s" % str(none["bare"]))
+	# different towns and days speak of different trials
+	var e := _dyn()
+	if placed.size() > 1:
+		var seen := {}
+		for k in 30:
+			for town in ["hearthmere", "kingshold"]:
+				seen[str(GameTrials.rumour(e, town, day + k)["id"])] = true
+		ok(seen.size() > 1, "the trial spoken of changes with the town and the day")
+
+
+## Does the first step of a trial's way in (finding its site).
+func _quest_first(d: GameDynasty, id: String) -> void:
+	var s := GameTrials.next_step(d, id)
+	if s.is_empty():
+		return
+	if str(s["kind"]) == "visit":
+		d.world.location = str(s["place"])
+	GameTrials.do_step(d, id)
 
 func test_bot_never_takes_one() -> void:
 	var src := FileAccess.get_file_as_string("res://core/game/game_bot.gd")

@@ -65,6 +65,10 @@ func _row(t: Dictionary) -> Control:
 		"active":
 			_active(box, t)
 		"way":
+			if str(t.get("heard", "")) != "":
+				var hl := _wrapped("Heard of in %s; its site is marked on the world map." % str(t["heard"]), 14, Kit.dim(), true)
+				hl.name = "TrialHeard"
+				box.add_child(hl)
 			box.add_child(_wrapped("The way in, step %d of %d: %s" % [int(t["steps_done"]) + 1, int(t["steps_total"]), str(t["step_text"])], 14, Kit.TEXT, true))
 			var b := PanelSkin.button(self, "Do this step", func(): _act(func(): return GameTrials.do_step(dynasty, str(t["id"]))), Vector2(200, 44))
 			b.name = "TrialStep"

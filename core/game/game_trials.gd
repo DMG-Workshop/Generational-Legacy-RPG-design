@@ -248,6 +248,8 @@ static func describe(d: GameDynasty, id: String) -> Dictionary:
 	var out := {"id": id, "name": str(t["name"]), "focus": str(t["focus"]), "focus_name": focus_name(str(t["focus"])), "realm": str(t["realm"]),
 		"level": int(t["gate"].get("level", 1)), "length": int(t["length"]), "master": str(t["master"]["name"]), "master_id": str(t["master"]["id"]), "fight": bool(t.get("fight", false)),
 		"gain": gain_preview(id), "chance": -1, "steps_done": quest_steps_done(d, id), "steps_total": steps.size(), "step_text": "", "step_why": "", "why": "", "status": ""}
+	var heard := heard_in(d, id)
+	out["heard"] = "" if heard == "" else str(GameWorldGen.anchor(heard).get("name", heard))
 	if not out["fight"]:
 		out["chance"] = int(round(chance(d.heir, id) * 100.0))
 	if done(d.heir, id):
@@ -298,6 +300,8 @@ static func wait_out(d: GameDynasty) -> Array:
 static func sites(d: GameDynasty) -> Array:
 	var out: Array = []
 	for m in GameWorldMap.trial_markers(d):
+		if bool(m.get("rumour", false)):   # only heard of: no site to use until it is found
+			continue
 		var s: Dictionary = (m as Dictionary).duplicate()
 		s["master_id"] = str(trial(str(m["id"]))["master"]["id"])
 		out.append(s)
@@ -332,6 +336,40 @@ static func site_use(d: GameDynasty, id: String) -> Dictionary:
 	var passed := done(d.heir, id)
 	var vals := {"master": str(t["master"]["name"]), "trial": str(t["name"]), "name": d.heir.name, "line": str(t["lines"]["success" if passed else "opening"])}
 	return {"ok": true, "text": text("site_speak_passed" if passed else "site_speak", vals), "open": "trials", "trial": id}
+
+
+# ---------------------------------------------------------------- hearsay
+
+## Whether the family has found a trial's site (the first step of its way in is done, or it is passed).
+static func found(d: GameDynasty, id: String) -> bool:
+	return quest_steps_done(d, id) >= 1 or done(d.heir, id)
+
+
+## The town where the family heard of a trial, or "" (heard of only until it is found).
+static func heard_in(d: GameDynasty, id: String) -> String:
+	return "" if found(d, id) else str(_st(d).get("heard", {}).get(id, ""))
+
+
+## The trial of the open world that townsfolk of `place` speak of on `day`: {id, name, master, x, z} of one the family has not found, picked by a
+## hash of the seed, the town and the day, or {} when every one is found. Pure: nothing is drawn from the dynasty's dice.
+static func rumour(d: GameDynasty, place: String, day: int) -> Dictionary:
+	var open: Array = placed(d.seed_value, "material").filter(func(p): return not found(d, str(p["id"])))
+	if open.is_empty():
+		return {}
+	var p: Dictionary = open[abs(hash([d.seed_value, "trial_rumour", place, day])) % open.size()]
+	var t := trial(str(p["id"]))
+	var tile := GameWorldMap.trial_tile(d, p)
+	return {"id": str(p["id"]), "name": str(t["name"]), "master": str(t["master"]["name"]), "x": tile.x, "z": tile.y}
+
+
+## Notes that the family heard of a trial in `place` (the first town to speak of it is kept). Hearing is not finding: the way in is untouched.
+static func hear(d: GameDynasty, id: String, place: String) -> void:
+	if not has(id) or found(d, id) or place == "":
+		return
+	if not d.trials.has("heard"):
+		d.trials["heard"] = {}
+	if not d.trials["heard"].has(id):
+		d.trials["heard"][id] = place
 
 
 # ---------------------------------------------------------------- the quest
@@ -734,6 +772,14 @@ static func load_state(raw: Variant) -> Dictionary:
 			if typeof(a.get(k)) == TYPE_BOOL and a[k]:
 				act[k] = true
 		out["active"] = act
+	var heard := {}
+	if typeof(raw.get("heard")) == TYPE_DICTIONARY:
+		for id in raw["heard"]:
+			var at: Variant = raw["heard"][id]
+			if has(str(id)) and typeof(at) == TYPE_STRING and not GameWorldGen.anchor(str(at)).is_empty():
+				heard[str(id)] = str(at)
+	if not heard.is_empty():
+		out["heard"] = heard
 	for key in ["tries", "retry"]:
 		var m := {}
 		if typeof(raw.get(key)) == TYPE_DICTIONARY:

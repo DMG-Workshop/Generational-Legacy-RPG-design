@@ -298,7 +298,10 @@ class MapCanvas extends Control:
 			var tcol: Color = Kit.good() if bool(m["passed"]) else Color(0.8, 0.55, 0.95)
 			var tri := PackedVector2Array([tp + Vector2(0, -tq), tp + Vector2(tq, tq * 0.8), tp + Vector2(-tq, tq * 0.8)])
 			draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(0, -1), tri[1] + Vector2(1.5, 1), tri[2] + Vector2(-1.5, 1)]), ink)
-			draw_colored_polygon(tri, tcol)
+			if bool(m.get("rumour", false)):   # only heard of: a hollow triangle
+				draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), tcol, 2.0)
+			else:
+				draw_colored_polygon(tri, tcol)
 		for m in GameGates.markers(d):   # the waygates the family has found or that are awake: an arch, in the colour of its state
 			var gp := v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size)
 			var gq := maxf(3.0, mpx * 0.5)
@@ -363,7 +366,10 @@ class MapCanvas extends Control:
 			var tcol: Color = Kit.good() if bool(m["passed"]) else Color(0.8, 0.55, 0.95)
 			var tri := PackedVector2Array([tp + Vector2(0, -tq), tp + Vector2(tq, tq * 0.8), tp + Vector2(-tq, tq * 0.8)])
 			draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(0, -1), tri[1] + Vector2(1.5, 1), tri[2] + Vector2(-1.5, 1)]), ink)
-			draw_colored_polygon(tri, tcol)
+			if bool(m.get("rumour", false)):   # only heard of: a hollow triangle
+				draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), tcol, 2.0)
+			else:
+				draw_colored_polygon(tri, tcol)
 		for m in GameGates.markers(d):   # a waygate: a square in the colour of its state
 			var gp := _tile(Vector2i(int(m["x"]), int(m["z"])))
 			var gq := maxf(3.0, mpx * 0.5)

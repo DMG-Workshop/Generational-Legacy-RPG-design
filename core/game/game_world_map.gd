@@ -144,12 +144,13 @@ static func trial_markers(d: GameDynasty) -> Array:
 	for p in GameTrials.placed(d.seed_value, "material"):
 		var id := str(p["id"])
 		var passed := GameTrials.done(d.heir, id)
-		if GameTrials.quest_steps_done(d, id) < 1 and not passed:
+		var rumour := not GameTrials.found(d, id)
+		if rumour and GameTrials.heard_in(d, id) == "":
 			continue
 		var t := GameTrials.trial(id)
 		var tile := trial_tile(d, p)
 		out.append({"id": id, "name": str(t["name"]), "focus_name": GameTrials.focus_name(str(t["focus"])), "master": str(t["master"]["name"]),
-			"x": tile.x, "z": tile.y, "cell": cell_of(tile.x, tile.y), "passed": passed})
+			"x": tile.x, "z": tile.y, "cell": cell_of(tile.x, tile.y), "passed": passed, "rumour": rumour})
 	return out
 
 
@@ -161,7 +162,8 @@ static func trial_lines(d: GameDynasty, max_lines: int) -> Array:
 	var out: Array = []
 	for i in mini(max_lines, marks.size()):
 		var m: Dictionary = marks[i]
-		out.append(text("trial_line", {"name": m["name"], "focus": m["focus_name"], "state": text("trial_passed") if bool(m["passed"]) else text("trial_open"), "x": m["x"], "z": m["z"]}))
+		var state := text("trial_passed") if bool(m["passed"]) else (text("trial_rumour") if bool(m["rumour"]) else text("trial_open"))
+		out.append(text("trial_line", {"name": m["name"], "focus": m["focus_name"], "state": state, "x": m["x"], "z": m["z"]}))
 	if marks.size() > max_lines:
 		out.append(text("trial_more", {"n": marks.size() - max_lines}))
 	return out
