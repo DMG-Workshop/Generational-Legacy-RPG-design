@@ -1,0 +1,73 @@
+{
+  "note": "Airships (core/game/game_airship.gd, checked by tools/check_data.gd; drawn by ui/play/airship_art.gd). The family buys a hull at the shipwright (`settings.shop`) for gold, or has one built there from the stores' materials and a fee; prices, fees and upkeep go through GameItems.price_mult as a shop's do. The ship is moored at a town's mast; from there it flies to any other town's mast (city to city only): the upkeep is paid in gold and tiles * `seconds_per_tile` of the world clock pass (faster than a coach's 0.12). `masts` are offsets from each town's anchor, on its cleared ground, off buildings, walls, doors and road posts; `arrive` is where the heir is set down beside the mast. `names` give a new ship its name by a hash of the seed and the generation (no dice). `look` is the art: `w` tiles wide, `h` tiles tall (the picture is 16 pixels a tile), colours for the hull, the envelope (the balloon), its stripe, the ropes and the mast, and `prop_h` the height of the 2.5D prop in tiles.",
+  "settings": {
+    "shop": "shipwright",
+    "use_reach": 1.5,
+    "check_seeds": [1, 7, 14, 21, 77],
+    "arrive": [0, 1],
+    "names": ["Swallow", "Cloudwren", "Thistledown", "Lark", "Morning Star", "Old Hope", "Kestrel", "Gull's Fancy", "Windward", "Brave Ember"]
+  },
+  "hulls": [
+    {
+      "id": "skiff",
+      "name": "sky skiff",
+      "about": "A light hull of planks under a single envelope: two to crew, quick and cheap to keep.",
+      "price": 1400,
+      "build": {"materials": {"planks": 40, "hemp": 20, "linen": 12}, "fee": 350},
+      "seconds_per_tile": 0.05,
+      "upkeep": 12,
+      "look": {"w": 4, "h": 5, "hull": "#7a4a2a", "hull_hi": "#a8703f", "hull_dk": "#4a2a16", "envelope": "#d6c08a", "envelope_hi": "#f2e6b8", "envelope_dk": "#9c844e", "stripe": "#a8322a", "rope": "#e0d2a8", "mast": "#5a3a20", "outline": "#2a1a10", "prop_h": 5.0}
+    },
+    {
+      "id": "galleon",
+      "name": "sky galleon",
+      "about": "A broad hull of hardwood under a great striped envelope: the fastest way between the cities, and dear to keep aloft.",
+      "price": 4200,
+      "build": {"materials": {"hardwood_planks": 60, "hemp": 40, "silk": 20}, "fee": 900},
+      "seconds_per_tile": 0.035,
+      "upkeep": 28,
+      "look": {"w": 6, "h": 6, "hull": "#5e3a26", "hull_hi": "#8a5a36", "hull_dk": "#3a2214", "envelope": "#3f5f8f", "envelope_hi": "#7f9fcf", "envelope_dk": "#24385a", "stripe": "#e0b040", "rope": "#e0d2a8", "mast": "#4a3020", "outline": "#1a1410", "prop_h": 6.0}
+    }
+  ],
+  "masts": {
+    "hearthmere": [15, 4],
+    "ironford": [6, -9],
+    "kingshold": [15, -10],
+    "brinehaven": [16, -10]
+  },
+  "text": {
+    "shop_title": "Airships",
+    "shop_note": "The shipwright sells hulls that fly, or builds one from the family's own materials. An airship flies from a town's mooring mast to any other town's.",
+    "btn_buy": "Buy",
+    "btn_build": "Build",
+    "btn_fly": "Fly",
+    "btn_close": "Close",
+    "row_buy": "Buy a {hull}: {about} {gold} gold. Flies {speed} tiles an hour; {upkeep} gold of upkeep a trip.",
+    "row_build": "Build a {hull} from the stores: {need}, and a fee of {gold} gold.",
+    "owned_line": "The family's {hull}, the {ship}, is moored at {town}.",
+    "no_shop": "There is no shipwright here.",
+    "unknown_hull": "The shipwright builds no such hull.",
+    "owned": "The family already owns the {ship}.",
+    "poor": "{heir} needs {gold} gold for that and has {have}.",
+    "no_materials": "Building a {hull} needs {need}; the stores lack {missing}.",
+    "bought": "{heir} buys a {hull}, the {ship}, for {gold} gold. She rides at the mast of {town}.",
+    "built": "The shipwrights of {town} build the {ship}, a {hull}, from {need} and a fee of {gold} gold.",
+    "mast_ship": "The mooring mast of {town}. The {ship} rides at her ropes.",
+    "mast_empty": "The mooring mast of {town}. The family's airship is not here.",
+    "panel_title": "The mast of {town}",
+    "panel_ship": "The {ship} ({hull}) is moored here. Where to?",
+    "panel_row": "{name}: {tiles} tiles {dir}, about {hours} hours, {gold} gold of upkeep",
+    "fly_no_town": "There is no such town to fly to.",
+    "fly_no_ship": "The family owns no airship. A shipwright ({where}) sells and builds them.",
+    "fly_not_town": "{heir} must be in a town to fly from it.",
+    "fly_elsewhere": "The {ship} is moored at {town}, not here.",
+    "fly_same": "The {ship} is already moored at {name}.",
+    "fly_fight": "Not while a fight is on.",
+    "fly_indoors": "Not while indoors.",
+    "fly_upstairs": "Go down to the ground first.",
+    "fly_busy": "Not while the world waits on something.",
+    "fly_poor": "The upkeep to {name} is {gold} gold; {heir} has {have}.",
+    "flown": "{heir} flies the {ship} from {from} to {name}: {tiles} tiles, {gold} gold of upkeep. She is moored at the mast of {name}.",
+    "map_fly": "Fly there"
+  }
+}

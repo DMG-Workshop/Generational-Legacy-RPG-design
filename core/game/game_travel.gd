@@ -158,6 +158,17 @@ static func book(sb: GameSandbox, id: String) -> Dictionary:
 	GameClock.feed(d, seconds(sb.heir, id), msgs)
 	for m in msgs:
 		sb.log.append({"kind": "travel", "text": str(m.get("text", m)) if m is Dictionary else str(m)})
+	set_down(sb, to, id)
+	var line := text("booked", {"heir": d.heir.name, "from": origin, "name": name_of(id), "gold": gold, "tiles": n})
+	sb.log.append({"kind": "travel", "text": line})
+	return {"ok": true, "text": line}
+
+
+## Sets the heir down at a town after a trip (a coach, an airship): on `to`, the party beside them, the creatures of the old place left
+## behind, the town arrived at (`_arrive`, so it becomes the family's place) and a pin on it taken off. Nothing happens to a heir whose
+## years ran out on the way (the screen shows the succession). No dice.
+static func set_down(sb: GameSandbox, to: Vector2i, id: String) -> void:
+	var d := sb.d
 	if d.state == "life":
 		sb.cancel_walk()
 		sb.heir = to
@@ -168,9 +179,6 @@ static func book(sb: GameSandbox, id: String) -> Dictionary:
 		sb.refresh()
 	if pin_place(d) == id:
 		clear_pin(d)
-	var line := text("booked", {"heir": d.heir.name, "from": origin, "name": name_of(id), "gold": gold, "tiles": n})
-	sb.log.append({"kind": "travel", "text": line})
-	return {"ok": true, "text": line}
 
 
 # ---------------------------------------------------------------- walking

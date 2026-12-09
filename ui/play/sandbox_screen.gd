@@ -22,6 +22,7 @@ const WorldMapPanel := preload("res://ui/play/world_map_panel.gd")
 const TrialsPanel := preload("res://ui/play/trials_panel.gd")
 const MerchantPanel := preload("res://ui/play/merchant_panel.gd")
 const GatePanel := preload("res://ui/play/gate_panel.gd")
+const AirshipPanel := preload("res://ui/play/airship_panel.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
 const TalkPanel := preload("res://ui/play/talk_panel.gd")
 const PaneKit := preload("res://ui/play/pane_kit.gd")
@@ -1079,6 +1080,21 @@ func _open_gate(id: String) -> void:
 	_add_pane(panel)
 
 
+## A town's mooring mast's panel over the map (GameAirship): the world waits while it is open. A flight puts the heir at another town's
+## mast, so the view is centred on them again afterwards.
+func _open_airship(town: String) -> void:
+	var panel: Control = AirshipPanel.new()
+	panel.dynasty = app.dynasty
+	panel.sandbox = sb
+	panel.town = town
+	panel.on_change = func():
+		cam = Vector2.ZERO
+		_refresh_status()
+		queue_redraw()
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
 ## A wilds trader's panel over the map (GameWildsTrade): the world waits while it is open.
 func _open_merchant(lm: Dictionary) -> void:
 	var panel: Control = MerchantPanel.new()
@@ -1330,6 +1346,8 @@ func _use() -> void:
 		_open_trials()
 	elif str(r.get("open", "")) == "gate":
 		_open_gate(str(r["gate"]))
+	elif str(r.get("open", "")) == "airship":
+		_open_airship(str(r["town"]))
 	elif str(r.get("open", "")) == "fishing":
 		_open_fishing(r["spot"])
 	elif r.has("who") and not (r["who"] as Dictionary).is_empty():
@@ -1932,6 +1950,9 @@ func _props_3d(look: Dictionary) -> Array:
 		if gt != null:
 			out.append({"key": "gate_%s" % g["id"], "kind": "gate", "tex": gt, "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.5,
 				"h": float(gr.size.x) * float(gt.get_height()) / maxf(1.0, float(gt.get_width())), "tint": tint})
+	for m in GameAirship.masts_in(view.grow(6)):   # the towns' mooring masts, and the family's airship at hers
+		var ml := AirshipArt.at_mast(d, str(m["town"]))
+		out.append({"key": "mast_%s" % m["town"], "kind": "airship", "tex": ml["tex"], "x": float(int(m["x"])) + 0.5, "z": float(int(m["z"])) + 0.9, "h": float(ml["prop_h"]), "tint": tint})
 	for e in GameDungeonArt.entrances_in(view):
 		var er: Rect2i = e["rect"]
 		var et: Texture2D = DungeonEntranceArt.texture(str(e["place"]))
@@ -2314,6 +2335,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	if sb.storey() == 0:
 		for g in GateArt.in_view(d, view):   # the waygates: arches of old stone with a ring of runes
 			items.append([float((g["rect"] as Rect2i).end.y) - 0.5, "gate", g])
+		for m in GameAirship.masts_in(view.grow(6)):   # the towns' mooring masts, and the family's airship at hers
+			items.append([float(int(m["z"])) + 0.9, "airship", m])
 	if sb.storey() == 0:
 		for t in GameTrials.sites(d):
 			if view.has_point(Vector2i(int(t["x"]), int(t["z"]))):
@@ -2366,6 +2389,16 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				var gr: Rect2i = g["rect"]
 				var gat := origin + (Vector2(gr.position) - centre) * cell + area * 0.5
 				c.draw_texture_rect(GateArt.texture_of(d, str(g["id"])), Rect2(gat, Vector2(gr.size) * cell), false, dim)
+			"airship":
+				var ms: Dictionary = it[2]
+				var look := AirshipArt.at_mast(d, str(ms["town"]))
+				var foot := origin + (Vector2(float(int(ms["x"])) + 0.5, float(int(ms["z"])) + 1.0) - centre) * cell + area * 0.5
+				var sz := Vector2(float(look["w"]), float(look["h"])) * cell
+				if bool(look["ship"]):   # her shadow on the ground under the hull
+					c.draw_set_transform(foot + Vector2(cell * 0.4, -cell * 0.2), 0.0, Vector2(1.0, 0.35))
+					c.draw_circle(Vector2.ZERO, sz.x * 0.42, Color(0, 0, 0, 0.22))
+					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				c.draw_texture_rect(look["tex"], Rect2(foot - Vector2(sz.x * 0.5, sz.y), sz), false, dim)
 			"entrance":
 				var e: Dictionary = it[2]
 				var er: Rect2i = e["rect"]
