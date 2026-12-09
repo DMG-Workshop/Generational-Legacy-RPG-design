@@ -580,6 +580,21 @@ func _fill_creatures() -> void:
 				var wl := Kit.label(why, 13, Kit.dim())
 				wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				text.add_child(wl)
+			var rider := GameMount.rider_of(dynasty, e)   # or a companion of the party rides it (a saddle for each rider)
+			if rider != "":
+				var cname := str(dynasty.party.member(rider).get("name", rider))
+				text.add_child(Kit.label(GameMount.text("lent_to", {"c": cname}), 13, Kit.dim()))
+				var ub := PanelSkin.button(self, GameMount.text("unlend", {"c": cname}), func(): _lend(id, rider, false), Vector2(190, 0))
+				ub.disabled = not alive
+				btns.add_child(ub)
+			elif not riding:
+				for m in dynasty.party.members:
+					var cid := str(m["id"])
+					var lb := PanelSkin.button(self, GameMount.text("lend", {"c": str(m.get("name", cid))}), func(): _lend(id, cid, true), Vector2(190, 0))
+					var lwhy := GameMount.lend_why(dynasty, id, cid)
+					lb.disabled = not alive or lwhy != ""
+					lb.tooltip_text = lwhy
+					btns.add_child(lb)
 		var acts: Array = ["sell", "free"]
 		if GameFarm.slaughter_value(e) > 0:
 			acts.insert(1, "slaughter")   # a farm animal that is past its egg can be slaughtered for meat and hide
@@ -715,6 +730,14 @@ func _buy(species: String) -> void:
 ## Mounts the creature (or, with `on` false, climbs down), tells the screen behind, and redraws the tab.
 func _ride(id: int, on: bool) -> void:
 	var line := GameMount.ride(dynasty, id) if on else GameMount.dismount(dynasty)
+	if line != "" and on_change.is_valid():
+		on_change.call()
+	_fill_creatures()
+
+
+## Gives a companion the creature to ride (or, with `on` false, takes it back), tells the screen behind, and redraws the tab.
+func _lend(id: int, cid: String, on: bool) -> void:
+	var line := GameMount.lend(dynasty, id, cid) if on else GameMount.unlend(dynasty, cid)
 	if line != "" and on_change.is_valid():
 		on_change.call()
 	_fill_creatures()

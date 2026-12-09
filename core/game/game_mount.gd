@@ -130,7 +130,7 @@ static func ride_why(d: GameDynasty, id: int) -> String:
 	var why := why_not(e)
 	if why != "":
 		return why
-	if str(setting("tack")) not in d.heir.inventory:
+	if saddles(d) < 1 + _lent_other(d, e):   # a saddle for the heir besides one for each companion riding another mount
 		return text("no_saddle", {"h": d.heir.name})
 	return ""
 
@@ -143,6 +143,7 @@ static func ride(d: GameDynasty, id: int) -> String:
 	for o in d.roster:
 		o.erase("mounted")
 	e["mounted"] = true
+	e.erase("rider")   # taken back from a companion who rode it
 	sync(d)
 	var line := text("ridden", {"h": d.heir.name, "name": str(e["name"]), "species": str(GameCombat.creature_def(str(e["species"])).get("name", e["species"])).to_lower()})
 	d._say(line)
@@ -170,6 +171,108 @@ static func pace(sb: GameSandbox) -> float:
 	if e.is_empty():
 		return 1.0
 	return lerpf(1.0, _by_training(e, "pace"), share(e))
+
+
+# ---------------------------------------------------------------- companions
+
+## The saddles in the heir's pack: one for each rider, the heir and every companion riding.
+static func saddles(d: GameDynasty) -> int:
+	return d.heir.inventory.count(str(setting("tack"))) if d.heir != null else 0
+
+
+## The kept creature companion `cid` rides (its entry's `rider`), or {}: a companion who has left the party rides nothing, and a
+## mount the heir has taken back is the heir's.
+static func ridden_by(d: GameDynasty, cid: String) -> Dictionary:
+	if cid == "" or not d.party.has_member(cid):
+		return {}
+	for e in d.roster:
+		if str(e.get("rider", "")) == cid and not bool(e.get("mounted", false)) and why_not(e) == "":
+			return e
+	return {}
+
+
+## How many companions ride a mount other than `but` (an entry, or {}).
+static func _lent_other(d: GameDynasty, but: Dictionary) -> int:
+	var n := 0
+	for m in d.party.members:
+		var e := ridden_by(d, str(m["id"]))
+		if not e.is_empty() and e != but:
+			n += 1
+	return n
+
+
+## The companion who rides this creature, or "".
+static func rider_of(d: GameDynasty, e: Dictionary) -> String:
+	var cid := str(e.get("rider", ""))
+	return cid if not ridden_by(d, cid).is_empty() and ridden_by(d, cid) == e else ""
+
+
+## "" when companion `cid` can ride kept creature `id` now, else why not. A companion takes one mount; giving them another
+## takes back the first, so they need no second saddle.
+static func lend_why(d: GameDynasty, id: int, cid: String) -> String:
+	var e := GameRanch.find(d, id)
+	if e.is_empty() or d.state != "life":
+		return text("not_in_life")
+	if not d.party.has_member(cid):
+		return text("no_companion")
+	var why := why_not(e)
+	if why != "":
+		return why
+	if bool(e.get("mounted", false)):
+		return text("heir_rides", {"h": d.heir.name, "name": str(e.get("name", ""))})
+	var now := ridden_by(d, cid)
+	var need := (0 if mounted(d).is_empty() else 1) + _lent_other(d, now) + 1
+	var other := rider_of(d, e)
+	if other != "" and other != cid:
+		need -= 1   # the one riding it now gives up their saddle
+	if saddles(d) < need:
+		return text("no_saddle_spare", {"h": d.heir.name})
+	return ""
+
+
+## Gives companion `cid` kept creature `id` to ride. Returns the line told, or "" when it cannot be done (`lend_why` says why).
+static func lend(d: GameDynasty, id: int, cid: String) -> String:
+	if lend_why(d, id, cid) != "":
+		return ""
+	var e := GameRanch.find(d, id)
+	for o in d.roster:
+		if str(o.get("rider", "")) == cid:
+			o.erase("rider")
+	e["rider"] = cid
+	var line := text("lent", {"c": str(d.party.member(cid).get("name", cid)), "name": str(e["name"]), "species": _species_name(str(e["species"]))})
+	d._say(line)
+	return line
+
+
+## Companion `cid` climbs down. Returns the line told, or "" when they rode nothing.
+static func unlend(d: GameDynasty, cid: String) -> String:
+	var e := ridden_by(d, cid)
+	for o in d.roster:
+		if str(o.get("rider", "")) == cid:
+			o.erase("rider")
+	if e.is_empty():
+		return ""
+	var line := text("unlent", {"c": str(d.party.member(cid).get("name", cid)), "name": str(e["name"])})
+	d._say(line)
+	return line
+
+
+## What riding gives companion `cid` in the open world: {speed (times their walking speed), load (more units they carry), fly},
+## or {} on foot. An elder gives `elder_share` of it, as to the heir.
+static func steed_of(d: GameDynasty, cid: String) -> Dictionary:
+	var e := ridden_by(d, cid)
+	if e.is_empty():
+		return {}
+	return {"speed": 1.0 / lerpf(1.0, _by_training(e, "pace"), share(e)), "load": int(round(float(carry_of(e)) * float(setting("companion_load_share")))),
+		"fly": flies(str(e["species"]))}
+
+
+## A companion rode `tiles`: their mount learns as it does under the heir (`train_per_step` a tile; a companion has no perk).
+static func train_rider(d: GameDynasty, cid: String, tiles: float) -> void:
+	var e := ridden_by(d, cid)
+	if e.is_empty() or tiles <= 0.0 or trained(e) >= 1.0:
+		return
+	e["trained"] = minf(1.0, trained(e) + float(setting("train_per_step")) * tiles)
 
 
 # ---------------------------------------------------------------- taming
@@ -305,7 +408,7 @@ static func validate() -> Array:
 		if not dat.has(k):
 			return ["mount.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["tack", "stages", "elder_share", "warmup_steps", "gap_seconds", "train_per_step", "tame_reach", "tame_tries", "bait", "level_clamp", "sold_trained", "land_radius"]:
+	for k in ["tack", "stages", "elder_share", "warmup_steps", "gap_seconds", "train_per_step", "tame_reach", "tame_tries", "bait", "level_clamp", "sold_trained", "land_radius", "companion_load_share"]:
 		if not s.has(k):
 			return ["mount.json: settings.%s is missing" % k]
 	if GameItems.item_def(str(s["tack"])).is_empty():
@@ -351,7 +454,7 @@ static func validate() -> Array:
 	for k in ["scale", "seat", "fly_lift"]:
 		if float(lk.get(k, -1.0)) < 0.0:
 			bad.append("mount.json: look.%s is missing or below 0" % k)
-	for k in ["ridden", "dismounted", "no_saddle", "not_a_mount", "too_young", "unhappy", "not_in_life", "ride", "dismount", "riding", "tame", "cannot_tame", "tame_far", "tame_no_bait", "tame_wary", "tame_full", "tame_not_here", "tamed", "tame_failed", "tame_failed_last", "bought", "buy_not_enough", "sold_name", "trained", "flying", "no_land", "landed"]:
+	for k in ["ridden", "dismounted", "no_saddle", "not_a_mount", "too_young", "unhappy", "not_in_life", "ride", "dismount", "riding", "tame", "cannot_tame", "tame_far", "tame_no_bait", "tame_wary", "tame_full", "tame_not_here", "tamed", "tame_failed", "tame_failed_last", "bought", "buy_not_enough", "sold_name", "trained", "flying", "no_land", "landed", "lent", "unlent", "lend", "unlend", "no_companion", "heir_rides", "no_saddle_spare", "lent_to"]:
 		if not dat["text"].has(k):
 			bad.append("mount.json: text.%s is missing" % k)
 	return bad

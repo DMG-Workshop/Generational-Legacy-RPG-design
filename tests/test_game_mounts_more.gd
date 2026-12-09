@@ -8,6 +8,7 @@ extends SceneTree
 
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
 
 var fails := 0
 var checks := 0
@@ -40,6 +41,8 @@ func _run() -> void:
 	test_taming()
 	test_shops()
 	test_menu()
+	test_companions()
+	test_companion_steps()
 	await test_screen("top")
 	await test_screen("25d")
 	print("more mounts tests: %d checks, %d failures" % [checks, fails])
@@ -323,6 +326,125 @@ func test_shops() -> void:
 	ok(GameMount.buy_why(poor, "horse", 300) != "", "nor anything to one who cannot pay")
 
 
+## A companion of the party, as test_game_companion_work makes one.
+func _hire(d: GameDynasty, id: String) -> void:
+	d.party.members.append({"id": id, "name": GameParty.def(id)["name"], "hp": 1, "mp": 0, "level": 10, "gen": 1,
+		"due": 0.0, "battles": 0, "hired_gen": 1, "diseases": []})
+	d.party.history[id] = {"name": GameParty.def(id)["name"], "status": "serving", "gen": 1, "first_gen": 1, "battles": 0,
+		"fallen": [], "line": 0, "past": [], "born": d.world.year - 30.0, "rolled": d.world.year}
+
+
+func _two(d: GameDynasty) -> Array:
+	var ids: Array = []
+	GameData.load_all()
+	for c in GameData.companions:
+		if ids.size() < 2:
+			ids.append(str(c["id"]))
+	return ids
+
+
+func test_companions() -> void:
+	var d := _dyn()
+	var ids := _two(d)
+	_hire(d, ids[0])
+	_hire(d, ids[1])
+	var horse := _grown(d, "horse")
+	var wolf := _grown(d, "wolf")
+	var hid := int(horse["id"])
+	var wid := int(wolf["id"])
+	ok(GameMount.lend_why(d, hid, "nobody") == GameMount.text("no_companion"), "only a companion of the party can be given a mount")
+	ok(GameMount.lend_why(d, hid, ids[0]) == "", "one saddle: a companion can ride while the heir walks")
+	var line := GameMount.lend(d, hid, ids[0])
+	ok(line != "" and GameMount.ridden_by(d, ids[0]) == horse and GameMount.rider_of(d, horse) == ids[0], "lent: %s" % line)
+	ok(GameMount.mounted(d).is_empty() and GameMount.carry_bonus(d) == 0.0, "the heir still walks and carries no more")
+	ok(GameMount.ride_why(d, wid) == GameMount.text("no_saddle", {"h": d.heir.name}), "the one saddle is in use, so the heir cannot ride the wolf")
+	ok(GameMount.lend_why(d, wid, ids[1]) == GameMount.text("no_saddle_spare", {"h": d.heir.name}), "nor can a second companion")
+	ok(GameMount.lend_why(d, wid, ids[0]) == "", "but the first companion can swap to the wolf: the saddle goes with them")
+	d.heir.inventory.append("saddle")
+	ok(GameMount.lend_why(d, wid, ids[1]) == "" and GameMount.lend(d, wid, ids[1]) != "", "a second saddle: a second rider")
+	GameMount.lend(d, hid, ids[1])   # the second companion takes the horse: their wolf comes back
+	ok(GameMount.ridden_by(d, ids[1]) == horse and GameMount.rider_of(d, wolf) == "", "a companion rides one mount at a time")
+	ok(GameMount.ridden_by(d, ids[0]).is_empty(), "and the one who rode the horse walks again")
+	ok(GameMount.ride_why(d, hid) == "", "the heir can take a companion's horse back (their saddle is freed)")
+	GameMount.ride(d, hid)
+	ok(GameMount.mounted(d) == horse and GameMount.ridden_by(d, ids[1]).is_empty(), "and then rides it; the companion walks")
+	ok(GameMount.lend_why(d, hid, ids[0]) == GameMount.text("heir_rides", {"h": d.heir.name, "name": str(horse["name"])}), "a mount the heir rides cannot be given away")
+	GameMount.lend(d, wid, ids[0])
+	ok(GameMount.unlend(d, ids[0]) != "" and GameMount.ridden_by(d, ids[0]).is_empty() and GameMount.unlend(d, ids[0]) == "", "taken back, and again says nothing")
+	# a companion who leaves rides nothing
+	GameMount.lend(d, wid, ids[0])
+	d.party.members = d.party.members.filter(func(m): return str(m["id"]) != ids[0])
+	ok(GameMount.ridden_by(d, ids[0]).is_empty() and GameMount.rider_of(d, wolf) == "", "a companion who left the party rides nothing")
+	# what it gives
+	var e := _dyn()
+	_hire(e, ids[0])
+	var h2 := _grown(e, "horse")
+	GameMount.lend(e, int(h2["id"]), ids[0])
+	var st := GameMount.steed_of(e, ids[0])
+	ok(is_equal_approx(float(st["speed"]), 1.0 / 0.7) and int(st["load"]) == int(round(30 * 0.2)) and not bool(st["fly"]), "a horse: faster, carries more, does not fly: %s" % str(st))
+	h2["stage"] = "young"
+	ok(GameMount.steed_of(e, ids[0]).is_empty(), "a mount too young (or unhappy) carries no one")
+	h2["stage"] = "adult"
+	# saved and loaded
+	var back := GameDynasty.from_dict(e.to_dict())
+	ok(GameMount.ridden_by(back, ids[0]).size() > 0, "the rider is saved and loaded")
+	var bad := GameRoster.load_list([{"id": 1, "species": "horse", "name": "X", "age": 5.0, "rider": 12}, {"id": 2, "species": "horse", "name": "Y", "age": 5.0, "rider": "a", "mounted": true}])
+	ok(not bad[0].has("rider") and not bad[1].has("rider"), "a bad rider, or one on the heir's mount, loads as none")
+
+
+func test_companion_steps() -> void:
+	var d := _dyn()
+	var ids := _two(d)
+	_hire(d, ids[0])
+	var spot := _open_tile(d)
+	var start := GameCompanions.agents_for(d, float(spot.x) + 0.5, float(spot.y) + 0.5)
+	var far := Vector2(float(spot.x) + 30.5, float(spot.y) + 0.5)
+	var dice := d.rng.state
+	var walk := _run_steps(d, start, far, 6)
+	var horse := _grown(d, "horse")
+	GameMount.lend(d, int(horse["id"]), ids[0])
+	var ride := _run_steps(d, start, far, 6)
+	var walked := Vector2(float(walk[0]["x"]), float(walk[0]["z"])).distance_to(Vector2(float(start[0]["x"]), float(start[0]["z"])))
+	var rode := Vector2(float(ride[0]["x"]), float(ride[0]["z"])).distance_to(Vector2(float(start[0]["x"]), float(start[0]["z"])))
+	ok(rode > walked * 1.2, "a companion on a horse keeps up faster: %.2f against %.2f tiles" % [rode, walked])
+	ok(GameMount.trained(horse) > 0.0, "and riding trains the horse: %s" % GameMount.trained(horse))
+	ok(not walk[0].has("steed") and ride[0].has("steed"), "only a rider's agent carries a steed")
+	ok(d.rng.state == dice, "no die of the dynasty's is drawn")
+	# a flier crosses water a walker cannot
+	var w := _dyn()
+	_hire(w, ids[0])
+	var shore := _shore(w)
+	var ag := GameCompanions.agents_for(w, float(shore.x) + 0.5, float(shore.y) + 0.5)
+	ag[0]["x"] = float(shore.x) + 0.5
+	ag[0]["z"] = float(shore.y) + 0.5
+	var over := Vector2(float(shore.x) + 6.5, float(shore.y) + 0.5)
+	var foot := _run_steps(w, ag, over, 4)
+	ok(float(foot[0]["x"]) < float(shore.x) + 1.0, "on foot a companion stops at the water: %s" % foot[0]["x"])
+	var drake := _grown(w, "drake")
+	GameMount.lend(w, int(drake["id"]), ids[0])
+	var fly := _run_steps(w, ag, over, 4)
+	ok(float(fly[0]["x"]) > float(shore.x) + 1.5, "on the drake they fly out over it: %s" % fly[0]["x"])
+	# put down over the water: back beside the heir
+	GameMount.unlend(w, ids[0])
+	var heir_at := Vector2(float(shore.x) + 0.5, float(shore.y) + 0.5)
+	var r := GameCompanions.step_all(w, fly, GameCompanions.view(w, heir_at.x, heir_at.y), 99)
+	var a: Dictionary = r["agents"][0]
+	var t := GameWorldGen.tile(w, int(floor(float(a["x"]))), int(floor(float(a["z"]))))
+	ok(Vector2(float(a["x"]), float(a["z"])).distance_to(heir_at) < 3.0 and r["events"].any(func(ev): return str(ev["type"]) == "regrouped"), "a flier set down over water comes back beside the heir: %s" % str(t["water"]))
+
+
+## Steps the party `n` ticks, the first companion told to stay at `aim` (so they walk there) and the heir standing still at the
+## first companion's start; returns the agents.
+func _run_steps(d: GameDynasty, agents: Array, aim: Vector2, n: int) -> Array:
+	var id := str(agents[0]["id"])
+	GameCompanions.set_order(d, id, "stay")
+	var cur := GameCompanions.place(agents.duplicate(true), id, "stay", aim.x, aim.y)
+	var view := GameCompanions.view(d, float(agents[0]["x"]), float(agents[0]["z"]))
+	for t in n:
+		cur = GameCompanions.step_all(d, cur, view, t)["agents"]
+	return cur
+
+
 func test_menu() -> void:
 	var d := _dyn()
 	var s := _sb(d)
@@ -335,10 +457,52 @@ func test_menu() -> void:
 	ok(s.dismount()["ok"] and GameMount.mounted(d).is_empty(), "and it climbs down")
 
 
+## The Chronicle's Creatures tab: a mount offers "Give to <companion>", and the button lends it.
+func _creatures_tab() -> void:
+	var d := _dyn()
+	var cid := str(_two(d)[0])
+	_hire(d, cid)
+	var horse := _grown(d, "horse")
+	var app := FakeApp.new()
+	app.dynasty = d
+	root.add_child(app)
+	var c := ChroniclePanel.new()
+	c.dynasty = d
+	app.add_child(c)
+	for i in 3:
+		await process_frame
+	c._fill_creatures()
+	await process_frame
+	var cname := str(d.party.member(cid)["name"])
+	var give := _button(c, GameMount.text("lend", {"c": cname}))
+	ok(give != null and not give.disabled, "the Creatures tab offers to give the horse to %s" % cname)
+	if give != null:
+		give.pressed.emit()
+		await process_frame
+		ok(GameMount.ridden_by(d, cid) == horse, "and the button gives it")
+		ok(_button(c, GameMount.text("unlend", {"c": cname})) != null, "then offers to take it back")
+	app.queue_free()
+	await process_frame
+
+
+func _button(n: Node, label: String) -> Button:
+	if n is Button and (n as Button).text == label:
+		return n
+	for ch in n.get_children():
+		var b := _button(ch, label)
+		if b != null:
+			return b
+	return null
+
+
 func test_screen(view: String) -> void:
 	GraphicsSettings.set_world_view(view)
 	var d := _dyn()
 	GameMount.ride(d, int(_grown(d, "drake")["id"]))
+	var cid := str(_two(d)[0])
+	_hire(d, cid)
+	d.heir.inventory.append("saddle")
+	GameMount.lend(d, int(_grown(d, "wolf")["id"]), cid)
 	var app := FakeApp.new()
 	app.dynasty = d
 	root.add_child(app)
@@ -358,6 +522,10 @@ func test_screen(view: String) -> void:
 		var hf: Dictionary = screen._last_figures[keys.find("heir")]
 		var mf: Dictionary = screen._last_figures[keys.find("mount")]
 		ok(float(hf["lift"]) > float(mf["lift"]), "the rider sits up on the mount")
+		ok(("mp%s" % cid) in keys, "2.5D: the companion's wolf is a figure too: %s" % str(keys))
+	ok(str(screen._riding_of(cid).get("species", "")) == "wolf", "%s: the screen draws the companion on their wolf" % view)
 	ok(true, "%s: a frame with a rider draws" % view)
 	app.queue_free()
 	await process_frame
+	if view == "top":
+		await _creatures_tab()

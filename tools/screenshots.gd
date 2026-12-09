@@ -117,6 +117,8 @@ const LOOK_SHOTS := [
 	["world_ride", DESKTOP, false, "world_ride:horse"],
 	["world_25d_ride", DESKTOP, false, "world25d_ride:wolf"],
 	["world_25d_ride_drake", DESKTOP, false, "world25d_ride:drake"],
+	["world_25d_ride_party", DESKTOP, false, "world25d_ride:party"],
+	["world_ride_party", DESKTOP, false, "world_ride:party"],
 	["world_25d_dungeon", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,3:all,open"],
 	["world_25d_dungeon_boss", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,8:all"],
 	["world_25d_dungeon_dark", DESKTOP, false, "world25d_dungeon:the_rift:0,3"],
@@ -379,17 +381,26 @@ func _screen(what: String) -> void:
 					app.current.sb.prints.append({"x": app.current.sb.heir.x - 8 + k, "z": app.current.sb.heir.y + (k % 2), "at": d.world_seconds - float(8 - k)})
 			app.current._process(0.0)
 			await _frames(4)
-		"world_ride:horse", "world25d_ride:wolf", "world25d_ride:drake":   # (look-only) the heir riding a mount of the family's ranch, from above or in 2.5D
+		"world_ride:horse", "world25d_ride:wolf", "world25d_ride:drake", "world25d_ride:party", "world_ride:party":   # (look-only) the heir riding a mount of the family's ranch, from above or in 2.5D
 			var sp := what.get_slice(":", 1)
 			d.house[GameHouse.RANCH] = maxi(1, int(d.house.get(GameHouse.RANCH, 0)))
-			d.heir.inventory.append("saddle")
-			var e := GameRoster.add(d, sp, "Rook")
-			e["age"] = GameRanch.adult_at(e)
-			e["stage"] = "adult"
-			e["mood"] = 80
-			GameMount.ride(d, int(e["id"]))
+			var kinds: Array = ["horse", "wolf"] if sp == "party" else [sp]   # `party`: the heir on a horse, each companion on a wolf
+			var riders: Array = [""]
+			if sp == "party":
+				for m in d.party.members:
+					riders.append(str(m["id"]))
+			for i in riders.size():
+				d.heir.inventory.append("saddle")
+				var e := GameRoster.add(d, str(kinds[mini(i, kinds.size() - 1)]), "Rook")
+				e["age"] = GameRanch.adult_at(e)
+				e["stage"] = "adult"
+				e["mood"] = 80
+				if str(riders[i]) == "":
+					GameMount.ride(d, int(e["id"]))
+				else:
+					GameMount.lend(d, int(e["id"]), str(riders[i]))
 			UiSettings.set_access("reduced_motion", false)
-			await _open_world("wilds_forest" if sp == "drake" else "town")   # a flier over the trees, a walker in the street
+			await _open_world("wilds_forest" if sp in ["drake", "party"] and not what.begins_with("world25d") else ("wilds_forest" if sp == "drake" else "town"))   # a flier over the trees, a walker in the street
 			app.current._process(0.0)
 			await _frames(4)
 		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D

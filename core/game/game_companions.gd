@@ -274,27 +274,56 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 			a["post_x"] = a["x"]
 			a["post_z"] = a["z"]
 		var before := events.size()
+		var v := _ride(d, a, view, i, events)   # a companion on a mount: faster, carries more, a flier's ground
+		var was := _pos(a)
 		match order:
 			"stay":
-				_stay(a, view)
+				_stay(a, v)
 			"guard":
-				_guard(a, view, events, tick)
+				_guard(a, v, events, tick)
 			"watch":
-				if bool(view.get("night", false)):
-					_guard(a, view, events, tick, float(setting("watch_reach_mult")))   # a guard that sees further in the dark
+				if bool(v.get("night", false)):
+					_guard(a, v, events, tick, float(setting("watch_reach_mult")))   # a guard that sees further in the dark
 				else:
-					_stay(a, view)   # by day the watch rests at its post
+					_stay(a, v)   # by day the watch rests at its post
 			"gather":
-				if bool(view.get("indoors", false)):
-					_follow(a, view, i, events)   # a dungeon has no nodes to work: they keep close
+				if bool(v.get("indoors", false)):
+					_follow(a, v, i, events)   # a dungeon has no nodes to work: they keep close
 				else:
-					_gather(d, a, view, tick, claimed, events)
+					_gather(d, a, v, tick, claimed, events)
 			_:
-				_follow(a, view, i, events)
+				_follow(a, v, i, events)
+		if a.has("steed"):
+			GameMount.train_rider(d, str(a["id"]), _pos(a).distance_to(was))
 		for j in range(before, events.size()):
 			events[j]["name"] = str(d.party.member(str(a["id"])).get("name", a["id"]))
 		out.append(a)
 	return {"agents": out, "events": events}
+
+
+## Sets what a companion's mount gives them this tick on the agent (`steed`, only while they ride: GameMount.steed_of) and returns the
+## view they move by: a flier's crosses water and trees (GameMount.fly_ok) with no router. One who was flying and is on foot again
+## over ground they cannot stand on is set down beside the heir (a `regrouped` event). Indoors no one rides.
+static func _ride(d: GameDynasty, a: Dictionary, view: Dictionary, index: int, events: Array) -> Dictionary:
+	var steed: Dictionary = {} if bool(view.get("indoors", false)) else GameMount.steed_of(d, str(a["id"]))
+	var flew := bool((a.get("steed", {}) as Dictionary).get("fly", false))
+	if steed.is_empty():
+		a.erase("steed")
+	else:
+		a["steed"] = steed
+	if bool(steed.get("fly", false)):
+		var v := view.duplicate()
+		v["walkable"] = func(x: float, z: float) -> bool: return GameMount.fly_ok(d, int(floor(x)), int(floor(z)))
+		v.erase("router")
+		return v
+	if flew and view.has("heir") and view.get("walkable", null) is Callable and not (view["walkable"] as Callable).call(float(a["x"]), float(a["z"])):
+		var ang := float(index) * GOLDEN
+		a["x"] = float(view["heir"]["x"]) + cos(ang) * float(setting("follow_min"))
+		a["z"] = float(view["heir"]["z"]) + sin(ang) * float(setting("follow_min"))
+		a["post_x"] = a["x"]
+		a["post_z"] = a["z"]
+		events.append({"type": "regrouped", "id": a["id"]})
+	return view
 
 
 static func _go(a: Dictionary, aim: Vector2, view: Dictionary) -> void:
@@ -304,7 +333,7 @@ static func _go(a: Dictionary, aim: Vector2, view: Dictionary) -> void:
 	var dist := to.length()
 	if dist < 0.0001:
 		return
-	var step := minf(float(setting("speed")), dist)
+	var step := minf(float(setting("speed")) * float((a.get("steed", {}) as Dictionary).get("speed", 1.0)), dist)
 	var next: Vector2 = GameBehaviour._move(pos, to / dist, step, false, view.get("walkable", null))
 	a["x"] = next.x
 	a["z"] = next.y
@@ -440,7 +469,7 @@ static func _gather(d: GameDynasty, a: Dictionary, view: Dictionary, tick: int, 
 			var load: Dictionary = a["load"]
 			load[str(target["material"])] = int(load.get(str(target["material"]), 0)) + n   # carried, not yet in the stores
 			a["load"] = load
-			if _load_n(a) >= int(setting("carry_capacity")):
+			if _load_n(a) >= int(setting("carry_capacity")) + int((a.get("steed", {}) as Dictionary).get("load", 0)):   # a mount carries more
 				a["haul"] = true
 			d.gathered[node_key(tx, tz)] = float(d.world.year)
 			events.append({"type": "gathered", "id": a["id"], "material": target["material"], "n": n, "x": tx, "z": tz})

@@ -1,5 +1,5 @@
 {
-  "note": "Mounts (roadmap item 24; core/game/game_mount.gd, checked by tools/check_data.gd). A grown creature the family keeps can be ridden when its species is listed here: the heir needs a saddle in the pack, and it must be adult or elder and content (mood at least ranch work.min_mood). A mount carries `carry` more weight and, after `warmup_steps` steps in a row on the open world (a pause of `gap_seconds` starts the count again), the heir walks at `pace` times the usual time a step takes; an elder gives only `elder_share`. Riding trains it: each step ridden adds `train_per_step` (times the heir's `train_mult`) to its `trained` (0 to 1), which moves carry and pace toward `trained_carry` and `trained_pace`. A `fly` mount crosses water, trees and rocks (never a building, a town wall or a shut gate). Wild creatures with a `tame` row can be tamed in the open world: within `tame_reach` of it, one `bait` from the stores a try, a chance of `chance` times the heir's level over the creature's (clamped to `level_clamp`) times the heir's `tame_mult`, on dice keyed on the seed, the creature and the try (never the dynasty's); after `tame_tries` failed tries it will not be tempted again. A mount with a `sold` price is sold grown and half-trained (`sold_trained`) by the shops whose stock has a `mounts` row naming it. Nothing here touches a battle or the autopilot, which has no mount.",
+  "note": "Mounts (roadmap item 24; core/game/game_mount.gd, checked by tools/check_data.gd). A grown creature the family keeps can be ridden when its species is listed here: the heir needs a saddle in the pack, and it must be adult or elder and content (mood at least ranch work.min_mood). A mount carries `carry` more weight and, after `warmup_steps` steps in a row on the open world (a pause of `gap_seconds` starts the count again), the heir walks at `pace` times the usual time a step takes; an elder gives only `elder_share`. Riding trains it: each step ridden adds `train_per_step` (times the heir's `train_mult`) to its `trained` (0 to 1), which moves carry and pace toward `trained_carry` and `trained_pace`. A `fly` mount crosses water, trees and rocks (never a building, a town wall or a shut gate). Wild creatures with a `tame` row can be tamed in the open world: within `tame_reach` of it, one `bait` from the stores a try, a chance of `chance` times the heir's level over the creature's (clamped to `level_clamp`) times the heir's `tame_mult`, on dice keyed on the seed, the creature and the try (never the dynasty's); after `tame_tries` failed tries it will not be tempted again. A mount can be given to a companion of the party instead (`rider` on its entry; one saddle in the pack for each rider, the heir included): in the open world they move `1 / pace` times as fast, carry `companion_load_share` of its carry more units of what they gather, fly on a flier, and train it a `train_per_step` a tile. A mount with a `sold` price is sold grown and half-trained (`sold_trained`) by the shops whose stock has a `mounts` row naming it. Nothing here touches a battle or the autopilot, which has no mount.",
   "settings": {
     "tack": "saddle",
     "stages": [
@@ -18,7 +18,8 @@
       1.5
     ],
     "sold_trained": 0.5,
-    "land_radius": 40
+    "land_radius": 40,
+    "companion_load_share": 0.2
   },
   "mounts": {
     "horse": {
@@ -74,6 +75,14 @@
   "text": {
     "ridden": "{h} saddles {name} the {species} and rides.",
     "dismounted": "{h} climbs down from {name} and walks.",
+    "lent": "{c} saddles {name} the {species} and rides.",
+    "unlent": "{c} climbs down from {name} and walks.",
+    "lend": "Give to {c}",
+    "unlend": "Take from {c}",
+    "lent_to": "{c} rides it",
+    "no_companion": "There is no such companion in the party.",
+    "heir_rides": "{h} rides {name}; climb down first.",
+    "no_saddle_spare": "{h} has no spare saddle for another rider.",
     "no_saddle": "{h} has no saddle to ride with.",
     "not_a_mount": "{name} cannot be ridden.",
     "too_young": "{name} is not grown enough to carry a rider.",
