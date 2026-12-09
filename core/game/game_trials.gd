@@ -20,7 +20,8 @@ const STEP_KINDS := ["visit", "offering", "level"]
 const RISK_KINDS := ["hurt", "cost"]
 const TEXT_KEYS := ["no_trial", "not_placed", "realm_closed", "done_already", "one_at_a_time", "low_level", "wrong_class", "needs_trial", "quest_open",
 	"retry_wait", "started", "left", "not_ready", "no_active", "step_blocked", "need_place", "need_gold", "need_level", "no_step", "quest_done", "passed", "failed",
-	"hurt", "cost", "gain_stat", "gain_capped", "gain_unlock", "gain_legacy", "drawback", "fight_first", "fight_begins", "fight_not_run", "no_fight", "stage", "preview_stat", "preview_lore", "site_hint", "site_speak", "site_speak_passed"]
+	"hurt", "cost", "gain_stat", "gain_capped", "gain_unlock", "gain_legacy", "drawback", "fight_first", "fight_begins", "fight_not_run", "no_fight", "stage", "preview_stat", "preview_lore", "site_hint", "site_speak", "site_speak_passed",
+	"title_goal", "title_held"]
 
 static var _cache: Dictionary = {}
 static var _index: Dictionary = {}
@@ -78,6 +79,65 @@ static func focus_name(focus: String) -> String:
 
 static func focus_cap(focus: String) -> Dictionary:
 	return data()["focuses"].get(focus, {}).get("cap", {})
+
+
+# ---------------------------------------------------------------- a realm's title
+
+## The title a realm's trials give the heir who has passed every one standing there: {id, name, about} from the realm's `title`, or {}.
+static func realm_title(realm: String) -> Dictionary:
+	var t: Variant = data()["realms"].get(realm, {}).get("title", {})
+	return t if typeof(t) == TYPE_DICTIONARY else {}
+
+
+## The realms' titles as GameTitles reads them (personal titles, earned by the condition `trials_realm`), in the order of `realm_ids`.
+static func realm_titles() -> Array:
+	var out: Array = []
+	for realm in realm_ids():
+		var t := realm_title(str(realm))
+		if pool(str(realm)).is_empty() or str(t.get("id", "")) == "":
+			continue
+		out.append({"id": str(t["id"]), "name": str(t.get("name", "")), "about": str(t.get("about", "")), "kind": "personal", "when": {"trials_realm": str(realm)}})
+	return out
+
+
+## How far the heir is through the trials standing in a realm: [passed, standing].
+static func realm_progress(d: GameDynasty, realm: String) -> Array:
+	var placed_here := placed(d.seed_value, realm)
+	return [placed_here.filter(func(p): return done(d.heir, str(p["id"]))).size(), placed_here.size()]
+
+
+## Whether the heir has passed every trial standing in a realm of this world (false where none stands).
+static func realm_passed(d: GameDynasty, realm: String) -> bool:
+	var pr := realm_progress(d, realm)
+	return int(pr[1]) > 0 and int(pr[0]) == int(pr[1])
+
+
+## Gives the realm's title once the heir has passed every trial standing there and does not hold it yet: the line to tell, or "".
+## Kept with the heir's titles (GameHeir.titles), so it saves, loads and is worn as any personal title is.
+static func _award_title(d: GameDynasty, realm: String) -> String:
+	var t := realm_title(realm)
+	var id := str(t.get("id", ""))
+	if id == "" or id in d.heir.titles or not realm_passed(d, realm):
+		return ""
+	d.heir.titles.append(id)
+	return GameMessages.text("life", "earns_title", {"name": d.heir.name, "title": str(t.get("name", id))})
+
+
+## The open realms' titles as the Trials panel shows them: {realm, realm_name, title, passed, total, held, text}.
+static func title_rows(d: GameDynasty) -> Array:
+	var out: Array = []
+	for realm in realm_ids():
+		var t := realm_title(str(realm))
+		if t.is_empty() or not GameRealms.gate_open(d, str(realm)):
+			continue
+		var pr := realm_progress(d, str(realm))
+		if int(pr[1]) == 0:
+			continue
+		var held := str(t["id"]) in d.heir.titles
+		var vals := {"realm": GameRealms.name_of(str(realm)), "title": str(t["name"]), "passed": int(pr[0]), "total": int(pr[1]), "name": d.heir.name}
+		out.append({"realm": str(realm), "realm_name": vals["realm"], "title": str(t["name"]), "passed": int(pr[0]), "total": int(pr[1]), "held": held,
+			"text": text("title_held" if held else "title_goal", vals)})
+	return out
 
 
 # ---------------------------------------------------------------- placement
@@ -435,6 +495,9 @@ static func finish(d: GameDynasty) -> Array:
 	if won:
 		out.append("%s %s" % [str(t["lines"]["success"]), text("passed", {"name": d.heir.name, "trial": str(t["name"]), "gain": _give(d, id)})])
 		d.set_flag("trial_" + id)
+		var title_line := _award_title(d, str(t["realm"]))
+		if title_line != "":
+			out.append(title_line)
 	else:
 		out.append("%s %s" % [str(t["lines"]["failure"]), _setback(d, id)])
 	for m in out:
@@ -704,6 +767,7 @@ static func validate() -> Array:
 	if float(setting("site_reach")) < 1.0:
 		bad.append("trials: site_reach must be at least 1 tile")
 	var seen := {}
+	var seen_titles := {}
 	var base_focuses := {}
 	if dat["realms"].size() < 3:
 		bad.append("trials: at least the base world and two realms need trials")
@@ -713,6 +777,13 @@ static func validate() -> Array:
 		var list: Array = pool(str(realm))
 		if list.size() < int(setting("place_min")):
 			bad.append("trials: realm '%s' has fewer trials than place_min" % realm)
+		var rt := realm_title(str(realm))
+		if not list.is_empty():
+			if str(rt.get("id", "")).strip_edges() == "" or str(rt.get("name", "")).strip_edges() == "" or str(rt.get("about", "")).strip_edges() == "":
+				bad.append("trials: realm '%s' has trials but no title (id, name, about) for passing them all" % realm)
+			elif seen_titles.has(str(rt["id"])) or GameData.titles.get("titles", []).any(func(x): return str(x.get("id", "")) == str(rt["id"])):
+				bad.append("trials: realm '%s' gives the title '%s', which another title has already" % [realm, rt["id"]])
+			seen_titles[str(rt.get("id", ""))] = true
 		for t in list:
 			var id := str(t.get("id", ""))
 			var w := "trial '%s'" % id

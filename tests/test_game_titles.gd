@@ -76,6 +76,7 @@ func _maxed() -> GameDynasty:
 	d.house = {"hall": 3, "yard": 3}
 	d.world.year = 500.0
 	d.heirlooms = [{"name": "a"}, {"name": "b"}, {"name": "c"}]
+	d.heir.trials_done = GameTrials.ids()   # every trial passed, for the realms' titles (data/world/trials.json)
 	for cls in ["mage", "rogue", "warrior", "cleric"]:   # and ancestors every faction honours, for the titles they confer (item 17)
 		for i in 12:
 			d.history.append({"gen": d.gen - 1, "class_id": cls, "level": 100, "battles_won": 500, "kills": {"skeleton": 500}, "gold": 500000, "cause": "old age", "titles": ["blooded", "veteran", "seasoned"]})

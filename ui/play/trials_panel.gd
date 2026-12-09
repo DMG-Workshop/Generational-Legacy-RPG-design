@@ -35,6 +35,10 @@ func _build() -> void:
 	_body.add_child(_wrapped("A trial is a test set by its master. Each has a way in (a short errand or an offering), then takes hours of the world's clock, and passing it gives a lasting gain. One at a time.", 15, Kit.dim()))
 	if _line != "":
 		_body.add_child(_wrapped(_line, 15, Kit.ACCENT))
+	for tr in GameTrials.title_rows(dynasty):   # each open realm's title for passing every trial standing there
+		var tl := _wrapped(str(tr["text"]), 15, Kit.good() if bool(tr["held"]) else Kit.TEXT)
+		tl.name = "RealmTitle"
+		_body.add_child(tl)
 	var list := GameTrials.listing(dynasty)
 	if list.is_empty():
 		_body.add_child(_wrapped("No trial stands in a realm that is open to the family yet.", 16, Kit.dim()))

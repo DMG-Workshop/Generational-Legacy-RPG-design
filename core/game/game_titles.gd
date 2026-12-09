@@ -17,12 +17,14 @@ const STATS := ["level", "battles_won", "kills", "gold", "children", "clean_stre
 	"age_number", "bosses_slain", "house_hall", "house_yard", "world_year", "feats", "spells", "heirlooms"]
 const KINDS := ["personal", "house"]
 ## The condition keys that name one test, besides the combinators all, any and not.
-const TESTS := ["stat", "boss", "boss_by_heir", "flag", "trait", "class", "race", "family", "achievement", "faction"]
+const TESTS := ["stat", "boss", "boss_by_heir", "flag", "trait", "class", "race", "family", "achievement", "faction", "trials_realm"]
 
 
+## The titles of titles.json, then one for each realm's trials (GameTrials.realm_titles: named in data/world/trials.json, earned by passing
+## every trial standing in the realm).
 static func defs() -> Array:
 	GameData.load_all()
-	return GameData.titles.get("titles", [])
+	return GameData.titles.get("titles", []) + GameTrials.realm_titles()
 
 
 static func def(id: String) -> Dictionary:
@@ -141,6 +143,8 @@ static func met(d: GameDynasty, cond: Variant) -> bool:
 		return d.achievements.has(str(c["achievement"]))
 	if c.has("faction"):   # a faction holds the heir at its highest rank (GameFactions)
 		return GameFactions.at_least(d, str(c["faction"]), str(GameFactions.setting("top_rank")))
+	if c.has("trials_realm"):   # the heir has passed every trial standing in that realm (GameTrials)
+		return GameTrials.realm_passed(d, str(c["trials_realm"]))
 	return false
 
 
@@ -334,4 +338,7 @@ static func _cond_problems(where: String, cond: Variant) -> Array:
 		"faction":
 			if not GameFactions.has(c[k]):
 				out.append("%s: no faction called '%s'" % [where, c[k]])
+		"trials_realm":
+			if GameTrials.pool(str(c[k])).is_empty():
+				out.append("%s: no trials stand in a realm called '%s'" % [where, c[k]])
 	return out

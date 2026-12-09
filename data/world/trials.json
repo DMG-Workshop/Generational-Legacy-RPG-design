@@ -98,10 +98,13 @@
   "site_speak": "{master} stands by the site of {trial}. {line}",
   "site_speak_passed": "{master} nods to {name}: {trial} is passed. {line}",
   "preview_stat": "{stat} {value}",
-  "preview_lore": "a spell or feat your calling can use"
+  "preview_lore": "a spell or feat your calling can use",
+  "title_goal": "Pass every trial standing in {realm} ({passed} of {total} passed) to earn the title {title}.",
+  "title_held": "{name} holds the title {title} for passing every trial of {realm}."
  },
  "realms": {
   "material": {
+   "title": {"id": "trials_material", "name": "the Proven", "about": "Pass every trial standing in the Material Realm."},
    "trials": [
     {
      "id": "stone_lift",
@@ -624,6 +627,7 @@
    ]
   },
   "verdant": {
+   "title": {"id": "trials_verdant", "name": "Champion of the Verdant Court", "about": "Pass every trial standing in the Verdant Court."},
    "trials": [
     {
      "id": "thorn_vigil",
@@ -972,6 +976,7 @@
    ]
   },
   "hollow": {
+   "title": {"id": "trials_hollow", "name": "the Unbowed of the Hollow Below", "about": "Pass every trial standing in the Hollow Below."},
    "trials": [
     {
      "id": "dark_descent",

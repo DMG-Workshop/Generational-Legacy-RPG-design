@@ -28,6 +28,7 @@ func _init() -> void:
 	test_fight_trial()
 	test_legacy()
 	test_save_and_old_saves()
+	test_realm_title()
 	test_bot_never_takes_one()
 	print("trials tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -328,3 +329,82 @@ func test_bot_never_takes_one() -> void:
 	ok(d.trials.is_empty() and not d.to_dict().has("trials") and d.heir.trials_done.is_empty(), "a whole autopilot life starts no trial")
 	var board := GameData.quests.any(func(q): return str(q["id"]).begins_with("trial"))
 	ok(not board, "no trial quest stands on a town board for the autopilot")
+
+
+## A title for each realm (trials.json `title`): passing the last trial standing in a realm gives it, not before; it is a personal title kept
+## with the heir's titles, so it saves, loads and shows where titles show; the validator wants one for every realm with trials.
+func test_realm_title() -> void:
+	var d: GameDynasty = null
+	var last := ""
+	for s in range(1, 200):
+		var c := _dyn("warrior", s)
+		var non_fight := GameTrials.placed(c.seed_value, "material").filter(func(p): return not bool(GameTrials.trial(str(p["id"])).get("fight", false)))
+		if not non_fight.is_empty():
+			d = c
+			last = str(non_fight[0]["id"])
+			break
+	var title := GameTrials.realm_title("material")
+	var tid := str(title["id"])
+	ok(tid != "" and str(title["name"]) != "", "the open realm names a title for its trials: %s" % str(title))
+	ok(GameTitles.def(tid).get("kind", "") == "personal" and GameTitles.def(tid).get("name", "") == title["name"], "GameTitles knows it as a personal title")
+	for realm in GameTrials.realm_ids():
+		var rid := str(GameTrials.realm_title(str(realm)).get("id", ""))
+		ok(rid != "" and GameTitles.defs().any(func(t): return t["id"] == rid), "realm %s has its title among the titles" % realm)
+	var placed: Array = GameTrials.placed(d.seed_value, "material")
+	d.heir.trials_done = placed.map(func(p): return str(p["id"])).filter(func(id): return id != last)
+	ok(not GameTrials.realm_passed(d, "material") and not GameTitles.met(d, {"trials_realm": "material"}), "with one trial still standing the realm is not passed")
+	ok(GameTrials._award_title(d, "material") == "" and tid not in d.heir.titles, "and no title is given")
+	var rows := GameTrials.title_rows(d)
+	ok(rows.size() == 1 and int(rows[0]["passed"]) == placed.size() - 1 and int(rows[0]["total"]) == placed.size() and not rows[0]["held"], "the panel's line counts the trials passed: %s" % str(rows))
+	var drew := false
+	var out: Array = []
+	for i in 40:
+		_quest(d, last)
+		d.trials.erase("retry")
+		GameTrials.start(d, last)
+		GameTrials.wait_out(d)
+		_clean_up_clock(d)
+		var state := d.rng.state
+		out = GameTrials.finish(d)
+		drew = drew or d.rng.state != state
+		if GameTrials.done(d.heir, last):
+			break
+		ok(tid not in d.heir.titles, "a failed last trial gives no title")
+	ok(GameTrials.done(d.heir, last), "the last trial is passed in the end")
+	ok(tid in d.heir.titles, "passing the last trial standing in the realm gives its title")
+	ok(out.any(func(m): return str(m).contains(str(title["name"]))), "and it is told: %s" % str(out))
+	ok(GameTrials._award_title(d, "material") == "" and d.heir.titles.count(tid) == 1, "once only")
+	ok(not tid in GameTitles.update(d) and tid in GameTitles.earned(d), "the screens' earning finds it held already, and it can be worn")
+	ok(GameTitles.wear(d, tid) and GameTitles.display_name(d).contains(str(title["name"])), "worn, it follows the name")
+	ok(bool(GameTrials.title_rows(d)[0]["held"]), "the panel's line says it is held")
+	ok(not drew, "no die of the dynasty's was drawn by the check or the title")
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(tid in back.heir.titles and back.heir.title_worn == tid, "the title saves and loads with the heir")
+	# an old save from before the realm titles: the heir passed them all but holds none; the screens' earning gives it
+	var raw := d.to_dict()
+	raw["heir"].erase("titles")
+	raw["heir"].erase("title_worn")
+	var old := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(raw)))
+	ok(not tid in old.heir.titles and old.heir.title_worn == "", "an old save loads clean")
+	ok(tid in GameTitles.update(old), "and the title it deserves is given when the screens next ask")
+	# a fight trial that is the last one standing gives it through settle_master too
+	var f := _dyn_with("ring_of_champions")
+	f.heir.trials_done = GameTrials.placed(f.seed_value, "material").map(func(p): return str(p["id"])).filter(func(id): return id != "ring_of_champions")
+	_quest(f, "ring_of_champions")
+	GameTrials.start(f, "ring_of_champions")
+	GameTrials.wait_out(f)
+	_clean_up_clock(f)
+	GameTrials.begin_master(f)
+	f.battle = null
+	f.last_result = "victory"
+	GameTrials.settle_master(f)
+	ok(tid in f.heir.titles, "beating the master of the last trial standing gives the title")
+	# the validator
+	var saved: Dictionary = GameTrials._cache.duplicate(true)
+	GameTrials._cache["realms"]["verdant"].erase("title")
+	ok(GameTrials.validate().any(func(p): return "no title" in p), "a realm with trials and no title is refused")
+	GameTrials._cache = saved.duplicate(true)
+	GameTrials._cache["realms"]["verdant"]["title"]["id"] = "blooded"
+	ok(GameTrials.validate().any(func(p): return "another title" in p), "a title id another title has is refused")
+	GameTrials._cache = {}
+	ok(GameTrials.validate().is_empty(), "and the data as shipped is sound")
