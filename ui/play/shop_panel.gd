@@ -303,6 +303,8 @@ func _build_shop(shop: String) -> void:
 		_build_enchant(shop)
 	if shop in GameWoods.setting("saw_shops"):
 		_build_saw()
+	if not GameAirship.row(shop).is_empty():
+		_build_airship()
 	for sv in sdef.get("services", []):
 		if str(sv.get("kind", "")) != "":
 			continue   # casting and enchanting have their own sections above
@@ -324,6 +326,35 @@ func _build_shop(shop: String) -> void:
 		var mid := str(m["id"])
 		var mb := Kit.button("Sell all", func(): _act(GameShops.sell_material(dynasty, shop, mid, 9999)), Vector2(96, 34))
 		rows.add_child(_service_row("%s x%d" % [GameMaterials.name_of(mid), int(m["have"])], "From the family's stores.", "", "%sg each" % GameText.num(int(m["price"])), Kit.TEXT, "", mb))
+
+
+## The shipwright's airships (GameAirship): each hull to buy for gold or to build from the stores and a fee, each key shut with the reason
+## as text under it; once the family owns one, where it is moored.
+func _build_airship() -> void:
+	rows.add_child(_section(GameAirship.text("shop_title")))
+	rows.add_child(_wrap(Kit.label(GameAirship.text("shop_note"), 14, Kit.dim())))
+	if GameAirship.owned(dynasty):
+		var kind := str(dynasty.airship["kind"])
+		rows.add_child(_wrap(Kit.label(GameAirship.text("owned_line", {"hull": GameAirship.hull_name(kind), "ship": GameAirship.ship_name(dynasty), "town": GameTravel.name_of(GameAirship.moored(dynasty))}), 15, Kit.good())))
+		return
+	for hl in GameAirship.hulls():
+		var kind := str(hl["id"])
+		var cost := GameAirship.price(dynasty, kind)
+		var bb := Kit.button(GameAirship.text("btn_buy"), func(): _act(str(GameAirship.buy(dynasty, kind)["text"])), Vector2(96, 34))
+		bb.name = "BuyAirship_" + kind
+		var why_buy := GameAirship.refusal(dynasty, kind, false)
+		bb.disabled = why_buy != ""
+		rows.add_child(_service_row(GameAirship.hull_name(kind).capitalize(), GameAirship.text("row_buy", {"hull": GameAirship.hull_name(kind), "about": str(hl["about"]), "gold": GameText.num(cost), "speed": GameAirship.tiles_per_hour(kind), "upkeep": GameText.num(GameAirship.upkeep(dynasty, kind))}), "", "%sg" % GameText.num(cost), Kit.TEXT, "", bb, _afford(cost)))
+		if why_buy != "":
+			rows.add_child(_wrap(Kit.label(why_buy, 13, Kit.dim())))
+		var fee := GameAirship.build_fee(dynasty, kind)
+		var bd := Kit.button(GameAirship.text("btn_build"), func(): _act(str(GameAirship.build(dynasty, kind)["text"])), Vector2(96, 34))
+		bd.name = "BuildAirship_" + kind
+		var why_build := GameAirship.refusal(dynasty, kind, true)
+		bd.disabled = why_build != ""
+		rows.add_child(_service_row(GameAirship.hull_name(kind).capitalize(), GameAirship.text("row_build", {"hull": GameAirship.hull_name(kind), "need": GameAirship.need_text(kind), "gold": GameText.num(fee)}), "", "%sg" % GameText.num(fee), Kit.TEXT, "", bd, _afford(fee)))
+		if why_build != "":
+			rows.add_child(_wrap(Kit.label(why_build, 13, Kit.dim())))
 
 
 ## The carpenter's saw (GameWoods.saw): each wood in the stores, what it saws into and the fee, with a Saw all button.

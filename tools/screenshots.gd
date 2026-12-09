@@ -82,6 +82,8 @@ const LOOK_SHOTS := [
 	["world_map_25d", DESKTOP, false, "worldmap25d"],
 	["world_map_25d_phone", PHONE, true, "worldmap25d"],
 	["world_pin", DESKTOP, false, "worldpin"],
+	["world_airship", DESKTOP, false, "airship"],
+	["world_25d_airship", DESKTOP, false, "world25d_airship"],
 	["roadside", DESKTOP, false, "roadside"],
 	["roadside_night", DESKTOP, false, "roadside_night"],
 	["fishing_panel", DESKTOP, false, "fishing"],
@@ -403,6 +405,8 @@ func _screen(what: String) -> void:
 			await _open_world("wilds_forest" if sp in ["drake", "party"] and not what.begins_with("world25d") else ("wilds_forest" if sp == "drake" else "town"))   # a flier over the trees, a walker in the street
 			app.current._process(0.0)
 			await _frames(4)
+		"world25d_airship":   # (look-only) the family's sky galleon at the mooring mast of Hearthmere, in 2.5D
+			await _open_world("airship25d")
 		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D
 			await _interior("hearthmere/forge")
 		"world25d_camp":   # (look-only, batch 3) a camp by the road at night, its tent and fire lit, and a smoke pot's cloud beside it
@@ -436,7 +440,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
+		"worldmap", "worldmap25d", "worldpin", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
 			await _open_world(what)
 		"life":
 			pass
@@ -638,6 +642,9 @@ func _open_world(what: String) -> void:
 					if str(lm["kind"]) == "farm" and Vector2(float(lm["x"]) - float(ga["x"]), float(lm["z"]) - float(ga["z"])).length() < best:
 						best = Vector2(float(lm["x"]) - float(ga["x"]), float(lm["z"]) - float(ga["z"])).length()
 						spot = Vector2i(int(lm["x"]) + 2, int(lm["z"]) + 1)
+	if what == "airship" or what == "airship25d":   # (look-only) the family's airship at the mooring mast of Hearthmere (a skiff from above, a galleon in 2.5D)
+		d.airship = {"kind": "skiff" if what == "airship" else "galleon", "name": "Lark", "moored": "hearthmere"}
+		spot = GameAirship.arrival("hearthmere") + Vector2i(-3, 3)
 	if what == "gate":
 		var gate: Dictionary = GameWalls.gates("hearthmere")[0]   # the north gate, seen from inside the wall, its two guards at their posts
 		spot = (gate["inner"] as Vector2i) + Vector2i(0, 5)
@@ -730,7 +737,7 @@ func _open_world(what: String) -> void:
 		scr.sb.creatures.clear()
 	if what == "turned":   # the heir faces left (the art faces right): a turned figure must stand on its shadow, as an unturned one does
 		scr.facing_dir = Vector2i(-1, 0)
-	scr.zoom = 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" else (1.0 if town or what == "smoke" else (1.5 if what == "gate" else 0.75)))
+	scr.zoom = 1.6 if what == "airship" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" else (1.0 if town or what == "smoke" else (1.5 if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
 	scr.queue_redraw()

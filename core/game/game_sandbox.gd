@@ -699,6 +699,11 @@ func use() -> Dictionary:
 	if storey() == 0 and not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
 		return GameDelve.enter(self)   # down the family's mine, or into a cave mouth
 	if storey() == 0:
+		var mast := GameAirship.mast_near(heir.x, heir.y)
+		if mast != "":   # a town's mooring mast: the screen opens the airship panel (AirshipPanel); the world waits
+			var ml := GameAirship.mast_line(d, mast)
+			log.append({"kind": "site", "text": ml})
+			return {"ok": true, "text": ml, "open": "airship", "town": mast}
 		var who := GameTalk.beside(d, heir, GameDay.hour(d))
 		if not who.is_empty():
 			var t := GameTalk.talk(d, who, GameDay.hour(d))
@@ -1166,6 +1171,11 @@ func walk_there(place_id: String) -> Dictionary:
 ## Books a coach to a town for gold (GameTravel.book): {ok, text}. Draws no dice.
 func book_travel(place_id: String) -> Dictionary:
 	return GameTravel.book(self, place_id)
+
+
+## Flies the family's airship from this town's mast to another town's (GameAirship.fly): {ok, text}.
+func fly_airship(place_id: String) -> Dictionary:
+	return GameAirship.fly(self, place_id)
 
 
 ## Gives a companion an order (`GameCompanions.set_order`): {ok, text}.
