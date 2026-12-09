@@ -212,7 +212,9 @@ static func choices_of(who: Dictionary) -> Array:
 
 
 ## A person's answer to a choice: {ok, text}. A rumour and a warning name the creature seen near the town (`sighting`) or say
-## there is none; `wares` names what the person's service offers.
+## there is none; `wares` names what the person's service offers; `trial` names a trial of the open world the family has not found
+## (GameTrials.rumour), with its master and how far and which way it lies from the town, and notes it heard (GameTrials.hear: the one
+## thing talking keeps; it marks the map and is not the way in).
 static func reply(d: GameDynasty, who: Dictionary, choice: String, hour: float) -> Dictionary:
 	if who.is_empty() or not data()["choices"].has(choice) or not any_choice(who, choice):
 		return {"ok": false, "text": ""}
@@ -231,6 +233,19 @@ static func reply(d: GameDynasty, who: Dictionary, choice: String, hour: float) 
 				vals["dir"] = text("dir.%s" % str(s["dir"]))
 				vals["paces"] = int(s["paces"])
 				said = _variant(kind, _h(base), vals)
+		"trial":
+			var tr := GameTrials.rumour(d, str(who["place"]), day)
+			if tr.is_empty():
+				said = _variant("trial.none", _h(base), vals)
+			else:
+				var a := GameWorldGen.anchor(str(who["place"]))
+				var off := Vector2(float(tr["x"]) - float(a.get("x", tr["x"])), float(tr["z"]) - float(a.get("z", tr["z"])))
+				vals["trial"] = str(tr["name"])
+				vals["master"] = str(tr["master"])
+				vals["dir"] = text("dir.%s" % str(data()["directions"][posmod(int(round(rad_to_deg(off.angle()) / 45.0)), 8)]))
+				vals["paces"] = int(round(off.length() / 5.0) * 5)
+				said = _variant("trial", _h(base), vals)
+				GameTrials.hear(d, str(tr["id"]), str(who["place"]))
 		"wares":
 			said = text("wares.%s" % str(who["work"]), vals) if lines().has("wares.%s" % str(who["work"])) else ""
 	return {"ok": said != "", "text": text("format.say", {"job": str(who["job"]), "text": said}), "bare": said}
@@ -359,7 +374,7 @@ static func validate() -> Array:
 		var ch: Dictionary = dat["choices"][c]
 		if not lines().has(str(ch.get("label", ""))):
 			bad.append("talk.json: the choice '%s' has no label line" % c)
-		if str(ch.get("reply", "")) not in ["rumour", "warn", "wares"]:
+		if str(ch.get("reply", "")) not in ["rumour", "warn", "wares", "trial"]:
 			bad.append("talk.json: the choice '%s' has an unknown reply" % c)
 	for jid in dat["conversations"]:
 		if not job_ids.has(str(jid)):
@@ -379,7 +394,7 @@ static func validate() -> Array:
 		groups["call.%s" % j] = true
 	for m in GameVillagers.data()["monsters"]:
 		groups["creature.%s" % m["creature"]] = true
-	for g in ["asleep", "gate.call", "gate.call_plain", "rumour", "rumour.none", "warn", "warn.none", "house.built", "house.none", "size.small", "size.large", "size.heir_tall", "size.heir_short"]:
+	for g in ["asleep", "gate.call", "gate.call_plain", "rumour", "rumour.none", "warn", "warn.none", "trial", "trial.none", "house.built", "house.none", "size.small", "size.large", "size.heir_tall", "size.heir_short"]:
 		groups[g] = true
 	for w in GameDay.data()["weather_look"]:
 		groups["weather.%s" % w] = true
@@ -393,9 +408,9 @@ static func validate() -> Array:
 		singles["gate.name.%s" % sd] = true
 	for dn in dat["directions"]:
 		singles["dir.%s" % dn] = true
-	for k in ["choice.news", "choice.fear", "choice.wares", "choice.bye", "hint.talk", "format.say", "format.call", "wares.forge", "wares.temple", "wares.store", "wares.tavern", "wares.black_market"]:
+	for k in ["choice.news", "choice.fear", "choice.wares", "choice.trials", "choice.bye", "hint.talk", "format.say", "format.call", "wares.forge", "wares.temple", "wares.store", "wares.tavern", "wares.black_market"]:
 		singles[k] = true
-	var known := ["heir", "house", "town", "faction", "gate", "dest", "creature", "dir", "paces", "job", "text"]
+	var known := ["heir", "house", "town", "faction", "gate", "dest", "creature", "dir", "paces", "job", "text", "trial", "master"]
 	_lines = {}
 	for k in lines():
 		var key := str(k)

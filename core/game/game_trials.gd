@@ -20,7 +20,8 @@ const STEP_KINDS := ["visit", "offering", "level"]
 const RISK_KINDS := ["hurt", "cost"]
 const TEXT_KEYS := ["no_trial", "not_placed", "realm_closed", "done_already", "one_at_a_time", "low_level", "wrong_class", "needs_trial", "quest_open",
 	"retry_wait", "started", "left", "not_ready", "no_active", "step_blocked", "need_place", "need_gold", "need_level", "no_step", "quest_done", "passed", "failed",
-	"hurt", "cost", "gain_stat", "gain_capped", "gain_unlock", "gain_legacy", "drawback", "fight_first", "fight_begins", "fight_not_run", "no_fight", "stage", "preview_stat", "preview_lore", "site_hint", "site_speak", "site_speak_passed"]
+	"hurt", "cost", "gain_stat", "gain_capped", "gain_unlock", "gain_legacy", "drawback", "fight_first", "fight_begins", "fight_not_run", "no_fight", "stage", "preview_stat", "preview_lore", "site_hint", "site_speak", "site_speak_passed",
+	"title_goal", "title_held", "companion_fight", "companion_absent", "companion_down", "companion_goes", "companion_gone", "companion_hurt"]
 
 static var _cache: Dictionary = {}
 static var _index: Dictionary = {}
@@ -78,6 +79,65 @@ static func focus_name(focus: String) -> String:
 
 static func focus_cap(focus: String) -> Dictionary:
 	return data()["focuses"].get(focus, {}).get("cap", {})
+
+
+# ---------------------------------------------------------------- a realm's title
+
+## The title a realm's trials give the heir who has passed every one standing there: {id, name, about} from the realm's `title`, or {}.
+static func realm_title(realm: String) -> Dictionary:
+	var t: Variant = data()["realms"].get(realm, {}).get("title", {})
+	return t if typeof(t) == TYPE_DICTIONARY else {}
+
+
+## The realms' titles as GameTitles reads them (personal titles, earned by the condition `trials_realm`), in the order of `realm_ids`.
+static func realm_titles() -> Array:
+	var out: Array = []
+	for realm in realm_ids():
+		var t := realm_title(str(realm))
+		if pool(str(realm)).is_empty() or str(t.get("id", "")) == "":
+			continue
+		out.append({"id": str(t["id"]), "name": str(t.get("name", "")), "about": str(t.get("about", "")), "kind": "personal", "when": {"trials_realm": str(realm)}})
+	return out
+
+
+## How far the heir is through the trials standing in a realm: [passed, standing].
+static func realm_progress(d: GameDynasty, realm: String) -> Array:
+	var placed_here := placed(d.seed_value, realm)
+	return [placed_here.filter(func(p): return done(d.heir, str(p["id"]))).size(), placed_here.size()]
+
+
+## Whether the heir has passed every trial standing in a realm of this world (false where none stands).
+static func realm_passed(d: GameDynasty, realm: String) -> bool:
+	var pr := realm_progress(d, realm)
+	return int(pr[1]) > 0 and int(pr[0]) == int(pr[1])
+
+
+## Gives the realm's title once the heir has passed every trial standing there and does not hold it yet: the line to tell, or "".
+## Kept with the heir's titles (GameHeir.titles), so it saves, loads and is worn as any personal title is.
+static func _award_title(d: GameDynasty, realm: String) -> String:
+	var t := realm_title(realm)
+	var id := str(t.get("id", ""))
+	if id == "" or id in d.heir.titles or not realm_passed(d, realm):
+		return ""
+	d.heir.titles.append(id)
+	return GameMessages.text("life", "earns_title", {"name": d.heir.name, "title": str(t.get("name", id))})
+
+
+## The open realms' titles as the Trials panel shows them: {realm, realm_name, title, passed, total, held, text}.
+static func title_rows(d: GameDynasty) -> Array:
+	var out: Array = []
+	for realm in realm_ids():
+		var t := realm_title(str(realm))
+		if t.is_empty() or not GameRealms.gate_open(d, str(realm)):
+			continue
+		var pr := realm_progress(d, str(realm))
+		if int(pr[1]) == 0:
+			continue
+		var held := str(t["id"]) in d.heir.titles
+		var vals := {"realm": GameRealms.name_of(str(realm)), "title": str(t["name"]), "passed": int(pr[0]), "total": int(pr[1]), "name": d.heir.name}
+		out.append({"realm": str(realm), "realm_name": vals["realm"], "title": str(t["name"]), "passed": int(pr[0]), "total": int(pr[1]), "held": held,
+			"text": text("title_held" if held else "title_goal", vals)})
+	return out
 
 
 # ---------------------------------------------------------------- placement
@@ -188,8 +248,11 @@ static func describe(d: GameDynasty, id: String) -> Dictionary:
 	var out := {"id": id, "name": str(t["name"]), "focus": str(t["focus"]), "focus_name": focus_name(str(t["focus"])), "realm": str(t["realm"]),
 		"level": int(t["gate"].get("level", 1)), "length": int(t["length"]), "master": str(t["master"]["name"]), "master_id": str(t["master"]["id"]), "fight": bool(t.get("fight", false)),
 		"gain": gain_preview(id), "chance": -1, "steps_done": quest_steps_done(d, id), "steps_total": steps.size(), "step_text": "", "step_why": "", "why": "", "status": ""}
+	var heard := heard_in(d, id)
+	out["heard"] = "" if heard == "" else str(GameWorldGen.anchor(heard).get("name", heard))
 	if not out["fight"]:
 		out["chance"] = int(round(chance(d.heir, id) * 100.0))
+	out["with"] = str(helper(d).get("name", "")) if str(active(d).get("id", "")) == id else ""
 	if done(d.heir, id):
 		out["status"] = "passed"
 	elif str(active(d).get("id", "")) == id:
@@ -238,6 +301,8 @@ static func wait_out(d: GameDynasty) -> Array:
 static func sites(d: GameDynasty) -> Array:
 	var out: Array = []
 	for m in GameWorldMap.trial_markers(d):
+		if bool(m.get("rumour", false)):   # only heard of: no site to use until it is found
+			continue
 		var s: Dictionary = (m as Dictionary).duplicate()
 		s["master_id"] = str(trial(str(m["id"]))["master"]["id"])
 		out.append(s)
@@ -272,6 +337,40 @@ static func site_use(d: GameDynasty, id: String) -> Dictionary:
 	var passed := done(d.heir, id)
 	var vals := {"master": str(t["master"]["name"]), "trial": str(t["name"]), "name": d.heir.name, "line": str(t["lines"]["success" if passed else "opening"])}
 	return {"ok": true, "text": text("site_speak_passed" if passed else "site_speak", vals), "open": "trials", "trial": id}
+
+
+# ---------------------------------------------------------------- hearsay
+
+## Whether the family has found a trial's site (the first step of its way in is done, or it is passed).
+static func found(d: GameDynasty, id: String) -> bool:
+	return quest_steps_done(d, id) >= 1 or done(d.heir, id)
+
+
+## The town where the family heard of a trial, or "" (heard of only until it is found).
+static func heard_in(d: GameDynasty, id: String) -> String:
+	return "" if found(d, id) else str(_st(d).get("heard", {}).get(id, ""))
+
+
+## The trial of the open world that townsfolk of `place` speak of on `day`: {id, name, master, x, z} of one the family has not found, picked by a
+## hash of the seed, the town and the day, or {} when every one is found. Pure: nothing is drawn from the dynasty's dice.
+static func rumour(d: GameDynasty, place: String, day: int) -> Dictionary:
+	var open: Array = placed(d.seed_value, "material").filter(func(p): return not found(d, str(p["id"])))
+	if open.is_empty():
+		return {}
+	var p: Dictionary = open[abs(hash([d.seed_value, "trial_rumour", place, day])) % open.size()]
+	var t := trial(str(p["id"]))
+	var tile := GameWorldMap.trial_tile(d, p)
+	return {"id": str(p["id"]), "name": str(t["name"]), "master": str(t["master"]["name"]), "x": tile.x, "z": tile.y}
+
+
+## Notes that the family heard of a trial in `place` (the first town to speak of it is kept). Hearing is not finding: the way in is untouched.
+static func hear(d: GameDynasty, id: String, place: String) -> void:
+	if not has(id) or found(d, id) or place == "":
+		return
+	if not d.trials.has("heard"):
+		d.trials["heard"] = {}
+	if not d.trials["heard"].has(id):
+		d.trials["heard"][id] = place
 
 
 # ---------------------------------------------------------------- the quest
@@ -345,14 +444,53 @@ static func start_block(d: GameDynasty, id: String) -> String:
 	return ""
 
 
-## Begins a trial. Returns the master's opening line, or why not.
-static func start(d: GameDynasty, id: String) -> String:
+## Why a companion cannot go into a trial with the heir, or "" (no companion, "", always can). A trial won by a fight brings the whole
+## party into the fight as any battle does, so no one is chosen for it.
+static func companion_block(d: GameDynasty, id: String, companion: String) -> String:
+	if companion == "":
+		return ""
+	if bool(trial(id).get("fight", false)):
+		return text("companion_fight")
+	var m := d.party.member(companion)
+	if m.is_empty():
+		return text("companion_absent")
+	if int(m.get("hp", 0)) <= 0:
+		return text("companion_down", {"companion": str(m["name"])})
+	return ""
+
+
+## The party members who may go into a trial with the heir: [{id, name, why}] (`why` "" when they can).
+static func companions(d: GameDynasty, id: String) -> Array:
+	var out: Array = []
+	if bool(trial(id).get("fight", false)):
+		return out
+	for m in d.party.members:
+		out.append({"id": str(m["id"]), "name": str(m["name"]), "why": companion_block(d, id, str(m["id"]))})
+	return out
+
+
+## The companion with the heir in the trial under way, as a party member, or {} (gone alone, or they left the party or fell since).
+static func helper(d: GameDynasty) -> Dictionary:
+	var cid := str(active(d).get("with", ""))
+	if cid == "":
+		return {}
+	var m := d.party.member(cid)
+	return m if not m.is_empty() and int(m.get("hp", 0)) > 0 else {}
+
+
+## Begins a trial, alone or with a companion of the party (`companion`, a member id). Returns the master's opening line, or why not.
+static func start(d: GameDynasty, id: String, companion: String = "") -> String:
 	var why := start_block(d, id)
+	if why == "":
+		why = companion_block(d, id, companion)
 	if why != "":
 		return why
 	var t := trial(id)
 	d.trials["active"] = {"id": id, "start": hours_now(d)}
 	var line := "%s %s" % [text("started", {"name": d.heir.name, "trial": str(t["name"])}), str(t["lines"]["opening"])]
+	if companion != "":
+		d.trials["active"]["with"] = companion
+		line = "%s %s" % [line, text("companion_goes", {"companion": str(d.party.member(companion)["name"]), "name": d.heir.name})]
 	d._say(line)
 	return line
 
@@ -404,6 +542,18 @@ static func chance(h: GameHeir, id: String) -> float:
 	return clampf(score / (score + float(c["difficulty"])), float(setting("check_min")), float(setting("check_max")))
 
 
+## The chance of passing with a companion: the heir's score plus `companion_share` of the companion's score in the same stat, kept within
+## the same limits. With no companion (`companion` "" or not in the party) it is exactly `chance`.
+static func chance_with(d: GameDynasty, id: String, companion: String) -> float:
+	var m := d.party.member(companion) if companion != "" else {}
+	if m.is_empty() or int(m.get("hp", 0)) <= 0:
+		return chance(d.heir, id)
+	var c: Dictionary = trial(id)["check"]
+	var stat := str(c["stat"])
+	var score := float(d.heir.stat(stat)) + float(setting("companion_share")) * float(d.party.unit(d, m).stat(stat))
+	return clampf(score / (score + float(c["difficulty"])), float(setting("check_min")), float(setting("check_max")))
+
+
 ## The trial's own dice for this heir's try.
 static func dice(d: GameDynasty, id: String) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
@@ -421,28 +571,37 @@ static func finish(d: GameDynasty) -> Array:
 	if remaining(d) > 0.0:
 		return [text("not_ready", {"trial": str(t["name"]), "hours": int(ceil(remaining(d)))})]
 	var won := false
+	var pre: Array = []
+	var help := helper(d)
+	if str(a.get("with", "")) != "" and help.is_empty():   # the companion left the party or fell while the hours went by
+		pre.append(text("companion_gone"))
 	if bool(t.get("fight", false)):
 		if not bool(a.get("won", false)):
 			return [text("fight_first", {"master": str(t["master"]["name"])})]
 		won = true
 	else:
-		won = dice(d, id).randf() < chance(d.heir, id)
+		won = dice(d, id).randf() < chance_with(d, id, str(help.get("id", "")))
 	if not d.trials.has("tries"):
 		d.trials["tries"] = {}
 	d.trials["tries"][id] = int(d.trials["tries"].get(id, 0)) + 1
 	d.trials.erase("active")
-	var out: Array = []
+	var out: Array = pre
 	if won:
 		out.append("%s %s" % [str(t["lines"]["success"]), text("passed", {"name": d.heir.name, "trial": str(t["name"]), "gain": _give(d, id)})])
 		d.set_flag("trial_" + id)
+		var title_line := _award_title(d, str(t["realm"]))
+		if title_line != "":
+			out.append(title_line)
 	else:
-		out.append("%s %s" % [str(t["lines"]["failure"]), _setback(d, id)])
+		out.append("%s %s" % [str(t["lines"]["failure"]), _setback(d, id, help)])
 	for m in out:
 		d._say(m)
 	return out
 
 
-static func _setback(d: GameDynasty, id: String) -> String:
+## A failed trial's price: a hurt one hurts the heir (and the companion with them, by the same share of their own health; neither below 1),
+## a cost is paid once by the heir.
+static func _setback(d: GameDynasty, id: String, help: Dictionary = {}) -> String:
 	var t := trial(id)
 	var risk: Dictionary = t["risk"]
 	var h := d.heir
@@ -452,6 +611,11 @@ static func _setback(d: GameDynasty, id: String) -> String:
 		lost = maxi(0, lost)
 		h.hp -= lost
 		parts.append(text("hurt", {"hp": lost}))
+		if not help.is_empty():
+			var u := d.party.unit(d, help)
+			var c_lost := maxi(0, mini(int(help["hp"]) - 1, int(round(float(u.max_hp()) * float(risk["hp_pct"])))))
+			help["hp"] = int(help["hp"]) - c_lost
+			parts.append(text("companion_hurt", {"companion": str(help["name"]), "hp": c_lost}))
 	var gold := mini(h.gold, int(risk.get("gold", 0)))
 	if gold > 0:
 		h.gold -= gold
@@ -647,6 +811,13 @@ static func _num(v: Variant) -> bool:
 	return typeof(v) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v))
 
 
+## After the party is loaded: a companion who is no longer in the party is not with the heir in the trial under way.
+static func clean_with(d: GameDynasty) -> void:
+	var a := active(d)
+	if a.has("with") and not d.party.has_member(str(a["with"])):
+		a.erase("with")
+
+
 ## The dynasty's saved trial state, checked: damaged ids and values are dropped. {} when nothing is left.
 static func load_state(raw: Variant) -> Dictionary:
 	var out := {}
@@ -670,7 +841,17 @@ static func load_state(raw: Variant) -> Dictionary:
 		for k in ["fight", "won"]:
 			if typeof(a.get(k)) == TYPE_BOOL and a[k]:
 				act[k] = true
+		if typeof(a.get("with")) == TYPE_STRING and str(a["with"]) != "" and not bool(trial(str(a["id"])).get("fight", false)):
+			act["with"] = str(a["with"])
 		out["active"] = act
+	var heard := {}
+	if typeof(raw.get("heard")) == TYPE_DICTIONARY:
+		for id in raw["heard"]:
+			var at: Variant = raw["heard"][id]
+			if has(str(id)) and typeof(at) == TYPE_STRING and not GameWorldGen.anchor(str(at)).is_empty():
+				heard[str(id)] = str(at)
+	if not heard.is_empty():
+		out["heard"] = heard
 	for key in ["tries", "retry"]:
 		var m := {}
 		if typeof(raw.get(key)) == TYPE_DICTIONARY:
@@ -697,6 +878,9 @@ static func validate() -> Array:
 			bad.append("trials: no text '%s'" % k)
 	if int(setting("place_min")) < 1 or int(setting("place_min")) > int(setting("place_max")):
 		bad.append("trials: place_min must be 1 or more and at most place_max")
+	var share: Variant = dat["settings"].get("companion_share")
+	if not _num(share) or float(share) <= 0.0 or float(share) > 1.0:
+		bad.append("trials: settings.companion_share is above 0 and at most 1")
 	if int(setting("area")) < 1 or float(setting("check_min")) <= 0.0 or float(setting("check_max")) > 1.0 or float(setting("check_min")) > float(setting("check_max")):
 		bad.append("trials: area and the check limits are not sound")
 	if float(setting("retry_hours")) < 0.0:
@@ -704,6 +888,7 @@ static func validate() -> Array:
 	if float(setting("site_reach")) < 1.0:
 		bad.append("trials: site_reach must be at least 1 tile")
 	var seen := {}
+	var seen_titles := {}
 	var base_focuses := {}
 	if dat["realms"].size() < 3:
 		bad.append("trials: at least the base world and two realms need trials")
@@ -713,6 +898,13 @@ static func validate() -> Array:
 		var list: Array = pool(str(realm))
 		if list.size() < int(setting("place_min")):
 			bad.append("trials: realm '%s' has fewer trials than place_min" % realm)
+		var rt := realm_title(str(realm))
+		if not list.is_empty():
+			if str(rt.get("id", "")).strip_edges() == "" or str(rt.get("name", "")).strip_edges() == "" or str(rt.get("about", "")).strip_edges() == "":
+				bad.append("trials: realm '%s' has trials but no title (id, name, about) for passing them all" % realm)
+			elif seen_titles.has(str(rt["id"])) or GameData.titles.get("titles", []).any(func(x): return str(x.get("id", "")) == str(rt["id"])):
+				bad.append("trials: realm '%s' gives the title '%s', which another title has already" % [realm, rt["id"]])
+			seen_titles[str(rt.get("id", ""))] = true
 		for t in list:
 			var id := str(t.get("id", ""))
 			var w := "trial '%s'" % id

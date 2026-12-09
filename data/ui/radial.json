@@ -40,6 +40,10 @@
     {
       "id": "gear",
       "label": "Gear"
+    },
+    {
+      "id": "trials",
+      "label": "Trials"
     }
   ],
   "text": {

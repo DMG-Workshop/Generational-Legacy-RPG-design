@@ -28,6 +28,9 @@ func _init() -> void:
 	test_fight_trial()
 	test_legacy()
 	test_save_and_old_saves()
+	test_realm_title()
+	test_hearsay()
+	test_companions()
 	test_bot_never_takes_one()
 	print("trials tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -318,6 +321,181 @@ func test_save_and_old_saves() -> void:
 	ok(w.trials.is_empty() and w.heir.trials_done.is_empty(), "values of the wrong type are dropped")
 
 
+
+## Townsfolk point the way: a tavern keeper names a trial the family has not found, with its master, how far and which way it lies; hearing of it
+## marks it on the world map (a rumour, no site to use) and the Trials panel says where; it is not the way in; saves keep it and drop it when damaged.
+func test_hearsay() -> void:
+	var d := _dyn()
+	var placed: Array = GameTrials.placed(d.seed_value, "material")
+	ok(not placed.is_empty(), "the open world has trials")
+	var keeper := {"id": "t1", "job_id": "tavern", "job": "Tavern keeper", "work": "tavern", "race": "human", "scale": 1.0, "creature": "", "place": "hearthmere", "gate": "", "asleep": false}
+	ok(GameTalk.any_choice(keeper, "trials"), "a tavern keeper can be asked about trials")
+	var day := GameDay.day_number(d)
+	var r := GameTrials.rumour(d, "hearthmere", day)
+	ok(not r.is_empty() and placed.any(func(p): return str(p["id"]) == str(r["id"])), "the rumour is of a trial standing in this world: %s" % str(r))
+	ok(GameTrials.rumour(d, "hearthmere", day) == r, "the same all day")
+	var state := d.rng.state
+	var rep := GameTalk.reply(d, keeper, "trials", 12.0)
+	ok(d.rng.state == state, "asking draws no die of the dynasty's")
+	ok(bool(rep["ok"]) and str(rep["bare"]).contains(str(r["name"])) and str(rep["bare"]).contains(str(r["master"])), "the keeper names the trial and its master: %s" % str(rep["bare"]))
+	var a := GameWorldGen.anchor("hearthmere")
+	var paces := int(round(Vector2(float(r["x"]) - float(a["x"]), float(r["z"]) - float(a["z"])).length() / 5.0) * 5)
+	ok(str(rep["bare"]).contains(str(paces)), "and how far it lies (%d paces)" % paces)
+	var id := str(r["id"])
+	ok(GameTrials.heard_in(d, id) == "hearthmere", "the family has heard of it in Hearthmere")
+	ok(GameTrials.quest_steps_done(d, id) == 0 and not GameTrials.found(d, id), "hearing is not finding: the way in is untouched")
+	var marks := GameWorldMap.trial_markers(d)
+	ok(marks.size() == 1 and str(marks[0]["id"]) == id and bool(marks[0]["rumour"]) and int(marks[0]["x"]) == int(r["x"]), "the world map marks it as a rumour at its site")
+	ok(GameWorldMap.trial_lines(d, 4)[0].contains(GameWorldMap.text("trial_rumour")), "and lists it as only heard of")
+	ok(GameTrials.sites(d).is_empty(), "a rumoured trial has no site to use until it is found")
+	ok(str(GameTrials.describe(d, id)["heard"]) == str(a["name"]), "the Trials panel says where it was heard")
+	GameTrials.hear(d, id, "kingshold")
+	ok(GameTrials.heard_in(d, id) == "hearthmere", "the first town to speak of it is kept")
+	# saves
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(GameTrials.heard_in(back, id) == "hearthmere", "what was heard saves and loads")
+	ok(not GameTrials.load_state({"heard": {"nope": "hearthmere", id: "nowhere", "x": 3}}).has("heard"), "a damaged hearing is dropped on load")
+	ok(not GameTrials.load_state({}).has("heard"), "an old save has heard of nothing")
+	# once found, it is no rumour; once all are found, nothing is said
+	_quest_first(d, id)
+	ok(GameTrials.found(d, id) and GameTrials.heard_in(d, id) == "" and not bool(GameWorldMap.trial_markers(d)[0]["rumour"]), "found, it is a site, not a rumour")
+	ok(str(GameTrials.describe(d, id)["heard"]) == "", "and the panel stops saying where it was heard")
+	for p in placed:
+		_quest_first(d, str(p["id"]))
+	ok(GameTrials.rumour(d, "hearthmere", day).is_empty(), "with every trial found there is no rumour")
+	var none := GameTalk.reply(d, keeper, "trials", 12.0)
+	ok(bool(none["ok"]) and not str(none["bare"]).contains("{"), "and the keeper says so: %s" % str(none["bare"]))
+	# different towns and days speak of different trials
+	var e := _dyn()
+	if placed.size() > 1:
+		var seen := {}
+		for k in 30:
+			for town in ["hearthmere", "kingshold"]:
+				seen[str(GameTrials.rumour(e, town, day + k)["id"])] = true
+		ok(seen.size() > 1, "the trial spoken of changes with the town and the day")
+
+
+## Does the first step of a trial's way in (finding its site).
+func _quest_first(d: GameDynasty, id: String) -> void:
+	var s := GameTrials.next_step(d, id)
+	if s.is_empty():
+		return
+	if str(s["kind"]) == "visit":
+		d.world.location = str(s["place"])
+	GameTrials.do_step(d, id)
+
+
+## Puts a companion in the party, for a test.
+func _companion(d: GameDynasty, k: int) -> String:
+	var id := str(["bren_cask", "sister_oriel", "maddy_thorn"][k])
+	d.party.members.append({"id": id, "name": GameParty.def(id)["name"], "hp": 1, "mp": 0, "level": 10, "gen": 1,
+		"due": 0.0, "battles": 0, "hired_gen": 1, "diseases": []})
+	d.party.history[id] = {"name": GameParty.def(id)["name"], "status": "serving", "gen": 1, "first_gen": 1, "battles": 0,
+		"fallen": [], "line": 0, "past": [], "born": d.world.year - 30.0, "rolled": d.world.year}
+	d.party.rest(d)
+	return id
+
+
+## A companion in a trial: chosen from the party (alone by default), adds a share of their score to the check (capped), is hurt with the heir
+## on a hurt failure (never below 1), the gain is the heir's only, their help is lost if they leave, and the choice saves and loads clean.
+func test_companions() -> void:
+	var d := _dyn_with("stone_lift")
+	_quest(d, "stone_lift")
+	ok(GameTrials.companions(d, "stone_lift").is_empty(), "with no party there is no one to take")
+	var cid := _companion(d, 0)
+	var other := _companion(d, 1)
+	var list := GameTrials.companions(d, "stone_lift")
+	ok(list.size() == 2 and str(list[0]["why"]) == "", "the party members may go in: %s" % str(list))
+	ok(GameTrials.chance_with(d, "stone_lift", "") == GameTrials.chance(d.heir, "stone_lift"), "alone the chance is the heir's own")
+	d.heir.level = 1
+	var alone := GameTrials.chance(d.heir, "stone_lift")
+	var with := GameTrials.chance_with(d, "stone_lift", cid)
+	var c: Dictionary = GameTrials.trial("stone_lift")["check"]
+	var score := float(d.heir.stat("vit")) + float(GameTrials.setting("companion_share")) * float(d.party.unit(d, d.party.member(cid)).stat("vit"))
+	ok(with > alone and is_equal_approx(with, clampf(score / (score + float(c["difficulty"])), float(GameTrials.setting("check_min")), float(GameTrials.setting("check_max")))), "a companion adds a share of their score (%.3f to %.3f)" % [alone, with])
+	var was: float = d.heir.training["vit"]
+	d.heir.training["vit"] = 9999.0
+	ok(GameTrials.chance_with(d, "stone_lift", cid) <= float(GameTrials.setting("check_max")), "the chance stays capped")
+	d.heir.training["vit"] = was
+	d.heir.level = int(GameTrials.trial("stone_lift")["gate"].get("level", 1))   # the lowest that may begin it, so tries fail too
+	# refusals, as text
+	ok(GameTrials.start(d, "stone_lift", "nobody") == GameTrials.text("companion_absent") and GameTrials.active(d).is_empty(), "one who is not in the party cannot go in")
+	d.party.member(other)["hp"] = 0
+	ok(GameTrials.start(d, "stone_lift", other) == GameTrials.text("companion_down", {"companion": str(d.party.member(other)["name"])}), "one who is down cannot")
+	ok(str(GameTrials.companions(d, "stone_lift")[1]["why"]) != "", "and the list says why")
+	d.party.member(other)["hp"] = 10
+	# a failed try with a companion hurts both, never below 1, and the gain is the heir's only
+	var failed := false
+	var passed := false
+	var state := d.rng.state
+	for i in 80:
+		d.trials.erase("retry")
+		d.heir.hp = d.heir.max_hp()
+		d.heir.trials_done = []
+		d.party.rest(d)
+		var c_before := int(d.party.member(cid)["hp"])
+		var line := GameTrials.start(d, "stone_lift", cid)
+		if i == 0:
+			ok(str(GameTrials.active(d).get("with", "")) == cid and line.contains(str(d.party.member(cid)["name"])), "the companion goes in, and it is told: %s" % line)
+			ok(str(GameTrials.describe(d, "stone_lift")["with"]) == str(d.party.member(cid)["name"]), "the panel says who is with the heir")
+			var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+			ok(str(GameTrials.active(back).get("with", "")) == cid, "the companion in the trial saves and loads")
+		GameTrials.wait_out(d)
+		_clean_up_clock(d)
+		var s0 := d.rng.state
+		var expect := GameTrials.dice(d, "stone_lift").randf() < GameTrials.chance_with(d, "stone_lift", cid)
+		var out := GameTrials.finish(d)
+		ok(d.rng.state == s0, "the check draws nothing from the dynasty's dice")
+		ok(GameTrials.done(d.heir, "stone_lift") == expect, "the seeded check with the companion decides")
+		if GameTrials.done(d.heir, "stone_lift"):
+			passed = true
+			ok(int(d.party.member(cid)["hp"]) == c_before, "a pass leaves the companion as they were")
+		elif not failed:
+			failed = true
+			ok(int(d.party.member(cid)["hp"]) < c_before and int(d.party.member(cid)["hp"]) >= 1, "a hurt on failing hurts the companion too (%d to %d)" % [c_before, int(d.party.member(cid)["hp"])])
+			ok(out.any(func(m): return str(m).contains(GameTrials.text("companion_hurt", {"companion": str(d.party.member(cid)["name"]), "hp": c_before - int(d.party.member(cid)["hp"])}))), "and it is told: %s" % str(out))
+			d.party.member(cid)["hp"] = 1
+			d.trials.erase("retry")
+			d.heir.hp = d.heir.max_hp()
+			GameTrials.start(d, "stone_lift", cid)
+			GameTrials.wait_out(d)
+			_clean_up_clock(d)
+			var r2 := GameTrials.finish(d)
+			ok(int(d.party.member(cid)["hp"]) >= 1, "never below 1: %s" % str(r2))
+		if failed and passed:
+			break
+	ok(failed and passed, "tries both failed and passed")
+	ok(state != 0, "sanity")
+	# the gain is the heir's: nothing changed on the companion but their health
+	ok(not d.party.member(cid).has("trials_done"), "the companion gains nothing")
+	# leaving the party in the hours: the help is lost and it is told
+	d.heir.trials_done = []
+	d.trials.erase("retry")
+	d.party.rest(d)
+	GameTrials.start(d, "stone_lift", cid)
+	d.party.members = d.party.members.filter(func(m): return str(m["id"]) != cid)
+	ok(GameTrials.helper(d).is_empty(), "one who left the party is no help")
+	GameTrials.wait_out(d)
+	_clean_up_clock(d)
+	var gone := GameTrials.finish(d)
+	ok(str(gone[0]) == GameTrials.text("companion_gone"), "and finishing says so: %s" % str(gone))
+	# a save whose companion is gone loads without them
+	d.heir.trials_done = []
+	d.trials.erase("retry")
+	GameTrials.start(d, "stone_lift", other)
+	var raw := d.to_dict()
+	raw["party"]["members"] = []
+	var lost := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(raw)))
+	ok(not GameTrials.active(lost).has("with") and str(GameTrials.active(lost).get("id", "")) == "stone_lift", "a companion no longer in the party is dropped on load")
+	ok(not GameTrials.load_state({"active": {"id": "stone_lift", "start": 1.0, "with": 5}})["active"].has("with"), "a damaged companion is dropped")
+	# a fight trial takes the whole party: no one is chosen
+	var fid := ""
+	for t in GameTrials.ids():
+		if bool(GameTrials.trial(str(t)).get("fight", false)):
+			fid = str(t)
+			break
+	ok(fid != "" and GameTrials.companions(d, fid).is_empty() and GameTrials.companion_block(d, fid, other) == GameTrials.text("companion_fight"), "a fight trial has no one to choose: the party fights")
+
 func test_bot_never_takes_one() -> void:
 	var src := FileAccess.get_file_as_string("res://core/game/game_bot.gd")
 	ok(not src.contains("GameTrials"), "the autopilot never mentions a trial")
@@ -328,3 +506,82 @@ func test_bot_never_takes_one() -> void:
 	ok(d.trials.is_empty() and not d.to_dict().has("trials") and d.heir.trials_done.is_empty(), "a whole autopilot life starts no trial")
 	var board := GameData.quests.any(func(q): return str(q["id"]).begins_with("trial"))
 	ok(not board, "no trial quest stands on a town board for the autopilot")
+
+
+## A title for each realm (trials.json `title`): passing the last trial standing in a realm gives it, not before; it is a personal title kept
+## with the heir's titles, so it saves, loads and shows where titles show; the validator wants one for every realm with trials.
+func test_realm_title() -> void:
+	var d: GameDynasty = null
+	var last := ""
+	for s in range(1, 200):
+		var c := _dyn("warrior", s)
+		var non_fight := GameTrials.placed(c.seed_value, "material").filter(func(p): return not bool(GameTrials.trial(str(p["id"])).get("fight", false)))
+		if not non_fight.is_empty():
+			d = c
+			last = str(non_fight[0]["id"])
+			break
+	var title := GameTrials.realm_title("material")
+	var tid := str(title["id"])
+	ok(tid != "" and str(title["name"]) != "", "the open realm names a title for its trials: %s" % str(title))
+	ok(GameTitles.def(tid).get("kind", "") == "personal" and GameTitles.def(tid).get("name", "") == title["name"], "GameTitles knows it as a personal title")
+	for realm in GameTrials.realm_ids():
+		var rid := str(GameTrials.realm_title(str(realm)).get("id", ""))
+		ok(rid != "" and GameTitles.defs().any(func(t): return t["id"] == rid), "realm %s has its title among the titles" % realm)
+	var placed: Array = GameTrials.placed(d.seed_value, "material")
+	d.heir.trials_done = placed.map(func(p): return str(p["id"])).filter(func(id): return id != last)
+	ok(not GameTrials.realm_passed(d, "material") and not GameTitles.met(d, {"trials_realm": "material"}), "with one trial still standing the realm is not passed")
+	ok(GameTrials._award_title(d, "material") == "" and tid not in d.heir.titles, "and no title is given")
+	var rows := GameTrials.title_rows(d)
+	ok(rows.size() == 1 and int(rows[0]["passed"]) == placed.size() - 1 and int(rows[0]["total"]) == placed.size() and not rows[0]["held"], "the panel's line counts the trials passed: %s" % str(rows))
+	var drew := false
+	var out: Array = []
+	for i in 40:
+		_quest(d, last)
+		d.trials.erase("retry")
+		GameTrials.start(d, last)
+		GameTrials.wait_out(d)
+		_clean_up_clock(d)
+		var state := d.rng.state
+		out = GameTrials.finish(d)
+		drew = drew or d.rng.state != state
+		if GameTrials.done(d.heir, last):
+			break
+		ok(tid not in d.heir.titles, "a failed last trial gives no title")
+	ok(GameTrials.done(d.heir, last), "the last trial is passed in the end")
+	ok(tid in d.heir.titles, "passing the last trial standing in the realm gives its title")
+	ok(out.any(func(m): return str(m).contains(str(title["name"]))), "and it is told: %s" % str(out))
+	ok(GameTrials._award_title(d, "material") == "" and d.heir.titles.count(tid) == 1, "once only")
+	ok(not tid in GameTitles.update(d) and tid in GameTitles.earned(d), "the screens' earning finds it held already, and it can be worn")
+	ok(GameTitles.wear(d, tid) and GameTitles.display_name(d).contains(str(title["name"])), "worn, it follows the name")
+	ok(bool(GameTrials.title_rows(d)[0]["held"]), "the panel's line says it is held")
+	ok(not drew, "no die of the dynasty's was drawn by the check or the title")
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(tid in back.heir.titles and back.heir.title_worn == tid, "the title saves and loads with the heir")
+	# an old save from before the realm titles: the heir passed them all but holds none; the screens' earning gives it
+	var raw := d.to_dict()
+	raw["heir"].erase("titles")
+	raw["heir"].erase("title_worn")
+	var old := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(raw)))
+	ok(not tid in old.heir.titles and old.heir.title_worn == "", "an old save loads clean")
+	ok(tid in GameTitles.update(old), "and the title it deserves is given when the screens next ask")
+	# a fight trial that is the last one standing gives it through settle_master too
+	var f := _dyn_with("ring_of_champions")
+	f.heir.trials_done = GameTrials.placed(f.seed_value, "material").map(func(p): return str(p["id"])).filter(func(id): return id != "ring_of_champions")
+	_quest(f, "ring_of_champions")
+	GameTrials.start(f, "ring_of_champions")
+	GameTrials.wait_out(f)
+	_clean_up_clock(f)
+	GameTrials.begin_master(f)
+	f.battle = null
+	f.last_result = "victory"
+	GameTrials.settle_master(f)
+	ok(tid in f.heir.titles, "beating the master of the last trial standing gives the title")
+	# the validator
+	var saved: Dictionary = GameTrials._cache.duplicate(true)
+	GameTrials._cache["realms"]["verdant"].erase("title")
+	ok(GameTrials.validate().any(func(p): return "no title" in p), "a realm with trials and no title is refused")
+	GameTrials._cache = saved.duplicate(true)
+	GameTrials._cache["realms"]["verdant"]["title"]["id"] = "blooded"
+	ok(GameTrials.validate().any(func(p): return "another title" in p), "a title id another title has is refused")
+	GameTrials._cache = {}
+	ok(GameTrials.validate().is_empty(), "and the data as shipped is sound")

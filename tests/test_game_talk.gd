@@ -268,7 +268,7 @@ func test_conversations() -> void:
 	ok(GameTalk.choices_of(farmer)[0]["id"] == "news", "a farmer offers news")
 	ok(GameTalk.choices_of({"job_id": "homekeeper", "creature": "", "asleep": false}).is_empty(), "a homekeeper offers nothing")
 	for jid in GameTalk.data()["conversations"]:
-		ok(GameTalk.choices_of({"job_id": jid, "creature": "", "asleep": false}).size() <= 2, "'%s' offers few choices" % jid)
+		ok(GameTalk.choices_of({"job_id": jid, "creature": "", "asleep": false}).size() <= 3, "'%s' offers few choices" % jid)
 	# a refusal: a choice the person does not offer
 	ok(not bool(GameTalk.reply(d, farmer, "fear", hour)["ok"]), "a farmer will not answer a question they do not take")
 	ok(not bool(GameTalk.reply(d, farmer, "nonsense", hour)["ok"]), "nor an unknown one")

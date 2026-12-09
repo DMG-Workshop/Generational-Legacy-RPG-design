@@ -964,6 +964,8 @@ func _toggle_panel(id: String) -> void:
 			_toggle_pane("skill_tree_panel", func(): _open_popup(SkillTreePanel))
 		"gear":
 			_toggle_pane("shop_panel", func(): _open_gear())
+		"trials":
+			_toggle_pane("trials_panel", func(): _open_trials())
 		"status":
 			_toggle_hud(StatusPane)
 		"nearby":
@@ -1091,7 +1093,7 @@ func _open_service(kind: String, tab: String) -> void:
 	_add_pane(panel)
 
 
-## The Trials panel over the map, from a trial's master at its site: the world waits while it is open. A fight it starts (a master met in battle)
+## The Trials panel over the map, from a trial's master at its site, its key (F3), the ring or the Menu: the world waits while it is open. A fight it starts (a master met in battle)
 ## is handed to the battle screen by the next frame, as any fight in the open world is.
 func _open_trials() -> void:
 	var panel: Control = TrialsPanel.new()
@@ -1255,6 +1257,7 @@ func _open_panels_menu() -> void:
 		["Nearby map" + _key_hint("nearby"), func(): _toggle_panel("nearby")],
 		["Journal" + _key_hint("journal"), func(): _toggle_panel("journal")],
 		["Gear" + _key_hint("gear"), func(): _toggle_panel("gear")],
+		["Trials" + _key_hint("trials"), func(): _toggle_panel("trials")],
 		["The text screen", func(): app.show_state()],
 	]
 	if GameCreative.god(app.dynasty):   # a creative house's God Tools, over the map (a creature called up appears near the heir)

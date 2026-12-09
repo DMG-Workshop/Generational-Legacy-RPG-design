@@ -77,6 +77,8 @@ func test_data() -> void:
 	ok(WorldInput.validate().is_empty(), "the input data checks: %s" % str(WorldInput.validate()))
 	ok(WorldInput.keys_of("world_cam_up") == ["Kp 8"] and WorldInput.keys_of("world_cam_left") == ["Kp 4"], "the look keys are on the numpad")
 	ok(WorldInput.key_owner("J") == "world_panel_journal" and WorldInput.key_owner("K") == "world_panel_skills", "so J and K are panels")
+	ok(WorldInput.key_owner("F3") == "world_panel_trials", "F3 is the Trials panel")
+	ok(RadialMenu.data()["items"].any(func(it): return str(it["id"]) == "trials"), "and the Trials panel is on the ring")
 	ok(WorldInput.keys_of("world_radial") == ["Tab"] and WorldInput.keys_of("world_menu") == ["F10"], "Tab is the ring and F10 the menu")
 	for it in RadialMenu.data()["items"]:
 		ok(not WorldInput.keys_of("world_panel_" + str(it["id"])).is_empty(), "%s has a key" % str(it["id"]))
@@ -122,7 +124,7 @@ func test_keys() -> void:
 	var app: Node = both[0]
 	var map: Node = both[1]
 	ok(map is SandboxScreen, "the open world is up")
-	for pair in [[KEY_C, "figure_pane"], [KEY_B, "pack_pane"], [KEY_H, "house_panel"], [KEY_L, "chronicle_panel"], [KEY_K, "skill_tree_panel"], [KEY_G, "shop_panel"]]:
+	for pair in [[KEY_C, "figure_pane"], [KEY_B, "pack_pane"], [KEY_H, "house_panel"], [KEY_L, "chronicle_panel"], [KEY_K, "skill_tree_panel"], [KEY_G, "shop_panel"], [KEY_F3, "trials_panel"]]:
 		map._unhandled_input(_key(pair[0]))
 		await _frames(2)
 		ok(_has_pane(map, pair[1]), "%s opens %s" % [OS.get_keycode_string(pair[0]), pair[1]])
@@ -173,6 +175,18 @@ func test_keys() -> void:
 		if c is PopupMenu:
 			menu = c
 	ok(menu != null and menu.get_item_text(4).contains("(C)") and menu.get_item_text(5).contains("(B)"), "the Menu's Character and Pack name their keys")
+	var trials_row := -1
+	for i in (menu.item_count if menu != null else 0):
+		if menu.get_item_text(i).begins_with("Trials"):
+			trials_row = i
+	ok(trials_row >= 0 and menu.get_item_text(trials_row).contains("(F3)"), "the Menu has a Trials row naming its key")
+	if trials_row >= 0:
+		menu.id_pressed.emit(trials_row)
+		await _frames(3)
+		ok(_has_pane(map, "trials_panel"), "and choosing it opens the Trials panel")
+		map._unhandled_input(_key(KEY_F3))
+		await _frames(2)
+		ok(not _has_pane(map, "trials_panel"), "which its key closes again")
 	if menu != null:
 		menu.hide()
 	app.queue_free()
@@ -232,6 +246,15 @@ func test_ring() -> void:
 	await _frames(2)
 	ok(_ring(map) == null and not _has_pane(map, "pack_pane") and not _has_pane(map, "figure_pane"), "a click on nothing closes it too")
 	ok(not map._modal_open(), "and the world goes on")
+	# the last item, the Trials, opens from the ring too
+	map._unhandled_input(_key(KEY_TAB))
+	map._radial_down_ms -= 1000
+	_ring(map).hover = RadialMenu.data()["items"].size() - 1
+	map._unhandled_input(_key(KEY_TAB, false))
+	await _frames(3)
+	ok(_ring(map) == null and _has_pane(map, "trials_panel"), "letting go on the Trials opens the Trials panel")
+	map._unhandled_input(_key(KEY_F3))
+	await _frames(2)
 	# a ring from the screen's own corner stays on the screen
 	var near := RadialMenu.make(Vector2(1, 1), Vector2(1280, 720))
 	ok(near.centre.x > 100.0 and near.centre.y > 100.0, "a ring made in a corner is fitted in")

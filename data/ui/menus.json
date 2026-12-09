@@ -37,7 +37,7 @@
     "title": "Paused",
     "rows": [
       {"id": "resume", "label": "Resume", "hint": "Back to the world."},
-      {"id": "panels", "label": "Panels", "hint": "The family house, chronicle, skills, pack and the other panels."},
+      {"id": "panels", "label": "Panels", "hint": "The family house, chronicle, skills, pack, trials and the other panels."},
       {"id": "options", "label": "Options", "hint": "Sound, graphics, accessibility, text size and more."},
       {"id": "controls", "label": "Controls", "hint": "Change the open world's keys and buttons."},
       {"id": "save", "label": "Save", "hint": "Write the house to the slot in use."},

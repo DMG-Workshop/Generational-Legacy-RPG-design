@@ -14,6 +14,7 @@ var on_change: Callable
 var _body: VBoxContainer
 var _line := ""            # what the last action told
 var _ask_leave := false    # leaving a trial loses its progress, so it asks twice
+var _with := ""            # the companion chosen to go into a trial with the heir ("" alone)
 
 
 func _ready() -> void:
@@ -35,6 +36,10 @@ func _build() -> void:
 	_body.add_child(_wrapped("A trial is a test set by its master. Each has a way in (a short errand or an offering), then takes hours of the world's clock, and passing it gives a lasting gain. One at a time.", 15, Kit.dim()))
 	if _line != "":
 		_body.add_child(_wrapped(_line, 15, Kit.ACCENT))
+	for tr in GameTrials.title_rows(dynasty):   # each open realm's title for passing every trial standing there
+		var tl := _wrapped(str(tr["text"]), 15, Kit.good() if bool(tr["held"]) else Kit.TEXT)
+		tl.name = "RealmTitle"
+		_body.add_child(tl)
 	var list := GameTrials.listing(dynasty)
 	if list.is_empty():
 		_body.add_child(_wrapped("No trial stands in a realm that is open to the family yet.", 16, Kit.dim()))
@@ -61,6 +66,10 @@ func _row(t: Dictionary) -> Control:
 		"active":
 			_active(box, t)
 		"way":
+			if str(t.get("heard", "")) != "":
+				var hl := _wrapped("Heard of in %s; its site is marked on the world map." % str(t["heard"]), 14, Kit.dim(), true)
+				hl.name = "TrialHeard"
+				box.add_child(hl)
 			box.add_child(_wrapped("The way in, step %d of %d: %s" % [int(t["steps_done"]) + 1, int(t["steps_total"]), str(t["step_text"])], 14, Kit.TEXT, true))
 			var b := PanelSkin.button(self, "Do this step", func(): _act(func(): return GameTrials.do_step(dynasty, str(t["id"]))), Vector2(200, 44))
 			b.name = "TrialStep"
@@ -70,7 +79,8 @@ func _row(t: Dictionary) -> Control:
 				box.add_child(_wrapped(str(t["step_why"]), 14, Kit.dim(), true))
 		"ready", "shut":
 			box.add_child(_wrapped("The way in is done.", 14, Kit.good(), true))
-			var b2 := PanelSkin.button(self, "Begin (%d hours)" % int(t["length"]), func(): _act(func(): return GameTrials.start(dynasty, str(t["id"]))), Vector2(200, 44))
+			_companions(box, t)
+			var b2 := PanelSkin.button(self, "Begin (%d hours)" % int(t["length"]), func(): _act(func(): return GameTrials.start(dynasty, str(t["id"]), _chosen(str(t["id"])))), Vector2(200, 44))
 			b2.name = "TrialBegin"
 			b2.disabled = str(t["status"]) == "shut"
 			box.add_child(b2)
@@ -114,9 +124,58 @@ func _portrait(trial_id: String, creature_id: String, master: String) -> Control
 	return frame
 
 
+## The companion chosen for a trial, if they may go into it ("" alone).
+func _chosen(id: String) -> String:
+	return _with if _with != "" and GameTrials.companion_block(dynasty, id, _with) == "" else ""
+
+
+## Who goes in with the heir: Alone (the default) or a party member, each a button; one who cannot go says why, as text, and the chance
+## of passing with the one chosen. A trial won by a fight says the party fights in it.
+func _companions(box: VBoxContainer, t: Dictionary) -> void:
+	var id := str(t["id"])
+	if bool(t["fight"]):
+		if not dynasty.party.members.is_empty():
+			box.add_child(_wrapped("Your companions fight beside you.", 14, Kit.dim(), true))
+		return
+	var list := GameTrials.companions(dynasty, id)
+	if list.is_empty():
+		return
+	var row := HFlowContainer.new()
+	row.name = "TrialWith"
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	box.add_child(row)
+	var chosen := _chosen(id)
+	var options: Array = [{"id": "", "name": "Alone", "why": ""}]
+	options.append_array(list)
+	for o in options:
+		var cid := str(o["id"])
+		var b := PanelSkin.button(self, str(o["name"]), func(): _pick(cid), Vector2(110, 40))
+		b.name = "With_" + (cid if cid != "" else "alone")
+		b.toggle_mode = true
+		b.button_pressed = cid == chosen
+		b.disabled = str(o["why"]) != ""
+		row.add_child(b)
+	for o in list:
+		if str(o["why"]) != "":
+			box.add_child(_wrapped(str(o["why"]), 14, Kit.dim(), true))
+	if chosen != "":
+		var name := str(dynasty.party.member(chosen).get("name", ""))
+		var cl := _wrapped("With %s: chance of passing %d%%. A hurt on failing hurts them too." % [name, int(round(GameTrials.chance_with(dynasty, id, chosen) * 100.0))], 14, Kit.TEXT, true)
+		cl.name = "TrialWithChance"
+		box.add_child(cl)
+
+
+func _pick(cid: String) -> void:
+	_with = cid
+	_build()
+
+
 ## The trial under way: its stage, the hours, and what can be done now.
 func _active(box: VBoxContainer, t: Dictionary) -> void:
 	var left := GameTrials.remaining(dynasty)
+	if str(t.get("with", "")) != "":
+		box.add_child(_wrapped("%s is with %s." % [str(t["with"]), dynasty.heir.name], 14, Kit.dim(), true))
 	box.add_child(_wrapped(GameTrials.stage_line(dynasty), 15, Kit.TEXT, true))
 	box.add_child(_wrapped("%d of %d hours spent; %d to go." % [int(floor(GameTrials.spent(dynasty))), int(t["length"]), int(ceil(left))], 14, Kit.dim(), true))
 	if PanelSkin.on(self):   # the hours spent, as a segmented bar
