@@ -750,7 +750,10 @@ func _open_world(what: String) -> void:
 ## mossy among fallen stones), `waygate_night` (the lit one in the dark, its glow on the ground), `waygate_panel` (the panel open over the lit one) and
 ## `waygate_realm` (the Verdant Gate repaired and stepped through, the heir in the realm's arrival ground). Look-only: no stored picture is made from them.
 func _waygate(what: String) -> void:
-	var gid := "highcrag_arch" if what == "waygate_ruined" else ("verdant_gate" if what == "waygate_realm" else "hearthmere_arch")
+	var realm := what.get_slice(":", 1) if what.begins_with("waygate_realm:") else "verdant"   # `waygate_realm:<realm>` for any of the seven (hollow, dragon_isles, elemental, clockwork, dream, void)
+	if what.begins_with("waygate_realm"):
+		what = "waygate_realm"
+	var gid := "highcrag_arch" if what == "waygate_ruined" else (("%s_gate" % realm) if what == "waygate_realm" else "hearthmere_arch")
 	d.gen = 3
 	d.heir.gold = 900
 	d.world.visit("hearthmere")
@@ -773,7 +776,7 @@ func _waygate(what: String) -> void:
 	scr.sb.companions = []
 	scr.zoom = 2.0 if what != "waygate_realm" else 1.4
 	if what == "waygate_realm":
-		var r: Dictionary = scr.sb.step_through(gid, "realm:verdant")
+		var r: Dictionary = scr.sb.step_through(gid, "realm:" + realm)
 		print("realm step: ", r["text"])
 		scr._warm_figures()
 	scr.cam = Vector2.ZERO
