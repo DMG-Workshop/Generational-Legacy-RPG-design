@@ -124,6 +124,8 @@ const LOOK_SHOTS := [
 	["world_25d_dungeon_temple", DESKTOP, false, "world25d_dungeon:sunken_temple:-5,-1:all"],
 	["world_25d_dungeon_warren", DESKTOP, false, "world25d_dungeon:goblin_warrens:-4,-1:all,open"],
 	["world_25d_dungeon_halls", DESKTOP, false, "world25d_dungeon:deepstone_halls:11,-1:all,open"],
+	["world_25d_mine", DESKTOP, false, "world25d_mine:0"],
+	["world_25d_mine_deep", DESKTOP, false, "world25d_mine:2"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -348,6 +350,9 @@ func _screen(what: String) -> void:
 		return
 	if what.begins_with("world25d_dungeon:"):   # (look-only) a dungeon in 2.5D: `world25d_dungeon:<place>:<x>,<z>[:all,open]`
 		await _dungeon(what.trim_prefix("world25d_"))
+		return
+	if what.begins_with("world25d_mine:"):   # (look-only) a mine in 2.5D: `world25d_mine:<levels down>`, tunnels cut east from the way down
+		await _mine(int(what.get_slice(":", 1)))
 		return
 	if what.begins_with("interior:"):
 		await _interior(what)
@@ -870,6 +875,48 @@ func _dungeon(what: String) -> void:
 					GameDungeons.mark(d, "o", place, str(c["id"]))
 			for t in lay["traps"]:
 				GameDungeons.mark(d, "t", place, str(t["id"]))
+	scr._warm_figures()
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	scr.queue_redraw()
+	await _frames(2)
+	scr.overlay.queue_redraw()
+	await _frames(2)
+
+
+## A mine on the first hill that will take one (look-only): the way in, `levels` ladders down, and a tunnel cut east and then south from where the heir stands.
+func _mine(levels: int) -> void:
+	d.gen = 60
+	d.world.visit("hearthmere")
+	d.heir.gold = 5000
+	GameCraft.add_material(d, "oak", 20)   # a mine costs timber
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	d.world_seconds = 0.0
+	d.clock_carry = 0.0
+	var hill := Vector2i(-1, -1)
+	for x in range(200, 330):
+		for z in range(200, 300):
+			if hill.x < 0 and str(GameWorldGen.tile(d, x, z)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, x, z) == "":
+				hill = Vector2i(x, z)
+	scr.sb.creatures.clear()
+	scr.sb.companions = []
+	scr.sb.heir = hill
+	scr.sb.refresh()
+	scr._dig()
+	scr._dig()
+	for i in levels:
+		scr._climb(1)
+		scr._climb(1)
+	var at: Vector2i = scr.sb.heir
+	for i in 6:   # a tunnel east, then south
+		scr.facing_dir = Vector2i(1, 0) if i < 4 else Vector2i(0, 1)
+		scr._dig()
+		scr.sb.heir = at + scr.facing_dir
+		at = scr.sb.heir
+	scr.zoom = 1.8
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
