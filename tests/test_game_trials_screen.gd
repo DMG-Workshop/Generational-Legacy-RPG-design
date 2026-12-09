@@ -34,6 +34,7 @@ func _run() -> void:
 	await test_panel()
 	await test_fight_button()
 	await test_house_button()
+	await test_companion_choice()
 	print("trials screen tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -256,3 +257,45 @@ func test_house_button() -> void:
 	await process_frame
 	ok(host.get_children().any(func(c): return c.get_script() == TrialsPanel), "and it opens the trials over the house")
 	host.queue_free()
+
+
+## The panel offers the party for a trial (Alone by default), a companion who is down says why as text, the one chosen is passed to
+## GameTrials.start, the trial under way says who is with the heir, and a trial heard of in a town says where.
+func test_companion_choice() -> void:
+	var d := _dyn_with("stone_lift")
+	_quest(d, "stone_lift")
+	for id in ["bren_cask", "sister_oriel"]:
+		d.party.members.append({"id": id, "name": GameParty.def(id)["name"], "hp": 1, "mp": 0, "level": 10, "gen": 1,
+			"due": 0.0, "battles": 0, "hired_gen": 1, "diseases": []})
+		d.party.history[id] = {"name": GameParty.def(id)["name"], "status": "serving", "gen": 1, "first_gen": 1, "battles": 0,
+			"fallen": [], "line": 0, "past": [], "born": d.world.year - 30.0, "rolled": d.world.year}
+	d.party.rest(d)
+	d.party.member("sister_oriel")["hp"] = 0
+	var panel: Control = TrialsPanel.new()
+	panel.dynasty = d
+	root.add_child(panel)
+	await process_frame
+	ok(_button(panel, "With_alone") != null and _button(panel, "With_alone").button_pressed, "the heir goes alone unless a companion is chosen")
+	ok(_button(panel, "With_sister_oriel") != null and _button(panel, "With_sister_oriel").disabled, "a companion who is down cannot be chosen")
+	ok(panel.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == GameTrials.text("companion_down", {"companion": str(d.party.member("sister_oriel")["name"])})), "and the panel says why, as text")
+	ok(panel.find_children("*", "Button", true, false).all(func(b): return (b as Button).tooltip_text == ""), "no tooltips")
+	_button(panel, "With_bren_cask").pressed.emit()
+	await process_frame
+	ok(_button(panel, "With_bren_cask").button_pressed and panel.find_child("TrialWithChance", true, false) != null, "choosing a companion shows the chance with them")
+	var begin: Button = panel.find_children("TrialBegin", "Button", true, false).filter(func(b): return not (b as Button).disabled)[0]
+	begin.pressed.emit()
+	await process_frame
+	ok(str(GameTrials.active(d).get("with", "")) == "bren_cask", "Begin takes the companion chosen into the trial")
+	ok(panel.find_children("*", "Label", true, false).any(func(l): return (l as Label).text.contains(str(d.party.member("bren_cask")["name"]) + " is with")), "the trial under way says who is with the heir")
+	panel.queue_free()
+	# a trial heard of in a town says where
+	var e := _dyn()
+	var r := GameTrials.rumour(e, "kingshold", 1)
+	GameTrials.hear(e, str(r["id"]), "kingshold")
+	var p2: Control = TrialsPanel.new()
+	p2.dynasty = e
+	root.add_child(p2)
+	await process_frame
+	var heard := p2.find_child("TrialHeard", true, false) as Label
+	ok(heard != null and heard.text.contains(str(GameWorldGen.anchor("kingshold")["name"])), "a trial heard of says where: %s" % (heard.text if heard else "none"))
+	p2.queue_free()

@@ -21,7 +21,7 @@ const RISK_KINDS := ["hurt", "cost"]
 const TEXT_KEYS := ["no_trial", "not_placed", "realm_closed", "done_already", "one_at_a_time", "low_level", "wrong_class", "needs_trial", "quest_open",
 	"retry_wait", "started", "left", "not_ready", "no_active", "step_blocked", "need_place", "need_gold", "need_level", "no_step", "quest_done", "passed", "failed",
 	"hurt", "cost", "gain_stat", "gain_capped", "gain_unlock", "gain_legacy", "drawback", "fight_first", "fight_begins", "fight_not_run", "no_fight", "stage", "preview_stat", "preview_lore", "site_hint", "site_speak", "site_speak_passed",
-	"title_goal", "title_held"]
+	"title_goal", "title_held", "companion_fight", "companion_absent", "companion_down", "companion_goes", "companion_gone", "companion_hurt"]
 
 static var _cache: Dictionary = {}
 static var _index: Dictionary = {}
@@ -252,6 +252,7 @@ static func describe(d: GameDynasty, id: String) -> Dictionary:
 	out["heard"] = "" if heard == "" else str(GameWorldGen.anchor(heard).get("name", heard))
 	if not out["fight"]:
 		out["chance"] = int(round(chance(d.heir, id) * 100.0))
+	out["with"] = str(helper(d).get("name", "")) if str(active(d).get("id", "")) == id else ""
 	if done(d.heir, id):
 		out["status"] = "passed"
 	elif str(active(d).get("id", "")) == id:
@@ -443,14 +444,53 @@ static func start_block(d: GameDynasty, id: String) -> String:
 	return ""
 
 
-## Begins a trial. Returns the master's opening line, or why not.
-static func start(d: GameDynasty, id: String) -> String:
+## Why a companion cannot go into a trial with the heir, or "" (no companion, "", always can). A trial won by a fight brings the whole
+## party into the fight as any battle does, so no one is chosen for it.
+static func companion_block(d: GameDynasty, id: String, companion: String) -> String:
+	if companion == "":
+		return ""
+	if bool(trial(id).get("fight", false)):
+		return text("companion_fight")
+	var m := d.party.member(companion)
+	if m.is_empty():
+		return text("companion_absent")
+	if int(m.get("hp", 0)) <= 0:
+		return text("companion_down", {"companion": str(m["name"])})
+	return ""
+
+
+## The party members who may go into a trial with the heir: [{id, name, why}] (`why` "" when they can).
+static func companions(d: GameDynasty, id: String) -> Array:
+	var out: Array = []
+	if bool(trial(id).get("fight", false)):
+		return out
+	for m in d.party.members:
+		out.append({"id": str(m["id"]), "name": str(m["name"]), "why": companion_block(d, id, str(m["id"]))})
+	return out
+
+
+## The companion with the heir in the trial under way, as a party member, or {} (gone alone, or they left the party or fell since).
+static func helper(d: GameDynasty) -> Dictionary:
+	var cid := str(active(d).get("with", ""))
+	if cid == "":
+		return {}
+	var m := d.party.member(cid)
+	return m if not m.is_empty() and int(m.get("hp", 0)) > 0 else {}
+
+
+## Begins a trial, alone or with a companion of the party (`companion`, a member id). Returns the master's opening line, or why not.
+static func start(d: GameDynasty, id: String, companion: String = "") -> String:
 	var why := start_block(d, id)
+	if why == "":
+		why = companion_block(d, id, companion)
 	if why != "":
 		return why
 	var t := trial(id)
 	d.trials["active"] = {"id": id, "start": hours_now(d)}
 	var line := "%s %s" % [text("started", {"name": d.heir.name, "trial": str(t["name"])}), str(t["lines"]["opening"])]
+	if companion != "":
+		d.trials["active"]["with"] = companion
+		line = "%s %s" % [line, text("companion_goes", {"companion": str(d.party.member(companion)["name"]), "name": d.heir.name})]
 	d._say(line)
 	return line
 
@@ -502,6 +542,18 @@ static func chance(h: GameHeir, id: String) -> float:
 	return clampf(score / (score + float(c["difficulty"])), float(setting("check_min")), float(setting("check_max")))
 
 
+## The chance of passing with a companion: the heir's score plus `companion_share` of the companion's score in the same stat, kept within
+## the same limits. With no companion (`companion` "" or not in the party) it is exactly `chance`.
+static func chance_with(d: GameDynasty, id: String, companion: String) -> float:
+	var m := d.party.member(companion) if companion != "" else {}
+	if m.is_empty() or int(m.get("hp", 0)) <= 0:
+		return chance(d.heir, id)
+	var c: Dictionary = trial(id)["check"]
+	var stat := str(c["stat"])
+	var score := float(d.heir.stat(stat)) + float(setting("companion_share")) * float(d.party.unit(d, m).stat(stat))
+	return clampf(score / (score + float(c["difficulty"])), float(setting("check_min")), float(setting("check_max")))
+
+
 ## The trial's own dice for this heir's try.
 static func dice(d: GameDynasty, id: String) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
@@ -519,17 +571,21 @@ static func finish(d: GameDynasty) -> Array:
 	if remaining(d) > 0.0:
 		return [text("not_ready", {"trial": str(t["name"]), "hours": int(ceil(remaining(d)))})]
 	var won := false
+	var pre: Array = []
+	var help := helper(d)
+	if str(a.get("with", "")) != "" and help.is_empty():   # the companion left the party or fell while the hours went by
+		pre.append(text("companion_gone"))
 	if bool(t.get("fight", false)):
 		if not bool(a.get("won", false)):
 			return [text("fight_first", {"master": str(t["master"]["name"])})]
 		won = true
 	else:
-		won = dice(d, id).randf() < chance(d.heir, id)
+		won = dice(d, id).randf() < chance_with(d, id, str(help.get("id", "")))
 	if not d.trials.has("tries"):
 		d.trials["tries"] = {}
 	d.trials["tries"][id] = int(d.trials["tries"].get(id, 0)) + 1
 	d.trials.erase("active")
-	var out: Array = []
+	var out: Array = pre
 	if won:
 		out.append("%s %s" % [str(t["lines"]["success"]), text("passed", {"name": d.heir.name, "trial": str(t["name"]), "gain": _give(d, id)})])
 		d.set_flag("trial_" + id)
@@ -537,13 +593,15 @@ static func finish(d: GameDynasty) -> Array:
 		if title_line != "":
 			out.append(title_line)
 	else:
-		out.append("%s %s" % [str(t["lines"]["failure"]), _setback(d, id)])
+		out.append("%s %s" % [str(t["lines"]["failure"]), _setback(d, id, help)])
 	for m in out:
 		d._say(m)
 	return out
 
 
-static func _setback(d: GameDynasty, id: String) -> String:
+## A failed trial's price: a hurt one hurts the heir (and the companion with them, by the same share of their own health; neither below 1),
+## a cost is paid once by the heir.
+static func _setback(d: GameDynasty, id: String, help: Dictionary = {}) -> String:
 	var t := trial(id)
 	var risk: Dictionary = t["risk"]
 	var h := d.heir
@@ -553,6 +611,11 @@ static func _setback(d: GameDynasty, id: String) -> String:
 		lost = maxi(0, lost)
 		h.hp -= lost
 		parts.append(text("hurt", {"hp": lost}))
+		if not help.is_empty():
+			var u := d.party.unit(d, help)
+			var c_lost := maxi(0, mini(int(help["hp"]) - 1, int(round(float(u.max_hp()) * float(risk["hp_pct"])))))
+			help["hp"] = int(help["hp"]) - c_lost
+			parts.append(text("companion_hurt", {"companion": str(help["name"]), "hp": c_lost}))
 	var gold := mini(h.gold, int(risk.get("gold", 0)))
 	if gold > 0:
 		h.gold -= gold
@@ -748,6 +811,13 @@ static func _num(v: Variant) -> bool:
 	return typeof(v) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v))
 
 
+## After the party is loaded: a companion who is no longer in the party is not with the heir in the trial under way.
+static func clean_with(d: GameDynasty) -> void:
+	var a := active(d)
+	if a.has("with") and not d.party.has_member(str(a["with"])):
+		a.erase("with")
+
+
 ## The dynasty's saved trial state, checked: damaged ids and values are dropped. {} when nothing is left.
 static func load_state(raw: Variant) -> Dictionary:
 	var out := {}
@@ -771,6 +841,8 @@ static func load_state(raw: Variant) -> Dictionary:
 		for k in ["fight", "won"]:
 			if typeof(a.get(k)) == TYPE_BOOL and a[k]:
 				act[k] = true
+		if typeof(a.get("with")) == TYPE_STRING and str(a["with"]) != "" and not bool(trial(str(a["id"])).get("fight", false)):
+			act["with"] = str(a["with"])
 		out["active"] = act
 	var heard := {}
 	if typeof(raw.get("heard")) == TYPE_DICTIONARY:
@@ -806,6 +878,9 @@ static func validate() -> Array:
 			bad.append("trials: no text '%s'" % k)
 	if int(setting("place_min")) < 1 or int(setting("place_min")) > int(setting("place_max")):
 		bad.append("trials: place_min must be 1 or more and at most place_max")
+	var share: Variant = dat["settings"].get("companion_share")
+	if not _num(share) or float(share) <= 0.0 or float(share) > 1.0:
+		bad.append("trials: settings.companion_share is above 0 and at most 1")
 	if int(setting("area")) < 1 or float(setting("check_min")) <= 0.0 or float(setting("check_max")) > 1.0 or float(setting("check_min")) > float(setting("check_max")):
 		bad.append("trials: area and the check limits are not sound")
 	if float(setting("retry_hours")) < 0.0:

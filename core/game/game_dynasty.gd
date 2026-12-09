@@ -1270,6 +1270,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.party = GameParty.from_dict(d.get("party", {}), g)
 	g.house = GameHouse.from_dict(d.get("house", {}))
 	g.trials = GameTrials.load_state(d.get("trials", {}))
+	GameTrials.clean_with(g)   # a companion who has left the party is not in the trial under way
 	g.roster = GameRoster.load_list(d.get("roster", []))
 	GameMount.sync(g)
 	g.stores = GameCraft.load_stores(d.get("stores", {}))

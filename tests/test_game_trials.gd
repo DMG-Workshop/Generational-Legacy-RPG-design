@@ -30,6 +30,7 @@ func _init() -> void:
 	test_save_and_old_saves()
 	test_realm_title()
 	test_hearsay()
+	test_companions()
 	test_bot_never_takes_one()
 	print("trials tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -382,6 +383,118 @@ func _quest_first(d: GameDynasty, id: String) -> void:
 	if str(s["kind"]) == "visit":
 		d.world.location = str(s["place"])
 	GameTrials.do_step(d, id)
+
+
+## Puts a companion in the party, for a test.
+func _companion(d: GameDynasty, k: int) -> String:
+	var id := str(["bren_cask", "sister_oriel", "maddy_thorn"][k])
+	d.party.members.append({"id": id, "name": GameParty.def(id)["name"], "hp": 1, "mp": 0, "level": 10, "gen": 1,
+		"due": 0.0, "battles": 0, "hired_gen": 1, "diseases": []})
+	d.party.history[id] = {"name": GameParty.def(id)["name"], "status": "serving", "gen": 1, "first_gen": 1, "battles": 0,
+		"fallen": [], "line": 0, "past": [], "born": d.world.year - 30.0, "rolled": d.world.year}
+	d.party.rest(d)
+	return id
+
+
+## A companion in a trial: chosen from the party (alone by default), adds a share of their score to the check (capped), is hurt with the heir
+## on a hurt failure (never below 1), the gain is the heir's only, their help is lost if they leave, and the choice saves and loads clean.
+func test_companions() -> void:
+	var d := _dyn_with("stone_lift")
+	_quest(d, "stone_lift")
+	ok(GameTrials.companions(d, "stone_lift").is_empty(), "with no party there is no one to take")
+	var cid := _companion(d, 0)
+	var other := _companion(d, 1)
+	var list := GameTrials.companions(d, "stone_lift")
+	ok(list.size() == 2 and str(list[0]["why"]) == "", "the party members may go in: %s" % str(list))
+	ok(GameTrials.chance_with(d, "stone_lift", "") == GameTrials.chance(d.heir, "stone_lift"), "alone the chance is the heir's own")
+	d.heir.level = 1
+	var alone := GameTrials.chance(d.heir, "stone_lift")
+	var with := GameTrials.chance_with(d, "stone_lift", cid)
+	var c: Dictionary = GameTrials.trial("stone_lift")["check"]
+	var score := float(d.heir.stat("vit")) + float(GameTrials.setting("companion_share")) * float(d.party.unit(d, d.party.member(cid)).stat("vit"))
+	ok(with > alone and is_equal_approx(with, clampf(score / (score + float(c["difficulty"])), float(GameTrials.setting("check_min")), float(GameTrials.setting("check_max")))), "a companion adds a share of their score (%.3f to %.3f)" % [alone, with])
+	var was: float = d.heir.training["vit"]
+	d.heir.training["vit"] = 9999.0
+	ok(GameTrials.chance_with(d, "stone_lift", cid) <= float(GameTrials.setting("check_max")), "the chance stays capped")
+	d.heir.training["vit"] = was
+	d.heir.level = int(GameTrials.trial("stone_lift")["gate"].get("level", 1))   # the lowest that may begin it, so tries fail too
+	# refusals, as text
+	ok(GameTrials.start(d, "stone_lift", "nobody") == GameTrials.text("companion_absent") and GameTrials.active(d).is_empty(), "one who is not in the party cannot go in")
+	d.party.member(other)["hp"] = 0
+	ok(GameTrials.start(d, "stone_lift", other) == GameTrials.text("companion_down", {"companion": str(d.party.member(other)["name"])}), "one who is down cannot")
+	ok(str(GameTrials.companions(d, "stone_lift")[1]["why"]) != "", "and the list says why")
+	d.party.member(other)["hp"] = 10
+	# a failed try with a companion hurts both, never below 1, and the gain is the heir's only
+	var failed := false
+	var passed := false
+	var state := d.rng.state
+	for i in 80:
+		d.trials.erase("retry")
+		d.heir.hp = d.heir.max_hp()
+		d.heir.trials_done = []
+		d.party.rest(d)
+		var c_before := int(d.party.member(cid)["hp"])
+		var line := GameTrials.start(d, "stone_lift", cid)
+		if i == 0:
+			ok(str(GameTrials.active(d).get("with", "")) == cid and line.contains(str(d.party.member(cid)["name"])), "the companion goes in, and it is told: %s" % line)
+			ok(str(GameTrials.describe(d, "stone_lift")["with"]) == str(d.party.member(cid)["name"]), "the panel says who is with the heir")
+			var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+			ok(str(GameTrials.active(back).get("with", "")) == cid, "the companion in the trial saves and loads")
+		GameTrials.wait_out(d)
+		_clean_up_clock(d)
+		var s0 := d.rng.state
+		var expect := GameTrials.dice(d, "stone_lift").randf() < GameTrials.chance_with(d, "stone_lift", cid)
+		var out := GameTrials.finish(d)
+		ok(d.rng.state == s0, "the check draws nothing from the dynasty's dice")
+		ok(GameTrials.done(d.heir, "stone_lift") == expect, "the seeded check with the companion decides")
+		if GameTrials.done(d.heir, "stone_lift"):
+			passed = true
+			ok(int(d.party.member(cid)["hp"]) == c_before, "a pass leaves the companion as they were")
+		elif not failed:
+			failed = true
+			ok(int(d.party.member(cid)["hp"]) < c_before and int(d.party.member(cid)["hp"]) >= 1, "a hurt on failing hurts the companion too (%d to %d)" % [c_before, int(d.party.member(cid)["hp"])])
+			ok(out.any(func(m): return str(m).contains(GameTrials.text("companion_hurt", {"companion": str(d.party.member(cid)["name"]), "hp": c_before - int(d.party.member(cid)["hp"])}))), "and it is told: %s" % str(out))
+			d.party.member(cid)["hp"] = 1
+			d.trials.erase("retry")
+			d.heir.hp = d.heir.max_hp()
+			GameTrials.start(d, "stone_lift", cid)
+			GameTrials.wait_out(d)
+			_clean_up_clock(d)
+			var r2 := GameTrials.finish(d)
+			ok(int(d.party.member(cid)["hp"]) >= 1, "never below 1: %s" % str(r2))
+		if failed and passed:
+			break
+	ok(failed and passed, "tries both failed and passed")
+	ok(state != 0, "sanity")
+	# the gain is the heir's: nothing changed on the companion but their health
+	ok(not d.party.member(cid).has("trials_done"), "the companion gains nothing")
+	# leaving the party in the hours: the help is lost and it is told
+	d.heir.trials_done = []
+	d.trials.erase("retry")
+	d.party.rest(d)
+	GameTrials.start(d, "stone_lift", cid)
+	d.party.members = d.party.members.filter(func(m): return str(m["id"]) != cid)
+	ok(GameTrials.helper(d).is_empty(), "one who left the party is no help")
+	GameTrials.wait_out(d)
+	_clean_up_clock(d)
+	var gone := GameTrials.finish(d)
+	ok(str(gone[0]) == GameTrials.text("companion_gone"), "and finishing says so: %s" % str(gone))
+	# a save whose companion is gone loads without them
+	d.heir.trials_done = []
+	d.trials.erase("retry")
+	GameTrials.start(d, "stone_lift", other)
+	var raw := d.to_dict()
+	raw["party"]["members"] = []
+	var lost := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(raw)))
+	ok(not GameTrials.active(lost).has("with") and str(GameTrials.active(lost).get("id", "")) == "stone_lift", "a companion no longer in the party is dropped on load")
+	ok(not GameTrials.load_state({"active": {"id": "stone_lift", "start": 1.0, "with": 5}})["active"].has("with"), "a damaged companion is dropped")
+	# a fight trial takes the whole party: no one is chosen
+	var fid := ""
+	for t in GameTrials.ids():
+		if bool(GameTrials.trial(str(t)).get("fight", false)):
+			fid = str(t)
+			break
+	ok(fid != "" and GameTrials.companions(d, fid).is_empty() and GameTrials.companion_block(d, fid, other) == GameTrials.text("companion_fight"), "a fight trial has no one to choose: the party fights")
 
 func test_bot_never_takes_one() -> void:
 	var src := FileAccess.get_file_as_string("res://core/game/game_bot.gd")
