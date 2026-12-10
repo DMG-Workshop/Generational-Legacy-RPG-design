@@ -37,13 +37,14 @@
       "trigger": "intro",
       "intro": true,
       "title": "The world of Generations",
-      "ask": "The story so far: the realm, the family and what waits beyond the towns.",
+      "ask": "The story so far: the Sleeper, the Ember your family carries, and what waits in the dark.",
       "pages": [
-        "Long ago the realm was one kingdom. Now it is four walled towns, Hearthmere, Ironford, Kingshold and Brinehaven, with wild country, tombs and old halls between them.",
-        "You are the head of a house in Hearthmere. Lives here are short. When one ends, a child carries the house on: its gold, its walls, its blood, its curses and its legend.",
-        "Beyond the walls: wolves in the woods, bandits on the lanes, goblins in the warrens, the dead in the barrow. In Emberpeak a dragon called Vaerthax sleeps in the mountain's throat.",
-        "Older things lie deeper still. The Old Roads' standing arches are gates to other realms: the fae courts, the clockwork lands, the Void. At the Rift, the Unmade wait on the other side.",
-        "No one house will finish this. Build, fight, wed and train, and hand down something better. Each heir begins where the last one stopped. Good luck, and make your name last."
+        "Before the ground there was the Between, and in it walked Vael, made of light and memory. A hungry thing with no shape followed her. She fought it for an age, lost much, and fell away into the dark to heal.",
+        "Her bones became the mountains and the deep stone. Her blood became the bright veins we mine. Her last breath became seven gods. Her dreams became the far worlds behind the Waygates. The world is her sleeping body.",
+        "Before she slept, Vael broke her soul into a thousand Embers and gave them to the first mortals. \"Carry me. Pass me down. When the thousandth comes, I will know if the world is worth waking for.\"",
+        "Your family carries one Ember. It passes to one child in each generation and keeps an Echo of every heir, so a grandmother's gift may wake in a child who has never cast a spell. Some children are born Hollow, and the Ember burns dim.",
+        "The Gutterfall put out nearly a hundred Embers at once. Now the Free Marches are broken holdings, wolves, goblins and a dragon sleeps in Emberpeak. The Hunger gnaws at the edges of Vael's dreams, waiting for Embers to go out.",
+        "Dig deep and the aether runs thicker, and so does the danger. The old Waygates open into her dreams. No one house will finish this. Build, fight, wed and train, and hand down something better. Make your name last."
       ]
     },
     {
