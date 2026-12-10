@@ -7,7 +7,7 @@ class_name GameLessons
 extends RefCounted
 
 ## The moments a lesson may be offered at, by the names the data uses. A screen calls `LessonOffer.offer(host, trigger)` at each.
-const TRIGGERS := ["open_world", "action_bar", "menu", "battle", "life", "board", "mount", "build", "mine", "world_map", "family"]
+const TRIGGERS := ["open_world", "action_bar", "menu", "battle", "life", "board", "mount", "build", "mine", "world_map", "family", "intro"]
 
 static var _cache: Dictionary = {}
 
@@ -37,7 +37,15 @@ static func lesson(id: String) -> Dictionary:
 ## The lesson to offer at `trigger`, or {} when every lesson of it is in `seen` (read, or turned down for good).
 static func for_trigger(trigger: String, seen: Array) -> Dictionary:
 	for l in lessons():
-		if str(l["trigger"]) == trigger and str(l["id"]) not in seen:
+		if str(l["trigger"]) == trigger and str(l["id"]) not in seen and not bool(l.get("intro", false)):
+			return l   # the intro is shown by the life screen itself, never asked for with a card
+	return {}
+
+
+## The story's opening lesson (`intro: true`), or {}.
+static func intro() -> Dictionary:
+	for l in lessons():
+		if bool(l.get("intro", false)):
 			return l
 	return {}
 
@@ -85,6 +93,6 @@ static func validate() -> Array:
 			if str(p) == "" or str(p).length() > page_max:
 				bad.append("lessons.json: a page of %s must be 1 to %d characters" % [id, page_max])
 	for t in TRIGGERS:
-		if not used.has(t):
+		if t != "intro" and not used.has(t):
 			bad.append("lessons.json: no lesson is offered at '%s'" % t)
 	return bad

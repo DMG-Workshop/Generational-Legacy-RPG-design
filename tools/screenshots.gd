@@ -79,6 +79,7 @@ const SHOTS := [
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
 	["life_house", DESKTOP, false, "life_house"],
+	["intro", DESKTOP, false, "intro"],
 	["lesson_offer", DESKTOP, false, "lesson_offer"],
 	["lesson_page", DESKTOP, false, "lesson_page"],
 	["lesson_offer_phone", PHONE, true, "lesson_offer"],
@@ -467,6 +468,12 @@ func _screen(what: String) -> void:
 			if what == "lesson_page" and card != null:
 				card.show_lesson()
 				await _frames(3)
+		"intro":   # (look-only) the world's intro over the first life screen
+			UiSettings.set_intro_seen(false)
+			LessonOffer.enabled = true
+			app.current._intro()
+			LessonOffer.enabled = false
+			await _frames(4)
 		"life_house":   # (look-only) the house panel opened from the life screen, as a pane in the skin
 			app.current._open(HousePanel)
 			await _frames(4)

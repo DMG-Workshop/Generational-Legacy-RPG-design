@@ -16,7 +16,8 @@ var _body: VBoxContainer
 
 
 func _ready() -> void:
-	var v := Kit.overlay(self, GameLessons.text("index_title"))
+	var intro := GameLessons.lesson(lesson_id)
+	var v := Kit.overlay(self, GameLessons.text("intro_title" if bool(intro.get("intro", false)) else "index_title"))
 	var scroll := ScrollContainer.new()
 	scroll.name = "LessonScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -78,6 +79,10 @@ func _build_lesson(l: Dictionary) -> void:
 			_build(), Vector2(110, 44))
 	next.name = "Done" if last else "Next"
 	keys.add_child(next)
+	if not last and bool(l.get("intro", false)):
+		var skip := Kit.button(GameLessons.text("skip"), func(): UiSettings.lesson_seen(lesson_id); queue_free(), Vector2(110, 44))
+		skip.name = "Skip"
+		keys.add_child(skip)
 	var all := Kit.button(GameLessons.text("index_title"), func(): lesson_id = ""; page = 0; _build(), Vector2(0, 44))
 	all.name = "AllLessons"
 	keys.add_child(all)

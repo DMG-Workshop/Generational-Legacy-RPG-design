@@ -1,6 +1,14 @@
 {
   "note": "The council's lessons (core/game/game_lessons.gd, ui/play/lesson_offer.gd, ui/play/lesson_panel.gd; checked by tools/check_data.gd). Each lesson is told by an advisor of data/ui/council.json and offered the first time the player meets its `trigger` (GameLessons.TRIGGERS: every trigger needs a lesson). Show me reads it, Not now asks again another day, Don't ask again turns the offers off (the How to play index still reads every lesson). Pages are at most `page_max` characters, the question at most `ask_max`. What was read lives in user://settings.cfg, never the save.",
-  "settings": {"page_max": 280, "ask_max": 90, "portrait": [72, 86], "card_width": 380},
+  "settings": {
+    "page_max": 280,
+    "ask_max": 90,
+    "portrait": [
+      72,
+      86
+    ],
+    "card_width": 380
+  },
   "text": {
     "offer_head": "{name}, {title}",
     "show": "Show me",
@@ -17,11 +25,32 @@
     "reset": "Offer every lesson again",
     "read": "Read",
     "button": "How to play",
-    "button_tip": "The council's lessons: getting about, the keys, the menus, fights, mounts, building, mines, dungeons and more."
+    "button_tip": "The council's lessons: getting about, the keys, the menus, fights, mounts, building, mines, dungeons and more.",
+    "skip": "Skip",
+    "intro_note": "The story so far. Read it again from How to play.",
+    "intro_title": "The story so far"
   },
   "lessons": [
     {
-      "id": "getting_about", "advisor": "loremaster", "trigger": "open_world", "title": "Getting about the world",
+      "id": "the_world",
+      "advisor": "loremaster",
+      "trigger": "intro",
+      "intro": true,
+      "title": "The world of Generations",
+      "ask": "The story so far: the realm, the family and what waits beyond the towns.",
+      "pages": [
+        "Long ago the realm was one kingdom. Now it is four walled towns, Hearthmere, Ironford, Kingshold and Brinehaven, with wild country, tombs and old halls between them.",
+        "You are the head of a house in Hearthmere. Lives here are short. When one ends, a child carries the house on: its gold, its walls, its blood, its curses and its legend.",
+        "Beyond the walls: wolves in the woods, bandits on the lanes, goblins in the warrens, the dead in the barrow. In Emberpeak a dragon called Vaerthax sleeps in the mountain's throat.",
+        "Older things lie deeper still. The Old Roads' standing arches are gates to other realms: the fae courts, the clockwork lands, the Void. At the Rift, the Unmade wait on the other side.",
+        "No one house will finish this. Build, fight, wed and train, and hand down something better. Each heir begins where the last one stopped. Good luck, and make your name last."
+      ]
+    },
+    {
+      "id": "getting_about",
+      "advisor": "loremaster",
+      "trigger": "open_world",
+      "title": "Getting about the world",
       "ask": "This is the open world. Shall I show you how to get about?",
       "pages": [
         "Walk with WASD or the arrow keys. Hold Shift to run. On a phone, drag a thumb anywhere on the map to walk that way.",
@@ -32,7 +61,10 @@
       ]
     },
     {
-      "id": "hotkeys", "advisor": "steward", "trigger": "action_bar", "title": "The action bar and the keys",
+      "id": "hotkeys",
+      "advisor": "steward",
+      "trigger": "action_bar",
+      "title": "The action bar and the keys",
       "ask": "Every button on that bar has a key. Shall I go through them?",
       "pages": [
         "The bar's nine slots are numbered 1 to 9: Use, Dig, Forage, Build, Cast, Orders, Climb up, Climb down and Smoke. Click a slot or press its number. 0 is Chop.",
@@ -43,7 +75,10 @@
       ]
     },
     {
-      "id": "menus", "advisor": "steward", "trigger": "menu", "title": "The Menu and the panels",
+      "id": "menus",
+      "advisor": "steward",
+      "trigger": "menu",
+      "title": "The Menu and the panels",
       "ask": "The Menu holds everything else. Want the short tour?",
       "pages": [
         "Escape, F10 or the Menu button opens the Menu. The world waits while it is open. Resume, or press Escape again, to go back.",
@@ -54,7 +89,10 @@
       ]
     },
     {
-      "id": "fighting", "advisor": "marshal", "trigger": "battle", "title": "How a fight goes",
+      "id": "fighting",
+      "advisor": "marshal",
+      "trigger": "battle",
+      "title": "How a fight goes",
       "ask": "Your first fight. Shall I tell you how a battle works?",
       "pages": [
         "A fight goes in rounds. Each round you give your heir one command: Attack, Defend, a Skill, a Spell, a Feat, a Potion or Flee. Then the foes act.",
@@ -65,7 +103,10 @@
       ]
     },
     {
-      "id": "two_ways", "advisor": "loremaster", "trigger": "life", "title": "The text game and the open world",
+      "id": "two_ways",
+      "advisor": "loremaster",
+      "trigger": "life",
+      "title": "The text game and the open world",
       "ask": "There are two ways to play a life. Shall I explain how to switch?",
       "pages": [
         "This is the life screen, the text game. Every button here is a whole choice: a hunt, training, work or rest. Each uses up some of a short life's years.",
@@ -75,7 +116,10 @@
       ]
     },
     {
-      "id": "jobs", "advisor": "steward", "trigger": "board", "title": "Jobs from the notice board",
+      "id": "jobs",
+      "advisor": "steward",
+      "trigger": "board",
+      "title": "Jobs from the notice board",
       "ask": "Notices pay well. Shall I show you how jobs work?",
       "pages": [
         "Every town's notice board posts jobs: pests to clear, things to fetch, places to reach. Take a notice to start a job.",
@@ -84,7 +128,10 @@
       ]
     },
     {
-      "id": "mounts", "advisor": "marshal", "trigger": "mount", "title": "Mounts",
+      "id": "mounts",
+      "advisor": "marshal",
+      "trigger": "mount",
+      "title": "Mounts",
       "ask": "A good mount carries more and runs faster. Shall I explain?",
       "pages": [
         "Buy a horse at the stables or a wolf at the hunter's lodge. Or tame a wild beast: use it with meat in the stores, and it may follow you home.",
@@ -94,7 +141,10 @@
       ]
     },
     {
-      "id": "building", "advisor": "steward", "trigger": "build", "title": "Building a house",
+      "id": "building",
+      "advisor": "steward",
+      "trigger": "build",
+      "title": "Building a house",
       "ask": "You want to build. Shall I show you how the family builds?",
       "pages": [
         "The family builds on its own ground: the plot beside the home town. The more the house is improved, the wider that ground reaches.",
@@ -105,7 +155,10 @@
       ]
     },
     {
-      "id": "mining", "advisor": "loremaster", "trigger": "mine", "title": "Starting a mine",
+      "id": "mining",
+      "advisor": "loremaster",
+      "trigger": "mine",
+      "title": "Starting a mine",
       "ask": "Digging for ore? Shall I show you how a mine works?",
       "pages": [
         "Dig (2) opens a mine where you stand: anywhere on the family's ground, in the hills, or beside an outcrop of ore. It costs some oak and gold.",
@@ -115,7 +168,10 @@
       ]
     },
     {
-      "id": "finding_places", "advisor": "marshal", "trigger": "world_map", "title": "Finding dungeons and places",
+      "id": "finding_places",
+      "advisor": "marshal",
+      "trigger": "world_map",
+      "title": "Finding dungeons and places",
       "ask": "The map holds more than towns. Shall I show you how to find dungeons?",
       "pages": [
         "Every town is named on the map. Other places are marked too, as an unvisited place until the family has been there.",
@@ -125,7 +181,10 @@
       ]
     },
     {
-      "id": "family", "advisor": "keeper", "trigger": "family", "title": "Starting a family",
+      "id": "family",
+      "advisor": "keeper",
+      "trigger": "family",
+      "title": "Starting a family",
       "ask": "Shall I tell you how the house carries on?",
       "pages": [
         "Once of age, the heir can found a family. Choose a match here. Children inherit traits, some at once and some lying dormant.",

@@ -2,6 +2,7 @@
 extends Control
 
 const LessonOffer := preload("res://ui/play/lesson_offer.gd")
+const LessonPanel := preload("res://ui/play/lesson_panel.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
@@ -64,7 +65,10 @@ var place_window: Control # the framed window beside the journal the diorama sho
 
 func _ready() -> void:
 	d = app.dynasty
-	LessonOffer.offer.call_deferred(self, "life")   # the text game and the open world, and how to go between them (GameLessons)
+	if LessonOffer.enabled and not UiSettings.intro_seen() and d.gen == 1:
+		_intro.call_deferred()   # the story so far, once for the install (the lesson offers wait for the next life screen)
+	else:
+		LessonOffer.offer.call_deferred(self, "life")   # the text game and the open world, and how to go between them (GameLessons)
 	SkinScreen.apply(self)
 	compact = UiSettings.compact(self)
 	big_text = UiSettings.get_scale() >= float(UiSettings.setting("big_text_from"))
@@ -215,6 +219,22 @@ func _build_tip() -> void:
 		var id := str(counsel["id"])
 		tip_slot.add_child(TutorialTip.make({"text": counsel["line"]}, UiSettings.room(self).x - 28.0 if big_text else mid_w,
 			func(): UiSettings.council_dismiss(id); _refresh(), GameCouncil.text("got_it"), "CouncilTip"))
+
+
+## The world's intro (GameLessons.intro) over the first life screen, once: Next walks the pages, Skip leaves at once, and either way it is
+## not shown again (UiSettings.intro_seen; How to play reads it any time).
+func _intro() -> void:
+	if not is_inside_tree():
+		return
+	UiSettings.set_intro_seen(true)
+	var l := GameLessons.intro()
+	if l.is_empty():
+		return
+	var p: Control = LessonPanel.new()
+	p.lesson_id = str(l["id"])
+	p.set_meta("modal", true)
+	p.set_meta("pane", "lesson_panel")
+	add_child(p)
 
 
 func _skip_tips() -> void:

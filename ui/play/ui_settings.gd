@@ -198,8 +198,18 @@ static func lesson_seen(id: String) -> void:
 	store("lessons_seen", seen)
 
 
+## Whether the world's intro (GameLessons.intro) has been shown: once for the install, on the first life screen of a new house.
+static func intro_seen() -> bool:
+	return str(stored("intro_seen", "no")) == "yes"
+
+
+static func set_intro_seen(seen: bool) -> void:
+	store("intro_seen", "yes" if seen else "no")
+
+
 static func lessons_reset() -> void:
 	store("lessons_seen", [])
+	set_intro_seen(false)
 	lessons_later = []
 
 

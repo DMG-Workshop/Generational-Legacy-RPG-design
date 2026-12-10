@@ -50,7 +50,9 @@ func _find(n: Node, nm: String) -> Node:
 func test_data() -> void:
 	ok(GameLessons.validate().is_empty(), "the data validates: %s" % str(GameLessons.validate()))
 	for t in GameLessons.TRIGGERS:
-		ok(not GameLessons.for_trigger(t, []).is_empty(), "a lesson is offered at %s" % t)
+		if t != "intro":
+			ok(not GameLessons.for_trigger(t, []).is_empty(), "a lesson is offered at %s" % t)
+	ok(str(GameLessons.intro().get("id", "")) == "the_world" and GameLessons.for_trigger("intro", []).is_empty(), "the world's intro is a lesson that is shown, never asked for with a card")
 	var l := GameLessons.for_trigger("open_world", [])
 	ok(GameLessons.for_trigger("open_world", [str(l["id"])]).is_empty(), "a lesson read is not offered again")
 	for l2 in GameLessons.lessons():
@@ -177,6 +179,17 @@ func test_screens() -> void:
 	app.show_state()
 	await process_frame
 	await process_frame
+	var intro := _find(app.current, "LessonTitle")
+	ok(intro != null and (intro as Label).text == str(GameLessons.intro()["title"]) and UiSettings.intro_seen(), "the first life screen of a new house tells the story of the world, once")
+	ok(_find(app, LessonOffer.NODE) == null, "with no advisor's offer on top of it")
+	ok(_find(app.current, "Skip") != null, "and a Skip key")
+	_find(app.current, "Skip").pressed.emit()
+	await process_frame
+	ok(GameLessons.intro()["id"] in UiSettings.lessons_seen(), "Skip leaves it at once and counts it read")
+	app.show_state()
+	await process_frame
+	await process_frame
+	ok(_find(app.current, "LessonTitle") == null, "and it is not shown again")
 	var card := _find(app, LessonOffer.NODE)
 	ok(card != null and card.lesson["trigger"] == "life", "the life screen offers the lesson on the two ways to play")
 	if card != null:
