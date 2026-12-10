@@ -12,6 +12,7 @@
     "padding": 10
   },
   "sizes": {
+    "lesson_panel": [860, 440],
     "shop_panel": [
       1040,
       640

@@ -5,6 +5,7 @@
 ## Tap a tile to walk there (a route over the ground as it is now); the keys or the stick walk the heir one tile at a time.
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
@@ -158,6 +159,7 @@ func _ready() -> void:
 		WorldInput.install()   # the app installs them at start; a screen made on its own installs them itself
 	sb = GameSandbox.start(app.dynasty)
 	glide.footstep.connect(_on_footstep)
+	LessonOffer.offer.call_deferred(self, "open_world")   # the council's first lesson here: getting about (GameLessons)
 	if UiSettings.tutorial_on():
 		GameGoal.begin(app.dynasty)   # a brand new first heir: the guided start (its flag, a smoke pot)
 	_warm_figures()
@@ -542,6 +544,7 @@ func _make_slots(bar: HBoxContainer) -> void:
 
 ## What a slot does, from its click or its number key.
 func _slot_do(id: String) -> void:
+	LessonOffer.offer(self, "action_bar")   # the first slot used: the council offers the keys
 	if mode == "build" and id not in ["build", "menu", "map"]:
 		return   # the build bar has the controls while building
 	match id:
@@ -559,6 +562,8 @@ func _slot_do(id: String) -> void:
 			_chop()
 		"build":
 			_set_mode("walk" if mode == "build" else "build")
+			if mode == "build":
+				LessonOffer.offer(self, "build")
 		"cast":
 			if _can_cast():
 				_open_cast()
@@ -1238,6 +1243,7 @@ func open_pause() -> Control:
 	p.app = app
 	p.screen = self
 	add_child(p)
+	LessonOffer.offer.call_deferred(self, "menu")
 	return p
 
 
@@ -1426,6 +1432,7 @@ func _climb(dir: int) -> void:
 ## Dig: in a mine or cave cuts the cell the heir faces; on the open world goes down the mine or cave mouth the heir stands on, or opens
 ## a mine there (GameSandbox.mine_action). The cut takes the time its effort says: the heir waits that long before the next step.
 func _dig() -> void:
+	LessonOffer.offer(self, "mine")
 	var r := sb.mine_action(facing_dir.x, facing_dir.y)
 	last_line = str(r.get("text", r.get("why", "")))
 	if r["ok"]:

@@ -3,6 +3,7 @@
 ## on_change. A button that cannot be used now is disabled, with its reason as text under it.
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 
 var dynasty: GameDynasty
@@ -11,6 +12,7 @@ var _body: VBoxContainer
 
 
 func _ready() -> void:
+	LessonOffer.offer.call_deferred(get_parent(), "mount")
 	var v := Kit.overlay(self, GameBeasts.text("panel_title", {"house": dynasty.dynasty_name}))
 	set_meta("modal", true)
 	var scroll := ScrollContainer.new()

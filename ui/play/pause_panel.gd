@@ -81,6 +81,10 @@ func do(id: String) -> void:
 			app.open_menu()
 		"controls":
 			app.open_controls()
+		"lessons":
+			var lp: Control = load("res://ui/play/lesson_panel.gd").new()
+			lp.z_index = 30
+			add_child(lp)
 		"save":
 			if screen != null:
 				screen._save()

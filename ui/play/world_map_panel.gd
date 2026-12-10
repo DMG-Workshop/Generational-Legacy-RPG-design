@@ -14,6 +14,7 @@
 ## billboards on the ground, hit where they are drawn; a drag with the right button or Page Up and Page Down tilts it (not with reduced motion).
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
@@ -437,6 +438,7 @@ class MapCanvas extends Control:
 
 
 func _ready() -> void:
+	LessonOffer.offer.call_deferred(get_parent(), "world_map")   # finding dungeons and places
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_meta("modal", true)
 	set_meta("back_close", func(): queue_free())

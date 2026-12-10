@@ -2,6 +2,7 @@
 ## backdrop keeps clicks off the screen behind it.
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
@@ -506,6 +507,8 @@ func _take_gift(id: String) -> void:
 ## The Creatures tab: the eggs and young the family keeps (see GameRoster), each with Sell and Set free. Each of
 ## those takes a second tap to be sure (a creature sold or freed is gone).
 func _creatures_tab() -> Control:
+	if not dynasty.roster.is_empty():
+		LessonOffer.offer.call_deferred(get_parent(), "mount")   # riding a creature of the ranch
 	var scroll := ScrollContainer.new()
 	scroll.name = "Creatures"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

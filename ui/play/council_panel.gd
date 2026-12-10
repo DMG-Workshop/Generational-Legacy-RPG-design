@@ -49,6 +49,12 @@ func _build() -> void:
 	reset.name = "CouncilReset"
 	reset.disabled = UiSettings.council_seen().is_empty()
 	row.add_child(reset)
+	var lessons := Kit.button(GameLessons.text("button"), func():
+		var lp: Control = load("res://ui/play/lesson_panel.gd").new()
+		add_child(lp), Vector2(0, 44))
+	lessons.name = "Lessons"
+	lessons.tooltip_text = GameLessons.text("button_tip")
+	row.add_child(lessons)
 	_body.add_child(Kit.button("Close", func(): queue_free(), Vector2(0, 48)))
 
 

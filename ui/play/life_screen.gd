@@ -1,6 +1,7 @@
 ## The between-battles hub: stats, family, journal and the action menu.
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
@@ -63,6 +64,7 @@ var place_window: Control # the framed window beside the journal the diorama sho
 
 func _ready() -> void:
 	d = app.dynasty
+	LessonOffer.offer.call_deferred(self, "life")   # the text game and the open world, and how to go between them (GameLessons)
 	SkinScreen.apply(self)
 	compact = UiSettings.compact(self)
 	big_text = UiSettings.get_scale() >= float(UiSettings.setting("big_text_from"))

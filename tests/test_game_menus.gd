@@ -107,7 +107,7 @@ func test_data() -> void:
 	var ids: Array = MenuKit.rows("options").map(func(r): return r["id"])
 	ok(ids.has("sound") and ids.has("graphics") and ids.has("access") and ids.has("controls") and ids.has("text") and ids.has("touch") and ids.has("autopilot"), "the options group Sound, Graphics, Access, Controls, Text size, Touch and Autopilot")
 	var main_ids: Array = MenuKit.rows("main").map(func(r): return r["id"])
-	ok(main_ids == ["continue", "new", "slots", "options", "controls", "mods", "about", "quit"], "the main menu lists Continue, New dynasty, slots, Options, Controls, Mods, About and Quit")
+	ok(main_ids == ["continue", "new", "slots", "options", "controls", "lessons", "mods", "about", "quit"], "the main menu lists Continue, New dynasty, slots, Options, Controls, How to play, Mods, About and Quit")
 
 
 # ---------------------------------------------------------------- toasts

@@ -1,0 +1,137 @@
+{
+  "note": "The council's lessons (core/game/game_lessons.gd, ui/play/lesson_offer.gd, ui/play/lesson_panel.gd; checked by tools/check_data.gd). Each lesson is told by an advisor of data/ui/council.json and offered the first time the player meets its `trigger` (GameLessons.TRIGGERS: every trigger needs a lesson). Show me reads it, Not now asks again another day, Don't ask again turns the offers off (the How to play index still reads every lesson). Pages are at most `page_max` characters, the question at most `ask_max`. What was read lives in user://settings.cfg, never the save.",
+  "settings": {"page_max": 280, "ask_max": 90, "portrait": [72, 86], "card_width": 380},
+  "text": {
+    "offer_head": "{name}, {title}",
+    "show": "Show me",
+    "later": "Not now",
+    "never": "Don't ask again",
+    "index_title": "How to play",
+    "index_note": "The council's lessons. Read any of them again at any time.",
+    "next": "Next",
+    "back": "Back",
+    "done": "Done",
+    "page": "{n} of {of}",
+    "on": "Advisors offer lessons: on",
+    "off": "Advisors offer lessons: off",
+    "reset": "Offer every lesson again",
+    "read": "Read",
+    "button": "How to play",
+    "button_tip": "The council's lessons: getting about, the keys, the menus, fights, mounts, building, mines, dungeons and more."
+  },
+  "lessons": [
+    {
+      "id": "getting_about", "advisor": "loremaster", "trigger": "open_world", "title": "Getting about the world",
+      "ask": "This is the open world. Shall I show you how to get about?",
+      "pages": [
+        "Walk with WASD or the arrow keys. Hold Shift to run. On a phone, drag a thumb anywhere on the map to walk that way.",
+        "Click the ground to walk there by yourself. Hold the right mouse button and the heir walks toward the cursor for as long as you hold it.",
+        "Click a thing once to name it. Double-click it to use it: a door, a person, a chest. Beside a thing, the Use key (F) does the same.",
+        "The Nearby map in the corner shows the ground around you. M opens the world map: click a town to pin it, walk there or book a coach.",
+        "The goal line and its arrow point at what to do next. Roads are quicker than open ground, and at night the town gates are shut."
+      ]
+    },
+    {
+      "id": "hotkeys", "advisor": "steward", "trigger": "action_bar", "title": "The action bar and the keys",
+      "ask": "Every button on that bar has a key. Shall I go through them?",
+      "pages": [
+        "The bar's nine slots are numbered 1 to 9: Use, Dig, Forage, Build, Cast, Orders, Climb up, Climb down and Smoke. Click a slot or press its number. 0 is Chop.",
+        "Each panel has a key, and pressing it again closes it: C your character, B or I the pack, M the map, J the journal, K skill trees, H the house, L the chronicle, G gear.",
+        "F1 shows your status, F2 the nearby map and F3 the trials. Hold Tab for the panel ring: move toward a panel and let go to open it.",
+        "Companions: T follow, Y stay, U gather, O guard, P watch. Click a companion first to order only them. V pitches a camp; Q and Z climb up and down.",
+        "Hover over any slot to see its keys. Every key can be changed in Controls, from the Menu or the title screen."
+      ]
+    },
+    {
+      "id": "menus", "advisor": "steward", "trigger": "menu", "title": "The Menu and the panels",
+      "ask": "The Menu holds everything else. Want the short tour?",
+      "pages": [
+        "Escape, F10 or the Menu button opens the Menu. The world waits while it is open. Resume, or press Escape again, to go back.",
+        "Panels lists the family's screens: the house, chronicle, skills, pack, trials and the rest. Options sets sound, graphics, text size and access. Controls changes the keys.",
+        "Save writes your house to its slot, and Save slots saves to or loads from another. The game also saves by itself as you play.",
+        "On a big screen a panel opens as a window. Drag it by its title bar. Right-click its face or press its key again to close it.",
+        "Back to the text game leaves the map for the life screen. Main menu goes to the title, and saves first."
+      ]
+    },
+    {
+      "id": "fighting", "advisor": "marshal", "trigger": "battle", "title": "How a fight goes",
+      "ask": "Your first fight. Shall I tell you how a battle works?",
+      "pages": [
+        "A fight goes in rounds. Each round you give your heir one command: Attack, Defend, a Skill, a Spell, a Feat, a Potion or Flee. Then the foes act.",
+        "Click a foe to aim at it. Your companions each have a row of orders: Attack, Defend, a Skill or Auto. Auto lets them choose for themselves.",
+        "Auto-battle plays every round for you until you take over. The speed buttons, and Skip, change only how fast the fight is shown, never how it ends.",
+        "A foe winding up shows it the round before: Defend then. Flee if it goes badly; a smoke pot from the pack hides you in the open world.",
+        "When you win, Search the bodies for gold, gear and the young of beasts. Leave them if you would rather not."
+      ]
+    },
+    {
+      "id": "two_ways", "advisor": "loremaster", "trigger": "life", "title": "The text game and the open world",
+      "ask": "There are two ways to play a life. Shall I explain how to switch?",
+      "pages": [
+        "This is the life screen, the text game. Every button here is a whole choice: a hunt, training, work or rest. Each uses up some of a short life's years.",
+        "Walk the world takes you to the open world, where you walk the land in real time, fight what you meet, build, dig and talk to people.",
+        "From the open world, Menu then Back to the text game brings you back here. Both are the same house and the same heir: play either, and swap whenever you like.",
+        "Options, Graphics, World view picks how the open world looks: 2.5D, with depth and height, or Top-down. Change it any time."
+      ]
+    },
+    {
+      "id": "jobs", "advisor": "steward", "trigger": "board", "title": "Jobs from the notice board",
+      "ask": "Notices pay well. Shall I show you how jobs work?",
+      "pages": [
+        "Every town's notice board posts jobs: pests to clear, things to fetch, places to reach. Take a notice to start a job.",
+        "The journal (J) keeps the notices you have taken. The goal arrow points to the nearest thing a job wants.",
+        "When the work is done, go back to the board and use it again to be paid in gold and favour with the town."
+      ]
+    },
+    {
+      "id": "mounts", "advisor": "marshal", "trigger": "mount", "title": "Mounts",
+      "ask": "A good mount carries more and runs faster. Shall I explain?",
+      "pages": [
+        "Buy a horse at the stables or a wolf at the hunter's lodge. Or tame a wild beast: use it with meat in the stores, and it may follow you home.",
+        "A mount lives at the family's ranch. To ride it you need a saddle in the pack. Then choose Ride in the chronicle's Creatures tab (L).",
+        "A ridden mount carries more and walks quicker, and it trains as you ride. A drake flies over water, trees and slopes.",
+        "Give a mount to a companion from the same tab. Every rider, the heir included, needs a saddle of their own."
+      ]
+    },
+    {
+      "id": "building", "advisor": "steward", "trigger": "build", "title": "Building a house",
+      "ask": "You want to build. Shall I show you how the family builds?",
+      "pages": [
+        "The family builds on its own ground: the plot beside the home town. The more the house is improved, the wider that ground reaches.",
+        "Building takes oak from the stores. Fell trees with Chop (0), or set a companion to Gather near a wood.",
+        "In build mode choose a piece and click a tile: walls, floors, doors, stairs and roofs. The cell shows green where it can go, red where it cannot.",
+        "The House button raises a whole house at once: pick a size, then Raise house. A bed in a closed room makes a bedroom where you can rest.",
+        "Walls that close a space make a room, and a door needs a wall on each side. Stairs lead up a storey, and Level picks which floor you build on."
+      ]
+    },
+    {
+      "id": "mining", "advisor": "loremaster", "trigger": "mine", "title": "Starting a mine",
+      "ask": "Digging for ore? Shall I show you how a mine works?",
+      "pages": [
+        "Dig (2) opens a mine where you stand: anywhere on the family's ground, in the hills, or beside an outcrop of ore. It costs some oak and gold.",
+        "Dig or Use on the mine to go down. Below, Dig cuts the rock you face. Climb down (Z) sinks a shaft and Climb up (Q) climbs, and out at the top.",
+        "Ore and gems ride in the cart and reach the stores when you climb out. The deeper you go, the richer and older the rock.",
+        "Digging can break into caves and old vaults, with chests and creatures of their own. Keep your health up: the roof can come down."
+      ]
+    },
+    {
+      "id": "finding_places", "advisor": "marshal", "trigger": "world_map", "title": "Finding dungeons and places",
+      "ask": "The map holds more than towns. Shall I show you how to find dungeons?",
+      "pages": [
+        "Every town is named on the map. Other places are marked too, as an unvisited place until the family has been there.",
+        "Click a marker for its card: how far it is and which way. Pin it, and an arrow on the Nearby map points the way. Walk there sets off at once.",
+        "A dungeon's entrance stands in the open: a dark door in the ground. Walk to it and use it to go in. Use the exit tile to come back out.",
+        "Inside it is dark, so your lamp lights only what is near. Rooms hold chests, traps and shrines, and the deepest holds its master."
+      ]
+    },
+    {
+      "id": "family", "advisor": "keeper", "trigger": "family", "title": "Starting a family",
+      "ask": "Shall I tell you how the house carries on?",
+      "pages": [
+        "Once of age, the heir can found a family. Choose a match here. Children inherit traits, some at once and some lying dormant.",
+        "When the heir dies, or retires, you pick the child who carries the house on. The house, its gold and what it built pass to them.",
+        "The family house's Hall gives room for more companions, and its Yard makes training count for more. Both last for every heir after."
+      ]
+    }
+  ]
+}

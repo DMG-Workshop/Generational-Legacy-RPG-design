@@ -493,6 +493,9 @@ func _main_do(id: String) -> void:
 			app.open_menu()
 		"controls":
 			app.open_controls()
+		"lessons":
+			var lp: Control = load("res://ui/play/lesson_panel.gd").new()
+			add_child(lp)
 		"about":
 			add_child(AboutPanel.new())
 		"mods":

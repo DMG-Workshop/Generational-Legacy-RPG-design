@@ -14,6 +14,7 @@
 extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const World3DDungeon := preload("res://ui/play/world3d_dungeon.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
@@ -78,6 +79,9 @@ const SHOTS := [
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
 	["life_house", DESKTOP, false, "life_house"],
+	["lesson_offer", DESKTOP, false, "lesson_offer"],
+	["lesson_page", DESKTOP, false, "lesson_page"],
+	["lesson_offer_phone", PHONE, true, "lesson_offer"],
 	["life_house_phone", PHONE, true, "life_house"],
 	["world_map", DESKTOP, false, "worldmap"],
 	["world_map_phone", PHONE, true, "worldmap"],
@@ -211,6 +215,7 @@ func _run() -> void:
 	UiSettings.path = TMP + "settings.cfg"
 	UiSettings.scale = float(OS.get_environment("SHOT_SCALE")) if OS.get_environment("SHOT_SCALE") != "" else 1.0
 	TouchHint.finger = false
+	LessonOffer.enabled = false   # no advisor's offer in a stored image
 	UiSettings.set_access("reduced_motion", true)
 	var made: Array = []
 	var screen := DisplayServer.screen_get_size()
@@ -450,6 +455,18 @@ func _screen(what: String) -> void:
 			await _open_world(what)
 		"life":
 			pass
+		"lesson_offer", "lesson_page":   # (look-only) the advisor in the corner offering the open world's first lesson, or a page of it read
+			await _open_world("homestead")
+			UiSettings.lessons_later = []
+			UiSettings.set_lessons(true)
+			UiSettings.lessons_reset()
+			LessonOffer.enabled = true
+			var card: Control = LessonOffer.offer(app.current, "open_world")
+			LessonOffer.enabled = false
+			await _frames(3)
+			if what == "lesson_page" and card != null:
+				card.show_lesson()
+				await _frames(3)
 		"life_house":   # (look-only) the house panel opened from the life screen, as a pane in the skin
 			app.current._open(HousePanel)
 			await _frames(4)

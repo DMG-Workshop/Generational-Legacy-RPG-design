@@ -1,6 +1,7 @@
 ## Notice board: side quests offered here, and the house's quest log.
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
@@ -14,6 +15,7 @@ var scrolls: Array = []            # the two column ScrollContainers, rebuilt wi
 
 
 func _ready() -> void:
+	LessonOffer.offer.call_deferred(get_parent(), "board")
 	var v := Kit.overlay(self, "Notice Board  -  %s" % dynasty.world.here().get("name", ""))
 	body = VBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
