@@ -280,9 +280,8 @@ func _fog(look: Dictionary, outdoors: bool) -> void:
 	if f <= 0.0:
 		return
 	var fd: Dictionary = _setting("fog")
-	var fc: Array = WorldLook.data()["weather"]["fog_color"]
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(float(fc[0]), float(fc[1]), float(fc[2]))
+	env.fog_light_color = WorldLook.fog_color(look)   # lit as the world is: a dark mist at night, never a pale wall
 	env.fog_light_energy = 1.0
 	env.fog_density = clampf(f * float(fd["density"]), 0.0, 1.0)
 	env.fog_depth_begin = float(_setting("distance")) + float(fd["depth_begin"])

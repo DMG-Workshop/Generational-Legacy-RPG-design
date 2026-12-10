@@ -648,11 +648,13 @@ static func _light_problems(light: Dictionary) -> Array:
 	if not gl["buildings"].has("default"):
 		bad.append("light.json: glow.buildings needs a default")
 	var w: Dictionary = light["weather"]
-	for k in ["rain", "snow", "intensity", "fog_alpha", "fog_color"]:
+	for k in ["rain", "snow", "intensity", "fog_alpha", "fog_color", "fog_night_light"]:
 		if not w.has(k):
 			bad.append("light.json: weather.%s is missing" % k)
 	if not bad.is_empty():
 		return bad
+	if not (float(w["fog_night_light"]) >= 0.0 and float(w["fog_night_light"]) <= 1.0):
+		bad.append("light.json: weather.fog_night_light is 0 to 1")
 	for id in ["rain", "snow"]:
 		if int(w[id].get("count", 0)) < 1 or int(w[id].get("count", 0)) > 2000:
 			bad.append("light.json: weather.%s needs a count of 1 to 2000" % id)

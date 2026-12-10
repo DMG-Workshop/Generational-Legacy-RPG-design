@@ -111,7 +111,7 @@ static func line(from: Vector2i) -> String:
 	var n := GameTravel.tiles(from, tile)
 	if n <= 0:
 		return GameGoal.text("line_here", {"label": g["label"]})
-	return GameGoal.text("line", {"label": g["label"], "tiles": n, "dir": GameTravel.compass(from, tile)})
+	return GameGoal.text("line_one" if n == 1 else "line", {"label": g["label"], "tiles": n, "dir": GameTravel.compass(from, tile)})
 
 
 ## The bearing of the goal from a tile for the minimap (GameMiniMap.bearing_to), {} for none or a goal with no tile.

@@ -109,7 +109,7 @@
     "rain": {"amount": 420, "speed": 22.0, "slant": 0.25, "size": [0.05, 0.7], "color": [0.76, 0.84, 0.96, 0.55]},
     "snow": {"amount": 320, "speed": 2.6, "slant": 0.1, "size": [0.14, 0.14], "color": [1.0, 1.0, 1.0, 0.9]}
   },
-  "fog": {"density": 1.0, "depth_begin": -8.0, "depth_end": 60.0},
+  "fog": {"density": 0.7, "depth_begin": 0.0, "depth_end": 70.0},
   "prints": {"size": 0.14, "alpha": 0.4, "color": [0.25, 0.3, 0.4]},
   "smoke": {"lift": 0.9, "size": 2.2, "color": [0.8, 0.8, 0.84]},
   "props": {"wagon": 1.7, "trader": 1.8, "tent": 1.6, "fire": 0.9, "stall": 2.0, "stone": 1.2, "stones": 6, "ring": 1.6, "master": 2.0},

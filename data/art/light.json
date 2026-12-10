@@ -51,7 +51,8 @@
     "snow": {"count": 110, "size_px": 3.0, "fall": 0.22, "sway_px": 14.0, "color": [1.0, 1.0, 1.0, 0.85]},
     "intensity": {"rain": 1.0, "storm": 1.8, "snow": 1.0},
     "fog_alpha": 0.3,
-    "fog_color": [0.8, 0.83, 0.86]
+    "fog_color": [0.8, 0.83, 0.86],
+    "fog_night_light": 0.14
   },
   "vignette": {"texture_px": 96, "inner": 0.55, "strength": 0.5, "night_boost": 0.35, "color": [0.02, 0.02, 0.05]}
 }

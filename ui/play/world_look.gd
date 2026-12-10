@@ -64,7 +64,21 @@ static func paint_fog(c: Control, rect: Rect2, look: Dictionary) -> void:
 	var w: Dictionary = data()["weather"]
 	var a := float(look["fog"]) * float(w["fog_alpha"])
 	if a > 0.0:
-		c.draw_rect(rect, _rgb(w["fog_color"], a))
+		var col := fog_color(look)
+		col.a = a
+		c.draw_rect(rect, col)
+
+
+## The fog's colour as the light stands: its pale grey by day, darkening to `fog_night_light` of it and taking the night's tint as the light
+## fails, so fog at night is a dark mist and never a white wall.
+static func fog_color(look: Dictionary) -> Color:
+	var w: Dictionary = data()["weather"]
+	var lit := clampf(float(look.get("light", 1.0)), 0.0, 1.0)
+	var tc: Array = look.get("tint", [1.0, 1.0, 1.0])
+	var tint := Color.WHITE.lerp(Color(float(tc[0]), float(tc[1]), float(tc[2])), 1.0 - lit)
+	var col := _rgb(w["fog_color"]) * tint * lerpf(float(w["fog_night_light"]), 1.0, lit)
+	col.a = 1.0
+	return col
 
 
 ## The vignette over `rect`: darker at the edge, and a little more at night.

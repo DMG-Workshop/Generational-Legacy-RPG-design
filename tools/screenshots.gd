@@ -104,6 +104,8 @@ const LOOK_SHOTS := [
 	["world_25d", DESKTOP, false, "world25d"],
 	["world_25d_hills", DESKTOP, false, "world25d_hills"],
 	["world_25d_night", DESKTOP, false, "world25d_night"],
+	["world_25d_fog_night", DESKTOP, false, "world25d_fog_night"],
+	["world_25d_fog", DESKTOP, false, "world25d_fog"],
 	["world_25d_homestead", DESKTOP, false, "world25d_homestead"],
 	["world_25d_dollhouse", DESKTOP, false, "world25d_dollhouse"],
 	["world_25d_upstairs", DESKTOP, false, "world25d_upstairs"],
@@ -365,9 +367,11 @@ func _screen(what: String) -> void:
 		await _waygate(what)
 		return
 	match what:
-		"world25d", "world25d_night":   # (look-only) the 2.5D view of the home town with the party and two creatures, by day and by night
+		"world25d", "world25d_night", "world25d_fog", "world25d_fog_night":   # (look-only) the 2.5D view of the home town with the party and two creatures, by day and by night, clear or in fog
+			if what.begins_with("world25d_fog"):
+				d.world.weather_id = "fog"
 			await _open_world("town")
-			if what == "world25d_night":
+			if what.ends_with("night"):
 				d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
 				app.current._process(0.0)
 				await _frames(2)
