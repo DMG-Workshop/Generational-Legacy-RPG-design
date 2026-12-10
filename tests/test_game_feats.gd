@@ -1448,7 +1448,7 @@ func _ui_tests() -> void:
 	ok(d.heir.known_feats.size() == 1 and d.heir.feat_points < pts, "pressing Learn learns it: %s" % str(d.heir.known_feats))
 	ok(_button(panel, "Set aside") != null, "a readied feat can be set aside")
 	ok(_buttons(panel, "Learn").any(func(b): return b.disabled), "feats out of reach show a disabled Learn")
-	_button(panel, "Close").pressed.emit()
+	_close(panel)
 	await _frames(4)
 	ok(app.current.get_children().all(func(c): return c.get_script() != FeatsPanel), "Close shuts the panel")
 	# The wilds: every control disabled, the reason shown.
@@ -1465,7 +1465,7 @@ func _ui_tests() -> void:
 	var set_aside: Array = _buttons(panel, "Set aside")
 	ok(not set_aside.is_empty() and set_aside.all(func(b): return b.tooltip_text == why), "a readied feat's button gives the place as the reason")
 	ok(_buttons(panel, "Learn").filter(func(b): return b.tooltip_text == why).size() >= 3, "and so do the feats that could be learned in a town")
-	_button(panel, "Close").pressed.emit()
+	_close(panel)
 	await _frames(2)
 	# Battle: the Feats command, the list with cooldowns, aiming an area.
 	d.world.visit("hearthmere")
@@ -1555,3 +1555,11 @@ func _ui_tests() -> void:
 	app.queue_free()
 	GameDynasty.save_path = real
 	_done()
+
+
+## Shuts a panel the life screen opened: a pane has its title bar's X, an overlay a Close button.
+func _close(panel: Node) -> void:
+	var b := _button(panel, "Close")
+	if b == null:
+		b = _button(panel, "X")
+	b.pressed.emit()
