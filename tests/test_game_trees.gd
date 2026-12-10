@@ -9,6 +9,7 @@
 extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const FIXTURES := "res://tests/fixtures/"
@@ -1303,6 +1304,7 @@ func _ui_tests() -> void:
 	var real := GameDynasty.save_path
 	GameDynasty.save_path = "user://test_trees_ui_save.json"
 	root.size = Vector2i(1280, 720)
+	UiSettings.force_touch = 1   # the plain overlays: the tree's node colours are checked unskinned (the skinned pane has its own look)
 	var app = GameApp.new()
 	root.add_child(app)
 	await _frames()
@@ -1395,6 +1397,7 @@ func _ui_tests() -> void:
 	await _frames()
 	panel = app.current.get_children().back()
 	ok(_labels_text(panel).any(func(t): return str(t).find("level 5,000") >= 0), "a level-5,000 heir's tree opens")
+	UiSettings.force_touch = -1
 	GameDynasty.save_path = real
 	_done()
 

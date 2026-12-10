@@ -77,6 +77,8 @@ const SHOTS := [
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["life_house", DESKTOP, false, "life_house"],
+	["life_house_phone", PHONE, true, "life_house"],
 	["world_map", DESKTOP, false, "worldmap"],
 	["world_map_phone", PHONE, true, "worldmap"],
 	["world_map_25d", DESKTOP, false, "worldmap25d"],
@@ -448,6 +450,9 @@ func _screen(what: String) -> void:
 			await _open_world(what)
 		"life":
 			pass
+		"life_house":   # (look-only) the house panel opened from the life screen, as a pane in the skin
+			app.current._open(HousePanel)
+			await _frames(4)
 		"menu":
 			app.open_menu()
 		"pause", "toasts":   # (look-only) the open world paused, or with news up

@@ -156,9 +156,9 @@ func _ready() -> void:
 	add_child(cool_timer)
 	_refresh()
 	if d.has_pending_event():
-		_open.call_deferred(EventPanel)
+		_open.call_deferred(EventPanel, false)
 	elif not d.loot.is_empty():   # closed on a result screen before searching the dead
-		_open.call_deferred(LootPanel)
+		_open.call_deferred(LootPanel, false)
 	_age_ending.call_deferred()   # an Age's ending not yet seen (roadmap 129); nothing for a house in its first Age
 
 
@@ -490,9 +490,9 @@ func _changed() -> void:
 	_refresh()
 	_age_ending()
 	if d.has_pending_event() and not _has_open(EventPanel):
-		_open(EventPanel)
+		_open(EventPanel, false)   # an event and the loot stay full-screen: the life waits on them
 	elif not d.loot.is_empty() and not _has_open(LootPanel) and not _has_open(EventPanel):
-		_open(LootPanel)
+		_open(LootPanel, false)
 
 
 ## The closing scene of an Age passed that the player has not seen (GameLegacyPlay.pending_age, roadmap 129), once.
@@ -505,11 +505,28 @@ func _age_ending() -> void:
 		add_child(p)
 
 
-func _open(panel_script: Script) -> void:
+func _open(panel_script: Script, pane := true) -> void:
 	var p: Control = panel_script.new()
 	p.dynasty = d
 	p.on_change = _changed
-	add_child(p)
+	if pane:
+		_add_pane(p)
+	else:
+		add_child(p)
+
+
+## Opens a panel as a pane (PaneKit), the same skinned window it is over the open world, so the family's screens look alike everywhere; a
+## pane already open is raised instead of opening a second. On a phone or a narrow window PaneKit is not available and the panel is the
+## full-screen overlay it always was.
+func _add_pane(panel: Control) -> void:
+	var key: String = panel.get_script().resource_path.get_file().get_basename()
+	for c in get_children():
+		if c.has_meta("pane") and str(c.get_meta("pane")) == key and not c.is_queued_for_deletion():
+			c.move_to_front()
+			panel.free()
+			return
+	panel.set_meta("pane", key)
+	add_child(panel)
 
 
 ## The shop panel's Gear tab on its own, so gear can be changed in the wilds too.
@@ -518,7 +535,7 @@ func _gear() -> void:
 	p.gear_only = true
 	p.dynasty = d
 	p.on_change = _changed
-	add_child(p)
+	_add_pane(p)
 
 
 func _has_open(panel_script: Script) -> bool:

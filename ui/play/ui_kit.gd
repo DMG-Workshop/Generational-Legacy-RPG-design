@@ -94,6 +94,19 @@ static func panel(color: Color = PANEL) -> PanelContainer:
 	return p
 
 
+## The game's tooltips: an opaque dark panel with a gold edge and light text, so whatever lies under a tooltip (buttons, the map) never
+## shows through its words (Godot's own tooltip is see-through). GameApp sets it as its theme; every control under it inherits it.
+static func tooltip_theme() -> Theme:
+	var t := Theme.new()
+	var s := style(BG, 4, ACCENT)
+	s.bg_color.a = 1.0
+	t.set_stylebox("panel", "TooltipPanel", s)
+	t.set_color("font_color", "TooltipLabel", TEXT)
+	t.set_color("font_shadow_color", "TooltipLabel", Color(0, 0, 0, 0))
+	t.set_font_size("font_size", "TooltipLabel", 15)
+	return t
+
+
 ## The ring round the control a gamepad or the keyboard is on (never seen with a mouse or a finger: PadFocus).
 static func focus_ring() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
