@@ -269,7 +269,8 @@ func test_screens() -> void:
 	for c in life.get_children():
 		if c.get_script() == HousePanel:
 			house = c
-	ok(house != null and _all(house, []).filter(func(n): return n is Button and n.has_meta("skin_screen_done")).is_empty(), "an overlay panel's buttons are left to it")
+	ok(house != null and house.has_meta("pane"), "a panel opened over the life screen is a pane of its own (PaneKit)")
+	ok(house != null and _all(house, []).filter(func(n): return n is Button and n.has_meta("skin_screen_done") and not n.has_meta("skin_done")).is_empty(), "and its buttons are dressed by the pane, never by the screen under it")
 	house.queue_free()
 	await _frames(2)
 	# the menu and the controls
