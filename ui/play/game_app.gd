@@ -62,6 +62,7 @@ func _ready() -> void:
 		GameErrorLog.install()
 	closed_badly = GameSessionMark.begin(session_mark_path())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = Kit.tooltip_theme()   # tooltips are opaque, so what is under them never shows through the words
 	bg = ColorRect.new()
 	bg.color = Kit.BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

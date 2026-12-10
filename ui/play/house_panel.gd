@@ -22,9 +22,15 @@ func _ready() -> void:
 	var v := Kit.overlay(self, "The family house")
 	set_meta("modal", true)
 	var column := minf(WIDE, Kit.overlay_room(self) - 16.0)
+	var scroll := ScrollContainer.new()   # four tracks and the buttons under them are taller than most windows
+	scroll.name = "Scroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	v.add_child(scroll)
 	var center := CenterContainer.new()
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	_body = VBoxContainer.new()
 	_body.custom_minimum_size = Vector2(column, 0)
 	_body.add_theme_constant_override("separation", 10)
