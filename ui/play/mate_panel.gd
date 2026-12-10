@@ -2,6 +2,7 @@
 ## GameDynasty.mate_candidates), each with race, class and traits. The pick is the marriage.
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const FamilyScene := preload("res://ui/play/family_scene.gd")
 const WIDE := 760.0
@@ -11,6 +12,7 @@ var on_change: Callable
 
 
 func _ready() -> void:
+	LessonOffer.offer.call_deferred(get_parent(), "family")
 	var v := Kit.overlay(self, "Choose a mate for %s" % dynasty.heir.name)
 	set_meta("modal", true)
 	var column := minf(WIDE, Kit.overlay_room(self) - 16.0)

@@ -6,6 +6,7 @@
 ## command is played at once, as ever.
 extends Control
 
+const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
@@ -95,6 +96,7 @@ var _guard_until := 0           # msec: a finger's taps on a panel that has just
 
 func _ready() -> void:
 	BattleSpeed.active = true
+	LessonOffer.offer.call_deferred(self, "battle")   # the first fight: the council offers how a battle goes
 	d = app.dynasty
 	b = d.battle
 	skinned = BattleSkin.on(self)

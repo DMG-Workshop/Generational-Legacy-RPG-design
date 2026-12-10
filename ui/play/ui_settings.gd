@@ -173,6 +173,46 @@ static func council_reset() -> void:
 	store("council_seen", [])
 
 
+## The council's lessons (GameLessons): whether the advisors offer them as the player meets something new, and the lessons read or
+## turned down for good. `lessons_later` (never stored) are the ones put off with Not now, asked again only after the game restarts.
+static var lessons_later: Array = []
+
+
+static func lessons_on() -> bool:
+	return str(stored("lessons", "on")) != "off"
+
+
+static func set_lessons(on: bool) -> void:
+	store("lessons", "on" if on else "off")
+
+
+static func lessons_seen() -> Array:
+	var v: Variant = stored("lessons_seen", [])
+	return (v as Array).filter(func(x): return typeof(x) == TYPE_STRING) if typeof(v) == TYPE_ARRAY else []
+
+
+static func lesson_seen(id: String) -> void:
+	var seen := lessons_seen()
+	if id not in seen:
+		seen.append(id)
+	store("lessons_seen", seen)
+
+
+## Whether the world's intro (GameLessons.intro) has been shown: once for the install, on the first life screen of a new house.
+static func intro_seen() -> bool:
+	return str(stored("intro_seen", "no")) == "yes"
+
+
+static func set_intro_seen(seen: bool) -> void:
+	store("intro_seen", "yes" if seen else "no")
+
+
+static func lessons_reset() -> void:
+	store("lessons_seen", [])
+	set_intro_seen(false)
+	lessons_later = []
+
+
 static func set_tutorial(on: bool) -> void:
 	store("tutorial", "on" if on else "off")
 
