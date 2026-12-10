@@ -1342,7 +1342,7 @@ func _ui_tests() -> void:
 	_button(panel, "Bren").pressed.emit()
 	await _frames()
 	ok(_labels_text(panel).any(func(t): return str(t).begins_with("Bren")), "a companion's tree opens from the same panel")
-	_close(panel)
+	_button(panel, "Close").pressed.emit()
 	await _frames()
 	# In the wilds the refund is refused with the reason.
 	d.world.visit("whisperwood")
@@ -1355,7 +1355,7 @@ func _ui_tests() -> void:
 	var re := _button(panel, "Unlearn", false)
 	ok(re != null and re.disabled and re.tooltip_text.find("no place to unlearn") >= 0, "Unlearn is shut in the wilds and says why")
 	ok(_labels_text(panel).any(func(t): return str(t).find("no place to unlearn") >= 0), "the reason is on screen too")
-	_close(panel)
+	_button(panel, "Close").pressed.emit()
 	await _frames()
 	d.rest()
 	app.show_state()
@@ -1371,7 +1371,7 @@ func _ui_tests() -> void:
 	await _frames()
 	ok(d.heir.tree_points == 0, "Spend along the path spends every point")
 	await _four_looks(panel, d)
-	_close(panel)
+	_button(panel, "Close").pressed.emit()
 	await _frames()
 	# The tavern opens a companion's tree.
 	d.world.visit("hearthmere")
@@ -1457,11 +1457,3 @@ func test_race_keystones() -> void:
 	ok(hb.enemies.all(func(e): return e["hp"] == e["max_hp"]), "an heir without the keystone breathes nothing")
 	dd.battle = null
 	hh.battle = null
-
-
-## Shuts a panel the life screen opened: a pane has its title bar's X, an overlay a Close button.
-func _close(panel: Node) -> void:
-	var b := _button(panel, "Close")
-	if b == null:
-		b = _button(panel, "X")
-	b.pressed.emit()

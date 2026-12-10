@@ -165,9 +165,9 @@ static func build(host: Control, title: String) -> VBoxContainer:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(t)
 	var x_button := Button.new()
-	x_button.text = "X"
+	x_button.text = "Close"
 	x_button.focus_mode = Control.FOCUS_NONE
-	x_button.custom_minimum_size = Vector2(36, 0)
+	x_button.custom_minimum_size = Vector2(72, 0)
 	x_button.add_theme_color_override("font_color", color("close_text"))
 	x_button.pressed.connect(func(): close(host))
 	if skinned:
