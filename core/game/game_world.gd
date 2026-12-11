@@ -8,6 +8,7 @@ var year: float = 0.0            # years since the dynasty was founded
 var weather_id: String = "clear"
 var visited: Array = []          # places a family member has walked
 var charted: Array = []          # places known from bought maps
+var seasons_turned: int = 0      # seasons the calendar has moved on beyond the year's own quarter (see advance); saved only when above 0
 
 
 static func create(rng: RandomNumberGenerator) -> GameWorld:
@@ -20,8 +21,15 @@ static func create(rng: RandomNumberGenerator) -> GameWorld:
 
 # ---------------------------------------------------------------- calendar & weather
 
-func season_index() -> int:
+## The quarter of the year the world year is in (0..3).
+func quarter() -> int:
 	return int(fposmod(year, 1.0) * 4.0) % 4
+
+
+## The season: the year's quarter moved on by the seasons turned. Actions pass whole years and the clock whole spans,
+## which leave the quarter where it was, so each such passing turns the season one on instead (advance).
+func season_index() -> int:
+	return (quarter() + seasons_turned) % 4
 
 
 func season() -> Dictionary:
@@ -54,8 +62,14 @@ func roll_weather(rng: RandomNumberGenerator) -> void:
 
 
 ## Time passes: the calendar moves on and the weather turns.
+## A passing of at least `season_turn_years` that leaves the year's quarter where it was turns the season one on, so
+## every season comes round whether time passes in whole years, half years or clock spans; shorter passings (a rest at
+## camp) only add up in the year.
 func advance(years: float, rng: RandomNumberGenerator) -> void:
+	var was := quarter()
 	year += years
+	if years >= float(GameData.bal("season_turn_years")) and quarter() == was:
+		seasons_turned = (seasons_turned + 1) % 4
 	roll_weather(rng)
 
 
@@ -168,7 +182,10 @@ func maps_for_sale() -> Array:
 # ---------------------------------------------------------------- save / load
 
 func to_dict() -> Dictionary:
-	return {"location": location, "year": year, "weather_id": weather_id, "visited": visited, "charted": charted}
+	var out := {"location": location, "year": year, "weather_id": weather_id, "visited": visited, "charted": charted}
+	if seasons_turned > 0:
+		out["seasons_turned"] = seasons_turned
+	return out
 
 
 static func from_dict(d: Dictionary) -> GameWorld:
@@ -178,4 +195,6 @@ static func from_dict(d: Dictionary) -> GameWorld:
 	w.weather_id = d["weather_id"]
 	w.visited = Array(d["visited"])
 	w.charted = Array(d["charted"])
+	var st: Variant = d.get("seasons_turned", 0)   # absent in old saves: 0, the season they were in
+	w.seasons_turned = posmod(int(st), 4) if typeof(st) in [TYPE_INT, TYPE_FLOAT] else 0
 	return w

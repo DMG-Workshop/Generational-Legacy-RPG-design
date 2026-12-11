@@ -213,6 +213,7 @@ func test_migrations() -> void:
 	ok(not GameBeasts.state(d).has("fight"), "the fight is settled")
 	GameBeasts._cache = {}
 	d.world.year = 3.8
+	d.world.seasons_turned = 0   # the fight's time turned the season too; back to the same winter
 	ok(GameBeasts.hunt_error(d, m) != "", "once a season")
 
 
