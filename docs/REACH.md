@@ -22,7 +22,7 @@ start a fight with a heir standing a tile away on the inside. The same hole appl
 - **Reach line**: the straight segment from the attacker's point to the target's point, in tiles (the same points `heir_point()` and a creature's
   `x`, `z` already use).
 - **Stops a reach**: a tile that cuts a reach line. Today: a town wall or tower (`GameWalls.SOLID`), a gate's passage while the gates are shut
-  (`GameWalls.shut_now`), a town building's body (`GameTown.blocks`), and (not built) a family-built wall piece.
+  (`GameWalls.shut_now`), a town building's body (`GameTown.blocks`), and a family-built wall piece (`d.built`, passed to `line_clear` as `built`; a door, floor, road or furniture does not stop a reach, and a door is walked through as `pathing.json` has it).
 - **Does not stop a reach**: open ground, water, a ford, a tree or outcrop (they block *walking*, not a strike: a creature can bite past a trunk), a
   fence-height or low feature (none exists yet), an open gate's passage, a door that is open.
 - The tile the line *starts* in is never tested: a creature standing in a gate's passage, or the heir in it, is not walled off from the open side.

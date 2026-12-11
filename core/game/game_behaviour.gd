@@ -295,34 +295,79 @@ static func _route(view: Dictionary, pos: Vector2, aim: Vector2) -> Vector2:
 	return aim
 
 
-## One step of `dist` along `dir`, held off ground that cannot be walked: if it is blocked, try each axis alone.
+## One step of `dist` along `dir`, held off ground that cannot be walked: if it is blocked, try each axis alone. A step is walked
+## tile by tile (`_step_clear`), so a fast creature does not jump a wall one tile thick nor squeeze between two solids that meet at a corner.
 static func _move(pos: Vector2, dir: Vector2, dist: float, flier: bool, walkable: Variant) -> Vector2:
 	var cand := pos + dir * dist
 	if flier or not (walkable is Callable) or not (walkable as Callable).is_valid():
 		return cand
 	var w: Callable = walkable
-	if w.call(cand.x, cand.y):
-		return cand
+	if _step_clear(w, pos, cand) or not w.call(pos.x, pos.y):
+		return cand   # (one already standing on ground it cannot walk, a wall built under it, walks off it)
 	var ax := Vector2(pos.x + dir.x * dist, pos.y)
 	var az := Vector2(pos.x, pos.y + dir.y * dist)
 	if absf(dir.x) >= absf(dir.y):
-		if w.call(ax.x, ax.y):
+		if _step_clear(w, pos, ax):
 			return ax
-		if w.call(az.x, az.y):
+		if _step_clear(w, pos, az):
 			return az
 	else:
-		if w.call(az.x, az.y):
+		if _step_clear(w, pos, az):
 			return az
-		if w.call(ax.x, ax.y):
+		if _step_clear(w, pos, ax):
 			return ax
 	return pos
 
 
-## A view of the generated world for a dynasty: ground creatures keep off open water and out of the sea.
-static func world_view(d: GameDynasty, targets: Array, night: bool = false) -> Dictionary:
+## Whether a straight step from `a` to `b` stays on walkable ground: every tile it enters (sampled every quarter tile; nothing is asked
+## while it stays in one tile) can be walked, and a diagonal from one tile to the next has both tiles beside it walkable (as
+## GamePath's walker: no cutting a corner).
+static func _step_clear(w: Callable, a: Vector2, b: Vector2) -> bool:
+	var last := Vector2i(floori(a.x), floori(a.y))
+	var end := Vector2i(floori(b.x), floori(b.y))
+	if end == last:
+		return w.call(b.x, b.y)
+	var n := maxi(1, int(ceil(a.distance_to(b) / 0.25)))
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / float(n))
+		var t := Vector2i(floori(p.x), floori(p.y))
+		if t == last:
+			continue
+		if t.x != last.x and t.y != last.y and not (w.call(float(t.x) + 0.5, float(last.y) + 0.5) and w.call(float(last.x) + 0.5, float(t.y) + 0.5)):
+			return false
+		if not w.call(p.x, p.y):
+			return false
+		last = t
+	return true
+
+
+## A view of the generated world for a dynasty: ground creatures keep off what a walker cannot cross (GamePath.world_ground): open
+## water, a town's wall and its buildings, a gate's passage while the gates are shut (GameWalls.shut_now, read when the view is made),
+## dungeon art, waygates, the family's solid built pieces (walls, furniture; a door, floor or road is walked, as pathing.json says) and
+## a tree or rock outcrop that blocks a walker. `creatures` false is the companions' older, looser view (water, town walls, dungeon art
+## and waygates only): they steer by their router (GamePath, which already keeps to what a walker may cross) and gather at trees.
+## Fliers ignore all of it (`_move`).
+static func world_view(d: GameDynasty, targets: Array, night: bool = false, creatures: bool = true) -> Dictionary:
+	if not creatures:
+		return {"targets": targets, "night": night, "walkable": func(x: float, z: float) -> bool:
+			var t := GameWorldGen.tile(d, int(floor(x)), int(floor(z)))
+			return not t["water"] and not GameWalls.blocks(int(floor(x)), int(floor(z))) and not GameDungeonArt.blocks(int(floor(x)), int(floor(z))) and not GameGates.blocks(d, int(floor(x)), int(floor(z)))}
+	var shut := GameWalls.shut_now(d)
 	return {"targets": targets, "night": night, "walkable": func(x: float, z: float) -> bool:
-		var t := GameWorldGen.tile(d, int(floor(x)), int(floor(z)))
-		return not t["water"] and not GameWalls.blocks(int(floor(x)), int(floor(z))) and not GameDungeonArt.blocks(int(floor(x)), int(floor(z))) and not GameGates.blocks(d, int(floor(x)), int(floor(z)))}
+		return ground_walkable(d, int(floor(x)), int(floor(z)), shut)}
+
+
+## Whether a ground creature may stand on the tile (x, z) of the open world (see `world_view`). The cheap lookups come first.
+static func ground_walkable(d: GameDynasty, x: int, z: int, shut: bool, trees: bool = true) -> bool:
+	if GameWalls.stops_reach(x, z, shut) or GamePath.solid_built(d.built, x, z) or GameTown.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z):
+		return false
+	if not trees:
+		return GameWorldGen.in_bounds(x, z) and not GameWorldGen.water_at(d.seed_value, x, z)
+	var t := GameWorldGen.tile(d, x, z)
+	if bool(t["water"]):
+		return false
+	var node: Dictionary = t["node"]
+	return node.is_empty() or not bool((GamePath.data()["node_blocks"] as Dictionary).get(str(node["kind"]), false)) or GameWoods.is_down(d, x, z)
 
 
 # ---------------------------------------------------------------- the data

@@ -183,7 +183,7 @@ static func reconcile(d: GameDynasty, agents: Array, hx: float, hz: float) -> Ar
 ## A view for `step_all`: the heir's place, the threats near ({x, z} each), the ground (as GameBehaviour's world view: ground
 ## companions keep off water) and, if given, a router (GamePath.router) to get round walls and water.
 static func view(d: GameDynasty, hx: float, hz: float, threats: Array = [], router: Variant = null) -> Dictionary:
-	var v := GameBehaviour.world_view(d, threats, false)
+	var v := GameBehaviour.world_view(d, threats, false, false)   # (the companions' own view: their router keeps them to a walker's ground)
 	v["night"] = GameDay.is_night(d)   # (the creatures' view above is told it is day: it only seeds their sight, which the sandbox's own view sets)
 	v["heir"] = {"x": hx, "z": hz}
 	v["threats"] = threats
