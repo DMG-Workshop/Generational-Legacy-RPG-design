@@ -419,7 +419,8 @@ func test_companion_steps() -> void:
 	ag[0]["z"] = float(shore.y) + 0.5
 	var over := Vector2(float(shore.x) + 6.5, float(shore.y) + 0.5)
 	var foot := _run_steps(w, ag, over, 4)
-	ok(float(foot[0]["x"]) < float(shore.x) + 1.0, "on foot a companion stops at the water: %s" % foot[0]["x"])
+	var foot_at := Vector2i(floori(float(foot[0]["x"])), floori(float(foot[0]["z"])))
+	ok(not GameWorldGen.water_at(w.seed_value, foot_at.x, foot_at.y), "on foot a companion keeps out of the water (they may walk round it on land): %s" % foot_at)
 	var drake := _grown(w, "drake")
 	GameMount.lend(w, int(drake["id"]), ids[0])
 	var fly := _run_steps(w, ag, over, 4)

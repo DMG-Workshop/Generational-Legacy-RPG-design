@@ -202,8 +202,11 @@ func test_follow() -> void:
 		calls[0] += 1
 		return to
 	var trail := GameCompanions.agents_for(d, h.x, h.y)
-	_run_ticks(d, trail, GameCompanions.view(d, h.x + 12.0, h.y, [], router), 3)
-	ok(calls[0] > 0, "a router in the view is used to find the way")
+	var blind := GameCompanions.view(d, h.x + 12.0, h.y, [], router)
+	blind.erase("ground")   # a view with no ground to find a way over: the router finds it
+	blind["walkable"] = func(x: float, _z: float) -> bool: return absf(x - (h.x + 6.0)) > 0.4   # a wall across the way
+	_run_ticks(d, trail, blind, 3)
+	ok(calls[0] > 0, "a router in the view is used to find the way round what blocks the straight one")
 	var wolf_view := GameCompanions.view(d, h.x, h.y)
 	ok(wolf_view["heir"] == {"x": h.x, "z": h.y} and wolf_view.has("walkable") and wolf_view["threats"] == [], "the view carries the heir, the threats and the ground")
 
