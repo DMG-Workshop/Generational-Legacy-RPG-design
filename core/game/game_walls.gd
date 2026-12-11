@@ -10,6 +10,7 @@ const PATH := "res://data/world/walls.json"
 const DIRS := {"n": Vector2i(0, -1), "e": Vector2i(1, 0), "s": Vector2i(0, 1), "w": Vector2i(-1, 0)}
 const ANGLES := {"n": -90.0, "e": 0.0, "s": 90.0, "w": 180.0}
 const SOLID := ["wall", "tower", "jamb"]
+const BUILT_STOPS := ["wall"]   # the family's built pieces that stop a blow (line_clear); a door, floor, road or furniture does not
 
 static var _cache: Dictionary = {}
 static var _built := false
@@ -125,7 +126,9 @@ static func stops_reach(x: int, z: int, gates_shut: bool) -> bool:
 ## Whether a straight line from `a` to `b` (points in tiles) is clear of everything that stops a reach (`stops_reach`, a town building):
 ## the line is sampled every `step` tiles, so a blow cannot pass through a wall, however thin, or between two tiles that touch only at a
 ## corner. The tile the line starts in is not tested (a creature standing in a gate's passage, or the heir in it, is not walled off).
-static func line_clear(a: Vector2, b: Vector2, gates_shut: bool, step: float = 0.25, probe: Callable = Callable()) -> bool:
+## `built` is the family's built overlay (GameDynasty.built, {"x,y,z": kind}): a built wall on the ground floor stops the line like a
+## town wall (`BUILT_STOPS`); a door, floor, road or a piece of furniture does not (a door is walked through, a bed is bitten over).
+static func line_clear(a: Vector2, b: Vector2, gates_shut: bool, step: float = 0.25, probe: Callable = Callable(), built: Dictionary = {}) -> bool:
 	var len := a.distance_to(b)
 	var n := maxi(1, int(ceil(len / maxf(step, 0.05))))
 	var from := Vector2i(floori(a.x), floori(a.y))
@@ -138,25 +141,32 @@ static func line_clear(a: Vector2, b: Vector2, gates_shut: bool, step: float = 0
 			continue
 		# a diagonal step from one tile to the next must not squeeze between two solid neighbours (corner clipping)
 		if t.x != last.x and t.y != last.y:
-			if _stop_at(Vector2i(t.x, last.y), gates_shut, probe) and _stop_at(Vector2i(last.x, t.y), gates_shut, probe):
+			if _stop_at(Vector2i(t.x, last.y), gates_shut, probe, built) and _stop_at(Vector2i(last.x, t.y), gates_shut, probe, built):
 				return false
 		last = t
-		if t != to and t != from and _stop_at(t, gates_shut, probe):
+		if t != to and t != from and _stop_at(t, gates_shut, probe, built):
 			return false
-		if t == to and _stop_at(t, gates_shut, probe) and from != to:
+		if t == to and _stop_at(t, gates_shut, probe, built) and from != to:
 			return false
 	return true
 
 
 ## `probe` (tests): a Callable(x, z) -> bool that stands in for the world's own tiles.
-static func _stop_at(t: Vector2i, gates_shut: bool, probe: Callable) -> bool:
+static func _stop_at(t: Vector2i, gates_shut: bool, probe: Callable, built: Dictionary = {}) -> bool:
 	if probe.is_valid():
 		return bool(probe.call(t.x, t.y))
-	return _stops(t, gates_shut)
+	return _stops(t, gates_shut) or built_stops(built, t.x, t.y)
 
 
 static func _stops(t: Vector2i, gates_shut: bool) -> bool:
 	return stops_reach(t.x, t.y, gates_shut) or GameTown.blocks(t.x, t.y) or GameDungeonArt.blocks(t.x, t.y)
+
+
+## Whether the family's built overlay has a piece that stops a reach on the ground-floor tile (x, z): one dictionary lookup.
+static func built_stops(built: Dictionary, x: int, z: int) -> bool:
+	if built.is_empty():
+		return false
+	return str(built.get("%d,%d,%d" % [x, GameBuild.SURFACE, z], "")) in BUILT_STOPS
 
 
 ## Whether the world leaves a tile free of trees and rocks: the wall itself and the way in and out of each gate.

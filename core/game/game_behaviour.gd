@@ -252,7 +252,7 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 				dir = Vector2.from_angle(heading)
 				step_len = speed * 0.5
 	if dir.length() > 0.0001 and step_len > 0.0:
-		var moved := _move(pos, dir.normalized(), step_len, bool(p["flier"]), view.get("walkable", Callable()))
+		var moved := _move(pos, dir.normalized(), step_len, bool(p["flier"]), view.get("walkable", Callable()), true)
 		if moved == pos and mode == "wander":
 			heading += PI * 0.5   # blocked: turn
 		pos = moved
@@ -277,7 +277,7 @@ static func drive_from(a: Dictionary, from: Vector2, view: Dictionary, speed_mul
 	var away := pos - from
 	if away.length() < 0.001:
 		away = Vector2.from_angle(float(int(a["uid"]) % 8) * PI * 0.25)
-	var moved := _move(pos, away.normalized(), float(p["speed"]) * speed_mult, bool(p["flier"]), view.get("walkable", Callable()))
+	var moved := _move(pos, away.normalized(), float(p["speed"]) * speed_mult, bool(p["flier"]), view.get("walkable", Callable()), true)
 	next["x"] = moved.x
 	next["z"] = moved.y
 	next["mode"] = "flee"
@@ -295,34 +295,87 @@ static func _route(view: Dictionary, pos: Vector2, aim: Vector2) -> Vector2:
 	return aim
 
 
-## One step of `dist` along `dir`, held off ground that cannot be walked: if it is blocked, try each axis alone.
-static func _move(pos: Vector2, dir: Vector2, dist: float, flier: bool, walkable: Variant) -> Vector2:
+## One step of `dist` along `dir`, held off ground that cannot be walked: if it is blocked, try each axis alone. A step is walked
+## tile by tile (`_step_clear`) when `whole` (a creature's step), so a fast creature does not jump a wall one tile thick nor squeeze between two
+## solids that meet at a corner; companions (who follow a router's tiles) test only where the step ends, as before.
+static func _move(pos: Vector2, dir: Vector2, dist: float, flier: bool, walkable: Variant, whole: bool = false) -> Vector2:
 	var cand := pos + dir * dist
 	if flier or not (walkable is Callable) or not (walkable as Callable).is_valid():
 		return cand
 	var w: Callable = walkable
-	if w.call(cand.x, cand.y):
-		return cand
+	if not whole:
+		if w.call(cand.x, cand.y):
+			return cand
+		var bx := Vector2(pos.x + dir.x * dist, pos.y)
+		var bz := Vector2(pos.x, pos.y + dir.y * dist)
+		var first := bx if absf(dir.x) >= absf(dir.y) else bz
+		var second := bz if absf(dir.x) >= absf(dir.y) else bx
+		if w.call(first.x, first.y):
+			return first
+		if w.call(second.x, second.y):
+			return second
+		return pos
+	if _step_clear(w, pos, cand) or not w.call(pos.x, pos.y):
+		return cand   # (one already standing on ground it cannot walk, a wall built under it, walks off it)
 	var ax := Vector2(pos.x + dir.x * dist, pos.y)
 	var az := Vector2(pos.x, pos.y + dir.y * dist)
 	if absf(dir.x) >= absf(dir.y):
-		if w.call(ax.x, ax.y):
+		if _step_clear(w, pos, ax):
 			return ax
-		if w.call(az.x, az.y):
+		if _step_clear(w, pos, az):
 			return az
 	else:
-		if w.call(az.x, az.y):
+		if _step_clear(w, pos, az):
 			return az
-		if w.call(ax.x, ax.y):
+		if _step_clear(w, pos, ax):
 			return ax
 	return pos
 
 
-## A view of the generated world for a dynasty: ground creatures keep off open water and out of the sea.
+## Whether a straight step from `a` to `b` stays on walkable ground: every tile it enters (sampled every quarter tile; nothing is asked
+## while it stays in one tile) can be walked, and a diagonal from one tile to the next has both tiles beside it walkable (as
+## GamePath's walker: no cutting a corner).
+static func _step_clear(w: Callable, a: Vector2, b: Vector2) -> bool:
+	var last := Vector2i(floori(a.x), floori(a.y))
+	var end := Vector2i(floori(b.x), floori(b.y))
+	if end == last:
+		return w.call(b.x, b.y)
+	var n := maxi(1, int(ceil(a.distance_to(b) / 0.25)))
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / float(n))
+		var t := Vector2i(floori(p.x), floori(p.y))
+		if t == last:
+			continue
+		if t.x != last.x and t.y != last.y and not (w.call(float(t.x) + 0.5, float(last.y) + 0.5) and w.call(float(last.x) + 0.5, float(t.y) + 0.5)):
+			return false
+		if not w.call(p.x, p.y):
+			return false
+		last = t
+	return true
+
+
+## A view of the generated world for a dynasty: ground creatures keep off what a walker cannot cross (GamePath.world_ground): open
+## water, a town's wall and its buildings, a gate's passage while the gates are shut (GameWalls.shut_now, read when the view is made),
+## dungeon art, waygates, the family's solid built pieces (walls, furniture; a door, floor or road is walked, as pathing.json says) and
+## a tree or rock outcrop that blocks a walker. Fliers ignore all of it (`_move`). (Companions replace `walkable` with their own,
+## GameCompanions.walker_ok.)
 static func world_view(d: GameDynasty, targets: Array, night: bool = false) -> Dictionary:
+	var shut := GameWalls.shut_now(d)
 	return {"targets": targets, "night": night, "walkable": func(x: float, z: float) -> bool:
-		var t := GameWorldGen.tile(d, int(floor(x)), int(floor(z)))
-		return not t["water"] and not GameWalls.blocks(int(floor(x)), int(floor(z))) and not GameDungeonArt.blocks(int(floor(x)), int(floor(z))) and not GameGates.blocks(d, int(floor(x)), int(floor(z)))}
+		return ground_walkable(d, int(floor(x)), int(floor(z)), shut)}
+
+
+## Whether a ground creature may stand on the tile (x, z) of the open world (see `world_view`). The cheap lookups come first.
+static func ground_walkable(d: GameDynasty, x: int, z: int, shut: bool, trees: bool = true) -> bool:
+	if GameWalls.stops_reach(x, z, shut) or GamePath.solid_built(d.built, x, z) or GameTown.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z):
+		return false
+	if not trees:
+		return GameWorldGen.in_bounds(x, z) and not GameWorldGen.water_at(d.seed_value, x, z)
+	var t := GameWorldGen.tile(d, x, z)
+	if bool(t["water"]):
+		return false
+	var node: Dictionary = t["node"]
+	return node.is_empty() or not bool((GamePath.data()["node_blocks"] as Dictionary).get(str(node["kind"]), false)) or GameWoods.is_down(d, x, z)
 
 
 # ---------------------------------------------------------------- the data

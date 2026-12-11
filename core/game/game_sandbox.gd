@@ -332,6 +332,7 @@ func refresh() -> void:
 	if room <= 0 or d.world_seconds < rest_until:
 		return   # a full crowd, or the breather after a fight: nothing new comes
 	var found: Array = []   # [roll, x, z, id]
+	var shut_now := GameWalls.shut_now(d)
 	for dz in range(-radius, radius + 1):
 		for dx in range(-radius, radius + 1):
 			var x := heir.x + dx
@@ -349,6 +350,8 @@ func refresh() -> void:
 			var r := keep_roll.randf()
 			if r >= share:
 				continue
+			if not bool(GameBehaviour.params(id)["flier"]) and not GameBehaviour.ground_walkable(d, x, z, shut_now, true):
+				continue   # a ground creature does not start inside a tree, a wall or a building it could never walk out of
 			if in_town(x, z) or GameSmoke.covers(d, float(x) + 0.5, float(z) + 0.5) or GameCamp.covers(self, float(x) + 0.5, float(z) + 0.5):
 				continue   # none within a town's walls or cleared ground, none in a smoke pot's cloud and none in a camp fire's ring
 			found.append([r, x, z, id])
@@ -1262,7 +1265,29 @@ func build_check(kind: String, dx: int, dz: int) -> String:
 	if space != "world":
 		return _text("indoors")
 	var t := heir + Vector2i(dx, dz)
+	var who := standing_problem(kind, t.x, build_y(), t.y)
+	if who != "":
+		return who
 	return GameBuild.check(d, kind, t.x, build_y(), t.y, build_timber)
+
+
+## Why a solid piece (pathing.json: a wall, furniture, a roof) cannot go in a cell because the heir or a companion stands in it, or "".
+## A floor, road, door or stairs can be laid under someone's feet.
+func standing_problem(kind: String, x: int, y: int, z: int) -> String:
+	if not bool((GamePath.data()["built"] as Dictionary).get(kind, {}).get("solid", false)):
+		return ""
+	if heir.x == x and heir.y == z and heir_y == y:
+		return GameBuild.text("someone_there", {"who": d.heir.name})
+	if y != GameBuild.SURFACE:
+		return ""
+	for a in companions:
+		if floori(float(a["x"])) == x and floori(float(a["z"])) == z:
+			var name := str(a["id"])
+			for m in d.party.members:
+				if str(m["id"]) == name:
+					name = str(m["name"])
+			return GameBuild.text("someone_there", {"who": name})
+	return ""
 
 
 ## Takes the piece on the tile `dx, dz` from the heir down, with its refund (GameBuild.remove): {ok, text}.
@@ -1386,6 +1411,9 @@ func build(kind: String, dx: int, dz: int) -> Dictionary:
 	if space != "world":
 		return {"ok": false, "text": _text("indoors")}
 	var to := heir + Vector2i(dx, dz)
+	var who := standing_problem(kind, to.x, build_y(), to.y)
+	if who != "":
+		return {"ok": false, "text": who}
 	var out := GameBuild.place(d, kind, to.x, build_y(), to.y, build_timber)
 	if out["ok"]:
 		log.append({"kind": "build", "text": str(out["text"])})
@@ -1411,6 +1439,11 @@ func build_house(w: int, h: int, dx: int, dz: int) -> Dictionary:
 	if build_level != 0:
 		return {"ok": false, "text": _text("house_ground"), "rect": Rect2i()}
 	var door := heir + Vector2i(dx, dz)
+	for step in GameBuild.house_plan(w, h, door.x, door.y):
+		var at: Vector3i = step["at"]
+		var who := standing_problem(str(step["kind"]), at.x, at.y, at.z)
+		if who != "":
+			return {"ok": false, "text": GameBuild.text("house_failed", {"w": w, "h": h, "why": who}), "rect": house_rect(w, h, dx, dz)}
 	var out := GameBuild.build_house(d, w, h, door.x, door.y, true, build_timber)
 	out["rect"] = house_rect(w, h, dx, dz)
 	if out["ok"]:
@@ -1428,7 +1461,7 @@ func reaches_heir(a: Dictionary, rng: float) -> bool:
 	var at := Vector2(float(a["x"]), float(a["z"]))
 	if at.distance_to(heir_point()) > rng:
 		return false
-	return GameWalls.line_clear(at, heir_point(), GameWalls.shut_now(d), float(setting("reach_step")))
+	return GameWalls.line_clear(at, heir_point(), GameWalls.shut_now(d), float(setting("reach_step")), Callable(), d.built)
 
 
 ## The creatures inside a smoke cloud give up whatever they were doing and go out of it (GameBehaviour.drive_from): no dice, and the

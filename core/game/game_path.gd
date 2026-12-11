@@ -57,6 +57,17 @@ static func world_ground(d: GameDynasty, built: Variant = null, site: String = G
 	return {"surface": surface, "dug": func(x: int, y: int, z: int) -> bool: return GameMine.is_dug(d, site, x, y, z), "built": d.built if built == null else built, "max_depth": int(GameMine.setting("max_depth"))}
 
 
+## Whether the family has built something solid (pathing.json `built`: a wall, furniture) on the ground-floor tile (x, z) of a
+## `built` overlay ({"x,y,z": kind}). One dictionary lookup; nothing is made when nothing is built.
+static func solid_built(built: Dictionary, x: int, z: int) -> bool:
+	if built.is_empty():
+		return false
+	var k: Variant = built.get("%d,%d,%d" % [x, SURFACE, z])
+	if k == null:
+		return false
+	return bool((data()["built"] as Dictionary).get(str(k), {}).get("solid", false))
+
+
 static func _built_kind(ground: Dictionary, c: Vector3i) -> Dictionary:
 	var k: Variant = ground.get("built", {}).get(key(c), null)
 	return data()["built"].get(str(k), {}) if k != null else {}
