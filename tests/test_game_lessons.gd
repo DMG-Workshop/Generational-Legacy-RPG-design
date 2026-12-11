@@ -10,6 +10,7 @@ const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const LessonPanel := preload("res://ui/play/lesson_panel.gd")
+const DeathPanel := preload("res://ui/play/death_panel.gd")
 const DIR := "user://test_lessons/"
 
 var checks := 0
@@ -39,6 +40,8 @@ func _run() -> void:
 	await test_offer()
 	await test_panel()
 	await test_screens()
+	await test_waits_and_clears()
+	await test_battle()
 	print("lessons tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -226,5 +229,159 @@ func test_screens() -> void:
 	ok(d.rng.state == rng, "no die is drawn")
 	ok(JSON.stringify(d.to_dict()).length() > 0 and not JSON.stringify(d.to_dict()).contains("lesson"), "nothing of the lessons is in the save")
 	ok(before != "", "the house was made")
+	app.queue_free()
+	await process_frame
+
+
+## What of a control shows: its rect cut by every ancestor that clips its contents.
+func _shown(c: Control) -> Rect2:
+	var r := c.get_global_rect()
+	var n := c.get_parent()
+	while n != null:
+		if n is Control and (n as Control).clip_contents:
+			r = r.intersection((n as Control).get_global_rect())
+		n = n.get_parent()
+	return r
+
+
+## The visible, enabled buttons (not the card's own) that the card overlaps.
+func _covered(app: Node, card: Control) -> Array:
+	var out: Array = []
+	for b in app.find_children("*", "Button", true, false):
+		var btn := b as Button
+		if card.is_ancestor_of(btn) or btn.disabled or not btn.is_visible_in_tree():
+			continue
+		var r := _shown(btn)
+		if r.has_area() and r.intersects(card.get_global_rect()):
+			out.append(btn.text if btn.text != "" else str(btn.name))
+	return out
+
+
+## An offer waits while the intro, the pause screen or another panel that waits for an answer is up, never covers a button (at 1280x720,
+## at UI scale 1.25 and on a phone), and an open-world offer is dropped, unanswered, when the player leaves the open world.
+func test_waits_and_clears() -> void:
+	for cfg in [[Vector2i(1280, 720), 1.0, false], [Vector2i(1280, 720), 1.25, false], [Vector2i(844, 390), 1.0, true]]:
+		DirAccess.remove_absolute(UiSettings.path)
+		UiSettings.lessons_later = []
+		UiSettings.force_mobile = 1 if cfg[2] else 0
+		UiSettings.force_touch = 1 if cfg[2] else 0
+		root.size = cfg[0]
+		var app: GameApp = GameApp.new()
+		root.add_child(app)
+		await process_frame
+		app.set_ui_scale(cfg[1])
+		await process_frame
+		var tag := "%s %d%%" % [str(cfg[0]), int(round(cfg[1] * 100.0))]
+		app.new_game("Tess", "warrior", "faetouched", 44, "human")
+		app.dynasty.pending_event = {}
+		app.show_state()
+		await process_frame
+		await process_frame
+		ok(_find(app.current, "LessonTitle") != null, "%s: the intro is up" % tag)
+		var card: Control = LessonOffer.offer(app.current, "board")
+		await process_frame
+		card._place()
+		ok(card != null and not card.showing, "%s: no offer shows while the intro is up" % tag)
+		_find(app.current, "Skip").pressed.emit()
+		await process_frame
+		card._place()
+		ok(card.showing and _covered(app, card).is_empty(), "%s: with the intro gone it shows, over no button %s" % [tag, str(_covered(app, card))])
+		card.not_now()
+		await process_frame
+		app.show_sandbox()
+		await process_frame
+		await process_frame
+		card = _find(app, LessonOffer.NODE)
+		ok(card != null and card.lesson["trigger"] == "open_world", "%s: the open world offers getting about" % tag)
+		if card == null:
+			app.queue_free()
+			await process_frame
+			continue
+		card._place()
+		ok(card.showing and _covered(app, card).is_empty(), "%s: the open world's offer covers no button %s" % [tag, str(_covered(app, card))])
+		var pause: Control = app.current.open_pause()
+		await process_frame
+		card._place()
+		ok(not card.showing, "%s: the pause screen hides the offer" % tag)
+		pause.queue_free()
+		await process_frame
+		await process_frame
+		card._place()
+		ok(card.showing and _covered(app, card).is_empty(), "%s: and it comes back when the pause screen closes" % tag)
+		app.show_state()   # back to the life screen
+		await process_frame
+		await process_frame
+		if is_instance_valid(card):
+			card._place()
+		await process_frame
+		ok(not is_instance_valid(card) or card.is_queued_for_deletion(), "%s: leaving the open world drops its offer" % tag)
+		ok("getting_about" not in UiSettings.lessons_seen() and "getting_about" not in UiSettings.lessons_later, "%s: unanswered, so it is asked again" % tag)
+		var other := _find(app, LessonOffer.NODE)
+		ok(other == null or other.lesson["trigger"] != "open_world", "%s: no open-world question on the life screen" % tag)
+		app.queue_free()
+		await process_frame
+	UiSettings.force_mobile = 0
+	UiSettings.force_touch = 0
+	root.size = Vector2i(1280, 720)
+
+
+## The battle lesson is offered when the first fight is over, not over the commands, and clear of every button; the lesson it opens over
+## a fight is a dimmed overlay (never a pane), and an auto-battle waits behind it.
+func test_battle() -> void:
+	DirAccess.remove_absolute(UiSettings.path)
+	UiSettings.lessons_later = []
+	UiSettings.set_intro_seen(true)
+	root.size = Vector2i(1280, 720)
+	var app: GameApp = GameApp.new()
+	root.add_child(app)
+	await process_frame
+	app.set_ui_scale(1.0)
+	app.new_game("Tess", "warrior", "faetouched", 44, "human")
+	var d: GameDynasty = app.dynasty
+	d.pending_event = {}
+	d.heir.level = 30
+	for c in app.get_children():
+		if c.name == LessonOffer.NODE:
+			c.free()
+	d.auto_battle = false
+	d.start_hunt("hunt")
+	app.show_state()
+	await process_frame
+	await process_frame
+	var bv: Control = app.current
+	var card := _find(app, LessonOffer.NODE)
+	ok(card == null, "no lesson is offered while the commands are up")
+	# auto-battle waits behind a lesson opened over the fight
+	bv.set_auto(true)
+	var c2: Control = LessonOffer.offer(bv, "battle")
+	await process_frame
+	var p: Control = c2.show_lesson()
+	await process_frame
+	ok(not p.has_meta("pane") and p.get_child(0) is ColorRect, "the lesson over a fight is a dimmed overlay")
+	ok(bv._held(), "the fight knows a lesson is open over it")
+	var at: int = d.battle.log.size()
+	await create_timer(1.6).timeout
+	ok(d.battle != null and d.battle.log.size() == at, "auto-battle waits while the lesson is open")
+	p.queue_free()
+	await create_timer(1.6).timeout
+	ok(d.battle == null or d.battle.log.size() > at or bv.result_shown, "and goes on when it closes")
+	# after the fight
+	UiSettings.set_lessons(true)
+	DirAccess.remove_absolute(UiSettings.path)
+	UiSettings.set_intro_seen(true)
+	UiSettings.lessons_later = []
+	if not bv.result_shown:
+		bv.set_auto(false)
+		for e in d.battle.enemies:
+			e["hp"] = 0
+		d.battle.result = "victory"
+		bv._show_result()
+	await process_frame
+	await process_frame
+	card = _find(app, LessonOffer.NODE)
+	ok(card != null and card.lesson["trigger"] == "battle", "the first fight over, the council offers how a battle goes")
+	if card != null:
+		card._place()
+		ok(card.showing and _covered(app, card).is_empty(), "clear of every button %s" % str(_covered(app, card)))
 	app.queue_free()
 	await process_frame

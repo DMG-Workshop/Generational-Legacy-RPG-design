@@ -9,6 +9,7 @@ const Kit := preload("res://ui/play/ui_kit.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const LessonPanel := preload("res://ui/play/lesson_panel.gd")
+const FreeSpot := preload("res://ui/play/free_spot.gd")
 
 const NODE := "LessonOffer"
 
@@ -18,6 +19,8 @@ static var enabled := DisplayServer.get_name() != "headless"
 
 var lesson: Dictionary = {}
 var screen: Control   # where Show me opens the lesson (the screen under the card)
+var showing := false   # false while it waits (laid out off the screen, faded and its keys shut, so its true size is known)
+var _wait := 0.0
 
 
 ## Offers the lesson of `trigger` over `host`'s app, if one is due. Returns the card, or null.
@@ -89,17 +92,59 @@ func _ready() -> void:
 	var never := Kit.button(GameLessons.text("never"), never_ask, Vector2(0, 34))
 	never.name = "Never"
 	keys.add_child(never)
+	_show(false)   # shown by _place once nothing waits for an answer and a spot clear of every button is found
 	_place.call_deferred()
-	resized.connect(_place)
 
 
-## Bottom right, clear of the edges.
+func _process(delta: float) -> void:
+	_wait += delta
+	if _wait >= 0.25:
+		_wait = 0.0
+		_place()
+
+
+## The card never covers a control and never asks over something that waits for an answer: while a panel, the pause screen, a popup or
+## a lesson is open it stays hidden, and it sits in the first spot (bottom right, top right, bottom left, top left, then the middles of
+## the sides) that overlaps no button; with none free it waits. Its screen gone (the player left the open world, the fight ended), the
+## question is dropped unanswered: it is asked again the next time.
 func _place() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
-	var room := UiSettings.room(self)
+	if screen == null or not is_instance_valid(screen) or not screen.is_inside_tree() or screen.is_queued_for_deletion():
+		queue_free()
+		return
+	var top := get_parent()
+	if FreeSpot.modal_open(top, [self]):
+		_show(false)
+		return
 	size = Vector2(custom_minimum_size.x, 0)
-	position = Vector2(room.x - size.x - 16.0, room.y - get_combined_minimum_size().y - 36.0)
+	var sz := Vector2(custom_minimum_size.x, get_combined_minimum_size().y)
+	var area := Rect2(UiSettings.insets.position, UiSettings.room(self))
+	var m := 12.0
+	var l := area.position.x + m
+	var r := area.end.x - sz.x - m
+	var t := area.position.y + m
+	var b := area.end.y - sz.y - m
+	var mid_y := area.position.y + (area.size.y - sz.y) * 0.5
+	var mid_x := area.position.x + (area.size.x - sz.x) * 0.5
+	var spots: Array = []
+	for p in [Vector2(r, b), Vector2(r, t), Vector2(l, b), Vector2(l, t), Vector2(r, mid_y), Vector2(l, mid_y), Vector2(mid_x, b), Vector2(mid_x, t)]:
+		spots.append(Rect2(p, sz))
+	var i := FreeSpot.first_free(spots, FreeSpot.button_rects(top, [self]))
+	_show(i >= 0)
+	if i >= 0:
+		position = (spots[i] as Rect2).position
+
+
+## Shows the card, or keeps it waiting: off the screen (so it covers nothing), see-through, its keys shut and out of the focus order.
+func _show(on: bool) -> void:
+	showing = on
+	modulate.a = 1.0 if on else 0.0
+	for b in find_children("*", "BaseButton", true, false):
+		(b as BaseButton).disabled = not on
+		(b as BaseButton).focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
+	if not on:
+		position = Vector2(-100000, -100000)
 
 
 ## Show me: the lesson opens over the screen and is marked read.
@@ -108,8 +153,9 @@ func show_lesson() -> Control:
 	var host: Control = screen if screen != null and is_instance_valid(screen) and screen.is_inside_tree() else get_parent()
 	var p: Control = LessonPanel.new()
 	p.lesson_id = str(lesson["id"])
-	p.set_meta("modal", true)
-	p.set_meta("pane", "lesson_panel")
+	p.set_meta("modal", true)   # a fight behind it waits (BattleView._held)
+	if host.has_method("open_pause"):   # over the open world on a desktop window: a pane; elsewhere (a fight) a dimmed overlay
+		p.set_meta("pane", "lesson_panel")
 	p.z_index = 30   # over the world map, which sits at 20
 	host.add_child(p)
 	queue_free()
