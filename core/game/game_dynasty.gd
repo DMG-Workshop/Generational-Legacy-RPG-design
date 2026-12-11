@@ -1238,36 +1238,42 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary) -> GameDynasty:
 	GameData.load_all()
 	var g := GameDynasty.new()
-	g.seed_value = int(d["seed"])
+	g.seed_value = GameLoad.whole(d.get("seed"), 0, -9223372036854775807, 9223372036854775807) if typeof(d.get("seed")) == TYPE_INT else int(GameLoad.num(d.get("seed"), 0.0, -9.2e18, 9.2e18))
 	g.rng.seed = g.seed_value
-	g.rng.state = int(d["rng_state"])
-	g.dynasty_name = d["dynasty_name"]
-	g.gen = int(d["gen"])
-	g.heir = GameHeir.from_dict(d["heir"])
+	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
+	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))
+	g.gen = GameLoad.whole(d.get("gen"), 1, 1, GameAges.max_generations())
+	g.heir = GameHeir.from_dict(GameLoad.dict(d.get("heir")))
 	g.heir.spell_news.append_array(g.heir.learn_spells())   # a spell list grown since the save
-	g.state = d["state"]
-	g.history = _ints(Array(d["history"]))
+	g.state = _known_state(d.get("state"))
+	g.history = GameLoad.dicts(_ints(GameLoad.arr(d.get("history")))).map(func(r): return clean_record(r))
 	g.ages = GameAges.from_dict(d.get("ages"), g)
-	g.echoes = Array(d["echoes"])
-	for e in g.echoes:
-		e["gen"] = int(e["gen"])
-		e["strength"] = snappedf(float(e["strength"]), GameFate.STEP)
-	g.heirlooms = GameHeirlooms.load_list(_ints(Array(d["heirlooms"])))
-	g.slain_bosses = _ints(d["slain_bosses"])
+	g.echoes = []
+	for e in GameLoad.dicts(d.get("echoes")):
+		if typeof(e.get("kind")) != TYPE_STRING:   # an echo of no kind is no echo
+			continue
+		e["gen"] = GameLoad.whole(e.get("gen"), 1, 1)
+		e["strength"] = snappedf(GameLoad.num(e.get("strength"), 0.0, -1000.0, 1000.0), GameFate.STEP)
+		for k in ["key", "text"]:
+			if typeof(e.get(k)) != TYPE_STRING:
+				e[k] = ""
+		g.echoes.append(e)
+	g.heirlooms = GameHeirlooms.load_list(_ints(GameLoad.arr(d.get("heirlooms"))))
+	g.slain_bosses = GameLoad.nums(_ints(GameLoad.dict(d.get("slain_bosses"))))
 	GameAges.wake_legends(g)
 	g.heir.heirloom_bonus = g.heirloom_bonus()
-	g.pending_archetype = d["pending_archetype"]
-	for c in d["candidates"]:
+	g.pending_archetype = GameLoad.text(d.get("pending_archetype"))
+	for c in GameLoad.dicts(d.get("candidates")):
 		g.candidates.append(GameHeir.from_dict(c))
-	g.last_death = _ints(d["last_death"])
-	g.journal = Array(d["journal"])
-	g.next_id = int(d["next_id"])
-	g.total_hunts = int(d["total_hunts"])
-	g.killer_id = d.get("killer_id", "")
-	g.world = GameWorld.from_dict(d["world"]) if d.has("world") else GameWorld.create(g.rng)
-	g.flags = _ints(d.get("flags", {}))
-	g.quests = GameQuests.from_dict(d.get("quests", {}))
-	g.party = GameParty.from_dict(d.get("party", {}), g)
+	g.last_death = clean_record(_ints(GameLoad.dict(d.get("last_death"))))
+	g.journal = GameLoad.strs(d.get("journal"))
+	g.next_id = GameLoad.whole(d.get("next_id"), 1, 0)
+	g.total_hunts = GameLoad.whole(d.get("total_hunts"), 0, 0)
+	g.killer_id = GameLoad.text(d.get("killer_id", ""))
+	g.world = GameWorld.from_dict(d["world"]) if typeof(d.get("world")) == TYPE_DICTIONARY else GameWorld.create(g.rng)
+	g.flags = _ints(GameLoad.dict(d.get("flags", {})))
+	g.quests = GameQuests.from_dict(GameLoad.dict(d.get("quests", {})))
+	g.party = GameParty.from_dict(GameLoad.dict(d.get("party", {})), g)
 	g.house = GameHouse.from_dict(d.get("house", {}))
 	g.trials = GameTrials.load_state(d.get("trials", {}))
 	GameTrials.clean_with(g)   # a companion who has left the party is not in the trial under way
@@ -1303,9 +1309,9 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.map_pin = GameTravel.clean_pin(d.get("map_pin", {}))
 	g.map_pins = GameMapPins.clean(d.get("map_pins", []))
 	g.airship = GameAirship.load_state(d.get("airship", {}))
-	g.pending_event = _ints(d.get("pending_event", {}))
-	g.shop_state = _ints(d.get("shop_state", {}))
-	g.auto_battle = bool(d.get("auto_battle", false))
+	g.pending_event = _ints(GameLoad.dict(d.get("pending_event", {})))
+	g.shop_state = _ints(GameLoad.dict(d.get("shop_state", {})))
+	g.auto_battle = GameLoad.flag(d.get("auto_battle", false))
 	var ap = d.get("auto_party", {})
 	if typeof(ap) == TYPE_DICTIONARY:
 		for k in ["heir", "companion_default"]:
@@ -1324,6 +1330,8 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	# no heir is chosen past the last generation, or after a death that ends the line
 	if g.state == "succession" and (g.gen >= GameHardMode.last_gen(g) or GameHardMode.line_ends(g, cause if typeof(cause) == TYPE_STRING else "")):
 		GameAges.end_saga(g, [])
+	if g.state == "succession" and g.candidates.is_empty():   # a damaged save with no one to choose from: the heir lives on
+		g.state = "life"
 	_fill_sexes(g)
 	if typeof(d.get("battle")) == TYPE_STRING and g.state == "life":
 		g._restore_battle(str(d["battle"]))
@@ -1356,7 +1364,7 @@ func _restore_battle(text: String) -> void:
 		return
 	var saved: Dictionary = v["battle"]
 	var allies: Array = []
-	for a in saved.get("allies", []):
+	for a in GameLoad.arr(saved.get("allies", [])):
 		var m := party.member(str(a.get("id", ""))) if typeof(a) == TYPE_DICTIONARY else {}
 		if m.is_empty():
 			return
@@ -1371,11 +1379,44 @@ func _restore_battle(text: String) -> void:
 		command_round = GameRound.restore(v["round"], b, auto_party, party)
 
 
+## The state a save says it is in, when it is one: else "life" for a living heir, the way a save always resumes.
+static func _known_state(v: Variant) -> String:
+	if typeof(v) == TYPE_STRING and v in ["life", "succession", "ended"]:
+		return v
+	return "life"
+
+
+## A dead heir's record (history, last_death) as _die writes it, with any value of the wrong kind dropped (its
+## readers fall back to their defaults) and the name kept as text, so a damaged record never stops a screen.
+static func clean_record(r: Dictionary) -> Dictionary:
+	for k in ["gen", "level", "age", "gold", "battles_won"]:
+		if r.has(k) and not GameLoad.is_num(r[k]):
+			r.erase(k)
+		elif r.has(k):
+			r[k] = GameLoad.whole(r[k])
+	for k in ["class_id", "race_id", "cause", "archetype", "spouse"]:
+		if r.has(k) and typeof(r[k]) != TYPE_STRING:
+			r.erase(k)
+	if r.has("name") and typeof(r["name"]) != TYPE_STRING:
+		r["name"] = ""
+	for k in ["traits", "parents", "children", "titles"]:
+		if r.has(k):
+			r[k] = GameLoad.strs(r[k])
+	if r.has("kills"):
+		var kills := {}
+		var raw := GameLoad.dict(r["kills"])
+		for id in raw:
+			if GameLoad.is_num(raw[id]):
+				kills[id] = GameLoad.whole(raw[id], 0, 0)
+		r["kills"] = kills
+	return r
+
+
 ## JSON parsing turns every number into a float; restore whole numbers to ints.
 static func _ints(v: Variant) -> Variant:
 	match typeof(v):
 		TYPE_FLOAT:
-			return int(v) if v == floorf(v) else v
+			return int(v) if v == floorf(v) and absf(v) <= float(GameLoad.BIG) else v   # a huge number stays a float, never a wrapped int
 		TYPE_ARRAY:
 			return (v as Array).map(func(x): return _ints(x))
 		TYPE_DICTIONARY:

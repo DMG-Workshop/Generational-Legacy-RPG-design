@@ -382,16 +382,18 @@ func to_dict() -> Dictionary:
 
 static func from_dict(v: Dictionary) -> GameQuests:
 	var q := GameQuests.new()
-	for e in v.get("active", []):
+	for e in GameLoad.dicts(v.get("active", [])):
 		var id := str(e.get("id", ""))
 		if def(id).is_empty():
 			continue
-		q.active.append({"id": id, "progress": int(e.get("progress", 0)), "gen": int(e.get("gen", 1)), "by": str(e.get("by", ""))})
-	for id in v.get("done", []):
-		q.done.append(str(id))
-	var rec: Dictionary = v.get("record", {})
+		q.active.append({"id": id, "progress": GameLoad.whole(e.get("progress", 0), 0, 0), "gen": GameLoad.whole(e.get("gen", 1), 1, 1), "by": str(e.get("by", ""))})
+	for id in GameLoad.arr(v.get("done", [])):
+		if typeof(id) == TYPE_STRING:
+			q.done.append(id)
+	var rec := GameLoad.dict(v.get("record", {}))
 	for id in rec:
-		q.record[str(id)] = {"times": int(rec[id].get("times", 1)), "gen": int(rec[id].get("gen", 0))}
+		var r := GameLoad.dict(rec[id])
+		q.record[str(id)] = {"times": GameLoad.whole(r.get("times", 1), 1, 0), "gen": GameLoad.whole(r.get("gen", 0), 0, 0)}
 	for id in q.done:
 		if not q.record.has(id):
 			q.record[id] = {"times": 1, "gen": 0}

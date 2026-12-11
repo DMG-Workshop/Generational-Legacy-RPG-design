@@ -387,6 +387,7 @@
 		"replay_wrong_kind": "That is not a replay of this kind.",
 		"replay_no_game": "The replay does not say which game made it.",
 		"replay_newer": "This replay comes from a newer version of the game. Update the game to play it.",
+		"save_bad_version": "The save is damaged: its version number is not one this game knows.",
 		"replay_no_start": "The replay does not say how the dynasty began.",
 		"replay_seed": "The replay's seed is not a number.",
 		"replay_unknown_start": "The replay begins with a class, race or bloodline this game does not have.",

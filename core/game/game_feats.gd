@@ -556,7 +556,7 @@ static func load_into(h: GameHeir, v: Dictionary) -> void:
 	h.known_feats = []
 	var forgot: Array = []
 	var back := 0
-	for id in v.get("known_feats", []):
+	for id in GameLoad.arr(v.get("known_feats", [])):
 		var fid := str(id)
 		if def(fid).is_empty() or fid in h.known_feats or fid in forgot:
 			continue
@@ -566,17 +566,17 @@ static func load_into(h: GameHeir, v: Dictionary) -> void:
 			continue
 		h.known_feats.append(fid)
 	h.equipped_feats = []
-	for id in v.get("equipped_feats", []):
+	for id in GameLoad.arr(v.get("equipped_feats", [])):
 		if str(id) in h.known_feats and str(id) not in h.equipped_feats and h.equipped_feats.size() < slots(h) and rank_block(h, str(id)) == "":
 			h.equipped_feats.append(str(id))
-	h.feat_points = int(v.get("feat_points", 0)) + back
+	h.feat_points = GameLoad.whole(v.get("feat_points", 0), 0, 0, 1000000) + back
 	if not forgot.is_empty():
 		h.set_meta("feat_forgot", {"names": forgot.map(func(id): return feat_name(id)), "points": back})
 	elif h.has_meta("feat_forgot"):
 		h.remove_meta("feat_forgot")
-	h.feat_level = int(v.get("feat_level", h.level))
-	h.feat_news = Array(v.get("feat_news", [])).map(func(x): return int(x))
-	h.downtime = bool(v.get("downtime", false))
+	h.feat_level = GameLoad.whole(v.get("feat_level", h.level), h.level, 0, int(GameData.bal("level_cap")))
+	h.feat_news = GameLoad.arr(v.get("feat_news", [])).filter(func(x): return GameLoad.is_num(x)).map(func(x): return GameLoad.whole(x, 0, 0, int(GameData.bal("level_cap"))))
+	h.downtime = GameLoad.flag(v.get("downtime", false))
 
 
 # ---------------------------------------------------------------- text
