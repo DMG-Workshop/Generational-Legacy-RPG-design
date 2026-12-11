@@ -2,7 +2,8 @@
 ## that a plain bag id in the pack becomes a bag of its own; putting things in and taking them out; slots; bags in bags
 ## without limit and what that does to weight and to the most the heir can carry; the magic bag (lightens, and goes in
 ## no other bag, but other bags go in it); that a bag is not sold or left behind with things in it; saving and loading
-## (and an old save with no bags, and a damaged one); and that the autopilot never meets a bag.
+## (and an old save with no bags, and a damaged one); that no shop, trader or salvage takes a bag with things in it, a
+## thief takes a bag with all in it, and the next heir keeps what is in the bags; and that the autopilot never meets a bag.
 ## Run: godot --headless --path . -s res://tests/test_game_bags.gd
 extends SceneTree
 
@@ -30,6 +31,7 @@ func _run() -> void:
 	test_magic()
 	test_weight_and_room()
 	test_let_go()
+	test_let_go_everywhere()
 	test_saving()
 	test_autopilot()
 	print("bag tests: %d checks, %d failures" % [checks, fails])
@@ -205,6 +207,83 @@ func test_let_go() -> void:
 	ok(bag in h.inventory and GameBags.contents(h, bag) == ["iron_sword"], "nor sold: %s" % line)
 	GameBags.take(h, "iron_sword")
 	ok("leaves the" in GameCarry.drop(d, bag) and bag not in h.inventory, "an empty bag may be left behind")
+
+
+## Every other way an item leaves the pack (seed 36: a pawnbroker bought a pouch holding a satchel, a sack and a sword).
+func _nested(h: GameHeir) -> Array:
+	h.inventory = ["iron_sword"]
+	var pouch := _unbox(h, "pouch")
+	var satchel := _unbox(h, "satchel")
+	var sack := _unbox(h, "travel_sack")
+	GameBags.put(h, "iron_sword", sack)
+	GameBags.put(h, sack, satchel)
+	GameBags.put(h, satchel, pouch)
+	return [pouch, satchel, sack]
+
+
+func test_let_go_everywhere() -> void:
+	# a shop (the pawnbroker buys anything)
+	var d := _dyn()
+	var h := d.heir
+	var bags := _nested(h)
+	var pouch := str(bags[0])
+	d.world.location = "ironford"
+	d.world.visit("ironford")
+	d.world_seconds = fposmod(12.0 / 24.0 - float(GameDay.setting("start_phase")), 1.0) * float(GameDay.setting("day_seconds"))
+	ok(GameShops.buys("pawnbroker", pouch) and GameShops.is_open(d, "pawnbroker"), "the pawnbroker is open and buys bags")
+	var gold := h.gold
+	var line := GameShops.sell(d, "pawnbroker", pouch)
+	ok(h.inventory == [pouch] and h.gold == gold and GameBags.where(h, "iron_sword") == str(bags[2]), "a shop does not buy a bag with things in it: %s" % line)
+	ok("empty it first" in line, "and says why: %s" % line)
+	var w := GameCarry.carried(h)
+	var back := GameHeir.from_dict(JSON.parse_string(JSON.stringify(h.to_dict())))
+	ok(GameBags.where(back, "iron_sword") == str(bags[2]) and is_equal_approx(GameCarry.carried(back), w), "and nothing is lost on reload")
+	GameBags.take(h, "iron_sword")
+	GameBags.take(h, str(bags[2]))
+	GameBags.take(h, str(bags[1]))
+	line = GameShops.sell(d, "pawnbroker", pouch)
+	ok(pouch not in h.inventory and h.gold > gold, "an empty bag is sold: %s" % line)
+	# a trader in the wilds (none wants a bag today; one that did still would not buy a full one)
+	d = _dyn()
+	h = d.heir
+	bags = _nested(h)
+	var lm := {"kind": "traders_camp"}
+	var md: Dictionary = GameWildsTrade.def_of(lm)
+	var kept: Array = (md["wants_slots"] as Array).duplicate()
+	md["wants_slots"] = kept + [""]
+	ok(GameWildsTrade.wants(lm, str(bags[0])), "a trader made to want bags")
+	gold = h.gold
+	line = GameWildsTrade.sell(d, lm, str(bags[0]))
+	ok(h.inventory == [bags[0]] and h.gold == gold and GameBags.where(h, "iron_sword") == str(bags[2]), "does not buy a full one: %s" % line)
+	md["wants_slots"] = kept
+	# salvage
+	d = _dyn()
+	h = d.heir
+	bags = _nested(h)
+	var stores := GameCraft.materials(d).duplicate()
+	line = GameCraft.salvage(d, str(bags[0]))
+	ok(h.inventory == [bags[0]] and GameCraft.materials(d) == stores and GameBags.where(h, "iron_sword") == str(bags[2]), "a full bag is not broken up: %s" % line)
+	GameBags.take(h, str(bags[1]))
+	line = GameCraft.salvage(d, str(bags[0]))
+	ok(str(bags[0]) not in h.inventory and GameCraft.materials(d) != stores, "an empty one is: %s" % line)
+	# a thief takes the bag with all in it, leaving nothing behind to weigh or to save
+	d = _dyn()
+	h = d.heir
+	bags = _nested(h)
+	d.house[GameHouse.HALL] = 1
+	var bare := GameCarry.carried(h) - GameBags.weight(h, str(bags[0]))
+	var out := GameRaids.defend(d, "burglars")
+	ok(out[0]["k"] == "bad" and h.inventory.is_empty(), "burglars make off with the bag: %s" % out[0]["t"])
+	ok(h.bags.is_empty() and GameBags.where(h, "iron_sword") == null and is_equal_approx(GameCarry.carried(h), bare), "and all in it: %s" % str(h.bags))
+	# the next heir keeps the bags and what is in them
+	d = _dyn()
+	h = d.heir
+	bags = _nested(h)
+	var held := h.bags.duplicate(true)
+	d._die("old age")
+	d.choose_heir(0)
+	ok(d.heir != h and d.heir.inventory == [bags[0]] and d.heir.bags == held, "the next heir keeps what is in the bags: %s" % str(d.heir.bags))
+	ok(GameBags.where(d.heir, "iron_sword") == str(bags[2]) and GameBags.reachable(d.heir, "iron_sword"), "where it was")
 
 
 func test_saving() -> void:

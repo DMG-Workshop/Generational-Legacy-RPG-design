@@ -209,6 +209,9 @@ static func salvage(d: GameDynasty, item_id: String) -> String:
 	var h := d.heir
 	if item_id not in h.inventory:
 		return text("cannot_salvage", {"name": GameItems.item_name(item_id)})
+	var held := GameBags.why_not_let_go(h, item_id)
+	if held != "":
+		return held   # a bag is not broken up with things in it
 	var y := salvage_yield(item_id, h)
 	if y.is_empty():
 		return text("cannot_salvage", {"name": GameItems.item_name(item_id)})

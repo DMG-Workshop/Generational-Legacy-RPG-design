@@ -294,6 +294,9 @@ static func sell(d: GameDynasty, shop_id: String, id: String) -> String:
 		return text("not_in_pack", {"name": h.name, "item": GameItems.item_name(id)})
 	if not buys(shop_id, id):
 		return text("no_trade", {"shop": name_of(shop_id), "item": GameItems.item_name(id)})
+	var held := GameBags.why_not_let_go(h, id)
+	if held != "":
+		return held   # a bag is not sold with things in it
 	var gold := sell_price(d, shop_id, id)
 	h.inventory.erase(id)
 	if not GameItems.owns(h, id):
