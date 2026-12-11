@@ -433,7 +433,7 @@ static func talk(d: GameDynasty, space_id: String, p: Dictionary) -> Dictionary:
 				did = true
 		"hint":
 			lines.append(_hint(d, space_id, p, vals))
-	return {"ok": true, "text": "  ".join(lines), "dirty": [], "lines": lines, "person": str(p["id"]), "did": did, "cell": cell}
+	return {"ok": true, "text": " ".join(lines), "dirty": [], "lines": lines, "person": str(p["id"]), "did": did, "cell": cell}
 
 
 static func _hint(d: GameDynasty, space_id: String, p: Dictionary, vals: Dictionary) -> String:
@@ -594,16 +594,18 @@ static func use_thing(d: GameDynasty, space_id: String, found: Dictionary) -> Di
 			lines.append(str(given[-1]))
 		if given.is_empty():
 			lines.append(text("found_nothing"))
-		return {"ok": true, "text": "  ".join(lines), "dirty": [cell], "lines": lines}
+		return {"ok": true, "text": " ".join(lines), "dirty": [cell], "lines": lines}
 	# a feature
 	var tn := str(t["text"]).format({"h": d.heir.name})
 	if str(t["effect"]) == "heal":
 		if is_marked(d, "f", place, str(t["id"])):
 			return {"ok": false, "text": str(t["spent"]) if str(t["spent"]) != "" else text("spent"), "dirty": [], "lines": []}
+		if d.heir.hp >= d.heir.max_hp():   # nothing to mend: the feature is kept for when it is needed
+			return {"ok": false, "text": "%s %s" % [tn, text("not_hurt", {"h": d.heir.name})], "dirty": [], "lines": [tn]}
 		var amount := mini(maxi(1, int(round(float(d.heir.max_hp()) * float(t["pct"])))), d.heir.max_hp() - d.heir.hp)
 		d.heir.hp += amount
 		mark(d, "f", place, str(t["id"]))
-		return {"ok": true, "text": "%s  %s" % [tn, text("healed", {"h": d.heir.name, "n": amount})], "dirty": [cell], "lines": [tn]}
+		return {"ok": true, "text": "%s %s" % [tn, text("healed", {"h": d.heir.name, "n": amount})], "dirty": [cell], "lines": [tn]}
 	return {"ok": true, "text": tn, "dirty": [], "lines": [tn]}
 
 
@@ -646,7 +648,7 @@ static func validate() -> Array:
 	for k in ["refill_years", "foe_years", "min_foe_distance", "reach", "people_years"]:
 		if float(dat["settings"].get(k, 0)) <= 0.0:
 			bad.append("dungeons.json: settings.%s must be above 0" % k)
-	for k in ["opened", "empty", "found_gold", "found_materials", "found_nothing", "found_unique", "spotted", "spent", "boss_gone", "boss_stirs", "nothing_to_use", "healed", "found_key", "locked", "unlocked", "freed", "spell_turned"]:
+	for k in ["opened", "empty", "found_gold", "found_materials", "found_nothing", "found_unique", "spotted", "spent", "boss_gone", "boss_stirs", "nothing_to_use", "healed", "not_hurt", "found_key", "locked", "unlocked", "freed", "spell_turned"]:
 		if str(dat["text"].get(k, "")) == "":
 			bad.append("dungeons.json: the text '%s' is missing" % k)
 	for t in dat["traps"]:

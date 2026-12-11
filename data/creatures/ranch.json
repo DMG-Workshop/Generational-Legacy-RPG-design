@@ -132,6 +132,8 @@
     "mood_mid": "uneasy",
     "mood_low": "neglected",
     "age": "{years} years old, {mood}.",
+    "age_one": "1 year old, {mood}.",
+    "age_new": "Not a year old yet, {mood}.",
     "keep": "Keep: {gold} gold a year, paid by the heir as the years pass.",
     "sold": "{h} sells {name} the {species} for {gold} gold.",
     "freed": "{h} sets {name} the {species} free.",

@@ -505,6 +505,9 @@ static func set_level(d: GameDynasty, n: int) -> Dictionary:
 		h.xp = 0
 		h.hp = mini(h.hp, h.max_hp())
 		h.mp = mini(h.mp, h.max_mp())
+		return _yes(d, text("levelled_down", {"heir": h.name, "level": GameText.num(h.level)}))
+	else:
+		return _yes(d, text("levelled_same", {"heir": h.name, "level": GameText.num(h.level)}))
 	return _yes(d, text("levelled", {"heir": h.name, "level": GameText.num(h.level)}))
 
 
@@ -751,7 +754,7 @@ static func kill_all(d: GameDynasty, sb: GameSandbox = null) -> Dictionary:
 		return _no(text("nothing_to_kill"))
 	var n := sb.creatures.size()
 	sb.creatures = []
-	return _yes(d, text("killed", {"n": GameText.num(n)}))
+	return _yes(d, text("killed_one") if n == 1 else text("killed", {"n": GameText.num(n)}))
 
 
 ## Fills the open world round the heir with its creatures again, at once (the breather after a fight is set aside).
@@ -768,7 +771,8 @@ static func respawn(d: GameDynasty, sb: GameSandbox = null) -> Dictionary:
 		sb.refresh()
 	if sb.creatures.size() < cap:   # the world's thinning set aside: any tile round the heir that would spawn a creature does
 		_fill(sb, cap)
-	return _yes(d, text("respawned", {"n": GameText.num(sb.creatures.size() - before)}))
+	var came := sb.creatures.size() - before
+	return _yes(d, text("respawned_one") if came == 1 else text("respawned", {"n": GameText.num(came)}))
 
 
 ## Puts creatures on the tiles round the heir that spawn one (GameSpawn.spawn_at, keyed on the seed and tile, never the dynasty's
@@ -817,7 +821,8 @@ static func set_hour(d: GameDynasty, hour: float) -> Dictionary:
 		return _no(text("bad_hour"))
 	var span := float(GameDay.setting("day_seconds"))
 	var ahead := fposmod(hour / 24.0 - GameDay.phase(d), 1.0)
-	d.world_seconds = maxf(0.0, d.world_seconds + ahead * span)
+	# a hundredth of a game minute past the hour, so float rounding never shows the minute before it (22 read as 21:59)
+	d.world_seconds = maxf(0.0, d.world_seconds + ahead * span + span / 144000.0)
 	var nm := ""
 	for h in hours():
 		if is_equal_approx(float(h["hour"]), hour):

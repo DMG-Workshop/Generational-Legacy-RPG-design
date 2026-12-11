@@ -108,7 +108,7 @@ func test_quest_gate_and_master() -> void:
 	var t := GameTrials.trial("stone_lift")
 	var why := GameTrials.start(d, "stone_lift")
 	ok(GameTrials.active(d).is_empty(), "a trial is refused while its quest is not done")
-	ok(why.contains(str(t["master"]["name"])), "the refusal is the master's: %s" % why)
+	ok(why.contains(GameText.cap_first(str(t["master"]["name"]))) and why.begins_with(GameText.cap_first(str(t["master"]["name"]))), "the refusal is the master's: %s" % why)
 	d.world.location = "greenvale"
 	ok(GameTrials.step_block(d, "stone_lift") != "", "a visit step needs the heir at the place")
 	ok(GameTrials.do_step(d, "stone_lift").begins_with("Not yet"), "and says so")

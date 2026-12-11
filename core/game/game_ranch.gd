@@ -184,6 +184,16 @@ static func years_text(v: float) -> String:
 	return str(snappedf(v, 0.1)).trim_suffix(".0")
 
 
+## "4 years old, content.", "1 year old, ...", or "Not a year old yet, ..." for an age that shows as 0 (under a twentieth of a year).
+static func age_line(years: float, mood: String) -> String:
+	var shown := years_text(years)
+	if shown == "0":
+		return text("age_new", {"mood": mood})
+	if shown == "1":
+		return text("age_one", {"mood": mood})
+	return text("age", {"years": shown, "mood": mood})
+
+
 ## Time passes for the creatures: they are fed from the heir's gold (what cannot be paid is neglect), grow,
 ## and may spoil, wander off or die of old age. Lines are journalled and added to `msgs`.
 static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
@@ -371,7 +381,7 @@ static func validate() -> Array:
 	for c in GameData.creatures:
 		if GameBirth.born(str(c["id"])) != "none" and not dat["size_of"].has(str(c["id"])):
 			bad.append("ranch.json: '%s' is born but has no size (it would use the default)" % c["id"])
-	for k in ["hatches", "grows_up", "grows_old", "dies", "spoils", "leaves", "stage_egg", "stage_young", "stage_adult", "stage_elder", "mood_high", "mood_mid", "mood_low", "age", "keep", "sold", "freed", "sell", "free", "sure_sell", "sure_free", "house_row", "work_income", "work_line", "work_none", "work_income_head", "guard_head", "guard_saved"]:
+	for k in ["hatches", "grows_up", "grows_old", "dies", "spoils", "leaves", "stage_egg", "stage_young", "stage_adult", "stage_elder", "mood_high", "mood_mid", "mood_low", "age", "age_one", "age_new", "keep", "sold", "freed", "sell", "free", "sure_sell", "sure_free", "house_row", "work_income", "work_line", "work_none", "work_income_head", "guard_head", "guard_saved"]:
 		if not dat["text"].has(k):
 			bad.append("ranch.json: text.%s is missing" % k)
 	return bad

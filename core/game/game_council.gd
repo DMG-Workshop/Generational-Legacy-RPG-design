@@ -140,7 +140,7 @@ static func _speak(d: GameDynasty, c: Dictionary) -> Dictionary:
 	v["id"] = str(c["id"])
 	v["advisor"] = str(c["advisor"])
 	v["text"] = words
-	v["line"] = text("speaks", {"title": str(v["title"]).capitalize(), "name": v["name"], "text": words})
+	v["line"] = text("speaks", {"title": GameText.cap_first(str(v["title"])), "name": v["name"], "text": words})
 	return v
 
 
@@ -153,7 +153,7 @@ static func advice(d: GameDynasty, id: String) -> Dictionary:
 	v["id"] = ""
 	v["advisor"] = id
 	v["text"] = str(data()["idle"].get(id, ""))
-	v["line"] = text("speaks", {"title": str(v["title"]).capitalize(), "name": v["name"], "text": v["text"]})
+	v["line"] = text("speaks", {"title": GameText.cap_first(str(v["title"])), "name": v["name"], "text": v["text"]})
 	return v
 
 

@@ -137,7 +137,7 @@ static func track(d: GameDynasty, id: int) -> bool:
 ## "Camp: 212 tiles NE" for a pin from a tile.
 static func line(p: Dictionary, from: Vector2i) -> String:
 	var at := Vector2i(int(p["x"]), int(p["z"]))
-	return text("pin_under", {"name": p["name"], "tiles": GameTravel.tiles(from, at), "dir": GameTravel.compass(from, at)})
+	return text("pin_under", {"name": p["name"], "distance": GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at))})
 
 
 static func validate() -> Array:

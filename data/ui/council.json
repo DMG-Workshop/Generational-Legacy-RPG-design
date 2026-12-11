@@ -40,7 +40,7 @@
     "loremaster": "The world is wide and old. There is always more to learn in it."
   },
   "text": {
-    "panel_title": "The council of the {house}",
+    "panel_title": "The council of House {house}",
     "speaks": "{title} ({name}): {text}",
     "got_it": "Got it",
     "button": "Advisors",

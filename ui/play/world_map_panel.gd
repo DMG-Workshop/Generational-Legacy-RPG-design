@@ -534,7 +534,7 @@ func _ready() -> void:
 	for mk in GameWorldMap.town_markers(dynasty):
 		var id := str(mk["id"])
 		var c := GameTravel.card(dynasty, _from(), id)
-		var b := Kit.button(GameWorldMap.text("town_key", {"name": c["name"], "tiles": c["tiles"], "dir": c["dir"]}), func(): select(id), Vector2(0, 38))
+		var b := Kit.button(GameWorldMap.text("town_key", {"name": c["name"], "distance": GameTravel.distance(int(c["tiles"]), str(c["dir"]))}), func(): select(id), Vector2(0, 38))
 		b.name = "Town_" + id
 		b.tooltip_text = tip_for(id)
 		row.add_child(b)
@@ -580,7 +580,7 @@ func tip_for(id: String) -> String:
 	var c := GameTravel.card(dynasty, _from(), id)
 	if c.is_empty():
 		return ""
-	return "%s\n%s" % [GameWorldMap.text("card_title", {"name": c["name"], "kind": c["kind"]}), GameWorldMap.text("card_distance", {"tiles": c["tiles"], "dir": c["dir"], "heir": dynasty.heir.name})]
+	return "%s\n%s" % [GameWorldMap.text("card_title", {"name": c["name"], "kind": c["kind"]}), (GameWorldMap.text("card_here", {"heir": dynasty.heir.name, "name": c["name"]}) if int(c["tiles"]) <= 0 else GameWorldMap.text("card_distance", {"distance": GameTravel.distance(int(c["tiles"]), str(c["dir"])), "heir": dynasty.heir.name}))]
 
 
 ## The keys under the picture: zoom out, zoom in, and back to the heir (fingertip tall on a touch screen).
@@ -745,7 +745,7 @@ func _card_town() -> void:
 	title.name = "CardTitle"
 	col.add_child(title)
 	var dist_text := GameWorldMap.text("card_here", {"heir": dynasty.heir.name, "name": info["name"]}) if bool(info["here"]) and heir_tile.x >= 0 \
-		else GameWorldMap.text("card_distance", {"tiles": info["tiles"], "dir": info["dir"], "heir": dynasty.heir.name})
+		else GameWorldMap.text("card_distance", {"distance": GameTravel.distance(int(info["tiles"]), str(info["dir"])), "heir": dynasty.heir.name})
 	var dist := PanelSkin.label(_skin, dist_text, 15, Kit.TEXT)
 	dist.name = "CardDistance"
 	dist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -983,7 +983,7 @@ func _pin() -> void:
 	else:
 		GameTravel.set_pin(dynasty, selected)
 		var c := GameTravel.card(dynasty, _from(), selected)
-		_say(GameWorldMap.text("pin_set", {"name": c["name"], "tiles": c["tiles"], "dir": c["dir"]}), false)
+		_say(GameWorldMap.text("pin_set", {"name": c["name"], "distance": GameTravel.distance(int(c["tiles"]), str(c["dir"]))}), false)
 	_build_card()
 	canvas.queue_redraw()
 
