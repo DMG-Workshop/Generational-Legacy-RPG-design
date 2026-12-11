@@ -94,7 +94,7 @@
       "advisor": "marshal",
       "trigger": "battle",
       "title": "How a fight goes",
-      "ask": "Your first fight. Shall I tell you how a battle works?",
+      "ask": "That was your first fight. Shall I tell you how a battle works?",
       "pages": [
         "A fight goes in rounds. Each round you give your heir one command: Attack, Defend, a Skill, a Spell, a Feat, a Potion or Flee. Then the foes act.",
         "Click a foe to aim at it. Your companions each have a row of orders: Attack, Defend, a Skill or Auto. Auto lets them choose for themselves.",

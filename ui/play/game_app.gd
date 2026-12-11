@@ -23,6 +23,7 @@ const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const Toast := preload("res://ui/play/toast.gd")
 const SaveIcon := preload("res://ui/play/save_icon.gd")
 const ModsPanel := preload("res://ui/play/mods_panel.gd")
+const FreeSpot := preload("res://ui/play/free_spot.gd")
 var save_icon: Control   # the "Saved" icon (watches the dynasty in use)
 
 var dynasty: GameDynasty
@@ -44,6 +45,7 @@ var _stung := ""   # the death or ending the sting has already played for, so a 
 var safe_override := Rect2i()   # tests and screenshots: a pretend safe area, in window pixels
 var _safe_seen := Rect2i()
 var _safe_check := 0.0
+var _report_check := 0.0
 
 
 func _ready() -> void:
@@ -127,6 +129,10 @@ func apply_safe_area() -> void:
 
 ## Turning a phone end over moves the notch to the other side without resizing the window.
 func _process(delta: float) -> void:
+	_report_check += delta
+	if _report_check >= 0.2:
+		_report_check = 0.0
+		place_report()
 	if not UiSettings.is_mobile() or safe_override.size != Vector2i.ZERO:
 		return
 	_safe_check += delta
@@ -145,6 +151,7 @@ func _swap(screen: Control) -> void:
 	current = screen
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(screen)
+	place_report.call_deferred()
 
 
 ## Points saving and loading at a slot: new games, Continue and every autosave use its file from now on.
@@ -370,26 +377,60 @@ func open_report() -> Control:
 	if report_button != null:
 		report_button.visible = false
 		r.tree_exited.connect(func():
-			if report_button != null:
-				report_button.visible = true)
+			if is_inside_tree():
+				place_report.call_deferred())
 	return r
 
 
-## The small Report button every screen has (title, life, fight, open world and its pause screen and panels). It sits low in the
-## middle, faint until looked for, and is as tall as a touch target on a phone.
+## The small Report button every screen has (title, life, fight, open world and its pause screen and panels): faint until looked for,
+## as tall as a touch target on a phone, and set in a corner where no control is (place_report). It takes no focus: a keyboard or a pad
+## reaches the same report through the menus' Report a problem.
 func _make_report_button() -> void:
 	report_button = Button.new()
 	report_button.text = "Report"
 	report_button.name = "ReportButton"
 	report_button.focus_mode = Control.FOCUS_NONE
-	report_button.flat = true
-	report_button.modulate = Color(1, 1, 1, 0.55)
+	report_button.flat = false   # (a flat button draws no tab)
+	report_button.modulate = Color(1, 1, 1, 0.7)
+	var back := StyleBoxFlat.new()   # a dark tab, so the word reads over parchment, the map or a fight alike
+	back.bg_color = Color(0.05, 0.04, 0.08, 0.6)
+	back.set_corner_radius_all(4)
+	back.content_margin_left = 6
+	back.content_margin_right = 6
+	report_button.add_theme_stylebox_override("normal", back)
+	report_button.add_theme_stylebox_override("hover", back)
+	report_button.add_theme_stylebox_override("pressed", back)
 	report_button.add_theme_font_size_override("font_size", 12)
 	report_button.z_index = 50
-	report_button.custom_minimum_size = Vector2(64, UiSettings.tap_h(24))
-	report_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	report_button.custom_minimum_size = Vector2(56, UiSettings.tap_h(22))
+	report_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	report_button.pressed.connect(func(): open_report())
 	add_child(report_button)
+	place_report.call_deferred()
+
+
+## Moves the Report button to the first corner of the screens (bottom right, top right, bottom left, top left) that no visible button
+## overlaps, and hides it while the report is open or when every corner is taken (the menus' Report a problem is always there).
+func place_report() -> void:
+	if report_button == null or not is_inside_tree():
+		return
+	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
+		report_button.visible = false
+		return
+	report_button.custom_minimum_size = Vector2(56, UiSettings.tap_h(22))
+	var sz := report_button.get_combined_minimum_size()
+	report_button.size = sz
+	var area := Rect2(UiSettings.insets.position, UiSettings.room(self))
+	var gap := 2.0
+	var spots: Array = [
+		Rect2(area.end - sz - Vector2(gap, gap), sz),
+		Rect2(Vector2(area.end.x - sz.x - gap, area.position.y + gap), sz),
+		Rect2(Vector2(area.position.x + gap, area.end.y - sz.y - gap), sz),
+		Rect2(area.position + Vector2(gap, gap), sz)]
+	var i := FreeSpot.first_free(spots, FreeSpot.button_rects(self, [report_button]))
+	report_button.visible = i >= 0
+	if i >= 0:
+		report_button.position = (spots[i] as Rect2).position
 
 
 ## The menu's Tutorial tips: whether the first-heir tips show.
