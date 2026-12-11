@@ -70,7 +70,7 @@ func test_sites() -> void:
 	ok(GameTrials.site_hint(d, int(s["x"]), int(s["z"])).contains(str(s["name"])) and GameTrials.site_hint(d, int(s["x"]), int(s["z"])).contains(str(s["master"])), "the hint names the trial and the master: %s" % GameTrials.site_hint(d, int(s["x"]), int(s["z"])))
 	var rng_before := d.rng.state
 	var use := GameTrials.site_use(d, id)
-	ok(bool(use["ok"]) and str(use["open"]) == "trials" and str(use["text"]).contains(str(s["master"])), "Use makes the master speak and asks for the panel: %s" % use["text"])
+	ok(bool(use["ok"]) and str(use["open"]) == "trials" and str(use["text"]).contains(GameText.cap_first(str(s["master"]))), "Use makes the master speak and asks for the panel: %s" % use["text"])
 	ok(str(use["text"]).contains(str(GameTrials.trial(id)["lines"]["opening"])), "with the trial's opening line")
 	ok(d.rng.state == rng_before, "no die of the dynasty's is drawn")
 	d.heir.trials_done.append(id)
@@ -95,7 +95,7 @@ func test_sandbox() -> void:
 	ok(sb.place_line().contains(str(s["name"])), "the place line says a trial stands here")
 	var r := sb.use()
 	ok(bool(r["ok"]) and str(r.get("open", "")) == "trials" and str(r.get("trial", "")) == id, "Use at the site asks for the Trials panel")
-	ok(sb.log.back()["kind"] == "site" and str(sb.log.back()["text"]).contains(str(s["master"])), "and logs the master's words")
+	ok(sb.log.back()["kind"] == "site" and str(sb.log.back()["text"]).contains(GameText.cap_first(str(s["master"]))), "and logs the master's words")
 	sb.heir = Vector2i(int(s["x"]) + 30, int(s["z"]))
 	ok(not sb.place_line().contains(str(s["name"])), "far from it the place line says nothing of it")
 	ok(str(sb.use().get("open", "")) != "trials", "and Use does not open the panel")
@@ -123,7 +123,7 @@ func test_screen() -> void:
 	await process_frame
 	var panels := screen.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == TrialsPanel)
 	ok(panels.size() == 1 and (panels[0] as Control).has_meta("modal"), "Use at the site opens the Trials panel, modal")
-	ok(str(screen.last_line).contains(str(s["master"])), "and the master's words are the status line")
+	ok(str(screen.last_line).contains(GameText.cap_first(str(s["master"]))), "and the master's words are the status line")
 	screen.queue_redraw()
 	await process_frame
 	ok(true, "a frame with the master standing there draws")

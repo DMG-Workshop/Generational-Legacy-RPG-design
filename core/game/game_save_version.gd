@@ -10,20 +10,29 @@ extends RefCounted
 const CURRENT := 2
 
 
-## The version a save says it has: 1 when it says nothing readable.
+## The version a save says it has: 1 when it says none (saves from before versions were checked), 0 when what it
+## says is not a version (not a whole number from 1 up, or too big to be one), so it is never read.
 static func of(d: Dictionary) -> int:
-	var v = d.get("version", 1)
-	return int(v) if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT else 1
+	var v = d.get("version", null)
+	if v == null:
+		return 1
+	if typeof(v) == TYPE_INT:
+		return v if v >= 1 and v <= CURRENT + 1000000 else 0
+	if typeof(v) == TYPE_FLOAT and is_finite(v) and v == floorf(v) and v >= 1.0 and v <= float(CURRENT + 1000000):
+		return int(v)
+	return 0
 
 
-## Whether this game can read the save: it is not from a newer one.
+## Whether this game can read the save: its version is a real one, and not from a newer game.
 static func readable(d: Dictionary) -> bool:
-	return of(d) <= CURRENT
+	return of(d) >= 1 and of(d) <= CURRENT
 
 
 ## Upgrades `d` in place, step by step, to CURRENT. "" when it can be read, else why it cannot.
 static func upgrade(d: Dictionary) -> String:
 	var v := of(d)
+	if v < 1:
+		return GameMessages.text("life", "save_bad_version")
 	if v > CURRENT:
 		return GameMessages.text("life", "replay_newer")
 	while v < CURRENT:

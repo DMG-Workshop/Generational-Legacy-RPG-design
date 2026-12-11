@@ -147,5 +147,5 @@ func refresh() -> void:
 	var b := GameMiniMap.pin_bearing(dynasty, sb.heir, radius)
 	_pin_note.visible = not b.is_empty()
 	if not b.is_empty():
-		_pin_note.text = GameWorldMap.text("pin_under", {"name": b["place"], "tiles": b["distance"], "dir": b["dir"]})
+		_pin_note.text = GameWorldMap.text("pin_under", {"name": b["place"], "distance": GameTravel.distance(int(b["distance"]), str(b["dir"]))})
 	_dots.queue_redraw()

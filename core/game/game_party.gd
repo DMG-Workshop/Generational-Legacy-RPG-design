@@ -670,14 +670,14 @@ func to_dict() -> Dictionary:
 ## companions aged give everyone met an age from the data.
 static func from_dict(v: Dictionary, d: GameDynasty = null) -> GameParty:
 	var p := GameParty.new()
-	for raw in v.get("members", []):
+	for raw in GameLoad.arr(v.get("members", [])):
 		if typeof(raw) != TYPE_DICTIONARY or def(str(raw.get("id", ""))).is_empty() or p.has_member(str(raw["id"])):
 			continue
 		var id: String = str(raw["id"])
 		var m := {
-			"id": id, "name": str(raw.get("name", def(id)["name"])), "hp": int(raw.get("hp", 1)), "mp": int(raw.get("mp", 0)),
-			"level": int(raw.get("level", 1)), "gen": int(raw.get("gen", 1)), "due": float(raw.get("due", 0.0)),
-			"battles": int(raw.get("battles", 0)), "hired_gen": int(raw.get("hired_gen", 1)),
+			"id": id, "name": GameLoad.text(raw.get("name"), str(def(id)["name"])), "hp": GameLoad.whole(raw.get("hp", 1), 1), "mp": GameLoad.whole(raw.get("mp", 0), 0),
+			"level": GameLoad.whole(raw.get("level", 1), 1, 1, int(GameData.bal("level_cap"))), "gen": GameLoad.whole(raw.get("gen", 1), 1, 1), "due": GameLoad.num(raw.get("due", 0.0), 0.0),
+			"battles": GameLoad.whole(raw.get("battles", 0), 0), "hired_gen": GameLoad.whole(raw.get("hired_gen", 1), 1),
 			"diseases": GameDisease.load_list(raw.get("diseases", [])), "tree": GameSkillTree.load_member(raw.get("tree")),
 		}
 		if typeof(raw.get("auto")) == TYPE_BOOL:   # the player's Auto switch for this companion (see GameRound); absent or mistyped = never set
@@ -695,30 +695,30 @@ static func from_dict(v: Dictionary, d: GameDynasty = null) -> GameParty:
 			continue
 		var r: Dictionary = h[id]
 		var rec := {
-			"name": str(r.get("name", def(id)["name"])), "status": str(r.get("status", "dismissed")),
-			"gen": int(r.get("gen", 1)), "first_gen": int(r.get("first_gen", 1)), "battles": int(r.get("battles", 0)),
-			"fallen": Array(r.get("fallen", [])),
+			"name": GameLoad.text(r.get("name"), str(def(id)["name"])), "status": GameLoad.text(r.get("status"), "dismissed"),
+			"gen": GameLoad.whole(r.get("gen", 1), 1), "first_gen": GameLoad.whole(r.get("first_gen", 1), 1), "battles": GameLoad.whole(r.get("battles", 0), 0),
+			"fallen": GameLoad.strs(r.get("fallen", [])),
 		}
 		if rec["status"] == "fallen" and (rec["fallen"] as Array).is_empty():
 			rec["fallen"] = [def(id)["name"]]
 		# Before ageing, only the fallen had come before whoever holds the role now.
-		rec["line"] = int(r.get("line", (rec["fallen"] as Array).size()))
+		rec["line"] = GameLoad.whole(r.get("line", (rec["fallen"] as Array).size()), (rec["fallen"] as Array).size(), 0)
 		rec["fallen"] = _recent_fallen(rec["fallen"])
 		rec["past"] = []
-		for e in r.get("past", []):
+		for e in GameLoad.arr(r.get("past", [])):
 			if typeof(e) == TYPE_DICTIONARY:
-				rec["past"].append({"name": str(e.get("name", "")), "end": str(e.get("end", "died")), "age": int(e.get("age", 0)),
-					"year": int(e.get("year", 1)), "gen": int(e.get("gen", 1)), "served": bool(e.get("served", true)),
-					"battles": int(e.get("battles", 0))})
+				rec["past"].append({"name": GameLoad.text(e.get("name")), "end": GameLoad.text(e.get("end"), "died"), "age": GameLoad.whole(e.get("age", 0), 0),
+					"year": GameLoad.whole(e.get("year", 1), 1), "gen": GameLoad.whole(e.get("gen", 1), 1), "served": GameLoad.flag(e.get("served", true), true),
+					"battles": GameLoad.whole(e.get("battles", 0), 0)})
 				if e.has("cause"):
 					rec["past"].back()["cause"] = str(e["cause"])
 		for key in ["born", "rolled", "back_year"]:
 			if r.has(key):
-				rec[key] = float(r[key])
+				rec[key] = GameLoad.num(r[key], d.world.year if d != null else 0.0)
 		var away = r.get("away", {})
 		if typeof(away) == TYPE_DICTIONARY and not away.is_empty() and rec["status"] in ["dismissed", "left"]:
-			rec["away"] = {"diseases": GameDisease.load_list(away.get("diseases", [])), "year": float(away.get("year", 0.0)),
-				"hp_share": snappedf(float(away.get("hp_share", 1.0)), 0.0001), "tree": GameSkillTree.load_member(away.get("tree"))}
+			rec["away"] = {"diseases": GameDisease.load_list(away.get("diseases", [])), "year": GameLoad.num(away.get("year", 0.0), 0.0),
+				"hp_share": snappedf(GameLoad.num(away.get("hp_share", 1.0), 1.0), 0.0001), "tree": GameSkillTree.load_member(away.get("tree"))}
 			if typeof(away.get("auto")) == TYPE_BOOL:
 				rec["away"]["auto"] = away["auto"]
 		p.history[str(id)] = rec

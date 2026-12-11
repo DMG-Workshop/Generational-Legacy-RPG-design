@@ -167,6 +167,6 @@ static func describe(e: Dictionary) -> Dictionary:
 	return {
 		"name": str(e.get("name", "")), "stage": stage,
 		"line": origin
-			+ " " + GameRanch.text("age", {"years": GameRanch.years_text(float(e.get("age", 0.0))), "mood": GameRanch.mood_word(mood)})
+			+ " " + GameRanch.age_line(float(e.get("age", 0.0)), GameRanch.mood_word(mood))
 			+ (" " + work if work != "" else "") + (" " + " ".join(extra) if not extra.is_empty() else ""),
 	}

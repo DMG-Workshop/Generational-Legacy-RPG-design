@@ -81,7 +81,7 @@ static func timeline(d: GameDynasty) -> Array:
 			var lines: Array = by_gen[gen]
 			var race: String = str(GameData.races.get(str(n["race_id"]), {}).get("name", n["race_id"]))
 			var cls: String = str(GameData.classes.get(str(n["class_id"]), {}).get("name", n["class_id"]))
-			lines.append({"gen": gen, "kind": "heir", "text": text("tl_heir", {"name": n["name"], "race": race, "cls": cls})})
+			lines.append({"gen": gen, "kind": "heir", "text": text("tl_heir", {"name": n["name"], "a_race": GameText.a_an(race), "cls": cls})})
 			if str(n["spouse"]) != "":
 				lines.append({"gen": gen, "kind": "married", "text": text("tl_married", {"name": str(n["name"]).split(" ")[0], "spouse": n["spouse"]})})
 			if not (n["children"] as Array).is_empty():
@@ -90,7 +90,8 @@ static func timeline(d: GameDynasty) -> Array:
 				lines.append({"gen": gen, "kind": "living", "text": text("tl_living", {"name": n["name"], "level": n["level"]})})
 			else:
 				var age: int = int(ages.get("%d|%s" % [gen, n["name"]], 0))
-				lines.append({"gen": gen, "kind": "died", "text": text("tl_died", {"name": n["name"], "age": age, "cause": n["cause"]})})
+				var ended := text("tl_stepped_down", {"name": n["name"], "age": age}) if str(n["cause"]) == "stepped down" else text("tl_died", {"name": n["name"], "age": age, "cause": n["cause"]})
+				lines.append({"gen": gen, "kind": "died", "text": ended})
 	var ids := d.achievements.keys()
 	ids.sort()
 	for id in ids:

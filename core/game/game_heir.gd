@@ -330,24 +330,38 @@ func to_dict() -> Dictionary:
 	return out
 
 
+## A saved heir read back. Every field goes through GameLoad, so a damaged value loads as the default rather than
+## stopping the load; a class or race this game does not have (a removed mod's) loads as a known one.
 static func from_dict(d: Dictionary) -> GameHeir:
 	var h := GameHeir.new()
-	h.id = int(d["id"]); h.sex = str(d.get("sex", "")) if GameSex.valid(d.get("sex", "")) else ""; h.name = d["name"]; h.surname = d["surname"]; h.class_id = d["class_id"]
-	h.race_id = d.get("race_id", "human")
-	h.gen = int(d["gen"]); h.age = float(d["age"]); h.lifespan = float(d["lifespan"])
-	h.hazard_age = float(d.get("hazard_age", h.age))
-	h.level = int(d["level"]); h.xp = int(d["xp"]); h.hp = int(d["hp"]); h.mp = int(d["mp"])
-	h.gold = int(d["gold"]); h.potions = int(d["potions"])
-	h.traits = Array(d["traits"]); h.dormant = Array(d["dormant"])
-	h.fate_value = snappedf(float(d["fate_value"]), GameFate.STEP); h.milestones_done = Array(d["milestones_done"])
-	h.archetype = d["archetype"]; h.archetype_bonus = d["archetype_bonus"]
-	h.training = d["training"]; h.family_founded = d["family_founded"]
-	h.extra_life_used = d["extra_life_used"]; h.battles_won = int(d["battles_won"])
-	h.clean_streak = int(d.get("clean_streak", 0))
+	var cap := int(GameData.bal("level_cap"))
+	h.id = GameLoad.whole(d.get("id"), 0); h.sex = str(d.get("sex", "")) if GameSex.valid(d.get("sex", "")) else ""
+	h.name = GameLoad.text(d.get("name")); h.surname = GameLoad.text(d.get("surname"))
+	h.class_id = known_class(d.get("class_id"))
+	h.race_id = known_race(d.get("race_id", "human"))
+	h.gen = GameLoad.whole(d.get("gen"), 1, 1); h.age = GameLoad.num(d.get("age"), h.adult_age(), 0.0, 100000.0)
+	h.lifespan = GameLoad.num(d.get("lifespan"), h.lifespan, 1.0, 100000.0)
+	h.hazard_age = GameLoad.num(d.get("hazard_age", h.age), h.age, 0.0, 100000.0)
+	h.level = GameLoad.whole(d.get("level"), 1, 1, cap); h.xp = GameLoad.whole(d.get("xp"), 0, 0)
+	h.hp = GameLoad.whole(d.get("hp"), 1, 0); h.mp = GameLoad.whole(d.get("mp"), 0, 0)
+	h.gold = GameLoad.whole(d.get("gold"), 0); h.potions = GameLoad.whole(d.get("potions"), 0, 0, 1000000)
+	h.traits = GameLoad.strs(d.get("traits")); h.dormant = GameLoad.strs(d.get("dormant"))
+	h.fate_value = snappedf(GameLoad.num(d.get("fate_value"), h.fate_value, -1000.0, 1000.0), GameFate.STEP)
+	h.milestones_done = GameLoad.arr(d.get("milestones_done")).filter(func(m): return typeof(m) in [TYPE_STRING, TYPE_INT, TYPE_FLOAT])
+	h.archetype = GameLoad.text(d.get("archetype")); h.archetype_bonus = GameLoad.nums(d.get("archetype_bonus"))
+	var tr := GameLoad.nums(d.get("training"))
+	for k in h.training:
+		if tr.has(k):
+			h.training[k] = tr[k]
+	h.family_founded = GameLoad.flag(d.get("family_founded")); h.extra_life_used = GameLoad.flag(d.get("extra_life_used"))
+	h.battles_won = GameLoad.whole(d.get("battles_won"), 0, 0)
+	h.clean_streak = GameLoad.whole(d.get("clean_streak", 0), 0, 0)
 	h.kills = {}
-	for k in d["kills"]:
-		h.kills[k] = int(d["kills"][k])
-	h.parent_names = Array(d["parent_names"])
+	var kills := GameLoad.dict(d.get("kills"))
+	for k in kills:
+		if GameLoad.is_num(kills[k]):
+			h.kills[k] = GameLoad.whole(kills[k], 0, 0)
+	h.parent_names = GameLoad.strs(d.get("parent_names"))
 	h.companion_id = str(d.get("companion_id", "")) if typeof(d.get("companion_id", "")) == TYPE_STRING else ""
 	h.shirt = str(d.get("shirt", "")) if typeof(d.get("shirt", "")) == TYPE_STRING else ""
 	h.titles = GameTitles.clean_ids(d.get("titles", []))
@@ -360,14 +374,20 @@ static func from_dict(d: Dictionary) -> GameHeir:
 		h.subclass_founded = typeof(d.get("subclass_founded")) == TYPE_BOOL and d["subclass_founded"]
 	h.title_worn = str(d.get("title_worn", "")) if GameTitles.known(d.get("title_worn", "")) else ""
 	h.life = GameLife.load_life(d.get("life", {}))
-	h.heirloom_bonus = float(d["heirloom_bonus"])
-	h.equipment = d.get("equipment", {"weapon": "", "armor": "", "trinket": ""})
-	h.inventory = Array(d.get("inventory", []))
+	h.heirloom_bonus = GameLoad.num(d.get("heirloom_bonus"), 0.0, -1000.0, 1000.0)
+	var gear := GameLoad.dict(d.get("equipment"), {"weapon": "", "armor": "", "trinket": ""})
+	h.equipment = {}
+	for slot in gear:
+		h.equipment[slot] = GameLoad.text(gear[slot])
+	for slot in ["weapon", "armor", "trinket"]:
+		if not h.equipment.has(slot):
+			h.equipment[slot] = ""
+	h.inventory = GameLoad.strs(d.get("inventory", []))
 	h.bags = GameBags.load_state(d.get("bags", {}), h.inventory)
-	h.spells = Array(d.get("spells", [])).filter(func(id): return not GameCombat.spell(str(id)).is_empty())
-	h.spell_news = Array(d.get("spell_news", [])).filter(func(id): return id in h.spells)
+	h.spells = GameLoad.arr(d.get("spells", [])).filter(func(id): return not GameCombat.spell(str(id)).is_empty())
+	h.spell_news = GameLoad.arr(d.get("spell_news", [])).filter(func(id): return id in h.spells)
 	h.diseases = GameDisease.load_list(d.get("diseases", []))
-	h.tainted_gear = Array(d.get("tainted_gear", []))
+	h.tainted_gear = GameLoad.strs(d.get("tainted_gear", []))
 	h.lifespan = h.compute_lifespan()
 	# A save from an older, steeper XP curve can hold more XP than the next level now costs.
 	while h.level < int(GameData.bal("level_cap")) and h.xp >= h.xp_to_next():
@@ -378,15 +398,30 @@ static func from_dict(d: Dictionary) -> GameHeir:
 	# Saves from before class skills opened by level: the journal tells once what this level has
 	# already opened.
 	var known := GameSkills.unlocked_ids(h.class_id, h.level)
-	h.skill_news = Array(d["skill_news"]).filter(func(id): return id in known) if d.has("skill_news") else GameSkills.between(h.class_id, 1, h.level)
-	h.disease_level = int(d.get("disease_level", h.level))
+	h.skill_news = GameLoad.arr(d["skill_news"]).filter(func(id): return id in known) if d.has("skill_news") else GameSkills.between(h.class_id, 1, h.level)
+	h.disease_level = GameLoad.whole(d.get("disease_level", h.level), h.level, 0, cap)
 	GameFeats.load_into(h, d)
 	GameSkillTree.load_into(h, d.get("skill_tree"))
 	# A save from before HP growth was lowered can hold more HP (or MP) than the body has now.
 	h.hp = mini(h.hp, h.max_hp())
 	h.mp = mini(h.mp, h.max_mp())
-	for c in d["children"]:
+	for c in GameLoad.dicts(d.get("children")):
 		h.children.append(GameHeir.from_dict(c))
-	if d["spouse"] != null:
+	if typeof(d.get("spouse")) == TYPE_DICTIONARY:
 		h.spouse = GameHeir.from_dict(d["spouse"])
 	return h
+
+
+## `id` when it names a class in the data, else the class a save falls back to (a removed mod's class): warrior, or
+## the first class there is.
+static func known_class(id: Variant) -> String:
+	if typeof(id) == TYPE_STRING and GameData.classes.has(id):
+		return id
+	return "warrior" if GameData.classes.has("warrior") else str(GameData.classes.keys()[0])
+
+
+## `id` when it names a race in the data, else human, or the first race there is.
+static func known_race(id: Variant) -> String:
+	if typeof(id) == TYPE_STRING and GameData.races.has(id):
+		return id
+	return "human" if GameData.races.has("human") else str(GameData.races.keys()[0])

@@ -190,11 +190,13 @@ func to_dict() -> Dictionary:
 
 static func from_dict(d: Dictionary) -> GameWorld:
 	var w := GameWorld.new()
-	w.location = d["location"]
-	w.year = float(d["year"])
-	w.weather_id = d["weather_id"]
-	w.visited = Array(d["visited"])
-	w.charted = Array(d["charted"])
+	w.location = GameLoad.text(d.get("location"))
+	if w.location == "":
+		w.location = GameData.world["start"]
+	w.year = GameLoad.num(d.get("year"), 0.0, 0.0, 1000000.0)
+	w.weather_id = GameLoad.text(d.get("weather_id"), w.weather_id)
+	w.visited = GameLoad.strs(d.get("visited"))
+	w.charted = GameLoad.strs(d.get("charted"))
 	var st: Variant = d.get("seasons_turned", 0)   # absent in old saves: 0, the season they were in
-	w.seasons_turned = posmod(int(st), 4) if typeof(st) in [TYPE_INT, TYPE_FLOAT] else 0
+	w.seasons_turned = posmod(GameLoad.whole(st, 0), 4)
 	return w

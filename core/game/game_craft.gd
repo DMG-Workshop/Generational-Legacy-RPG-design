@@ -287,7 +287,7 @@ static func plan(d: GameDynasty, form_id: String, material: String, chosen: Arra
 	if have(d, material) < units:
 		return fail.call("short_material", {"material": mat_name, "need": units, "have": have(d, material)})
 	if chosen.size() > int(setting("max_essences")):
-		return fail.call("too_many", {"n": setting("max_essences")})
+		return fail.call("too_many", {"n": int(setting("max_essences"))})
 	var seen := {}
 	for a in chosen:
 		var affix := str(a)
@@ -330,7 +330,7 @@ static func craft(d: GameDynasty, form_id: String, material: String, chosen: Arr
 	d.heir.inventory.append(str(p["id"]))
 	var counter := str(setting("counter"))
 	d.stores[counter] = int(d.stores.get(counter, 0)) + 1
-	var line := text("made", {"h": d.heir.name, "a": GameMessages.text("life", "a_word"), "name": p["item"]["name"], "units": p["units"], "material": GameMaterials.name_of(material).to_lower(), "quality": p["quality"]})
+	var line := text("made", {"h": d.heir.name, "a": GameMessages.text("life", "an_word" if GameText.uses_an(str(p["item"]["name"])) else "a_word"), "name": p["item"]["name"], "units": p["units"], "material": GameMaterials.name_of(material).to_lower(), "quality": p["quality"]})
 	d._say(line)
 	return line
 

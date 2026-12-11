@@ -93,7 +93,7 @@
     "nemesis_heading_tip": "When a foe slays an heir, the death screen can swear it the house's nemesis.",
     "quest_tip": "Three stages, each finished by a different heir; the blade hangs on the family wall.",
     "nemesis_tip": "A hard fight; slain, it pays and the score is settled. Lost, it grows bolder.",
-    "panel_title": "The saga of the {house}",
+    "panel_title": "The saga of House {house}",
     "nemesis_heading": "Nemesis",
     "nemesis_none": "No nemesis. When a foe slays an heir, the house may swear it as the family's nemesis.",
     "nemesis_name": "Swear {foe} the house's nemesis",

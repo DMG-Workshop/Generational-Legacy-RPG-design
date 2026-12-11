@@ -171,7 +171,16 @@ func test_chasers() -> void:
 	var s := _sandbox()
 	s.use_smoke()
 	var c := s.heir_point()
-	var a := _put(s, "chase", c + Vector2(4.0, 0.0))
+	var way := Vector2(4.0, 0.0)
+	for w: Vector2 in [Vector2(4.0, 0.0), Vector2(-4.0, 0.0), Vector2(0.0, 4.0), Vector2(0.0, -4.0)]:
+		var clear := true
+		for k in range(4, 7):   # open ground out from where it stands (creatures keep off the town's buildings)
+			var t := c + w.normalized() * float(k)
+			clear = clear and GameBehaviour.ground_walkable(s.d, floori(t.x), floori(t.y), false)
+		if clear:
+			way = w
+			break
+	var a := _put(s, "chase", c + way)
 	var start := Vector2(float(a["x"]), float(a["z"])).distance_to(c)
 	s.step(1)
 	var after: Dictionary = s.creatures[0]

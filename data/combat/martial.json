@@ -67,7 +67,7 @@
     "carry": 0.5
   },
   "text": {
-    "panel_title": "The war room of the {house}",
+    "panel_title": "The war room of House {house}",
     "ageing_heading": "The full ageing curve",
     "ageing_off": "Heirs fight the same at every age.",
     "ageing_on": "Heirs live by the full curve: weaker when young, strong in their prime, slower but wiser when old.",

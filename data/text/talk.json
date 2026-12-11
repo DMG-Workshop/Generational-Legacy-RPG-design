@@ -1,5 +1,5 @@
 {
-  "note": "The words the open world's townspeople say to the heir (the `talk` catalog; core/game/game_talk.gd and data/world/talk.json say when and which). A key is either a single line or a group of variants numbered from 1 (job.<job>.day.1, job.<job>.night.1, call.<job>.1, creature.<kind>.1, weather.<id>.1, standing.<rank>.1 ...). Placeholders: {heir}, {house}, {town}, {faction}, {gate}, {dest}, {creature}, {dir}, {paces}, {job}, {text}. Every line may be translated (data/text/locales/<id>/talk.json) with exactly the same placeholders.",
+  "note": "The words the open world's townspeople say to the heir (the `talk` catalog; core/game/game_talk.gd and data/world/talk.json say when and which). A key is either a single line or a group of variants numbered from 1 (job.<job>.day.1, job.<job>.night.1, call.<job>.1, call.<job>.day.1 or call.<job>.night.1 (optional: when a job has them, its call by day or by night is drawn from them instead), creature.<kind>.1, weather.<id>.1, standing.<rank>.1 ...). Placeholders: {heir}, {house}, {town}, {faction}, {gate}, {dest}, {creature}, {dir}, {paces}, {job}, {text}. Every line may be translated (data/text/locales/<id>/talk.json) with exactly the same placeholders.",
   "lines": {
     "job.farmer.day.1": "The barley wants cutting before the weather turns. Mind the furrows.",
     "job.farmer.day.2": "A good field forgives a lot, traveller, but not a lazy man.",
@@ -12,7 +12,9 @@
     "job.guard.night.1": "The night round is the long one. Keep to the lamplit streets.",
     "job.guard.night.2": "If you hear a bell, get indoors and bar the door.",
     "call.guard.1": "Halt a moment, {heir}. The watch is looking at you, kindly.",
-    "call.guard.2": "Evening, traveller. Keep to the lit streets.",
+    "call.guard.2": "Keep the peace, traveller, and the peace keeps you.",
+    "call.guard.night.1": "Late to be abroad, traveller. Keep to the lit streets.",
+    "call.guard.night.2": "Halt a moment, {heir}. The night watch has its eye on you, kindly.",
     "job.smith_hand.day.1": "I pump the bellows and the master does the pretty work. Mind the sparks.",
     "job.smith_hand.day.2": "Iron does not care who your grandfather was. Pay in coin.",
     "job.smith_hand.night.1": "The forge never goes cold, but I do. Home for me soon.",

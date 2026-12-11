@@ -91,7 +91,7 @@
     "frame_colors": { "gilt": "#c9a23a", "black": "#3a2228", "plain": "#6b5b4a", "living": "#7fb069" }
   },
   "text": {
-    "panel_title": "The Bloodline of the {house}",
+    "panel_title": "The Bloodline of House {house}",
     "tab_house": "House",
     "tab_kin": "Kin",
     "tab_ties": "Ties",
@@ -129,15 +129,15 @@
 
     "ties_heading": "Marriage ties",
     "ties_none": "No marriage ties. Some mates come from a faction's family or a rival house; marrying one binds the houses.",
-    "match_faction": "of a {faction} family",
-    "match_rival": "of the {house}",
+    "match_faction": "of a family of {faction}",
+    "match_rival": "of {house}",
     "match_debt": "the family is in debt",
-    "match_made_faction": "The marriage binds the house to the {faction}: their standing rises by {points}.",
-    "match_made_rival": "The marriage binds the house to the {house}: the feud is set aside, and a dowry of {gold} gold comes with it.",
+    "match_made_faction": "The marriage binds the house to {faction}: their standing rises by {points}.",
+    "match_made_rival": "The marriage binds the house to {house}: the feud is set aside, and a dowry of {gold} gold comes with it.",
     "match_made_debt": "The family's debts come with the marriage: {gold} gold is owed.",
-    "tie_faction": "Bound to the {faction} (generation {gen}): +{points} standing.",
-    "tie_rival": "Bound to the {house} by marriage (generation {gen}).",
-    "tie_faded": "Bound to the {faction} (generation {gen}): long ago, no longer remembered.",
+    "tie_faction": "Bound to {faction} (generation {gen}): +{points} standing.",
+    "tie_rival": "Bound to {house} by marriage (generation {gen}).",
+    "tie_faded": "Bound to {faction} (generation {gen}): long ago, no longer remembered.",
     "faction_reason": "a marriage binds the houses",
 
     "kin_heading": "Kin",

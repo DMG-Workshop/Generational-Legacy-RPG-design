@@ -198,7 +198,7 @@ static func _find(d: GameDynasty) -> String:
 		h.potions += 1
 		return text("search_find", {"h": h.name, "find": GameMessages.text("life", "a_healing_potion")})
 	var id := str(pick["item"])
-	var iname := GameMessages.text("life", "a_item", {"item": GameItems.item_name(id)})
+	var iname := GameMessages.text("life", "an_item" if GameText.uses_an(GameItems.item_name(id)) else "a_item", {"item": GameItems.item_name(id)})
 	if GameItems.stack_max(id) > 0 and GameItems.count(h, id) >= GameItems.stack_max(id):
 		var g := GameItems.sell_price(d, id)
 		h.gold += g
@@ -237,17 +237,17 @@ static func load_loot(raw: Variant) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY or raw.is_empty():
 		return {}
 	var foes: Array = []
-	for f in raw.get("foes", []):
+	for f in GameLoad.arr(raw.get("foes", [])):
 		if typeof(f) != TYPE_DICTIONARY:
 			continue
 		var carries: Array = []
-		for c in f.get("carries", []):
+		for c in GameLoad.arr(f.get("carries", [])):
 			if typeof(c) == TYPE_DICTIONARY and not GameDisease.def(str(c.get("disease", ""))).is_empty():
-				carries.append({"disease": str(c["disease"]), "chance": float(c.get("chance", 0.0))})
+				carries.append({"disease": str(c["disease"]), "chance": GameLoad.num(c.get("chance", 0.0), 0.0)})
 		foes.append({"id": str(f.get("id", "")), "name": str(f.get("name", "")), "carries": carries})
 	if foes.is_empty():
 		return {}
-	return {"gold": int(raw.get("gold", 0)), "item_chance": float(raw.get("item_chance", 0.0)), "foes": foes}
+	return {"gold": GameLoad.whole(raw.get("gold", 0), 0), "item_chance": GameLoad.num(raw.get("item_chance", 0.0), 0.0), "foes": foes}
 
 
 # ---------------------------------------------------------------- toxins and vials

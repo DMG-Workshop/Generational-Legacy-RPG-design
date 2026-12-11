@@ -71,7 +71,7 @@ static func why_not(d: GameDynasty, id: String) -> String:
 	if not has(id):
 		return GameMessages.text("life", "no_such_subclass")
 	if d.heir.subclass == id:
-		return text("already", {"name": name_of(id)})
+		return text("already", {"a_name": GameText.a_an(name_of(id))})
 	if d.heir.gold < cost(d, id):
 		return text("not_enough", {"gold": GameText.num(cost(d, id))})
 	return ""
@@ -87,7 +87,7 @@ static func take(d: GameDynasty, id: String) -> String:
 	d.heir.gold -= gold
 	d.heir.subclass = id
 	d.heir.subclass_founded = false
-	var line := text("changed" if old != "" else "taken", {"h": d.heir.name, "name": name_of(id), "old": name_of(old), "gold": GameText.num(gold)})
+	var line := text("changed" if old != "" else "taken", {"h": d.heir.name, "a_name": GameText.a_an(name_of(id)), "a_old": GameText.a_an(name_of(old)), "gold": GameText.num(gold)})
 	d._say(line)
 	return line
 
@@ -110,7 +110,7 @@ static func on_succession(d: GameDynasty, parent: GameHeir, child: GameHeir) -> 
 		return ""
 	child.subclass = parent.subclass
 	child.subclass_founded = true
-	var line := text("inherited", {"h": child.name, "name": name_of(parent.subclass), "parent": parent.name})
+	var line := text("inherited", {"h": child.name, "a_name": GameText.a_an(name_of(parent.subclass)), "parent": parent.name})
 	d._say(line)
 	return line
 
@@ -152,13 +152,13 @@ static func work_plan(d: GameDynasty, item_id: String, forge: String = "") -> Di
 	var out := {"ok": true, "why": "", "name": str(def["name"]), "cost": recipe["cost"], "fee": maxi(1, int(round(fee))), "level": int(recipe.get("min_level", 1)), "item": item_id}
 	if d.state != "life" or h == null or h.subclass != calling:
 		out["ok"] = false
-		out["why"] = text("work_not_yours", {"name": name_of(calling)})
+		out["why"] = text("work_not_yours", {"a_name": GameText.a_an(name_of(calling))})
 	elif h.level < int(out["level"]):
 		out["ok"] = false
 		out["why"] = text("work_level", {"level": int(out["level"])})
 	elif GameItems.stack_max(item_id) <= 0 and GameItems.owns(h, item_id):
 		out["ok"] = false
-		out["why"] = text("work_has", {"name": str(def["name"])})
+		out["why"] = text("work_has", {"a_name": GameText.a_an(str(def["name"]))})
 	elif GameItems.stack_max(item_id) > 0 and GameItems.count(h, item_id) >= GameItems.stack_max(item_id):
 		out["ok"] = false
 		out["why"] = text("work_stack", {"name": str(def["name"]), "max": GameItems.stack_max(item_id)})
@@ -190,7 +190,7 @@ static func make(d: GameDynasty, item_id: String, forge: String = "") -> String:
 		GameCraft.add_material(d, str(m), -int(p["cost"][m]))
 	d.heir.gold -= int(p["fee"])
 	d.heir.inventory.append(item_id)
-	var line := text("work_made", {"h": d.heir.name, "name": str(p["name"]), "calling": name_of(d.heir.subclass)})
+	var line := text("work_made", {"h": d.heir.name, "a_name": GameText.a_an(str(p["name"])), "calling": name_of(d.heir.subclass)})
 	d._say(line)
 	return line
 

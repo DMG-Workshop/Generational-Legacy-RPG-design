@@ -936,12 +936,12 @@ static func load_member(v: Variant) -> Dictionary:
 	if typeof(v) != TYPE_DICTIONARY or not v.has("points"):
 		return {}
 	var ranks := _ranks(v.get("ranks", {}))
-	var level := int(v.get("level", 1))
-	var out := {"ranks": ranks, "points": maxi(int(v.get("points", 0)), companion_points_at(level) - _cost_of(ranks)), "level": level}
+	var level := GameLoad.whole(v.get("level", 1), 1, 1, int(GameData.bal("level_cap")))
+	var out := {"ranks": ranks, "points": maxi(GameLoad.whole(v.get("points", 0), 0, 0, 1000000), companion_points_at(level) - _cost_of(ranks)), "level": level}
 	var plan := _ranks(v.get("plan", {}))
 	if not plan.is_empty():
 		out["plan"] = plan
-	if bool(v.get("hand", false)):
+	if GameLoad.flag(v.get("hand", false)):
 		out["hand"] = true
 	return out
 
@@ -1262,9 +1262,9 @@ static func load_into(u: GameHeir, v: Variant) -> void:
 		return
 	u.tree_ranks = _ranks(v.get("ranks", {}))
 	u.tree_free = _ranks(v.get("free", {}))
-	u.tree_points = int(v.get("points", 0))
-	u.tree_level = int(v.get("level", u.level))
-	u.tree_news = int(v.get("news", 0))
+	u.tree_points = GameLoad.whole(v.get("points", 0), 0, 0, 1000000)
+	u.tree_level = GameLoad.whole(v.get("level", u.level), u.level, 0, int(GameData.bal("level_cap")))
+	u.tree_news = GameLoad.whole(v.get("news", 0), 0, 0, 1000000)
 	for id in u.tree_ranks.keys():   # a rank the data no longer allows is refunded
 		var over := rank(u, id) - max_rank(id)
 		if over > 0:
@@ -1287,8 +1287,9 @@ static func _ranks(v: Variant) -> Dictionary:
 	if typeof(v) != TYPE_DICTIONARY:
 		return out
 	for id in v:
-		if not node(str(id)).is_empty() and int(v[id]) > 0:
-			out[str(id)] = mini(int(v[id]), max_rank(str(id)))
+		var n := GameLoad.whole(v[id], 0, 0, 1000000)
+		if not node(str(id)).is_empty() and n > 0:
+			out[str(id)] = mini(n, max_rank(str(id)))
 	return out
 
 

@@ -686,7 +686,7 @@ func _fill_subclass() -> void:
 			col.add_child(perks)
 			var price := GameText.num(GameSubclass.cost(dynasty, id))
 			var why := GameSubclass.why_not(dynasty, id)
-			var b := Kit.button(GameSubclass.text("change" if current != "" else "take", {"name": str(s["name"]), "gold": price}), func(): _take_subclass(id), Vector2(0, 0))
+			var b := Kit.button(GameSubclass.text("change" if current != "" else "take", {"name": str(s["name"]), "a_name": GameText.a_an(str(s["name"])), "gold": price}), func(): _take_subclass(id), Vector2(0, 0))
 			b.disabled = why != ""
 			col.add_child(b)
 			if why != "":

@@ -39,6 +39,7 @@
     "off_map": "That is off the edge of the world.",
     "outside_claim": "That is outside the family's ground (it reaches {radius} tiles from {place}).",
     "occupied": "Something is already built there.",
+    "someone_there": "{who} is standing there.",
     "water": "A {piece} cannot stand in open water; only a floor or a road can bridge it.",
     "span": "A bridge can reach no more than {span} tiles from the shore.",
     "in_the_way": "A tree or rock is in the way.",
