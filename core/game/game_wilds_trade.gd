@@ -153,6 +153,9 @@ static func sell(d: GameDynasty, lm: Dictionary, id: String) -> String:
 		return GameShops.text("not_in_pack", {"name": d.heir.name, "item": GameItems.item_name(id)})
 	if not wants(lm, id):
 		return GameWilds.text("not_wanted", vals)
+	var held := GameBags.why_not_let_go(d.heir, id)
+	if held != "":
+		return held   # a bag is not sold with things in it
 	var price := sell_price(d, lm, id)
 	vals["price"] = price
 	d.heir.inventory.erase(id)
