@@ -173,9 +173,11 @@ func to_dict() -> Dictionary:
 
 static func from_dict(d: Dictionary) -> GameWorld:
 	var w := GameWorld.new()
-	w.location = d["location"]
-	w.year = float(d["year"])
-	w.weather_id = d["weather_id"]
-	w.visited = Array(d["visited"])
-	w.charted = Array(d["charted"])
+	w.location = GameLoad.text(d.get("location"))
+	if w.location == "":
+		w.location = GameData.world["start"]
+	w.year = GameLoad.num(d.get("year"), 0.0, 0.0, 1000000.0)
+	w.weather_id = GameLoad.text(d.get("weather_id"), w.weather_id)
+	w.visited = GameLoad.strs(d.get("visited"))
+	w.charted = GameLoad.strs(d.get("charted"))
 	return w

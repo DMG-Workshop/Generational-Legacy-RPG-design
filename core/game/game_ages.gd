@@ -170,8 +170,45 @@ static func _ranks_above(a: Dictionary, b: Dictionary) -> bool:
 
 ## The few facts a summary or the hall keeps about one heir.
 static func _brief(rec: Dictionary) -> Dictionary:
-	return {"name": str(rec.get("name", "")), "level": int(rec.get("level", 1)), "gen": int(rec.get("gen", 1)),
+	return {"name": str(rec.get("name", "")), "level": GameLoad.whole(rec.get("level", 1), 1), "gen": GameLoad.whole(rec.get("gen", 1), 1),
 		"class_id": str(rec.get("class_id", "warrior")), "race_id": str(rec.get("race_id", "human"))}
+
+
+## A saved hall entry or Age's greatest heir with every field of the right kind (a damaged one is set to its default).
+static func _clean_brief(r: Dictionary) -> Dictionary:
+	var good := _brief(r)
+	for k in good:
+		if not r.has(k) or typeof(r[k]) != typeof(good[k]):
+			r[k] = good[k]
+	return r
+
+
+## A saved Age summary (as _add builds it) with every field of the right kind; a damaged one is set to its default.
+static func _clean_row(r: Dictionary) -> Dictionary:
+	for k in ["age", "from", "to"]:
+		r[k] = GameLoad.whole(r.get(k), 1, 1)
+	r["heirs"] = GameLoad.whole(r.get("heirs"), 0, 0)
+	r["greatest"] = _clean_brief(r["greatest"]) if typeof(r.get("greatest")) == TYPE_DICTIONARY and not r["greatest"].is_empty() else {}
+	var legends: Array = []
+	for l in GameLoad.dicts(r.get("legends")):
+		if typeof(l.get("id")) != TYPE_STRING:
+			continue
+		l["by"] = GameLoad.text(l.get("by"))
+		l["gen"] = GameLoad.whole(l.get("gen"), 1, 1)
+		if l.has("times"):
+			l["times"] = GameLoad.whole(l["times"], 1, 1)
+		legends.append(l)
+	r["legends"] = legends
+	var causes := {}
+	var raw := GameLoad.dict(r.get("causes"))
+	for c in raw:
+		if GameLoad.is_num(raw[c]):
+			causes[c] = GameLoad.whole(raw[c], 0, 0)
+	r["causes"] = causes
+	for k in ["gold_sum", "gold_known"]:
+		if r.has(k):
+			r[k] = GameLoad.whole(r[k])
+	return r
 
 
 ## Adds one heir's record to the summary of their Age in `rows` (oldest Age first).
@@ -235,8 +272,8 @@ func to_dict() -> Dictionary:
 static func from_dict(v: Variant, d: GameDynasty) -> GameAges:
 	var a := GameAges.new()
 	if typeof(v) == TYPE_DICTIONARY:
-		a.summaries = GameDynasty._ints(Array(v.get("summaries", [])))
-		a.hall = GameDynasty._ints(Array(v.get("hall", [])))
+		a.summaries = GameLoad.dicts(GameDynasty._ints(GameLoad.arr(v.get("summaries", [])))).map(func(r): return _clean_row(r))
+		a.hall = GameLoad.dicts(GameDynasty._ints(GameLoad.arr(v.get("hall", [])))).map(func(r): return _clean_brief(r))
 	else:
 		for rec in d.history:
 			a.note(rec)

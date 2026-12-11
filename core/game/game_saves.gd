@@ -121,12 +121,12 @@ static func peek(slot: int) -> Dictionary:
 	out["valid"] = true
 	var h: Dictionary = parsed["heir"]
 	out["house"] = str(parsed["dynasty_name"])
-	out["heir"] = "%s %s" % [h["name"], h["surname"]]
-	out["class"] = str(GameData.classes.get(str(h["class_id"]), {}).get("name", h["class_id"]))
-	out["race"] = str(GameData.races.get(str(h["race_id"]), {}).get("name", h["race_id"]))
-	out["level"] = int(h["level"])
-	out["age"] = int(h["age"])
-	out["gen"] = int(parsed["gen"])
+	out["heir"] = "%s %s" % [str(h["name"]), str(h["surname"])]
+	out["class"] = str(GameData.classes.get(GameHeir.known_class(h["class_id"]), {}).get("name", ""))
+	out["race"] = str(GameData.races.get(GameHeir.known_race(h["race_id"]), {}).get("name", ""))
+	out["level"] = GameLoad.whole(h["level"], 1, 1, int(GameData.bal("level_cap")))
+	out["age"] = GameLoad.whole(h["age"], 0, 0, 100000)
+	out["gen"] = GameLoad.whole(parsed["gen"], 1, 1, GameAges.max_generations())
 	out["ironman"] = GameHardMode.saved_ironman(parsed)
 	out["saved"] = FileAccess.get_modified_time(path if has_main else path + ".bak")
 	return out
@@ -276,4 +276,4 @@ static func import_text(text: String) -> Dictionary:
 	if d == null:
 		fail["error"] = "The backup does not hold a playable house."
 		return fail
-	return {"ok": true, "error": "", "json": json, "house": str(parsed["dynasty_name"]), "gen": int(parsed["gen"])}
+	return {"ok": true, "error": "", "json": json, "house": d.dynasty_name, "gen": d.gen}

@@ -163,7 +163,7 @@ All the game's code is `core/game/` (rules, no UI) and `ui/play/` (screens), wit
 
 ## Conventions
 
-- Old saves must keep loading. Missing keys fall back to defaults, and corrupt values must not crash loading, so check the type (for example `typeof(v) == TYPE_BOOL`) before using a saved value.
+- Old saves must keep loading. Missing keys fall back to defaults, and corrupt values must not crash loading, so check the type (for example `typeof(v) == TYPE_BOOL`) before using a saved value. Read saved values through `GameLoad` (`dict`, `arr`, `dicts`, `strs`, `whole`, `num`, `text`, `flag`, `nums`): a wrong kind gives the default and a huge number is clamped, never looped over; an unknown class or race loads as `GameHeir.known_class`/`known_race`. `GameSaveVersion` refuses a version that is not a whole number from 1 up. `tests/test_game_save_fuzz.gd` swaps every saved field for bad values and must log no SCRIPT ERROR.
 - A change that alters autopilot or auto-battle results is a balance change. Say so in the PR and show the before and after numbers.
 - Commit the `.uid` file Godot generates beside each new script, so script references stay stable. Never commit anything under `.godot/`.
 - Documentation: `docs/GDD.md` is the design, `docs/ROADMAP.md` lists what is done and what is next, and `docs/MOBILE.md` covers touch, text size and the Android and iOS export setup, `docs/BALANCE.md` covers the balance harness, `docs/ART.md` covers the battle sprites and their format, `docs/ART_STYLE.md` how new art should look, and `docs/RELEASING.md` covers publishing the APK and the Windows exe through GitHub. `TESTING.md` describes how the game's headless suites run.

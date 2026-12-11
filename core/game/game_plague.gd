@@ -237,17 +237,17 @@ static func load_loot(raw: Variant) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY or raw.is_empty():
 		return {}
 	var foes: Array = []
-	for f in raw.get("foes", []):
+	for f in GameLoad.arr(raw.get("foes", [])):
 		if typeof(f) != TYPE_DICTIONARY:
 			continue
 		var carries: Array = []
-		for c in f.get("carries", []):
+		for c in GameLoad.arr(f.get("carries", [])):
 			if typeof(c) == TYPE_DICTIONARY and not GameDisease.def(str(c.get("disease", ""))).is_empty():
-				carries.append({"disease": str(c["disease"]), "chance": float(c.get("chance", 0.0))})
+				carries.append({"disease": str(c["disease"]), "chance": GameLoad.num(c.get("chance", 0.0), 0.0)})
 		foes.append({"id": str(f.get("id", "")), "name": str(f.get("name", "")), "carries": carries})
 	if foes.is_empty():
 		return {}
-	return {"gold": int(raw.get("gold", 0)), "item_chance": float(raw.get("item_chance", 0.0)), "foes": foes}
+	return {"gold": GameLoad.whole(raw.get("gold", 0), 0), "item_chance": GameLoad.num(raw.get("item_chance", 0.0), 0.0), "foes": foes}
 
 
 # ---------------------------------------------------------------- toxins and vials
