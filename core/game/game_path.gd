@@ -304,7 +304,7 @@ static func router(ground: Dictionary, mover_name: String = "walker", max_nodes:
 ## only right while the ground is as it was: `sync` clears it when the ground's stamp changes (the built pieces and the dug ground
 ## hashed), and it is held to `cache_max` entries (cleared when full) so it cannot grow without bound.
 static func new_cache() -> Dictionary:
-	return {"steps": {}, "hits": 0, "misses": 0, "stamp": 0, "clears": 0}
+	return {"steps": {}, "hits": 0, "misses": 0, "stamp": 0, "clears": 0, "follow_found": 0, "follow_reused": 0}
 
 
 ## What the ground is now, as one number: changes when anything is built, taken down, damaged or dug.
