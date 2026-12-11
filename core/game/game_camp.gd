@@ -215,7 +215,8 @@ static func cook(sb: GameSandbox) -> Dictionary:
 	var before := h.hp
 	h.hp = mini(h.max_hp(), h.hp + int(ceil(float(def["heal"]) * float(h.max_hp()))))
 	d.blessing = {"spell": str(def["spell"]), "fights": int(def["fights"]), "years": float(def["years"]), "year": d.world.year, "gen": d.gen, "level": int(def["level"])}
-	var line := text("cooked", {"heir": h.name, "meal": str(def["name"]), "heal": h.hp - before})
+	var healed := h.hp - before
+	var line := text("cooked", {"heir": h.name, "meal": str(def["name"]), "heal": healed}) if healed > 0 else text("cooked_whole", {"heir": h.name, "meal": str(def["name"])})
 	sb.log.append({"kind": "camp", "text": line})
 	return {"ok": true, "text": line}
 
@@ -228,7 +229,9 @@ static func use(sb: GameSandbox) -> Dictionary:
 		return rest(sb)
 	if int(sb.camp["cooks"]) > 0 and missing(sb.d) == "":
 		return cook(sb)
-	var line := text("status", {"rests": int(sb.camp["rests"]), "cooks": int(sb.camp["cooks"])})
+	var rests := int(sb.camp["rests"])
+	var cooks := int(sb.camp["cooks"])
+	var line := text("status", {"rests": text("rests_one") if rests == 1 else text("rests_many", {"n": rests}), "cooks": text("meals_one") if cooks == 1 else text("meals_many", {"n": cooks})})
 	return {"ok": true, "text": line}
 
 
@@ -286,7 +289,7 @@ static func validate() -> Array:
 		bad.append("camp.json: the meal's heal is 0 to 1, its fights and level at least 1")
 	if GameCasting.kind_of(str(c["spell"])) != "blessing":
 		bad.append("camp.json: the meal's spell '%s' is not a blessing" % c["spell"])
-	for k in ["name", "pitched", "struck", "struck_far", "burned_out", "none", "indoors", "upstairs", "fight", "town", "smoke", "already", "no_camp", "far", "rested", "no_need", "no_rests", "cooked", "no_food", "no_cooks", "status", "act_camp", "act_rest", "act_cook", "act_strike", "safe_night"]:
+	for k in ["name", "pitched", "struck", "struck_far", "burned_out", "none", "indoors", "upstairs", "fight", "town", "smoke", "already", "no_camp", "far", "rested", "no_need", "no_rests", "cooked", "cooked_whole", "no_food", "no_cooks", "status", "rests_one", "rests_many", "meals_one", "meals_many", "act_camp", "act_rest", "act_cook", "act_strike", "safe_night"]:
 		if not dat["text"].has(k) or str(dat["text"][k]) == "":
 			bad.append("camp.json: text.%s is missing" % k)
 	return bad

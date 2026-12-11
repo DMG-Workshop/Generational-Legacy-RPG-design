@@ -198,7 +198,7 @@ static func _find(d: GameDynasty) -> String:
 		h.potions += 1
 		return text("search_find", {"h": h.name, "find": GameMessages.text("life", "a_healing_potion")})
 	var id := str(pick["item"])
-	var iname := GameMessages.text("life", "a_item", {"item": GameItems.item_name(id)})
+	var iname := GameMessages.text("life", "an_item" if GameText.uses_an(GameItems.item_name(id)) else "a_item", {"item": GameItems.item_name(id)})
 	if GameItems.stack_max(id) > 0 and GameItems.count(h, id) >= GameItems.stack_max(id):
 		var g := GameItems.sell_price(d, id)
 		h.gold += g

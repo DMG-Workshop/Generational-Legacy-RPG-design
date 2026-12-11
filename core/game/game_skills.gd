@@ -218,7 +218,7 @@ static func style_text(u: GameHeir) -> String:
 		"caster":
 			return GameMessages.text("life", "fights_caster", {"name": u.name})
 		"hybrid":
-			return GameMessages.text("life", "steel_and_spell", {"name": u.name, "cls": str(u.cls().get("name", "hybrid")).to_lower()})
+			return GameMessages.text("life", "steel_and_spell", {"name": u.name, "a_cls": GameText.a_an(str(u.cls().get("name", "hybrid")).to_lower())})
 	return GameMessages.text("life", "fights_fighter", {"name": u.name})
 
 

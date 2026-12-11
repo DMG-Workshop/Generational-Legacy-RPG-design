@@ -52,9 +52,9 @@ func _row(t: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 4)
-	var head := "%s  (%s, level %d, %d hours)" % [str(t["name"]), str(t["focus_name"]), int(t["level"]), int(t["length"])]
+	var head := "%s  (%s, level %d, %d %s)" % [str(t["name"]), str(t["focus_name"]), int(t["level"]), int(t["length"]), "hour" if int(t["length"]) == 1 else "hours"]
 	box.add_child(_wrapped(head, 17, Kit.good() if str(t["status"]) == "passed" else Kit.ACCENT, true))
-	var about := "Run by %s. Gives: %s." % [str(t["master"]), str(t["gain"])]
+	var about := "Run by %s. Gives: %s." % [str(t["master"]), str(t["gain"]).trim_suffix(".")]   # a gain may end in a sentence of its own
 	if int(t["chance"]) >= 0:
 		about += " Chance of passing: %d%%." % int(t["chance"])
 	else:

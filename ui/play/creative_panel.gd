@@ -55,7 +55,7 @@ func _build() -> void:
 	_heading(GameCreative.text("gold_heading"), GameCreative.text("button_tip"))
 	_steps("Gold", GameCreative.gold_steps(), func(n): return GameCreative.text("gold_button", {"gold": GameText.num(n)}), func(n): return GameCreative.give_gold(d, n), "")
 	_heading(GameCreative.text("potion_heading"))
-	_steps("Potions", GameCreative._ints("potion_steps"), func(n): return GameCreative.text("potion_button", {"n": GameText.num(n)}), func(n): return GameCreative.give_potions(d, n), "")
+	_steps("Potions", GameCreative._ints("potion_steps"), func(n): return GameCreative.text("potion_button_one") if n == 1 else GameCreative.text("potion_button", {"n": GameText.num(n)}), func(n): return GameCreative.give_potions(d, n), "")
 	# items
 	_heading(GameCreative.text("item_heading"))
 	var search := LineEdit.new()

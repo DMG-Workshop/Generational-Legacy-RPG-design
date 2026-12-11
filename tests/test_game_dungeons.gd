@@ -199,8 +199,12 @@ func test_use() -> void:
 	# a shrine heals once
 	var barrow := "world/hollow_barrow"
 	var f: Dictionary = GameDungeons.layout(barrow)["features"].filter(func(x): return x["kind"] == "shrine")[0]
+	d.heir.hp = d.heir.max_hp()
+	var whole := GameDungeons.use_thing(d, barrow, {"type": "feature", "thing": f})
+	ok(not whole["ok"] and not str(whole["text"]).contains("eased") and not GameDungeons.is_marked(d, "f", "hollow_barrow", str(f["id"])), "at full health the shrine is not spent and says so: %s" % whole["text"])
 	d.heir.hp = 1
 	var h := GameDungeons.use_thing(d, barrow, {"type": "feature", "thing": f})
+	ok(not str(h["text"]).contains("  "), "one space between its sentences: %s" % h["text"])
 	ok(h["ok"] and d.heir.hp > 1, "a shrine heals the heir: %s" % h["text"])
 	var hp := d.heir.hp
 	var h2 := GameDungeons.use_thing(d, barrow, {"type": "feature", "thing": f})

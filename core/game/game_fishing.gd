@@ -500,7 +500,7 @@ static func validate() -> Array:
 	var n := (dat["species"] as Array).size()
 	if n < 8 or n > 12:
 		bad.append("fishing.json: the book lists 8 to 12 fish, not %d" % n)
-	for k in ["no_rod", "no_water", "indoors", "upstairs", "fight", "bank", "cast", "cast_bait", "waiting", "bite", "tap_to_reel", "easy_reel", "caught", "caught_new", "caught_best", "to_pack", "to_stores", "too_heavy", "missed", "missed_free", "level_up", "worms", "cast_again", "reel", "close", "bait_left", "no_bait", "book_empty", "book_head", "book_next", "book_row", "book_unknown", "act_fish", "walk_bank"]:
+	for k in ["no_rod", "no_water", "indoors", "upstairs", "fight", "bank", "cast", "cast_bait", "waiting", "bite", "tap_to_reel", "easy_reel", "caught", "caught_new", "caught_best", "to_pack", "to_stores", "too_heavy", "missed", "missed_free", "level_up", "worms", "worms_one", "cast_again", "reel", "close", "bait_left", "no_bait", "book_empty", "book_head", "book_next", "book_row", "book_unknown", "act_fish", "walk_bank"]:
 		if not dat["text"].has(k):
 			bad.append("fishing.json: text.%s is missing" % k)
 	return bad

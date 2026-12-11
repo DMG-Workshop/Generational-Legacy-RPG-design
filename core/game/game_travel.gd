@@ -60,6 +60,13 @@ static func compass(from: Vector2i, to: Vector2i) -> String:
 	return str(names[posmod(sector, names.size())])
 
 
+## How far and which way, for a line: "here" at 0 tiles, "1 tile NE", "192 tiles E".
+static func distance(n: int, dir: String) -> String:
+	if n <= 0:
+		return text("dist_here")
+	return text("dist_one", {"dir": dir}) if n == 1 else text("dist_many", {"tiles": GameText.num(n), "dir": dir})
+
+
 ## Whole tiles as the crow flies.
 static func tiles(a: Vector2i, b: Vector2i) -> int:
 	return GameSpaces.tiles_between(a, b)
@@ -373,7 +380,7 @@ static func pin_line(d: GameDynasty, from: Vector2i) -> String:
 	var nm := pin_name(d)
 	if n <= 0:
 		return text("pin_here", {"name": nm})
-	return text("pin_line", {"name": nm, "tiles": n, "dir": compass(from, at)})
+	return text("pin_line", {"name": nm, "distance": distance(n, compass(from, at))})
 
 
 ## The heir has taken a step: a pin they have come to comes off.
@@ -429,7 +436,7 @@ static func validate() -> Array:
 			continue
 		if arrival_tile(Vector2i(0, 0), place) == NONE:
 			bad.append("worldmap.json: no arrival tile for %s" % place)
-	for k in ["unknown", "town_key", "kind_town", "kind_city", "card_title", "card_distance", "card_here", "card_fare", "card_none", "btn_pin", "btn_unpin", "btn_walk", "btn_book",
+	for k in ["unknown", "town_key", "dist_here", "dist_one", "dist_many", "kind_town", "kind_city", "card_title", "card_distance", "card_here", "card_fare", "card_none", "btn_pin", "btn_unpin", "btn_walk", "btn_book",
 			"pin_line", "pin_here", "pin_under", "pin_set", "pin_removed", "pin_cleared", "pin_bad", "walk_start", "walk_pinned_only", "walk_shut", "walk_arrived",
 			"walk_stalled", "book_no_town", "book_not_town", "book_indoors", "book_upstairs", "book_fight", "book_busy", "book_same", "book_poor", "booked"]:
 		if str(dat["text"].get(k, "")) == "":

@@ -1322,7 +1322,7 @@ func forage() -> Dictionary:
 	if out["ok"]:
 		var worms := GameFishing.bait_find(d, int(out["x"]), int(out["z"]))   # bait for the rod, on dice keyed on the node (a line for the screen only)
 		if worms > 0:
-			out["text"] = "%s %s" % [out["text"], GameFishing.text("worms", {"heir": d.heir.name, "n": worms})]
+			out["text"] = "%s %s" % [out["text"], (GameFishing.text("worms_one", {"heir": d.heir.name}) if worms == 1 else GameFishing.text("worms", {"heir": d.heir.name, "n": worms}))]
 		log.append({"kind": "forage", "text": str(out["text"])})
 		dirty.append(Vector2i(int(out["x"]), int(out["z"])))
 	return out

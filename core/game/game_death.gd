@@ -6,6 +6,7 @@ class_name GameDeath
 extends RefCounted
 
 const PATH := "res://data/ui/death.json"
+const STEPPED_DOWN := "stepped down"   ## the cause GameLife.step_down and the God Tools hand-over record: a hand-over, not a death
 static var _cache: Dictionary = {}
 
 
@@ -33,9 +34,9 @@ static func summary(d: GameDynasty) -> Dictionary:
 	var race: String = str((GameData.races.get(str(rec.get("race_id", "human")), {}) as Dictionary).get("name", rec.get("race_id", "")))
 	var cls: String = str((GameData.classes.get(str(rec.get("class_id", "")), {}) as Dictionary).get("name", rec.get("class_id", "")))
 	var out := {
-		"title": text("passed", {"name": first}),
+		"title": text("stepped_down", {"name": first}) if cause == STEPPED_DOWN else text("passed", {"name": first}),
 		"who": text("who", {"gen": GameText.num(int(rec.get("gen", 1))), "race": race, "cls": cls, "level": GameText.num(int(rec.get("level", 1)))}),
-		"how": GameMessages.text("life", "dies_old_age", {"name": first, "age": int(rec.get("age", 0))}) if cause == "old age" else GameMessages.text("life", "dies_cause", {"name": first, "cause": d._cause_text(cause), "age": int(rec.get("age", 0))}),   # the very line the journal has
+		"how": text("how_stepped_down", {"name": first, "age": int(rec.get("age", 0))}) if cause == STEPPED_DOWN else GameMessages.text("life", "dies_old_age", {"name": first, "age": int(rec.get("age", 0))}) if cause == "old age" else GameMessages.text("life", "dies_cause", {"name": first, "cause": d._cause_text(cause), "age": int(rec.get("age", 0))}),   # the very line the journal has
 		"killer": killer_line(d, cause),
 		"heirs": d.candidates.map(func(c): return str(c.name)),
 		"ends": d.state == "ended",
@@ -54,6 +55,8 @@ static func summary(d: GameDynasty) -> Dictionary:
 static func killer_line(d: GameDynasty, cause: String) -> String:
 	if cause == "old age":
 		return text("killer_old")
+	if cause == STEPPED_DOWN:
+		return text("killer_stepped_down")
 	if cause != "slain in battle":
 		return text("killer_cause", {"cause": cause})
 	var info: Dictionary = d.killer_info
@@ -83,8 +86,10 @@ static func _life(rec: Dictionary) -> Array:
 	if typeof(kills) == TYPE_DICTIONARY:
 		for k in kills:
 			slain += int(kills[k])
-	var won := GameText.num(int(rec.get("battles_won", 0)))
-	return [text("life_kills_one" if slain == 1 else "life_kills", {"n": GameText.num(slain), "won": won}), text("life_gold", {"gold": GameText.num(int(rec.get("gold", 0)))})]
+	var won := int(rec.get("battles_won", 0))
+	var kills_line := text("kills_one") if slain == 1 else text("kills_many", {"n": GameText.num(slain)})
+	var won_line := text("won_one") if won == 1 else text("won_many", {"n": GameText.num(won)})
+	return [text("life_kills", {"kills": kills_line, "won": won_line}), text("life_gold", {"gold": GameText.num(int(rec.get("gold", 0)))})]
 
 
 static func _leaves(d: GameDynasty, rec: Dictionary) -> Array:
@@ -124,11 +129,11 @@ static func _carries(d: GameDynasty, rec: Dictionary) -> Array:
 	if potions > 0:
 		out.append(text("carries_potion") if potions == 1 else text("carries_potions", {"n": potions}))
 	var packed := d.heir.inventory.size() if d.heir != null else 0
-	out.append(text("carries_gear", {"n": packed}) if packed > 0 else text("carries_gear_none"))
+	out.append(text("carries_gear_none") if packed <= 0 else text("carries_gear_one") if packed == 1 else text("carries_gear", {"n": packed}))
 	if not d.echoes.is_empty():
 		out.append(text("carries_echoes", {"pct": 15}))
 	if d.pending_archetype != "":
-		out.append(text("fate", {"name": GameFate.archetype_name(d.pending_archetype)}))
+		out.append(text("fate", {"a_name": GameText.a_an(GameFate.archetype_name(d.pending_archetype))}))
 	return out
 
 
@@ -151,7 +156,7 @@ static func validate() -> Array:
 	for k in ["max_echoes", "max_heirlooms"]:
 		if int(dat["settings"].get(k, 0)) < 1:
 			bad.append("death.json: settings.%s must be at least 1" % k)
-	for k in ["passed", "who", "killer", "killer_old", "killer_cause", "killer_slain_unknown", "life", "life_kills", "life_kills_one", "life_gold", "leaves", "leaves_heirlooms", "leaves_no_heirlooms", "leaves_house", "leaves_no_house", "leaves_titles", "leaves_no_titles", "leaves_echoes", "leaves_no_echoes", "carries", "carries_gold", "carries_gear", "carries_gear_none", "carry_one", "carry_many", "carry_choose"]:
+	for k in ["passed", "stepped_down", "how_stepped_down", "killer_stepped_down", "who", "killer", "killer_old", "killer_cause", "killer_slain_unknown", "life", "life_kills", "kills_one", "kills_many", "won_one", "won_many", "life_gold", "leaves", "leaves_heirlooms", "leaves_no_heirlooms", "leaves_house", "leaves_no_house", "leaves_titles", "leaves_no_titles", "leaves_echoes", "leaves_no_echoes", "carries", "carries_gold", "carries_gear", "carries_gear_one", "carries_gear_none", "fate", "carry_one", "carry_many", "carry_choose"]:
 		if not dat["text"].has(k):
 			bad.append("death.json: text.%s is missing" % k)
 	return bad

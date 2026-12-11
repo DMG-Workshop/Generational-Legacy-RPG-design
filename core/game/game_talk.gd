@@ -55,6 +55,13 @@ static func _h(parts: Array) -> int:
 
 
 ## A variant of a group by a hash, formatted; "" when the group has no lines.
+## The group a job's call is drawn from: `call.<job>.night` or `call.<job>.day` when the catalog has lines for that time of
+## day (a greeting that names the hour, such as "Evening"), else the job's plain `call.<job>`. Reads the clock, draws no die.
+static func call_group(d: GameDynasty, job_id: String) -> String:
+	var timed := "call.%s.%s" % [job_id, "night" if GameDay.is_night(d) else "day"]
+	return timed if variants(timed) > 0 else "call.%s" % job_id
+
+
 static func _variant(group: String, h: int, vals: Dictionary) -> String:
 	var n := variants(group)
 	if n == 0:
@@ -320,7 +327,7 @@ static func greeting(d: GameDynasty, tile: Vector2i, hour: float, seen: Dictiona
 		if str(w["gate"]) != "":
 			bare = _variant("gate.call" if str(vals["dest"]) != "" else "gate.call_plain", h, vals)
 		else:
-			bare = _variant("call.%s" % str(w["job_id"]), h, vals)
+			bare = _variant(call_group(d, str(w["job_id"])), h, vals)
 			var town_call := GameTownLife.call_line(d, w, day)   # a festival, a deed of the family's or the market day calls out instead
 			if town_call != "":
 				bare = town_call
@@ -392,6 +399,9 @@ static func validate() -> Array:
 		groups["job.%s.day" % j] = true
 		groups["job.%s.night" % j] = true
 		groups["call.%s" % j] = true
+		for when in ["day", "night"]:   # optional: a call for the time of day
+			if variants("call.%s.%s" % [j, when]) > 0:
+				groups["call.%s.%s" % [j, when]] = true
 	for m in GameVillagers.data()["monsters"]:
 		groups["creature.%s" % m["creature"]] = true
 	for g in ["asleep", "gate.call", "gate.call_plain", "rumour", "rumour.none", "warn", "warn.none", "trial", "trial.none", "house.built", "house.none", "size.small", "size.large", "size.heir_tall", "size.heir_short"]:

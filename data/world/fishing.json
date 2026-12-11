@@ -90,6 +90,7 @@
     "missed_free": "The fish slips the hook. Cast again whenever you like.",
     "level_up": "{heir} is now {level} (Angler level {n}).",
     "worms": "{heir} turns up {n} worms for bait.",
+    "worms_one": "{heir} turns up a worm for bait.",
     "cast_again": "Cast again",
     "reel": "Reel in",
     "close": "Put the rod away",

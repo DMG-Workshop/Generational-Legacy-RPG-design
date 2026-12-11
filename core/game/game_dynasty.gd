@@ -1074,11 +1074,11 @@ func choose_heir(index: int) -> Array:
 	if pending_archetype != "":
 		var a: Dictionary = GameFate.ARCHETYPES[pending_archetype]
 		c.archetype_bonus = a["bonus"].duplicate()
-		msgs.append(GameMessages.text("life", "archetype_is", {"name": c.name, "archetype": GameFate.archetype_name(pending_archetype), "desc": GameFate.archetype_desc(pending_archetype)}))
+		msgs.append(GameMessages.text("life", "archetype_is", {"name": c.name, "a_archetype": GameText.a_an(GameFate.archetype_name(pending_archetype)), "desc": GameFate.archetype_desc(pending_archetype)}))
 		if pending_archetype == "rebel":
 			var ids := GameData.starting_ids(GameData.classes).filter(func(x): return x != parent.class_id)
 			c.class_id = ids[rng.randi() % ids.size()]
-			msgs.append(GameMessages.text("life", "rejects_trade", {"name": c.name, "cls": c.cls()["name"]}))
+			msgs.append(GameMessages.text("life", "rejects_trade", {"name": c.name, "a_cls": GameText.a_an(str(c.cls()["name"]))}))
 		if pending_archetype == "redeemer":
 			for t in c.traits:
 				if GameData.trait_def(t).get("category", "") == "curse":
@@ -1135,8 +1135,13 @@ func choose_heir(index: int) -> Array:
 	for m in msgs:
 		_say(m)
 	# Re-roll nothing: fate value was rolled at birth. Run the first milestone.
+	var inherited := c.gold
 	_check_milestone("coming_of_age")
-	_say(GameMessages.text("life", "inherited_gold", {"gold": GameText.num(c.gold)}))
+	# what was inherited, and what a coming-of-age setback took of it (the plain line, as ever, when it took nothing)
+	if c.gold < inherited:
+		_say(GameMessages.text("life", "inherited_gold_setback", {"gold": GameText.num(inherited), "loss": GameText.num(inherited - c.gold), "left": GameText.num(c.gold)}))
+	else:
+		_say(GameMessages.text("life", "inherited_gold", {"gold": GameText.num(c.gold)}))
 	GameRules.fire(self, "succession", msgs)   # a mod's rules for a new heir (nothing at all with none)
 	return msgs
 

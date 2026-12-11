@@ -19,9 +19,9 @@ const PATH := "res://data/world/trials.json"
 const STEP_KINDS := ["visit", "offering", "level"]
 const RISK_KINDS := ["hurt", "cost"]
 const TEXT_KEYS := ["no_trial", "not_placed", "realm_closed", "done_already", "one_at_a_time", "low_level", "wrong_class", "needs_trial", "quest_open",
-	"retry_wait", "started", "left", "not_ready", "no_active", "step_blocked", "need_place", "need_gold", "need_level", "no_step", "quest_done", "passed", "failed",
-	"hurt", "cost", "gain_stat", "gain_capped", "gain_unlock", "gain_legacy", "drawback", "fight_first", "fight_begins", "fight_not_run", "no_fight", "stage", "preview_stat", "preview_lore", "site_hint", "site_speak", "site_speak_passed",
-	"title_goal", "title_held", "companion_fight", "companion_absent", "companion_down", "companion_goes", "companion_gone", "companion_hurt"]
+	"retry_wait", "retry_wait_one", "started", "left", "not_ready", "not_ready_one", "no_active", "step_blocked", "need_place", "need_gold", "need_level", "no_step", "quest_done", "passed", "failed",
+	"hurt", "hurt_none", "cost", "gain_stat", "gain_capped", "gain_unlock", "gain_legacy", "drawback", "fight_first", "fight_begins", "fight_not_run", "no_fight", "stage", "preview_stat", "preview_lore", "site_hint", "site_speak", "site_speak_passed",
+	"title_goal", "title_held", "companion_fight", "companion_absent", "companion_down", "companion_goes", "companion_gone", "companion_hurt", "companion_shaken"]
 
 static var _cache: Dictionary = {}
 static var _index: Dictionary = {}
@@ -336,7 +336,7 @@ static func site_use(d: GameDynasty, id: String) -> Dictionary:
 		return {"ok": false, "text": text("no_trial")}
 	var passed := done(d.heir, id)
 	var vals := {"master": str(t["master"]["name"]), "trial": str(t["name"]), "name": d.heir.name, "line": str(t["lines"]["success" if passed else "opening"])}
-	return {"ok": true, "text": text("site_speak_passed" if passed else "site_speak", vals), "open": "trials", "trial": id}
+	return {"ok": true, "text": GameText.cap_first(text("site_speak_passed" if passed else "site_speak", vals)), "open": "trials", "trial": id}
 
 
 # ---------------------------------------------------------------- hearsay
@@ -438,9 +438,10 @@ static func start_block(d: GameDynasty, id: String) -> String:
 		return text("needs_trial", {"trial": str(trial(str(g["trial"])).get("name", g["trial"]))})
 	var wait: float = float(_st(d).get("retry", {}).get(id, 0.0)) - hours_now(d)
 	if wait > 0.0:
-		return text("retry_wait", {"hours": int(ceil(wait))})
+		var hours := int(ceil(wait))
+		return text("retry_wait_one") if hours == 1 else text("retry_wait", {"hours": hours})
 	if not quest_complete(d, id):
-		return text("quest_open", {"master": str(t["master"]["name"]), "step": str(next_step(d, id).get("text", ""))})
+		return GameText.cap_first(text("quest_open", {"master": str(t["master"]["name"]), "step": str(next_step(d, id).get("text", ""))}))
 	return ""
 
 
@@ -569,7 +570,8 @@ static func finish(d: GameDynasty) -> Array:
 	var id := str(a["id"])
 	var t := trial(id)
 	if remaining(d) > 0.0:
-		return [text("not_ready", {"trial": str(t["name"]), "hours": int(ceil(remaining(d)))})]
+		var left := int(ceil(remaining(d)))
+		return [text("not_ready_one", {"trial": str(t["name"])}) if left == 1 else text("not_ready", {"trial": str(t["name"]), "hours": left})]
 	var won := false
 	var pre: Array = []
 	var help := helper(d)
@@ -577,7 +579,7 @@ static func finish(d: GameDynasty) -> Array:
 		pre.append(text("companion_gone"))
 	if bool(t.get("fight", false)):
 		if not bool(a.get("won", false)):
-			return [text("fight_first", {"master": str(t["master"]["name"])})]
+			return [text("fight_first", {"master": GameText.cap_first(str(t["master"]["name"]))})]
 		won = true
 	else:
 		won = dice(d, id).randf() < chance_with(d, id, str(help.get("id", "")))
@@ -610,12 +612,12 @@ static func _setback(d: GameDynasty, id: String, help: Dictionary = {}) -> Strin
 		var lost := mini(h.hp - 1, int(round(float(h.max_hp()) * float(risk["hp_pct"]))))
 		lost = maxi(0, lost)
 		h.hp -= lost
-		parts.append(text("hurt", {"hp": lost}))
+		parts.append(text("hurt", {"hp": lost}) if lost > 0 else text("hurt_none"))
 		if not help.is_empty():
 			var u := d.party.unit(d, help)
 			var c_lost := maxi(0, mini(int(help["hp"]) - 1, int(round(float(u.max_hp()) * float(risk["hp_pct"])))))
 			help["hp"] = int(help["hp"]) - c_lost
-			parts.append(text("companion_hurt", {"companion": str(help["name"]), "hp": c_lost}))
+			parts.append(text("companion_hurt", {"companion": str(help["name"]), "hp": c_lost}) if c_lost > 0 else text("companion_shaken", {"companion": str(help["name"])}))
 	var gold := mini(h.gold, int(risk.get("gold", 0)))
 	if gold > 0:
 		h.gold -= gold
@@ -717,7 +719,7 @@ static func begin_master(d: GameDynasty) -> GameBattle:
 	foe["name"] = str(t["master"]["name"])
 	foe["master_of"] = str(a["id"])   # the battle screen draws this trial's master look, not the plain creature
 	a["fight"] = true
-	d._say(text("fight_begins", {"master": str(t["master"]["name"])}))
+	d._say(GameText.cap_first(text("fight_begins", {"master": str(t["master"]["name"])})))
 	return d._begin_battle([foe], "legend")   # no sickness is rolled on the dynasty's dice, as for a legend
 
 

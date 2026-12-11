@@ -2518,6 +2518,7 @@
   "boss_stirs": "{boss} rises in the {room}!",
   "nothing_to_use": "There is nothing here to use.",
   "healed": "{h} is eased: {n} health.",
+  "not_hurt": "{h} is not hurt; it is left for when it is needed.",
   "found_key": "{h} finds the {key}.",
   "locked": "The {door} is locked. It wants the {key}.",
   "unlocked": "{h} turns the {key} in the {door}, and it swings open.",

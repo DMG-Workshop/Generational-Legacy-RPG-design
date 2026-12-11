@@ -53,7 +53,7 @@ func _ready() -> void:
 		var l := Kit.label("- " + str(line), 14, Kit.dim())
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(l)
-	var log_line := "The error log is on: %d remembered." % GameErrorLog.recent().size() if GameErrorLog.installed() else "The error log is off (Menu > Problems), so this report will carry no errors."
+	var log_line := "The error log is on: %d remembered." % GameErrorLog.recent().size() if GameErrorLog.installed() else "The error log is off (Options > General > Problems), so this report will carry no errors."
 	var ll := Kit.label(log_line, 14, Kit.dim())
 	ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(ll)
