@@ -772,8 +772,10 @@ static func dress_thin_bar(pb: ProgressBar, kind: String) -> void:
 
 ## Sets the words a skinned bar shows over its fill, and the kind of fill ("load_bad" for a burdened pack).
 static func bar_text(pb: ProgressBar, text: String, kind: String = "") -> void:
-	var v: Variant = pb.get_meta("skin_bar", null)
-	if v == null:
+	if not pb.has_meta("skin_bar"):   # (get_meta with a null default still errors in Godot 4 when the key is missing)
+		return
+	var v: Variant = pb.get_meta("skin_bar")
+	if v == null or not is_instance_valid(v):
 		return
 	v.text = text
 	if kind != "":

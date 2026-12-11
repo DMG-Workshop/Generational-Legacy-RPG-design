@@ -96,7 +96,6 @@ var _guard_until := 0           # msec: a finger's taps on a panel that has just
 
 func _ready() -> void:
 	BattleSpeed.active = true
-	LessonOffer.offer.call_deferred(self, "battle")   # the first fight: the council offers how a battle goes
 	d = app.dynasty
 	b = d.battle
 	skinned = BattleSkin.on(self)
@@ -1676,9 +1675,21 @@ func _auto_panel() -> void:
 
 func _auto_step() -> void:
 	_auto_waiting = false
+	if _held() and auto and not busy and not result_shown and not b.is_over() and is_inside_tree():
+		_auto_waiting = true   # a lesson (or another panel that waits for an answer) is open over the fight: it waits too
+		get_tree().create_timer(BattleSpeed.pause(BattleSpeed.wait("auto_pace"))).timeout.connect(_auto_step)
+		return
 	if not auto or busy or result_shown or b.is_over() or not is_inside_tree():
 		return
 	_do(func(): GameTactics.auto_turn(b))
+
+
+## Whether a panel that waits for an answer (a lesson, marked "modal") is open over the fight: auto-battle holds its next turn.
+func _held() -> bool:
+	for c in get_children():
+		if c.has_meta("modal") and not c.is_queued_for_deletion():
+			return true
+	return false
 
 
 func _small_button(text: String, cb: Callable) -> Button:
@@ -2841,6 +2852,7 @@ func _show_result() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	result_overlay = overlay
+	LessonOffer.offer.call_deferred(self, "battle")   # the first fight over: the council offers how a battle goes (never over the commands)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
