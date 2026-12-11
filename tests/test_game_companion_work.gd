@@ -169,9 +169,10 @@ func test_deliver_and_orders() -> void:
 func test_idle_haul_and_night() -> void:
 	var d := _house()
 	var empty := Vector2(-1, -1)
-	for x in range(2, 60, 3):
-		for z in range(2, 60, 3):
-			if empty.x < 0 and GameCompanions.scan(d, Vector2(float(x), float(z))).is_empty():
+	var stand := GameCompanions.walker_ok(GamePath.world_ground(d))   # dry ground they can stand on (one put in the sea is moved ashore)
+	for x in range(2, 400, 3):
+		for z in range(2, 400, 3):
+			if empty.x < 0 and stand.call(float(x), float(z)) and GameCompanions.scan(d, Vector2(float(x), float(z))).is_empty():
 				empty = Vector2(float(x), float(z))
 	ok(empty.x >= 0, "(there is a place with nothing to gather)")
 	GameCompanions.set_order(d, "maddy_thorn", "gather")

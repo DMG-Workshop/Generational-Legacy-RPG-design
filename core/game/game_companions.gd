@@ -151,22 +151,75 @@ static func _post(a: Dictionary) -> Vector2:
 	return Vector2(float(a["post_x"]), float(a["post_z"]))
 
 
-## One agent for every companion in the party, beside the heir.
-static func agents_for(d: GameDynasty, hx: float, hz: float) -> Array:
+## One agent for every companion in the party, beside the heir, each on ground a walker can stand on (`free_spot`; `walkable`
+## is the ground's test, the open world's `walker_ok` when not given).
+static func agents_for(d: GameDynasty, hx: float, hz: float, walkable: Variant = null) -> Array:
+	var w: Callable = walkable if walkable is Callable else walker_ok(GamePath.world_ground(d))
 	var out: Array = []
 	for m in d.party.members:
-		out.append(_beside(out.size(), str(m["id"]), hx, hz))
+		out.append(_beside(out.size(), str(m["id"]), hx, hz, w))
 	return out
 
 
-static func _beside(index: int, id: String, hx: float, hz: float) -> Dictionary:
+static func _beside(index: int, id: String, hx: float, hz: float, walkable: Callable) -> Dictionary:
+	var at := free_spot(walkable, Vector2(hx, hz), _ring(Vector2(hx, hz), index))
+	return new_agent(index, id, at.x, at.y)
+
+
+## The spot round the heir a companion keeps to: on a ring of `follow_min`, spread by their place in the party.
+static func _ring(heir: Vector2, index: int) -> Vector2:
 	var ang := float(index) * GOLDEN
-	var r := float(setting("follow_min"))
-	return new_agent(index, id, hx + cos(ang) * r, hz + sin(ang) * r)
+	return heir + Vector2(cos(ang), sin(ang)) * float(setting("follow_min"))
+
+
+## Whether a walker can stand at a point of the open world: the heir's own rules (GamePath.passable for a walker: not water,
+## a town building, a wall, a shut gate, a tree, a rock or a built solid piece).
+static func walker_ok(ground: Dictionary) -> Callable:
+	var mover: Dictionary = GamePath.data()["movers"]["walker"]
+	return func(x: float, z: float) -> bool: return GamePath.passable(ground, Vector3i(floori(x), GamePath.SURFACE, floori(z)), mover)
+
+
+## Where to put a companion who wants to be at `want`: `want` itself when its tile can be stood on and is reached from `center`'s tile
+## (a walk of at most `place_radius` tiles over standable ground, no corner cut, so never the far side of a wall); else the middle of
+## the reached tile nearest `want` (the first found on a tie: a fixed order, no dice); else `fallback` (the heir's own place), or
+## `center` when none is given.
+static func free_spot(walkable: Callable, center: Vector2, want: Vector2, fallback: Variant = null) -> Vector2:
+	var c := Vector2i(floori(center.x), floori(center.y))
+	var wt := Vector2i(floori(want.x), floori(want.y))
+	var r := int(setting("place_radius"))
+	var ok := func(t: Vector2i) -> bool: return bool(walkable.call(float(t.x) + 0.5, float(t.y) + 0.5))
+	var seen := {c: true}
+	var queue: Array = [c]
+	var best := Vector2i.ZERO
+	var best_d := INF
+	var head := 0
+	while head < queue.size():
+		var t: Vector2i = queue[head]
+		head += 1
+		if t != c or ok.call(c):
+			if t == wt:
+				return want
+			var dt := Vector2(float(t.x) + 0.5, float(t.y) + 0.5).distance_squared_to(want)
+			if dt < best_d:
+				best_d = dt
+				best = t
+		for dir in GamePath.DIRS8:
+			var n: Vector2i = t + dir
+			if seen.has(n) or absi(n.x - c.x) > r or absi(n.y - c.y) > r:
+				continue
+			if not ok.call(n):
+				continue
+			if dir.x != 0 and dir.y != 0 and not (ok.call(Vector2i(t.x + dir.x, t.y)) and ok.call(Vector2i(t.x, t.y + dir.y))):
+				continue   # no cutting a corner
+			seen[n] = true
+			queue.append(n)
+	if best_d < INF:
+		return Vector2(float(best.x) + 0.5, float(best.y) + 0.5)
+	return fallback if fallback is Vector2 else center
 
 
 ## Agents for the party as it is now: those who left are dropped and new ones stand beside the heir. The rest are kept as they are.
-static func reconcile(d: GameDynasty, agents: Array, hx: float, hz: float) -> Array:
+static func reconcile(d: GameDynasty, agents: Array, hx: float, hz: float, walkable: Variant = null) -> Array:
 	var out: Array = []
 	for a in agents:
 		if d.party.has_member(str(a["id"])):
@@ -174,19 +227,27 @@ static func reconcile(d: GameDynasty, agents: Array, hx: float, hz: float) -> Ar
 	var have := {}
 	for a in out:
 		have[str(a["id"])] = true
+	var w: Variant = walkable
 	for m in d.party.members:
 		if not have.has(str(m["id"])):
-			out.append(_beside(out.size(), str(m["id"]), hx, hz))
+			if not (w is Callable):
+				w = walker_ok(GamePath.world_ground(d))
+			out.append(_beside(out.size(), str(m["id"]), hx, hz, w))
 	return out
 
 
-## A view for `step_all`: the heir's place, the threats near ({x, z} each), the ground (as GameBehaviour's world view: ground
-## companions keep off water) and, if given, a router (GamePath.router) to get round walls and water.
-static func view(d: GameDynasty, hx: float, hz: float, threats: Array = [], router: Variant = null) -> Dictionary:
-	var v := GameBehaviour.world_view(d, threats, false, false)   # (the companions' own view: their router keeps them to a walker's ground)
+## A view for `step_all`: the heir's place, the threats near ({x, z} each), the ground (`ground`, GamePath.world_ground unless one is
+## given, and `walkable`, the heir's own rules for where a walker can stand: `walker_ok`) and, if given, a router (GamePath.router) to
+## get round walls and water. `stats` (a GamePath cache) counts the followers' routes found and reused.
+static func view(d: GameDynasty, hx: float, hz: float, threats: Array = [], router: Variant = null, ground: Variant = null, stats: Dictionary = {}) -> Dictionary:
+	var v := GameBehaviour.world_view(d, threats, false)
+	var g: Dictionary = ground if ground is Dictionary else GamePath.world_ground(d)
+	v["ground"] = g
+	v["walkable"] = walker_ok(g)
 	v["night"] = GameDay.is_night(d)   # (the creatures' view above is told it is day: it only seeds their sight, which the sandbox's own view sets)
 	v["heir"] = {"x": hx, "z": hz}
 	v["threats"] = threats
+	v["stats"] = stats
 	if router is Callable:
 		v["router"] = router
 	return v
@@ -275,6 +336,7 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 			a["post_z"] = a["z"]
 		var before := events.size()
 		var v := _ride(d, a, view, i, events)   # a companion on a mount: faster, carries more, a flier's ground
+		_unstick(a, v)
 		var was := _pos(a)
 		match order:
 			"stay":
@@ -317,17 +379,76 @@ static func _ride(d: GameDynasty, a: Dictionary, view: Dictionary, index: int, e
 		v.erase("router")
 		return v
 	if flew and view.has("heir") and view.get("walkable", null) is Callable and not (view["walkable"] as Callable).call(float(a["x"]), float(a["z"])):
-		var ang := float(index) * GOLDEN
-		a["x"] = float(view["heir"]["x"]) + cos(ang) * float(setting("follow_min"))
-		a["z"] = float(view["heir"]["z"]) + sin(ang) * float(setting("follow_min"))
+		var heir := Vector2(float(view["heir"]["x"]), float(view["heir"]["z"]))
+		var at := free_spot(view["walkable"], heir, _ring(heir, index), heir)
+		a["x"] = at.x
+		a["z"] = at.y
 		a["post_x"] = a["x"]
 		a["post_z"] = a["z"]
 		events.append({"type": "regrouped", "id": a["id"]})
 	return view
 
 
+## A companion found on ground they cannot stand on (a gate shut on them, a piece built where they stand, a flight ended over water) is
+## moved to the nearest tile they can stand on (`free_spot`), the heir's place if there is none near; the post they stood on moves with them.
+static func _unstick(a: Dictionary, view: Dictionary) -> void:
+	var w: Variant = view.get("walkable", null)
+	if not (w is Callable) or not (w as Callable).is_valid():
+		return
+	var heir: Variant = null
+	if view.has("heir"):
+		heir = Vector2(float(view["heir"]["x"]), float(view["heir"]["z"]))
+	var pos := _pos(a)
+	if not (w as Callable).call(pos.x, pos.y):
+		var at := free_spot(w, pos, pos, heir)
+		a["x"] = at.x
+		a["z"] = at.y
+		a["route"] = []
+		if _post(a).distance_to(pos) <= 0.75:   # one moved off their post takes it with them (a post out on open water stays where it was set)
+			a["post_x"] = at.x
+			a["post_z"] = at.y
+
+
+## Whether the straight way from one point to another is all ground that can be stood on (looked at every quarter tile; a long way is
+## not looked at: false).
+static func _clear(view: Dictionary, from: Vector2, to: Vector2) -> bool:
+	var w: Variant = view.get("walkable", null)
+	if not (w is Callable) or not (w as Callable).is_valid():
+		return true
+	var dist := from.distance_to(to)
+	if dist > float(setting("follow_catchup")):
+		return false
+	var n := maxi(1, ceili(dist / 0.25))
+	for i in range(1, n + 1):
+		var p := from.lerp(to, float(i) / float(n))
+		if not (w as Callable).call(p.x, p.y):
+			return false
+	return true
+
+
+## One step straight at a point, held to the ground that can be stood on.
+static func _step(a: Dictionary, aim: Vector2, view: Dictionary) -> void:
+	var pos := _pos(a)
+	var to := aim - pos
+	var dist := to.length()
+	if dist < 0.0001:
+		return
+	var step := minf(float(setting("speed")) * float((a.get("steed", {}) as Dictionary).get("speed", 1.0)), dist)
+	var next: Vector2 = GameBehaviour._move(pos, to / dist, step, false, view.get("walkable", null))
+	a["x"] = next.x
+	a["z"] = next.y
+
+
+## A step toward a point: straight when the way is clear, else by the view's router, else (open ground in the view) along a way
+## kept on the agent (`_walk_to`).
 static func _go(a: Dictionary, aim: Vector2, view: Dictionary) -> void:
 	var pos := _pos(a)
+	if _clear(view, pos, aim):
+		_step(a, aim, view)
+		return
+	if not view.has("router") and _routes(a, view):
+		_walk_to(a, aim, Vector2i(floori(aim.x), floori(aim.y)), view)
+		return
 	var wp: Vector2 = GameBehaviour._route(view, pos, aim)
 	var to := wp - pos
 	var dist := to.length()
@@ -342,21 +463,84 @@ static func _go(a: Dictionary, aim: Vector2, view: Dictionary) -> void:
 static func _follow(a: Dictionary, view: Dictionary, index: int, events: Array) -> void:
 	var heir := Vector2(float(view["heir"]["x"]), float(view["heir"]["z"]))
 	var pos := _pos(a)
-	var ang := float(index) * GOLDEN
-	var ring := heir + Vector2(cos(ang), sin(ang)) * float(setting("follow_min"))
+	var ring := _ring(heir, index)
 	var dist := pos.distance_to(heir)
 	if dist > float(setting("follow_catchup")):
-		a["x"] = ring.x
-		a["z"] = ring.y
+		var at := ring
+		if view.get("walkable", null) is Callable:
+			at = free_spot(view["walkable"], heir, ring, heir)   # never into a building, a wall, a tree or water
+		a["x"] = at.x
+		a["z"] = at.y
 		a["mode"] = "hold"
+		a["route"] = []
 		events.append({"type": "regrouped", "id": a["id"]})
 	elif dist > float(setting("follow_max")) or (a["mode"] == "trail" and dist > float(setting("follow_min"))):
 		a["mode"] = "trail"
-		_go(a, ring, view)
+		_trail(a, ring, heir, view)
 	else:
 		a["mode"] = "hold"
+		a.erase("route")
 	a["post_x"] = a["x"]
 	a["post_z"] = a["z"]
+
+
+## Whether a companion finds their own way over the view's ground: on open ground, on foot or a ground mount (not indoors, not flying).
+static func _routes(a: Dictionary, view: Dictionary) -> bool:
+	return view.get("ground", null) is Dictionary and not bool(view.get("indoors", false)) and not bool((a.get("steed", {}) as Dictionary).get("fly", false)) and view.get("walkable", null) is Callable
+
+
+## A follower catching up: straight at their spot by the heir when the way is clear, else along a way to the heir's tile (`_walk_to`).
+## The router is not asked: the heir moves every tick, so a step found for one (from, to) is never asked for again.
+static func _trail(a: Dictionary, aim: Vector2, heir: Vector2, view: Dictionary) -> void:
+	if not _routes(a, view):
+		_go(a, aim, view)
+		return
+	if _clear(view, _pos(a), aim):
+		_step(a, aim, view)
+		return
+	_walk_to(a, aim, Vector2i(floori(heir.x), floori(heir.y)), view)
+
+
+## A step along a way to `goal` kept on the agent (`route`, tiles, runtime only): found once (GamePath.find for a walker, at most
+## `follow_nodes` cells; a goal it cannot reach gives the way to the nearest cell) and walked while the goal stays within `follow_repath`
+## tiles of where it ends; found again only when the goal has gone further, the next tile is blocked or they are off the way. A later
+## tile in a straight line is cut across to; at the end of the way it is straight at `aim`. `view.stats` counts ways found and reused.
+static func _walk_to(a: Dictionary, aim: Vector2, goal: Vector2i, view: Dictionary) -> void:
+	var pos := _pos(a)
+	var ground: Dictionary = view["ground"]
+	var stats: Dictionary = view.get("stats", {})
+	var here := Vector2i(floori(pos.x), floori(pos.y))
+	var route: Array = a.get("route", [])
+	var at := route.find(here)
+	if at >= 0:
+		route = route.slice(at + 1)
+	var w: Callable = view["walkable"]
+	var stale := route.is_empty()
+	if not stale:
+		var end: Vector2i = a.get("route_goal", Vector2i(-1000000, -1000000))
+		var nx: Vector2i = route[0]
+		stale = maxi(absi(end.x - goal.x), absi(end.y - goal.y)) > int(setting("follow_repath")) or maxi(absi(nx.x - here.x), absi(nx.y - here.y)) > 1 or not w.call(float(nx.x) + 0.5, float(nx.y) + 0.5)
+	if stale:
+		var r := GamePath.find(ground, Vector3i(here.x, GamePath.SURFACE, here.y), Vector3i(goal.x, GamePath.SURFACE, goal.y), "walker", int(setting("follow_nodes")))
+		route = []
+		for c in (r["path"] as Array).slice(1):
+			route.append(Vector2i((c as Vector3i).x, (c as Vector3i).z))
+		a["route_goal"] = goal
+		if not stats.is_empty():
+			stats["follow_found"] = int(stats.get("follow_found", 0)) + 1
+	elif not stats.is_empty():
+		stats["follow_reused"] = int(stats.get("follow_reused", 0)) + 1
+	while route.size() > 1 and _clear(view, pos, _mid(route[1])):
+		route.pop_front()   # a later tile of the way is in a straight line: cut across to it
+	a["route"] = route
+	if route.is_empty() or (route.size() == 1 and _clear(view, pos, aim)):
+		_step(a, aim, view)
+		return
+	_step(a, _mid(route[0]), view)
+
+
+static func _mid(t: Vector2i) -> Vector2:
+	return Vector2(float(t.x) + 0.5, float(t.y) + 0.5)
 
 
 static func _stay(a: Dictionary, view: Dictionary) -> void:
@@ -400,6 +584,9 @@ static func _guard(a: Dictionary, view: Dictionary, events: Array, tick: int = 0
 			var moved := _pos(a)
 			if moved.distance_to(post) > reach:   # never drawn beyond the post's reach
 				var held := post + (moved - post).normalized() * reach
+				var w: Variant = view.get("walkable", null)
+				if w is Callable and not (w as Callable).call(held.x, held.y):
+					held = pos   # and never held onto ground they cannot stand on
 				a["x"] = held.x
 				a["z"] = held.y
 		else:
@@ -455,9 +642,10 @@ static func _gather(d: GameDynasty, a: Dictionary, view: Dictionary, tick: int, 
 			target = {}
 		else:
 			var aim := Vector2(float(tx) + 0.5, float(tz) + 0.5)
-			if int(a["work"]) <= 0 and pos.distance_to(aim) > float(setting("gather_reach")):
+			var side := _side_of(view, Vector2i(tx, tz), pos)   # a tree or a rock is worked from beside it, not stood in
+			if int(a["work"]) <= 0 and pos.distance_to(aim) > float(setting("gather_reach")) and pos.distance_to(side) > 0.05:
 				a["mode"] = "walk"
-				_go(a, aim, view)
+				_go(a, side, view)
 				return
 			if int(a["work"]) <= 0:
 				a["work"] = int(setting("gather_ticks"))
@@ -502,6 +690,26 @@ static func _gather(d: GameDynasty, a: Dictionary, view: Dictionary, tick: int, 
 	if _pos(a).distance_to(post) > float(setting("stay_radius")):
 		_go(a, post, view)
 	a["mode"] = "idle"
+
+
+## Where to stand to work a node: its own tile when it can be stood on, else the middle of the side tile nearest `from` that can
+## (one beside it first, then one at a corner; a fixed order on a tie), else its own tile.
+static func _side_of(view: Dictionary, t: Vector2i, from: Vector2) -> Vector2:
+	var mid := _mid(t)
+	var w: Variant = view.get("walkable", null)
+	if not (w is Callable) or (w as Callable).call(mid.x, mid.y):
+		return mid
+	for dirs in [GamePath.DIRS8.slice(0, 4), GamePath.DIRS8.slice(4)]:
+		var best := Vector2.ZERO
+		var best_d := INF
+		for dir in dirs:
+			var p := _mid(t + (dir as Vector2i))
+			if (w as Callable).call(p.x, p.y) and p.distance_squared_to(from) < best_d:
+				best_d = p.distance_squared_to(from)
+				best = p
+		if best_d < INF:
+			return best
+	return mid
 
 
 ## How many units a companion carries.
@@ -551,7 +759,7 @@ static func validate() -> Array:
 	if not bad.is_empty():
 		return bad
 	var s: Dictionary = dat["settings"]
-	for k in ["speed", "follow_min", "follow_max", "follow_catchup", "stay_radius", "gather_radius", "gather_reach", "gather_ticks", "rescan_ticks", "plan_size", "regrow_years", "guard_radius", "guard_engage", "guard_foe_level_mult", "guard_gold_share", "guard_rest_ticks", "guard_min_hp_frac", "carry_capacity", "deliver_reach", "watch_reach_mult"]:
+	for k in ["speed", "follow_min", "follow_max", "follow_catchup", "stay_radius", "gather_radius", "gather_reach", "gather_ticks", "rescan_ticks", "plan_size", "regrow_years", "guard_radius", "guard_engage", "guard_foe_level_mult", "guard_gold_share", "guard_rest_ticks", "guard_min_hp_frac", "carry_capacity", "deliver_reach", "watch_reach_mult", "place_radius", "follow_nodes", "follow_repath"]:
 		if not s.has(k):
 			bad.append("companions/world.json: settings.%s is missing" % k)
 	if not bad.is_empty():
@@ -569,6 +777,8 @@ static func validate() -> Array:
 		bad.append("companions/world.json: gather_reach must be under gather_radius")
 	if int(s["gather_ticks"]) < 1 or int(s["plan_size"]) < 1 or int(s["rescan_ticks"]) < 1:
 		bad.append("companions/world.json: gather_ticks, plan_size and rescan_ticks must be at least 1")
+	if int(s["place_radius"]) < 1 or int(s["follow_nodes"]) < 10 or int(s["follow_repath"]) < 1:
+		bad.append("companions/world.json: place_radius and follow_repath must be at least 1 and follow_nodes at least 10")
 	for o in ORDERS:
 		if not dat["orders"].has(o):
 			bad.append("companions/world.json: order '%s' has no name" % o)

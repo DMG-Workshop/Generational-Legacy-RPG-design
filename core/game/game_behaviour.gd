@@ -252,7 +252,7 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 				dir = Vector2.from_angle(heading)
 				step_len = speed * 0.5
 	if dir.length() > 0.0001 and step_len > 0.0:
-		var moved := _move(pos, dir.normalized(), step_len, bool(p["flier"]), view.get("walkable", Callable()))
+		var moved := _move(pos, dir.normalized(), step_len, bool(p["flier"]), view.get("walkable", Callable()), true)
 		if moved == pos and mode == "wander":
 			heading += PI * 0.5   # blocked: turn
 		pos = moved
@@ -277,7 +277,7 @@ static func drive_from(a: Dictionary, from: Vector2, view: Dictionary, speed_mul
 	var away := pos - from
 	if away.length() < 0.001:
 		away = Vector2.from_angle(float(int(a["uid"]) % 8) * PI * 0.25)
-	var moved := _move(pos, away.normalized(), float(p["speed"]) * speed_mult, bool(p["flier"]), view.get("walkable", Callable()))
+	var moved := _move(pos, away.normalized(), float(p["speed"]) * speed_mult, bool(p["flier"]), view.get("walkable", Callable()), true)
 	next["x"] = moved.x
 	next["z"] = moved.y
 	next["mode"] = "flee"
@@ -296,12 +296,25 @@ static func _route(view: Dictionary, pos: Vector2, aim: Vector2) -> Vector2:
 
 
 ## One step of `dist` along `dir`, held off ground that cannot be walked: if it is blocked, try each axis alone. A step is walked
-## tile by tile (`_step_clear`), so a fast creature does not jump a wall one tile thick nor squeeze between two solids that meet at a corner.
-static func _move(pos: Vector2, dir: Vector2, dist: float, flier: bool, walkable: Variant) -> Vector2:
+## tile by tile (`_step_clear`) when `whole` (a creature's step), so a fast creature does not jump a wall one tile thick nor squeeze between two
+## solids that meet at a corner; companions (who follow a router's tiles) test only where the step ends, as before.
+static func _move(pos: Vector2, dir: Vector2, dist: float, flier: bool, walkable: Variant, whole: bool = false) -> Vector2:
 	var cand := pos + dir * dist
 	if flier or not (walkable is Callable) or not (walkable as Callable).is_valid():
 		return cand
 	var w: Callable = walkable
+	if not whole:
+		if w.call(cand.x, cand.y):
+			return cand
+		var bx := Vector2(pos.x + dir.x * dist, pos.y)
+		var bz := Vector2(pos.x, pos.y + dir.y * dist)
+		var first := bx if absf(dir.x) >= absf(dir.y) else bz
+		var second := bz if absf(dir.x) >= absf(dir.y) else bx
+		if w.call(first.x, first.y):
+			return first
+		if w.call(second.x, second.y):
+			return second
+		return pos
 	if _step_clear(w, pos, cand) or not w.call(pos.x, pos.y):
 		return cand   # (one already standing on ground it cannot walk, a wall built under it, walks off it)
 	var ax := Vector2(pos.x + dir.x * dist, pos.y)
@@ -344,14 +357,9 @@ static func _step_clear(w: Callable, a: Vector2, b: Vector2) -> bool:
 ## A view of the generated world for a dynasty: ground creatures keep off what a walker cannot cross (GamePath.world_ground): open
 ## water, a town's wall and its buildings, a gate's passage while the gates are shut (GameWalls.shut_now, read when the view is made),
 ## dungeon art, waygates, the family's solid built pieces (walls, furniture; a door, floor or road is walked, as pathing.json says) and
-## a tree or rock outcrop that blocks a walker. `creatures` false is the companions' older, looser view (water, town walls, dungeon art
-## and waygates only): they steer by their router (GamePath, which already keeps to what a walker may cross) and gather at trees.
-## Fliers ignore all of it (`_move`).
-static func world_view(d: GameDynasty, targets: Array, night: bool = false, creatures: bool = true) -> Dictionary:
-	if not creatures:
-		return {"targets": targets, "night": night, "walkable": func(x: float, z: float) -> bool:
-			var t := GameWorldGen.tile(d, int(floor(x)), int(floor(z)))
-			return not t["water"] and not GameWalls.blocks(int(floor(x)), int(floor(z))) and not GameDungeonArt.blocks(int(floor(x)), int(floor(z))) and not GameGates.blocks(d, int(floor(x)), int(floor(z)))}
+## a tree or rock outcrop that blocks a walker. Fliers ignore all of it (`_move`). (Companions replace `walkable` with their own,
+## GameCompanions.walker_ok.)
+static func world_view(d: GameDynasty, targets: Array, night: bool = false) -> Dictionary:
 	var shut := GameWalls.shut_now(d)
 	return {"targets": targets, "night": night, "walkable": func(x: float, z: float) -> bool:
 		return ground_walkable(d, int(floor(x)), int(floor(z)), shut)}

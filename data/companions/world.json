@@ -20,7 +20,10 @@
     "guard_min_hp_frac": 0.35,
     "carry_capacity": 8,
     "deliver_reach": 2.0,
-    "watch_reach_mult": 1.5
+    "watch_reach_mult": 1.5,
+    "place_radius": 4,
+    "follow_nodes": 1500,
+    "follow_repath": 3
   },
   "classes": {
     "default": {"gather": 1.0, "guard": 1.0},

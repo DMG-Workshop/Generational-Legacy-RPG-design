@@ -212,7 +212,6 @@ func test_trees() -> void:
 	var ground := GamePath.world_ground(d)
 	var walker_ok := GamePath.passable(ground, Vector3i(tree.x, -1, tree.y), GamePath.data()["movers"]["walker"])
 	ok(GameBehaviour.ground_walkable(d, tree.x, tree.y, false, true) == walker_ok, "a creature keeps off a tree exactly when a walker does")
-	ok(bool((GameBehaviour.world_view(d, [], false, false)["walkable"] as Callable).call(float(tree.x) + 0.5, float(tree.y) + 0.5)), "a companion's view lets it through (it gathers there)")
 
 
 func test_build_on_heir() -> void:
