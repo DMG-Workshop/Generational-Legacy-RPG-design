@@ -1108,6 +1108,7 @@ func choose_heir(index: int) -> Array:
 	# Gear and carried items pass down with the house.
 	c.equipment = parent.equipment.duplicate()
 	c.inventory = parent.inventory.duplicate()
+	c.bags = parent.bags.duplicate(true)   # and what is in the bags
 	GameDisease.on_succession(self, parent, c, msgs)
 	c.refresh_derived()
 	c.full_heal()

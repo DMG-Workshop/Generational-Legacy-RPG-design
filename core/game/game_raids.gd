@@ -173,7 +173,7 @@ static func defend(d: GameDynasty, kind: String) -> Array:
 			if d.heir.inventory.is_empty():
 				return _said(text("nothing_carried"), "info")
 			var taken: String = str(d.heir.inventory[r.randi() % d.heir.inventory.size()])
-			d.heir.inventory.erase(taken)
+			GameBags.lose(d.heir, taken)   # a stolen bag goes with all that is in it
 			return _said(text("stole_item", {"item": GameItems.item_name(taken)}), "bad")
 		_:
 			if d.roster.is_empty():

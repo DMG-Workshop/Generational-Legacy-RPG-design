@@ -226,6 +226,16 @@ static func _remove(h: GameHeir, item: String) -> void:
 			h.bags.erase(str(at))
 
 
+## The heir loses an item for good (stolen): it goes from wherever it is and, a bag, with all that is in it.
+static func lose(h: GameHeir, item: String) -> void:
+	var gone: Array = [item]
+	if is_bag(item):
+		gone.append_array(inside(h, item))
+	_remove(h, item)
+	for bag in gone:
+		h.bags.erase(str(bag))
+
+
 ## Why a bag may not be sold or left behind, "" if it may (a bag holding something would lose it).
 static func why_not_let_go(h: GameHeir, id: String) -> String:
 	if is_bag(id) and not is_empty(h, id):

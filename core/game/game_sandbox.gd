@@ -1017,8 +1017,9 @@ func step(ticks: int = 1) -> void:
 			return
 		companions = GameCompanions.reconcile(d, companions, heir_point().x, heir_point().y)
 		GamePath.sync(path_cache, d)
-		var router := GamePath.cached_router(GamePath.world_ground(d), path_cache)
-		var out := GameCompanions.step_all(d, companions, GameCompanions.view(d, heir_point().x, heir_point().y, threats, router), tick)
+		var ground := GamePath.world_ground(d)
+		var router := GamePath.cached_router(ground, path_cache)
+		var out := GameCompanions.step_all(d, companions, GameCompanions.view(d, heir_point().x, heir_point().y, threats, router, ground, path_cache), tick)
 		companions = out["agents"]
 		for e in out["events"]:
 			if str(e["type"]) == "engage":
@@ -1836,7 +1837,7 @@ func _after_dungeon_fight() -> void:
 
 ## The party's agents standing on the floor nearest the way in (a breadth-first walk from it), one cell each.
 func _seat_companions() -> Array:
-	var out := GameCompanions.agents_for(d, 0.5, 0.5)
+	var out := GameCompanions.agents_for(d, 0.5, 0.5, func(_x: float, _z: float) -> bool: return true)   # seated on the floor below
 	var e := GameInterior.entry()
 	var seen := {e: true}
 	var queue: Array = [e]
@@ -1863,7 +1864,8 @@ func _seat_companions() -> Array:
 func _dungeon_companions() -> void:
 	if companions.is_empty() and d.party.members.is_empty():
 		return
-	companions = GameCompanions.reconcile(d, companions, heir_point().x, heir_point().y)
+	var floor_ok := func(x: float, z: float) -> bool: return GameInterior.passable(interior, floori(x), floori(z))
+	companions = GameCompanions.reconcile(d, companions, heir_point().x, heir_point().y, floor_ok)
 	var rooms := _heir_rooms()
 	var threats: Array = []
 	for a in denizens:
@@ -1871,7 +1873,7 @@ func _dungeon_companions() -> void:
 			threats.append({"x": float(a["x"]), "z": float(a["z"])})
 	var view := GameCompanions.view(d, heir_point().x, heir_point().y, threats)
 	view["indoors"] = true
-	view["walkable"] = func(x: float, z: float) -> bool: return GameInterior.passable(interior, floori(x), floori(z))
+	view["walkable"] = floor_ok
 	var out := GameCompanions.step_all(d, companions, view, tick)
 	companions = out["agents"]
 	for a in companions:   # a regroup or a seat may land in a wall: they stand with the heir instead
