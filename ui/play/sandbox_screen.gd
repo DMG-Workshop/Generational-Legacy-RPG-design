@@ -199,8 +199,7 @@ func _ready() -> void:
 	status = Kit.label("", 14, Kit.dim())
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.clip_text = true
-	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # a line too long for the bar ends in "...", and the whole of it is in the tooltip
-	status.mouse_filter = Control.MOUSE_FILTER_PASS
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # a line too long for the bar ends in "..." instead of being cut mid-word
 	if skinned:
 		status.add_theme_color_override("font_color", UiSkin.pal("wood_text"))
 		UiSkin.outline(status)
@@ -1731,7 +1730,6 @@ func _refresh_status() -> void:
 		if GameSmoke.active(d):
 			lead += "  " + GameSmoke.text("timer", {"time": GameSmoke.clock_text(GameSmoke.left(d))})
 		status.text = "%s  %s" % [lead, status.text]
-	status.tooltip_text = status.text
 	_refresh_plate()
 
 
