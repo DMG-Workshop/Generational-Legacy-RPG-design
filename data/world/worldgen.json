@@ -5,6 +5,7 @@
     "map_size": 10,
     "chunk": 16,
     "surface_chunks": 2048,
+    "stream": {"reach": 5, "keep": 8, "inflight": 6, "per_pump": 2},
     "index_cell": 64,
     "world_size": 128000,
     "moat": 256,

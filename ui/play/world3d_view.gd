@@ -833,6 +833,8 @@ func screen_chunks(depth: float) -> Array:
 
 
 func _stream() -> void:
+	var at := focus_tile()
+	GameChunkStream.follow(d.seed_value, at.x, at.y)   # the land round the focus is worked out ahead on worker threads (nothing in a test)
 	var want := wanted()
 	var keep_set := {}
 	for c in want:
