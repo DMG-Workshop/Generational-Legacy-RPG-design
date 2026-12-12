@@ -475,6 +475,7 @@ func rest() -> Array:
 ## Rests for `years` (the text game's rest is a year): the heir is healed, the party rests, a sickness may be caught or
 ## cured, and that much time passes. A bedroom the family built (GameBuild room types) rests for less.
 func rest_for(years: float) -> Array:
+	years = _sane_years(years)
 	heir.full_heal()
 	party.rest(self)
 	var msgs: Array = [GameMessages.text("life", "rests", {"name": heir.name})]
@@ -883,7 +884,12 @@ func _finish_time(action: String, msgs: Array) -> Array:
 ## The one way time passes: `years` go by for the heir, the party and the world. Actions reach it through
 ## _finish_time with whole years; the world clock (GameClock) reaches it with the spans real time adds up to.
 func pass_time(years: float, msgs: Array = []) -> Array:
-	return _pass_years(years, msgs)
+	return _pass_years(_sane_years(years), msgs)
+
+
+## Years of time that may pass: never negative (time does not run back), never NaN or infinite.
+static func _sane_years(years: float) -> float:
+	return maxf(0.0, years) if is_finite(years) else 0.0
 
 
 ## Time passes for the heir and the world: ageing, milestones, weather, death of old age.

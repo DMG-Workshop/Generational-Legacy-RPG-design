@@ -131,11 +131,16 @@ static func on_years(d: GameDynasty, years: float, msgs: Array, year_end: float 
 	var last := int(floor(end))
 	for y in range(first, last + 1):
 		for pair in pairs(d):
-			if GameRoster.full(d):
-				return
 			var mother: Dictionary = pair[0]
 			var father: Dictionary = pair[1]
 			var r := _rng(d, [y, int(mother["id"]), int(father["id"])])
+			if GameRoster.full(d):   # no room: the young are not born, and the player is told why (once, for the pair that would have had them)
+				if r.randf() < fertility(mother, father, d):
+					var full_line := text("pen_full", {"mother": str(mother["name"]), "father": str(father["name"])})
+					d._say(full_line)
+					msgs.append(full_line)
+					return
+				continue
 			if r.randf() >= fertility(mother, father, d):
 				continue
 			for line in _birth(d, mother, father, r):
@@ -247,7 +252,7 @@ static func validate() -> Array:
 		var sp := str(r.get("species", ""))
 		if sp != "" and GameBirth.born(sp) == "none":
 			bad.append("breeding.json: recipe '%s' makes '%s', which is not a born creature" % [r.get("id", "?"), sp])
-	for k in ["born_egg", "born_live", "sterile", "mutates", "breed_on", "breed_off", "pairs", "line", "cross", "sterile_note", "traits", "bred", "bred_grown"]:
+	for k in ["born_egg", "born_live", "sterile", "mutates", "breed_on", "breed_off", "pairs", "line", "cross", "sterile_note", "traits", "bred", "bred_grown", "pen_full"]:
 		if not dat["text"].has(k):
 			bad.append("breeding_rules.json: text.%s is missing" % k)
 	return bad

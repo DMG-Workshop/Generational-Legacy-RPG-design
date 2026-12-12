@@ -549,7 +549,7 @@ func _fill_creatures() -> void:
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(none)
 	for e in dynasty.roster:
-		var d := GameRoster.describe(e)
+		var d := GameRoster.describe(e, dynasty)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -389,6 +389,9 @@ func _settle(d: GameDynasty, m: Dictionary) -> bool:
 ## A member leaves the party; the house's record keeps their battles and how they parted.
 func _part(d: GameDynasty, m: Dictionary, status: String) -> void:
 	members.erase(m)
+	for o in d.roster:   # whoever left no longer rides a kept creature (it would be theirs again if they came back)
+		if str(o.get("rider", "")) == str(m["id"]):
+			o.erase("rider")
 	var rec: Dictionary = history.get(m["id"], {"name": m["name"], "first_gen": d.gen, "battles": 0, "fallen": [], "line": 0, "past": []})
 	rec["status"] = status
 	rec["gen"] = d.gen
