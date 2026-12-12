@@ -106,5 +106,6 @@
   "companion_kin_gens": 2,
   "companion_bot_reserve_years": 10,
   "clock_span_years": 1.0,
-  "clock_seconds_per_year": 60.0
+  "clock_seconds_per_year": 60.0,
+  "season_turn_years": 0.25
 }

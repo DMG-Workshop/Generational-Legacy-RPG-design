@@ -333,7 +333,7 @@ func test_autopilot() -> void:
 	var steps_run := 0
 	for sd in 3:
 		var d := GameDynasty.new_game(sd + 1, "", classes[sd % classes.size()], "faetouched", "human")
-		for g in 3:
+		for g in 5:
 			var steps := 0
 			while d.state == "life" and steps < 4000:
 				GameBot.step(d)
