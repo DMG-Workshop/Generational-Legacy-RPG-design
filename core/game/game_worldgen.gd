@@ -307,12 +307,15 @@ static func anchors_near(x: float, z: float, r: float) -> Array:
 
 
 ## Adds places that are not in the authored list: {id, type, name, biome, x, z, radius} each (the missing fields: type "wilds", biome
-## "plains", radius 0; a place with a coordinate that is not a number is left out), to be the ground the land treats as an anchor's
+## "plains", radius 0; a place with a coordinate that is not a number is left out; any other field is kept as it is, e.g. the `ground`
+## height a far town's land is flattened to and its `group`), to be the ground the land treats as an anchor's
 ## (`nearest_anchor`, `zones_near`, `in_anchor_ground`) and, with `as_anchors`, to take part in the blend of biomes and heights; and
 ## `roads` ([ax, az, bx, bz] each) that rivers and decorations give way to. Never saved and gone with the session: whoever makes
 ## places (the procedural counties of the far world) must make them the same from the seed and the place, in the same order, every
-## time. Returns how many places were added. The land is worked out afresh (the kept surface is let go).
-static func add_runtime_places(places: Array, roads: Array = [], as_anchors: bool = false) -> int:
+## time. Returns how many places were added. The land is worked out afresh: the kept surface is let go, all of it, or only the
+## chunks inside `region` (tiles; a Rect2i with an area) when the caller knows nothing outside it can change (GameFarPlaces keeps each
+## place's influence inside its block).
+static func add_runtime_places(places: Array, roads: Array = [], as_anchors: bool = false, region: Rect2i = Rect2i()) -> int:
 	anchors()
 	var added := 0
 	for p in places:
@@ -321,6 +324,9 @@ static func add_runtime_places(places: Array, roads: Array = [], as_anchors: boo
 			continue
 		var place := {"id": str(a.get("id", "rt:%d" % _extra_places.size())), "type": str(a.get("type", "wilds")), "name": str(a.get("name", "")),
 			"biome": str(a.get("biome", "plains")), "x": float(a["x"]), "z": float(a["z"]), "radius": int(a.get("radius", 0))}
+		for k in a:
+			if not place.has(k):
+				place[k] = a[k]
 		_extra_places.append(place)
 		_extra_blend.append(as_anchors)
 		if _zone_idx != null:
@@ -333,8 +339,56 @@ static func add_runtime_places(places: Array, roads: Array = [], as_anchors: boo
 			_extra_roads.append([float(r[0]), float(r[1]), float(r[2]), float(r[3])])
 			if _road_idx != null:
 				_road_idx.add(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
-	_places_changed()
+	_places_changed(region)
 	return added
+
+
+## Takes the runtime places that `drop` says yes to (a Callable on the place, true to remove) away again; the rest keep their order.
+## Returns how many places went. The kept surface is let go (all of it, or the chunks inside `region`).
+static func remove_runtime_places(drop: Callable, region: Rect2i = Rect2i()) -> int:
+	var keep_p: Array = []
+	var keep_b: Array = []
+	var gone := 0
+	for i in _extra_places.size():
+		if bool(drop.call(_extra_places[i])):
+			gone += 1
+		else:
+			keep_p.append(_extra_places[i])
+			keep_b.append(_extra_blend[i])
+	if gone == 0:
+		return 0
+	_extra_places = keep_p
+	_extra_blend = keep_b
+	_invalidate_index()
+	_places_changed(region)
+	return gone
+
+
+## Takes the runtime roads that `drop` says yes to (a Callable on [ax, az, bx, bz]) away.
+static func remove_runtime_roads(drop: Callable, region: Rect2i = Rect2i()) -> int:
+	var keep_r: Array = []
+	var gone := 0
+	for r in _extra_roads:
+		if bool(drop.call(r)):
+			gone += 1
+		else:
+			keep_r.append(r)
+	if gone == 0:
+		return 0
+	_extra_roads = keep_r
+	_invalidate_index()
+	_places_changed(region)
+	return gone
+
+
+## The runtime places now (never edit them).
+static func runtime_places() -> Array:
+	return _extra_places
+
+
+## The runtime roads now.
+static func runtime_roads() -> Array:
+	return _extra_roads
 
 
 ## Takes every runtime place and road away again.
@@ -350,10 +404,15 @@ static func runtime_place_count() -> int:
 	return _extra_places.size()
 
 
-static func _places_changed() -> void:
+static func _places_changed(region: Rect2i = Rect2i()) -> void:
 	GameChunkStream.drain()
-	clear_surface()
+	if region.has_area():
+		forget_surface_in(region)
+	else:
+		clear_surface()
 	GameWildsSites.clear_cells()
+	GameRoads.forget_lanes()
+	GameDelve.forget_mouths()
 
 
 # ---------------------------------------------------------------- noise
@@ -621,6 +680,26 @@ static func forget_surface_beyond(cx: int, cz: int, keep: int) -> int:
 	return gone.size()
 
 
+## Lets go of every kept chunk that has a tile inside `region` (tiles): the land there changed (they come back, the same, when asked for).
+static func forget_surface_in(region: Rect2i) -> int:
+	var gone: Array = []
+	var lo_x := region.position.x >> SURF_SHIFT
+	var lo_z := region.position.y >> SURF_SHIFT
+	var hi_x := (region.end.x - 1) >> SURF_SHIFT
+	var hi_z := (region.end.y - 1) >> SURF_SHIFT
+	for k in _surf:
+		var c: SurfaceChunk = _surf[k]
+		if c.cx >= lo_x and c.cx <= hi_x and c.cz >= lo_z and c.cz <= hi_z:
+			gone.append(k)
+	for k in gone:
+		_surf.erase(k)
+	if not gone.is_empty():
+		_surf_last = _surf.get(_surf_last_key)
+		if _surf_last == null:
+			_surf_last_key = 0
+	return gone.size()
+
+
 ## Forgets every kept tile of the surface (they come back, the same, when asked for).
 static func clear_surface() -> void:
 	_surf.clear()
@@ -636,7 +715,7 @@ static func clear_surface() -> void:
 ## joining every place the land stays joined. Nothing within a
 ## town's or dungeon's reach of an anchor: its ground is dry and flat, and the anchors can all be reached. A valley is never
 ## carved under the sea; only a river's channel and a lake go under.
-static func _water(seed_value: int, x: int, z: int, h: float, near: Dictionary) -> Array:   # [height, body, lake depth]
+static func _water(seed_value: int, x: int, z: int, h: float, near: Dictionary, use_roads: bool = true) -> Array:   # [height, body, lake depth]
 	var w: Dictionary = setting("water")
 	var sea := float(setting("sea_level"))
 	if h < sea:
@@ -675,7 +754,7 @@ static func _water(seed_value: int, x: int, z: int, h: float, near: Dictionary) 
 				out = minf(out, maxf(carved, minf(h, sea)))
 				if body == "" and off < float(w["river_width"]) * reach:
 					body = "ford" if _fbm(seed_value, 67, fx, fz, float(w["ford_scale"]), 1) >= float(w["ford_threshold"]) else "river"
-	if (body == "river" or body == "lake") and road_distance(fx, fz) <= float(w["road_width"]):
+	if use_roads and (body == "river" or body == "lake") and road_distance(fx, fz) <= float(w["road_width"]):
 		body = "ford"   # a road crosses here: shallows to wade, a causeway
 	if body == "river" or body == "ford":
 		out = maxf(out, sea)   # a river's bed is never under the sea (a lake's can be); a ford is never a pit

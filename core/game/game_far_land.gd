@@ -6,7 +6,7 @@
 ## cut at a level for coast and sea (forced to sea round the home map, so home stays an island, and at the rim of the world), a relief field for
 ## hills and mountains, a hot-spot field for volcanic ground, and temperature and moisture for the biome of the plains. The same fields give the
 ## base height and the roughness, so the biomes meet with no cliff between them. Rivers, lakes and fords are GameWorldGen._water, as at home;
-## the nodes on the land are its biome tables. No places are made here yet (the procedural towns and dungeons are a later stage).
+## the nodes on the land are its biome tables. The places of the far world (GameFarPlaces, stage 7) are runtime places of GameWorldGen: `surface` levels a town's ground to its own height.
 class_name GameFarLand
 extends RefCounted
 
@@ -21,16 +21,38 @@ const T_MOISTURE := 281
 const NO_ANCHOR := {"anchor": {"radius": 0}, "dist": 1.0e18}
 
 
-## The surface of a tile as GameWorldGen._surface answers it: [biome, height, body, lake depth].
+## The surface of a tile as GameWorldGen._surface answers it: [biome, height, body, lake depth]. The far world's places (GameFarPlaces: a
+## town's ground is flattened to its own height and kept dry, as at home) and roads (a ford where a road crosses a river) are part of it.
 static func surface(seed_value: int, x: int, z: int) -> Array:
+	return _work(seed_value, x, z, true)
+
+
+## The same land with none of the far world's places and roads: the land the places are chosen on. A pure function of the seed and the tile
+## that no list of places can change, so what is placed where never depends on what was placed before it.
+static func natural(seed_value: int, x: int, z: int) -> Array:
+	return _work(seed_value, x, z, false)
+
+
+## The height of the land at a tile before any water, a place or the sea floor under it takes it (a float): what a place's ground is levelled to.
+static func ground_at(seed_value: int, x: int, z: int) -> float:
 	var f: Dictionary = GameWorldGen.setting("far")
 	var fx := float(x)
 	var fz := float(z)
-	var sea := float(GameWorldGen.setting("sea_level"))
 	var e := elevation(seed_value, fx, fz, f)
+	var fields := _fields(seed_value, fx, fz, f, e)
+	return _height(seed_value, fx, fz, f, e, float(fields[0]), float(fields[1]))
+
+
+## [rugged, hot]: the relief and the hot-spot fields at a point, both gated to the land.
+static func _fields(seed_value: int, fx: float, fz: float, f: Dictionary, e: float) -> Array:
 	var gate := smoothstep(float(f["land_gate_from"]), float(f["land_gate_to"]), e)
 	var rug := smoothstep(float(f["rugged_from"]), float(f["rugged_to"]), GameWorldGen._fbm(seed_value, T_RELIEF, fx, fz, float(f["relief_scale"]), int(f["relief_octaves"]))) * gate
 	var hot := smoothstep(float(f["hot_from"]), float(f["hot_to"]), GameWorldGen._fbm(seed_value, T_HOT, fx, fz, float(f["hot_scale"]), int(f["hot_octaves"]))) * gate
+	return [rug, hot]
+
+
+static func _height(seed_value: int, fx: float, fz: float, f: Dictionary, e: float, rug: float, hot: float) -> float:
+	var sea := float(GameWorldGen.setting("sea_level"))
 	var base := sea + 3.0
 	if e < 0.0:
 		base += float(f["sea_floor"]) * e
@@ -39,8 +61,52 @@ static func surface(seed_value: int, x: int, z: int) -> Array:
 	base += float(f["rugged_lift"]) * rug + float(f["hot_lift"]) * hot
 	var amp := lerpf(float(f["flat_amp"]), float(f["rugged_amp"]), maxf(rug, hot))
 	var n := GameWorldGen._fbm(seed_value, 21, fx, fz, float(GameWorldGen.setting("height_scale")), int(GameWorldGen.setting("height_octaves")))
-	var h := base + (n - 0.5) * 2.0 * amp
-	var wet := GameWorldGen._water(seed_value, x, z, h, NO_ANCHOR)
+	return base + (n - 0.5) * 2.0 * amp
+
+
+## The biome of a tile from the fields alone (what `surface` says, with no place's ground in it), for choosing where a place goes.
+static func biome_at(seed_value: int, x: int, z: int) -> String:
+	var f: Dictionary = GameWorldGen.setting("far")
+	var fx := float(x)
+	var fz := float(z)
+	var e := elevation(seed_value, fx, fz, f)
+	var fields := _fields(seed_value, fx, fz, f, e)
+	return biome_of(seed_value, fx, fz, e, float(fields[0]), float(fields[1]), f)
+
+
+## The nearest far place whose ground reaches a point ({anchor, dist}), or the "no anchor" answer: a place of the far world (it has a `ground`
+## height) with a radius, within twice its radius (the same reach the home map's towns have).
+static func _near_place(fx: float, fz: float) -> Dictionary:
+	var best := NO_ANCHOR
+	for a in GameWorldGen.zones_near(fx, fz, 34.0):
+		if not a.has("ground") or int(a["radius"]) <= 0:
+			continue
+		var dist := Vector2(fx - float(a["x"]), fz - float(a["z"])).length()
+		if dist < float(a["radius"]) * 2.0 and dist < float(best["dist"]):
+			best = {"anchor": a, "dist": dist}
+	return best
+
+
+static func _work(seed_value: int, x: int, z: int, places: bool) -> Array:
+	var f: Dictionary = GameWorldGen.setting("far")
+	var fx := float(x)
+	var fz := float(z)
+	var sea := float(GameWorldGen.setting("sea_level"))
+	var e := elevation(seed_value, fx, fz, f)
+	var fields := _fields(seed_value, fx, fz, f, e)
+	var rug: float = fields[0]
+	var hot: float = fields[1]
+	var h := _height(seed_value, fx, fz, f, e, rug, hot)
+	var near := NO_ANCHOR
+	if places:
+		near = _near_place(fx, fz)
+		var a: Dictionary = near["anchor"]
+		if a.has("ground"):
+			var r := float(a["radius"])
+			var k := clampf((float(near["dist"]) - r) / r, 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+			h = lerpf(float(a["ground"]), h, k)
+	var wet := GameWorldGen._water(seed_value, x, z, h, near, places)
 	h = float(wet[0])
 	var body := str(wet[1])
 	var final := clampi(int(round(h)), 0, int(GameWorldGen.setting("max_height")))

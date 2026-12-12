@@ -88,9 +88,15 @@ static func lane(x: int, z: int) -> bool:
 	var found := false
 	var all := links()
 	for i in GameWorldGen.road_segments_near(p.x, p.y, reach):   # (the roads near the tile only; the authored links come first, as in roads())
-		if i >= all.size():
-			continue
-		var l: Dictionary = all[i]
+		var l: Dictionary
+		if i >= all.size():   # a road of the far world (runtime roads, GameFarPlaces): a bare line
+			var extra := GameWorldGen.runtime_roads()
+			var j: int = i - GameWorldGen.roads().size()
+			if j < 0 or j >= extra.size():
+				continue
+			l = {"ax": float(extra[j][0]), "az": float(extra[j][1]), "bx": float(extra[j][2]), "bz": float(extra[j][3])}
+		else:
+			l = all[i]
 		if p.x < minf(float(l["ax"]), float(l["bx"])) - reach or p.x > maxf(float(l["ax"]), float(l["bx"])) + reach:
 			continue
 		if p.y < minf(float(l["az"]), float(l["bz"])) - reach or p.y > maxf(float(l["az"]), float(l["bz"])) + reach:
@@ -103,6 +109,11 @@ static func lane(x: int, z: int) -> bool:
 		_lane_memo = {}   # geometry alone: a forgotten tile is worked out again, the same
 	_lane_memo[key] = found
 	return found
+
+
+## Lets the memo of lane tiles go (the runtime roads changed: GameWorldGen).
+static func forget_lanes() -> void:
+	_lane_memo = {}
 
 
 ## Whether a tile is a road: on a road line, dry land, and not on the ground of a place or plot.

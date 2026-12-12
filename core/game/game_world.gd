@@ -90,6 +90,28 @@ func here() -> Dictionary:
 	return place(location)
 
 
+## A far town's shop or tavern opens as the authored town it is a copy of (GameFarPlaces): the family's place is that town while its panel is
+## open (`stand_in`) and is what it was after (`stand_out`). The real place is what is saved (`to_dict`), so a save made meanwhile is the
+## family's own. Runtime only.
+var _real_location := ""
+
+
+func stand_in(town: String) -> void:
+	if _real_location == "":
+		_real_location = location
+	location = town
+
+
+func stand_out() -> void:
+	if _real_location != "":
+		location = _real_location
+		_real_location = ""
+
+
+func standing_in() -> bool:
+	return _real_location != ""
+
+
 func is_town() -> bool:
 	return here().get("type", "") == "town"
 
@@ -182,7 +204,7 @@ func maps_for_sale() -> Array:
 # ---------------------------------------------------------------- save / load
 
 func to_dict() -> Dictionary:
-	var out := {"location": location, "year": year, "weather_id": weather_id, "visited": visited, "charted": charted}
+	var out := {"location": _real_location if _real_location != "" else location, "year": year, "weather_id": weather_id, "visited": visited, "charted": charted}
 	if seasons_turned > 0:
 		out["seasons_turned"] = seasons_turned
 	return out
