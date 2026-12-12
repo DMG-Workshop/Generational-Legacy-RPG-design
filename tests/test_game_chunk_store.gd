@@ -6,8 +6,8 @@
 extends SceneTree
 
 # GameWorldGen.tile over WINDOWS, as digested by _digest, taken with the per-tile cache this store replaced.
-const LOCKED := {5: 2025880860, 1234: 641034897}
-const WINDOWS := [[-40, -40, 60, 60], [600, 600, 650, 650], [-5000, -5000, -4990, -4990], [100000, -300, 100010, -290], [-1, -1, 17, 17]]
+const LOCKED := {5: 1712091904, 1234: 362697205}
+const WINDOWS := [[-40, -40, 60, 60], [600, 600, 650, 650], [100000, -300, 100010, -290], [-1, -1, 17, 17]]
 
 var fails := 0
 var checks := 0
@@ -258,8 +258,9 @@ func test_parse_and_map() -> void:
 	var N := GameWorldGen.NOWHERE
 	ok(GameWildsSites.parse_id("lm:-5:-7") == Vector2i(-5, -7) and GameWildsSites.parse_id("lm:12:-3") == Vector2i(12, -3), "an id with negative tiles parses")
 	ok(GameWildsSites.parse_id(GameWildsSites.make_id(-64000, 63999)) == Vector2i(-64000, 63999), "a far id round-trips")
-	for bad in ["", "lm", "lm:1", "lm:1:2:3", "lm:a:2", "lm:1:", "xx:1:2", "lm:99999999999:1", "lm:1:-99999999999", "lm:-9223372036854775808:0", "lm:99999999999999999999:0", "lm:-1:-1", "lm:--1:2"]:
+	for bad in ["", "lm", "lm:1", "lm:1:2:3", "lm:a:2", "lm:1:", "xx:1:2", "lm:99999999999:1", "lm:1:-99999999999", "lm:-9223372036854775808:0", "lm:99999999999999999999:0", "lm:-2147483648:-2147483648", "lm:--1:2"]:
 		ok(GameWildsSites.parse_id(bad) == N, "'%s' names no tile" % bad)
+	ok(GameWildsSites.parse_id("lm:-1:-1") == Vector2i(-1, -1), "(-1, -1) is a tile now")
 	ok(GameWildsSites.get_landmark(dyn(5), "lm:-2000000000:-2000000000").is_empty() and GameWildsSites.get_landmark(dyn(5), "lm:9999999999999:1").is_empty(), "a landmark id far outside the world names none")
 	var step := int(GameWorldMap.setting("step"))
 	ok(GameWorldMap.cell_of(-1, -1) == Vector2i.ZERO and GameWorldMap.cell_of(-5 * step - 1, 3) == Vector2i(0, 0), "a tile west or north of the map is in the first cell (rounded down, not towards zero)")

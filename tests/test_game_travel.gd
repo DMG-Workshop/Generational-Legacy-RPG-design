@@ -279,7 +279,7 @@ func test_pin() -> void:
 	GameTravel.clear_pin(d)
 	ok(d.map_pin.is_empty() and GameTravel.pin_line(d, Vector2i.ZERO) == "", "unpinning clears it, and the line is gone")
 	ok(GameTravel.set_pin_point(d, 100, 200, "the old mill") and GameTravel.pin_name(d) == "the old mill" and GameTravel.pin_tile(d) == Vector2i(100, 200), "a bare point can be pinned with a name")
-	ok(not GameTravel.set_pin_point(d, -5, 20, "x") and GameTravel.pin_tile(d) == Vector2i(100, 200), "a point off the world is refused")
+	ok(not GameTravel.set_pin_point(d, -90000, 20, "x") and GameTravel.pin_tile(d) == Vector2i(100, 200), "a point off the world is refused")
 	var rng_state := d.rng.state
 	GameTravel.set_pin(d, "ironford")
 	ok(d.rng.state == rng_state, "pinning draws no dice")

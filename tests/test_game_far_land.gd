@@ -1,0 +1,381 @@
+## The far land (GameFarLand; the world of 128,000 x 128,000 tiles round the home map): a pure function of the seed and the tile, the same whatever
+## was asked before it, with the home map and its moat untouched (HOME is the digest of the land there worked out by the code before the far land
+## existed and is never regenerated), land and sea that make sense, memory bounded by the chunk caps, and the time to make a chunk far away.
+## Run: godot --headless --path . -s res://tests/test_game_far_land.gd
+extends SceneTree
+
+# Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land.
+const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
+const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
+
+var fails := 0
+var checks := 0
+
+
+func ok(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", what)
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	GameData.load_all()
+	for t in ["test_home_unchanged", "test_bounds", "test_deterministic", "test_order", "test_sensible", "test_island", "test_extremes", "test_memory", "test_walk", "test_timing", "test_data"]:
+		var t0 := Time.get_ticks_msec()
+		call(t)
+		print("  (%s: %.1f s)" % [t, float(Time.get_ticks_msec() - t0) / 1000.0])
+	print("far land tests: %d checks, %d failures" % [checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func dyn(seed_value: int) -> GameDynasty:
+	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+
+
+func _home_digest(seed_value: int) -> int:
+	var d := dyn(seed_value)
+	GameWorldGen.clear_surface()
+	var h := 0
+	for z in range(-250, 890, 7):
+		for x in range(-250, 890, 7):
+			h = (h * 31 + str(GameWorldGen.tile(d, x, z)).hash()) & 0x7fffffff
+	for i in 640:
+		h = (h * 31 + GameRelief.step_at(d, 0, i)) & 0x7fffffff
+		h = (h * 31 + GameRelief.step_at(d, 639, i)) & 0x7fffffff
+		h = (h * 31 + GameRelief.step_at(d, i, 0)) & 0x7fffffff
+		h = (h * 31 + GameRelief.step_at(d, i, 639)) & 0x7fffffff
+	return h
+
+
+func test_home_unchanged() -> void:
+	for sd in HOME:
+		var got := _home_digest(sd)
+		ok(got == int(HOME[sd]), "seed %d: the home map, its moat and its edge are what they were before the far land (%d)" % [sd, got])
+	# The legacy ocean tile, everywhere in the moat, whatever the seed.
+	var d := dyn(5)
+	var t := GameWorldGen.tile(d, -200, 300)
+	ok(t["biome"] == "ocean" and t["height"] == 22 and t["body"] == "sea" and t["depth"] == 8 and t["node"].is_empty() and t["place"] == "", "the moat is the old ocean tile: %s" % str(t))
+
+
+func test_bounds() -> void:
+	var r := GameWorldGen.bounds()
+	ok(r.size == Vector2i(128000, 128000) and r.position == Vector2i(-63680, -63680), "the world is 128,000 tiles a side with the home map in the middle: %s" % str(r))
+	ok(GameWorldGen.home_bounds() == Rect2i(0, 0, 640, 640) and r.encloses(GameWorldGen.home_bounds()), "the home map keeps its coordinates, inside the world")
+	ok(GameWorldGen.in_world(-50000, 60000) and not GameWorldGen.in_world(-70000, 0) and not GameWorldGen.in_world(127000, 127000), "tiles in the far land exist, and past the rim do not")
+
+
+## A scatter of tiles over the whole world, past the moat (a fixed walk of numbers: the same on every run).
+func _scatter(n: int, seed_value: int = 17) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var r := GameWorldGen.bounds()
+	var out: Array = []
+	for i in n:
+		out.append(Vector2i(rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1)))
+	return out
+
+
+func _read(d: GameDynasty, order: Array) -> Dictionary:
+	var got := {}
+	for p in order:
+		got[p] = str(GameWorldGen.tile(d, p.x, p.y))
+	return got
+
+
+func test_deterministic() -> void:
+	var d := dyn(5)
+	var pts := _scatter(400)
+	pts.append_array([Vector2i(-60000, -60000), Vector2i(63000, 63000), Vector2i(-1000, 1000), Vector2i(320, -2000), Vector2i(-63680, -63680), Vector2i(64319, 64319)])
+	GameWorldGen.clear_surface()
+	var cold := _read(d, pts)
+	var warm := _read(d, pts)
+	ok(cold == warm, "a warm store answers as a cold one")
+	GameWorldGen.clear_surface()
+	ok(_read(dyn(5), pts) == cold, "another dynasty of the same seed: the same land")
+	var other := _read(dyn(6), pts)
+	var diff := 0
+	for p in pts:
+		if other[p] != cold[p]:
+			diff += 1
+	ok(diff > pts.size() / 2, "another seed is another land (%d of %d tiles differ)" % [diff, pts.size()])
+	# The surface itself, straight from the generator, is what the store gives.
+	var same := true
+	for p in pts.slice(0, 100):
+		var direct := GameFarLand.surface(5, p.x, p.y)
+		if p.x < -256 or p.y < -256 or p.x >= 896 or p.y >= 896:
+			if GameWorldGen._surface(5, p.x, p.y) != direct:
+				same = false
+	ok(same, "the store holds what GameFarLand makes")
+
+
+func test_order() -> void:
+	var d := dyn(1234)
+	var pts := _scatter(300, 5)
+	# A cluster of neighbours too: chunk edges and the corners between chunks.
+	for dz in range(-17, 18, 3):
+		for dx in range(-17, 18, 3):
+			pts.append(Vector2i(-20000 + dx, 30000 + dz))
+	GameWorldGen.clear_surface()
+	var cold := _read(d, pts)
+	var rev := pts.duplicate()
+	rev.reverse()
+	GameWorldGen.clear_surface()
+	ok(_read(d, rev) == cold, "asked in the opposite order: the same land")
+	var shuffled := pts.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in range(shuffled.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var t: Vector2i = shuffled[i]
+		shuffled[i] = shuffled[j]
+		shuffled[j] = t
+	GameWorldGen.clear_surface()
+	ok(_read(d, shuffled) == cold, "asked in a shuffled order: the same land")
+	# A store of 64 chunks, so the chunks are let go and made again between asks.
+	var s: Dictionary = GameWorldGen.data()["settings"]
+	var was: Variant = s["surface_chunks"]
+	s["surface_chunks"] = 64
+	GameWorldGen.clear_surface()
+	var churned := {}
+	for p in pts:
+		churned[p] = str(GameWorldGen.tile(d, p.x, p.y))
+		for k in 30:
+			GameWorldGen.tile(d, p.x + 16 * (k + 1), p.y - 16 * (k % 5))
+	s["surface_chunks"] = was
+	ok(churned == cold, "after chunks were let go and made again: the same land")
+	# Another seed in between, and a chunk made whole (GameWorldGen.chunk) as against tile by tile.
+	GameWorldGen.tile(dyn(9), 5000, 5000)
+	ok(_read(d, pts) == cold, "another seed asked in between changes nothing")
+	GameWorldGen.clear_surface()
+	var ch := GameWorldGen.chunk(d, -1250, 1875)   # tiles (-20000, 30000) and on
+	var match_all := true
+	for dz in 16:
+		for dx in 16:
+			if str(ch["tiles"][dz][dx]) != str(GameWorldGen.tile(d, -20000 + dx, 30000 + dz)):
+				match_all = false
+	ok(match_all, "a chunk made whole is its tiles asked one by one")
+
+
+func test_sensible() -> void:
+	var d := dyn(5)
+	var maxh := int(GameWorldGen.setting("max_height"))
+	var sea := int(GameWorldGen.setting("sea_level"))
+	var land := 0
+	var wet := 0
+	var seen := {}
+	var bad := 0
+	var nodes := 0
+	var node_on_water := 0
+	var n := 0
+	for p in _scatter(3000, 41):
+		var t := GameWorldGen.tile(d, p.x, p.y)
+		n += 1
+		seen[str(t["biome"])] = int(seen.get(str(t["biome"]), 0)) + 1
+		var h := int(t["height"])
+		if h < 0 or h > maxh or not (str(t["biome"]) in BIOMES) or (t["water"] and str(t["body"]) == "") or (not t["water"] and str(t["body"]) in ["sea", "lake", "river"]):
+			bad += 1
+		if str(t["body"]) == "sea" and h >= sea:
+			bad += 1
+		if str(t["body"]) == "" and h < sea:
+			bad += 1
+		if t["water"]:
+			wet += 1
+		else:
+			land += 1
+		if not t["node"].is_empty():
+			nodes += 1
+			if t["water"]:
+				node_on_water += 1
+	ok(bad == 0, "every far tile has a height in 0 to %d, a known biome and a body of water that agrees with its height (%d odd)" % [maxh, bad])
+	var frac := float(land) / float(n)
+	ok(frac > 0.25 and frac < 0.75, "land and sea both fill a good part of the world: %.0f%% land" % (frac * 100.0))
+	var kinds := 0
+	for b in BIOMES:
+		if int(seen.get(b, 0)) > 0:
+			kinds += 1
+	ok(kinds >= 7, "the biomes of the home map all turn up in the far land: %s" % str(seen))
+	ok(nodes > 0 and node_on_water == 0, "trees and plants stand on the far land, never in the water (%d)" % nodes)
+	# Rivers and lakes are made as at home.
+	var bodies := {}
+	for p in _scatter(6000, 8):
+		var b := GameWorldGen.body_at(5, p.x, p.y)
+		bodies[b] = int(bodies.get(b, 0)) + 1
+	ok(bodies.has("sea") and bodies.has("") and (bodies.has("river") or bodies.has("lake") or bodies.has("ford")), "dry land, sea and fresh water: %s" % str(bodies))
+	# No cliffs: neighbouring land tiles differ by little (the same bound GameRelief climbs at home).
+	var steep := 0
+	var pairs := 0
+	for p in _scatter(300, 77):
+		var a := GameWorldGen.tile(d, p.x, p.y)
+		var b := GameWorldGen.tile(d, p.x + 1, p.y)
+		if not a["water"] and not b["water"]:
+			pairs += 1
+			if absi(int(a["height"]) - int(b["height"])) > 12:
+				steep += 1
+	ok(steep * 20 <= maxi(pairs, 1), "neighbouring far land differs by a few tiles of height, not cliffs (%d of %d steep)" % [steep, pairs])
+
+
+## The home map stays an island: sea on every side for a good way out, and the rim of the world is sea.
+func test_island() -> void:
+	var d := dyn(5)
+	var dry := 0
+	var m := int(GameWorldGen.setting("moat"))
+	for i in 64:
+		var t := i * 10
+		for p in [Vector2i(-m - 20, t), Vector2i(640 + m + 20, t), Vector2i(t, -m - 20), Vector2i(t, 640 + m + 20), Vector2i(-300, -300), Vector2i(950, 950), Vector2i(-300, 950), Vector2i(950, -300)]:
+			if not GameWorldGen.tile(d, p.x, p.y)["water"]:
+				dry += 1
+	ok(dry == 0, "a stretch of sea runs round the home map past the moat (%d dry tiles)" % dry)
+	var rim_dry := 0
+	var r := GameWorldGen.bounds()
+	for i in 80:
+		var t := -60000 + i * 1500
+		for p in [Vector2i(r.position.x, t), Vector2i(r.end.x - 1, t), Vector2i(t, r.position.y), Vector2i(t, r.end.y - 1)]:
+			if not GameWorldGen.tile(d, p.x, p.y)["water"]:
+				rim_dry += 1
+	ok(rim_dry == 0, "the rim of the world is sea (%d dry tiles)" % rim_dry)
+	# Land is found out there, though: some tile within a few thousand tiles of home is dry.
+	var found := false
+	for k in 40:
+		var p := Vector2i(-1500 - k * 180, 320)
+		if not GameWorldGen.tile(d, p.x, p.y)["water"]:
+			found = true
+	ok(found, "there is land within a few thousand tiles of home")
+
+
+func test_extremes() -> void:
+	var d := dyn(5)
+	for p in [Vector2i(1 << 40, 5), Vector2i(-(1 << 40), -(1 << 41)), Vector2i(2147483647, -2147483648), Vector2i(-1, -1), Vector2i(-257, 0), Vector2i(896, 896), Vector2i(-63680, 64319), Vector2i(64320, 0)]:
+		var t := GameWorldGen.tile(d, p.x, p.y)
+		ok(t.has("height") and int(t["height"]) >= 0, "tile %s is answered" % str(p))
+	ok(GameWorldGen.tile(d, 1 << 40, 5)["biome"] == "ocean" and GameWorldGen.tile(d, 64320, 0)["biome"] == "ocean", "past the rim is the ocean tile")
+	var nowhere := GameWorldGen.NOWHERE
+	ok(GameWorldGen.tile(d, nowhere.x, nowhere.y)["biome"] == "ocean" and not GameWorldGen.in_world(nowhere.x, nowhere.y), "nowhere is off the world")
+	ok(GameSandbox.load_at({"x": -30000, "z": 40000, "gen": 1, "place": "hearthmere"}).get("x", 0) == -30000 and GameSandbox.load_at({"x": 1 << 40, "z": 0, "gen": 1, "place": "hearthmere"}).is_empty() and GameSandbox.load_at({"x": NAN, "z": 0, "gen": 1, "place": "x"}).is_empty(), "a saved position in the far land loads, a corrupt one does not")
+	# The same tile, asked by the chunk it is in or the one beside it, across zero.
+	ok(str(GameWorldGen.tile(d, -1, -1)) == str(GameWorldGen.tile(d, -1, -1)) and GameWorldGen.tile_key(-1, -1) != GameWorldGen.tile_key(-1, 0), "tiles across zero have their own keys")
+
+
+func test_memory() -> void:
+	var s: Dictionary = GameWorldGen.data()["settings"]
+	var was: Variant = s["surface_chunks"]
+	s["surface_chunks"] = 64
+	GameWorldGen.clear_surface()
+	var worst := 0
+	for i in 3000:
+		var cx := (i * 7919) % 8001 - 4000
+		var cz := (i * 104729) % 8001 - 4000
+		GameWorldGen._surface(5, cx * 160 + (i % 16), cz * 160 + (i * 3 % 16))   # chunks tens of thousands of tiles apart, all over the world
+		worst = maxi(worst, GameWorldGen.surface_chunks())
+	s["surface_chunks"] = was
+	ok(worst <= 64, "3000 chunks all over the world never keep more than the cap of 64 (most kept: %d)" % worst)
+	GameWorldGen.clear_surface()
+	var cap := GameWorldGen.surface_cap()
+	var d := dyn(5)
+	var peak := 0
+	for i in 400:   # a 20 x 20 block of chunks made whole in the far land
+		GameWorldGen.chunk(d, -3750 + i % 20, 3750 + i / 20)
+		peak = maxi(peak, GameWorldGen.surface_chunks())
+	ok(peak <= cap and peak == 400, "400 chunks made in the far land are kept as chunks, no more than the cap of %d (%d)" % [cap, peak])
+	ok(GameWorldGen.runtime_place_count() == 0, "the far land adds no places to the world (nothing to grow with the walk)")
+	var kept := GameWildsSites.cells_kept()
+	for i in 200:
+		GameWildsSites.within(d, float(-40000 + i * 211), float(25000 - i * 97), 10.0)
+	ok(GameWildsSites.cells_kept() <= maxi(kept, int(GameWilds.setting("cell_keep"))), "landmark cells stay within their cap while walking the far land")
+	GameWorldGen.clear_surface()
+
+
+## A flat dry tile with nothing on it in the far land, found by walking a coarse grid from (-30000, -20000): (INT_MIN, INT_MIN) when there is none.
+func _flat_spot(d: GameDynasty) -> Vector2i:
+	for k in 8000:
+		var p := Vector2i(-30000 + (k % 80) * 61, -20000 + (k / 80) * 61)
+		var t := GameWorldGen.tile(d, p.x, p.y)
+		if not t["water"] and str(t["body"]) == "" and t["node"].is_empty() and str(t["biome"]) in ["plains", "forest"]:
+			var all_dry := true
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1)]:
+				var q := GameWorldGen.tile(d, p.x + o.x, p.y + o.y)
+				if q["water"] or absi(int(q["height"]) - int(t["height"])) > 2:
+					all_dry = false
+			if all_dry:
+				return p
+	return GameWorldGen.NOWHERE
+
+
+## The heir stands in the far land, walks, and the creatures are made there.
+func test_walk() -> void:
+	var d := dyn(5)
+	var spot := _flat_spot(d)
+	var found := not GameWorldGen.is_nowhere(spot)
+	ok(found, "a flat dry spot to stand on in the far land")
+	if not found:
+		return
+	d.sandbox_at = {"x": spot.x, "z": spot.y, "gen": d.gen, "place": str(d.world.location)}
+	var sb := GameSandbox.start(d)
+	ok(sb.heir == spot, "the heir starts in the far land where they were left: %s" % str(sb.heir))
+	var moved := 0
+	for dir in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var r := sb.can_step(dir.x, dir.y)
+		if bool(r.get("ok", false)):
+			moved += 1
+	ok(moved > 0, "the heir can step on far land (%d of 4 ways)" % moved)
+	sb.remember()
+	ok(d.sandbox_at["x"] == sb.heir.x and d.sandbox_at["z"] == sb.heir.y, "and it is remembered (saved) at the far tile")
+
+
+func test_timing() -> void:
+	var d := dyn(5)
+	GameWorldGen.clear_surface()
+	var out := ""
+	for c in [Vector2i(-60000, -60000), Vector2i(63000, 63000), Vector2i(-30000, 5000), Vector2i(20000, -45000)]:
+		var t0 := Time.get_ticks_usec()
+		var ch := GameWorldGen.chunk(d, c.x / 16, c.y / 16)
+		var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+		out += " %s %.1f ms;" % [str(c), ms]
+		ok(ms < 1000.0 and int(ch["size"]) == 16, "the chunk at %s is made in %.1f ms (a second at most)" % [str(c), ms])
+	# A chunk of dry land (water, nodes and all) is the dear one.
+	var land := _flat_spot(d)
+	var lt0 := Time.get_ticks_usec()
+	GameWorldGen.chunk(d, floori(float(land.x) / 16.0), floori(float(land.y) / 16.0))
+	var land_ms := float(Time.get_ticks_usec() - lt0) / 1000.0
+	out += " land chunk at %s %.1f ms;" % [str(land), land_ms]
+	ok(land_ms < 1000.0, "a chunk of land is made in %.1f ms (a second at most)" % land_ms)
+	# A past-the-rim chunk costs next to nothing.
+	var t1 := Time.get_ticks_usec()
+	GameWorldGen.chunk(d, 127000 / 16, 127000 / 16)
+	var rim_ms := float(Time.get_ticks_usec() - t1) / 1000.0
+	out += " (127000,127000) past the rim %.1f ms" % rim_ms
+	# A view's worth: 7 x 7 chunks.
+	var t2 := Time.get_ticks_usec()
+	for cz in 7:
+		for cx in 7:
+			GameWorldGen.chunk(d, -2000 + cx, -3000 + cz)
+	var view_ms := float(Time.get_ticks_usec() - t2) / 1000.0
+	out += " 49 chunks %.0f ms (%.1f ms each)" % [view_ms, view_ms / 49.0]
+	print("TIMING", out)
+	ok(view_ms / 49.0 < 400.0, "a chunk in a view of 49 takes %.1f ms on average" % (view_ms / 49.0))
+
+
+func test_data() -> void:
+	ok(GameWorldGen.validate().is_empty(), "the data is sound: %s" % str(GameWorldGen.validate()))
+	var s: Dictionary = GameWorldGen.data()["settings"]
+	var far: Dictionary = s["far"]
+	var cases := [["continent_scale", 0.0], ["open_sea", 0.5], ["home_sea_to", 10.0], ["rugged_to", 0.1], ["continent_octaves", 9], ["rim_sea", -1.0], ["land_gate_to", 0.0]]
+	for c in cases:
+		var was: Variant = far[c[0]]
+		far[c[0]] = c[1]
+		ok(not GameWorldGen.validate().is_empty(), "far.%s of %s is refused" % [c[0], str(c[1])])
+		far[c[0]] = was
+	var gone: Variant = far["hot_lift"]
+	far.erase("hot_lift")
+	ok(not GameWorldGen.validate().is_empty(), "a missing far.hot_lift is refused")
+	far["hot_lift"] = gone
+	for c in [["world_size", 0], ["world_size", 100], ["world_size", 5000000], ["world_size", 128001], ["moat", 0], ["moat", 27], ["moat", 5000]]:
+		var was: Variant = s[c[0]]
+		s[c[0]] = c[1]
+		ok(not GameWorldGen.validate().is_empty(), "%s of %d is refused" % [c[0], c[1]])
+		s[c[0]] = was
+	ok(GameWorldGen.validate().is_empty(), "and the data is sound again")

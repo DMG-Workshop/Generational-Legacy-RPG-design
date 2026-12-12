@@ -6,6 +6,18 @@
     "chunk": 16,
     "surface_chunks": 2048,
     "index_cell": 64,
+    "world_size": 128000,
+    "moat": 256,
+    "far": {
+      "continent_scale": 5200.0, "continent_octaves": 3, "continent_cut": 0.47, "continent_gain": 2.2, "open_sea": -0.35,
+      "home_sea_from": 320.0, "home_sea_to": 1600.0, "rim_sea": 500.0,
+      "coast_rise": 0.2, "coast_lift": 8.0, "sea_floor": 60.0,
+      "climate_scale": 3000.0, "climate_octaves": 2, "relief_scale": 1500.0, "relief_octaves": 2, "hot_scale": 1100.0, "hot_octaves": 2,
+      "rugged_from": 0.6, "rugged_to": 0.84, "rugged_lift": 55.0, "rugged_amp": 30.0, "flat_amp": 5.0,
+      "hot_from": 0.7, "hot_to": 0.86, "hot_lift": 40.0,
+      "land_gate_from": 0.02, "land_gate_to": 0.16,
+      "volcanic_at": 0.55, "mountains_at": 0.75, "hills_at": 0.35, "coast_band": 0.07, "tundra_below": 0.32, "swamp_above": 0.64, "swamp_warmer": 0.42, "forest_above": 0.5
+    },
     "sea_level": 30,
     "max_height": 160,
     "height_octaves": 4,

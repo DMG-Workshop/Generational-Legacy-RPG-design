@@ -142,7 +142,7 @@ func test_map() -> void:
 	ok(all, "every place is on the map at its anchor tile in the generated world")
 	var h := GameSpaces.map_tile("world/hearthmere")
 	ok(GameSpaces.map_tile("world/hearthmere/forge") == h + Vector2i(-9, -6), "the forge's door is 9 west and 6 north of Hearthmere's middle")
-	ok(GameSpaces.map_tile("world") == Vector2i(-1, -1) and GameSpaces.map_tile("nowhere") == Vector2i(-1, -1), "the open world itself, and a space that does not exist, are nowhere on it")
+	ok(GameWorldGen.is_nowhere(GameSpaces.map_tile("world")) and GameWorldGen.is_nowhere(GameSpaces.map_tile("nowhere")), "the open world itself, and a space that does not exist, are nowhere on it")
 	ok(GameSpaces.at_tile(h.x, h.y) == "world/hearthmere" and GameSpaces.at_tile(h.x + 5, h.y - 5) == "world/hearthmere", "a tile on a town's ground is in the town")
 	ok(GameSpaces.at_tile(h.x + 40, h.y) == "world", "one well outside it is in the open world")
 	var g := GameSpaces.map_tile("world/greenvale")

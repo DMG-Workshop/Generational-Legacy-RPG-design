@@ -315,7 +315,7 @@ func test_escape() -> void:
 	var far := _sandbox()
 	GameCamp.pitch(far)
 	far.camp["x"] = far.heir.x - 100
-	ok(GameCamp.escape_tile(far) == Vector2i(-1, -1), "a camp too far away is not the way out")
+	ok(GameWorldGen.is_nowhere(GameCamp.escape_tile(far)), "a camp too far away is not the way out")
 
 
 func test_use_and_menu() -> void:

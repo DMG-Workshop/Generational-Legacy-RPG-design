@@ -238,7 +238,7 @@ static func y_of(h: float) -> float:
 static func column(seed_value: int, x: int, z: int) -> Dictionary:
 	var sea := int(GameWorldGen.setting("sea_level"))
 	var t: Dictionary
-	if not GameWorldGen.in_world(x, z):
+	if GameWorldGen.is_open_sea(x, z):
 		t = {"biome": "ocean", "height": sea - 8, "water": true, "body": "sea", "depth": 8}
 	else:
 		var s: Array = GameWorldGen._surface(seed_value, x, z)   # [biome, height, body, lake depth], cached by GameWorldGen
@@ -1076,7 +1076,7 @@ func _tiles_of(c: Vector2i) -> Dictionary:
 			var col := column(d.seed_value, x, z)
 			var i := dz * w + dx
 			top[i] = float(col["top"])
-			hgt[i] = int(col["height"]) if GameWorldGen.in_world(x, z) else GameWorldGen.height_at(d.seed_value, x, z)
+			hgt[i] = int(col["height"]) if not GameWorldGen.is_open_sea(x, z) else GameWorldGen.height_at(d.seed_value, x, z)
 			if dx == 0 or dz == 0 or dx == w - 1 or dz == w - 1:
 				continue
 			var j := (dz - 1) * n + dx - 1

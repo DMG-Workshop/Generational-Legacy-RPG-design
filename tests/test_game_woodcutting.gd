@@ -295,7 +295,7 @@ func test_saves() -> void:
 	ok(d2.felled.size() == 1 and is_equal_approx(float(d2.felled[GameWoods.key(at.x, at.y)]), float(d.felled[GameWoods.key(at.x, at.y)])), "a felled tree round-trips")
 	ok(GameWoods.stage(d2, at.x, at.y) == "stump", "and is still a stump")
 	var y := float(d.world.year)
-	var bad := GameWoods.load_felled({"1,2": y - 1.0, "nonsense": 1.0, "3,4": "x", "5,6": INF, "-9999,5": y, "7,8": y + 50.0, "9,10": y - 999.0}, y)
+	var bad := GameWoods.load_felled({"1,2": y - 1.0, "nonsense": 1.0, "3,4": "x", "5,6": INF, "-90000,5": y, "7,8": y + 50.0, "9,10": y - 999.0}, y)
 	ok(bad.has("1,2") and bad.size() == 2, "bad keys, years and places are dropped: %s" % str(bad))
 	ok(is_equal_approx(float(bad["7,8"]), y), "a year to come is held at now")
 	ok(GameWoods.load_felled("junk", y).is_empty() and GameWoods.load_felled(null, y).is_empty(), "a felled record that is not a table loads empty")
