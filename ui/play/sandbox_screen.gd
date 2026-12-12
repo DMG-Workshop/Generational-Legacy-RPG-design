@@ -305,13 +305,13 @@ func _process(delta: float) -> void:
 		if _use_when_there and sb.route.is_empty():   # a double click out of reach: they have arrived, so use it
 			_use_when_there = false
 			_use()
-		if _chop_when_there.x >= 0 and sb.route.is_empty():   # beside the tree now: fell it
+		if not GameWorldGen.is_nowhere(_chop_when_there) and sb.route.is_empty():   # beside the tree now: fell it
 			var at := _chop_when_there
 			_chop_when_there = GameWorldGen.NOWHERE
 			_chop(at)
 	elif _use_when_there and sb.route.is_empty():
 		_use_when_there = false
-	elif _chop_when_there.x >= 0 and sb.route.is_empty():
+	elif not GameWorldGen.is_nowhere(_chop_when_there) and sb.route.is_empty():
 		_chop_when_there = GameWorldGen.NOWHERE
 	if stepped:
 		cam = Vector2.ZERO   # a step drops the look offset; the camera follows the heir on its own
@@ -1157,7 +1157,7 @@ func _open_world_map() -> void:
 	panel.dynasty = app.dynasty
 	panel.sb = sb
 	if sb.space == "world":
-		panel.heir_tile = sb.heir
+		panel.heir_tile = sb.heir if GameWorldGen.in_home(sb.heir.x, sb.heir.y) else GameWorldGen.NOWHERE   # (the map is the home map: the far land is not on it)
 	panel.on_line = func(line: String):   # a pin, a walk or a coach: the status line says so, and the view comes to the heir
 		last_line = line
 		cam = Vector2.ZERO

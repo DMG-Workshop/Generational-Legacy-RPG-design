@@ -110,15 +110,19 @@ func test_anchors() -> void:
 	ok(float(GameWorldGen.anchor("brinehaven")["x"]) > float(GameWorldGen.anchor("hearthmere")["x"]) and float(GameWorldGen.anchor("frostreach")["z"]) < float(GameWorldGen.anchor("mirefen")["z"]), "the sandbox agrees with the authored map's directions")
 
 
-## The world's bounds have names, and today they have the values the code assumed before: the home map is 640 tiles, the world is
-## the home map, "nowhere" is (-1, -1), and a tile's key is one integer for each tile (negative ones too).
+## The world's bounds have names: the home map is 640 tiles at 0 to 639, the world is 128,000 tiles a side round it (so it reaches into negative
+## tiles), a moat of ocean lies round the home map, "nowhere" is off the world, and a tile's key is one integer for each tile (negative ones too).
 func test_bounds() -> void:
-	ok(GameWorldGen.home_size() == 640 and GameWorldGen.home_bounds() == Rect2i(0, 0, 640, 640) and GameWorldGen.bounds() == Rect2i(0, 0, 640, 640), "the home map and the world are 640 tiles a side")
-	ok(GameWorldGen.in_world(0, 0) and GameWorldGen.in_world(639, 639) and not GameWorldGen.in_world(640, 0) and not GameWorldGen.in_world(0, 640) and not GameWorldGen.in_world(-1, 5) and not GameWorldGen.in_world(5, -1), "in_world is the old 0 to 639")
+	ok(GameWorldGen.home_size() == 640 and GameWorldGen.home_bounds() == Rect2i(0, 0, 640, 640) and GameWorldGen.bounds() == Rect2i(-63680, -63680, 128000, 128000), "the home map is 640 tiles a side and the world 128,000, the home map in its middle")
+	ok(GameWorldGen.in_world(0, 0) and GameWorldGen.in_world(639, 639) and GameWorldGen.in_world(640, 0) and GameWorldGen.in_world(-1, 5) and GameWorldGen.in_world(-63680, -63680) and GameWorldGen.in_world(64319, 64319), "in_world is the whole world")
+	ok(not GameWorldGen.in_world(64320, 0) and not GameWorldGen.in_world(0, 64320) and not GameWorldGen.in_world(-63681, 5) and not GameWorldGen.in_world(5, -63681), "and ends at its rim")
+	var m := int(GameWorldGen.setting("moat"))
+	ok(GameWorldGen.in_moat(-1, 5) and GameWorldGen.in_moat(640, 0) and GameWorldGen.in_moat(-m, -m) and GameWorldGen.in_moat(639 + m, 5) and not GameWorldGen.in_moat(0, 0) and not GameWorldGen.in_moat(639, 639) and not GameWorldGen.in_moat(-m - 1, 5) and not GameWorldGen.in_moat(5, 640 + m), "the moat is the ring of tiles round the home map")
+	ok(GameWorldGen.is_open_sea(-1, 5) and GameWorldGen.is_open_sea(100000, 5) and not GameWorldGen.is_open_sea(0, 0) and not GameWorldGen.is_open_sea(-m - 1, 5), "open sea is the moat and past the world")
 	ok(not GameWorldGen.in_world(1 << 32, 5) and not GameWorldGen.in_world(5, (1 << 32) + 3) and not GameWorldGen.in_world(-(1 << 62), 5) and not GameWorldGen.in_world(9223372036854775807, 0), "a huge corrupt coordinate is not in the world (no wrapping)")
-	ok(GameWorldGen.in_home(0, 0) and GameWorldGen.in_home(639, 639) and not GameWorldGen.in_home(640, 5) and not GameWorldGen.in_home(-1, 5), "in_home is the same square")
+	ok(GameWorldGen.in_home(0, 0) and GameWorldGen.in_home(639, 639) and not GameWorldGen.in_home(640, 5) and not GameWorldGen.in_home(-1, 5), "in_home is the home square")
 	ok(not GameWorldGen.in_home(5, 100, 6) and GameWorldGen.in_home(6, 6, 6) and GameWorldGen.in_home(633, 633, 6) and not GameWorldGen.in_home(634, 100, 6) and not GameWorldGen.in_home(100, 634, 6), "a margin keeps the placed things 6 tiles from the edge as before")
-	ok(GameWorldGen.NOWHERE == Vector2i(-1, -1) and GameWorldGen.is_nowhere(Vector2i(-1, -1)) and not GameWorldGen.is_nowhere(Vector2i(0, 0)) and not GameWorldGen.is_nowhere(Vector2i(-1, 0)), "nowhere is (-1, -1) and only that")
+	ok(not GameWorldGen.in_world(GameWorldGen.NOWHERE.x, GameWorldGen.NOWHERE.y) and GameWorldGen.is_nowhere(GameWorldGen.NOWHERE) and not GameWorldGen.is_nowhere(Vector2i(0, 0)) and not GameWorldGen.is_nowhere(Vector2i(-1, -1)), "nowhere is a tile off the world, and (-1, -1) is a real tile")
 	ok(GameTravel.NONE == GameWorldGen.NOWHERE and GameGoal.NONE == GameWorldGen.NOWHERE and GameAirship.NONE == GameWorldGen.NOWHERE and GameGateTrips.NONE == GameWorldGen.NOWHERE, "every NONE is the one NOWHERE")
 	ok(GameWorldGen.tile_key(12, 34) == 12 * 4294967296 + 34 and GameWorldGen.tile_key(0, 0) == 0, "a tile's key for the home map")
 	var seen := {}
@@ -235,7 +239,7 @@ func test_sea() -> void:
 	var d := dyn()
 	var t := GameWorldGen.tile(d, -5, 100)
 	ok(t["biome"] == "ocean" and t["water"] and t["node"].is_empty(), "outside the world is ocean")
-	ok(GameWorldGen.tile(d, 640, 10)["water"] and GameWorldGen.tile(d, 10, 700)["water"] and not GameWorldGen.in_world(640, 0), "on every side")
+	ok(GameWorldGen.tile(d, 640, 10)["water"] and GameWorldGen.tile(d, 10, 700)["water"] and GameWorldGen.is_open_sea(640, 0), "on every side")
 	var edge_water := 0
 	var n := 0
 	for i in 100:

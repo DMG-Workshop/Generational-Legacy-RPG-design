@@ -64,8 +64,9 @@ static func setting(key: String) -> Variant:
 
 
 ## "No tile": the one value every "none" tile of the game is (a goal with no tile, no pin, no gate, no spot found). Test with
-## `is_nowhere`, never with `x < 0`, so that the world can have negative coordinates one day.
-const NOWHERE := Vector2i(-1, -1)
+## `is_nowhere`, never with `x < 0`: the world has negative coordinates (it reaches west and north of the home map), so
+## the value is the corner of the 32-bit tile grid, off the world.
+const NOWHERE := Vector2i(-2147483648, -2147483648)
 
 
 static func is_nowhere(t: Vector2i) -> bool:
@@ -83,15 +84,32 @@ static func home_bounds() -> Rect2i:
 	return Rect2i(0, 0, home_size(), home_size())
 
 
-## The rectangle of tiles that exist at all (today the same as the home map). Outside it is the ocean tile.
+## The rectangle of tiles that exist at all: a square of `settings.world_size` tiles round the home map (which keeps its coordinates, so the
+## world reaches into negative ones). Outside it is the ocean tile.
 static func bounds() -> Rect2i:
-	return home_bounds()
+	var n := int(setting("world_size"))
+	var h := home_size()
+	var lo := -((n - h) / 2)
+	return Rect2i(lo, lo, n, n)
 
 
 ## Whether a tile exists (can be stood on, saved, looked at): the test for loaders, walks and spawns.
 static func in_world(x: int, z: int) -> bool:
 	var r := bounds()   # (compared as 64-bit ints: a Vector2i would wrap a huge corrupt coordinate into the world)
 	return x >= r.position.x and z >= r.position.y and x < r.end.x and z < r.end.y
+
+
+## Whether a tile is in the moat: inside the home map's surroundings (`settings.moat` tiles wide) but off the home map itself. Always the
+## legacy ocean tile, so the home map is an island with exactly the edge it always had.
+static func in_moat(x: int, z: int) -> bool:
+	var n := home_size()
+	var m := int(setting("moat"))
+	return x >= -m and z >= -m and x < n + m and z < n + m and not (x >= 0 and z >= 0 and x < n and z < n)
+
+
+## Whether a tile is open sea that no land is worked out for: the moat, or off the world.
+static func is_open_sea(x: int, z: int) -> bool:
+	return in_moat(x, z) or not in_world(x, z)
 
 
 ## Whether a tile is on the home map, `margin` tiles in from its edge.
@@ -441,6 +459,12 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 	var packed: int = chunk.tiles[slot]
 	if packed != 0:
 		return [_names[(packed >> 32) & 0xFF], ((packed >> 16) & 0xFFFF) - SURF_OFFSET, _names[(packed >> 40) & 0xFF], (packed & 0xFFFF) - SURF_OFFSET]
+	var home := home_size()
+	var moat := int(setting("moat"))
+	if x < -moat or z < -moat or x >= home + moat or z >= home + moat:
+		var far := GameFarLand.surface(seed_value, x, z)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
+		_remember(chunk, slot, far)
+		return far
 	var fx := float(x)
 	var fz := float(z)
 	var land := blend(seed_value, fx, fz)
@@ -453,7 +477,6 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 		var f := clampf((float(near["dist"]) - r) / r, 0.0, 1.0)
 		f = f * f * (3.0 - 2.0 * f)
 		h = lerpf(float(data()["biomes"][str(a["biome"])]["base"]), h, f)
-	var home := home_size()
 	var edge := mini(mini(x, z), mini(home - 1 - x, home - 1 - z))
 	var shore := int(setting("shore"))
 	if edge < shore:
@@ -646,7 +669,7 @@ static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) 
 
 ## One tile of the world: {x, z, biome, height, water, node, place}. Outside the world is ocean.
 static func tile(d: GameDynasty, x: int, z: int) -> Dictionary:
-	if not in_world(x, z):
+	if is_open_sea(x, z):
 		return {"x": x, "z": z, "biome": "ocean", "height": int(setting("sea_level")) - 8, "water": true, "body": "sea", "depth": 8, "node": {}, "place": ""}
 	var here := _surface(d.seed_value, x, z)
 	var h := int(here[1])
@@ -777,6 +800,11 @@ static func validate() -> Array:
 		bad.append("worldgen.json: clump_min must be 0 or more and clump_max at least clump_min")
 	if int(s["sea_level"]) < 1 or int(s["sea_level"]) >= int(s["max_height"]):
 		bad.append("worldgen.json: sea_level must be above 0 and below max_height")
+	var world := int(s.get("world_size", 0))
+	var home_n := int(s["scale"]) * int(s["map_size"])
+	if world < home_n + 2 * int(s.get("moat", 0)) or world > 1000000 or (world - home_n) % 2 != 0 or int(s.get("moat", -1)) < int(s["shore"]) or int(s.get("moat", 0)) > 1024:
+		bad.append("worldgen.json: settings.world_size must be at most 1000000, hold the home map and its moat, and leave the same margin each side; settings.moat must be from shore to 1024")
+	bad.append_array(GameFarLand.validate(s))
 	if int(s["shore"]) < 1 or int(s["shore"]) * 2 >= int(s["scale"]) * int(s["map_size"]):
 		bad.append("worldgen.json: shore must be at least 1 and less than half the world")
 	for ty in ["town", "dungeon", "wilds"]:

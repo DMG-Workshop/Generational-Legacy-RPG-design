@@ -93,7 +93,7 @@ func test_old_and_damaged() -> void:
 		{"x": 10, "z": 20, "place": "hearthmere"},
 		{"x": 1e300, "z": 20, "gen": 1, "place": "hearthmere"},
 		{"x": NAN, "z": 20, "gen": 1, "place": "hearthmere"},
-		{"x": -5, "z": 20, "gen": 1, "place": "hearthmere"},
+		{"x": -90000, "z": 20, "gen": 1, "place": "hearthmere"},
 		{"x": 10, "z": 999999, "gen": 1, "place": "hearthmere"},
 		{"x": true, "z": 20, "gen": 1, "place": "hearthmere"},
 	]

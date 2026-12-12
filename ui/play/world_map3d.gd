@@ -121,7 +121,7 @@ static func icon_image(id: String) -> Image:
 
 func setup(dyn: GameDynasty, heir: Vector2i) -> void:
 	d = dyn
-	heir_tile = heir
+	heir_tile = heir if GameWorldGen.in_home(heir.x, heir.y) else GameWorldGen.NOWHERE
 	name = "Map3D"
 	pitch = float(setting("pitch"))
 	pixel_scale = maxi(1, int(setting("pixel_scale")))

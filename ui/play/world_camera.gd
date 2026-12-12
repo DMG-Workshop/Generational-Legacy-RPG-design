@@ -88,8 +88,7 @@ func bounds_for(key: String, cells: Dictionary) -> Rect2:
 		return _bounds
 	_bounds_key = key
 	if key == "world":
-		var n := float(GameWorldGen.home_size())
-		_bounds = Rect2(0, 0, n, n)
+		_bounds = Rect2(GameWorldGen.bounds())
 		return _bounds
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)

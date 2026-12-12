@@ -145,11 +145,11 @@ static func _find(d: GameDynasty, g: Dictionary) -> Vector2i:
 	for r in range(0, int(setting("search")) + 1):
 		for dz in range(-r, r + 1):
 			for dx in range(-r, r + 1):
-				if maxi(absi(dx), absi(dz)) != r or best.x >= 0:
+				if maxi(absi(dx), absi(dz)) != r or not GameWorldGen.is_nowhere(best):
 					continue
 				if _spot_ok(d, n.x + dx, n.y + dz):
 					best = Vector2i(n.x + dx, n.y + dz)
-		if best.x >= 0:
+		if not GameWorldGen.is_nowhere(best):
 			return best
 	return best
 

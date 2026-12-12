@@ -130,7 +130,7 @@ func test_pins() -> void:
 	ok(not bool(near["ok"]) and str(near["why"]).contains("Camp") and d.map_pins.size() == 1, "a pin next to another is refused, naming it: %s" % str(near["why"]))
 	var anon := GameMapPins.add(d, 100, 100)
 	ok(bool(anon["ok"]) and str(GameMapPins.find(d, int(anon["id"]))["name"]).begins_with("Pin"), "a pin with no name is given one")
-	ok(not bool(GameMapPins.add(d, -5, 10, "Off")["ok"]) and not bool(GameMapPins.add(d, 100000, 10, "Off")["ok"]), "a spot off the map is refused")
+	ok(not bool(GameMapPins.add(d, -90000, 10, "Off")["ok"]) and not bool(GameMapPins.add(d, 100000, 10, "Off")["ok"]), "a spot off the map is refused")
 	var long_name := "N".repeat(200)
 	var long_note := "x".repeat(900)
 	var big := GameMapPins.add(d, 500, 500, long_name, long_note)

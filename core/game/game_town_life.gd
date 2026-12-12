@@ -202,7 +202,7 @@ static func fires(d: GameDynasty) -> Array:
 		if f.is_empty():
 			continue
 		var t: Vector2i = layout(d, str(place))["fire"]
-		if t.x >= 0:
+		if not GameWorldGen.is_nowhere(t):
 			out.append({"id": "fire:%s" % place, "place": str(place), "festival": str(f["id"]), "name": str(f["name"]), "x": t.x, "z": t.y, "lit": GameDay.hour(d) >= float(setting("fire_lit_from")) or GameDay.is_night(d)})
 	return out
 

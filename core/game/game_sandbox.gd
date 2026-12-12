@@ -1553,7 +1553,7 @@ func _contact() -> bool:
 		return false
 	var away := _escape_tile(Vector2(float(creatures[first]["x"]), float(creatures[first]["z"])))
 	var by_fire := GameCamp.escape_tile(self)   # a fight fled from ends beside the camp, when there is one
-	if by_fire.x >= 0:
+	if not GameWorldGen.is_nowhere(by_fire):
 		away = by_fire
 	d.sandbox_escape = {"x": away.x, "z": away.y}
 	fight_spots = gone.map(func(a): return Vector2(float(a["x"]), float(a["z"])))

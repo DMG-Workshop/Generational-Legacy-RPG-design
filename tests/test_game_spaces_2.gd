@@ -160,7 +160,7 @@ func test_underworld() -> void:
 	var across := GameSpaces.route("world/underworld/deep", "world/underworld/underground")
 	ok(_steps(across) == ["leave world/underworld/deep", "walk world/underworld/underground"] and across[1]["cells"] == 148, "from the deep to the band above it, the heir walks up to that band's top")
 	ok(GameSpaces.route("world/underworld/underground", "world/underworld/deep").size() == 2, "from the underground to the deep is a walk down and an entry")
-	ok(GameSpaces.map_tile("world/underworld/nowhere").x == -1 and GameSpaces.space("world/underworld/deep") != {}, "an unknown band is nowhere; the deep band is a space")
+	ok(GameWorldGen.is_nowhere(GameSpaces.map_tile("world/underworld/nowhere")) and GameSpaces.space("world/underworld/deep") != {}, "an unknown band is nowhere; the deep band is a space")
 	ok(GameSpaces.band_span("deep")["to"] == 400 and GameSpaces.band_span("underground")["name"] == "Underground" and GameSpaces.band_span("atlantis").is_empty(), "bands take their depths and names from the mine's zones")
 	ok(not GameWorldGen.in_anchor_ground(316, 316), "the shaft is clear of every place's ground")
 

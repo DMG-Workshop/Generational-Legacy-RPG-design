@@ -140,11 +140,11 @@ static func _place_fixed(d: GameDynasty) -> void:
 			for r in range(0, OFFSETS_SEARCH + 1):
 				for dz in range(-r, r + 1):
 					for dx in range(-r, r + 1):
-						if maxi(absi(dx), absi(dz)) != r or found.x >= 0:
+						if maxi(absi(dx), absi(dz)) != r or not GameWorldGen.is_nowhere(found):
 							continue
 						if _spot_ok(d, kind, tx + dx, tz + dz, at_anchor and r == 0):
 							found = Vector2i(tx + dx, tz + dz)
-			if found.x >= 0:
+			if not GameWorldGen.is_nowhere(found):
 				var lm := _register(d, kind, found.x, found.y, str(id))
 				_fixed.append(lm)
 				for ft in _footprint(kind, found.x, found.y):
@@ -171,7 +171,7 @@ static func _cell(d: GameDynasty, cx: int, cz: int) -> Array:
 	for attempt in int(GameWilds.setting("tries")):
 		var px := cx * cell + margin + int(GameWorldGen._lat(d.seed_value, GameWilds.TAG + 61 + attempt * 3, cx, cz) * float(cell - 2 * margin))
 		var pz := cz * cell + margin + int(GameWorldGen._lat(d.seed_value, GameWilds.TAG + 62 + attempt * 3, cx, cz) * float(cell - 2 * margin))
-		if not GameWorldGen.in_world(px, pz):
+		if not GameWorldGen.in_home(px, pz):   # (landmarks are the home map's only, for now)
 			continue
 		var biome := GameWorldGen.biome_at(d.seed_value, px, pz)
 		var area := GameWilds.area_of(px, pz, biome)

@@ -94,7 +94,7 @@ func test_name_at() -> void:
 	var hz := float(sb.heir.y) + 0.5
 	ok(sb.name_at(hx, hz).get("kind", "") == "heir" and sb.name_at(hx, hz).get("name", "") == "Tess", "the heir names themselves")
 	var far := sb.name_at(hx + 400.0, hz + 400.0)
-	ok(far.is_empty(), "bare ground far from anything names nothing")
+	ok(far.is_empty() or far.get("kind", "") == "water", "bare ground far from anything names nothing (the sea, if it is sea)")
 	sb.creatures = [GameBehaviour.new_agent(1, "wolf", hx + 5.0, hz + 5.0, 1.0)]
 	var wolf := sb.name_at(hx + 5.0, hz + 5.0)
 	ok(wolf.get("kind", "") == "creature" and wolf.get("name", "") == "Dire Wolf", "a creature names itself: %s" % str(wolf))

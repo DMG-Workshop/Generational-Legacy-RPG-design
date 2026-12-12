@@ -376,7 +376,7 @@ func test_save() -> void:
 	var old: Dictionary = d.to_dict()
 	old.erase("drops")
 	ok(GameDynasty.from_dict(old).drops.is_empty(), "an old save has none")
-	for junk in ["x", 5, {"a": 1}, [1, "z", null, {"kind": "gold"}, {"kind": "nope", "uid": 1, "gid": 1, "x": 1.0, "z": 1.0, "until": 5.0}, {"kind": "gold", "uid": 1, "gid": 1, "x": NAN, "z": 1.0, "until": 5.0}, {"kind": "gold", "uid": 2, "gid": 1, "x": -50.0, "z": 1.0, "until": 5.0, "gold": 3}, {"kind": "item", "uid": 3, "gid": 1, "x": 5.5, "z": 5.5, "until": 5.0, "item": "no_such"}]]:
+	for junk in ["x", 5, {"a": 1}, [1, "z", null, {"kind": "gold"}, {"kind": "nope", "uid": 1, "gid": 1, "x": 1.0, "z": 1.0, "until": 5.0}, {"kind": "gold", "uid": 1, "gid": 1, "x": NAN, "z": 1.0, "until": 5.0}, {"kind": "gold", "uid": 2, "gid": 1, "x": -90000.0, "z": 1.0, "until": 5.0, "gold": 3}, {"kind": "item", "uid": 3, "gid": 1, "x": 5.5, "z": 5.5, "until": 5.0, "item": "no_such"}]]:
 		ok(GameDrops.load_list(junk).is_empty(), "damaged drops load as none (%s)" % str(junk).left(30))
 	var good := GameDrops.load_list([{"kind": "gold", "uid": 2, "gid": 1, "x": 5.5, "z": 5.5, "until": 5.0, "gold": "7", "sick": ["nonsense"]}, {"kind": "gold", "uid": 2, "gid": 1, "x": 6.5, "z": 5.5, "until": 5.0, "gold": 1}])
 	ok(good.size() == 1 and int(good[0]["gold"]) == 7 and (good[0]["sick"] as Array).is_empty(), "a repeated id and an unknown sickness are dropped, a number as text is read")

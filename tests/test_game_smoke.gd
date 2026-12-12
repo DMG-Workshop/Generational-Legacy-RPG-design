@@ -286,7 +286,7 @@ func test_saving() -> void:
 	for bad in [
 		"smoke", 5, null, [], {}, {"x": 300.0}, {"x": "a", "z": 300.0, "until": 200.0}, {"x": 300.0, "z": 300.0, "until": "soon"},
 		{"x": NAN, "z": 300.0, "until": 200.0}, {"x": 300.0, "z": INF, "until": 200.0}, {"x": 300.0, "z": 300.0, "until": NAN},
-		{"x": -50.0, "z": 300.0, "until": 200.0}, {"x": 300.0, "z": 9999999.0, "until": 200.0}, {"x": 300.0, "z": 300.0, "until": 50.0},
+		{"x": -90000.0, "z": 300.0, "until": 200.0}, {"x": 300.0, "z": 9999999.0, "until": 200.0}, {"x": 300.0, "z": 300.0, "until": 50.0},
 		{"x": 300.0, "z": 300.0, "until": true}, {"x": [1], "z": 300.0, "until": 200.0},
 	]:
 		ok(GameSmoke.load_state(bad, now).is_empty(), "a bad cloud is ignored: %s" % str(bad))
