@@ -86,7 +86,11 @@ static func lane(x: int, z: int) -> bool:
 	var reach := setting("half_width") + setting("wobble") * 0.5
 	var p := Vector2(float(x), float(z))
 	var found := false
-	for l in links():
+	var all := links()
+	for i in GameWorldGen.road_segments_near(p.x, p.y, reach):   # (the roads near the tile only; the authored links come first, as in roads())
+		if i >= all.size():
+			continue
+		var l: Dictionary = all[i]
 		if p.x < minf(float(l["ax"]), float(l["bx"])) - reach or p.x > maxf(float(l["ax"]), float(l["bx"])) + reach:
 			continue
 		if p.y < minf(float(l["az"]), float(l["bz"])) - reach or p.y > maxf(float(l["az"]), float(l["bz"])) + reach:

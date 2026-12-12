@@ -17,6 +17,15 @@ static var _cache: Dictionary = {}
 static var _anchors: Array = []
 static var _roads: Array = []
 static var _zones: Array = []
+static var _zone_idx: GameSpatial = null     # the spatial indexes (GameSpatial), built when first asked and let go whenever the places change
+static var _blend_idx: GameSpatial = null
+static var _anchor_idx: GameSpatial = null
+static var _road_idx: GameSpatialLines = null
+static var _anchor_ids: Dictionary = {}      # place id -> anchor, and tile_key of its tile -> anchor id (the last one there)
+static var _anchor_at: Dictionary = {}
+static var _extra_places: Array = []         # runtime places (add_runtime_places): never saved, gone with the session
+static var _extra_blend: Array = []          # (bool each) whether the place also ranks in the blend of the land
+static var _extra_roads: Array = []
 static var _surf: Dictionary = {}   # chunk key (tile_key of the chunk's coordinates) -> SurfaceChunk, the least recently used let go (see _surface)
 static var _surf_seed := -1
 static var _surf_tick := 0
@@ -46,6 +55,7 @@ static func data() -> Dictionary:
 		_anchors = []
 		_roads = []
 		_zones = []
+		_invalidate_index()
 	return _cache
 
 
@@ -99,6 +109,7 @@ static func tile_key(x: int, z: int) -> int:
 static func anchors() -> Array:
 	GameData.load_all()
 	if _anchors.is_empty():
+		_invalidate_index()
 		var scale := int(setting("scale"))
 		for l in GameData.world["locations"]:
 			var surface := "plains"
@@ -114,10 +125,18 @@ static func anchors() -> Array:
 
 
 static func anchor(place_id: String) -> Dictionary:
-	for a in anchors():
-		if a["id"] == place_id:
-			return a
-	return {}
+	_ensure_ids()
+	return _anchor_ids.get(place_id, {})
+
+
+static func _ensure_ids() -> void:
+	var list := anchors()   # (first: a rebuilt list lets the indexes go)
+	if _anchor_ids.is_empty():
+		_anchor_at = {}
+		for i in range(list.size() - 1, -1, -1):   # (the first of an id wins)
+			_anchor_ids[str(list[i]["id"])] = list[i]
+		for a in list:   # (the last of a tile wins)
+			_anchor_at[tile_key(int(a["x"]), int(a["z"]))] = str(a["id"])
 
 
 ## The plots: flat, dry, clear ground beside a place that is no place itself (`settings.plots`): the family's own to build on
@@ -172,16 +191,147 @@ static func roads() -> Array:
 	return _roads
 
 
-## How far a point is from the nearest road (a very large number with no roads).
+## How far a point is from the nearest road (a very large number with no roads): the roads near the point only (GameSpatialLines).
 static func road_distance(x: float, z: float) -> float:
-	var best := 1e18
-	var p := Vector2(x, z)
-	for r in roads():
-		var a := Vector2(float(r[0]), float(r[1]))
-		var ab := Vector2(float(r[2]), float(r[3])) - a
-		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-		best = minf(best, p.distance_to(a + ab * t))
-	return best
+	return _road_index().nearest_distance(x, z)
+
+
+## The numbers (their place in `roads()`, then the runtime roads) of the roads that can lie within `r` tiles of a point: every one that
+## does, and possibly a few more, ascending.
+static func road_segments_near(x: float, z: float, r: float) -> PackedInt32Array:
+	return _road_index().near(x, z, r)
+
+
+# ---------------------------------------------------------------- the spatial indexes
+
+## The grid of the indexes: how many tiles a bucket is on a side (settings.index_cell).
+static func index_cell() -> float:
+	return float(setting("index_cell"))
+
+
+static func _invalidate_index() -> void:
+	_zone_idx = null
+	_blend_idx = null
+	_anchor_idx = null
+	_road_idx = null
+	_anchor_ids = {}
+	_anchor_at = {}
+
+
+## Every piece of ground the land treats as an anchor's, in the order of `zones()` and then the runtime places.
+static func _zone_index() -> GameSpatial:
+	if _zone_idx == null:
+		var idx := GameSpatial.new(index_cell())
+		for a in zones():
+			idx.add(float(a["x"]), float(a["z"]), a, float(a["radius"]))
+		for a in _extra_places:
+			idx.add(float(a["x"]), float(a["z"]), a, float(a["radius"]))
+		_zone_idx = idx
+	return _zone_idx
+
+
+## The places the heights blend over: the authored anchors, then the runtime places added as anchors.
+static func _blend_index() -> GameSpatial:
+	if _blend_idx == null:
+		var idx := GameSpatial.new(index_cell())
+		for a in anchors():
+			idx.add(float(a["x"]), float(a["z"]), a)
+		for i in _extra_places.size():
+			if _extra_blend[i]:
+				idx.add(float(_extra_places[i]["x"]), float(_extra_places[i]["z"]), _extra_places[i])
+		_blend_idx = idx
+	return _blend_idx
+
+
+static func _anchor_index() -> GameSpatial:
+	if _anchor_idx == null:
+		var idx := GameSpatial.new(index_cell())
+		for a in anchors():
+			idx.add(float(a["x"]), float(a["z"]), a)
+		_anchor_idx = idx
+	return _anchor_idx
+
+
+static func _road_index() -> GameSpatialLines:
+	if _road_idx == null:
+		var idx := GameSpatialLines.new(index_cell())
+		for r in roads():
+			idx.add(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+		for r in _extra_roads:
+			idx.add(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+		_road_idx = idx
+	return _road_idx
+
+
+## The zones (places, plots and runtime places) whose ground comes within `reach` tiles of a point: every one with (the distance to its
+## center - its radius) at most `reach`, in the order of `zones()`. What a loop over every zone wants when the zone's effect ends
+## `reach` tiles beyond its radius.
+static func zones_near(x: float, z: float, reach: float) -> Array:
+	var idx := _zone_index()
+	var out: Array = []
+	for i in idx.within(x, z, idx.max_radius + reach + GameSpatial.SLACK):
+		var a: Dictionary = idx.items[i]
+		if Vector2(x - float(a["x"]), z - float(a["z"])).length() - float(a["radius"]) <= reach:
+			out.append(a)
+	return out
+
+
+## The authored anchors (places only, never plots or runtime places) within `r` tiles of a point, in the order of `anchors()`.
+static func anchors_near(x: float, z: float, r: float) -> Array:
+	var idx := _anchor_index()
+	var out: Array = []
+	for i in idx.within(x, z, r):
+		out.append(idx.items[i])
+	return out
+
+
+## Adds places that are not in the authored list: {id, type, name, biome, x, z, radius} each (the missing fields: type "wilds", biome
+## "plains", radius 0; a place with a coordinate that is not a number is left out), to be the ground the land treats as an anchor's
+## (`nearest_anchor`, `zones_near`, `in_anchor_ground`) and, with `as_anchors`, to take part in the blend of biomes and heights; and
+## `roads` ([ax, az, bx, bz] each) that rivers and decorations give way to. Never saved and gone with the session: whoever makes
+## places (the procedural counties of the far world) must make them the same from the seed and the place, in the same order, every
+## time. Returns how many places were added. The land is worked out afresh (the kept surface is let go).
+static func add_runtime_places(places: Array, roads: Array = [], as_anchors: bool = false) -> int:
+	anchors()
+	var added := 0
+	for p in places:
+		var a: Dictionary = p
+		if not (is_finite(float(a.get("x", NAN))) and is_finite(float(a.get("z", NAN)))):
+			continue
+		var place := {"id": str(a.get("id", "rt:%d" % _extra_places.size())), "type": str(a.get("type", "wilds")), "name": str(a.get("name", "")),
+			"biome": str(a.get("biome", "plains")), "x": float(a["x"]), "z": float(a["z"]), "radius": int(a.get("radius", 0))}
+		_extra_places.append(place)
+		_extra_blend.append(as_anchors)
+		if _zone_idx != null:
+			_zone_idx.add(float(place["x"]), float(place["z"]), place, float(place["radius"]))
+		if as_anchors and _blend_idx != null:
+			_blend_idx.add(float(place["x"]), float(place["z"]), place)
+		added += 1
+	for r in roads:
+		if (r as Array).size() == 4 and is_finite(float(r[0])) and is_finite(float(r[1])) and is_finite(float(r[2])) and is_finite(float(r[3])):
+			_extra_roads.append([float(r[0]), float(r[1]), float(r[2]), float(r[3])])
+			if _road_idx != null:
+				_road_idx.add(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+	_places_changed()
+	return added
+
+
+## Takes every runtime place and road away again.
+static func clear_runtime_places() -> void:
+	_extra_places = []
+	_extra_blend = []
+	_extra_roads = []
+	_invalidate_index()
+	_places_changed()
+
+
+static func runtime_place_count() -> int:
+	return _extra_places.size()
+
+
+static func _places_changed() -> void:
+	clear_surface()
+	GameWildsSites.clear_cells()
 
 
 # ---------------------------------------------------------------- noise
@@ -225,16 +375,13 @@ static func _fbm(seed_value: int, tag: int, x: float, z: float, scale: float, oc
 
 # ---------------------------------------------------------------- the land
 
-## The nearest anchor to a point and its distance (unwarped).
+## The nearest anchor to a point and its distance (unwarped): the first of the nearest of the zones (a tie goes to the earlier one).
 static func nearest_anchor(x: float, z: float) -> Dictionary:
-	var best: Dictionary = {}
-	var best_d := 1e18
-	for a in zones():
-		var dist := Vector2(x - float(a["x"]), z - float(a["z"])).length()
-		if dist < best_d:
-			best_d = dist
-			best = a
-	return {"anchor": best, "dist": best_d}
+	var idx := _zone_index()
+	var best := idx.nearest(x, z, 1)
+	if best.is_empty():
+		return {"anchor": {}, "dist": 1e18}
+	return {"anchor": idx.items[int(best[0]["i"])], "dist": best[0]["dist"]}
 
 
 ## What the land at a point is made of: {biome, base, amp}. The biome is that of the nearest anchor once the point is warped
@@ -246,21 +393,24 @@ static func blend(seed_value: int, x: float, z: float) -> Dictionary:
 	var amp_w := float(setting("warp_amp")) * fade
 	var wx := x + (_fbm(seed_value, 11, x, z, float(setting("warp_scale")), 2) - 0.5) * 2.0 * amp_w
 	var wz := z + (_fbm(seed_value, 13, x, z, float(setting("warp_scale")), 2) - 0.5) * 2.0 * amp_w
-	var ranked: Array = []
-	for a in anchors():
-		ranked.append([Vector2(wx - float(a["x"]), wz - float(a["z"])).length(), a])
-	ranked.sort_custom(func(p, q): return p[0] < q[0])
+	var idx := _blend_index()
+	var k := int(setting("blend_nearest"))
+	var ranked := idx.nearest(wx, wz, k + 1)   # the nearest few, nearest first (the others weigh nothing); one more, to see a tie at the edge
+	if GameSpatial.has_tie(ranked):
+		ranked = idx.nearest_sorted(wx, wz, k)   # (equally near places: the order the sort over all of them gave, as it always did)
+	elif ranked.size() > k:
+		ranked.resize(k)
 	var biomes: Dictionary = data()["biomes"]
 	var wsum := 0.0
 	var base := 0.0
 	var amp := 0.0
-	for i in mini(int(setting("blend_nearest")), ranked.size()):
-		var w := 1.0 / pow(float(ranked[i][0]) + 1.0, float(setting("blend_power")))
-		var b: Dictionary = biomes[str(ranked[i][1]["biome"])]
+	for r in ranked:
+		var w := 1.0 / pow(float(r["dist"]) + 1.0, float(setting("blend_power")))
+		var b: Dictionary = biomes[str((idx.items[int(r["i"])] as Dictionary)["biome"])]
 		wsum += w
 		base += w * float(b["base"])
 		amp += w * float(b["amp"])
-	return {"biome": str(ranked[0][1]["biome"]), "base": base / wsum, "amp": amp / wsum}
+	return {"biome": str((idx.items[int(ranked[0]["i"])] as Dictionary)["biome"]), "base": base / wsum, "amp": amp / wsum}
 
 
 ## The biome, surface height, body of water and (for a lake) how far its bed lies under its banks, of a tile, worked out once:
@@ -502,10 +652,8 @@ static func tile(d: GameDynasty, x: int, z: int) -> Dictionary:
 	var h := int(here[1])
 	var body := str(here[2])
 	var water := is_water(body)
-	var place := ""
-	for a in anchors():
-		if x == int(a["x"]) and z == int(a["z"]):
-			place = str(a["id"])
+	_ensure_ids()
+	var place: String = _anchor_at.get(tile_key(x, z), "")
 	return {"x": x, "z": z, "biome": str(here[0]), "height": h, "water": water, "body": body, "depth": int(here[3]), "node": node_at(d, x, z, str(here[0]), water), "place": place}
 
 
@@ -619,6 +767,8 @@ static func validate() -> Array:
 		return bad
 	if int(s["scale"]) < 16 or int(s["map_size"]) < 1 or int(s["chunk"]) < 4 or int(s["blend_nearest"]) < 1 or int(s["height_octaves"]) < 1:
 		bad.append("worldgen.json: scale must be at least 16, map_size 1, chunk 4, blend_nearest 1 and height_octaves 1")
+	if float(s.get("index_cell", 0)) < 8.0 or float(s.get("index_cell", 0)) > 1024.0:
+		bad.append("worldgen.json: settings.index_cell (how many tiles a bucket of the spatial index is on a side) must be between 8 and 1024")
 	if int(s.get("surface_chunks", 0)) < 64 or int(s.get("surface_chunks", 0)) > 100000:
 		bad.append("worldgen.json: settings.surface_chunks (the chunks of land kept in memory) must be between 64 and 100000")
 	if float(s["height_scale"]) <= 0.0 or float(s["warp_scale"]) <= 0.0 or float(s["clump_scale"]) <= 0.0 or float(s["anchor_lock"]) <= 0.0:
