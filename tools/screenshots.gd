@@ -89,6 +89,9 @@ const LOOK_SHOTS := [
 	["world_map_25d", DESKTOP, false, "worldmap25d"],
 	["world_map_25d_phone", PHONE, true, "worldmap25d"],
 	["world_pin", DESKTOP, false, "worldpin"],
+	["far_town", DESKTOP, false, "far_town"],
+	["far_town_25d", DESKTOP, false, "far_town25d"],
+	["far_wilds", DESKTOP, false, "far_wilds"],
 	["world_airship", DESKTOP, false, "airship"],
 	["world_25d_airship", DESKTOP, false, "world25d_airship"],
 	["roadside", DESKTOP, false, "roadside"],
@@ -286,7 +289,7 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
-	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
+	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
 	if what.begins_with("screens25d:"):   # (look-only) the title and the life screen with their 2.5D backdrops
@@ -452,7 +455,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm":
+		"worldmap", "worldmap25d", "worldpin", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -701,6 +704,13 @@ func _open_world(what: String) -> void:
 				break
 		for r in [["fish_perch", 22.0, "fair"], ["fish_perch", 31.5, "fine"], ["fish_trout", 40.0, "fine"], ["fish_carp", 62.0, "fair"], ["fish_eel", 70.0, "fair"], ["fish_minnow", 6.0, "fair"]]:
 			GameFishing.land(d, {"item": r[0], "cm": r[1], "size": r[2]})
+	if what.begins_with("far_"):   # (look-only) a town of the far world (the first of seed's blocks), or its wilds: the heir in the street, 8,000 tiles from home
+		var kind := "town" if what.begins_with("far_town") else "wilds"
+		for i in 900:
+			var fb := Vector2i(-30 + i % 30, -30 + i / 30)
+			for p in GameFarPlaces.places_of(d.seed_value, fb):
+				if str(p["type"]) == kind and spot == Vector2i(143, 206):
+					spot = Vector2i(int(p["x"]), int(p["z"]) + (7 if kind == "town" else 4))
 	d.world.visit("hearthmere")
 	app.show_sandbox()
 	await _frames(3)
@@ -770,7 +780,7 @@ func _open_world(what: String) -> void:
 		scr.sb.creatures.clear()
 	if what == "turned":   # the heir faces left (the art faces right): a turned figure must stand on its shadow, as an unturned one does
 		scr.facing_dir = Vector2i(-1, 0)
-	scr.zoom = 1.6 if what == "airship" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" else (1.0 if town or what == "smoke" else (1.5 if what == "gate" else 0.75)))
+	scr.zoom = 1.6 if what == "airship" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else (1.5 if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
 	scr.queue_redraw()

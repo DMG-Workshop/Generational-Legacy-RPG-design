@@ -24,6 +24,10 @@ const PLACE_KINDS := ["area", "interior"]
 static var _cache: Dictionary = {}
 static var _spaces: Dictionary = {}   # id -> record
 static var _order: Array = []
+static var _far: Dictionary = {}       # id -> record of a space of a town of the far world (GameFarPlaces): never in `ids()`, never saved
+static var _far_doors: Dictionary = {} # tile_key of a far interior's door tile on the open world -> its id
+static var _doors: Dictionary = {}     # the same for the authored interiors (the first of an id order wins), built when first asked
+static var _doors_built := false
 
 
 static func data() -> Dictionary:
@@ -31,6 +35,7 @@ static func data() -> Dictionary:
 		_cache = GameData.load_json(PATH)
 		_spaces = {}
 		_order = []
+		_doors_built = false
 	return _cache
 
 
@@ -41,6 +46,7 @@ static func root_id() -> String:
 static func _build() -> void:
 	if not _spaces.is_empty():
 		return
+	_doors_built = false
 	var dat := data()
 	GameData.load_all()
 	var root := root_id()
@@ -144,14 +150,15 @@ static func ids() -> Array:
 
 static func has(id: String) -> bool:
 	_build()
-	return _spaces.has(id)
+	return _spaces.has(id) or _far.has(id)
 
 
 ## A space: {id, kind (world, area, interior, underworld or realm), name, parent, place, door: {space, x, z}, radius,
 ## service?, layout?, band? and depth? ({from, to}, for an underworld band), realm? (for a realm)}; {} when unknown.
 static func space(id: String) -> Dictionary:
 	_build()
-	return _spaces.get(id, {})
+	var far: Variant = _far.get(id)
+	return far if far != null else _spaces.get(id, {})
 
 
 static func kind(id: String) -> String:
@@ -215,7 +222,7 @@ static func map_tile(id: String) -> Vector2i:
 	return Vector2i(int(s["door"]["x"]), int(s["door"]["z"]))
 
 
-## The space a tile of the open world is in: the area whose ground it stands on, else the open world.
+## The space a tile of the open world is in: the area whose ground it stands on (a far town's too), else the open world.
 static func at_tile(x: int, z: int) -> String:
 	_build()
 	var best := root_id()
@@ -228,7 +235,70 @@ static func at_tile(x: int, z: int) -> String:
 		if dist <= float(s["radius"]) and dist < best_d:
 			best_d = dist
 			best = id
+	if best == root_id() and not _far.is_empty():
+		for a in GameWorldGen.zones_near(float(x), float(z), 0.0):   # the ground of a town of the far world
+			if a.has("ground") and str(a["type"]) == "town" and Vector2(x - float(a["x"]), z - float(a["z"])).length() <= float(a["radius"]):
+				var id := root_id() + "/" + str(a["id"])
+				if _far.has(id):
+					return id
 	return best
+
+
+## The interior whose door is on a tile of the open world ("" when none): a dungeon's door, a town service's or the family house's, the far
+## towns' too. The first of the authored interiors in the order of `ids()` where two share a door tile, as the old scan over them was.
+static func interior_at(x: int, z: int) -> String:
+	_build()
+	if not _doors_built:
+		_doors_built = true
+		_doors = {}
+		for id in _order:
+			var s: Dictionary = _spaces[id]
+			if str(s["kind"]) == "interior" and not (s["door"] as Dictionary).is_empty():
+				var k := GameWorldGen.tile_key(int(s["door"].get("x", -1)), int(s["door"].get("z", -1)))
+				if not _doors.has(k):
+					_doors[k] = id
+	var key := GameWorldGen.tile_key(x, z)
+	return str(_doors.get(key, _far_doors.get(key, "")))
+
+
+## Opens the spaces of a town of the far world: its ground (an `area`) and an interior behind each of its `services` doors (`doors`:
+## service -> Vector2i, the door tile on the open world), each laid out as the same service of the authored towns, with `stand_in`
+## the authored town the town is a copy of. Runtime only (GameFarPlaces): not in `ids()`, never saved.
+static func add_far_town(place: String, name: String, x: int, z: int, radius: int, stand_in: String, doors: Dictionary) -> void:
+	_build()
+	remove_far_town(place, doors.keys())
+	var root := root_id()
+	var id := root + "/" + place
+	_far[id] = {"id": id, "kind": "area", "name": name, "parent": root, "place": place, "door": {"space": root, "x": x, "z": z}, "radius": radius,
+		"layout": "", "far": true, "stand_in": stand_in}
+	for service in doors:
+		var t: Vector2i = doors[service]
+		var sid := id + "/" + str(service)
+		_far[sid] = {"id": sid, "kind": "interior", "name": str(data()["service_names"].get(str(service), str(service).capitalize())), "parent": id, "place": place,
+			"service": str(service), "door": {"space": id, "x": t.x, "z": t.y}, "radius": 0, "layout": str(service), "far": true, "stand_in": stand_in}
+		_far_doors[GameWorldGen.tile_key(t.x, t.y)] = sid
+
+
+static func remove_far_town(place: String, services: Array) -> void:
+	var id := root_id() + "/" + place
+	if not _far.has(id):
+		return
+	for service in services:
+		var sid := id + "/" + str(service)
+		var s: Dictionary = _far.get(sid, {})
+		if not s.is_empty():
+			_far_doors.erase(GameWorldGen.tile_key(int(s["door"]["x"]), int(s["door"]["z"])))
+		_far.erase(sid)
+	_far.erase(id)
+
+
+static func far_count() -> int:
+	return _far.size()
+
+
+static func clear_far() -> void:
+	_far = {}
+	_far_doors = {}
 
 
 ## Where the heir is, in the sandbox's terms: {space, place, x, z}, from the text game's location.

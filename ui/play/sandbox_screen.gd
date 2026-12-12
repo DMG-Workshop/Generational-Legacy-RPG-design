@@ -1071,17 +1071,27 @@ func back() -> bool:
 
 
 ## The workshop over the map, at the family's forge: while it is open the world waits and the keys do nothing here.
-func _open_workshop(forge: String) -> void:
+func _open_workshop(forge: String, stand_in: String = "") -> void:
 	var panel: Control = CraftPanel.new()
 	panel.dynasty = app.dynasty
 	panel.on_change = func(): _refresh_status()
 	panel.forge = forge
+	_stand_in_for(panel, stand_in)
 	_add_pane(panel)
+
+
+## A panel of a far town's service runs as the authored town that town is a copy of, for as long as it is open (GameWorld.stand_in).
+func _stand_in_for(panel: Control, stand_in: String) -> void:
+	if stand_in == "":
+		return
+	var world: GameWorld = app.dynasty.world
+	world.stand_in(stand_in)
+	panel.tree_exited.connect(func(): world.stand_out())
 
 
 ## A town's service over the map, from the person who runs it (GamePeople): shop (on its tab), tavern or notice board. The world
 ## waits while it is open.
-func _open_service(kind: String, tab: String) -> void:
+func _open_service(kind: String, tab: String, stand_in: String = "") -> void:
 	var panel: Control
 	match kind:
 		"shop":
@@ -1096,6 +1106,7 @@ func _open_service(kind: String, tab: String) -> void:
 	panel.dynasty = app.dynasty
 	panel.on_change = func(): _refresh_status()
 	panel.set_meta("modal", true)
+	_stand_in_for(panel, stand_in)
 	_add_pane(panel)
 
 
@@ -1385,9 +1396,9 @@ func _use() -> void:
 	last_line = str(r["text"])
 	cam = Vector2.ZERO
 	if str(r.get("open", "")) == "workshop":
-		_open_workshop(str(r.get("forge", "")))
+		_open_workshop(str(r.get("forge", "")), str(r.get("stand_in", "")))
 	elif str(r.get("open", "")) in ["shop", "tavern", "board"]:
-		_open_service(str(r["open"]), str(r.get("tab", "")))
+		_open_service(str(r["open"]), str(r.get("tab", "")), str(r.get("stand_in", "")))
 	elif str(r.get("open", "")) == "merchant":
 		_open_merchant(r["landmark"])
 	elif str(r.get("open", "")) == "trials":

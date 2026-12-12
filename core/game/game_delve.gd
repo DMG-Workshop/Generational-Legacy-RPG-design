@@ -48,6 +48,11 @@ static func text(key: String, vals: Dictionary = {}) -> String:
 	return str(data()["delve_text"][key]).format(vals)
 
 
+## Lets the cave mouths worked out so far go (a far dungeon came or went: GameFarPlaces); they come back, the same.
+static func forget_mouths() -> void:
+	_mouths = {}
+
+
 static func reset() -> void:
 	_glyphs = {}
 	_mouths = {}
@@ -330,6 +335,8 @@ static func mouth_in_cell(d: GameDynasty, cx: int, cz: int) -> Dictionary:
 					and not GameWorldGen.in_anchor_ground(x, z) and not GameSandbox.in_town(x, z) and GameWildsSites.glyph_at(d, x, z) == "" \
 					and not GameRoads.on_road(d, x, z) and GameRoads.post_at(d, x, z).is_empty():
 				out = {"x": x, "z": z}
+	if out.is_empty():
+		out = GameFarPlaces.dungeon_mouth_in(cx * n, cz * n, n)   # the mouth of a dungeon of the far world, at its middle (nothing at home)
 	_mouths[ck] = out
 	return out
 

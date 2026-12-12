@@ -48,7 +48,7 @@ static func count_for(area: int) -> int:
 static func residents(b: Dictionary) -> Array:
 	var out: Array = []
 	var kind := str(b["kind"])
-	if kind == "family" or kind == "board":
+	if kind == "family" or kind == "board" or bool(b.get("far", false)):   # (a far town's buildings hold nobody yet: no walkers, trips or talk there)
 		return out
 	if kind == "house":
 		var place := str(b["place"])

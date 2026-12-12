@@ -57,13 +57,20 @@ static func near(space_id: String, x: int, z: int) -> Dictionary:
 static func talk(d: GameDynasty, space_id: String, p: Dictionary) -> Dictionary:
 	if p.is_empty():
 		return {"ok": false, "text": text("nobody"), "open": "", "tab": ""}
-	var here := str(GameSpaces.space(space_id).get("place", "")) == d.world.location
-	var service := str(GameSpaces.space(space_id).get("service", ""))
-	if not here or service == "" or not d.world.has_service(service):
+	var sp := GameSpaces.space(space_id)
+	var far := bool(sp.get("far", false))   # a service of a town of the far world: the town is a copy of an authored one, open to whoever is in it
+	var here := far or str(sp.get("place", "")) == d.world.location
+	var service := str(sp.get("service", ""))
+	if far:
+		p = GameFarPlaces.person_of(space_id, p)
+	if not here or service == "" or (not far and not d.world.has_service(service)):
 		return {"ok": true, "text": text("only_talk", {"name": str(p["name"])}), "open": "", "tab": ""}
 	if GameShops.is_shop(service) and not GameShops.is_open(d, service):
 		return {"ok": true, "text": text("shut", {"name": str(p["name"]), "shop": GameShops.name_of(service), "open": GameShops.opens_text(service)}), "open": "", "tab": ""}
-	return {"ok": true, "text": text("talk", {"greet": str(p["greet"])}), "open": str(p["open"]), "tab": str(p["tab"])}
+	var out := {"ok": true, "text": text("talk", {"greet": str(p["greet"])}), "open": str(p["open"]), "tab": str(p["tab"])}
+	if far:
+		out["stand_in"] = str(sp.get("stand_in", ""))   # the screen opens the panel as that town (GameWorld.stand_in)
+	return out
 
 
 static func validate() -> Array:

@@ -1,0 +1,46 @@
+{
+  "note": "The places of the far world (stage 7 of the bigger world; core/game/game_far_places.gd, checked by tools/check_data.gd). The land past the home map's moat is cut into BLOCKS the size of the home map (`block`, 640 tiles, aligned so the home map is block 0,0); every block holds about the places the home map holds: a number of towns, dungeons and wilds drawn for the block from the seed (`kinds`: a whole number from `min` to `max`, so the mean is the home map's own count, which the validator checks against world.json), put at keyed spots `margin` tiles inside the block (so a place's ground never leaves its block) on land (`land_min`, and for a town its `ring` too: not on the shore, in the sea, on a mountain or a volcano). A block is a pure function of (seed, block): the same whatever was walked first. Nothing is saved: only the blocks round the heir (`load_radius`) are made and the ones beyond `keep_radius` let go. A town is a copy of one of the four authored towns (`archetypes`: its buildings, doors and the interior of each service, as the home town's, with its non-core services kept at `shop_keep`), its name and the people in its shops from the keyed tables below; a dungeon is a cave mouth (GameDelve) at its middle; wilds are ground where landmarks stand (GameWildsSites) within `reach` of their middle. Places in a block are joined by short roads (a tree of the nearest, `link_reach`, never across water).",
+  "settings": {
+    "block": 640,
+    "margin": 100,
+    "tries": 24,
+    "load_radius": 1,
+    "keep_radius": 2,
+    "block_keep": 64,
+    "land_min": 0.16,
+    "ring_min": 0.08,
+    "ring_samples": 8,
+    "link_reach": 380.0,
+    "link_step": 24.0,
+    "shop_keep": 0.6
+  },
+  "kinds": {
+    "town": {"min": 2, "max": 6, "radius": 32, "ring": 44, "gap": 140, "avoid": ["mountains", "volcanic"]},
+    "dungeon": {"min": 3, "max": 9, "radius": 4, "ring": 6, "gap": 90, "avoid": []},
+    "wilds": {"min": 4, "max": 10, "radius": 0, "ring": 0, "gap": 70, "avoid": [], "reach": 64}
+  },
+  "archetypes": {"town": ["hearthmere", "kingshold", "ironford", "brinehaven"]},
+  "core_services": ["forge", "temple", "store", "tavern", "board", "black_market"],
+  "names": {
+    "town_first": ["Oak", "Ash", "Elm", "Stone", "Iron", "Mill", "Fair", "Green", "Red", "White", "Black", "Gold", "Silver", "High", "Low", "North", "South", "East", "West", "Raven", "Wolf", "Hart", "Fox", "Bright", "Dun", "Brook", "Lake", "Moss", "Thorn", "Wick", "Cold", "Swan"],
+    "town_last": ["ford", "ton", "bury", "haven", "stead", "field", "wick", "mere", "gate", "bridge", "hold", "moor", "dale", "wood", "cross", "port"],
+    "dungeon_first": ["Sunken", "Hollow", "Broken", "Forgotten", "Cursed", "Drowned", "Black", "Silent", "Howling", "Ashen", "Gloomy", "Old", "Weeping", "Burnt"],
+    "dungeon_last": ["Barrow", "Crypt", "Warren", "Vault", "Hold", "Deep", "Mine", "Halls", "Tomb", "Lair", "Cellar", "Keep"],
+    "wilds_first": ["Whispering", "Elder", "Wild", "Lonely", "Misty", "Wandering", "Green", "Grey", "Silent", "Hungry", "Pale", "Windy"],
+    "wilds_last": {
+      "plains": ["Meadows", "Downs", "Heath"],
+      "forest": ["Wood", "Glade", "Thicket"],
+      "hills": ["Fells", "Tors", "Knolls"],
+      "mountains": ["Crags", "Peaks", "Scarps"],
+      "swamp": ["Fen", "Mire", "Marsh"],
+      "tundra": ["Wastes", "Barrens", "Snows"],
+      "coast": ["Shore", "Strand", "Dunes"],
+      "volcanic": ["Ashlands", "Cinders", "Burn"]
+    },
+    "person_first": ["Aldric", "Bryn", "Cade", "Dara", "Edda", "Falk", "Gwen", "Hale", "Isla", "Joss", "Kera", "Lorn", "Maren", "Nils", "Orla", "Pike", "Quill", "Rhea", "Sven", "Tamsin", "Ulric", "Vesna", "Wren", "Yara"],
+    "person_last": ["Smith", "Reeve", "Fletcher", "Miller", "Thatcher", "Cooper", "Fisher", "Hunter", "Warden", "Marsh", "Hill", "Brook", "Stone", "Ashby", "Rook", "Tanner"]
+  },
+  "text": {
+    "arrived": "{heir} walks into {place}."
+  }
+}

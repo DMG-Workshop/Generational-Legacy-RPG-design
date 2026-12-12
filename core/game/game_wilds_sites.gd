@@ -75,7 +75,7 @@ static func parse_id(id: String) -> Vector2i:
 
 static func _spot_ok(d: GameDynasty, kind: String, x: int, z: int, at_anchor: bool) -> bool:
 	var def := _def(kind)
-	if not GameWorldGen.in_home(x, z, 4):
+	if not GameWorldGen.in_home(x, z, 4) and not GameFarPlaces.wilds_ground(x, z):   # (the home map, and the ground of the far world's wilds)
 		return false
 	if GameGates.claims(d, x, z):   # a waygate stands here: nothing else is put under or beside its arch
 		return false
@@ -171,7 +171,7 @@ static func _cell(d: GameDynasty, cx: int, cz: int) -> Array:
 	for attempt in int(GameWilds.setting("tries")):
 		var px := cx * cell + margin + int(GameWorldGen._lat(d.seed_value, GameWilds.TAG + 61 + attempt * 3, cx, cz) * float(cell - 2 * margin))
 		var pz := cz * cell + margin + int(GameWorldGen._lat(d.seed_value, GameWilds.TAG + 62 + attempt * 3, cx, cz) * float(cell - 2 * margin))
-		if not GameWorldGen.in_home(px, pz):   # (landmarks are the home map's only, for now)
+		if not GameWorldGen.in_home(px, pz) and not GameFarPlaces.wilds_ground(px, pz):   # (landmarks are the home map's, and the far world's wilds')
 			continue
 		var biome := GameWorldGen.biome_at(d.seed_value, px, pz)
 		var area := GameWilds.area_of(px, pz, biome)

@@ -10,6 +10,8 @@ const PATH := "res://data/world/towns.json"
 static var _cache: Dictionary = {}
 static var _all: Array = []
 static var _index: Dictionary = {}   # "x,z" -> index into _all, for each tile of a body
+static var _far: Dictionary = {}     # a far town's place id -> its {rect: Rect2i (its ground), buildings: Array} (GameFarPlaces; runtime, never saved)
+static var _far_index: Dictionary = {}   # GameWorldGen.tile_key of a tile of a far body -> the building
 
 
 static func data() -> Dictionary:
@@ -42,6 +44,8 @@ static func all() -> Array:
 
 
 static func buildings(place_id: String) -> Array:
+	if _far.has(place_id):
+		return _far[place_id]["buildings"]
 	var out: Array = []
 	for b in all():
 		if str(b["place"]) == place_id:
@@ -99,23 +103,99 @@ static func _add(place: String, kind: String, x: int, z: int, w: int, h: int, do
 ## Whether a tile is inside a building (a walker cannot stand there).
 static func blocks(x: int, z: int) -> bool:
 	all()
-	return _index.has("%d,%d" % [x, z])
+	return _index.has("%d,%d" % [x, z]) or (not _far_index.is_empty() and _far_index.has(GameWorldGen.tile_key(x, z)))
 
 
 ## The building a tile is inside, or {}.
 static func at(x: int, z: int) -> Dictionary:
 	all()
 	var i: Variant = _index.get("%d,%d" % [x, z])
-	return {} if i == null else _all[int(i)]
+	if i != null:
+		return _all[int(i)]
+	if not _far_index.is_empty():
+		return _far_index.get(GameWorldGen.tile_key(x, z), {})
+	return {}
 
 
-## The buildings with a tile inside the rectangle (tiles; position and size).
+## The buildings with a tile inside the rectangle (tiles; position and size), the far towns' too.
 static func in_rect(rect: Rect2i) -> Array:
 	var out: Array = []
 	for b in all():
 		if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
 			out.append(b)
+	for id in _far:
+		var t: Dictionary = _far[id]
+		if not (t["rect"] as Rect2i).intersects(rect):
+			continue
+		for b in t["buildings"]:
+			if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
+				out.append(b)
 	return out
+
+
+# ---------------------------------------------------------------- the towns of the far world
+
+## Raises the buildings of a far town (GameFarPlaces): behind each door of `doors` (service name -> the door tile, the tile in front of the
+## building's bottom middle, as an authored town's) the building of that service, and the plain houses at the offsets of towns.json round
+## the anchor at (x, z). Returns the buildings, each as the authored ones are ({id, kind, place, x, z, w, h, door, style}). Runtime only:
+## nothing saved, nothing in `all()`, `towns()` or the text game.
+static func add_far(place: String, x: int, z: int, doors: Dictionary) -> Array:
+	remove_far(place)
+	var out: Array = []
+	var n := 0
+	for service in doors:
+		var door: Vector2i = doors[service]
+		var size := size_of(str(service))
+		out.append(_far_building(place, str(service), door.x - (size.x - 1) / 2, door.y - size.y, size.x, size.y, door, n))
+		n += 1
+	for off in data()["houses"]:
+		var hx := x + int(off[0])
+		var hz := z + int(off[1])
+		var w := int(off[2]) if off.size() > 2 else int(setting("w"))
+		var h := int(off[3]) if off.size() > 3 else int(setting("h"))
+		out.append(_far_building(place, "house", hx, hz, w, h, Vector2i(hx + (w - 1) / 2, hz + h), n))
+		n += 1
+	var rect := Rect2i()
+	var first := true
+	for b in out:
+		var r := Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))
+		rect = r if first else rect.merge(r)
+		first = false
+		for dz in int(b["h"]):
+			for dx in int(b["w"]):
+				_far_index[GameWorldGen.tile_key(int(b["x"]) + dx, int(b["z"]) + dz)] = b
+	_far[place] = {"rect": rect.grow(1), "buildings": out}
+	return out
+
+
+static func _far_building(place: String, kind: String, x: int, z: int, w: int, h: int, door: Vector2i, n: int) -> Dictionary:
+	return {"id": "%s/%s%d" % [place, kind, n], "kind": kind, "place": place, "x": x, "z": z, "w": w, "h": h, "door": door,
+		"style": absi(hash("%s:%d" % [place, n])) % int(setting("styles")), "far": true}
+
+
+## Takes a far town's buildings away again.
+static func remove_far(place: String) -> void:
+	if not _far.has(place):
+		return
+	for b in _far[place]["buildings"]:
+		for dz in int(b["h"]):
+			for dx in int(b["w"]):
+				_far_index.erase(GameWorldGen.tile_key(int(b["x"]) + dx, int(b["z"]) + dz))
+	_far.erase(place)
+
+
+## The far town's buildings (or []), and how many far towns stand now.
+static func far_buildings(place: String) -> Array:
+	return _far[place]["buildings"] if _far.has(place) else []
+
+
+static func far_count() -> int:
+	return _far.size()
+
+
+static func clear_far() -> void:
+	_far = {}
+	_far_index = {}
 
 
 static func validate() -> Array:

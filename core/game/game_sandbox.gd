@@ -88,6 +88,7 @@ func _remembered() -> Vector2i:
 	if at.is_empty() or int(at["gen"]) != d.gen or str(at["place"]) != str(d.world.location):
 		return GameWorldGen.NOWHERE
 	var t := Vector2i(int(at["x"]), int(at["z"]))
+	GameFarPlaces.follow(d.seed_value, t.x, t.y)   # (the places of the far world there are in the ground before it is walked on)
 	if not GamePath.passable(GamePath.world_ground(d), Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
 		return GameWorldGen.NOWHERE
 	return t
@@ -221,7 +222,14 @@ func move(dx: int, dz: int) -> Dictionary:
 func _arrive() -> void:
 	if space != "world" or heir_y != GameBuild.SURFACE:
 		return
-	var place := str(GameSpaces.space(GameSpaces.at_tile(heir.x, heir.y)).get("place", ""))
+	var area := GameSpaces.space(GameSpaces.at_tile(heir.x, heir.y))
+	var place := str(area.get("place", ""))
+	if bool(area.get("far", false)):   # a town of the far world: no place of the text game, so nothing of the family's changes, but its name is told once a visit
+		if place != _far_told:
+			_far_told = place
+			log.append({"kind": "arrive", "text": GameFarPlaces.text("arrived", {"heir": d.heir.name, "place": str(area["name"])})})
+		return
+	_far_told = ""
 	if place == "" or place == str(d.world.location) or GameWorld.place(place).is_empty():
 		return
 	var dest: Dictionary = GameWorld.place(place)
@@ -241,6 +249,7 @@ func _arrive() -> void:
 
 ## The place the heir has just walked into, until the screen has said so (runtime only).
 var arrived := ""
+var _far_told := ""   # the far town the heir was last told of (runtime only)
 
 
 ## The crowd settings must make sense: a share above 0 and up to 1, a safe distance of 0 or more, at least one creature at a time and one
@@ -305,6 +314,7 @@ static func level_of(a: Dictionary) -> int:
 func refresh() -> void:
 	if space != "world":
 		return   # nothing lives or spawns indoors
+	GameFarPlaces.follow(d.seed_value, heir.x, heir.y)   # the far world's places round the heir (nothing at home: only the blocks the heir is in and beside)
 	if storey() == 0:
 		for lm in GameWildsSites.discover_near(d, heir.x, heir.y):
 			log.append({"kind": "site", "text": GameWilds.text("found", {"heir": d.heir.name, "name": GameWildsSites.name_of(lm)})})
@@ -410,12 +420,7 @@ func _leave_print(from: Vector2i) -> void:
 func door_here() -> String:
 	if space != "world" or storey() > 0:
 		return ""
-	for id in GameSpaces.ids():
-		if GameSpaces.kind(id) == "interior":
-			var door: Dictionary = GameSpaces.space(id).get("door", {})
-			if int(door.get("x", -1)) == heir.x and int(door.get("z", -1)) == heir.y:
-				return id
-	return ""
+	return GameSpaces.interior_at(heir.x, heir.y)
 
 
 ## Goes in by the door the heir stands at: the heir is on the interior's floor at its entrance, the open world waits. {ok, text}.
