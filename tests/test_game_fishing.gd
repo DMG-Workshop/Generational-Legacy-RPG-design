@@ -60,7 +60,7 @@ func _fresh() -> GameDynasty:
 
 ## A land tile beside water of `body`: the tile, found by looking across the world.
 func _bank_tile(d: GameDynasty, body: String) -> Vector2i:
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	for z in range(2, n - 2, 2):
 		for x in range(2, n - 2, 2):
 			if GameWorldGen.body_at(d.seed_value, x, z) != "":
@@ -143,7 +143,7 @@ func test_bank() -> void:
 			var sp := GameFishing.spot(d, t.x, t.y)
 			ok(str(sp["body"]) == body and Vector2(sp["x"] - t.x, sp["z"] - t.y).length() <= float(GameFishing.setting("bank_reach")) + 0.01, "the %s bank offers the %s" % [body, body])
 	var far := Vector2i(-1, -1)
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	for z in range(4, n - 4, 5):
 		for x in range(4, n - 4, 5):
 			if far.x < 0 and GameWorldGen.body_at(d.seed_value, x, z) == "" and GameFishing.spot(d, x, z).is_empty():
@@ -393,8 +393,8 @@ func test_sandbox() -> void:
 	var w := sb.name_at(float(sp["x"]) + 0.5, float(sp["z"]) + 0.5)
 	ok(str(w.get("kind", "")) == "water" and str(w["name"]) == "The lake" and sb.thing_actions(w).size() == 1 and sb.thing_actions(w)[0]["id"] == "fish", "water is named and the thing menu offers Fish")
 	var dry := Vector2i(-1, -1)
-	for z in range(4, GameWorldGen.size() - 4, 5):
-		for x in range(4, GameWorldGen.size() - 4, 5):
+	for z in range(4, GameWorldGen.home_size() - 4, 5):
+		for x in range(4, GameWorldGen.home_size() - 4, 5):
 			if dry.x < 0 and GameWorldGen.body_at(d.seed_value, x, z) == "" and GameFishing.spot(d, x, z).is_empty() and GameTown.at(x, z).is_empty():
 				dry = Vector2i(x, z)
 	sb.heir = dry

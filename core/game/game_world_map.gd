@@ -25,13 +25,13 @@ static func text(key: String, vals: Dictionary = {}) -> String:
 
 ## Cells along one side of the picture.
 static func cells() -> int:
-	return int(ceil(float(GameWorldGen.size()) / float(int(setting("step")))))
+	return int(ceil(float(GameWorldGen.home_size()) / float(int(setting("step")))))
 
 
 ## The world's tile that stands for a cell: its middle.
 static func tile_of(cx: int, cz: int) -> Vector2i:
 	var step := int(setting("step"))
-	return Vector2i(mini(cx * step + step / 2, GameWorldGen.size() - 1), mini(cz * step + step / 2, GameWorldGen.size() - 1))
+	return Vector2i(mini(cx * step + step / 2, GameWorldGen.home_size() - 1), mini(cz * step + step / 2, GameWorldGen.home_size() - 1))
 
 
 ## The cell a tile falls in.
@@ -119,7 +119,7 @@ static func trial_tile(d: GameDynasty, p: Dictionary) -> Vector2i:
 
 static func _trial_tile(d: GameDynasty, p: Dictionary) -> Vector2i:
 	var area := maxi(1, int(GameTrials.setting("area")))
-	var size := GameWorldGen.size()
+	var size := GameWorldGen.home_size()
 	var x := clampi(int(p["x"]) * size / area, 0, size - 1)
 	var z := clampi(int(p["z"]) * size / area, 0, size - 1)
 	var c := cell_of(x, z)
@@ -200,7 +200,7 @@ static func validate() -> Array:
 			bad.append("worldmap.json: settings.%s must be at least 1" % k)
 	if not bad.is_empty():
 		return bad
-	if int(dat["settings"]["step"]) > GameWorldGen.size() / 4:
+	if int(dat["settings"]["step"]) > GameWorldGen.home_size() / 4:
 		bad.append("worldmap.json: a step of %d leaves too few cells to be a map" % int(dat["settings"]["step"]))
 	bad.append_array(GameTravel.validate())
 	for k in ["unknown", "here", "heir", "title", "legend", "trial_title", "trial_none", "trial_line", "trial_more", "trial_passed", "trial_open"]:

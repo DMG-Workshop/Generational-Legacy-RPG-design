@@ -12,7 +12,7 @@ class_name GameAirship
 extends RefCounted
 
 const PATH := "res://data/world/airships.json"
-const NONE := Vector2i(-1, -1)
+const NONE := GameWorldGen.NOWHERE
 
 static var _cache: Dictionary = {}
 

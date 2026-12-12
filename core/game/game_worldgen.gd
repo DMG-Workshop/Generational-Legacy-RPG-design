@@ -35,9 +35,46 @@ static func setting(key: String) -> Variant:
 	return data()["settings"][key]
 
 
-## How many tiles wide and deep the world is.
-static func size() -> int:
+## "No tile": the one value every "none" tile of the game is (a goal with no tile, no pin, no gate, no spot found). Test with
+## `is_nowhere`, never with `x < 0`, so that the world can have negative coordinates one day.
+const NOWHERE := Vector2i(-1, -1)
+
+
+static func is_nowhere(t: Vector2i) -> bool:
+	return t == NOWHERE
+
+
+## How many tiles wide and deep the authored home map is (map_size times scale: 640). It is the square the world map, the trials,
+## the camera of the "world" bounds and the margins of the placed things are about; the world itself is `bounds()`.
+static func home_size() -> int:
 	return int(setting("map_size")) * int(setting("scale"))
+
+
+## The rectangle of tiles the home map covers.
+static func home_bounds() -> Rect2i:
+	return Rect2i(0, 0, home_size(), home_size())
+
+
+## The rectangle of tiles that exist at all (today the same as the home map). Outside it is the ocean tile.
+static func bounds() -> Rect2i:
+	return home_bounds()
+
+
+## Whether a tile exists (can be stood on, saved, looked at): the test for loaders, walks and spawns.
+static func in_world(x: int, z: int) -> bool:
+	var r := bounds()   # (compared as 64-bit ints: a Vector2i would wrap a huge corrupt coordinate into the world)
+	return x >= r.position.x and z >= r.position.y and x < r.end.x and z < r.end.y
+
+
+## Whether a tile is on the home map, `margin` tiles in from its edge.
+static func in_home(x: int, z: int, margin: int = 0) -> bool:
+	var n := home_size()
+	return x >= margin and z >= margin and x < n - margin and z < n - margin
+
+
+## One integer for a tile, the same for no other tile (a Dictionary key), for any coordinate that fits 32 bits, negative too.
+static func tile_key(x: int, z: int) -> int:
+	return ((x & 0xFFFFFFFF) << 32) | (z & 0xFFFFFFFF)
 
 
 ## The anchors: one for each authored place, at its map position (x and y times the scale, to the middle of its square).
@@ -217,7 +254,7 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 	if seed_value != _surf_seed or _surf.size() > SURFACE_KEEP:
 		_surf.clear()
 		_surf_seed = seed_value
-	var key := x * 2097152 + z
+	var key := tile_key(x, z)
 	var hit: Variant = _surf.get(key)
 	if hit != null:
 		return hit
@@ -233,7 +270,8 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 		var f := clampf((float(near["dist"]) - r) / r, 0.0, 1.0)
 		f = f * f * (3.0 - 2.0 * f)
 		h = lerpf(float(data()["biomes"][str(a["biome"])]["base"]), h, f)
-	var edge := mini(mini(x, z), mini(size() - 1 - x, size() - 1 - z))
+	var home := home_size()
+	var edge := mini(mini(x, z), mini(home - 1 - x, home - 1 - z))
 	var shore := int(setting("shore"))
 	if edge < shore:
 		h = lerpf(float(setting("sea_level")) - 6.0, h, float(edge) / float(shore))
@@ -327,10 +365,6 @@ static func biome_at(seed_value: int, x: int, z: int) -> String:
 	return str(_surface(seed_value, x, z)[0])
 
 
-static func in_bounds(x: int, z: int) -> bool:
-	return x >= 0 and z >= 0 and x < size() and z < size()
-
-
 ## Whether a tile is inside an anchor's cleared ground (a town's flat, a dungeon's mouth).
 static func in_anchor_ground(x: int, z: int) -> bool:
 	var near := nearest_anchor(float(x), float(z))
@@ -378,7 +412,7 @@ static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) 
 
 ## One tile of the world: {x, z, biome, height, water, node, place}. Outside the world is ocean.
 static func tile(d: GameDynasty, x: int, z: int) -> Dictionary:
-	if not in_bounds(x, z):
+	if not in_world(x, z):
 		return {"x": x, "z": z, "biome": "ocean", "height": int(setting("sea_level")) - 8, "water": true, "body": "sea", "depth": 8, "node": {}, "place": ""}
 	var here := _surface(d.seed_value, x, z)
 	var h := int(here[1])

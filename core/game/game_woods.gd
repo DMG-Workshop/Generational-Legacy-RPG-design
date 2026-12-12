@@ -204,7 +204,7 @@ static func load_felled(v: Variant, year: float, built: Dictionary = {}) -> Dict
 		if re.search(str(k)) == null or typeof(v[k]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(v[k])):
 			continue
 		var p := str(k).split(",")
-		if not GameWorldGen.in_bounds(int(p[0]), int(p[1])):
+		if not GameWorldGen.in_world(int(p[0]), int(p[1])):
 			continue
 		var y := minf(float(v[k]), year)
 		if year - y >= most and not built.has(GameBuild.key(int(p[0]), GameBuild.SURFACE, int(p[1]))):
@@ -264,7 +264,7 @@ static func nearest(d: GameDynasty, x: int, z: int) -> Dictionary:
 				continue
 			var tx := x + dx
 			var tz := z + dz
-			if not GameWorldGen.in_bounds(tx, tz) or is_down(d, tx, tz) or GameBuild.kind_at(d, tx, GameBuild.SURFACE, tz) != "":
+			if not GameWorldGen.in_world(tx, tz) or is_down(d, tx, tz) or GameBuild.kind_at(d, tx, GameBuild.SURFACE, tz) != "":
 				continue
 			var sp := species_at(d, tx, tz)
 			if sp == "":

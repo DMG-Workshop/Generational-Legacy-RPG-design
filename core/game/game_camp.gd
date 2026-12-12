@@ -138,7 +138,7 @@ static func tick(sb: GameSandbox) -> void:
 static func escape_tile(sb: GameSandbox) -> Vector2i:
 	if active(sb) and sb.heir_point().distance_to(point(sb)) <= setting("escape_range"):
 		return Vector2i(int(sb.camp["x"]), int(sb.camp["z"]))
-	return Vector2i(-1, -1)
+	return GameWorldGen.NOWHERE
 
 
 # ---------------------------------------------------------------- the fire

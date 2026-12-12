@@ -280,7 +280,7 @@ static func sighting(d: GameDynasty, place: String, day: int) -> Dictionary:
 			var dist := float(r["min"]) + float(_h([d.seed_value, "rd", place, day, k]) % 1000) / 1000.0 * float(int(r["max"]) - int(r["min"]))
 			var tx := int(round(float(a["x"]) + cos(ang) * dist))
 			var tz := int(round(float(a["z"]) + sin(ang) * dist))
-			if not GameWorldGen.in_bounds(tx, tz):
+			if not GameWorldGen.in_world(tx, tz):
 				continue
 			var id := GameSpawn.spawn_at(d, tx, GameBuild.SURFACE, tz, 0, false)
 			if id == "":

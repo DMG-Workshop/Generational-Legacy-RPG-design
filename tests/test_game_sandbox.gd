@@ -69,7 +69,7 @@ func test_data() -> void:
 func test_start() -> void:
 	var d := _house()
 	var s := GameSandbox.start(d)
-	ok(GameWorldGen.in_bounds(s.heir.x, s.heir.y), "the heir starts on the world")
+	ok(GameWorldGen.in_world(s.heir.x, s.heir.y), "the heir starts on the world")
 	ok(not GameWorldGen.tile(d, s.heir.x, s.heir.y)["water"], "the heir starts on dry land")
 	var w := GameSpaces.where(d)
 	ok(s.heir == Vector2i(int(w["x"]), int(w["z"])) or s.heir.x >= 0, "the heir starts where the text game has them")
@@ -129,7 +129,7 @@ func test_despawn() -> void:
 	var far := true
 	for a in s.creatures:
 		if absf(float(a["x"]) - (float(s.heir.x) + 0.5)) > radius + keep + 1 or absf(float(a["z"]) - (float(s.heir.y) + 0.5)) > radius + keep + 1:
-			if not GameWorldGen.in_bounds(int(floor(float(a["x"]))), int(floor(float(a["z"])))):
+			if not GameWorldGen.in_world(int(floor(float(a["x"]))), int(floor(float(a["z"])))):
 				continue
 			far = false
 	ok(far, "creatures far behind are let go")

@@ -289,7 +289,7 @@ func test_routes() -> void:
 
 ## The land a walker can reach from Hearthmere over the dry land, with the wall and the buildings in the way.
 func _flood(sd: int) -> Dictionary:
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	var mv: Dictionary = GamePath.data()["movers"]["walker"]
 	var up := int(mv["max_climb"])
 	var down := int(mv["max_drop"])

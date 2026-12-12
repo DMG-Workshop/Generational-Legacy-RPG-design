@@ -121,7 +121,7 @@ var _greet_wait := 0.0
 var _name_tag := {}       # what a click just named: {text, point (tiles), until (msec)}; drawn over it for a moment
 var _hud_wait := 0.0       # seconds to the next refresh of the panes that show the heir and the ground
 var _use_when_there := false   # a double click on something out of reach: use it when the walk gets there
-var _chop_when_there := Vector2i(-1, -1)   # a tree chosen to fell out of reach: fell it when the walk beside it ends
+var _chop_when_there := GameWorldGen.NOWHERE   # a tree chosen to fell out of reach: fell it when the walk beside it ends
 var _double := false      # the press now down was the second of a double click
 var _bubbles := {}        # a person's id -> {text, until (msec)}: what they just said, over their head
 var _bubble_pos := {}     # a person's id -> where their head was drawn last (screen)
@@ -288,7 +288,7 @@ func _process(delta: float) -> void:
 	var stepped := false
 	if step_for(mv) != Vector2i.ZERO:
 		_use_when_there = false
-		_chop_when_there = Vector2i(-1, -1)
+		_chop_when_there = GameWorldGen.NOWHERE
 		sb.cancel_walk()   # any key or stick ends a walk, whole (GameTravel's legs too)
 		if mode == "build":
 			facing_dir = step_for(mv)   # in build mode the stick aims the piece; the heir stays where they are
@@ -306,12 +306,12 @@ func _process(delta: float) -> void:
 			_use()
 		if _chop_when_there.x >= 0 and sb.route.is_empty():   # beside the tree now: fell it
 			var at := _chop_when_there
-			_chop_when_there = Vector2i(-1, -1)
+			_chop_when_there = GameWorldGen.NOWHERE
 			_chop(at)
 	elif _use_when_there and sb.route.is_empty():
 		_use_when_there = false
 	elif _chop_when_there.x >= 0 and sb.route.is_empty():
-		_chop_when_there = Vector2i(-1, -1)
+		_chop_when_there = GameWorldGen.NOWHERE
 	if stepped:
 		cam = Vector2.ZERO   # a step drops the look offset; the camera follows the heir on its own
 	_greet_wait -= delta
@@ -1466,7 +1466,7 @@ func _open_fishing(spot: Dictionary) -> void:
 
 ## Fells a tree (GameSandbox.chop): the one at `at` when it is in reach, else the nearest. The stump is redrawn on the next frame
 ## (the sandbox's dirty tiles), the line said, the stores saved.
-func _chop(at: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+func _chop(at: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	var r := sb.chop(at)
 	last_line = str(r["text"])
 	if r["ok"]:

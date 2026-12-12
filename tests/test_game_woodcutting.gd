@@ -61,7 +61,7 @@ func _tree(d: GameDynasty, pred: Callable = func(_sp: String) -> bool: return tr
 					continue
 				var x := b.x + dx
 				var z := b.y + dz
-				if not GameWorldGen.in_bounds(x, z):
+				if not GameWorldGen.in_world(x, z):
 					continue
 				var sp := GameWoods.species_at(d, x, z)
 				if sp != "" and not GameWoods.is_down(d, x, z) and GameBuild.kind_at(d, x, GameBuild.SURFACE, z) == "" and pred.call(sp):
@@ -127,7 +127,7 @@ func test_species() -> void:
 	var n := 0
 	for z in range(b.y - 120, b.y + 120, 3):
 		for x in range(b.x - 120, b.x + 120, 3):
-			if not GameWorldGen.in_bounds(x, z):
+			if not GameWorldGen.in_world(x, z):
 				continue
 			var t := GameWorldGen.tile(d, x, z)
 			var sp := GameWoods.species_at(d, x, z, t)
@@ -150,7 +150,7 @@ func test_species() -> void:
 	var agree := true
 	for z in range(b.y - 60, b.y + 60, 4):
 		for x in range(b.x - 60, b.x + 60, 4):
-			if GameWorldGen.in_bounds(x, z) and GameWoods.species_at(d, x, z) != GameWoods.species_at(d2, x, z):
+			if GameWorldGen.in_world(x, z) and GameWoods.species_at(d, x, z) != GameWoods.species_at(d2, x, z):
 				agree = false
 	ok(agree, "another house of the same seed sees the same trees")
 	# the world's own node is untouched: node_at still places the old oak or yew node there

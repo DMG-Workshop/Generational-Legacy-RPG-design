@@ -132,7 +132,7 @@ func _crowded_spot(d: GameDynasty) -> Vector2i:
 	var a := GameWorldGen.anchor(str(d.world.location))
 	for i in 60:
 		var t := Vector2i(int(a["x"]) + 60 + i * 9, int(a["z"]) + 40 + i * 5)
-		if not GameWorldGen.in_bounds(t.x, t.y):
+		if not GameWorldGen.in_world(t.x, t.y):
 			continue
 		var c := GameSandbox.start(d)
 		c.creatures.clear()
@@ -159,7 +159,7 @@ func test_spawns() -> void:
 	var found_far := false
 	for i in 40:
 		far.heir = Vector2i(spot.x + 30 + i * 3, spot.y + 5 + i)
-		if GameWorldGen.in_bounds(far.heir.x, far.heir.y) and _spawned(far) > 0:
+		if GameWorldGen.in_world(far.heir.x, far.heir.y) and _spawned(far) > 0:
 			found_far = true
 			for a in far.creatures:
 				ok(not GameSmoke.covers(far.d, float(a["x"]), float(a["z"])), "none of what spawns is in the cloud")

@@ -211,7 +211,7 @@ static func place_of(id: String) -> String:
 static func map_tile(id: String) -> Vector2i:
 	var s := space(id)
 	if s.is_empty() or (s["door"] as Dictionary).is_empty():
-		return Vector2i(-1, -1)
+		return GameWorldGen.NOWHERE
 	return Vector2i(int(s["door"]["x"]), int(s["door"]["z"]))
 
 
@@ -338,7 +338,7 @@ static func route(from_id: String, to_id: String, from_room: String = "", to_roo
 			break
 	if shared == "":
 		return out
-	var at := Vector2i(-1, -1)
+	var at := GameWorldGen.NOWHERE
 	var depth := -1   # the heir's depth down a shaft, -1 when it is not in one
 	if kind(from_id) == "underworld":
 		depth = _top(from_id)
@@ -367,7 +367,7 @@ static func route(from_id: String, to_id: String, from_room: String = "", to_roo
 		descent.push_front(s)
 	if not descent.is_empty():
 		var first := map_tile(str(descent[0]))
-		if at != Vector2i(-1, -1) and at != first:
+		if at != GameWorldGen.NOWHERE and at != first:
 			out.append(_tile_walk(shared, at, first))
 	elif kind(shared) == "underworld" and depth != -1 and depth != _top(shared):
 		out.append(_shaft_walk(shared, depth, _top(shared)))
@@ -572,7 +572,7 @@ static func _pair_ok(v: Variant) -> bool:
 
 
 static func _tile_ok(v: Variant) -> bool:
-	return _pair_ok(v) and GameWorldGen.in_bounds(int(v[0]), int(v[1]))
+	return _pair_ok(v) and GameWorldGen.in_world(int(v[0]), int(v[1]))
 
 
 static func _validate_underworld(dat: Dictionary) -> Array:

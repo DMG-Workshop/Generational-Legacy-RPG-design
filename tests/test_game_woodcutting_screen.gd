@@ -58,7 +58,7 @@ func _site(d: GameDynasty, pred: Callable = func(_sp: String) -> bool: return tr
 					continue
 				var x := int(b["x"]) + dx
 				var z := int(b["z"]) + dz
-				if not GameWorldGen.in_bounds(x, z):
+				if not GameWorldGen.in_world(x, z):
 					continue
 				var sp := GameWoods.species_at(d, x, z)
 				if sp == "" or not pred.call(sp):

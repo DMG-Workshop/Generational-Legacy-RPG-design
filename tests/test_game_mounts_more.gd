@@ -81,7 +81,7 @@ func _open_tile(d: GameDynasty) -> Vector2i:
 func _shore(d: GameDynasty) -> Vector2i:
 	for z in range(0, 800, 3):
 		for x in range(0, 800, 3):
-			if not GameWorldGen.in_bounds(x + 1, z) or GameSandbox.in_town(x, z):
+			if not GameWorldGen.in_world(x + 1, z) or GameSandbox.in_town(x, z):
 				continue
 			if GameWorldGen.body_at(d.seed_value, x, z) == "" and GameWorldGen.tile(d, x, z)["node"].is_empty() and GameWorldGen.water_at(d.seed_value, x + 1, z) \
 					and GameWorldGen.water_at(d.seed_value, x + 2, z):

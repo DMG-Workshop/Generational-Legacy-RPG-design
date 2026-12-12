@@ -185,7 +185,7 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 				var ang := float(_h(id + "a") % 360) / 360.0 * TAU + float(attempt) * TAU / 8.0   # each try turns an eighth round (hashes of nearby strings agree, so a river in the way beat all eight)
 				var r := float(w["field_from"]) + float(_h(id + "r%d" % attempt) % 100) / 100.0 * float(w["field_span"])
 				var spot := Vector2i(int(round(float(anchor["x"]) + cos(ang) * r)), int(round(float(anchor["z"]) + sin(ang) * r)))
-				if GameWorldGen.in_bounds(spot.x, spot.y):
+				if GameWorldGen.in_world(spot.x, spot.y):
 					legs = [spot]
 					if _route(ground, [from, spot], int(w["max_nodes"])).is_empty():
 						legs = []

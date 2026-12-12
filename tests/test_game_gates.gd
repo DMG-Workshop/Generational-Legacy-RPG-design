@@ -150,7 +150,7 @@ func test_pillars() -> void:
 
 ## What a walker (climb and drop of the walker, no corner cutting) reaches from Hearthmere with the pillars solid: {lost: [names unreached]}.
 func _reach(d: GameDynasty) -> Dictionary:
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	var mv: Dictionary = GamePath.data()["movers"]["walker"]
 	var up := int(mv["max_climb"])
 	var down := int(mv["max_drop"])

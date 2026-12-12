@@ -96,7 +96,7 @@ static func flying(sb: GameSandbox) -> bool:
 ## Whether a flying mount can go over a tile: anything but a building, a town wall, a dungeon's or a gate's stones, a shut gate or
 ## a solid built piece (water, trees and rocks are flown over).
 static func fly_ok(d: GameDynasty, x: int, z: int) -> bool:
-	if not GameWorldGen.in_bounds(x, z):
+	if not GameWorldGen.in_world(x, z):
 		return false
 	var b := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
 	if b != "" and bool(GamePath.data()["built"].get(b, {}).get("solid", false)):

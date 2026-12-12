@@ -357,7 +357,7 @@ static func _place_gate(gate: Dictionary, ring: Dictionary, ax: int, az: int, c:
 	var posts: Array = []
 	for sign in [-1, 1]:
 		var t: int = c + int(sign) * (half + 1)
-		var best := Vector2i(-1, -1)
+		var best := GameWorldGen.NOWHERE
 		var best_depth := 1 << 30
 		for key in ring:
 			var p := (key as String).split(",")
@@ -368,7 +368,7 @@ static func _place_gate(gate: Dictionary, ring: Dictionary, ax: int, az: int, c:
 			if depth < best_depth:
 				best_depth = depth
 				best = tile
-		posts.append(best - dir if best != Vector2i(-1, -1) else (gate["inner"] as Vector2i) + tang * (int(sign) * (half + 1)))
+		posts.append(best - dir if best != GameWorldGen.NOWHERE else (gate["inner"] as Vector2i) + tang * (int(sign) * (half + 1)))
 	gate["posts"] = posts
 
 
@@ -503,7 +503,7 @@ static func validate() -> Array:
 				var p := (key as String).split(",")
 				var x := int(p[0])
 				var z := int(p[1])
-				if not GameWorldGen.in_bounds(x, z) or GameWorldGen.water_at(int(sd), x, z) or absi(GameWorldGen.height_at(int(sd), x, z) - h0) > int(s["max_step"]):
+				if not GameWorldGen.in_world(x, z) or GameWorldGen.water_at(int(sd), x, z) or absi(GameWorldGen.height_at(int(sd), x, z) - h0) > int(s["max_step"]):
 					bad.append("walls.json: the wall of %s stands on wet or uneven ground at %d,%d on the seed %d" % [place, x, z, int(sd)])
 					break
 	return bad

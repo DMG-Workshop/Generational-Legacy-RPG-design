@@ -25,6 +25,7 @@ func _run() -> void:
 	GameData.load_all()
 	test_data()
 	test_anchors()
+	test_bounds()
 	test_seed()
 	test_anchor_lock()
 	test_land()
@@ -104,9 +105,33 @@ func test_anchors() -> void:
 	ok(GameWorldGen.anchor("the_rift")["biome"] == "volcanic" and GameWorldGen.anchor("deepstone_halls")["biome"] == "hills" and GameWorldGen.anchor("hollow_barrow")["biome"] == "plains" and GameWorldGen.anchor("elderglade")["biome"] == "forest", "places of the underworld or the fae stand on a surface biome")
 	ok(GameWorldGen.anchor("brinehaven")["biome"] == "coast" and GameWorldGen.anchor("frostreach")["biome"] == "tundra" and GameWorldGen.anchor("highcrag")["biome"] == "mountains", "coast, tundra and mountains where the map says")
 	ok(GameWorldGen.anchor("nowhere").is_empty(), "an unknown place has no anchor")
-	ok(GameWorldGen.size() == 640, "the world is 640 tiles each way: %d" % GameWorldGen.size())
+	ok(GameWorldGen.home_size() == 640, "the world is 640 tiles each way: %d" % GameWorldGen.home_size())
 	# the map's order is kept: places that are east on the map are east in the world
 	ok(float(GameWorldGen.anchor("brinehaven")["x"]) > float(GameWorldGen.anchor("hearthmere")["x"]) and float(GameWorldGen.anchor("frostreach")["z"]) < float(GameWorldGen.anchor("mirefen")["z"]), "the sandbox agrees with the authored map's directions")
+
+
+## The world's bounds have names, and today they have the values the code assumed before: the home map is 640 tiles, the world is
+## the home map, "nowhere" is (-1, -1), and a tile's key is one integer for each tile (negative ones too).
+func test_bounds() -> void:
+	ok(GameWorldGen.home_size() == 640 and GameWorldGen.home_bounds() == Rect2i(0, 0, 640, 640) and GameWorldGen.bounds() == Rect2i(0, 0, 640, 640), "the home map and the world are 640 tiles a side")
+	ok(GameWorldGen.in_world(0, 0) and GameWorldGen.in_world(639, 639) and not GameWorldGen.in_world(640, 0) and not GameWorldGen.in_world(0, 640) and not GameWorldGen.in_world(-1, 5) and not GameWorldGen.in_world(5, -1), "in_world is the old 0 to 639")
+	ok(not GameWorldGen.in_world(1 << 32, 5) and not GameWorldGen.in_world(5, (1 << 32) + 3) and not GameWorldGen.in_world(-(1 << 62), 5) and not GameWorldGen.in_world(9223372036854775807, 0), "a huge corrupt coordinate is not in the world (no wrapping)")
+	ok(GameWorldGen.in_home(0, 0) and GameWorldGen.in_home(639, 639) and not GameWorldGen.in_home(640, 5) and not GameWorldGen.in_home(-1, 5), "in_home is the same square")
+	ok(not GameWorldGen.in_home(5, 100, 6) and GameWorldGen.in_home(6, 6, 6) and GameWorldGen.in_home(633, 633, 6) and not GameWorldGen.in_home(634, 100, 6) and not GameWorldGen.in_home(100, 634, 6), "a margin keeps the placed things 6 tiles from the edge as before")
+	ok(GameWorldGen.NOWHERE == Vector2i(-1, -1) and GameWorldGen.is_nowhere(Vector2i(-1, -1)) and not GameWorldGen.is_nowhere(Vector2i(0, 0)) and not GameWorldGen.is_nowhere(Vector2i(-1, 0)), "nowhere is (-1, -1) and only that")
+	ok(GameTravel.NONE == GameWorldGen.NOWHERE and GameGoal.NONE == GameWorldGen.NOWHERE and GameAirship.NONE == GameWorldGen.NOWHERE and GameGateTrips.NONE == GameWorldGen.NOWHERE, "every NONE is the one NOWHERE")
+	ok(GameWorldGen.tile_key(12, 34) == 12 * 4294967296 + 34 and GameWorldGen.tile_key(0, 0) == 0, "a tile's key for the home map")
+	var seen := {}
+	var same := true
+	for x in range(-3, 4):
+		for z in range(-3, 4):
+			same = same and not seen.has(GameWorldGen.tile_key(x, z))
+			seen[GameWorldGen.tile_key(x, z)] = true
+	same = same and GameWorldGen.tile_key(-1, 0) != GameWorldGen.tile_key(0, -1) and GameWorldGen.tile_key(127999, 5) != GameWorldGen.tile_key(5, 127999)
+	ok(same, "no two tiles share a key, negative or far ones included")
+	var d := dyn(5)
+	var t := GameWorldGen.tile(d, -1, 5)
+	ok(str(t["biome"]) == "ocean" and bool(t["water"]) and int(t["height"]) == int(GameWorldGen.setting("sea_level")) - 8, "outside the world is still the ocean tile")
 
 
 func test_seed() -> void:
@@ -210,7 +235,7 @@ func test_sea() -> void:
 	var d := dyn()
 	var t := GameWorldGen.tile(d, -5, 100)
 	ok(t["biome"] == "ocean" and t["water"] and t["node"].is_empty(), "outside the world is ocean")
-	ok(GameWorldGen.tile(d, 640, 10)["water"] and GameWorldGen.tile(d, 10, 700)["water"] and not GameWorldGen.in_bounds(640, 0), "on every side")
+	ok(GameWorldGen.tile(d, 640, 10)["water"] and GameWorldGen.tile(d, 10, 700)["water"] and not GameWorldGen.in_world(640, 0), "on every side")
 	var edge_water := 0
 	var n := 0
 	for i in 100:

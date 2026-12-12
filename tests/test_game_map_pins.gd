@@ -106,7 +106,7 @@ func test_view() -> void:
 	v.centre_on_tile(t)
 	ok(v.tile_px(t, side).distance_to(side * 0.5) < 0.5 and v.tile_at(side * 0.5, side) == t, "centring on a tile puts it in the middle and a tap in the middle finds it again")
 	var w := GameMapView.new()
-	ok(w.tile_at(Vector2(0, 0), side) == Vector2i(0, 0) and w.tile_at(side - Vector2(0.1, 0.1), side) == Vector2i(GameWorldGen.size() - 1, GameWorldGen.size() - 1), "the corners of the whole map are the corner tiles")
+	ok(w.tile_at(Vector2(0, 0), side) == Vector2i(0, 0) and w.tile_at(side - Vector2(0.1, 0.1), side) == Vector2i(GameWorldGen.home_size() - 1, GameWorldGen.home_size() - 1), "the corners of the whole map are the corner tiles")
 	ok(w.tile_at(Vector2(-50, 9999), side).x == 0, "a point off the picture is clamped to the map")
 	# the nearest marker
 	var list := [{"id": "a", "x": 100, "z": 100}, {"id": "b", "x": 400, "z": 400}]

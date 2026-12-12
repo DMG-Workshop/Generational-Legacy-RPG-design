@@ -40,7 +40,7 @@ static func clean(v: Variant) -> Array:
 		var x := int(p["x"])
 		var z := int(p["z"])
 		var id := int(p["id"])
-		if not GameWorldGen.in_bounds(x, z) or id < 1 or seen.has(id):
+		if not GameWorldGen.in_world(x, z) or id < 1 or seen.has(id):
 			continue
 		seen[id] = true
 		var nm := _clip(p.get("name", ""), int(setting("name_max")))
@@ -66,7 +66,7 @@ static func _next_id(d: GameDynasty) -> int:
 
 ## Drops a pin at a tile: {ok, why, id}. Refused off the map, at the limit, or on top of a pin that is there already.
 static func add(d: GameDynasty, x: int, z: int, nm: String = "", note: String = "") -> Dictionary:
-	if not GameWorldGen.in_bounds(x, z):
+	if not GameWorldGen.in_world(x, z):
 		return {"ok": false, "why": text("mypin_bad"), "id": 0}
 	if d.map_pins.size() >= int(setting("max")):
 		return {"ok": false, "why": text("mypin_full", {"max": setting("max")}), "id": 0}

@@ -14,7 +14,7 @@ class_name GameGoal
 extends RefCounted
 
 const PATH := "res://data/world/goals.json"
-const NONE := Vector2i(-1, -1)
+const NONE := GameWorldGen.NOWHERE
 
 static var _cache: Dictionary = {}
 

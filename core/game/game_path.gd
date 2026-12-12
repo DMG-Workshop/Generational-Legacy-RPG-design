@@ -46,7 +46,7 @@ static func world_ground(d: GameDynasty, built: Variant = null, site: String = G
 		if memo.has(k):
 			return memo[k]
 		var info: Dictionary = {}
-		if GameWorldGen.in_bounds(x, z):
+		if GameWorldGen.in_world(x, z):
 			var biome := GameWorldGen.biome_at(d.seed_value, x, z)
 			var h := GameWorldGen.height_at(d.seed_value, x, z)
 			var water := GameWorldGen.water_at(d.seed_value, x, z)   # sea, lake or river; a ford is shallow and walked

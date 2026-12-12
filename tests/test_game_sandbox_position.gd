@@ -82,7 +82,7 @@ func test_old_and_damaged() -> void:
 	var old := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(save)))
 	ok(old.sandbox_at.is_empty(), "an old save loads with no position")
 	var s := GameSandbox.start(old)
-	ok(GameWorldGen.in_bounds(s.heir.x, s.heir.y), "and the heir starts at the door as before")
+	ok(GameWorldGen.in_world(s.heir.x, s.heir.y), "and the heir starts at the door as before")
 	var good := {"x": 10, "z": 20, "gen": 1, "place": "hearthmere"}
 	ok(GameSandbox.load_at(good) == good, "a good position loads as it is")
 	var bad: Array = [
@@ -127,7 +127,7 @@ func test_when_it_applies() -> void:
 	d.world.location = here
 	# the saved tile is water: a tile the heir cannot stand on
 	var wet := Vector2i(-1, -1)
-	var world := GameWorldGen.size()
+	var world := GameWorldGen.home_size()
 	for z in range(0, world, 4):
 		for x in range(0, world, 4):
 			if wet.x < 0 and GameWorldGen.tile(d, x, z)["water"]:

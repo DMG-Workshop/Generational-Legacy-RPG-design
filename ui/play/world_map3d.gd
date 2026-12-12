@@ -15,7 +15,7 @@ const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 static var _cache: Dictionary = {}
 
 var d: GameDynasty
-var heir_tile := Vector2i(-1, -1)
+var heir_tile := GameWorldGen.NOWHERE
 var n := 0                        # cells a side
 var tops := PackedFloat32Array()  # each cell's top (world y), row by row
 var max_top := 0.0
@@ -36,7 +36,7 @@ var pixel_scale := 2
 var _sig := ""                    # what the view was last set from
 var _marks_sig := ""
 var _textures: Dictionary = {}
-var _pin := Vector2i(-1, -1)      # the pin's tile the billboards were last placed for
+var _pin := GameWorldGen.NOWHERE      # the pin's tile the billboards were last placed for
 
 
 static func data() -> Dictionary:
@@ -325,7 +325,7 @@ func tile_at(p: Vector2) -> Vector2i:
 	var l := Vector3((p.x - size.x * 0.5) / ppu, -(p.y - size.y * 0.5) / ppu, 0.0)
 	var o := focus + basis * l
 	var dir := -basis.z
-	var size_w := GameWorldGen.size()
+	var size_w := GameWorldGen.home_size()
 	var hit := Vector3.ZERO
 	var found := false
 	if dir.y < -0.0001:

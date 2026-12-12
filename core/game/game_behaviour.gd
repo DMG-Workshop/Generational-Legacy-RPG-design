@@ -370,7 +370,7 @@ static func ground_walkable(d: GameDynasty, x: int, z: int, shut: bool, trees: b
 	if GameWalls.stops_reach(x, z, shut) or GamePath.solid_built(d.built, x, z) or GameTown.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z):
 		return false
 	if not trees:
-		return GameWorldGen.in_bounds(x, z) and not GameWorldGen.water_at(d.seed_value, x, z)
+		return GameWorldGen.in_world(x, z) and not GameWorldGen.water_at(d.seed_value, x, z)
 	var t := GameWorldGen.tile(d, x, z)
 	if bool(t["water"]):
 		return false
