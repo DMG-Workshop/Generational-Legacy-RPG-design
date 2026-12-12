@@ -409,10 +409,20 @@ func test_autopilot_untouched() -> void:
 	d.pending_event = {}
 	var bot := GameBot.new()
 	var guard := 0
-	while d.gen < 4 and guard < 4000:
+	var touched := false
+	while d.gen < 4 and guard < 4000 and d.state != "ended":
 		guard += 1
-		bot.step(d)
-	ok(d.saga.is_empty() and not JSON.stringify(d.to_dict()).contains("\"life\""), "the autopilot meets none of it in %d generations" % d.gen)
+		if d.state == "succession":
+			GameBot.choose_best(d)   # the autopilot picks the next heir, so the run spans the generations it names
+		else:
+			bot.step(d)
+		touched = touched or d.heir.to_dict().has("life")
+	# the heir's own `life` (GameLife) and the saga; a death echo keyed "life" ("lived a celebrated life") is not GameLife
+	var saved := d.to_dict()
+	for c in saved.get("candidates", []):
+		touched = touched or (c as Dictionary).has("life")
+	ok(d.gen >= 4 or d.state == "ended", "the autopilot lives on through the generations (gen %d, %s)" % [d.gen, d.state])
+	ok(d.saga.is_empty() and not touched and not (saved["heir"] as Dictionary).has("life"), "the autopilot meets none of it in %d generations" % d.gen)
 
 
 func test_panels() -> void:
