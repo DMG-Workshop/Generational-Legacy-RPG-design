@@ -9,8 +9,11 @@ class_name TileView
 extends Node2D
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const RenderOrigin := preload("res://ui/play/render_origin.gd")
 
 var d: GameDynasty
+var org := Vector2i.ZERO  # the render origin (whole tiles, RenderOrigin): the layers and the view sit at (world - org), so float32 stays fine far from (0, 0); (0, 0) over the home
+var rebases := 0          # times the origin moved (tests)
 var layers := {}          # Vector2i chunk -> TileMapLayer
 var tile_set: TileSet
 var fills := 0            # chunks filled so far (for tests)
@@ -234,6 +237,7 @@ func setup(dyn: GameDynasty) -> void:
 
 ## Keeps the chunks of a view (centre and half-size in tiles) and frees the others.
 func show_view(centre: Vector2, half: Vector2) -> void:
+	_rebase(Vector2i.ZERO if interior_id != "" else RenderOrigin.next(org, centre.x, centre.y))
 	if dungeon != null:
 		return   # a dungeon is drawn whole
 	if _still != UiSettings.reduced_motion():
@@ -349,11 +353,28 @@ func set_interior(id: String, cells: Dictionary) -> void:
 		add_child(dungeon)
 
 
+## Where a chunk's layers sit: its first tile's place in pixels (of the tile art), relative to the render origin.
+func chunk_pos(c: Vector2i) -> Vector2:
+	var n := int(settings()["chunk"])
+	return Vector2(c.x * n - org.x, c.y * n - org.y) * float(int(settings()["px"]))
+
+
+## Moves the render origin to `to`: every layer is put where it now belongs (nothing is drawn again).
+func _rebase(to: Vector2i) -> void:
+	if to == org:
+		return
+	org = to
+	rebases += 1
+	for group in [layers, uppers, decor, things, roofs, edges, shadows]:
+		for c in group:
+			(group[c] as TileMapLayer).position = chunk_pos(c)
+
+
 ## Places the view: the tile `centre` goes to the middle of `area` (the map's rectangle, top-left at `origin`), `cell` pixels a tile.
 func place(origin: Vector2, area: Vector2, centre: Vector2, cell: float, light: float) -> void:
 	var px := float(int(settings()["px"]))
 	scale = Vector2(cell / px, cell / px)
-	position = origin + area * 0.5 - centre * cell
+	position = origin + area * 0.5 - Vector2(centre.x - float(org.x), centre.y - float(org.y)) * cell   # (the render origin's place: see `org`)
 	modulate = Color(light, light, light)
 
 
@@ -361,7 +382,7 @@ func _fill(c: Vector2i) -> void:
 	var n := int(settings()["chunk"])
 	var layer := TileMapLayer.new()
 	layer.tile_set = tile_set
-	layer.position = Vector2(c.x * n, c.y * n) * float(int(settings()["px"]))
+	layer.position = chunk_pos(c)
 	add_child(layer)
 	var all := _all_kinds()
 	var over: TileMapLayer = null
@@ -555,7 +576,7 @@ func _fill_upper(c: Vector2i) -> void:
 	var n := int(settings()["chunk"])
 	var layer := TileMapLayer.new()
 	layer.tile_set = tile_set
-	layer.position = Vector2(c.x * n, c.y * n) * float(int(settings()["px"]))
+	layer.position = chunk_pos(c)
 	add_child(layer)
 	var all := kinds()
 	for dz in n:

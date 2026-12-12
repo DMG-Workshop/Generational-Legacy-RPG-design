@@ -20,6 +20,7 @@
 extends Control
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const RenderOrigin := preload("res://ui/play/render_origin.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const Art := preload("res://ui/play/world3d_art.gd")
 const SkyNode := preload("res://ui/play/world3d_sky.gd")
@@ -90,7 +91,10 @@ var builds := 0                 # chunks built so far (tests)
 var waiting := 0                # chunks the last sync wanted but left for later
 var staged := false             # the screen's view: the chunks on the screen first and at once, the rest over the next frames (_stream_staged)
 var first_built := 0            # chunks on the screen the last staged sync had to build at once
-var focus := Vector3.ZERO       # the world point the camera looks at (eased after the target)
+var org := Vector2i.ZERO        # the render origin (whole tiles, RenderOrigin): everything is drawn at world - org, so float32 stays fine far from (0, 0); (0, 0) over the home
+var org_v := Vector3.ZERO       # the same as a Vector3 (x, 0, z)
+var rebases := 0                # times the origin moved (tests)
+var focus := Vector3.ZERO       # the point the camera looks at, RELATIVE to the render origin (eased after the target; `focus_world` is the world's)
 var area := Vector2(2, 2)       # the map area, in screen pixels
 var px_per_unit := 16.0         # screen pixels a world unit covers
 var pixel_scale := 3            # screen pixels a rendered pixel covers
@@ -100,6 +104,7 @@ var shift := Vector2.ZERO       # what the pixel snap took off, put back on the 
 var visible_tiles := Rect2i()   # the tiles the camera sees (within view_depth of the focus), for the screen's lists of what is near
 var _plane := Vector2.ZERO      # the focus in the camera's plane (not snapped)
 var _started := false
+var _rebased := false           # the origin moved this sync: the view is built whole
 var _jumped := false            # this sync put the camera somewhere new at once (the first, a gate, a door): that view is built whole
 var _dirty := {}                # chunk -> true: built again at the next sync
 var _mat_ground: StandardMaterial3D
@@ -260,6 +265,61 @@ func stand_y(x: float, z: float) -> float:
 static func chunk_of(x: int, z: int) -> Vector2i:
 	var n := int(setting("chunk"))
 	return Vector2i(floori(float(x) / n), floori(float(z) / n))
+
+
+# ---------------------------------------------------------------- the render origin
+
+## A world tile point (x, z) as the view draws it: relative to the render origin (the subtraction is exact; the result is small).
+func lv(x: float, z: float) -> Vector2:
+	return RenderOrigin.local(org, x, z)
+
+
+## A world point (x, y, z) as drawn.
+func to_local(p: Vector3) -> Vector3:
+	return Vector3(p.x - float(org.x), p.y, p.z - float(org.y))
+
+
+## A drawn point as the world's.
+func to_world(l: Vector3) -> Vector3:
+	return Vector3(l.x + float(org.x), l.y, l.z + float(org.y))
+
+
+## The camera's focus in world tile coordinates (x, z; y the height).
+func focus_world() -> Vector3:
+	return to_world(focus)
+
+
+## The whole tile the focus is over.
+func focus_tile() -> Vector2i:
+	return RenderOrigin.tile_of(org, focus.x, focus.z)
+
+
+## Moves the render origin to `to` (whole tiles): the focus keeps its place on the ground, every chunk is dropped and built again at the
+## new origin (their meshes are relative to it), and what is built from lists (the family's pieces, the markers) is made again.
+func rebase(to: Vector2i) -> void:
+	if to == org:
+		return
+	var delta := to - org
+	focus = Vector3(focus.x - float(delta.x), focus.y, focus.z - float(delta.y))
+	org = to
+	org_v = Vector3(float(to.x), 0.0, float(to.y))
+	rebases += 1
+	for c in chunks.keys():
+		_free_chunk(c)
+	_dirty = {}
+	_family_dirty = true
+	_marker_key = ""
+	_rebased = true
+	if sky != null:
+		sky.invalidate()
+
+
+## The origin the view wants for a target at world (x, z): none (0, 0) in a room (its cells are drawn at their own numbers), else the
+## current one until the target is more than RenderOrigin.LIMIT from it.
+func wanted_origin(x: float, z: float) -> Vector2i:
+	if indoor != "":
+		return Vector2i.ZERO
+	return RenderOrigin.next(org, x, z)
 
 
 # ---------------------------------------------------------------- set up
@@ -433,9 +493,12 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 		_perf = pf
 	px_per_unit = maxf(1.0, cell * float(setting("cell_scale")))
 	pixel_scale = scale_in_force()
-	var goal := Vector3(target.x, stand_y(target.x, target.y) + storey_lift(level), target.y)
+	_rebased = false
+	rebase(wanted_origin(target.x, target.y))
+	var tl := lv(target.x, target.y)
+	var goal := Vector3(tl.x, stand_y(target.x, target.y) + storey_lift(level), tl.y)
 	var follow := UiSettings.motion_time(float(setting("follow_seconds")))
-	_jumped = not _started or Vector2(focus.x - goal.x, focus.z - goal.z).length() > float(setting("snap_tiles"))
+	_jumped = _rebased or not _started or Vector2(focus.x - goal.x, focus.z - goal.z).length() > float(setting("snap_tiles"))
 	if _jumped or follow <= 0.0 or dt <= 0.0:
 		focus = goal
 		_started = true
@@ -452,7 +515,8 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 	sky.update(look, dt)
 	var hp := _heir_point()
 	_heir_feet = stand_y(hp.x, hp.y) + storey_lift(level)
-	_heir_mid = Vector3(hp.x, _heir_feet + float(GameSandbox.data()["view"]["figure_tiles"]) * 0.5, hp.y)
+	var hl := lv(hp.x, hp.y)
+	_heir_mid = Vector3(hl.x, _heir_feet + float(GameSandbox.data()["view"]["figure_tiles"]) * 0.5, hl.y)
 	for m in [_mat_walls, _mat_pieces]:
 		(m as ShaderMaterial).set_shader_parameter("heir", _heir_mid)
 		(m as ShaderMaterial).set_shader_parameter("feet", _heir_feet)
@@ -500,11 +564,11 @@ func _place_camera() -> void:
 
 ## Where a world point (x and z in tiles, y in world units) shows in the map area, in screen pixels.
 func project(world_x: float, world_z: float, height: float) -> Vector2:
-	var l := view_basis.inverse() * Vector3(world_x, height, world_z)
+	var l := view_basis.inverse() * Vector3(world_x - float(org.x), height, world_z - float(org.y))
 	return area * 0.5 + Vector2((l.x - _plane.x) * px_per_unit, -(l.y - _plane.y) * px_per_unit)
 
 
-## The ray through a point of the map area: [origin, direction], the origin on the camera's plane through the world's origin.
+## The ray through a point of the map area: [origin, direction], the origin on the camera's plane through the render origin (so the point is relative to it: `to_world` for the world's).
 func ray(p: Vector2) -> Array:
 	var lx := _plane.x + (p.x - area.x * 0.5) / px_per_unit
 	var ly := _plane.y - (p.y - area.y * 0.5) / px_per_unit
@@ -522,11 +586,13 @@ func pick_hit(p: Vector2) -> Dictionary:
 	var y_hi := focus.y + float(pk["above"])
 	var y_lo := focus.y - float(pk["below"])
 	if dir.y > -0.0001:
-		return {"tile": Vector2i(floori(focus.x), floori(focus.z)), "point": focus}
+		return {"tile": focus_tile(), "point": focus_world()}
 	var start := o + dir * ((y_hi - o.y) / dir.y)
 	var t_end := (y_lo - y_hi) / dir.y
-	var ix := floori(start.x)
-	var iz := floori(start.z)
+	var lx := floori(start.x)   # (the cells are followed in the drawn numbers, the tiles asked of the world in its own)
+	var lz := floori(start.z)
+	var ix := lx + org.x
+	var iz := lz + org.y
 	var step_x := 1 if dir.x > 0.0 else -1
 	var step_z := 1 if dir.z > 0.0 else -1
 	var tmax_x := INF
@@ -535,10 +601,10 @@ func pick_hit(p: Vector2) -> Dictionary:
 	var tdz := INF
 	if absf(dir.x) > 0.000001:
 		tdx = 1.0 / absf(dir.x)
-		tmax_x = ((float(ix + 1) - start.x) if dir.x > 0.0 else (start.x - float(ix))) * tdx
+		tmax_x = ((float(lx + 1) - start.x) if dir.x > 0.0 else (start.x - float(lx))) * tdx
 	if absf(dir.z) > 0.000001:
 		tdz = 1.0 / absf(dir.z)
-		tmax_z = ((float(iz + 1) - start.z) if dir.z > 0.0 else (start.z - float(iz))) * tdz
+		tmax_z = ((float(lz + 1) - start.z) if dir.z > 0.0 else (start.z - float(lz))) * tdz
 	var t := 0.0
 	var lift := storey_lift(level)
 	for n in int(pk["max_cells"]):
@@ -553,10 +619,10 @@ func pick_hit(p: Vector2) -> Dictionary:
 					continue   # a lifting storey or roof lets the click through
 				if y_out <= s.y and y_in >= s.x:
 					var th2 := t if y_in <= s.y else (s.y - start.y) / dir.y
-					return {"tile": Vector2i(ix, iz), "point": start + dir * th2, "solid": true}
+					return {"tile": Vector2i(ix, iz), "point": to_world(start + dir * th2), "solid": true}
 		if y_out <= top:
 			var th := t if y_in <= top else (top - start.y) / dir.y
-			return {"tile": Vector2i(ix, iz), "point": start + dir * th, "solid": false}
+			return {"tile": Vector2i(ix, iz), "point": to_world(start + dir * th), "solid": false}
 		if t_next > t_end:
 			break
 		t = t_next
@@ -568,7 +634,7 @@ func pick_hit(p: Vector2) -> Dictionary:
 			tmax_z += tdz
 	var tf := (focus.y - o.y) / dir.y
 	var flat := o + dir * tf
-	return {"tile": Vector2i(floori(flat.x), floori(flat.z)), "point": flat, "solid": false}
+	return {"tile": RenderOrigin.tile_of(org, flat.x, flat.z), "point": to_world(flat), "solid": false}
 
 
 ## The height a click's ray meets a tile's ground at: its column's surface outdoors, a room's floor (0) indoors, and far below where
@@ -651,17 +717,17 @@ func pick_point(p: Vector2) -> Vector2:
 		var s: Sprite3D = sprites[k]
 		if not s.visible:
 			continue
-		var feet := project(s.position.x, s.position.z, s.position.y)
+		var feet := project(s.position.x + float(org.x), s.position.z + float(org.y), s.position.y)
 		var h := float(s.get_meta("h", 1.0)) * px_per_unit
 		var w := float(s.get_meta("w", 1.0)) * px_per_unit
 		if Rect2(feet - Vector2(w * 0.5, h), Vector2(w, h)).has_point(p) and feet.y > best:
 			best = feet.y
-			at = Vector2(s.position.x, s.position.z)
+			at = Vector2(s.position.x + float(org.x), s.position.z + float(org.y))
 	if at != Vector2.INF:
 		return at
 	var hit: Dictionary = pick_hit(p)
 	var pt: Vector3 = hit["point"]
-	var tile: Vector2i = hit["tile"]
+	var tile: Vector2i = hit["tile"]   # (the point is the world's, float32 far out: kept inside its tile, which is exact)
 	return Vector2(clampf(pt.x, float(tile.x), float(tile.x) + 0.999), clampf(pt.z, float(tile.y), float(tile.y) + 0.999))
 
 
@@ -688,7 +754,7 @@ func _visible_box() -> Rect2i:
 			var q := o + dir * ((float(y) - o.y) / dir.y)
 			lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.z))
 			hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.z))
-	return Rect2i(floori(lo.x), floori(lo.y), ceili(hi.x) - floori(lo.x) + 1, ceili(hi.y) - floori(lo.y) + 1)
+	return Rect2i(floori(lo.x) + org.x, floori(lo.y) + org.y, ceili(hi.x) - floori(lo.x) + 1, ceili(hi.y) - floori(lo.y) + 1)
 
 
 ## How far from the focus (in tiles) the camera sees, for the screen's lists of who is near: the farthest corner of the map area
@@ -774,7 +840,8 @@ func _stream() -> void:
 	for c in chunks.keys():
 		if not keep_set.has(c):
 			_free_chunk(c)
-	var mid := chunk_of(floori(focus.x), floori(focus.z))
+	var ft := focus_tile()
+	var mid := chunk_of(ft.x, ft.y)
 	if staged and build_budget != 0:
 		_stream_staged(want, mid)
 		return
@@ -1165,6 +1232,8 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 		for dx in n:
 			var x := c.x * n + dx
 			var z := c.y * n + dz
+			var lx := x - org.x   # the drawn numbers: world less the render origin (whole tiles, so the corners stay exact)
+			var lz := z - org.y
 			var j := dz * n + dx
 			var i := (dz + 1) * w + dx + 1
 			var top := top_a[i]
@@ -1185,14 +1254,14 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				top_c = Color(clampf(lv, 0.0, 1.0), clampf(lv, 0.0, 1.0), clampf(lv, 0.0, 1.0))
 			if dug:   # a shaft dug at the first depth: a pit with earthen sides
 				var floor_y := top - float(hd["depth"])
-				_quad(holes, Vector3(x, floor_y, z), Vector3(x + 1, floor_y, z), Vector3(x + 1, floor_y, z + 1), Vector3(x, floor_y, z + 1), Vector3.UP, _rgb(hd["color"]))
+				_quad(holes, Vector3(lx, floor_y, lz), Vector3(lx + 1, floor_y, lz), Vector3(lx + 1, floor_y, lz + 1), Vector3(lx, floor_y, lz + 1), Vector3.UP, _rgb(hd["color"]))
 				var hw := _rgb(hd["wall"])
 				for s in SIDES:   # the pit's own walls, facing in
 					var inward := Vector2i(-s.x, -s.y)
-					_side(holes, x + s.x, z + s.y, inward, floor_y, top, hw.darkened(0.15 if s.y != 0 else 0.0))
+					_side(holes, lx + s.x, lz + s.y, inward, floor_y, top, hw.darkened(0.15 if s.y != 0 else 0.0))
 					faces["hole"] += 1
 			else:
-				_tquad(ground, [Vector3(x, top, z), Vector3(x + 1, top, z), Vector3(x + 1, top, z + 1), Vector3(x, top, z + 1)], _corners(top_uv), Vector3.UP, top_c)
+				_tquad(ground, [Vector3(lx, top, lz), Vector3(lx + 1, top, lz), Vector3(lx + 1, top, lz + 1), Vector3(lx, top, lz + 1)], _corners(top_uv), Vector3.UP, top_c)
 			faces["top"] += 1
 			var sc := tc.lerp(side_base, side_mix) * side_shade
 			sc.a = 1.0
@@ -1200,16 +1269,16 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				var low := top_a[i + s.y * w + s.x]
 				if low >= top:
 					continue
-				_side(ground, x, z, s, low, top, sc, white_g)
+				_side(ground, lx, lz, s, low, top, sc, white_g)
 				faces["side"] += 1
 			var surf := surf_a[j]
 			if wet:
 				var wy := wy_a[j]
-				_quad(water, Vector3(x, wy, z), Vector3(x + 1, wy, z), Vector3(x + 1, wy, z + 1), Vector3(x, wy, z + 1), Vector3.UP, ford_c if wet_a[j] == 2 else water_c)
+				_quad(water, Vector3(lx, wy, lz), Vector3(lx + 1, wy, lz), Vector3(lx + 1, wy, lz + 1), Vector3(lx, wy, lz + 1), Vector3.UP, ford_c if wet_a[j] == 2 else water_c)
 				faces["water"] += 1
 			if built != "" or dug or lite:
 				continue
-			var mid := Vector3(float(x) + 0.5, surf, float(z) + 0.5)
+			var mid := Vector3(float(lx) + 0.5, surf, float(lz) + 0.5)
 			var look := look_a[j]
 			var glyph := glyph_a[j]
 			var thin := wild_a[j] == 1
@@ -1236,13 +1305,13 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			if glyph == "" or not _glyph_at.has(glyph):
 				continue
 			if glow_glyphs.has(glyph):
-				glows.append({"pos": Vector2(mid.x, mid.z), "y": surf, "spec": glow_glyphs[glyph]})
+				glows.append({"pos": Vector2(float(x) + 0.5, float(z) + 0.5), "y": surf, "spec": glow_glyphs[glyph]})   # (the world's tiles)
 			if standing.has(glyph):
 				_card(cards, mid, float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
 				faces["stand"] += 1
 			else:
 				var ly := surf + lift
-				_tquad(flat, [Vector3(x, ly, z), Vector3(x + 1, ly, z), Vector3(x + 1, ly, z + 1), Vector3(x, ly, z + 1)], _corners(_glyph_uv(glyph)), Vector3.UP, Color.WHITE)
+				_tquad(flat, [Vector3(lx, ly, lz), Vector3(lx + 1, ly, lz), Vector3(lx + 1, ly, lz + 1), Vector3(lx, ly, lz + 1)], _corners(_glyph_uv(glyph)), Vector3.UP, Color.WHITE)
 				faces["decor"] += 1
 	var rect := Rect2i(c.x * n, c.y * n, n, n)
 	var solids := {}
@@ -1541,7 +1610,7 @@ static func wall_height(look: Dictionary, kind: String) -> float:
 ## wall; the other sides plain boards; the roof pitched along the building or hipped; the cut is the inside's floor and stub walls.
 func building_meshes(b: Dictionary) -> Dictionary:
 	var look := building_look(b)
-	var key := "%d|%s|%s" % [d.seed_value, str(b["id"]), str(look["key"])]
+	var key := "%d|%s|%s|%d|%d" % [d.seed_value, str(b["id"]), str(look["key"]), org.x, org.y]   # (drawn at the origin it was made for)
 	if not _bmeshes.has(key):
 		_bmeshes[key] = _building_meshes(b, look)   # (a pure function of the seed and the building: made once, shared by every view)
 	return _bmeshes[key]
@@ -1550,8 +1619,8 @@ func building_meshes(b: Dictionary) -> Dictionary:
 func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	var bd: Dictionary = setting("buildings")
 	var kind := str(b["kind"])
-	var x0 := float(int(b["x"]))
-	var z0 := float(int(b["z"]))
+	var x0 := float(int(b["x"]) - org.x)   # drawn relative to the render origin
+	var z0 := float(int(b["z"]) - org.y)
 	var w := int(b["w"])
 	var h := int(b["h"])
 	var x1 := x0 + float(w)
@@ -1761,7 +1830,7 @@ func _features(roof: SurfaceTool, walls: SurfaceTool, look: Dictionary, kind: St
 
 ## Where the heir is for the doll houses and the walls' fade: as set, else the camera's target.
 func _heir_point() -> Vector2:
-	return heir_at if heir_at != Vector2.INF else Vector2(focus.x, focus.z)
+	return heir_at if heir_at != Vector2.INF else Vector2(focus.x + float(org.x), focus.z + float(org.y))
 
 
 ## Tells the view where the heir stands (tiles, fractions kept): the roofs near them lift, the walls in front of them thin.
@@ -1888,8 +1957,10 @@ func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dic
 		var px_tall := tall * T
 		var pic_base := hi + mt - tall   # where the picture's foot is
 		_add_solid(solids, x, z, lo, hi + mt, false)
-		var blo := Vector3(x, lo, z)
-		var bhi := Vector3(x + 1, hi, z + 1)
+		var lx := x - org.x   # (drawn relative to the render origin)
+		var lz := z - org.y
+		var blo := Vector3(lx, lo, lz)
+		var bhi := Vector3(lx + 1, hi, lz + 1)
 		for s in SIDES:
 			var nb := GameWalls.record_at(x + s.x, z + s.y)
 			var cover := Vector2(INF, -INF)
@@ -1909,8 +1980,8 @@ func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dic
 				made += 1
 			if cover.y < hi - 0.01 or cover.x > hi:   # an open edge: battlements along it
 				for t in [0.0, 0.5]:
-					var a := Vector3(x, hi, z)
-					var b := Vector3(x, hi + mt, z)
+					var a := Vector3(lx, hi, lz)
+					var b := Vector3(lx, hi + mt, lz)
 					match s:
 						Vector2i(0, -1):
 							a += Vector3(t, 0, 0)
@@ -1940,8 +2011,8 @@ func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dic
 				if not rect.has_point(tile) or (tile - centre).x * dir.x + (tile - centre).y * dir.y != 0:
 					continue
 				var base := float(column(d.seed_value, tile.x, tile.y)["top"])
-				var a := Vector3(tile.x, base, tile.y)
-				var b := Vector3(tile.x + 1, base + lh, tile.y + 1)
+				var a := Vector3(tile.x - org.x, base, tile.y - org.y)
+				var b := Vector3(tile.x - org.x + 1, base + lh, tile.y - org.y + 1)
 				if dir.x == 0:
 					a.z += 0.5 - ld * 0.5
 					b.z -= 0.5 - ld * 0.5
@@ -2025,8 +2096,10 @@ func piece_faces(st: SurfaceTool, x: int, y: int, z: int, kind: String, base: fl
 	var hd: Dictionary = pd["heights"]
 	var hgt := float(hd.get(kind, 1.0))
 	var uv := _glyph_uv(kind)
-	var lo := Vector3(x, base, z)
-	var hi := Vector3(x + 1, base + hgt, z + 1)
+	var lx := x - org.x   # (drawn relative to the render origin)
+	var lz := z - org.y
+	var lo := Vector3(lx, base, lz)
+	var hi := Vector3(lx + 1, base + hgt, lz + 1)
 	var made := 0
 	var p: Dictionary = GameBuild.pieces().get(kind, {})
 	match kind:
@@ -2034,10 +2107,10 @@ func piece_faces(st: SurfaceTool, x: int, y: int, z: int, kind: String, base: fl
 			made += _stack_box(st, x, y, z, lo, hi, uv, tint, true)
 		"door":
 			var lintel := base + float(pd["lintel"])
-			made += _stack_box(st, x, y, z, Vector3(x, lintel, z), hi, _glyph_uv("wall"), tint, true)
+			made += _stack_box(st, x, y, z, Vector3(lx, lintel, lz), hi, _glyph_uv("wall"), tint, true)
 			var along_x := _walled(x - 1, y, z) or _walled(x + 1, y, z)
-			var a := Vector3(x, base, z + 0.42) if along_x else Vector3(x + 0.42, base, z)
-			var b := Vector3(x + 1, lintel, z + 0.58) if along_x else Vector3(x + 0.58, lintel, z + 1)
+			var a := Vector3(lx, base, lz + 0.42) if along_x else Vector3(lx + 0.42, base, lz)
+			var b := Vector3(lx + 1, lintel, lz + 0.58) if along_x else Vector3(lx + 0.58, lintel, lz + 1)
 			made += _stack_box(st, x, y, z, a, b, uv, tint, false)
 		"stairs":
 			var dir := Vector2i(0, -1)
@@ -2051,19 +2124,19 @@ func piece_faces(st: SurfaceTool, x: int, y: int, z: int, kind: String, base: fl
 				var b := Vector3(hi.x, base + hgt * float(i + 1) / 4.0, hi.z)
 				match dir:
 					Vector2i(0, -1):
-						b.z = float(z + 1) - f0
+						b.z = float(lz + 1) - f0
 					Vector2i(0, 1):
-						a.z = float(z) + f0
+						a.z = float(lz) + f0
 					Vector2i(1, 0):
-						a.x = float(x) + f0
+						a.x = float(lx) + f0
 					_:
-						b.x = float(x + 1) - f0
+						b.x = float(lx + 1) - f0
 				made += _tbox(st, a, b, uv, tint)
 		_:
 			if bool(p.get("inside", false)):   # furniture: on its planks, a little in from the tile's edge
 				var e := float(pd["inset"])
 				made += _tbox(st, lo, Vector3(hi.x, base + float(hd.get("floor", 0.1)), hi.z), _glyph_uv("floor"), tint)
-				made += _tbox(st, Vector3(x + e, base, z + e), Vector3(x + 1 - e, base + hgt, z + 1 - e), uv, tint)
+				made += _tbox(st, Vector3(lx + e, base, lz + e), Vector3(lx + 1 - e, base + hgt, lz + 1 - e), uv, tint)
 			else:
 				made += _tbox(st, lo, hi, uv, tint)
 	return made
@@ -2236,7 +2309,8 @@ func set_figures(list: Array) -> void:
 		s.modulate = f.get("tint", Color.WHITE)
 		var x := float(f["x"])
 		var z := float(f["z"])
-		s.position = Vector3(x, stand_y(x, z) + float(f.get("lift", 0.0)), z)
+		var fl := lv(x, z)
+		s.position = Vector3(fl.x, stand_y(x, z) + float(f.get("lift", 0.0)), fl.y)
 		s.set_meta("h", h)
 		s.set_meta("w", h * region.size.x / maxf(1.0, region.size.y))
 		s.visible = true
@@ -2302,7 +2376,8 @@ func set_markers(list: Array) -> void:
 		var z := float(m["z"])
 		var base := stand_y(x, z)
 		var c := _rgb(spec["color"])
-		made += box(st, Vector3(x - w * 0.5, base, z - dd * 0.5), Vector3(x + w * 0.5, base + float(spec["height"]), z + dd * 0.5), c, c.darkened(0.25))
+		var ml := lv(x, z)
+		made += box(st, Vector3(ml.x - w * 0.5, base, ml.y - dd * 0.5), Vector3(ml.x + w * 0.5, base + float(spec["height"]), ml.y + dd * 0.5), c, c.darkened(0.25))
 	markers.mesh = st.commit() if made > 0 else null
 
 

@@ -42,6 +42,13 @@ var _marks_key := ""
 var _lit := 0
 
 
+## The render origin moved: what was built relative to the old one is built again.
+func invalidate() -> void:
+	_src_key = ""
+	_halo_key = ""
+	_marks_key = ""
+
+
 func _rgb(v: Variant, alpha := 1.0) -> Color:
 	var a: Array = v
 	return Color(float(a[0]), float(a[1]), float(a[2]), alpha)
@@ -108,7 +115,7 @@ func sources() -> Array:
 	if view.indoor != "":
 		return []
 	var vt: Rect2i = view.visible_tiles.grow(4)
-	var key := "%s|%d|%d|%d|%d" % [vt, view.chunks.size(), view.builds, view.d.built.hash(), extra_glows.hash()]
+	var key := "%s|%d|%d|%d|%d|%s" % [vt, view.chunks.size(), view.builds, view.d.built.hash(), extra_glows.hash(), view.org]
 	if key == _src_key:
 		return _sources
 	_src_key = key
@@ -116,9 +123,9 @@ func sources() -> Array:
 	var gl: Dictionary = GroundArt.light_data()["glow"]
 	for c in view.chunks:
 		for g in (view.chunks[c] as Node3D).get_meta("glows", []):
-			var p: Vector2 = g["pos"]
+			var p: Vector2 = g["pos"]   # (the chunk's glows are the world's tiles; every `pos` here is drawn relative to the render origin)
 			if vt.has_point(Vector2i(floori(p.x), floori(p.y))):
-				out.append({"pos": Vector3(p.x, float(g["y"]) + 0.3, p.y), "spec": g["spec"]})
+				out.append({"pos": view.to_local(Vector3(p.x, float(g["y"]) + 0.3, p.y)), "spec": g["spec"]})
 	for k in view.d.built:   # the family's hearths and anvils
 		var cell: Variant = GameBuild.parse(str(k))
 		if cell == null or (cell as Vector3i).y != GameBuild.SURFACE:
@@ -126,20 +133,20 @@ func sources() -> Array:
 		var spec: Variant = gl["tiles"].get(str(view.d.built[k]), null)
 		var cv: Vector3i = cell
 		if spec != null and vt.has_point(Vector2i(cv.x, cv.z)):
-			out.append({"pos": Vector3(float(cv.x) + 0.5, view.stand_y(float(cv.x) + 0.5, float(cv.z) + 0.5) + 0.6, float(cv.z) + 0.5), "spec": spec})
+			out.append({"pos": view.to_local(Vector3(float(cv.x) + 0.5, view.stand_y(float(cv.x) + 0.5, float(cv.z) + 0.5) + 0.6, float(cv.z) + 0.5)), "spec": spec})
 	for g in GateArt.glow_sources(view.d, vt):   # a lit waygate
 		var gp: Vector2 = g["pos"]
-		out.append({"pos": Vector3(gp.x, view.stand_y(gp.x, gp.y) + 1.5, gp.y), "spec": g["spec"]})
+		out.append({"pos": view.to_local(Vector3(gp.x, view.stand_y(gp.x, gp.y) + 1.5, gp.y)), "spec": g["spec"]})
 	for id in view.buildings:   # the town's lit windows and doors, before each building's front
 		var rec: Dictionary = view.buildings[id]
 		var r: Rect2i = rec["rect"]
 		if not r.intersects(vt) or str(rec.get("kind", "")) == "board":
 			continue
 		var spec: Dictionary = gl["buildings"].get(str(rec.get("kind", "")), gl["buildings"]["default"])
-		out.append({"pos": Vector3(float(r.position.x) + float(spec["at"][0]) * float(r.size.x), float(rec["base"]) + 1.0, float(r.end.y) + 0.4), "spec": spec})
+		out.append({"pos": view.to_local(Vector3(float(r.position.x) + float(spec["at"][0]) * float(r.size.x), float(rec["base"]) + 1.0, float(r.end.y) + 0.4)), "spec": spec})
 	for g in extra_glows:   # the camp fire and the like
 		var ep: Vector2 = g["pos"]
-		out.append({"pos": Vector3(ep.x, view.stand_y(ep.x, ep.y) + 0.4, ep.y), "spec": g["spec"]})
+		out.append({"pos": view.to_local(Vector3(ep.x, view.stand_y(ep.x, ep.y) + 0.4, ep.y)), "spec": g["spec"]})
 	_sources = out
 	return out
 
@@ -313,7 +320,8 @@ func _smoke(look: Dictionary, outdoors: bool) -> void:
 		var pf := WorldLook.smoke_puff(i, n, radius, t)
 		var at: Vector2 = mid + Vector2(pf["pos"])
 		var r := float(pf["r"]) * float(sd["size"]) * 0.5
-		var p := Vector3(at.x, view.stand_y(at.x, at.y) + float(sd["lift"]) + r * 0.4, at.y)
+		var al: Vector2 = view.lv(at.x, at.y)
+		var p := Vector3(al.x, view.stand_y(at.x, at.y) + float(sd["lift"]) + r * 0.4, al.y)
 		var c := Color(col.r, col.g, col.b, float(pf["alpha"]) * strength)
 		st.set_color(c)
 		st.set_normal(-view.view_basis.z)
@@ -332,7 +340,7 @@ func puffs() -> int:
 
 func _marks(outdoors: bool) -> void:
 	var life := GameWeatherFx.setting("print_seconds")
-	var key := "%d|%d|%d" % [prints.size(), int(now), 1 if outdoors else 0]
+	var key := "%d|%d|%d|%s" % [prints.size(), int(now), 1 if outdoors else 0, view.org]
 	if key == _marks_key:
 		return
 	_marks_key = key
@@ -351,7 +359,8 @@ func _marks(outdoors: bool) -> void:
 			var x: float = float(pr["x"]) + 0.5 + foot.x
 			var z: float = float(pr["z"]) + 0.62 + foot.y
 			var y: float = view.stand_y(x, z) + 0.03
-			view._quad(st, Vector3(x - s * 0.5, y, z - s * 0.7), Vector3(x + s * 0.5, y, z - s * 0.7), Vector3(x + s * 0.5, y, z + s * 0.7), Vector3(x - s * 0.5, y, z + s * 0.7), Vector3.UP, c)
+			var fl: Vector2 = view.lv(x, z)
+			view._quad(st, Vector3(fl.x - s * 0.5, y, fl.y - s * 0.7), Vector3(fl.x + s * 0.5, y, fl.y - s * 0.7), Vector3(fl.x + s * 0.5, y, fl.y + s * 0.7), Vector3(fl.x - s * 0.5, y, fl.y + s * 0.7), Vector3.UP, c)
 			made += 1
 	marks.mesh = st.commit() if made > 0 else null
 	marks.set_meta("marks", made)
@@ -394,7 +403,8 @@ func set_props(list: Array) -> void:
 		s.modulate = f.get("tint", Color.WHITE)
 		var x := float(f["x"])
 		var z := float(f["z"])
-		s.position = Vector3(x, view.stand_y(x, z) + float(f.get("y", 0.0)), z)
+		var pl: Vector2 = view.lv(x, z)
+		s.position = Vector3(pl.x, view.stand_y(x, z) + float(f.get("y", 0.0)), pl.y)
 		s.set_meta("kind", str(f.get("kind", "")))
 	for k in props.keys():
 		if not seen.has(k):
