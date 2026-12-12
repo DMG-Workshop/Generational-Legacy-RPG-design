@@ -2,7 +2,9 @@ name: Game tests
 
 # Runs every game suite (tests/test_game_*.gd and tests/test_round_determinism.gd) headless, one suite per
 # job, so a pull request shows which suite broke. New suites are picked up from the folder; nothing here
-# needs editing when one is added.
+# needs editing when one is added. A matrix may have at most 256 jobs, so once there are more than 240
+# suites, neighbouring suites share a job (the job name lists them, and each one still fails the job on
+# its own SCRIPT ERROR or exit code).
 
 on:
   pull_request:
@@ -27,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          list=$(ls tests/test_game_*.gd tests/test_round_determinism.gd | sed 's#^tests/##; s#\.gd$##' | grep -E '^[a-z0-9_]+$' | jq -R . | jq -sc .)
+          list=$(ls tests/test_game_*.gd tests/test_round_determinism.gd | sed 's#^tests/##; s#\.gd$##' | grep -E '^[a-z0-9_]+$' | jq -R . | jq -sc '(length / 240 | ceil) as $k | [range(0; length; $k) as $i | .[$i:$i+$k] | join(" ")]')
           echo "suites=$list" >> "$GITHUB_OUTPUT"
           echo "$list"
 
@@ -48,15 +50,19 @@ jobs:
 
       - name: Run the suite
         env:
-          SUITE: ${{ matrix.suite }}
+          SUITES: ${{ matrix.suite }}
         run: |
           set -o pipefail
-          godot --headless --path . -s "res://tests/${SUITE}.gd" 2>&1 | tee suite.log
-          # A suite can exit 0 after a script error and silently skip the checks that follow it.
-          if grep -q 'SCRIPT ERROR' suite.log; then
-            echo "::error::${SUITE} printed a script error; the checks after it did not run."
-            exit 1
-          fi
+          failed=0
+          for SUITE in ${SUITES}; do
+            godot --headless --path . -s "res://tests/${SUITE}.gd" 2>&1 | tee suite.log || failed=1
+            # A suite can exit 0 after a script error and silently skip the checks that follow it.
+            if grep -q 'SCRIPT ERROR' suite.log; then
+              echo "::error::${SUITE} printed a script error; the checks after it did not run."
+              failed=1
+            fi
+          done
+          exit ${failed}
 
   all-suites:
     name: All game suites
