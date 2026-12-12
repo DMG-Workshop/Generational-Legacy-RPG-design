@@ -98,6 +98,7 @@ func _ready() -> void:
 	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_image.add_child(_dots)
 	_note = Kit.label("", 13, Kit.dim())
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long place name wraps; it must not widen the pane past its corner
 	v.add_child(_note)
 	_pin_note = Kit.label("", 13, Kit.ACCENT)
 	_pin_note.name = "PinNote"

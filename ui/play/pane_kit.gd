@@ -184,9 +184,28 @@ static func build(host: Control, title: String) -> VBoxContainer:
 			host.position = clamp_to(host.position + (ev as InputEventMouseMotion).relative, host.size, UiSettings.room(host)))
 	host.set_meta("back_close", func(): close(host))
 	v.set_meta("overlay", host)
+	_settle.call_deferred(host, key, size, room, siblings)
 	if skinned:
 		UiSkin.watch(host, face_kind)   # what the panel adds from here on reads on the face
 	return v
+
+
+## The frame's art is drawn in whole art pixels, whose share of the screen changes with the text size, so a pane's content can need
+## more than the width the data gave it (the minimap at 75%). Once laid out, a pane grows to the width it needs (capped to the room) and
+## is set again, in its corner if it was never moved, so it never sticks out of the window.
+static func _settle(host: Control, key: String, size: Vector2, room: Vector2, siblings: int) -> void:
+	if not is_instance_valid(host) or not host.is_inside_tree():
+		return
+	var need := Vector2.ZERO
+	for c in host.get_children():
+		if c is PanelContainer:
+			need = need.max((c as PanelContainer).get_combined_minimum_size())
+	var m := float(setting("margin"))
+	var grown := Vector2(minf(maxf(size.x, need.x), room.x - 2.0 * m), size.y)   # (only the width: a wrapping text's height is not known until it has a width)
+	if grown.is_equal_approx(size):
+		return
+	host.size = grown
+	host.position = start_position(host, key, grown, room, siblings)
 
 
 static func validate() -> Array:

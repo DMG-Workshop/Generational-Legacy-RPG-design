@@ -199,6 +199,7 @@ func _ready() -> void:
 	status = Kit.label("", 14, Kit.dim())
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.clip_text = true
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # a line too long for the bar ends in "..." instead of being cut mid-word
 	if skinned:
 		status.add_theme_color_override("font_color", UiSkin.pal("wood_text"))
 		UiSkin.outline(status)

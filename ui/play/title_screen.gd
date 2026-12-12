@@ -48,6 +48,7 @@ var new_box: VBoxContainer   # the form, the slots and their buttons
 var form_panel: Control
 var begin_row: Control
 var main_continue: Button
+var scroll: ScrollContainer   # the page's scroll: a question asked below the fold is scrolled into view
 var backdrop: Control   # the 2.5D diorama behind the menu (Backdrop3D), null with the World view from above
 
 
@@ -56,7 +57,7 @@ func _ready() -> void:
 	backdrop = Backdrop3D.attach(self, "title")   # with the World view at 2.5D: the home town turning on its hill behind the menu
 	var room := UiSettings.room(self)
 	var narrow := room.x < 1140.0
-	var scroll := ScrollContainer.new()   # large text on a short screen scrolls the form
+	scroll = ScrollContainer.new()   # large text on a short screen scrolls the form
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
@@ -353,6 +354,15 @@ func _ask_if_full(act: Callable, question: String) -> void:
 	no.custom_minimum_size.y = UiSettings.tap_h(0)
 	confirm_row.add_child(no)
 	confirm_row.visible = true
+	_show_confirm.call_deferred()
+
+
+## The question is at the foot of the page: on a short or large-text screen the key that raised it is far above, so scroll to it.
+func _show_confirm() -> void:
+	if scroll != null and is_instance_valid(confirm_row) and confirm_row.is_visible_in_tree():
+		await get_tree().process_frame   # (after the new row has been laid out)
+		if scroll != null and is_instance_valid(confirm_row) and confirm_row.is_visible_in_tree():
+			scroll.ensure_control_visible(confirm_row)
 
 
 func _confirmed() -> void:
