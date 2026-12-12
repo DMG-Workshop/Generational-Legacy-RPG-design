@@ -204,7 +204,7 @@ static func _spot_ok(d: GameDynasty, x: int, z: int) -> bool:
 		hi = maxi(hi, h)
 	if hi - lo > int(setting("flat_max")):
 		return false
-	for a in GameWorldGen.zones():   # never on a dungeon's mouth or a plot
+	for a in GameWorldGen.zones_near(float(x), float(z), 8.0):   # never on a dungeon's mouth or a plot
 		var r := float(a["radius"])
 		var dist := Vector2(float(x) - float(a["x"]), float(z) - float(a["z"])).length()
 		if str(a["type"]) == "dungeon" and dist < r + 8.0:

@@ -86,7 +86,8 @@ static func area_of(x: int, z: int, biome: String) -> String:
 ## over `town_fade` tiles, and less near a road.
 static func thin(x: int, z: int) -> float:
 	var f := 1.0
-	for a in GameWorldGen.zones():
+	var reach := maxf(float(setting("dungeon_clear")), float(setting("town_clear"))) + float(setting("town_fade"))   # (past that a zone thins nothing)
+	for a in GameWorldGen.zones_near(float(x), float(z), reach):
 		var r := float(a["radius"])
 		if r <= 0.0:
 			continue

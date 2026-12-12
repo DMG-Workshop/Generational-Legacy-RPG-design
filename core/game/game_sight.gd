@@ -117,7 +117,7 @@ static func chart_at(d: GameDynasty, x: int, z: int) -> Dictionary:
 	var lms := GameWildsSites.discover_near(d, x, z, r)
 	var gates := GameGates.discover_near(d, x, z, r)
 	var ids: Array = []
-	for a in GameWorldGen.anchors():
+	for a in GameWorldGen.anchors_near(float(x), float(z), float(r)):
 		var id := str(a["id"])
 		if GameTravel.is_town(id):
 			continue   # every town is known already

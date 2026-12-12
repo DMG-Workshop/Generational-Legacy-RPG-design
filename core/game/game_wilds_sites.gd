@@ -15,6 +15,8 @@ static var _stamp: Dictionary = {}     # the same keys -> when the cell was last
 static var _tick := 0
 static var _foot: Dictionary = {}      # tile key -> glyph, of the fixed landmarks only (those of a cell are read from the cell)
 static var _fixed: Array = []
+static var _fixed_idx: GameSpatial = null   # the fixed landmarks by place, and by id
+static var _fixed_ids: Dictionary = {}
 static var _fixed_done := false
 
 
@@ -29,6 +31,8 @@ static func _ensure(d: GameDynasty) -> void:
 		_stamp = {}
 		_foot = {}
 		_fixed = []
+		_fixed_idx = null
+		_fixed_ids = {}
 		_fixed_done = false
 	if not _fixed_done:
 		_fixed_done = true
@@ -87,7 +91,8 @@ static func _spot_ok(d: GameDynasty, kind: String, x: int, z: int, at_anchor: bo
 		var t := GameWorldGen.tile(d, int(off[0]), int(off[1]))
 		if str(t["body"]) != "" or not t["node"].is_empty():
 			return false
-	for a in GameWorldGen.zones():
+	var reach := maxf(float(GameWilds.setting("dungeon_clear")), float(GameWilds.setting("town_clear"))) + 4.0   # (and 4 round a plot)
+	for a in GameWorldGen.zones_near(float(x), float(z), reach):
 		var r := float(a["radius"])
 		var dist := Vector2(float(x) - float(a["x"]), float(z) - float(a["z"])).length()
 		if r > 0.0:
@@ -190,7 +195,9 @@ static func _cell(d: GameDynasty, cx: int, cz: int) -> Array:
 			continue
 		var gap := float(GameWilds.setting("min_gap"))
 		var clash := false
-		for f in _fixed:
+		var fixed := _fixed_index()
+		for i in fixed.within(float(px) + 0.5, float(pz) + 0.5, gap + 1.0):   # (the fixed landmarks near the spot; the exact test follows)
+			var f: Dictionary = fixed.items[i]
 			if Vector2(float(px - int(f["x"])), float(pz - int(f["z"]))).length() < gap:
 				clash = true
 		if clash:
@@ -245,6 +252,23 @@ static func _glyph_of(lm: Dictionary, x: int, z: int) -> String:
 	return "" if g == "." else g
 
 
+## The fixed landmarks (those of the authored places) in a spatial index, built once they are placed.
+static func _fixed_index() -> GameSpatial:
+	if _fixed_idx == null or _fixed_idx.size() != _fixed.size():
+		_fixed_idx = GameSpatial.new(GameWorldGen.index_cell())
+		for lm in _fixed:
+			_fixed_idx.add(float(lm["x"]) + 0.5, float(lm["z"]) + 0.5, lm)
+	return _fixed_idx
+
+
+static func _fixed_index_ids() -> Dictionary:
+	if _fixed_ids.size() != _fixed.size():
+		_fixed_ids = {}
+		for i in range(_fixed.size() - 1, -1, -1):   # (the first of an id wins)
+			_fixed_ids[str(_fixed[i]["id"])] = _fixed[i]
+	return _fixed_ids
+
+
 ## Every landmark whose center is within `r` tiles of a point, nearest first.
 static func within(d: GameDynasty, fx: float, fz: float, r: float) -> Array:
 	_ensure(d)
@@ -255,8 +279,9 @@ static func within(d: GameDynasty, fx: float, fz: float, r: float) -> Array:
 		for cx in range(lo.x, hi.x + 1):
 			for lm in _cell(d, cx, cz):
 				found.append(lm)
-	for lm in _fixed:
-		found.append(lm)
+	var fixed := _fixed_index()
+	for i in fixed.within(fx, fz, r + 1.0):   # (the fixed landmarks near the point; the exact test follows)
+		found.append(fixed.items[i])
 	var out: Array = []
 	for lm in found:
 		var dist := Vector2(fx - float(lm["x"]) - 0.5, fz - float(lm["z"]) - 0.5).length()
@@ -272,9 +297,9 @@ static func get_landmark(d: GameDynasty, id: String) -> Dictionary:
 	if GameWorldGen.is_nowhere(t) or not GameWorldGen.in_world(t.x, t.y):
 		return {}
 	_ensure(d)
-	for lm in _fixed:
-		if str(lm["id"]) == id:
-			return lm
+	var fixed_hit: Variant = _fixed_index_ids().get(id)
+	if fixed_hit != null:
+		return fixed_hit
 	var c := _cell_of(t.x, t.y)
 	for lm in _cell(d, c.x, c.y):
 		if str(lm["id"]) == id:
@@ -309,7 +334,7 @@ static func area_name(lm: Dictionary) -> String:
 static func dungeon_near(lm: Dictionary) -> Dictionary:
 	var best := {}
 	var best_d := float(GameWilds.setting("dungeon_near"))
-	for a in GameWorldGen.anchors():
+	for a in GameWorldGen.anchors_near(float(lm["x"]), float(lm["z"]), best_d):
 		if str(a["type"]) != "dungeon":
 			continue
 		var dist := Vector2(float(lm["x"]) - float(a["x"]), float(lm["z"]) - float(a["z"])).length()

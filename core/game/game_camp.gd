@@ -87,7 +87,10 @@ static func why_not(sb: GameSandbox) -> String:
 
 ## Whether a point is within `town_margin` tiles of a town's or dungeon's ground or a plot of the family's.
 static func near_place(p: Vector2) -> bool:
-	for a in GameWorldGen.zones():
+	var wall := 0.0   # (a walled town's ground reaches as far as its wall)
+	for place in GameWalls.data()["towns"]:
+		wall = maxf(wall, GameWalls.radius(str(place)))
+	for a in GameWorldGen.zones_near(p.x, p.y, setting("town_margin") + wall + 0.01):
 		var r := GameRoads._ground(str(a["id"])) if str(a["type"]) != "plot" else float(a["radius"])
 		if r > 0.0 and p.distance_to(Vector2(float(a["x"]), float(a["z"]))) <= r + setting("town_margin"):
 			return true
