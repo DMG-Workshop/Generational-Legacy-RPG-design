@@ -337,13 +337,23 @@ static func validate() -> Array:
 	var surface: Array = GameWorldGen.data()["biomes"].keys()
 	var known := func(g: String) -> bool: return dat["glyphs"].has(g) or GameWorldGen.data()["nodes"].has(g)
 	var s: Dictionary = dat["settings"]
-	for k in ["town_clear", "town_fade", "road_clear", "road_fade", "road_floor", "dungeon_clear", "area_fade", "cell", "margin", "min_gap", "tries", "see_range", "use_reach", "renew_gens", "dungeon_near", "found_cap", "markup", "offer_reach", "leave_mult", "surprise_min_hp"]:
+	for k in ["town_clear", "town_fade", "road_clear", "road_fade", "road_floor", "dungeon_clear", "area_fade", "cell", "margin", "min_gap", "tries", "see_range", "use_reach", "renew_gens", "dungeon_near", "found_cap", "cell_keep", "markup", "offer_reach", "leave_mult", "surprise_min_hp"]:
 		if not s.has(k):
 			bad.append("wilds.json: settings.%s is missing" % k)
 	if not bad.is_empty():
 		return bad
 	if int(s["cell"]) < 12 or int(s["margin"]) * 2 >= int(s["cell"]) or int(s["margin"]) < 4:
 		bad.append("wilds.json: a cell must be at least 12 tiles and have a margin of 4 or more, under half of it")
+	if int(s["cell_keep"]) < 64 or int(s["cell_keep"]) > 1000000 or int(s["found_cap"]) < 1:
+		bad.append("wilds.json: cell_keep (the cells of landmarks kept in memory) must be between 64 and 1000000 and found_cap at least 1")
+	for k in dat["landmarks"]:
+		var lay: Variant = dat["landmarks"][k].get("layout")
+		if typeof(lay) == TYPE_ARRAY:
+			var wide := 0
+			for row in lay:
+				wide = maxi(wide, (row as Array).size() if typeof(row) == TYPE_ARRAY else 0)
+			if wide > int(s["cell"]) or (lay as Array).size() > int(s["cell"]):
+				bad.append("wilds.json: landmark '%s' is wider than a cell, so its glyphs could reach past the cells next to its own" % k)
 	if float(s["area_fade"]) <= 0.0 or float(s["area_fade"]) >= 1.0 or float(s["road_floor"]) < 0.0 or float(s["road_floor"]) > 1.0:
 		bad.append("wilds.json: area_fade must be within 0 and 1, and road_floor within 0 and 1")
 	if float(s["use_reach"]) <= 0.0 or float(s["see_range"]) < float(s["use_reach"]) or int(s["renew_gens"]) < 1:

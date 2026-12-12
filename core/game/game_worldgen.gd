@@ -17,9 +17,27 @@ static var _cache: Dictionary = {}
 static var _anchors: Array = []
 static var _roads: Array = []
 static var _zones: Array = []
-static var _surf: Dictionary = {}   # tile key -> [biome, height] (see _surface)
+static var _surf: Dictionary = {}   # chunk key (tile_key of the chunk's coordinates) -> SurfaceChunk, the least recently used let go (see _surface)
 static var _surf_seed := -1
-const SURFACE_KEEP := 150000
+static var _surf_tick := 0
+static var _surf_last_key := 0
+static var _surf_last: SurfaceChunk = null
+static var _names: Array = []           # biome and body names, interned: a stored tile holds their index
+static var _name_of: Dictionary = {}
+const SURF_SHIFT := 4                   # a surface chunk is 16 x 16 tiles (its own size, not the view's `chunk` setting)
+const SURF_SIDE := 16
+const SURF_FILLED := 1 << 62            # set in a stored tile: the slot holds one (an empty slot is 0)
+const SURF_OFFSET := 32768              # height and depth are stored as 16-bit numbers plus this
+
+
+## One chunk of the surface store: the tiles asked for so far, each packed in one 64-bit number
+## (filled flag | biome index | body index | height | depth), 2 KB however many are filled.
+class SurfaceChunk extends RefCounted:
+	var tiles := PackedInt64Array()
+	var stamp := 0
+
+	func _init() -> void:
+		tiles.resize(GameWorldGen.SURF_SIDE * GameWorldGen.SURF_SIDE)
 
 
 static func data() -> Dictionary:
@@ -251,13 +269,28 @@ static func blend(seed_value: int, x: float, z: float) -> Dictionary:
 ## (relief is the difference between them), so each tile is kept for the next ask. Kept for one seed at a time and let go when
 ## it grows past SURFACE_KEEP; it holds nothing the seed and the tile do not give, so a cleared cache changes nothing.
 static func _surface(seed_value: int, x: int, z: int) -> Array:
-	if seed_value != _surf_seed or _surf.size() > SURFACE_KEEP:
-		_surf.clear()
+	if seed_value != _surf_seed:
+		clear_surface()
 		_surf_seed = seed_value
-	var key := tile_key(x, z)
-	var hit: Variant = _surf.get(key)
-	if hit != null:
-		return hit
+	var cx := x >> SURF_SHIFT
+	var cz := z >> SURF_SHIFT
+	var ckey := tile_key(cx, cz)
+	var chunk: SurfaceChunk = _surf_last
+	if chunk == null or ckey != _surf_last_key:
+		chunk = _surf.get(ckey)
+		if chunk == null:
+			chunk = SurfaceChunk.new()
+			_surf[ckey] = chunk
+		_surf_tick += 1
+		chunk.stamp = _surf_tick
+		_surf_last = chunk
+		_surf_last_key = ckey
+		if _surf.size() > surface_cap():
+			_trim_surface()
+	var slot := ((z & (SURF_SIDE - 1)) << SURF_SHIFT) | (x & (SURF_SIDE - 1))
+	var packed: int = chunk.tiles[slot]
+	if packed != 0:
+		return [_names[(packed >> 32) & 0xFF], ((packed >> 16) & 0xFFFF) - SURF_OFFSET, _names[(packed >> 40) & 0xFF], (packed & 0xFFFF) - SURF_OFFSET]
 	var fx := float(x)
 	var fz := float(z)
 	var land := blend(seed_value, fx, fz)
@@ -282,8 +315,59 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 	if body == "" and final < int(setting("sea_level")):
 		body = "sea"
 	var out: Array = [str(land["biome"]), final, body, int(round(float(wet[2])))]
-	_surf[key] = out
+	_remember(chunk, slot, out)
 	return out
+
+
+## Keeps a worked-out tile in its chunk (a value that does not fit the packing is simply not kept: asking again works it out again).
+static func _remember(chunk: SurfaceChunk, slot: int, out: Array) -> void:
+	var h := int(out[1]) + SURF_OFFSET
+	var dep := int(out[3]) + SURF_OFFSET
+	var b := _intern(str(out[0]))
+	var w := _intern(str(out[2]))
+	if h < 0 or h > 0xFFFF or dep < 0 or dep > 0xFFFF or b < 0 or w < 0:
+		return
+	chunk.tiles[slot] = SURF_FILLED | (w << 40) | (b << 32) | (h << 16) | dep
+
+
+static func _intern(name: String) -> int:
+	var i: int = _name_of.get(name, -1)
+	if i < 0 and _names.size() < 256:
+		i = _names.size()
+		_names.append(name)
+		_name_of[name] = i
+	return i
+
+
+## The most chunks of surface kept (settings.surface_chunks).
+static func surface_cap() -> int:
+	return int(setting("surface_chunks"))
+
+
+## How many chunks of surface are kept now.
+static func surface_chunks() -> int:
+	return _surf.size()
+
+
+## Lets the oldest quarter of the kept chunks go once there are more than the cap; the one in use is the newest so it stays.
+static func _trim_surface() -> void:
+	var order: Array = []
+	for k in _surf:
+		order.append([(_surf[k] as SurfaceChunk).stamp, k])
+	order.sort()
+	var drop := maxi(1, order.size() - surface_cap() * 3 / 4)
+	for i in drop:
+		_surf.erase(order[i][1])
+	_surf_last = _surf.get(_surf_last_key)
+	if _surf_last == null:
+		_surf_last_key = 0
+
+
+## Forgets every kept tile of the surface (they come back, the same, when asked for).
+static func clear_surface() -> void:
+	_surf.clear()
+	_surf_last = null
+	_surf_last_key = 0
 
 
 ## Lakes, rivers and fords on land of height `h` (before any water): [height, body]. Rivers follow the zero-crossings of a
@@ -535,6 +619,8 @@ static func validate() -> Array:
 		return bad
 	if int(s["scale"]) < 16 or int(s["map_size"]) < 1 or int(s["chunk"]) < 4 or int(s["blend_nearest"]) < 1 or int(s["height_octaves"]) < 1:
 		bad.append("worldgen.json: scale must be at least 16, map_size 1, chunk 4, blend_nearest 1 and height_octaves 1")
+	if int(s.get("surface_chunks", 0)) < 64 or int(s.get("surface_chunks", 0)) > 100000:
+		bad.append("worldgen.json: settings.surface_chunks (the chunks of land kept in memory) must be between 64 and 100000")
 	if float(s["height_scale"]) <= 0.0 or float(s["warp_scale"]) <= 0.0 or float(s["clump_scale"]) <= 0.0 or float(s["anchor_lock"]) <= 0.0:
 		bad.append("worldgen.json: the noise scales and anchor_lock must be above 0")
 	if float(s["clump_min"]) < 0.0 or float(s["clump_max"]) < float(s["clump_min"]):

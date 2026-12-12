@@ -17,6 +17,7 @@ static var _links: Array = []
 static var _lane_memo: Dictionary = {}       # tile key -> whether the tile lies on a road line (geometry only: no seed)
 static var _posts: Array = []
 static var _post_at: Dictionary = {}         # tile key -> post
+const LANE_KEEP := 200000
 static var _posts_seed := -1
 static var _glyphs: Dictionary = {}
 
@@ -94,6 +95,8 @@ static func lane(x: int, z: int) -> bool:
 		if _line_distance(l, p) <= limit:
 			found = true
 			break
+	if _lane_memo.size() >= LANE_KEEP:
+		_lane_memo = {}   # geometry alone: a forgotten tile is worked out again, the same
 	_lane_memo[key] = found
 	return found
 

@@ -17,6 +17,7 @@
     "renew_gens": 6,
     "dungeon_near": 56,
     "found_cap": 4000,
+    "cell_keep": 4096,
     "markup": 1.15,
     "offer_reach": 4.0, "leave_mult": 3.0, "surprise_min_hp": 0.5
   },

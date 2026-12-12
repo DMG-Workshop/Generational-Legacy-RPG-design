@@ -4,6 +4,7 @@
     "scale": 64,
     "map_size": 10,
     "chunk": 16,
+    "surface_chunks": 2048,
     "sea_level": 30,
     "max_height": 160,
     "height_octaves": 4,

@@ -401,7 +401,7 @@ func test_pure() -> void:
 	var first: Array = []
 	for p in probe:
 		first.append(GameWorldGen.body_at(sd, p.x, p.y) + str(GameWorldGen.height_at(sd, p.x, p.y)))
-	GameWorldGen._surf.clear()
+	GameWorldGen.clear_surface()
 	for i in probe.size():
 		ok(GameWorldGen.body_at(sd, probe[i].x, probe[i].y) + str(GameWorldGen.height_at(sd, probe[i].x, probe[i].y)) == first[i], "a tile's water is the same with the kept tiles cleared (%s)" % str(probe[i]))
 	var differs := 0
