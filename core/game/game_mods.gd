@@ -275,13 +275,15 @@ static func apply(path: String, base: Variant) -> Variant:
 
 ## `over` laid on `base` by the rules at the top of this file. Pure: neither argument is changed.
 static func patch(base: Variant, over: Variant) -> Variant:
-	if typeof(over) == TYPE_DICTIONARY and bool(over.get("$replace", false)):
+	if typeof(over) == TYPE_DICTIONARY and _marked(over, "$replace"):
 		var whole: Dictionary = over.duplicate(true)
 		whole.erase("$replace")
 		return whole
 	if typeof(base) == TYPE_DICTIONARY and typeof(over) == TYPE_DICTIONARY:
 		var out: Dictionary = base.duplicate(true)
 		for k in over:
+			if str(k) == "$replace" or str(k) == "$remove":
+				continue   # a marker that is not true (a table, nothing, text) means nothing here
 			if over[k] == null:
 				out.erase(k)
 			elif out.has(k):
@@ -297,7 +299,7 @@ static func patch(base: Variant, over: Variant) -> Variant:
 				if str(out[i]["id"]) == str(row["id"]):
 					at = i
 					break
-			if bool(row.get("$remove", false)):
+			if _marked(row, "$remove"):
 				if at >= 0:
 					out.remove_at(at)
 			elif at >= 0:
@@ -306,6 +308,11 @@ static func patch(base: Variant, over: Variant) -> Variant:
 				out.append(_clean(row))
 		return out
 	return _clean(over)
+
+
+## The row carries the marker as plain true (bool() of a table or nothing is an error, so the value is compared, not converted).
+static func _marked(row: Dictionary, marker: String) -> bool:
+	return typeof(row.get(marker)) == TYPE_BOOL and row[marker] == true
 
 
 static func _by_id(list: Array) -> bool:
@@ -335,11 +342,50 @@ const MAX_SHOWN := 40
 ## shape of what the mods add (`shape_problems`), then every system's own checks on the patched data.
 static func check() -> Array:
 	active()
-	var out := shape_problems()
+	var out := marker_problems()
+	if not out.is_empty():
+		return out   # the data cannot be read as the game needs it, so the game's own checks would only trip over it
+	out = shape_problems()
 	var cd: Script = load(CHECKER)
 	if cd == null or not cd.has_method("mod_problems"):
 		return out + ["the game's data checker is missing"]
 	return out + cd.call("mod_problems")
+
+
+## What a mod's file does that cannot be played at all, found from the files alone (before any system reads them):
+## a "$replace" or "$remove" that is not true or false, and a game file left without a section the game reads
+## (replaced by something short, or a section set to null).
+static func marker_problems() -> Array:
+	active()
+	var out: Array = []
+	for rel in _files:
+		for pair in _files[rel]:
+			_markers(pair[1], "%s (%s)" % [rel, pair[0]], out)
+		var path := "res://" + str(rel)
+		if not FileAccess.file_exists(path):
+			continue
+		var base: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var now: Variant = apply(path, base)
+		if typeof(base) != TYPE_DICTIONARY:
+			continue
+		if typeof(now) != TYPE_DICTIONARY:
+			out.append("%s: the file is no longer a table" % rel)
+			continue
+		for k in base:
+			if not now.has(k):
+				out.append("%s: the game's %s is gone (a file that replaces it must keep every section)" % [rel, k])
+	return out
+
+
+static func _markers(v: Variant, where: String, out: Array) -> void:
+	if typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			if (str(k) == "$replace" or str(k) == "$remove") and not (typeof(v[k]) == TYPE_BOOL):
+				out.append("%s: %s must be true or false, not %s" % [where, k, _kind(v[k])])
+			_markers(v[k], where, out)
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			_markers(x, where, out)
 
 
 ## What the mods add has the shape of what the game already has: a new entry of a list kept by id, or of a table
