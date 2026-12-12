@@ -37,6 +37,7 @@ func _run() -> void:
 	test_wilds_statics()
 	test_views()
 	GameChunkStream.reset()
+	await test_exit_guard()
 	GameChunkStream.mode = GameChunkStream.Mode.AUTO
 	print("chunk streaming tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -310,3 +311,14 @@ func test_views() -> void:
 	ok(GameWorldGen.has_surface_chunk(SEED, 1875, -1875), "the 2D view asks for the land round its centre")
 	tv.queue_free()
 	GameChunkStream.mode = GameChunkStream.Mode.AUTO
+
+
+func test_exit_guard() -> void:
+	GameChunkStream.mode = GameChunkStream.Mode.THREADED
+	GameWorldGen.clear_surface()
+	GameChunkStream.request(SEED, 5000, 5000)
+	await process_frame
+	ok(root.get_node_or_null("ChunkStreamGuard") != null, "a job in flight puts the guard in the tree, which waits for every job as the tree goes")
+	# Jobs left running (and one finished, never polled) at quit: the process must exit cleanly (checked by this suite's exit code).
+	for i in 8:
+		GameChunkStream.request(SEED, 5001 + i, 5000)

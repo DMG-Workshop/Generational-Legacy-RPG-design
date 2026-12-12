@@ -38,6 +38,28 @@ class Job extends RefCounted:
 	var values: Array = []
 
 
+## Sits in the tree while jobs may run and waits for every one of them as the tree goes (a job still running or finished and never waited for
+## when the process exits makes the engine abort).
+class Guard extends Node:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_PREDELETE or what == NOTIFICATION_WM_CLOSE_REQUEST:
+			GameChunkStream.drain()
+
+
+static var _guard: Guard = null
+
+
+static func _ensure_guard() -> void:
+	if _guard != null and is_instance_valid(_guard):
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	_guard = Guard.new()
+	_guard.name = "ChunkStreamGuard"
+	tree.root.add_child.call_deferred(_guard)
+
+
 static func settings() -> Dictionary:
 	return GameWorldGen.setting("stream")
 
@@ -66,6 +88,7 @@ static func request(seed_value: int, cx: int, cz: int) -> bool:
 	if _jobs.has(key) or GameWorldGen.has_surface_chunk(seed_value, cx, cz):
 		return false
 	GameWorldGen.prepare_threads()
+	_ensure_guard()
 	var job := Job.new()
 	job.seed_value = seed_value
 	job.cx = cx
