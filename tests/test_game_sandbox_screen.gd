@@ -91,7 +91,7 @@ func test_routes() -> void:
 				if target.x != -99 or (absi(dx) != r and absi(dz) != r):
 					continue
 				var t := from + Vector2i(dx, dz)
-				if GameWorldGen.tile(d, t.x, t.y)["water"] or not GameWorldGen.in_bounds(t.x, t.y):
+				if GameWorldGen.tile(d, t.x, t.y)["water"] or not GameWorldGen.in_world(t.x, t.y):
 					continue
 				var p := s.set_route(t)
 				if p["ok"] and int(p["steps"]) >= 2:
@@ -111,7 +111,7 @@ func test_routes() -> void:
 	for dz in range(-6, 7):
 		for dx in range(-6, 7):
 			var t := s.heir + Vector2i(dx, dz)
-			if wet.x == -99 and GameWorldGen.in_bounds(t.x, t.y) and GameWorldGen.tile(d, t.x, t.y)["water"]:
+			if wet.x == -99 and GameWorldGen.in_world(t.x, t.y) and GameWorldGen.tile(d, t.x, t.y)["water"]:
 				wet = t
 	if wet.x == -99:
 		print("note: no water within six tiles of the heir on this seed; the water route was not checked")

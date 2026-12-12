@@ -42,7 +42,7 @@ func _run() -> void:
 ## Tiles of a seed's whole world on a grid `step` apart, by body: {body: [Vector2i, ...]}.
 func _scan(seed_value: int, step: int) -> Dictionary:
 	var out := {}
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	for z in range(0, n, step):
 		for x in range(0, n, step):
 			var b := GameWorldGen.body_at(seed_value, x, z)
@@ -174,7 +174,7 @@ func test_valleys_and_lakes() -> void:
 		# A lake's rim is land (it slopes down to the lake but is not a pit under the sea): no sea tile touches a lake that is not at
 		# the edge of the world. (A ring of sea round a swampy town once cut Mirefen off.)
 		var shore := int(GameWorldGen.setting("shore"))
-		var n := GameWorldGen.size()
+		var n := GameWorldGen.home_size()
 		var touching := 0
 		var rim := 0
 		for p in lakes:
@@ -233,7 +233,7 @@ func test_walking() -> void:
 			var bank := Vector2i(-1, -1)
 			for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var q: Vector2i = p + off
-				if GameWorldGen.in_bounds(q.x, q.y) and GameWorldGen.body_at(sd, q.x, q.y) == "" and GameWorldGen.tile(d, q.x, q.y)["node"].is_empty() and absi(GameWorldGen.height_at(sd, q.x, q.y) - GameWorldGen.height_at(sd, p.x, p.y)) <= 1:
+				if GameWorldGen.in_world(q.x, q.y) and GameWorldGen.body_at(sd, q.x, q.y) == "" and GameWorldGen.tile(d, q.x, q.y)["node"].is_empty() and absi(GameWorldGen.height_at(sd, q.x, q.y) - GameWorldGen.height_at(sd, p.x, p.y)) <= 1:
 					bank = q
 					break
 			if bank.x < 0 or not GameWorldGen.tile(d, p.x, p.y)["node"].is_empty():
@@ -304,7 +304,7 @@ func test_roads() -> void:
 func _flood(sd: int) -> Dictionary:
 	# Every tile of the world a walker can reach from Hearthmere, by the walker's own climb and drop and no corner cutting
 	# (trees and rocks aside). Returns {reached: set of anchor ids reached, share: of dry land}.
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	var mv: Dictionary = GamePath.data()["movers"]["walker"]
 	var up := int(mv["max_climb"])
 	var down := int(mv["max_drop"])

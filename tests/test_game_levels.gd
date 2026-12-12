@@ -122,7 +122,7 @@ func _crowded(d: GameDynasty) -> GameSandbox:
 	var best: GameSandbox = null
 	for i in 40:
 		var t := Vector2i(int(a["x"]) + 60 + i * 9, int(a["z"]) + 40 + i * 5)
-		if not GameWorldGen.in_bounds(t.x, t.y):
+		if not GameWorldGen.in_world(t.x, t.y):
 			continue
 		var c := GameSandbox.start(d)
 		c.creatures.clear()

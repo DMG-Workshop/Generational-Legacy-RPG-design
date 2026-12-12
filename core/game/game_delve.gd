@@ -143,7 +143,7 @@ static func clean_site(src: Dictionary) -> Dictionary:
 				continue
 			var x := int(m["x"])
 			var z := int(m["z"])
-			if not GameWorldGen.in_bounds(x, z) or ms.any(func(o): return int(o["x"]) == x and int(o["z"]) == z):
+			if not GameWorldGen.in_world(x, z) or ms.any(func(o): return int(o["x"]) == x and int(o["z"]) == z):
 				continue
 			var kind := str(m.get("kind", "shaft"))
 			ms.append({"x": x, "z": z, "kind": kind if kind in ["shaft", "adit"] else "shaft", "gen": int(m.get("gen", 1)) if typeof(m.get("gen")) in [TYPE_INT, TYPE_FLOAT] else 1})
@@ -324,7 +324,7 @@ static func mouth_in_cell(d: GameDynasty, cx: int, cz: int) -> Dictionary:
 	if _u(d, "mouth", cx, 0, cz) < float(mc["chance"]):
 		var x := cx * n + margin + int(_u(d, "mouth_x", cx, 0, cz) * float(n - 2 * margin))
 		var z := cz * n + margin + int(_u(d, "mouth_z", cx, 0, cz) * float(n - 2 * margin))
-		if GameWorldGen.in_bounds(x, z):
+		if GameWorldGen.in_world(x, z):
 			var t := GameWorldGen.tile(d, x, z)
 			if not bool(t["water"]) and str(t.get("body", "")) == "" and (t["node"] as Dictionary).is_empty() and str(t["biome"]) in mc["biomes"] \
 					and not GameWorldGen.in_anchor_ground(x, z) and not GameSandbox.in_town(x, z) and GameWildsSites.glyph_at(d, x, z) == "" \
@@ -510,7 +510,7 @@ static func _cost_line() -> String:
 ## Why a mine cannot be opened on a tile ("" when it can): see `mines` in mining.json.
 static func why_not_open(d: GameDynasty, x: int, z: int) -> String:
 	var mc := cfg("mines")
-	if not GameWorldGen.in_bounds(x, z):
+	if not GameWorldGen.in_world(x, z):
 		return text("cannot_ground")
 	var t := GameWorldGen.tile(d, x, z)
 	if bool(t["water"]) or str(t.get("body", "")) != "" or not (t["node"] as Dictionary).is_empty() or GameBuild.kind_at(d, x, GameBuild.SURFACE, z) != "":
@@ -541,7 +541,7 @@ static func why_not_open(d: GameDynasty, x: int, z: int) -> String:
 static func _outcrop_near(d: GameDynasty, x: int, z: int, r: int) -> bool:
 	for dx in range(-r, r + 1):
 		for dz in range(-r, r + 1):
-			if dx * dx + dz * dz <= r * r and GameWorldGen.in_bounds(x + dx, z + dz) and str(GameWorldGen.tile(d, x + dx, z + dz)["node"].get("kind", "")) == "outcrop":
+			if dx * dx + dz * dz <= r * r and GameWorldGen.in_world(x + dx, z + dz) and str(GameWorldGen.tile(d, x + dx, z + dz)["node"].get("kind", "")) == "outcrop":
 				return true
 	return false
 
@@ -731,7 +731,7 @@ static func leave(sb: GameSandbox) -> Dictionary:
 	sb.denizens = []
 	sb.fight_foes = []
 	sb.heir = sb.outside
-	sb.delve_at = Vector2i(-1, -1)
+	sb.delve_at = GameWorldGen.NOWHERE
 	sb.delve_y = 0
 	sb.route = []
 	sb.refresh()

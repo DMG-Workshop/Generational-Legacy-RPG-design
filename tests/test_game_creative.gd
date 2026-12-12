@@ -458,7 +458,7 @@ func _wild_tile(s: GameSandbox) -> Vector2i:
 	for r in range(60, 400, 7):
 		for dir in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
 			var t: Vector2i = from + dir * r
-			if not GameWorldGen.in_bounds(t.x, t.y) or GameSandbox.in_town(t.x, t.y):
+			if not GameWorldGen.in_world(t.x, t.y) or GameSandbox.in_town(t.x, t.y):
 				continue
 			if GamePath.passable(ground, Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
 				return t

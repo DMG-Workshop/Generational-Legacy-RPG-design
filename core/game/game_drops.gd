@@ -323,7 +323,7 @@ static func load_list(raw: Variant) -> Array:
 		for k in ["uid", "gid", "x", "z", "until"]:
 			if typeof(r.get(k)) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(r[k])):
 				ok = false
-		if not ok or seen.has(int(r["uid"])) or not GameWorldGen.in_bounds(floori(float(r["x"])), floori(float(r["z"]))):
+		if not ok or seen.has(int(r["uid"])) or not GameWorldGen.in_world(floori(float(r["x"])), floori(float(r["z"]))):
 			continue
 		var p := {"kind": str(r["kind"]), "uid": int(r["uid"]), "gid": int(r["gid"]), "x": float(r["x"]), "z": float(r["z"]), "until": float(r["until"]), "sick": []}
 		if typeof(r.get("sick")) == TYPE_ARRAY:

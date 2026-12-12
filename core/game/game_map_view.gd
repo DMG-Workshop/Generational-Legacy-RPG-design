@@ -69,7 +69,7 @@ func centre_on_tile(t: Vector2i) -> void:
 
 ## The tile of the world under a point of the picture.
 func tile_at(p: Vector2, side: Vector2) -> Vector2i:
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	var f := to_map(p, side) * span()
 	return Vector2i(clampi(int(floor(f.x)), 0, n - 1), clampi(int(floor(f.y)), 0, n - 1))
 

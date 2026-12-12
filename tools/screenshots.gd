@@ -691,7 +691,7 @@ func _open_world(what: String) -> void:
 		spot = Vector2i(int(site["x"]) + 2, int(site["z"]) + 2)
 	if what == "fishing" or what == "fishbook":   # (look-only) the heir at the bank of a lake with a rod, a few worms and some fish in the book
 		d.heir.inventory.append_array(["fishing_rod", "worm_bait", "worm_bait"])
-		var size := GameWorldGen.size()
+		var size := GameWorldGen.home_size()
 		for z in range(2, size - 2, 2):
 			for x in range(2, size - 2, 2):
 				if GameWorldGen.body_at(d.seed_value, x, z) == "" and str(GameFishing.spot(d, x, z).get("body", "")) == "lake" and spot != Vector2i(x, z) and not GameFishing.spot(d, x, z).is_empty():
@@ -947,10 +947,10 @@ func _mine(levels: int) -> void:
 	scr.set_process(false)
 	d.world_seconds = 0.0
 	d.clock_carry = 0.0
-	var hill := Vector2i(-1, -1)
+	var hill := GameWorldGen.NOWHERE
 	for x in range(200, 330):
 		for z in range(200, 300):
-			if hill.x < 0 and str(GameWorldGen.tile(d, x, z)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, x, z) == "":
+			if GameWorldGen.is_nowhere(hill) and str(GameWorldGen.tile(d, x, z)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, x, z) == "":
 				hill = Vector2i(x, z)
 	scr.sb.creatures.clear()
 	scr.sb.companions = []

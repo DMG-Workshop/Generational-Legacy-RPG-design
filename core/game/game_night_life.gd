@@ -74,7 +74,7 @@ static func glow_decision(d: GameDynasty, x: int, z: int) -> Dictionary:
 	if _glow.has(key):
 		return _glow[key]
 	var out := {}
-	if GameWorldGen.in_bounds(x, z):
+	if GameWorldGen.in_world(x, z):
 		var g: Dictionary = data()["glow"]
 		var t := GameWorldGen.tile(d, x, z)
 		var dens: float = float(g["density"].get(str(t["biome"]), 0.0))
@@ -114,7 +114,7 @@ static func stalls_open(d: GameDynasty) -> bool:
 
 
 static func _stall_tile_ok(d: GameDynasty, x: int, z: int) -> bool:
-	if not GameWorldGen.in_bounds(x, z) or GameWalls.blocks(x, z) or not GameTown.at(x, z).is_empty():
+	if not GameWorldGen.in_world(x, z) or GameWalls.blocks(x, z) or not GameTown.at(x, z).is_empty():
 		return false
 	var t := GameWorldGen.tile(d, x, z)
 	return not t["water"] and (t["node"] as Dictionary).is_empty()
@@ -134,14 +134,14 @@ static func stalls(d: GameDynasty) -> Array:
 		var outer: Vector2i = g["outer"]
 		var dir: Vector2i = g["dir"]
 		var tang := Vector2i(1, 0) if dir.x == 0 else Vector2i(0, 1)
-		var spot := Vector2i(-1, -1)
+		var spot := GameWorldGen.NOWHERE
 		for o in setting("stall_out"):
 			for s in setting("stall_side"):
 				for sgn in [1, -1]:
 					var t: Vector2i = outer + dir * int(o) + tang * (int(s) * int(sgn))
-					if spot.x < 0 and _stall_tile_ok(d, t.x, t.y):
+					if GameWorldGen.is_nowhere(spot) and _stall_tile_ok(d, t.x, t.y):
 						spot = t
-		if spot.x < 0:
+		if GameWorldGen.is_nowhere(spot):
 			continue
 		var tile := GameWorldGen.tile(d, spot.x, spot.y)
 		out.append({"id": "stall:%s" % place, "kind": str(setting("stall_kind")), "name": text("stall_name"), "place": str(place),

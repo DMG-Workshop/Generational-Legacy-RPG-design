@@ -84,7 +84,7 @@ static func next_market_day(d: GameDynasty, place: String) -> int:
 # ---------------------------------------------------------------- where things stand
 
 static func _tile_ok(d: GameDynasty, x: int, z: int) -> bool:
-	if not GameWorldGen.in_bounds(x, z) or GameWalls.blocks(x, z) or not GameTown.at(x, z).is_empty():
+	if not GameWorldGen.in_world(x, z) or GameWalls.blocks(x, z) or not GameTown.at(x, z).is_empty():
 		return false
 	var t := GameWorldGen.tile(d, x, z)
 	return not t["water"] and (t["node"] as Dictionary).is_empty()
@@ -96,7 +96,7 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 	var key := "%d|%s" % [d.seed_value, place]
 	if _layouts.has(key):
 		return _layouts[key]
-	var out := {"fire": Vector2i(-1, -1), "stalls": []}
+	var out := {"fire": GameWorldGen.NOWHERE, "stalls": []}
 	var a := GameWorldGen.anchor(place)
 	if not a.is_empty():
 		var ax := int(a["x"])

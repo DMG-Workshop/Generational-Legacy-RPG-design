@@ -71,7 +71,7 @@ func _scan(d: GameDynasty, pred: Callable, radius: int = 150) -> Vector2i:
 					continue
 				var x := b.x + dx
 				var z := b.y + dz
-				if GameWorldGen.in_bounds(x, z) and pred.call(surf, x, z):
+				if GameWorldGen.in_world(x, z) and pred.call(surf, x, z):
 					return Vector2i(x, z)
 	return Vector2i(-1, -1)
 

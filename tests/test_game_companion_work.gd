@@ -51,7 +51,7 @@ func _grove(d: GameDynasty) -> Vector2:
 			var ang := float(k) / 16.0 * TAU
 			var x := int(a["x"]) + int(round(cos(ang) * r))
 			var z := int(a["z"]) + int(round(sin(ang) * r))
-			if not GameWorldGen.in_bounds(x, z) or GameWorldGen.in_anchor_ground(x, z) or GameWorldGen.tile(d, x, z)["water"]:
+			if not GameWorldGen.in_world(x, z) or GameWorldGen.in_anchor_ground(x, z) or GameWorldGen.tile(d, x, z)["water"]:
 				continue
 			if Vector2(x - int(a["x"]), z - int(a["z"])).length() < GameWalls.radius("hearthmere") + 6.0:
 				continue   # (the town's wall is in the way: a grove beside it is out of reach of the trees on its far side)

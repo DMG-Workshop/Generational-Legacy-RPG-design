@@ -71,7 +71,7 @@ func test_grid() -> void:
 	var d := _fresh()
 	var n := GameWorldMap.cells()
 	var g := GameWorldMap.grid(d)
-	ok(n == int(ceil(float(GameWorldGen.size()) / float(int(GameWorldMap.setting("step"))))) and g.size() == n and (g[0] as Array).size() == n, "a grid of %d by %d cells" % [n, n])
+	ok(n == int(ceil(float(GameWorldGen.home_size()) / float(int(GameWorldMap.setting("step"))))) and g.size() == n and (g[0] as Array).size() == n, "a grid of %d by %d cells" % [n, n])
 	var kinds := TileView.kinds()
 	var bad := 0
 	for row in g:
@@ -134,7 +134,7 @@ func test_trials() -> void:
 	var ms := GameWorldMap.trial_markers(d)
 	ok(ms.size() == 1 and str(ms[0]["id"]) == id and not bool(ms[0]["passed"]), "the first step of the way in puts the trial's site on the map")
 	var m: Dictionary = ms[0]
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	ok(int(m["x"]) >= 0 and int(m["z"]) >= 0 and int(m["x"]) < n and int(m["z"]) < n, "the site is inside the world (%d, %d)" % [int(m["x"]), int(m["z"])])
 	ok(GameWorldMap.kind_at(d, m["cell"].x, m["cell"].y) != "water", "and never under water")
 	ok(JSON.stringify(GameWorldMap.trial_markers(d)) == JSON.stringify(ms), "the same seed gives the same site")

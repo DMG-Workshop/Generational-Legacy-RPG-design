@@ -269,7 +269,7 @@ func test_space_and_snap() -> void:
 	# a room's bounds are read from its cells
 	var b := cam.bounds_for("world/hearthmere/store", GameInterior.cells("world/hearthmere/store"))
 	ok(b.size.x > 3.0 and b.size.y > 3.0 and b.size.x < 100.0, "an interior's bounds are the box round its cells: %s" % str(b))
-	ok(cam.bounds_for("world", {}).size == Vector2(GameWorldGen.size(), GameWorldGen.size()), "and the world's are the world's square")
+	ok(cam.bounds_for("world", {}).size == Vector2(GameWorldGen.home_size(), GameWorldGen.home_size()), "and the world's are the world's square")
 
 
 func test_reduced_motion() -> void:

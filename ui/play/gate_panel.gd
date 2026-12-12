@@ -37,7 +37,7 @@ func _ready() -> void:
 
 
 func _at() -> Vector2i:
-	return sandbox.heir if sandbox != null else Vector2i(-1, -1)
+	return sandbox.heir if sandbox != null else GameWorldGen.NOWHERE
 
 
 func _wrapped(text: String, size: int, color: Color) -> Label:

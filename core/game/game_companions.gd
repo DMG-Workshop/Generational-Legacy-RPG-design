@@ -610,7 +610,7 @@ static func scan(d: GameDynasty, post: Vector2, claimed: Dictionary = {}) -> Arr
 				continue
 			var x := int(floor(post.x)) + dx
 			var z := int(floor(post.y)) + dz
-			if not GameWorldGen.in_bounds(x, z) or claimed.has(node_key(x, z)) or depleted(d, x, z):
+			if not GameWorldGen.in_world(x, z) or claimed.has(node_key(x, z)) or depleted(d, x, z):
 				continue
 			var t := GameWorldGen.tile(d, x, z)
 			var n: Dictionary = t["node"]

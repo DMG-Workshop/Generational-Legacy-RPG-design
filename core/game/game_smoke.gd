@@ -96,7 +96,7 @@ static func load_state(v: Variant, now: float) -> Dictionary:
 	for k in ["x", "z", "until"]:
 		if not s.has(k) or typeof(s[k]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(s[k])):
 			return {}
-	if not GameWorldGen.in_bounds(int(floor(float(s["x"]))), int(floor(float(s["z"])))):
+	if not GameWorldGen.in_world(int(floor(float(s["x"]))), int(floor(float(s["z"])))):
 		return {}
 	var until := float(s["until"])
 	if until <= now:

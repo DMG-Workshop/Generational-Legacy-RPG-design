@@ -29,12 +29,12 @@ var drop_warned: Dictionary = {}   # drops already said to be too heavy (uid -> 
 var drop_news: Array = []          # what the ground's loot just told ({text, kind, bad}) for the screen to toast, oldest first; the screen empties it
 var armed: Dictionary = {}       # landmarks whose approach has already set their guards on the heir this visit (id -> their range); runtime only
 var heir_y := GameBuild.SURFACE    # the heir's layer: the surface, or a storey above it (-2 and up); never saved, a visit starts on the ground
-var walk_goal := Vector2i(-1, -1)  # the tile a walk in legs is going to (GameTravel.walk), (-1, -1) for none; never saved
+var walk_goal := GameWorldGen.NOWHERE  # the tile a walk in legs is going to (GameTravel.walk), NOWHERE for none; never saved
 var walk_place := ""               # the town that walk is for
 var walk_replans := 0              # how many times it has been planned again after being stopped
 var _occupied := {}                # "x,z" -> true, the tiles a creature stands on at spawn time
 var camp: Dictionary = {}          # the camp pitched on the open world (GameCamp): {x, z, since, rests, cooks}, {} for none; runtime only, never saved
-var delve_at := Vector2i(-1, -1)   # the entrance of the mine or cave the heir is down (GameDelve), (-1, -1) for none; runtime only
+var delve_at := GameWorldGen.NOWHERE   # the entrance of the mine or cave the heir is down (GameDelve), NOWHERE for none; runtime only
 var delve_y := 0                   # the depth the heir stands at down there (GameDelve); runtime only
 
 
@@ -44,11 +44,11 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	s.d = dyn
 	var w := GameSpaces.where(dyn)
 	var t := Vector2i(int(w["x"]), int(w["z"]))
-	if t.x < 0 or t.y < 0:
+	if GameWorldGen.is_nowhere(t):
 		var a := GameWorldGen.anchor(dyn.world.location)
 		t = Vector2i(int(a.get("x", 0)), int(a.get("z", 0)))
 	var back := s._remembered()
-	if back != Vector2i(-1, -1):
+	if back != GameWorldGen.NOWHERE:
 		t = back
 	var got_away := false
 	if not dyn.sandbox_escape.is_empty() and dyn.battle == null:
@@ -76,7 +76,7 @@ static func load_at(v: Variant) -> Dictionary:
 		return {}
 	var x := int(v["x"])
 	var z := int(v["z"])
-	if not GameWorldGen.in_bounds(x, z):
+	if not GameWorldGen.in_world(x, z):
 		return {}
 	return {"x": x, "z": z, "gen": int(v["gen"]), "place": str(v["place"])}
 
@@ -86,10 +86,10 @@ static func load_at(v: Variant) -> Dictionary:
 func _remembered() -> Vector2i:
 	var at := d.sandbox_at
 	if at.is_empty() or int(at["gen"]) != d.gen or str(at["place"]) != str(d.world.location):
-		return Vector2i(-1, -1)
+		return GameWorldGen.NOWHERE
 	var t := Vector2i(int(at["x"]), int(at["z"]))
 	if not GamePath.passable(GamePath.world_ground(d), Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
-		return Vector2i(-1, -1)
+		return GameWorldGen.NOWHERE
 	return t
 
 
@@ -178,7 +178,7 @@ func can_step(dx: int, dz: int) -> Dictionary:
 		if not GameInterior.passable(interior, to.x, to.y) or (diagonal and not (GameInterior.passable(interior, heir.x + dx, heir.y) and GameInterior.passable(interior, heir.x, heir.y + dz))):
 			return {"ok": false, "why": _text("blocked")}
 		return {"ok": true, "why": ""}
-	if not GameWorldGen.in_bounds(to.x, to.y):
+	if not GameWorldGen.in_world(to.x, to.y):
 		return {"ok": false, "why": _text("edge")}
 	var ground := GamePath.world_ground(d)
 	if storey() > 0:
@@ -338,7 +338,7 @@ func refresh() -> void:
 			var x := heir.x + dx
 			var z := heir.y + dz
 			var k := _key(x, z)
-			if _occupied.has(k) or not GameWorldGen.in_bounds(x, z):
+			if _occupied.has(k) or not GameWorldGen.in_world(x, z):
 				continue
 			if Vector2(dx, dz).length() < safe:
 				continue
@@ -817,7 +817,7 @@ func name_at(fx: float, fz: float) -> Dictionary:
 		if found["best"].is_empty():   # a standing tree, named by its species so the thing menu can offer to fell it
 			var tx := floori(fx)
 			var tz := floori(fz)
-			if GameWorldGen.in_bounds(tx, tz) and not GameWoods.is_down(d, tx, tz) and GameBuild.kind_at(d, tx, GameBuild.SURFACE, tz) == "":
+			if GameWorldGen.in_world(tx, tz) and not GameWoods.is_down(d, tx, tz) and GameBuild.kind_at(d, tx, GameBuild.SURFACE, tz) == "":
 				var sp := GameWoods.species_at(d, tx, tz)
 				if sp != "":
 					consider.call("tree", GameWoods.name_of(sp), float(tx) + 0.5, float(tz) + 0.5, 0.5, sp)
@@ -826,7 +826,7 @@ func name_at(fx: float, fz: float) -> Dictionary:
 			if not b.is_empty():
 				consider.call("building", _building_name(b), fx, fz)
 		if found["best"].is_empty():   # open water, named so the thing menu can offer to fish it
-			var body := GameWorldGen.body_at(d.seed_value, int(floor(fx)), int(floor(fz))) if GameWorldGen.in_bounds(int(floor(fx)), int(floor(fz))) else ""
+			var body := GameWorldGen.body_at(d.seed_value, int(floor(fx)), int(floor(fz))) if GameWorldGen.in_world(int(floor(fx)), int(floor(fz))) else ""
 			if GameWorldGen.is_water(body):
 				found["best"] = {"kind": "water", "name": GameFishing.water_name(body).left(1).to_upper() + GameFishing.water_name(body).substr(1), "id": body}
 	return found["best"]
@@ -1110,7 +1110,7 @@ func set_route(target: Vector2i) -> Dictionary:
 		return {"ok": false, "why": _text("upstairs_route"), "steps": 0}
 	if target == heir:
 		return {"ok": true, "why": "", "steps": 0}
-	if not GameWorldGen.in_bounds(target.x, target.y):
+	if not GameWorldGen.in_world(target.x, target.y):
 		return {"ok": false, "why": _text("edge"), "steps": 0}
 	var found := GamePath.find(GamePath.world_ground(d), Vector3i(heir.x, -1, heir.y), Vector3i(target.x, -1, target.y),
 		"walker", int(setting("route_nodes")))
@@ -1331,7 +1331,7 @@ func forage() -> Dictionary:
 ## Fells a tree (GameWoods.chop): the one at `target` when it stands within reach of the heir, else the nearest one in reach. Not
 ## indoors, upstairs or in a fight. {ok, text, x, z, lines, ended?}: the tile goes to `dirty` (a stump now), the line to the log; the
 ## seconds it took ran on the world clock, and `ended` says those years ended the heir's life. Never called by the autopilot.
-func chop(target: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+func chop(target: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	if space != "world":
 		return {"ok": false, "text": GameWoods.text("indoors")}
 	if storey() > 0:
@@ -1339,7 +1339,7 @@ func chop(target: Vector2i = Vector2i(-1, -1)) -> Dictionary:
 	if d.battle != null:
 		return {"ok": false, "text": GameWoods.text("fight")}
 	var at := target
-	if at.x < 0 or Vector2(at - heir).length() > float(GameWoods.setting("reach")) or GameWoods.species_at(d, at.x, at.y) == "":
+	if GameWorldGen.is_nowhere(at) or Vector2(at - heir).length() > float(GameWoods.setting("reach")) or GameWoods.species_at(d, at.x, at.y) == "":
 		var t := GameWoods.nearest(d, heir.x, heir.y)
 		if t.is_empty():
 			return {"ok": false, "text": GameWoods.text("no_tree")}
@@ -1574,7 +1574,7 @@ func _escape_tile(from: Vector2) -> Vector2i:
 	var best := heir
 	for i in range(1, int(setting("escape_tiles")) + 1):
 		var t := Vector2i(floori(heir_point().x + dir.x * float(i)), floori(heir_point().y + dir.y * float(i)))
-		if not GameWorldGen.in_bounds(t.x, t.y) or not GamePath.passable(ground, Vector3i(t.x, GameBuild.SURFACE, t.y), mover):
+		if not GameWorldGen.in_world(t.x, t.y) or not GamePath.passable(ground, Vector3i(t.x, GameBuild.SURFACE, t.y), mover):
 			break
 		best = t
 	return best
@@ -1623,7 +1623,7 @@ func _leave_loot() -> void:
 
 ## A tile a drop may land on: in the world and one a walker can stand on.
 func _drop_ok(t: Vector2i) -> bool:
-	if not GameWorldGen.in_bounds(t.x, t.y):
+	if not GameWorldGen.in_world(t.x, t.y):
 		return false
 	return GamePath.passable(GamePath.world_ground(d), Vector3i(t.x, GameBuild.SURFACE, t.y), GamePath.data()["movers"]["walker"])
 

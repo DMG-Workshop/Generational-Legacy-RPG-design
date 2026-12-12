@@ -118,7 +118,7 @@ func _open_ground(sb: GameSandbox) -> void:
 	for dx in range(0, 600, 7):
 		var x := home.x + dx + 40
 		var z := home.y + 40
-		var clear := GameWorldGen.in_bounds(x, z - 12)
+		var clear := GameWorldGen.in_world(x, z - 12)
 		for ox in range(-9, 10):
 			for oz in range(-9, 10):
 				if not GameTown.at(x + ox, z + oz).is_empty():

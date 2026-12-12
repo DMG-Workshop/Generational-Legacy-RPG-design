@@ -183,7 +183,7 @@ func _house(seed_value: int = 7) -> GameDynasty:
 
 ## The first tile (searching the world on a grid) for which `want` holds on its tile record.
 func _find(d: GameDynasty, want: Callable) -> Vector2i:
-	var n := GameWorldGen.size()
+	var n := GameWorldGen.home_size()
 	for z in range(3, n - 3, 9):
 		for x in range(3, n - 3, 9):
 			var t := GameWorldGen.tile(d, x, z)

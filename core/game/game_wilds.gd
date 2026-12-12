@@ -161,7 +161,7 @@ static func _pick(rows: Array, u: float, seed_value: int, x: int, z: int, h: int
 static func ground_glyph(seed_value: int, t: Dictionary) -> String:
 	var x := int(t["x"])
 	var z := int(t["z"])
-	if not GameWorldGen.in_bounds(x, z):
+	if not GameWorldGen.in_world(x, z):
 		return ""
 	var body := str(t.get("body", ""))
 	var h := int(t.get("height", 0))

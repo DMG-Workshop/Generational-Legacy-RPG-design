@@ -116,7 +116,7 @@ static func _ensure(d: GameDynasty) -> void:
 	for g in data()["gates"]:
 		var id := str(g["id"])
 		var t := _find(d, g)
-		if t.x < 0:
+		if GameWorldGen.is_nowhere(t):
 			continue
 		var f := _front(d, t.x, t.y)
 		_placed[id] = {"x": t.x, "z": t.y, "fx": f.x, "fz": f.y}
@@ -133,15 +133,15 @@ static func _nominal(g: Dictionary) -> Vector2i:
 		return Vector2i(int(t[0]), int(t[1]))
 	var an := GameWorldGen.anchor(str(a.get("place", "")))
 	if an.is_empty():
-		return Vector2i(-1, -1)
+		return GameWorldGen.NOWHERE
 	return Vector2i(int(an["x"]) + int(a.get("at", [0, 0])[0]), int(an["z"]) + int(a.get("at", [0, 0])[1]))
 
 
 static func _find(d: GameDynasty, g: Dictionary) -> Vector2i:
 	var n := _nominal(g)
-	if n.x < 0:
-		return Vector2i(-1, -1)
-	var best := Vector2i(-1, -1)
+	if GameWorldGen.is_nowhere(n):
+		return GameWorldGen.NOWHERE
+	var best := GameWorldGen.NOWHERE
 	for r in range(0, int(setting("search")) + 1):
 		for dz in range(-r, r + 1):
 			for dx in range(-r, r + 1):
@@ -181,7 +181,7 @@ static func blocks(d: GameDynasty, x: int, z: int) -> bool:
 
 ## Whether a tile is plain walkable ground as the land makes it: dry, no node, no wall, no building.
 static func _plain(d: GameDynasty, x: int, z: int) -> bool:
-	if not GameWorldGen.in_bounds(x, z):
+	if not GameWorldGen.in_world(x, z):
 		return false
 	var t := GameWorldGen.tile(d, x, z)
 	if bool(t["water"]) or not (t["node"] as Dictionary).is_empty():
@@ -192,8 +192,7 @@ static func _plain(d: GameDynasty, x: int, z: int) -> bool:
 
 
 static func _spot_ok(d: GameDynasty, x: int, z: int) -> bool:
-	var size := GameWorldGen.size()
-	if x < 6 or z < 6 or x >= size - 6 or z >= size - 6:
+	if not GameWorldGen.in_home(x, z, 6):
 		return false
 	var lo := 1 << 30
 	var hi := -(1 << 30)
@@ -249,13 +248,13 @@ static func all(d: GameDynasty) -> Array:
 ## The tile of a gate's passage.
 static func tile_of(d: GameDynasty, id: String) -> Vector2i:
 	var p := placed(d, id)
-	return Vector2i(-1, -1) if p.is_empty() else Vector2i(int(p["x"]), int(p["z"]))
+	return GameWorldGen.NOWHERE if p.is_empty() else Vector2i(int(p["x"]), int(p["z"]))
 
 
 ## The tile a traveller comes out on in front of a gate.
 static func front_of(d: GameDynasty, id: String) -> Vector2i:
 	var p := placed(d, id)
-	return Vector2i(-1, -1) if p.is_empty() else Vector2i(int(p["fx"]), int(p["fz"]))
+	return GameWorldGen.NOWHERE if p.is_empty() else Vector2i(int(p["fx"]), int(p["fz"]))
 
 
 ## Whether a tile is under or just round a gate (the landmarks of the wilds keep off it).
@@ -271,7 +270,7 @@ static func claims(d: GameDynasty, x: int, z: int, margin: int = 3) -> bool:
 ## The place a gate is nearest, as its name: "near Hearthmere".
 static func place_name(d: GameDynasty, id: String) -> String:
 	var t := tile_of(d, id)
-	if t.x < 0:
+	if GameWorldGen.is_nowhere(t):
 		return ""
 	var near := GameWorldGen.nearest_anchor(float(t.x), float(t.y))
 	if (near["anchor"] as Dictionary).is_empty():
@@ -282,7 +281,7 @@ static func place_name(d: GameDynasty, id: String) -> String:
 static func distance(d: GameDynasty, a: String, b: String) -> int:
 	var p := tile_of(d, a)
 	var q := tile_of(d, b)
-	if p.x < 0 or q.x < 0:
+	if GameWorldGen.is_nowhere(p) or GameWorldGen.is_nowhere(q):
 		return 0
 	return int(round(Vector2(p - q).length()))
 
@@ -585,7 +584,7 @@ static func markers(d: GameDynasty) -> Array:
 # ---------------------------------------------------------------- repair
 
 static func _near_gate(d: GameDynasty, id: String, at: Vector2i) -> bool:
-	if at.x < 0 and at.y < 0:
+	if GameWorldGen.is_nowhere(at):
 		return true   # no position given (a tool or a test): the caller has checked
 	var t := tile_of(d, id)
 	return Vector2(at - t).length() <= float(setting("reach")) + 0.001
@@ -613,7 +612,7 @@ static func repair_cost(d: GameDynasty, id: String, slot: int, st: String) -> Di
 
 
 ## What repairing a slot would be: {ok, why, rune, state, silver, gold}. Nothing is spent.
-static func inscribe_plan(d: GameDynasty, id: String, slot: int, at: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+static func inscribe_plan(d: GameDynasty, id: String, slot: int, at: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	if not has(id) or placed(d, id).is_empty():
 		return {"ok": false, "why": text("no_gate")}
 	if slot < 0 or slot >= slot_count(id):
@@ -640,7 +639,7 @@ static func inscribe_plan(d: GameDynasty, id: String, slot: int, at: Vector2i = 
 
 ## Cuts a slot's rune again and inlays it with silver: spends the silver and the gold and records the repair (the slot is whole from this year on).
 ## A realm's gate that is lit by it opens the realm's flag (GameRealms.open_gate). {ok, text}.
-static func inscribe(d: GameDynasty, id: String, slot: int, at: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+static func inscribe(d: GameDynasty, id: String, slot: int, at: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	var plan := inscribe_plan(d, id, slot, at)
 	if not bool(plan["ok"]):
 		return {"ok": false, "text": str(plan["why"])}
@@ -662,7 +661,7 @@ static func inscribe(d: GameDynasty, id: String, slot: int, at: Vector2i = Vecto
 
 
 ## Copies a rune from a slot that can still be read (whole or worn): learns it for nothing. {ok, text}.
-static func copy_rune(d: GameDynasty, id: String, slot: int, at: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+static func copy_rune(d: GameDynasty, id: String, slot: int, at: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	if not has(id) or slot < 0 or slot >= slot_count(id):
 		return {"ok": false, "text": text("no_slot")}
 	var rune := str(runes_of(id)[slot])
@@ -685,7 +684,7 @@ static func silver_price(d: GameDynasty) -> int:
 
 
 ## Why silver cannot be bought at a gate now ("" when it can).
-static func buy_silver_why(d: GameDynasty, id: String, n: int, at: Vector2i = Vector2i(-1, -1)) -> String:
+static func buy_silver_why(d: GameDynasty, id: String, n: int, at: Vector2i = GameWorldGen.NOWHERE) -> String:
 	if not bool(def(id).get("trader", false)):
 		return text("no_trader")
 	if not _near_gate(d, id, at):
@@ -698,7 +697,7 @@ static func buy_silver_why(d: GameDynasty, id: String, n: int, at: Vector2i = Ve
 
 
 ## Buys silver from the road smith at a town's gate. {ok, text}.
-static func buy_silver(d: GameDynasty, id: String, n: int, at: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+static func buy_silver(d: GameDynasty, id: String, n: int, at: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	var why := buy_silver_why(d, id, n, at)
 	if why != "":
 		return {"ok": false, "text": why}
@@ -739,7 +738,7 @@ static func _close_guard(d: GameDynasty, id: String) -> void:
 
 
 ## Posts a party member at a gate: it takes the `guard` order, and no thief strips the gate from then on while they serve. {ok, text}.
-static func assign_guard(d: GameDynasty, id: String, member: String, at: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+static func assign_guard(d: GameDynasty, id: String, member: String, at: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	if not has(id):
 		return {"ok": false, "text": text("no_gate")}
 	if not d.party.has_member(member):

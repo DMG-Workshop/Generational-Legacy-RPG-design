@@ -663,7 +663,7 @@ static func spawn(d: GameDynasty, id: String, sb: GameSandbox = null) -> Diction
 	var nm := str(c["name"]).to_lower()
 	if _outdoors(sb) and GameBehaviour.data()["creatures"].has(id):
 		var t := _free_near(sb)
-		if t == Vector2i(-1, -1):
+		if t == GameWorldGen.NOWHERE:
 			return _no(text("spawn_no_room"))
 		var agent := GameBehaviour.new_agent(sb.next_uid, id, float(t.x) + 0.5, float(t.y) + 0.5)
 		agent["level"] = maxi(1, d.heir.level)
@@ -686,7 +686,7 @@ static func _free_near(sb: GameSandbox) -> Vector2i:
 	var ground := GamePath.world_ground(sb.d)
 	var want := float(setting("spawn_range"))
 	var reach := int(setting("spawn_search"))
-	var best := Vector2i(-1, -1)
+	var best := GameWorldGen.NOWHERE
 	var best_d := INF
 	var taken := {}
 	for a in sb.creatures:
@@ -695,7 +695,7 @@ static func _free_near(sb: GameSandbox) -> Vector2i:
 		for dx in range(-reach, reach + 1):
 			var t := sb.heir + Vector2i(dx, dz)
 			var far := Vector2(dx, dz).length()
-			if far < 2.0 or taken.has(t) or not GameWorldGen.in_bounds(t.x, t.y):
+			if far < 2.0 or taken.has(t) or not GameWorldGen.in_world(t.x, t.y):
 				continue
 			if not GamePath.passable(ground, Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
 				continue
@@ -791,7 +791,7 @@ static func _fill(sb: GameSandbox, cap: int) -> void:
 	for dz in range(-radius, radius + 1):
 		for dx in range(-radius, radius + 1):
 			var t := sb.heir + Vector2i(dx, dz)
-			if Vector2(dx, dz).length() < 2.0 or taken.has(t) or not GameWorldGen.in_bounds(t.x, t.y) or GameSandbox.in_town(t.x, t.y):
+			if Vector2(dx, dz).length() < 2.0 or taken.has(t) or not GameWorldGen.in_world(t.x, t.y) or GameSandbox.in_town(t.x, t.y):
 				continue
 			if GameSmoke.covers(d, float(t.x) + 0.5, float(t.y) + 0.5):
 				continue
@@ -883,10 +883,10 @@ static func teleport(d: GameDynasty, id: String, sb: GameSandbox = null) -> Dict
 		sb.remember()
 		sb.log.append({"kind": "travel", "text": line})
 	else:
-		var from := Vector2i(-1, -1)
+		var from := GameWorldGen.NOWHERE
 		if not d.sandbox_at.is_empty():
 			from = Vector2i(int(d.sandbox_at["x"]), int(d.sandbox_at["z"]))
-		if from == Vector2i(-1, -1):
+		if from == GameWorldGen.NOWHERE:
 			from = GameTravel.anchor_tile(str(d.world.location))
 		var to := GameTravel.arrival_tile(from, id)
 		var first: bool = id not in d.world.visited

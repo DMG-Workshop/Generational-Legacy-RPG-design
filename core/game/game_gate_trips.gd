@@ -6,7 +6,7 @@
 class_name GameGateTrips
 extends RefCounted
 
-const NONE := Vector2i(-1, -1)
+const NONE := GameWorldGen.NOWHERE
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:

@@ -25,11 +25,11 @@ var dynasty: GameDynasty
 var sb: GameSandbox = null          # the open world as it runs, for Walk there and Book travel (none: the card only pins)
 var on_line: Callable = Callable()  # called with the line to say when a walk starts or a coach is booked (the panel then closes)
 var on_change: Callable = Callable()   # called after the family's pins change, so the screen can save
-var heir_tile := Vector2i(-1, -1)   # where the heir stands on the open world, if shown
+var heir_tile := GameWorldGen.NOWHERE   # where the heir stands on the open world, if shown
 var selected := ""                  # the town whose card is up
 var selected_gate := ""             # or the waygate
 var selected_pin := 0               # or the family's own pin (its id)
-var selected_spot := Vector2i(-1, -1)   # or a bare spot of the map
+var selected_spot := GameWorldGen.NOWHERE   # or a bare spot of the map
 var view := GameMapView.new()       # the zoom and where the picture looks (never saved)
 var pin_row: HFlowContainer
 var gate_row: HFlowContainer
@@ -701,7 +701,7 @@ func select_pin(id: int) -> void:
 
 ## A tap on bare ground: its card offers a pin there.
 func select_spot(tile: Vector2i) -> void:
-	if not GameWorldGen.in_bounds(tile.x, tile.y):
+	if not GameWorldGen.in_home(tile.x, tile.y):
 		return
 	_clear_selection()
 	selected_spot = tile

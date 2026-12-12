@@ -84,7 +84,7 @@ static func spot(d: GameDynasty, x: int, z: int) -> Dictionary:
 		for dx in range(-span, span + 1):
 			var wx := x + dx
 			var wz := z + dz
-			if (dx == 0 and dz == 0) or not GameWorldGen.in_bounds(wx, wz):
+			if (dx == 0 and dz == 0) or not GameWorldGen.in_world(wx, wz):
 				continue
 			var dist := Vector2(dx, dz).length()
 			if dist > reach or dist >= best_dist:

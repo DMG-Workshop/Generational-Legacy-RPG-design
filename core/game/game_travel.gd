@@ -8,7 +8,7 @@
 class_name GameTravel
 extends RefCounted
 
-const NONE := Vector2i(-1, -1)
+const NONE := GameWorldGen.NOWHERE
 
 
 static func setting(key: String) -> Variant:
@@ -285,7 +285,7 @@ static func _snap(ground: Dictionary, t: Vector2i) -> Vector2i:
 				if maxi(absi(dx), absi(dz)) != r:
 					continue
 				var c := t + Vector2i(dx, dz)
-				if GameWorldGen.in_bounds(c.x, c.y) and GamePath.passable(ground, Vector3i(c.x, -1, c.y), mover):
+				if GameWorldGen.in_world(c.x, c.y) and GamePath.passable(ground, Vector3i(c.x, -1, c.y), mover):
 					return c
 	return NONE
 
@@ -319,7 +319,7 @@ static func clean_pin(v: Variant) -> Dictionary:
 				return {}
 		var x := int(p["x"])
 		var z := int(p["z"])
-		if not GameWorldGen.in_bounds(x, z):
+		if not GameWorldGen.in_world(x, z):
 			return {}
 		var nm := str(p.get("name", "")) if typeof(p.get("name", "")) == TYPE_STRING else ""
 		return {"x": x, "z": z, "name": nm.substr(0, int(pin_setting("pin_name_max")))}

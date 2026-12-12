@@ -12,7 +12,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
 
 static var _owner := 0              # the dynasty the facts below belong to
-static var _start := Vector2i(-1, -1)
+static var _start := GameWorldGen.NOWHERE
 static var _marker := GameGoal.NONE   # the guided start's marker (worked out once per dynasty)
 static var facts := {}              # the guided start's yes-or-no facts (GameTutorial.CONTEXT)
 static var skipped := {}            # goal key -> true: set aside by the goal key until all are (then it starts over)
@@ -24,7 +24,7 @@ static var _tip_id := ""
 ## Forgets everything (a new dynasty, a test).
 static func reset() -> void:
 	_owner = 0
-	_start = Vector2i(-1, -1)
+	_start = GameWorldGen.NOWHERE
 	_marker = GameGoal.NONE
 	facts = {}
 	skipped = {}
@@ -45,7 +45,7 @@ static func observe(d: GameDynasty, sb: GameSandbox) -> void:
 	if _owner != d.get_instance_id():
 		reset()
 		_owner = d.get_instance_id()
-	if _start == Vector2i(-1, -1):
+	if _start == GameWorldGen.NOWHERE:
 		_start = from_tile(sb)
 	if from_tile(sb) != _start:
 		facts["moved"] = true

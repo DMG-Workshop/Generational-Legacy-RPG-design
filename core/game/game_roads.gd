@@ -42,7 +42,7 @@ static func text(key: String, vals: Dictionary = {}) -> String:
 
 
 static func _key(x: int, z: int) -> int:
-	return x * 2097152 + z
+	return GameWorldGen.tile_key(x, z)
 
 
 # ---------------------------------------------------------------- the links
@@ -100,7 +100,7 @@ static func lane(x: int, z: int) -> bool:
 
 ## Whether a tile is a road: on a road line, dry land, and not on the ground of a place or plot.
 static func on_road(d: GameDynasty, x: int, z: int) -> bool:
-	if not GameWorldGen.in_bounds(x, z) or not lane(x, z):
+	if not GameWorldGen.in_world(x, z) or not lane(x, z):
 		return false
 	if GameWorldGen.body_at(d.seed_value, x, z) != "" or GameWorldGen.in_anchor_ground(x, z):
 		return false
@@ -212,7 +212,7 @@ static func _ground(id: String) -> float:
 
 ## Whether a post may stand on a tile: dry, free of a node, a road, a wall or a place's ground, and not taken.
 static func _free(d: GameDynasty, x: int, z: int, taken: Dictionary) -> bool:
-	if not GameWorldGen.in_bounds(x, z) or taken.has(_key(x, z)) or lane(x, z):
+	if not GameWorldGen.in_world(x, z) or taken.has(_key(x, z)) or lane(x, z):
 		return false
 	if GameWorldGen.body_at(d.seed_value, x, z) != "" or GameWorldGen.in_anchor_ground(x, z) or GameWalls.cleared(x, z) or GameWalls.kind_at(x, z) != "":
 		return false
@@ -224,7 +224,7 @@ static func _spot(d: GameDynasty, p: Vector2, taken: Dictionary) -> Vector2i:
 	var s := int(setting("search"))
 	var cx := int(round(p.x))
 	var cz := int(round(p.y))
-	var best := Vector2i(-1, -1)
+	var best := GameWorldGen.NOWHERE
 	var best_d := 1e18
 	for dz in range(-s, s + 1):
 		for dx in range(-s, s + 1):
@@ -249,7 +249,7 @@ static func posts(d: GameDynasty) -> Array:
 	_post_at = {}
 	var taken := {}
 	var add := func(kind: String, tile: Vector2i, here: String, lines: Array) -> void:
-		if tile.x < 0:
+		if GameWorldGen.is_nowhere(tile):
 			return
 		taken[_key(tile.x, tile.y)] = true
 		var post := {"id": "sign:%d,%d" % [tile.x, tile.y], "kind": kind, "x": tile.x, "z": tile.y, "here": here, "lines": lines}

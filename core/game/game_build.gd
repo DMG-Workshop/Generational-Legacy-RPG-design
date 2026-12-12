@@ -100,7 +100,7 @@ static func check(d: GameDynasty, kind: String, x: int, y: int, z: int, timber: 
 		return text("out_of_range")
 	if is_roof and y >= SURFACE:
 		return text("roof_low")
-	if not GameWorldGen.in_bounds(x, z):
+	if not GameWorldGen.in_world(x, z):
 		return text("off_map")
 	if not in_claim(d, x, z):
 		return text("outside_claim", {"radius": int(claim_radius(d)), "place": str(base()["name"])})
@@ -586,7 +586,7 @@ static func load_state(v: Variant) -> Dictionary:
 		if c == null or typeof(v[k]) != TYPE_STRING or not pieces().has(str(v[k])):
 			continue
 		var cell: Vector3i = c
-		if cell.y < top_y() or cell.y > int(GameMine.setting("max_depth")) or not GameWorldGen.in_bounds(cell.x, cell.z):
+		if cell.y < top_y() or cell.y > int(GameMine.setting("max_depth")) or not GameWorldGen.in_world(cell.x, cell.z):
 			continue
 		out[key(cell.x, cell.y, cell.z)] = str(v[k])
 	return out

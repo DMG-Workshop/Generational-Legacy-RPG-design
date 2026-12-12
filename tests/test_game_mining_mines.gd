@@ -54,7 +54,7 @@ func hill_spot(d: GameDynasty, skip: Array = []) -> Vector2i:
 		for k in 96:
 			var ang := TAU * float(k) / 96.0
 			var p := a + Vector2i(int(cos(ang) * r), int(sin(ang) * r))
-			if p in skip or not GameWorldGen.in_bounds(p.x, p.y):
+			if p in skip or not GameWorldGen.in_world(p.x, p.y):
 				continue
 			if str(GameWorldGen.tile(d, p.x, p.y)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, p.x, p.y) == "":
 				return p
@@ -103,7 +103,7 @@ func test_open_rules() -> void:
 	for r in range(60, 600, 7):
 		for k in 64:
 			var p := a + Vector2i(int(cos(TAU * k / 64.0) * r), int(sin(TAU * k / 64.0) * r))
-			if not GameWorldGen.in_bounds(p.x, p.y) or GameBuild.in_claim(d, p.x, p.y):
+			if not GameWorldGen.in_world(p.x, p.y) or GameBuild.in_claim(d, p.x, p.y):
 				continue
 			var t := GameWorldGen.tile(d, p.x, p.y)
 			if str(t["biome"]) in ["plains", "grassland", "forest"] and not bool(t["water"]) and (t["node"] as Dictionary).is_empty() and not GameDelve._outcrop_near(d, p.x, p.y, int(GameDelve.cfg("mines")["outcrop_reach"])) and not GameSandbox.in_town(p.x, p.y) and not GameWorldGen.in_anchor_ground(p.x, p.y) and GameWildsSites.glyph_at(d, p.x, p.y) == "" and GameRoads.post_at(d, p.x, p.y).is_empty() and GameDelve.mouths_near(d, p.x, p.y, 13.0).is_empty():
@@ -116,7 +116,7 @@ func test_open_rules() -> void:
 	var wet := Vector2i(-1, -1)
 	for r in range(40, 900, 5):
 		var p := a + Vector2i(r, 0)
-		if GameWorldGen.in_bounds(p.x, p.y) and bool(GameWorldGen.tile(d, p.x, p.y)["water"]):
+		if GameWorldGen.in_world(p.x, p.y) and bool(GameWorldGen.tile(d, p.x, p.y)["water"]):
 			wet = p
 			break
 	if wet.x >= 0:
@@ -170,7 +170,7 @@ func test_open() -> void:
 	for r2 in range(40, 700, 3):
 		for k in 96:
 			var p := a + Vector2i(int(cos(TAU * k / 96.0) * r2), int(sin(TAU * k / 96.0) * r2))
-			if shaft.x < 0 and GameWorldGen.in_bounds(p.x, p.y) and not GameDelve._hill(str(GameWorldGen.tile(d2, p.x, p.y)["biome"])) and not GameBuild.in_claim(d2, p.x, p.y) and GameDelve.why_not_open(d2, p.x, p.y) == "":
+			if shaft.x < 0 and GameWorldGen.in_world(p.x, p.y) and not GameDelve._hill(str(GameWorldGen.tile(d2, p.x, p.y)["biome"])) and not GameBuild.in_claim(d2, p.x, p.y) and GameDelve.why_not_open(d2, p.x, p.y) == "":
 				shaft = p
 		if shaft.x >= 0:
 			break

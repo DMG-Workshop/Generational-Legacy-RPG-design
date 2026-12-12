@@ -191,7 +191,7 @@ static func _forage(d: GameDynasty, ctx: Dictionary) -> void:
 		var r := 14.0 + float(i % 5) * 5.0
 		var x := int(round(float(base["x"]) + cos(ang) * r))
 		var z := int(round(float(base["z"]) + sin(ang) * r))
-		if not GameWorldGen.in_bounds(x, z):
+		if not GameWorldGen.in_world(x, z):
 			continue
 		if bool(GameForage.forage(d, x, z)["ok"]):
 			_act(ctx)
