@@ -10,9 +10,10 @@ extends RefCounted
 const OFFSETS_SEARCH := 6
 
 static var _seed := -1
-static var _cells: Dictionary = {}     # Vector2i -> Array of landmarks
-static var _foot: Dictionary = {}      # x * 100003 + z -> glyph
-static var _by_id: Dictionary = {}
+static var _cells: Dictionary = {}     # GameWorldGen.tile_key of the cell -> Array of landmarks; the least recently used let go (settings.cell_keep)
+static var _stamp: Dictionary = {}     # the same keys -> when the cell was last asked for
+static var _tick := 0
+static var _foot: Dictionary = {}      # tile key -> glyph, of the fixed landmarks only (those of a cell are read from the cell)
 static var _fixed: Array = []
 static var _fixed_done := false
 
@@ -25,8 +26,8 @@ static func _ensure(d: GameDynasty) -> void:
 	if d.seed_value != _seed:
 		_seed = d.seed_value
 		_cells = {}
+		_stamp = {}
 		_foot = {}
-		_by_id = {}
 		_fixed = []
 		_fixed_done = false
 	if not _fixed_done:
@@ -35,19 +36,35 @@ static func _ensure(d: GameDynasty) -> void:
 
 
 static func _key(x: int, z: int) -> int:
-	return x * 100003 + z
+	return GameWorldGen.tile_key(x, z)
+
+
+## How many cells of landmarks are kept now (never more than settings.cell_keep once a call returns).
+static func cells_kept() -> int:
+	return _cells.size()
+
+
+## Lets every kept cell go (they come back, the same, when asked for).
+static func clear_cells() -> void:
+	_cells = {}
+	_stamp = {}
 
 
 static func make_id(x: int, z: int) -> String:
 	return "lm:%d:%d" % [x, z]
 
 
-## The tile an id names, or (-1, -1) for a text that is no landmark id.
+## The tile an id names, or GameWorldGen.NOWHERE for a text that is no landmark id (or one whose numbers do not fit a tile).
 static func parse_id(id: String) -> Vector2i:
 	var p := id.split(":")
-	if p.size() != 3 or p[0] != "lm" or not p[1].is_valid_int() or not p[2].is_valid_int():
+	if p.size() != 3 or p[0] != "lm" or not p[1].is_valid_int() or not p[2].is_valid_int() or p[1].length() > 11 or p[2].length() > 11:
 		return GameWorldGen.NOWHERE
-	return Vector2i(int(p[1]), int(p[2]))
+	var x := int(p[1])
+	var z := int(p[2])
+	if absi(x) > 0x7FFFFFFF or absi(z) > 0x7FFFFFFF:
+		return GameWorldGen.NOWHERE
+	var t := Vector2i(x, z)
+	return GameWorldGen.NOWHERE if t == GameWorldGen.NOWHERE else t
 
 
 # ---------------------------------------------------------------- placement
@@ -98,11 +115,6 @@ static func _footprint(kind: String, x: int, z: int) -> Array:
 static func _register(d: GameDynasty, kind: String, x: int, z: int, area: String) -> Dictionary:
 	var biome := GameWorldGen.biome_at(d.seed_value, x, z)
 	var lm := {"id": make_id(x, z), "kind": kind, "x": x, "z": z, "area": area, "biome": biome}
-	for f in _footprint(kind, x, z):
-		var k := _key(int(f[0]), int(f[1]))
-		if not _foot.has(k):
-			_foot[k] = str(f[2])
-	_by_id[lm["id"]] = lm
 	return lm
 
 
@@ -128,15 +140,24 @@ static func _place_fixed(d: GameDynasty) -> void:
 						if _spot_ok(d, kind, tx + dx, tz + dz, at_anchor and r == 0):
 							found = Vector2i(tx + dx, tz + dz)
 			if found.x >= 0:
-				_fixed.append(_register(d, kind, found.x, found.y, str(id)))
+				var lm := _register(d, kind, found.x, found.y, str(id))
+				_fixed.append(lm)
+				for ft in _footprint(kind, found.x, found.y):
+					var k := _key(int(ft[0]), int(ft[1]))
+					if not _foot.has(k):
+						_foot[k] = str(ft[2])
 
 
 ## The landmarks of one cell of the grid, worked out once.
 static func _cell(d: GameDynasty, cx: int, cz: int) -> Array:
 	_ensure(d)
-	var key := Vector2i(cx, cz)
+	var key := _key(cx, cz)
+	_tick += 1
+	_stamp[key] = _tick
 	if _cells.has(key):
 		return _cells[key]
+	if _cells.size() >= int(GameWilds.setting("cell_keep")):
+		_trim_cells()
 	var out: Array = []
 	_cells[key] = out
 	var cell := int(GameWilds.setting("cell"))
@@ -179,6 +200,17 @@ static func _cell(d: GameDynasty, cx: int, cz: int) -> Array:
 	return out
 
 
+## Lets the oldest quarter of the kept cells go (a cell is a pure function of the seed and its place, so it comes back the same).
+static func _trim_cells() -> void:
+	var order: Array = []
+	for k in _stamp:
+		order.append([int(_stamp[k]), k])
+	order.sort()
+	for i in maxi(1, order.size() / 4):
+		_cells.erase(order[i][1])
+		_stamp.erase(order[i][1])
+
+
 static func _cell_of(x: int, z: int) -> Vector2i:
 	var cell := int(GameWilds.setting("cell"))
 	return Vector2i(floori(float(x) / float(cell)), floori(float(z) / float(cell)))
@@ -187,9 +219,30 @@ static func _cell_of(x: int, z: int) -> Vector2i:
 ## The glyph a landmark draws on a tile, or "".
 static func glyph_at(d: GameDynasty, x: int, z: int) -> String:
 	_ensure(d)
+	var hit: Variant = _foot.get(_key(x, z))
+	if hit != null:
+		return str(hit)
 	var c := _cell_of(x, z)
-	_cell(d, c.x, c.y)
-	return str(_foot.get(_key(x, z), ""))
+	for cz in range(c.y - 1, c.y + 2):   # a landmark spills over its cell's edge by less than a cell (GameWilds.validate)
+		for cx in range(c.x - 1, c.x + 2):
+			for lm in _cell(d, cx, cz):
+				var g := _glyph_of(lm, x, z)
+				if g != "":
+					return g
+	return ""
+
+
+## The glyph a landmark has on a tile, or "".
+static func _glyph_of(lm: Dictionary, x: int, z: int) -> String:
+	var def := _def(str(lm["kind"]))
+	var c: Array = def["center"]
+	var j := z - int(lm["z"]) + int(c[1])
+	var i := x - int(lm["x"]) + int(c[0])
+	var rows: Array = def["layout"]
+	if j < 0 or j >= rows.size() or i < 0 or i >= (rows[j] as Array).size():
+		return ""
+	var g := str(rows[j][i])
+	return "" if g == "." else g
 
 
 ## Every landmark whose center is within `r` tiles of a point, nearest first.
@@ -219,9 +272,14 @@ static func get_landmark(d: GameDynasty, id: String) -> Dictionary:
 	if GameWorldGen.is_nowhere(t) or not GameWorldGen.in_world(t.x, t.y):
 		return {}
 	_ensure(d)
+	for lm in _fixed:
+		if str(lm["id"]) == id:
+			return lm
 	var c := _cell_of(t.x, t.y)
-	_cell(d, c.x, c.y)
-	return _by_id.get(id, {})
+	for lm in _cell(d, c.x, c.y):
+		if str(lm["id"]) == id:
+			return lm
+	return {}
 
 
 static func legend_of(lm: Dictionary) -> String:
@@ -308,11 +366,24 @@ static func discover_near(d: GameDynasty, x: int, z: int, r: float = -1.0) -> Ar
 			continue
 		var list: Array = d.wilds.get("found", [])
 		if list.size() >= int(GameWilds.setting("found_cap")):
-			break
+			list.remove_at(_farthest(list, x, z))   # a long walk never stops finding: the one furthest from here is forgotten
 		list.append(str(lm["id"]))
 		d.wilds["found"] = list
 		fresh.append(lm)
 	return fresh
+
+
+## The index of the found landmark whose tile is furthest from (x, z) (an id that names no tile counts as furthest).
+static func _farthest(list: Array, x: int, z: int) -> int:
+	var best := 0
+	var best_d := -1.0
+	for i in list.size():
+		var t := parse_id(str(list[i]))
+		var dist := INF if GameWorldGen.is_nowhere(t) else Vector2(float(t.x - x), float(t.y - z)).length()
+		if dist > best_d:
+			best_d = dist
+			best = i
+	return best
 
 
 static func used_info(d: GameDynasty, id: String) -> Dictionary:

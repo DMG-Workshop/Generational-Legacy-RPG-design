@@ -31,13 +31,13 @@ static func cells() -> int:
 ## The world's tile that stands for a cell: its middle.
 static func tile_of(cx: int, cz: int) -> Vector2i:
 	var step := int(setting("step"))
-	return Vector2i(mini(cx * step + step / 2, GameWorldGen.home_size() - 1), mini(cz * step + step / 2, GameWorldGen.home_size() - 1))
+	return Vector2i(clampi(cx * step + step / 2, 0, GameWorldGen.home_size() - 1), clampi(cz * step + step / 2, 0, GameWorldGen.home_size() - 1))
 
 
 ## The cell a tile falls in.
 static func cell_of(x: int, z: int) -> Vector2i:
 	var step := int(setting("step"))
-	return Vector2i(clampi(x / step, 0, cells() - 1), clampi(z / step, 0, cells() - 1))
+	return Vector2i(clampi(floori(float(x) / float(step)), 0, cells() - 1), clampi(floori(float(z) / float(step)), 0, cells() - 1))
 
 
 ## The kind of one cell: "water" or the biome at its middle tile.

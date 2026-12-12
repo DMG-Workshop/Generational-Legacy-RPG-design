@@ -139,7 +139,7 @@ func test_kept_heights() -> void:
 	var first: Array = []
 	for p in probe:
 		first.append(GameWorldGen.tile(d, p.x, p.y))
-	GameWorldGen._surf.clear()
+	GameWorldGen.clear_surface()
 	for i in probe.size():
 		var again := GameWorldGen.tile(d, probe[i].x, probe[i].y)
 		ok(again["height"] == first[i]["height"] and again["biome"] == first[i]["biome"] and again["water"] == first[i]["water"], "a tile is the same with the kept heights cleared (%s)" % str(probe[i]))
