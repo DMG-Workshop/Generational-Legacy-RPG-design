@@ -311,13 +311,16 @@ static func material_list(page: int = 0) -> Dictionary:
 	return _paged(_by_name(all), page)
 
 
-static func give_material(d: GameDynasty, id: String, n: int = -1) -> Dictionary:
+const DEFAULT_COUNT := -2147483648   # "no amount given" for give_material; any other number, a negative one too, is checked as an amount
+
+
+static func give_material(d: GameDynasty, id: String, n: int = DEFAULT_COUNT) -> Dictionary:
 	var why := tool_error(d, true)
 	if why != "":
 		return _no(why)
 	if not GameMaterials.has(id):
 		return _no(text("bad_material", {"id": id}))
-	if n < 0:
+	if n == DEFAULT_COUNT:
 		n = int(setting("material_step"))
 	if not _amount_ok(n, "max_count"):
 		return _no(text("bad_amount", {"max": GameText.num(int(setting("max_count")))}))
@@ -930,6 +933,11 @@ static func pass_torch(d: GameDynasty) -> Dictionary:
 
 # ---------------------------------------------------------------- the console
 
+## Whether a typed word is a whole number that fits (a longer one would overflow, and the engine complains).
+static func _whole(word: String) -> bool:
+	return word.is_valid_int() and word.length() <= 18
+
+
 ## The console's commands, in the order `help` lists them (each with its line in creative.json `commands`).
 const COMMANDS := ["help", "gold", "item", "potions", "material", "essence", "life", "age", "heal", "mana", "unkillable", "xp",
 	"levelup", "level", "freeze_xp", "feat", "featpoints", "spell", "skill", "skillpoints", "trait", "kill_all", "respawn", "spawn",
@@ -961,7 +969,7 @@ static func run_command(d: GameDynasty, line: String, sb: GameSandbox = null) ->
 				parts.append(str(data()["commands"][c]["usage"]))
 			return {"ok": true, "message": text("cmd_help", {"list": "; ".join(parts)})}
 		"gold", "potions", "xp", "levelup", "level", "featpoints", "skillpoints", "age":
-			if not a0.is_valid_int():
+			if not _whole(a0):
 				return _no(text("cmd_number", {"arg": a0}))
 			var n := int(a0)
 			match cmd:
@@ -975,9 +983,9 @@ static func run_command(d: GameDynasty, line: String, sb: GameSandbox = null) ->
 				_: return set_age(d, n)
 		"item": return give_item(d, a0)
 		"material", "essence", "house":
-			var n := -1 if cmd == "material" else 1
+			var n := DEFAULT_COUNT if cmd == "material" else 1
 			if args.size() > 1:
-				if not str(args[1]).is_valid_int():
+				if not _whole(str(args[1])):
 					return _no(text("cmd_number", {"arg": str(args[1])}))
 				n = int(args[1])
 			match cmd:
@@ -985,7 +993,7 @@ static func run_command(d: GameDynasty, line: String, sb: GameSandbox = null) ->
 				"essence": return give_essence(d, a0, n)
 				_: return house_level(d, a0, n)
 		"life":
-			if not (a0.begins_with("+") or a0.begins_with("-")) or not a0.substr(1).is_valid_int():
+			if not (a0.begins_with("+") or a0.begins_with("-")) or not _whole(a0.substr(1)):
 				return _no(text("cmd_life"))
 			var y := int(a0.substr(1))
 			return extend_life(d, y) if a0.begins_with("+") else reduce_life(d, y)
@@ -1008,7 +1016,7 @@ static func run_command(d: GameDynasty, line: String, sb: GameSandbox = null) ->
 		"boss": return boss(d, a0)
 		"win": return win_fight(d)
 		"time":
-			if not a0.is_valid_float():
+			if not a0.is_valid_float() or not is_finite(float(a0)):
 				return _no(text("cmd_number", {"arg": a0}))
 			return set_hour(d, float(a0))
 		"weather": return set_weather(d, a0.to_lower())

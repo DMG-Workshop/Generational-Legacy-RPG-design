@@ -143,13 +143,16 @@ static func guarded_loss(d: GameDynasty, loss: int) -> int:
 	return int(ceil(float(loss) * (1.0 - guard_cut(d))))
 
 
-## What this creature does now, for its entry: "" while it is an egg, young, unhappy or has no work.
-static func work_text(e: Dictionary) -> String:
+## What this creature does now, for its entry: "" while it is an egg, young, unhappy or has no work. With the dynasty the
+## gold is what the year really pays (season, farm skill, temper, realm), else the plain figure.
+static func work_text(e: Dictionary, d: GameDynasty = null) -> String:
 	var w := work_of(str(e.get("species", "")))
 	if w.is_empty() or work_share(e) <= 0.0:
 		return ""
 	var kind: Dictionary = data()["work"]["kinds"][str(w["kind"])]
-	var gold := float(w.get("gold", 0)) * work_share(e) * GameBreeding.trait_mult(e, "work_mult") * GameFarm.yield_mult(null, e)
+	var gold := float(w.get("gold", 0)) * work_share(e) * GameBreeding.trait_mult(e, "work_mult") * GameFarm.yield_mult(d, e)
+	if d != null:   # what yearly_work really pays: the studied beast's temper and a pen's realm
+		gold *= GameBeasts.mult(d, e, "work_mult") * GameRealms.flow(e)
 	var cut := int(round(float(data()["work"]["guard_cut_each"]) * work_share(e) * GameBreeding.trait_mult(e, "guard_mult") * 100.0))
 	return str(kind["about"]).format({"gold": GameText.num(int(ceil(gold))), "cut": str(cut)})
 
@@ -165,7 +168,7 @@ static func kinds_text(by_kind: Dictionary) -> String:
 static func keep_total(d: GameDynasty) -> int:
 	var due := 0.0
 	for e in d.roster:
-		due += yearly_keep(e, d)
+		due += yearly_keep(e, d) * GameRealms.flow(e)   # as on_years charges it: a pen in a realm is kept at its realm's pace
 	return int(ceil(due))
 
 

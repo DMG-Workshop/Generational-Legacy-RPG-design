@@ -241,6 +241,8 @@ static func fly_refusal(sb: GameSandbox, id: String) -> String:
 		v["where"] = ", ".join(PackedStringArray((GameShops.def(shop).get("towns", []) as Array).map(func(t): return GameTravel.name_of(str(t)))))
 		return text("fly_no_ship", v)
 	v["ship"] = ship_name(d)
+	if id == moored(d):   # the ship's own berth, wherever the heir stands: there is nowhere to fly
+		return text("fly_same", v)
 	if d.battle != null:
 		return text("fly_fight", v)
 	if sb.space != "world":
@@ -270,9 +272,10 @@ static func routes(sb: GameSandbox) -> Array:
 	var d := sb.d
 	var out: Array = []
 	var from := moored(d)
+	var here := GameTravel.town_at(sb.heir.x, sb.heir.y)
 	for t in GameTravel.towns():
 		var id := str(t)
-		if id == from or mast(id) == NONE:
+		if id == from or id == here or mast(id) == NONE:   # not the ship's own berth, nor the town the heir stands in
 			continue
 		var row := {"id": id, "name": GameTravel.name_of(id), "tiles": 0, "dir": "", "seconds": 0.0, "hours": 0.0, "gold": 0, "why": fly_refusal(sb, id)}
 		if owned(d):

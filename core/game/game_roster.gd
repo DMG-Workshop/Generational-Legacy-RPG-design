@@ -137,14 +137,14 @@ static func _species_pair(v: Variant) -> Array:
 
 ## What a kept creature is called on a screen: {name, stage, line}. The name and the stage are the title, the
 ## line says what it is and who found it. Text is in data/creatures/finding.json.
-static func describe(e: Dictionary) -> Dictionary:
+static func describe(e: Dictionary, d: GameDynasty = null) -> Dictionary:
 	var sp := str(e.get("species", ""))
 	var def := GameCombat.creature_def(sp)
 	var species := str(def.get("name", sp)).to_lower()
 	var key := "stage_" + (str(e.get("stage")) if GameRanch.STAGES.has(str(e.get("stage"))) else "young")
 	var stage := GameRanch.text(key, {"young": str(e.get("young", "")), "species": species})
 	var mood := int(e.get("mood", GameRanch.setting("start_mood")))
-	var work := GameRanch.work_text(e)
+	var work := GameRanch.work_text(e, d)
 	var grown: bool = str(e.get("stage")) in ["adult", "elder"]
 	var capital := stage.substr(0, 1).to_upper() + stage.substr(1)
 	var origin: String

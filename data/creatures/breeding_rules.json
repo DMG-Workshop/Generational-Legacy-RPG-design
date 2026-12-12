@@ -114,6 +114,7 @@
   "text": {
     "born_egg": "{mother} lays a clutch: {name}, a {young} egg of the {species}.",
     "born_live": "{mother} bears a {young}: {name}, of the {species}.",
+    "pen_full": "{mother} and {father} would have had young, but the pens are full.",
     "sterile": "{name} will never have young of its own.",
     "mutates": "{name} is born {trait}, which neither parent was.",
     "breed_on": "Breeding: on",

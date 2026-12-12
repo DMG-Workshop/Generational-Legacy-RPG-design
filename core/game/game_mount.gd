@@ -125,7 +125,7 @@ static func sync(d: GameDynasty) -> void:
 ## "" when the heir can ride this creature now, else why not.
 static func ride_why(d: GameDynasty, id: int) -> String:
 	var e := GameRanch.find(d, id)
-	if e.is_empty() or d.state != "life":
+	if e.is_empty() or d.state != "life" or d.heir == null:
 		return text("not_in_life")
 	var why := why_not(e)
 	if why != "":
@@ -211,7 +211,7 @@ static func rider_of(d: GameDynasty, e: Dictionary) -> String:
 ## takes back the first, so they need no second saddle.
 static func lend_why(d: GameDynasty, id: int, cid: String) -> String:
 	var e := GameRanch.find(d, id)
-	if e.is_empty() or d.state != "life":
+	if e.is_empty() or d.state != "life" or d.heir == null:
 		return text("not_in_life")
 	if not d.party.has_member(cid):
 		return text("no_companion")
@@ -375,7 +375,7 @@ static func price(d: GameDynasty, species: String) -> int:
 static func buy_why(d: GameDynasty, species: String, cost: int) -> String:
 	if d.state != "life" or d.heir == null:
 		return text("not_in_life")
-	if base_price(species) <= 0:
+	if base_price(species) <= 0 or cost < 1:   # a price below one would pay the heir to take a mount
 		return text("cannot_tame", {"species": _species_name(species)})
 	if GameRoster.full(d):
 		return text("tame_full")
