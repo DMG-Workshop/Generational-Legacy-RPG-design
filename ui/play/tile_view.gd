@@ -240,6 +240,8 @@ func show_view(centre: Vector2, half: Vector2) -> void:
 	_rebase(Vector2i.ZERO if interior_id != "" else RenderOrigin.next(org, centre.x, centre.y))
 	if dungeon != null:
 		return   # a dungeon is drawn whole
+	if interior_id == "":
+		GameChunkStream.follow(d.seed_value, floori(centre.x), floori(centre.y))   # the land round the view is worked out ahead (nothing in a test)
 	if _still != UiSettings.reduced_motion():
 		_still = UiSettings.reduced_motion()   # the option changed: the water plays or holds
 		GroundArt.set_still(tile_set.get_source(1), kinds(), _still)

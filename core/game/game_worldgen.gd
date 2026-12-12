@@ -44,6 +44,8 @@ const SURF_OFFSET := 32768              # height and depth are stored as 16-bit 
 class SurfaceChunk extends RefCounted:
 	var tiles := PackedInt64Array()
 	var stamp := 0
+	var cx := 0   # the chunk's own coordinates (tile >> SURF_SHIFT), for forgetting the far ones
+	var cz := 0
 
 	func _init() -> void:
 		tiles.resize(GameWorldGen.SURF_SIDE * GameWorldGen.SURF_SIDE)
@@ -228,6 +230,7 @@ static func index_cell() -> float:
 
 
 static func _invalidate_index() -> void:
+	GameChunkStream.drain()   # (no worker may read an index while it is let go)
 	_zone_idx = null
 	_blend_idx = null
 	_anchor_idx = null
@@ -348,6 +351,7 @@ static func runtime_place_count() -> int:
 
 
 static func _places_changed() -> void:
+	GameChunkStream.drain()
 	clear_surface()
 	GameWildsSites.clear_cells()
 
@@ -448,6 +452,8 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 		chunk = _surf.get(ckey)
 		if chunk == null:
 			chunk = SurfaceChunk.new()
+			chunk.cx = cx
+			chunk.cz = cz
 			_surf[ckey] = chunk
 		_surf_tick += 1
 		chunk.stamp = _surf_tick
@@ -459,12 +465,18 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 	var packed: int = chunk.tiles[slot]
 	if packed != 0:
 		return [_names[(packed >> 32) & 0xFF], ((packed >> 16) & 0xFFFF) - SURF_OFFSET, _names[(packed >> 40) & 0xFF], (packed & 0xFFFF) - SURF_OFFSET]
+	var out := _compute_surface(seed_value, x, z)
+	_remember(chunk, slot, out)
+	return out
+
+
+## One tile's surface worked out from the seed alone, kept nowhere: [biome, height, body, lake depth]. Pure (it reads the data and the spatial
+## indexes, writes no static), so a worker thread may call it once `prepare_threads` has built what it reads (see GameChunkStream).
+static func _compute_surface(seed_value: int, x: int, z: int) -> Array:
 	var home := home_size()
 	var moat := int(setting("moat"))
 	if x < -moat or z < -moat or x >= home + moat or z >= home + moat:
-		var far := GameFarLand.surface(seed_value, x, z)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
-		_remember(chunk, slot, far)
-		return far
+		return GameFarLand.surface(seed_value, x, z)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
 	var fx := float(x)
 	var fz := float(z)
 	var land := blend(seed_value, fx, fz)
@@ -488,7 +500,6 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 	if body == "" and final < int(setting("sea_level")):
 		body = "sea"
 	var out: Array = [str(land["biome"]), final, body, int(round(float(wet[2])))]
-	_remember(chunk, slot, out)
 	return out
 
 
@@ -534,6 +545,80 @@ static func _trim_surface() -> void:
 	_surf_last = _surf.get(_surf_last_key)
 	if _surf_last == null:
 		_surf_last_key = 0
+
+
+## Builds on the calling thread everything a worker thread reads through `surface_chunk_values` (the data, the places and roads and their
+## spatial indexes), so no worker ever builds a lazy static. Call it on the main thread before the first worker starts; cheap once built.
+static func prepare_threads() -> void:
+	data()
+	anchors()
+	zones()
+	_ensure_ids()
+	_zone_index()
+	_blend_index()
+	_anchor_index()
+	_road_index()
+
+
+## The surface of every tile of one 16 x 16 chunk (row by row, `SURF_SIDE` squared entries, each [biome, height, body, depth]), worked out from
+## the seed alone and touching no static it writes: the same as asking `_surface` tile by tile, whoever calls it and whenever. Safe on a
+## worker thread after `prepare_threads`.
+static func surface_chunk_values(seed_value: int, cx: int, cz: int) -> Array:
+	var out: Array = []
+	out.resize(SURF_SIDE * SURF_SIDE)
+	var x0 := cx << SURF_SHIFT
+	var z0 := cz << SURF_SHIFT
+	for dz in SURF_SIDE:
+		for dx in SURF_SIDE:
+			out[(dz << SURF_SHIFT) | dx] = _compute_surface(seed_value, x0 + dx, z0 + dz)
+	return out
+
+
+## Whether a chunk of the surface is kept now.
+static func has_surface_chunk(seed_value: int, cx: int, cz: int) -> bool:
+	return seed_value == _surf_seed and _surf.has(tile_key(cx, cz))
+
+
+## Keeps the tiles `surface_chunk_values` worked out (main thread only: it interns names and may trim the store). A value already kept is
+## the same value, so nothing changes for a chunk that was asked for meanwhile. Returns false when the values are not a whole chunk.
+static func install_surface_chunk(seed_value: int, cx: int, cz: int, values: Array) -> bool:
+	if values.size() != SURF_SIDE * SURF_SIDE:
+		return false
+	if seed_value != _surf_seed:
+		clear_surface()
+		_surf_seed = seed_value
+	var ckey := tile_key(cx, cz)
+	var chunk: SurfaceChunk = _surf.get(ckey)
+	if chunk == null:
+		chunk = SurfaceChunk.new()
+		chunk.cx = cx
+		chunk.cz = cz
+		_surf[ckey] = chunk
+	for slot in values.size():
+		if chunk.tiles[slot] == 0:
+			_remember(chunk, slot, values[slot])
+	_surf_tick += 1
+	chunk.stamp = _surf_tick
+	if _surf.size() > surface_cap():
+		_trim_surface()
+	return true
+
+
+## Lets go of every kept chunk more than `keep` chunks (square distance) from the chunk (cx, cz): the heir walked away from them. They come
+## back, the same, when asked for. Returns how many went.
+static func forget_surface_beyond(cx: int, cz: int, keep: int) -> int:
+	var gone: Array = []
+	for k in _surf:
+		var c: SurfaceChunk = _surf[k]
+		if absi(c.cx - cx) > keep or absi(c.cz - cz) > keep:
+			gone.append(k)
+	for k in gone:
+		_surf.erase(k)
+	if not gone.is_empty():
+		_surf_last = _surf.get(_surf_last_key)
+		if _surf_last == null:
+			_surf_last_key = 0
+	return gone.size()
 
 
 ## Forgets every kept tile of the surface (they come back, the same, when asked for).
@@ -794,6 +879,7 @@ static func validate() -> Array:
 		bad.append("worldgen.json: settings.index_cell (how many tiles a bucket of the spatial index is on a side) must be between 8 and 1024")
 	if int(s.get("surface_chunks", 0)) < 64 or int(s.get("surface_chunks", 0)) > 100000:
 		bad.append("worldgen.json: settings.surface_chunks (the chunks of land kept in memory) must be between 64 and 100000")
+	bad.append_array(GameChunkStream.validate(s))
 	if float(s["height_scale"]) <= 0.0 or float(s["warp_scale"]) <= 0.0 or float(s["clump_scale"]) <= 0.0 or float(s["anchor_lock"]) <= 0.0:
 		bad.append("worldgen.json: the noise scales and anchor_lock must be above 0")
 	if float(s["clump_min"]) < 0.0 or float(s["clump_max"]) < float(s["clump_min"]):
