@@ -102,7 +102,7 @@
     "creatures": [0, 2]
   },
   "mouths": {
-    "note": "Caves that open to the surface: each `cell` by `cell` square of the world may hold one mouth (`chance`), on dry hill ground of `biomes` with no node, off roads, landmarks and any town's or place's ground. Its cave lies at the first depth under the hill (`circles`, `radius` as caves) with `creatures` of `creature_depth`. A heir who comes within `see_range` tiles finds it (recorded, told in the journal); Use on it goes in.",
+    "note": "Caves that open to the surface: each `cell` by `cell` square of the world may hold one mouth (`chance`), on dry hill ground of `biomes` with no node, off roads, landmarks and any town's or place's ground. Its cave lies at the first depth under the hill (`circles`, `radius` as caves) with `creatures` of `creature_depth`. A heir who comes within `see_range` tiles finds it (recorded, told in the journal); Use on it goes in. A far dungeon's mouth (GameFarPlaces) stands on whatever ground its dungeon has: the journal tells it in the hillside on hill ground, else among the rocks of the `ground_words` of its biome.",
     "cell": 48,
     "margin": 6,
     "chance": 0.45,
@@ -111,7 +111,8 @@
     "circles": [2, 3],
     "radius": [2.0, 3.4],
     "creatures": [0, 1],
-    "creature_depth": 12
+    "creature_depth": 12,
+    "ground_words": {"plains": "open plains", "forest": "forest floor", "hills": "hills", "mountains": "mountainside", "swamp": "marsh", "tundra": "frozen waste", "coast": "dunes", "volcanic": "ash fields"}
   },
   "vaults": {
     "note": "Vaults and ruins of the old Ages: each `block` by `layer` by `block` box at or below `from` may hold a walled room (`chance`) of `w` by `h` cells with a chest in the middle. Digging into one breaks it open; Use beside the chest opens it once: `gold` (times 1 + `gold_per_gen` a generation), `items` made finds of the loot generator at `boost`, and at `unique_chance` one of the deep uniques the depth allows.",
@@ -196,8 +197,11 @@
     "age_n": "in Age {n}",
     "age_0": "before the first Age",
     "mouth": "The cave runs back into the hill.",
+    "mouth_open": "The cave runs down under the ground.",
     "beast": "Something moves in the dark: {name}.",
     "found_mouth": "{h} finds a cave mouth in the hillside.",
+    "found_far_mouth_hill": "{h} finds {name}: a cave mouth in the hillside.",
+    "found_far_mouth": "{h} finds {name}: a cave mouth among the rocks of the {ground}.",
     "find_material": "Among the spoil: {n} {material}, into the cart.",
     "find_item": "Buried in the rock: {name}.",
     "find_cache": "An old cache, rotted open: {gold} gold.",
