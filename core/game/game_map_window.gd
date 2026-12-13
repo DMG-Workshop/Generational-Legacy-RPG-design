@@ -250,8 +250,8 @@ static func _kind(seed_value: int, x: int, z: int, c: Lowpass) -> String:
 		return "mountains"
 	if rug >= float(f["hills_at"]):
 		return "hills"
-	if c.coast and e < float(f["coast_band"]):
-		return "coast"
+	if c.coast and e < float(f["coast_band"]) and GameFarLand._beach(seed_value, fx, fz, f, e, GameFarLand._height(seed_value, fx, fz, f, e, rug, hot)):
+		return "coast"   # (the beach by the sea, as GameFarLand.biome_of says)
 	var t := _fbm_lp(seed_value, GameFarLand.T_TEMPERATURE, fx, fz, float(f["climate_scale"]), int(f["climate_octaves"]), c.lo, c.hi)
 	if t < float(f["tundra_below"]):
 		return "tundra"
