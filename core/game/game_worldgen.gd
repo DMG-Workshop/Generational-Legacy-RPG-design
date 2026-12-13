@@ -26,6 +26,14 @@ static var _anchor_at: Dictionary = {}
 static var _extra_places: Array = []         # runtime places (add_runtime_places): never saved, gone with the session
 static var _extra_blend: Array = []          # (bool each) whether the place also ranks in the blend of the land
 static var _extra_roads: Array = []
+static var _extra_radius := 0                # the largest radius a runtime place had since the last clear (for `place_footprint`)
+static var _batch := 0                       # nested `begin_places_change` calls open now
+static var _batch_rects: Array = []          # what the open change does: the tiles whose surface it can change (Rect2i each)
+static var _batch_all := false               # or the whole surface
+static var _batch_views: Array = []          # the tiles where what is drawn can change (the land log, `land_changes_since`)
+static var _land_rev := 0                    # bumped by every change of the places (`land_rev`)
+static var _land_log: Array = []             # [rev, Rect2i] of the last LAND_LOG changes
+const LAND_LOG := 64
 static var _surf: Dictionary = {}   # chunk key (tile_key of the chunk's coordinates) -> SurfaceChunk, the least recently used let go (see _surface)
 static var _surf_seed := -1
 static var _surf_tick := 0
@@ -230,7 +238,8 @@ static func index_cell() -> float:
 
 
 static func _invalidate_index() -> void:
-	GameChunkStream.drain()   # (no worker may read an index while it is let go)
+	if _batch == 0:
+		GameChunkStream.drain()   # (no worker may read an index while it is let go; inside a change of the places they are already held)
 	_zone_idx = null
 	_blend_idx = null
 	_anchor_idx = null
@@ -312,11 +321,13 @@ static func anchors_near(x: float, z: float, r: float) -> Array:
 ## (`nearest_anchor`, `zones_near`, `in_anchor_ground`) and, with `as_anchors`, to take part in the blend of biomes and heights; and
 ## `roads` ([ax, az, bx, bz] each) that rivers and decorations give way to. Never saved and gone with the session: whoever makes
 ## places (the procedural counties of the far world) must make them the same from the seed and the place, in the same order, every
-## time. Returns how many places were added. The land is worked out afresh: the kept surface is let go, all of it, or only the
-## chunks inside `region` (tiles; a Rect2i with an area) when the caller knows nothing outside it can change (GameFarPlaces keeps each
-## place's influence inside its block).
+## time. Returns how many places were added. The land is worked out afresh where it can change: the kept surface is let go inside the
+## places' and roads' footprints only (`place_footprint`, `road_footprint`; all of it with `as_anchors`), and `region` (tiles; a Rect2i with
+## an area) is where the caller knows anything drawn can change (GameFarPlaces keeps each place's influence inside its block): the land log
+## (`land_changes_since`) records it, or everywhere without one. The workers are waited for before anything changes (`begin_places_change`).
 static func add_runtime_places(places: Array, roads: Array = [], as_anchors: bool = false, region: Rect2i = Rect2i()) -> int:
 	anchors()
+	begin_places_change()   # (first: no worker may read an index while it grows)
 	var added := 0
 	for p in places:
 		var a: Dictionary = p
@@ -329,55 +340,74 @@ static func add_runtime_places(places: Array, roads: Array = [], as_anchors: boo
 				place[k] = a[k]
 		_extra_places.append(place)
 		_extra_blend.append(as_anchors)
+		_extra_radius = maxi(_extra_radius, int(place["radius"]))
 		if _zone_idx != null:
 			_zone_idx.add(float(place["x"]), float(place["z"]), place, float(place["radius"]))
 		if as_anchors and _blend_idx != null:
 			_blend_idx.add(float(place["x"]), float(place["z"]), place)
+		_note_place(place, as_anchors)
 		added += 1
 	for r in roads:
 		if (r as Array).size() == 4 and is_finite(float(r[0])) and is_finite(float(r[1])) and is_finite(float(r[2])) and is_finite(float(r[3])):
-			_extra_roads.append([float(r[0]), float(r[1]), float(r[2]), float(r[3])])
+			var road := [float(r[0]), float(r[1]), float(r[2]), float(r[3])]
+			_extra_roads.append(road)
 			if _road_idx != null:
 				_road_idx.add(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
-	_places_changed(region)
+			_batch_rects.append(road_footprint(road))
+	_note_views(region)
+	end_places_change()
 	return added
 
 
 ## Takes the runtime places that `drop` says yes to (a Callable on the place, true to remove) away again; the rest keep their order.
-## Returns how many places went. The kept surface is let go (all of it, or the chunks inside `region`).
+## Returns how many places went. The kept surface is let go where they stood (their footprints); `region` as for `add_runtime_places`.
 static func remove_runtime_places(drop: Callable, region: Rect2i = Rect2i()) -> int:
 	var keep_p: Array = []
 	var keep_b: Array = []
+	var gone_p: Array = []
+	var gone_b: Array = []
 	var gone := 0
 	for i in _extra_places.size():
 		if bool(drop.call(_extra_places[i])):
 			gone += 1
+			gone_p.append(_extra_places[i])
+			gone_b.append(_extra_blend[i])
 		else:
 			keep_p.append(_extra_places[i])
 			keep_b.append(_extra_blend[i])
 	if gone == 0:
 		return 0
+	begin_places_change()
 	_extra_places = keep_p
 	_extra_blend = keep_b
 	_invalidate_index()
-	_places_changed(region)
+	for i in gone_p.size():
+		_note_place(gone_p[i], bool(gone_b[i]))
+	_note_views(region)
+	end_places_change()
 	return gone
 
 
 ## Takes the runtime roads that `drop` says yes to (a Callable on [ax, az, bx, bz]) away.
 static func remove_runtime_roads(drop: Callable, region: Rect2i = Rect2i()) -> int:
 	var keep_r: Array = []
+	var gone_r: Array = []
 	var gone := 0
 	for r in _extra_roads:
 		if bool(drop.call(r)):
 			gone += 1
+			gone_r.append(r)
 		else:
 			keep_r.append(r)
 	if gone == 0:
 		return 0
+	begin_places_change()
 	_extra_roads = keep_r
 	_invalidate_index()
-	_places_changed(region)
+	for r in gone_r:
+		_batch_rects.append(road_footprint(r))
+	_note_views(region)
+	end_places_change()
 	return gone
 
 
@@ -393,26 +423,140 @@ static func runtime_roads() -> Array:
 
 ## Takes every runtime place and road away again.
 static func clear_runtime_places() -> void:
+	begin_places_change()   # (first: the workers are idle before anything they read changes)
 	_extra_places = []
 	_extra_blend = []
 	_extra_roads = []
+	_extra_radius = 0
 	_invalidate_index()
-	_places_changed()
+	_batch_all = true
+	_note_views(Rect2i())
+	end_places_change()
 
 
 static func runtime_place_count() -> int:
 	return _extra_places.size()
 
 
-static func _places_changed(region: Rect2i = Rect2i()) -> void:
-	GameChunkStream.drain()
-	if region.has_area():
-		forget_surface_in(region)
-	else:
+## Opens a change of the places (nested calls make one change): every worker of GameChunkStream is waited for and none starts until the
+## change ends, so the places, the roads and their indexes may be changed in place. Call it BEFORE touching anything a worker reads, and
+## `end_places_change` after. GameFarPlaces wraps a whole step of loading and letting go of blocks in one change (one wait, not one a block).
+static func begin_places_change() -> void:
+	if _batch == 0:
+		GameChunkStream.hold()
+		_batch_rects = []
+		_batch_all = false
+		_batch_views = []
+	_batch += 1
+
+
+## Closes a change of the places: the kept surface is let go where the change can have changed it (the footprints of the places and roads
+## added or taken away: `place_footprint`, `road_footprint`; all of it for a place that blends the land), the workers' finished chunks there
+## are dropped and asked for again (those elsewhere are kept), the derived statics are let go, and the land log records where what is drawn
+## can have changed (`land_changes_since`).
+static func end_places_change() -> void:
+	_batch -= 1
+	if _batch > 0:
+		return
+	_batch = 0
+	GameChunkStream.release(_batch_rects, _batch_all)
+	if _batch_all:
 		clear_surface()
+	else:
+		for r in _batch_rects:
+			forget_surface_in(r)
+	for r in _batch_views:
+		_land_rev += 1
+		_land_log.append([_land_rev, r])
+	while _land_log.size() > LAND_LOG:
+		_land_log.pop_front()
 	GameWildsSites.clear_cells()
 	GameRoads.forget_lanes()
 	GameDelve.forget_mouths()
+	_batch_rects = []
+	_batch_views = []
+	_batch_all = false
+
+
+## Notes a place added or taken away in the open change: the surface it can change.
+static func _note_place(place: Dictionary, as_anchor: bool) -> void:
+	if as_anchor:
+		_batch_all = true   # (it blends the biomes and heights of the land round it, as far as it is among the nearest)
+		return
+	_batch_rects.append_array(place_footprint(place))
+
+
+## Notes where what is drawn can change in the open change: `region` (tiles) and every footprint, or everywhere without a region.
+static func _note_views(region: Rect2i) -> void:
+	if not region.has_area() or _batch_all:
+		_batch_views.append(_everywhere())
+		return
+	var r := region
+	for f in _batch_rects:
+		r = r.merge(f)
+	_batch_views.append(r)
+
+
+static func _everywhere() -> Rect2i:
+	return bounds().grow(1 << 16)
+
+
+## The tiles whose surface a runtime place (one that does not blend the land) can change, as Rect2i: [] for none. Past the moat
+## (GameFarLand.surface) a place with a `ground` and a radius levels and dries the land within twice its radius; on the home map and its moat
+## (`_compute_surface`) the nearest zone of all levels and calms the land within the larger of twice its radius and the water's `clear_outer`
+## plus its radius, so a place that becomes the nearest can change what an anchor of any radius did: the reach there is that of the widest zone.
+static func place_footprint(place: Dictionary) -> Array:
+	var out: Array = []
+	var x := int(floor(float(place["x"])))
+	var z := int(floor(float(place["z"])))
+	var r := int(place.get("radius", 0))
+	var outer := int(ceil(float(setting("water")["clear_outer"])))
+	if r > 0 and place.has("ground"):
+		var h := 2 * r + 2
+		out.append(Rect2i(x - h, z - h, 2 * h + 1, 2 * h + 1))
+	var wide := maxi(maxi(r, _extra_radius), _zone_radius())
+	var hh := maxi(2 * wide, outer + wide) + 2
+	var home := Rect2i(x - hh, z - hh, 2 * hh + 1, 2 * hh + 1)
+	var m := int(setting("moat"))
+	var inner := Rect2i(-m, -m, home_size() + 2 * m, home_size() + 2 * m)   # (where `_compute_surface` blends rather than asking GameFarLand)
+	if home.intersects(inner):
+		out.append(home.intersection(inner))
+	return out
+
+
+## The largest radius of the authored zones (places and plots).
+static func _zone_radius() -> int:
+	var r := 0
+	for a in zones():
+		r = maxi(r, int(a["radius"]))
+	return r
+
+
+## The tiles whose surface a runtime road can change: the water within `road_width` of it is a ford.
+static func road_footprint(r: Array) -> Rect2i:
+	var w := int(ceil(float(setting("water")["road_width"]))) + 2
+	var lo := Vector2i(int(floor(minf(float(r[0]), float(r[2])))), int(floor(minf(float(r[1]), float(r[3])))))
+	var hi := Vector2i(int(ceil(maxf(float(r[0]), float(r[2])))), int(ceil(maxf(float(r[1]), float(r[3])))))
+	return Rect2i(lo - Vector2i(w, w), hi - lo + Vector2i(2 * w + 1, 2 * w + 1))
+
+
+## A number that grows with every change of the places (the land log): a view keeps the one it drew with and asks `land_changes_since`.
+static func land_rev() -> int:
+	return _land_rev
+
+
+## The rectangles of tiles (Rect2i) where the land or what stands on it can have changed since `rev` (from `land_rev`): [] for none, and one
+## rectangle over everything when the log no longer reaches back that far. A view draws the chunks it holds there again.
+static func land_changes_since(rev: int) -> Array:
+	if rev >= _land_rev:
+		return []
+	if _land_log.is_empty() or rev < int(_land_log[0][0]) - 1:
+		return [_everywhere()]
+	var out: Array = []
+	for e in _land_log:
+		if int(e[0]) > rev:
+			out.append(e[1])
+	return out
 
 
 # ---------------------------------------------------------------- noise
@@ -621,13 +765,15 @@ static func prepare_threads() -> void:
 
 ## The surface of every tile of one 16 x 16 chunk (row by row, `SURF_SIDE` squared entries, each [biome, height, body, depth]), worked out from
 ## the seed alone and touching no static it writes: the same as asking `_surface` tile by tile, whoever calls it and whenever. Safe on a
-## worker thread after `prepare_threads`.
-static func surface_chunk_values(seed_value: int, cx: int, cz: int) -> Array:
+## worker thread after `prepare_threads`. `going` (optional, asked before each row) says whether to go on: [] when it said no.
+static func surface_chunk_values(seed_value: int, cx: int, cz: int, going: Callable = Callable()) -> Array:
 	var out: Array = []
 	out.resize(SURF_SIDE * SURF_SIDE)
 	var x0 := cx << SURF_SHIFT
 	var z0 := cz << SURF_SHIFT
 	for dz in SURF_SIDE:
+		if going.is_valid() and not bool(going.call()):
+			return []
 		for dx in SURF_SIDE:
 			out[(dz << SURF_SHIFT) | dx] = _compute_surface(seed_value, x0 + dx, z0 + dz)
 	return out

@@ -35,6 +35,7 @@ var _all: Array = []      # kinds(), made once
 var _still := false       # whether the water holds its first frame (reduced motion)
 var _heir_tile := Vector2i(-100000, -100000)
 var _roofs_dirty := true
+var _land_rev := 0        # GameWorldGen.land_rev() the kept chunks were drawn with (a far block's places loaded later: drawn again)
 
 const JOINS := 16         # a wall's look by which sides have a wall or door beside it (N 1, E 2, S 4, W 8), the tiles after the kinds in the atlas
 const ROOF_ALT := 100     # the alternative tile of a roof lifted k steps is ROOF_ALT + k (faded by k of `steps`)
@@ -230,6 +231,7 @@ static func _paint_glyph(img: Image, x0: int, px: int, glyph: Dictionary) -> voi
 
 func setup(dyn: GameDynasty) -> void:
 	d = dyn
+	_land_rev = GameWorldGen.land_rev()
 	tile_set = make_tileset()
 	_still = UiSettings.reduced_motion()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -247,6 +249,18 @@ func show_view(centre: Vector2, half: Vector2) -> void:
 		GroundArt.set_still(tile_set.get_source(1), kinds(), _still)
 	var want := wanted(centre, half, int(settings()["keep"]))
 	var fills_now := 0
+	if _land_rev != GameWorldGen.land_rev():   # the places changed (a far block loaded): the kept chunks they reach are drawn again, now
+		var n := int(settings()["chunk"])
+		var changed := GameWorldGen.land_changes_since(_land_rev)
+		for c in layers.keys() if interior_id == "" else []:
+			for r in changed:
+				if Rect2i(c.x * n, c.y * n, n, n).grow(1).intersects(r):   # (a chunk's soft edges read the ring round it)
+					_drop(c)
+					if want.has(c):
+						_fill(c)
+						fills_now += 1
+					break
+		_land_rev = GameWorldGen.land_rev()
 	var missing: Array = []
 	for c in want:
 		if not layers.has(c):
@@ -263,27 +277,18 @@ func show_view(centre: Vector2, half: Vector2) -> void:
 		fills_now += 1
 	for c in layers.keys():
 		if not want.has(c):
-			(layers[c] as TileMapLayer).queue_free()
-			layers.erase(c)
-			if uppers.has(c):
-				(uppers[c] as TileMapLayer).queue_free()
-				uppers.erase(c)
-			if decor.has(c):
-				(decor[c] as TileMapLayer).queue_free()
-				decor.erase(c)
-			if things.has(c):
-				(things[c] as TileMapLayer).queue_free()
-				things.erase(c)
-			if roofs.has(c):
-				(roofs[c] as TileMapLayer).queue_free()
-				roofs.erase(c)
-			if edges.has(c):
-				(edges[c] as TileMapLayer).queue_free()
-				edges.erase(c)
-			if shadows.has(c):
-				(shadows[c] as TileMapLayer).queue_free()
-				shadows.erase(c)
-			glows.erase(c)
+			_drop(c)
+
+
+## Frees a kept chunk's layers.
+func _drop(c: Vector2i) -> void:
+	(layers[c] as TileMapLayer).queue_free()
+	layers.erase(c)
+	for group in [uppers, decor, things, roofs, edges, shadows]:
+		if (group as Dictionary).has(c):
+			(group[c] as TileMapLayer).queue_free()
+			(group as Dictionary).erase(c)
+	glows.erase(c)
 
 
 ## Shows a storey (0 is the ground). Above the ground, the ground tiles are dimmed by `below_shade` and the pieces built at that

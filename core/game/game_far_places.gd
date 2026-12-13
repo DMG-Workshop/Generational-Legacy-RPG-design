@@ -26,6 +26,26 @@ static var _loaded: Dictionary = {}     # tile_key of a block -> its Vector2i, f
 static var _cur := Vector2i(1 << 40, 1 << 40)
 static var _wild_count := 0             # the wilds loaded now (a quick "none" for wilds_ground)
 static var made := 0                    # blocks worked out (tests)
+static var _ahead: Dictionary = {}      # tile_key of a block -> BlockJob: a block being worked out on a worker (only with threads)
+static var _later_add: Array = []       # the blocks `follow` left to load on the next frames (`pump`), and to let go
+static var _later_drop: Array = []
+
+
+## One block worked out on a worker thread (`_make` reads the data and the fields of the land, never the runtime places, and writes no static).
+class BlockJob extends RefCounted:
+	var seed_value := 0
+	var b := Vector2i.ZERO
+	var task := -1
+	var waited := false
+	var out: Dictionary = {}
+
+	func run() -> void:
+		out = GameFarPlaces._make(seed_value, b)
+
+	func wait() -> void:
+		if not waited:
+			WorkerThreadPool.wait_for_task_completion(task)
+			waited = true
 
 
 static func data() -> Dictionary:
@@ -110,14 +130,80 @@ static func block_data(seed_value: int, b: Vector2i) -> Dictionary:
 	_stamp[key] = _tick
 	if _blocks.has(key):
 		return _blocks[key]
-	if _blocks.size() >= int(setting("block_keep")):
-		_trim()
 	var out := {"places": [], "roads": []}
-	if exists(b):
+	if _ahead.has(key):
+		var job: BlockJob = _ahead[key]
+		job.wait()
+		_ahead.erase(key)
+		out = job.out
+		made += 1
+	elif exists(b):
 		out = _make(seed_value, b)
 		made += 1
-	_blocks[key] = out
+	_keep_block(key, out)
 	return out
+
+
+static func _keep_block(key: int, out: Dictionary) -> void:
+	if _blocks.size() >= int(setting("block_keep")):
+		_trim()
+	_blocks[key] = out
+	_tick += 1
+	_stamp[key] = _tick
+
+
+## Whether the blocks are worked out ahead on worker threads (GameChunkStream's threaded mode: a window; never headless unless forced).
+static func threaded() -> bool:
+	return GameChunkStream.effective() == GameChunkStream.Mode.THREADED
+
+
+## Starts working out blocks on worker threads (those not kept, not started and in the world), so `block_data` finds them made. Nothing
+## without threads. The answer is the same block, made wherever.
+static func prefetch(seed_value: int, list: Array) -> int:
+	if not threaded():
+		return 0
+	if seed_value != _seed:
+		_reset(seed_value)
+	data()
+	GameWorldGen.prepare_threads()
+	GameChunkStream._ensure_guard()
+	var started := 0
+	for c in list:
+		var b: Vector2i = c
+		var key := GameWorldGen.tile_key(b.x, b.y)
+		if _blocks.has(key) or _ahead.has(key) or not exists(b):
+			continue
+		var job := BlockJob.new()
+		job.seed_value = seed_value
+		job.b = b
+		job.task = WorkerThreadPool.add_task(job.run, true, "far block")
+		_ahead[key] = job
+		started += 1
+	return started
+
+
+## Takes the blocks the workers have finished into the cache (never waits).
+static func _collect() -> void:
+	for key in _ahead.keys():
+		var job: BlockJob = _ahead[key]
+		if not job.waited and not WorkerThreadPool.is_task_completed(job.task):
+			continue
+		job.wait()
+		_ahead.erase(key)
+		if job.seed_value == _seed and not _blocks.has(key):
+			made += 1
+			_keep_block(key, job.out)
+
+
+## Waits for every block on a worker and drops them (a new seed, the game closing).
+static func wait_prefetch() -> void:
+	for key in _ahead.keys():
+		(_ahead[key] as BlockJob).wait()
+	_ahead.clear()
+
+
+static func prefetching() -> int:
+	return _ahead.size()
 
 
 static func places_of(seed_value: int, b: Vector2i) -> Array:
@@ -271,14 +357,19 @@ static func reset() -> void:
 
 
 static func _reset(seed_value: int) -> void:
+	wait_prefetch()
+	GameWorldGen.begin_places_change()
 	for c in loaded_blocks():
 		_unload(c)
+	GameWorldGen.end_places_change()
 	GameTown.clear_far()
 	GameSpaces.clear_far()
 	_loaded = {}
 	_blocks = {}
 	_stamp = {}
 	_wild_count = 0
+	_later_add = []
+	_later_drop = []
 	_cur = Vector2i(1 << 40, 1 << 40)
 	_seed = seed_value
 	GameDelve.forget_mouths()
@@ -286,9 +377,16 @@ static func _reset(seed_value: int) -> void:
 
 ## Keeps the far world's places round a tile made: the blocks within `load_radius` of the tile's own are in GameWorldGen, those beyond
 ## `keep_radius` are let go. Cheap when the tile is in the block it was in. Nothing at all when no such block holds a place (the home map and its seas).
+## The whole step is one change of the places (`GameWorldGen.begin_places_change`): the stream's workers are waited for once, and the ground
+## is let go only where a place or road added or taken away can change it. While the land streams (GameChunkStream's mode is not OFF: a
+## window) the step is spread: the blocks the land round the tile can feel (`urgent`) come at once, the rest (a border crossed brings blocks
+## a whole block away) a few at a time on the next frames (`pump`, from GameChunkStream), and with threads the blocks are worked out on workers,
+## side by side and the next ring ahead of time. Headless (a test, a seeded run) every block comes at once. The blocks are the same either way.
 static func follow(seed_value: int, tx: int, tz: int) -> void:
 	if seed_value != _seed:
 		_reset(seed_value)
+	if not _ahead.is_empty():
+		_collect()
 	var here := block_of(tx, tz)
 	if here == _cur:
 		return
@@ -307,10 +405,107 @@ static func follow(seed_value: int, tx: int, tz: int) -> void:
 		if here == Vector2i.ZERO or maxi(absi(c.x - here.x), absi(c.y - here.y)) > keep:
 			drop.append(c)
 	add.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return p.y < q.y or (p.y == q.y and p.x < q.x))
+	var now: Array = add
+	_later_add = []
+	_later_drop = []
+	if GameChunkStream.effective() != GameChunkStream.Mode.OFF:
+		now = add.filter(func(c: Vector2i) -> bool: return urgent(c, tx, tz))
+		_later_add = add.filter(func(c: Vector2i) -> bool: return not urgent(c, tx, tz))
+		_later_drop = drop
+		drop = []
+	if threaded():
+		prefetch(seed_value, now.filter(func(c: Vector2i) -> bool: return c != here) + _later_add)   # (the heir's own block is made here meanwhile)
+	if now.has(here):
+		block_data(seed_value, here)
+	for c in now:
+		block_data(seed_value, c)   # (made, or waited for, before anything changes)
+	if not drop.is_empty() or not now.is_empty():
+		GameWorldGen.begin_places_change()
+		for c in drop:
+			_unload(c)
+		for c in now:
+			_load(seed_value, c)
+		GameWorldGen.end_places_change()
+	if threaded() and here != Vector2i.ZERO:
+		var ring: Array = []
+		for dz in range(-r - 1, r + 2):
+			for dx in range(-r - 1, r + 2):
+				if maxi(absi(dx), absi(dz)) == r + 1:
+					ring.append(here + Vector2i(dx, dz))
+		prefetch(seed_value, ring)
+
+
+## Whether a block to load can change the land the stream works out round a tile, so it cannot wait a frame: its rectangle is within the
+## stream's reach (and a chunk), plus the margin a place keeps from its block's edge, of the tile.
+static func urgent(b: Vector2i, tx: int, tz: int) -> bool:
+	var rect := block_rect(b)
+	var dx := maxi(maxi(rect.position.x - tx, tx - (rect.end.x - 1)), 0)
+	var dz := maxi(maxi(rect.position.y - tz, tz - (rect.end.y - 1)), 0)
+	var near := int(setting("margin")) + (int(GameChunkStream.settings()["reach"]) + 1) * GameWorldGen.SURF_SIDE
+	return maxi(dx, dz) <= near
+
+
+## Whether blocks wait to be loaded or let go (`follow` spread them over the next frames).
+static func waiting() -> bool:
+	return not _later_add.is_empty() or not _later_drop.is_empty()
+
+
+## Whether the next `pump` has something to do without working a block out on this thread with threads on (a block to let go, or one made).
+static func ready() -> bool:
+	if not _later_drop.is_empty():
+		return true
+	if not _ahead.is_empty():
+		_collect()
+	for c in _later_add:
+		var b: Vector2i = c
+		if _blocks.has(GameWorldGen.tile_key(b.x, b.y)) or not threaded():
+			return true
+	return false
+
+
+## One step of the blocks `follow` left for later (GameChunkStream calls it once a frame while the land streams, with no job on a worker):
+## every block to let go, and the blocks to load whose places are made (at most one worked out here: without threads, one a frame). One
+## change of the places.
+static func pump() -> void:
+	if not waiting():
+		return
+	if not _ahead.is_empty():
+		_collect()
+	var go: Array = []
+	var made_here := false
+	var rest: Array = []
+	for c in _later_add:
+		var b: Vector2i = c
+		if _blocks.has(GameWorldGen.tile_key(b.x, b.y)):
+			go.append(b)
+		elif not made_here and not _ahead.has(GameWorldGen.tile_key(b.x, b.y)) and not threaded():
+			block_data(_seed, b)
+			made_here = true
+			go.append(b)
+		else:
+			rest.append(b)
+	if threaded() and not rest.is_empty():
+		prefetch(_seed, rest)
+	var drop := _later_drop
+	_later_drop = []
+	_later_add = rest
+	if go.is_empty() and drop.is_empty():
+		return
+	GameWorldGen.begin_places_change()
 	for c in drop:
 		_unload(c)
-	for c in add:
-		_load(seed_value, c)
+	for c in go:
+		if not _loaded.has(GameWorldGen.tile_key(c.x, c.y)):
+			_load(_seed, c)
+	GameWorldGen.end_places_change()
+
+
+## Loads and lets go of every block `follow` left for later, now (a tool or test that wants the world settled).
+static func settle() -> void:
+	while waiting():
+		for c in _later_add:
+			block_data(_seed, c)
+		pump()
 
 
 static func _load(seed_value: int, b: Vector2i) -> void:

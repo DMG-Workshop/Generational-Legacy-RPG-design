@@ -37,7 +37,7 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_far_travel_settings.cfg"
 	GraphicsSettings.set_world_view("top")
-	for t in ["test_data", "test_home_identical", "test_framing", "test_extremes", "test_bounded", "test_deterministic", "test_marks_and_record", "test_chart", "test_fly_town",
+	for t in ["test_data", "test_home_identical", "test_framing", "test_extremes", "test_bounded", "test_deterministic", "test_marks_and_record", "test_second_game", "test_chart", "test_fly_town",
 			"test_fly_spot", "test_beacons", "test_costs", "test_saves", "test_home_untouched", "test_minimap"]:
 		var t0 := Time.get_ticks_msec()
 		GameFarPlaces.reset()
@@ -337,6 +337,32 @@ func test_marks_and_record() -> void:
 	for i in 5:
 		s2.refresh()
 	ok(d2.far_known.is_empty(), "at home the record stays empty")
+
+
+## Two games in a row in one process (a new dynasty, then a loaded save): each records the first far place its heir walks into, even the very
+## place the game before was last noted at (the dedupe of a step is per dynasty, never left over from another game).
+func test_second_game() -> void:
+	var town := _far_town(7)
+	var at := Vector2i(int(town["x"]), int(town["z"]))
+	var id := str(town["id"])
+	var d1 := _fresh(7)
+	var s1 := _sandbox(d1, at + Vector2i(2, 3))
+	ok(int(GameFarTravel.record(d1, id).get("v", 0)) == 1, "the first game's heir visits the far town")
+	var saved := d1.to_dict()
+	saved["far_known"] = []   # (a save from before the visit)
+	s1 = null
+	var d2 := _fresh(7)   # a new game of the same seed, the far places still loaded and the heir set down on the same town
+	_sandbox(d2, at + Vector2i(2, 3))
+	ok(int(GameFarTravel.record(d2, id).get("v", 0)) == 1, "a new game in the same process records its first far place too (%d known)" % d2.far_known.size())
+	var d3 := GameDynasty.from_dict(saved)
+	ok(d3.far_known.is_empty(), "(the loaded save has not been there)")
+	_sandbox(d3, at + Vector2i(2, 3))
+	ok(int(GameFarTravel.record(d3, id).get("v", 0)) == 1, "and so does a loaded game")
+	GameFarTravel.note_visit(d3, at.x + 2, at.y + 3)
+	ok(d3.far_known.size() == 1, "standing on in it adds nothing")
+	d3.far_known.clear()   # (taken out of the record by something else while the heir stands there)
+	GameFarTravel.note_visit(d3, at.x + 2, at.y + 4)
+	ok(int(GameFarTravel.record(d3, id).get("v", 0)) == 1, "a place taken out of the record while the heir stands in it is noted again")
 
 
 func test_chart() -> void:

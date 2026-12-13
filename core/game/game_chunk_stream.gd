@@ -7,7 +7,8 @@
 ## whatever order or at whatever time it lands, and threads are never needed for correctness: with no thread (headless, a test, the sync mode)
 ## the same chunks are worked out inline, a few a call. Only the main thread touches the store (`install_surface_chunk`) and everything
 ## a worker reads is built first on the main thread (`GameWorldGen.prepare_threads`); the places and the data may not change under a worker,
-## so `drain` (called by GameWorldGen when they do) waits for the workers first. No die of the dynasty's is drawn here.
+## so GameWorldGen waits for the workers BEFORE it changes them (`hold`, then `release` with the tiles the change can reach: a finished job
+## outside them is still good and kept, one inside is dropped and asked for again; `drain` drops them all). No die of the dynasty's is drawn here.
 ## Settings: worldgen.json settings.stream {reach (chunks round the heir worked ahead), keep (chunks beyond which the store lets go),
 ## inflight (most jobs on workers at once), per_pump (chunks worked inline a call without threads)}.
 class_name GameChunkStream
@@ -25,6 +26,7 @@ static var _tcz := 0
 static var _queue: Array = []        # Vector2i chunks still to work out, nearest the heir first
 static var _qi := 0
 static var _jobs: Dictionary = {}    # tile_key of the chunk -> Job on a worker
+static var _held := false            # between `hold` and `release`: every job is finished and no new one starts (the places are changing)
 static var installed := 0            # chunks taken into the store (tests)
 static var forgotten := 0            # chunks let go for distance (tests)
 
@@ -35,7 +37,28 @@ class Job extends RefCounted:
 	var cx := 0
 	var cz := 0
 	var task := -1
-	var values: Array = []
+	var waited := false   # the task was waited for (a task id is waited for once: after that the pool has forgotten it)
+	var values: Array = []   # the chunk's tiles once worked out ([] when it was stopped part way)
+	var _stop := false       # asked to stop (read by the worker between rows, under the lock)
+	var _lock := Mutex.new()
+
+	## Whether the worker should go on (called by it between rows of the chunk).
+	func going() -> bool:
+		_lock.lock()
+		var go := not _stop
+		_lock.unlock()
+		return go
+
+	## Asks the worker to stop at the next row: what it worked out is dropped (the chunk is asked for again).
+	func stop() -> void:
+		_lock.lock()
+		_stop = true
+		_lock.unlock()
+
+	func wait() -> void:
+		if not waited:
+			WorkerThreadPool.wait_for_task_completion(task)
+			waited = true
 
 
 ## Sits in the tree while jobs may run and waits for every one of them as the tree goes (a job still running or finished and never waited for
@@ -44,11 +67,13 @@ class Guard extends Node:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_PREDELETE or what == NOTIFICATION_WM_CLOSE_REQUEST:
 			GameChunkStream.drain()
+			GameFarPlaces.wait_prefetch()
 
 
 static var _guard: Guard = null
 
 
+## Puts the guard in the tree (whoever starts work on the WorkerThreadPool that must be waited for as the game closes).
 static func _ensure_guard() -> void:
 	if _guard != null and is_instance_valid(_guard):
 		return
@@ -82,7 +107,7 @@ static func fill_now(seed_value: int, cx: int, cz: int) -> bool:
 
 ## Asks for a chunk on a worker thread (nothing if it is kept or already asked for, or the mode has no threads). True when a job started.
 static func request(seed_value: int, cx: int, cz: int) -> bool:
-	if effective() != Mode.THREADED:
+	if effective() != Mode.THREADED or _held:
 		return false
 	var key := GameWorldGen.tile_key(cx, cz)
 	if _jobs.has(key) or GameWorldGen.has_surface_chunk(seed_value, cx, cz):
@@ -99,7 +124,7 @@ static func request(seed_value: int, cx: int, cz: int) -> bool:
 
 
 static func _work(job: Job) -> void:
-	job.values = GameWorldGen.surface_chunk_values(job.seed_value, job.cx, job.cz)
+	job.values = GameWorldGen.surface_chunk_values(job.seed_value, job.cx, job.cz, job.going)
 
 
 ## Takes the finished jobs into the store (a result for another seed is dropped). Returns how many were kept. Never blocks.
@@ -107,9 +132,9 @@ static func poll() -> int:
 	var kept := 0
 	for key in _jobs.keys():
 		var job: Job = _jobs[key]
-		if not WorkerThreadPool.is_task_completed(job.task):
+		if not job.waited and not WorkerThreadPool.is_task_completed(job.task):
 			continue
-		WorkerThreadPool.wait_for_task_completion(job.task)
+		job.wait()
 		_jobs.erase(key)
 		if job.seed_value == _seed or not _have_target:
 			if GameWorldGen.install_surface_chunk(job.seed_value, job.cx, job.cz, job.values):
@@ -118,11 +143,57 @@ static func poll() -> int:
 	return kept
 
 
-## Waits for every job and drops their results: before the data or the places change under the workers.
+## Waits for every job and drops their results: before the data or the places change under the workers. The chunks they were for are
+## asked for again (the plan starts over; a chunk kept or asked for is skipped).
 static func drain() -> void:
 	for key in _jobs.keys():
-		WorkerThreadPool.wait_for_task_completion((_jobs[key] as Job).task)
+		(_jobs[key] as Job).stop()
+	for key in _jobs.keys():
+		(_jobs[key] as Job).wait()
+	if not _jobs.is_empty():
+		_qi = 0
 	_jobs.clear()
+	_held = false
+
+
+## Stops every job still running at its next row of tiles and waits for it (a finished one is kept, not yet in the store), and starts no new
+## one until `release`: the places are about to change. Every worker is then idle, so the indexes they read can be changed in place, and the
+## wait is a row of tiles at most, not a chunk.
+static func hold() -> void:
+	for key in _jobs.keys():
+		var job: Job = _jobs[key]
+		if not job.waited and not WorkerThreadPool.is_task_completed(job.task):
+			job.stop()
+	for key in _jobs.keys():
+		(_jobs[key] as Job).wait()
+	_held = true
+
+
+## After a change of the places (see `hold`): drops the finished jobs whose chunk has a tile inside one of `rects` (tiles; Rect2i each), or
+## all of them with `all`, and asks for those chunks again; the others were worked out from land the change did not touch and are kept
+## (`poll` takes them into the store). Returns how many were dropped.
+static func release(rects: Array, all: bool = false) -> int:
+	var dropped := 0
+	for key in _jobs.keys():
+		var job: Job = _jobs[key]
+		job.wait()
+		var cr := Rect2i(job.cx << GameWorldGen.SURF_SHIFT, job.cz << GameWorldGen.SURF_SHIFT, GameWorldGen.SURF_SIDE, GameWorldGen.SURF_SIDE)
+		var hit := all or job.values.size() != GameWorldGen.SURF_SIDE * GameWorldGen.SURF_SIDE   # (stopped part way: asked for again)
+		for r in rects:
+			if hit:
+				break
+			hit = (r as Rect2i).intersects(cr)
+		if hit:
+			_jobs.erase(key)
+			dropped += 1
+	if dropped > 0:
+		_qi = 0
+	_held = false
+	return dropped
+
+
+static func held() -> bool:
+	return _held
 
 
 ## Waits for every job and keeps their results (tests and loading screens). Cannot deadlock: workers take no lock.
@@ -130,7 +201,7 @@ static func finish() -> int:
 	var kept := 0
 	for key in _jobs.keys():
 		var job: Job = _jobs[key]
-		WorkerThreadPool.wait_for_task_completion(job.task)
+		job.wait()
 		_jobs.erase(key)
 		if GameWorldGen.install_surface_chunk(job.seed_value, job.cx, job.cz, job.values):
 			installed += 1
@@ -196,6 +267,10 @@ static func pump(m: int = -1) -> void:
 	var s := settings()
 	if m == Mode.THREADED:
 		poll()
+		if GameFarPlaces.waiting() and GameFarPlaces.ready():   # far blocks wait to come in: no new job until the workers are idle, then in
+			if not _jobs.is_empty():
+				return   # (they finish within a chunk's time; the places then change with nothing to wait for)
+			GameFarPlaces.pump()
 		var room := int(s["inflight"]) - _jobs.size()
 		while room > 0 and _qi < _queue.size():
 			var c: Vector2i = _queue[_qi]
@@ -203,6 +278,8 @@ static func pump(m: int = -1) -> void:
 			if request(_seed, c.x, c.y):
 				room -= 1
 	else:
+		if GameFarPlaces.waiting():
+			GameFarPlaces.pump()   # (a block a frame)
 		var left := int(s["per_pump"])
 		while left > 0 and _qi < _queue.size():
 			var c: Vector2i = _queue[_qi]
