@@ -19,6 +19,8 @@ static var skipped := {}            # goal key -> true: set aside by the goal ke
 static var _list: Array = []        # every goal as of the last `update`
 static var _shown := {}             # the goal shown now ({} for none)
 static var _tip_id := ""
+static var _from := GameGoal.NONE   # where the heir was at the last `update` (NONE before one): the tip passes over far home-town steps
+static var _ctx := {}               # the goal ctx of the last `update`
 
 
 ## Forgets everything (a new dynasty, a test).
@@ -31,6 +33,8 @@ static func reset() -> void:
 	_list = []
 	_shown = {}
 	_tip_id = ""
+	_from = GameGoal.NONE
+	_ctx = {}
 
 
 ## The tile the heir is "at" for the world's purposes: where they stand on the open world, or the door they went in by.
@@ -73,7 +77,9 @@ static func key_of(g: Dictionary) -> String:
 ## Works the goals out again (a few times a second, and when asked): the list and the one to show.
 static func update(d: GameDynasty, sb: GameSandbox) -> void:
 	observe(d, sb)
-	_list = GameGoal.all(d, from_tile(sb), context(d, sb)) if UiSettings.goal_on() else []
+	_from = from_tile(sb)
+	_ctx = context(d, sb)
+	_list = GameGoal.all(d, _from, _ctx) if UiSettings.goal_on() else []
 	_shown = {}
 	for g in _list:
 		if not skipped.has(key_of(g)):
@@ -151,10 +157,11 @@ static func free_rect(host: Control, map_rect: Rect2) -> Rect2:
 # ---------------------------------------------------------------- the tip strip
 
 ## Keeps the open world's tip strip (one row, the first-heir tutorial's "sandbox" steps) up to date on `host`: made when a tip applies,
-## replaced when it changes, taken away when none does. Returns the strip or null.
+## replaced when it changes, taken away when none does. A step pointing at a home-town place the heir is far from (the far world)
+## is passed over until the heir is back near home (GameTutorial.current with the tile of the last `update`). Returns the strip or null.
 static func sync_tip(host: Control, d: GameDynasty, top: float) -> Control:
 	var strip := host.get_node_or_null("TutorialTip") as Control
-	var tip := GameTutorial.current(d, "sandbox", facts) if UiSettings.tutorial_on() and d.gen <= 1 else {}
+	var tip := GameTutorial.current(d, "sandbox", facts, _from, _ctx) if UiSettings.tutorial_on() and d.gen <= 1 else {}
 	var lane := free_rect(host, Rect2(8.0, top, host.size.x - 16.0, 40.0))   # between the status pane and the minimap
 	if tip.is_empty():
 		if strip != null:

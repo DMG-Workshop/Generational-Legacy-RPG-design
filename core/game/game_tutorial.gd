@@ -25,7 +25,11 @@ const SCREENS := ["life", "succession", "sandbox", "battle"]
 ## The tip to show on `screen` ("life" or "succession"), or {} when there is none. Returns
 ## {id, text, highlight}: the text with its {name} and {min_age} filled in, and the start of
 ## the text of each action button to mark. `ctx` holds the facts in CONTEXT (see above).
-static func current(d: GameDynasty, screen: String = "life", ctx: Dictionary = {}) -> Dictionary:
+## `from` (the open world's tile the heir is at, when the screen knows it) passes over a step whose `goal` is a home-town place
+## more than GameGoal's `guide_far` tiles off (the heir set down in the far world): "walk to the marker" is no next step there,
+## and the goal arrow does not point at it either (GameGoal.step_too_far). The step comes back once the heir is near home again.
+## `goal_ctx` is the goal arrow's own ctx (creatures, space) for working that place out.
+static func current(d: GameDynasty, screen: String = "life", ctx: Dictionary = {}, from: Vector2i = GameWorldGen.NOWHERE, goal_ctx: Dictionary = {}) -> Dictionary:
 	GameData.load_all()
 	for step in GameData.tutorial["steps"]:
 		if str(step.get("screen", "life")) != screen:
@@ -33,6 +37,8 @@ static func current(d: GameDynasty, screen: String = "life", ctx: Dictionary = {
 		if not (step.get("when", []) as Array).all(func(p): return holds(d, str(p), ctx)):
 			continue
 		if (step.get("done", []) as Array).any(func(p): return holds(d, str(p), ctx)):
+			continue
+		if from != GameWorldGen.NOWHERE and str(step.get("goal", "")) != "" and GameGoal.step_too_far(d, from, goal_ctx, str(step["goal"])):
 			continue
 		return {"id": step["id"], "text": fill(GameLocale.text("tutorial", str(step["id"]), str(step["text"])), d), "highlight": (step.get("highlight", []) as Array).duplicate(), "goal": str(step.get("goal", ""))}
 	return {}
