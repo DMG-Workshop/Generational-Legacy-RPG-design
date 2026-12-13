@@ -803,7 +803,7 @@ func _open_world(what: String) -> void:
 	scr.zoom = 1.6 if what == "airship" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else (1.5 if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
-	if what.begins_with("far_"):
+	if what.begins_with("far_") or what == "river":   # (the river is far from where the screen opened: its tiles are filled a few a frame)
 		await _settle(scr)
 	scr.queue_redraw()
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
