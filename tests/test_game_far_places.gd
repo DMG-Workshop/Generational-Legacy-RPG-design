@@ -22,7 +22,7 @@ func _init() -> void:
 
 func _run() -> void:
 	GameData.load_all()
-	for t in ["test_data", "test_deterministic", "test_order", "test_density", "test_land", "test_roads", "test_follow_memory", "test_town", "test_dungeon_and_wilds", "test_home_and_saves", "test_timing"]:
+	for t in ["test_data", "test_deterministic", "test_order", "test_density", "test_land", "test_roads", "test_follow_memory", "test_town", "test_dungeon_and_wilds", "test_home_and_saves", "test_names", "test_timing"]:
 		var t0 := Time.get_ticks_msec()
 		GameFarPlaces.reset()
 		GameWorldGen.clear_surface()
@@ -45,6 +45,59 @@ func _find(seed_value: int, kind: String, bx: int = -20, bz: int = -20) -> Dicti
 			if str(p["type"]) == kind:
 				return p
 	return {}
+
+
+## Names: no town name comes twice among blocks nearer than `name_spread.town` (so a window of the map never shows two Oakwoods), no
+## dungeon name among blocks nearer than its spread, no name twice in a block, none an authored place's; the same name for a place
+## whatever block was made first.
+func test_names() -> void:
+	var authored := {}
+	for l in GameData.world["locations"]:
+		authored[str(l["name"])] = true
+	var spread: Dictionary = GameFarPlaces.setting("name_spread")
+	for sd in [5, 77]:
+		var seen := {"town": {}, "dungeon": {}}
+		var near_twice := []
+		var in_block_twice := 0
+		var authored_hit := 0
+		for bx in range(-8, 9):
+			for bz in range(-8, 9):
+				var b := Vector2i(bx, bz)
+				var mine := {}
+				for p in GameFarPlaces.places_of(sd, b):
+					var n := str(p["name"])
+					if mine.has(n):
+						in_block_twice += 1
+					mine[n] = true
+					if authored.has(n):
+						authored_hit += 1
+					var kind := str(p["type"])
+					if not seen.has(kind):
+						continue
+					for q in seen[kind].get(n, []):
+						if maxi(absi(q.x - bx), absi(q.y - bz)) < int(spread[kind]):
+							near_twice.append("%s at %s and %s" % [n, str(q), str(b)])
+					seen[kind][n] = seen[kind].get(n, []) + [b]
+		ok(near_twice.is_empty(), "seed %d: no town or dungeon name twice among near blocks: %s" % [sd, str(near_twice.slice(0, 4))])
+		ok(in_block_twice == 0, "seed %d: no name twice in a block" % sd)
+		ok(authored_hit == 0, "seed %d: no far place takes an authored place's name" % sd)
+		ok((seen["town"] as Dictionary).size() > 150, "seed %d: many names in use (%d towns' names)" % [sd, (seen["town"] as Dictionary).size()])
+	# the same names whatever was made first
+	var b0 := Vector2i(3, -2)
+	var first: Array = GameFarPlaces.places_of(5, b0).map(func(p): return str(p["name"]))
+	GameFarPlaces.reset()
+	for b in [Vector2i(4, -2), Vector2i(2, -1), Vector2i(-30, 40)]:
+		GameFarPlaces.places_of(5, b)
+	ok(GameFarPlaces.places_of(5, b0).map(func(p): return str(p["name"])) == first, "a block's names are the same made after its neighbours: %s" % str(first))
+	ok(GameFarPlaces.name_for(5, b0, "town", 0, "plains", {}) == GameFarPlaces.name_for(5, b0, "town", 0, "plains", {}), "a name is keyed: the same each time")
+	var t0 := GameFarPlaces.name_for(5, b0, "town", 0, "plains", {})
+	ok(GameFarPlaces.name_for(5, b0, "town", 0, "plains", {t0: true}) != t0, "a taken name is never given again")
+	# a spread that leaves a block no names is caught
+	var was: Variant = spread["town"]
+	spread["town"] = 40
+	ok(not GameFarPlaces.validate().is_empty(), "a name spread too wide for the names is caught")
+	spread["town"] = was
+	ok(GameFarPlaces.validate().is_empty(), "restored: valid")
 
 
 func test_data() -> void:
@@ -307,7 +360,7 @@ func test_roads() -> void:
 	var lane := 0
 	for t in 40:
 		var f := float(t) / 40.0
-		if GameRoads.lane(int(lerpf(float(r[0]), float(r[2]), f)), int(lerpf(float(r[1]), float(r[3]), f))):
+		if GameRoads.lane(roundi(lerpf(float(r[0]), float(r[2]), f)), roundi(lerpf(float(r[1]), float(r[3]), f))):   # (rounded: int() cuts toward 0, a tile off the line on negative ground)
 			lane += 1
 	ok(lane >= 30, "the road is drawn and walked as a road (%d of 40 tiles on it)" % lane)
 	GameFarPlaces.follow(5, 0, 0)

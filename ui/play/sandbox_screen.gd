@@ -39,6 +39,7 @@ const HousePanel := preload("res://ui/play/house_panel.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const BattleView := preload("res://ui/play/battle_view.gd")
+const BattleStage3D := preload("res://ui/play/battle_stage3d.gd")
 const MapFight := preload("res://ui/play/map_fight.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
 const SpriteMotion := preload("res://ui/play/sprite_motion.gd")
@@ -95,6 +96,7 @@ var skinned := false        # the header, the action bar and the ring wear the s
 var header_plate: Control   # the heir's name and gold in the header (skinned only)
 var map: Control          # clips the tile view to the map area, under the bar and the overlay
 var tile_view: TileView   # the ground, as tile chunks
+var _landed_seen := 0     # sb.landed when the tile view was last synced (a set-down since fills the view whole)
 ## The 2.5D view of the open world (World3DView), made when the Graphics setting "World view" is 2.5D and shown in place of the tile
 ## view on the open world's ground floor while walking; indoors, upstairs and while building the tile view is shown (batch 1).
 var view3d: World3DView = null
@@ -110,6 +112,7 @@ var _east := {}           # creature or companion -> whether it last moved east
 var _last_pos := {}       # key -> where it was drawn last, to tell whether it moves (the walk frames; the look only)
 var _moved_at := {}       # key -> the second it last moved
 var _fight: Control = null   # the battle screen, hosted over the map while a creature's fight is on
+var _hidden_for_fight: Array = []   # the tip and panes hidden while that fight is on (shown again after)
 var piece_button: Button
 var level_button: Button
 var timber_button: Button   # the build bar's wood: which wood or planks a piece's wood is paid in (GameSandbox.cycle_timber)
@@ -1201,11 +1204,30 @@ func _open_fight() -> void:
 	host.ground_loot = sb.space == "world" and sb.storey() == 0 and sb.fight_foes.is_empty()   # the open world's dead leave their spoils on the ground
 	var bv: Control = BattleView.new()
 	bv.app = host
+	bv.land = BattleStage3D.land_at(app.dynasty, sb.heir.x, sb.heir.y, sb.space)   # in the far world, the land it is fought in
 	host.current = bv
 	_fight = bv
 	add_child(host)
 	bv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bv.offset_top = BAR   # under the map's own bar (its slots and status stay up): the fight's title row never sits over the bar's icons
 	add_child(bv)
+	_hud_for_fight(false)   # (the guided start's tip and the panes sit under the bar too: they would show through the fight's title row)
+
+
+## Hides what sits over the map under its bar while a fight is played over it (the guided start's tip and the panes, which would show
+## through the fight's title row and cover its title), and shows them again after.
+func _hud_for_fight(on: bool) -> void:
+	if not on:
+		_hidden_for_fight = []
+		for c in get_children():
+			if c is Control and (c as Control).visible and (c.name == "TutorialTip" or c.has_meta("pane")) and not c.is_queued_for_deletion():
+				(c as Control).visible = false
+				_hidden_for_fight.append(c)
+		return
+	for c in _hidden_for_fight:
+		if is_instance_valid(c):
+			(c as Control).visible = true
+	_hidden_for_fight = []
 
 
 ## The fight is over: the battle screen goes, the heir gets clear if they fled, and the map goes on (or the life's next screen
@@ -1218,6 +1240,7 @@ func _fight_over() -> void:
 		_fight.queue_free()
 		_fight = null
 		host.queue_free()
+	_hud_for_fight(true)
 	sb.after_fight()
 	_refresh_status()
 	queue_redraw()   # (a heir who fell or a line that ended is handed on by the next _process)
@@ -1791,7 +1814,9 @@ func _sync_tiles() -> void:
 	if indoors:
 		light = 1.0   # indoors it is always light
 	tile_view.set_level(sb.build_level)
-	tile_view.show_view(centre, area * 0.5 / cell + Vector2(1, 1))
+	var whole := sb.landed != _landed_seen   # the heir was set down somewhere new: the screen is drawn whole before its first frame there
+	_landed_seen = sb.landed
+	tile_view.show_view(centre, area * 0.5 / cell + Vector2(1, 1), whole)
 	tile_view.set_heir(float(sb.heir.x) + 0.5, float(sb.heir.y) + 0.5)   # the lids of the family's houses lift as they come near
 	tile_view.place(Vector2.ZERO, area, centre, cell, light)
 	var half := area / (2.0 * cell) + Vector2(4, 4)

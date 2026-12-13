@@ -320,7 +320,8 @@ class MapCanvas extends Control:
 				var ra := _at(GameWorldMap.cell_of(int(l["ax"]), int(l["az"])))
 				var rb := _at(GameWorldMap.cell_of(int(l["bx"]), int(l["bz"])))
 				draw_line(ra, rb, Color(0.46, 0.34, 0.2, 0.85), 1.5)
-		for m in GameWorldMap.markers(d):
+		var labels: Array = []   # (on a window of the far world the names are placed once every mark is down, so none lies on another)
+		for m in GameWorldMap.markers(d, panel.heir_tile):
 			var at := _mark(m)
 			if not _near_screen(at):
 				continue
@@ -340,9 +341,15 @@ class MapCanvas extends Control:
 			if str(m["id"]) == panel.selected:
 				draw_arc(at, mpx * 1.9, 0.0, TAU, 28, Kit.ACCENT, 3.0)
 			if bool(m["known"]):
-				draw_string_outline(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
-				draw_string(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-		_draw_far(d, v, mpx, font, ink)
+				if v.is_home():   # (the home map: its names as they have always been drawn)
+					draw_string_outline(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+					draw_string(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+				else:
+					labels.append({"at": at, "name": str(m["name"]), "rank": label_rank(m, str(m["id"]) == panel.selected)})
+		_draw_far(d, v, mpx, font, ink, labels)
+		for l in place_labels(labels, font, 12, mpx, size):
+			draw_string_outline(font, l["pos"], str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+			draw_string(font, l["pos"], str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 		for m in GameWorldMap.landmark_markers(d):
 			var lp := _mark(m)
 			var q := maxf(2.0, mpx * 0.4)
@@ -391,12 +398,45 @@ class MapCanvas extends Control:
 		if not GameWorldGen.is_nowhere(panel.heir_tile):
 			var hp := v.tile_px(panel.heir_tile, size)
 			var r := float(GameWorldMap.setting("heir_px"))
-			draw_circle(hp, r * 0.5 + 1.0, ink)
-			draw_circle(hp, r * 0.5, Color(0.95, 0.3, 0.3))
+			if v.is_home() and not GameWorldMap.heir_away(panel.heir_tile):   # (the home map with the heir on it: the dot as it always was)
+				draw_circle(hp, r * 0.5 + 1.0, ink)
+				draw_circle(hp, r * 0.5, Color(0.95, 0.3, 0.3))
+			elif Rect2(Vector2.ZERO, size).has_point(hp):
+				_heir_mark(hp, r, ink)
+			else:   # the heir is off the picture (out in the far world, seen from the home map): an arrow at the edge points the way
+				_edge_arrow(hp, r, ink, font)
+
+	## The heir on a window of the far world: a red dot ringed in white and dark, over every mark (a town's house included), big enough to see.
+	func _heir_mark(hp: Vector2, r: float, ink: Color) -> void:
+		var big := maxf(r, 5.0)
+		draw_circle(hp, big + 3.0, ink)
+		draw_circle(hp, big + 1.5, Color.WHITE)
+		draw_circle(hp, big, Color(0.95, 0.3, 0.3))
+		draw_circle(hp, big * 0.35, ink)
+
+	## An arrow on the edge of the picture pointing at the heir (at `hp`, off the picture), with the heir's name beside it.
+	func _edge_arrow(hp: Vector2, r: float, ink: Color, font: Font) -> void:
+		var tip: Vector2 = panel.edge_point(hp, size, maxf(r, 5.0) * 2.5 + 4.0)
+		var dir := (hp - size * 0.5).normalized()
+		if dir == Vector2.ZERO:
+			return
+		var side := Vector2(-dir.y, dir.x)
+		var s := maxf(r, 5.0) * 2.2
+		var tri := PackedVector2Array([tip, tip - dir * s * 1.6 + side * s, tip - dir * s * 1.6 - side * s])
+		var halo := PackedVector2Array([tip + dir * 2.5, tip - dir * (s * 1.6 + 2.0) + side * (s + 2.5), tip - dir * (s * 1.6 + 2.0) - side * (s + 2.5)])
+		draw_colored_polygon(halo, ink)
+		draw_colored_polygon(tri, Color(0.95, 0.3, 0.3))
+		var nm := str(panel.dynasty.heir.name)
+		var tw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var lp: Vector2 = tip - dir * (s * 1.6 + 10.0) + Vector2(-tw * 0.5, 4.0)
+		lp = Vector2(clampf(lp.x, 2.0, size.x - tw - 2.0), clampf(lp.y, 14.0, size.y - 4.0))
+		draw_string_outline(font, lp, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+		draw_string(font, lp, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 	## The far world's places on a window of it (and the home map's edge): a town a house, a dungeon a dark square, the wilds a diamond, the
 	## names of those the family knows, the one selected ringed.
-	func _draw_far(d: GameDynasty, v: GameMapView, mpx: float, font: Font, ink: Color) -> void:
+	func _draw_far(_d: GameDynasty, v: GameMapView, mpx: float, _font: Font, ink: Color, labels: Array) -> void:
+		var here_id := str(GameWorldMap.far_here(panel.heir_tile).get("id", ""))
 		for m in panel.far_marks():
 			var at := v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size)
 			if not _near_screen(at):
@@ -413,11 +453,52 @@ class MapCanvas extends Control:
 				var dia := PackedVector2Array([at + Vector2(0, -q), at + Vector2(q, 0), at + Vector2(0, q), at + Vector2(-q, 0)])
 				draw_colored_polygon(PackedVector2Array([dia[0] + Vector2(0, -1), dia[1] + Vector2(1, 0), dia[2] + Vector2(0, 1), dia[3] + Vector2(-1, 0)]), ink)
 				draw_colored_polygon(dia, Color(0.95, 0.8, 0.4) if visited else Kit.dim())
+			if str(m["id"]) == here_id:   # the far place the heir stands in
+				draw_arc(at, mpx * 1.4, 0.0, TAU, 20, Color.WHITE, 2.0)
 			if str(m["id"]) == panel.selected_far:
 				draw_arc(at, mpx * 1.9, 0.0, TAU, 28, Kit.ACCENT, 3.0)
 			if bool(m["known"]) and (v.tile_span() < 20000.0 or v.zoom >= 2.0):
-				draw_string_outline(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
-				draw_string(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+				labels.append({"at": at, "name": str(m["name"]), "rank": label_rank(m, str(m["id"]) == panel.selected_far or str(m["id"]) == here_id)})
+
+	## How much a place's name matters on a crowded window (lower goes first): the place the heir is in or the one selected, then the towns
+	## and cities, then the places the family has been to, then the rest it knows.
+	static func label_rank(m: Dictionary, first: bool) -> int:
+		if first or bool(m.get("here", false)):
+			return 0
+		if str(m.get("kind", "")) in ["town", "city"]:
+			return 1
+		return 2 if bool(m.get("visited", false)) else 3
+
+	## Where the names go (each {at, name, rank}: `at` the mark's pixel): in order of rank (then from the top left), each at the first of
+	## right, left, above and below its mark where it lies on no name already placed and stays on the picture, else left out. Returns
+	## [{name, pos (the baseline's start), rect}]. A pure function of the list, the font and the picture's size.
+	static func place_labels(labels: Array, font: Font, font_size: int, mpx: float, area: Vector2) -> Array:
+		var order := labels.duplicate()
+		order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if int(a["rank"]) != int(b["rank"]):
+				return int(a["rank"]) < int(b["rank"])
+			var pa: Vector2 = a["at"]
+			var pb: Vector2 = b["at"]
+			if pa.y != pb.y:
+				return pa.y < pb.y
+			if pa.x != pb.x:
+				return pa.x < pb.x
+			return str(a["name"]) < str(b["name"]))
+		var asc := font.get_ascent(font_size)
+		var h := font.get_height(font_size)
+		var room := Rect2(Vector2.ZERO, area).grow(40.0)
+		var placed: Array = []
+		for l in order:
+			var at: Vector2 = l["at"]
+			var w := font.get_string_size(str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			for pos in [at + Vector2(mpx * 1.1, -mpx * 0.7), at + Vector2(-mpx * 1.1 - w, -mpx * 0.7), at + Vector2(-w * 0.5, -mpx * 1.4 - h + asc),
+					at + Vector2(-w * 0.5, mpx * 1.2 + asc)]:
+				var r := Rect2(pos - Vector2(0, asc), Vector2(w, h)).grow(1.0)
+				if not room.encloses(r) or placed.any(func(p): return (p["rect"] as Rect2).intersects(r)):
+					continue
+				placed.append({"name": str(l["name"]), "pos": pos, "rect": r})
+				break
+		return placed
 
 	## The 2.5D map: the relief model's picture with its billboards, and over it the names, the selection and the marks that have no
 	## billboard (trials, waygates, the family's pins, the selected spot, the goal), each at the ground it stands on.
@@ -475,6 +556,13 @@ class MapCanvas extends Control:
 		if not g.is_empty() and g["tile"] != GameGoal.NONE:
 			var gt: Vector2i = g["tile"]
 			GoalView.paint_map(self, d, Vector2.ZERO, mpx, _at(GameWorldMap.cell_of(gt.x, gt.y)))   # (a cell of no size: the marker goes at the origin given)
+		if GameWorldMap.heir_away(panel.heir_tile):   # the heir is out in the far world: an arrow at the edge, the way from the home map to them
+			var mid := Vector2i(GameWorldGen.home_size() / 2, GameWorldGen.home_size() / 2)
+			var way := Vector2(panel.heir_tile - mid).normalized()
+			var p0 := _tile(mid)
+			var p1 := _tile(mid + Vector2i(way * float(GameWorldGen.home_size() / 4)))
+			if p1 != p0:
+				_edge_arrow(size * 0.5 + (p1 - p0).normalized() * 100000.0, float(GameWorldMap.setting("heir_px")), ink, font)
 
 	## One of the family's pins: a teardrop with its point on the place.
 	func _drop(at: Vector2, s: float, ink: Color, tracked: bool, chosen: bool) -> void:
@@ -580,7 +668,7 @@ func _ready() -> void:
 	body.add_child(left)
 	if WorldMap3D.wanted() and view.is_home():   # the World view is 2.5D: the relief model in place of the flat picture
 		map3d = WorldMap3D.new()
-		map3d.setup(dynasty, heir_tile if GameWorldGen.in_home(heir_tile.x, heir_tile.y) else GameWorldGen.NOWHERE)
+		map3d.setup(dynasty, heir_tile)
 	canvas = MapCanvas.new()
 	(canvas as MapCanvas).panel = self
 	canvas.name = "Canvas"
@@ -593,7 +681,7 @@ func _ready() -> void:
 	left.add_child(_zoom_row(side))
 	left.add_child(_level_row(side))
 	level_row.visible = _levels_wanted()
-	var here := Kit.label(GameWorldMap.here_line(dynasty), 14, Kit.TEXT)
+	var here := Kit.label(GameWorldMap.here_line(dynasty, heir_tile), 14, Kit.TEXT)
 	here.name = "HereLine"
 	here.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	here.custom_minimum_size = Vector2(minf(side, text_w), 0)
@@ -740,11 +828,25 @@ func _rebuild_texture() -> void:
 func _use_3d(on: bool) -> void:
 	if on and map3d == null and canvas != null:
 		map3d = WorldMap3D.new()
-		map3d.setup(dynasty, heir_tile if GameWorldGen.in_home(heir_tile.x, heir_tile.y) else GameWorldGen.NOWHERE)
+		map3d.setup(dynasty, heir_tile)
 		canvas.add_child(map3d)
 	elif not on and map3d != null:
 		map3d.queue_free()
 		map3d = null
+
+
+## Where on the edge of a picture of `area` pixels (`inset` in from it) the line from its middle to `at` leaves it: `at` itself when it is
+## that far inside. Where the arrow to a heir off the picture is drawn.
+static func edge_point(at: Vector2, area: Vector2, inset: float) -> Vector2:
+	var c := area * 0.5
+	var dv := at - c
+	var half := (c - Vector2(inset, inset)).max(Vector2.ZERO)
+	var t := 1.0
+	if absf(dv.x) > half.x:
+		t = minf(t, half.x / absf(dv.x))
+	if absf(dv.y) > half.y:
+		t = minf(t, half.y / absf(dv.y))
+	return c + dv * t
 
 
 ## The marks of the far world in the picture (and a little beyond): GameFarTravel's, for the picture, the keys and the taps.

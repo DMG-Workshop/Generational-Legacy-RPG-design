@@ -649,6 +649,20 @@ func _screen(what: String) -> void:
 				app.show_state()
 
 
+## (look-only) Lets the land round the heir stream in and the tile view fill (the world held still: the screen is stepped by hand with no
+## time passing) until nothing is waiting, at most `cap` frames.
+func _settle(scr: Control, cap: int = 240) -> void:
+	for i in cap:
+		GameChunkStream.finish()
+		scr.sb.creatures.clear()   # (no creature may come in while it fills)
+		scr._hud_wait = 0.0   # (the goals and the panes are worked out again for the new place: no time passes here)
+		scr._process(0.0)
+		await process_frame
+		if GameChunkStream.pending() == 0 and int(scr.tile_view.waiting) == 0 and (scr.view3d == null or not scr.in_3d() or int(scr.view3d.waiting) == 0):
+			break
+	scr.sb.creatures.clear()
+
+
 ## Opens the tab called `name` of the first TabContainer found under `n`.
 func _select_tab(n: Node, name: String) -> void:
 	if n is TabContainer:
@@ -718,7 +732,13 @@ func _open_world(what: String) -> void:
 	scr.set_process(false)   # nothing moves: the picture is the same every time
 	d.world_seconds = 0.0   # (the few frames above ran the world clock a little: the status line shows the time)
 	d.clock_carry = 0.0
-	scr.sb.heir = spot
+	if what.begins_with("far_"):   # set down as a flight does (the far places round the heir followed, so the town is in the ground)
+		GameFarPlaces.follow(d.seed_value, spot.x, spot.y)
+		var ground := GamePath.world_ground(d)
+		spot = GameFarTravel.free_near(spot, 24, func(c: Vector2i) -> bool: return GameFarTravel.standable(ground, c))
+		GameTravel.set_down(scr.sb, spot, "")
+	else:
+		scr.sb.heir = spot
 	scr.sb.creatures.clear()
 	scr.sb.companions = GameCompanions.agents_for(d, float(spot.x) + 0.5, float(spot.y) + 0.5)
 	scr._warm_figures()
@@ -783,6 +803,8 @@ func _open_world(what: String) -> void:
 	scr.zoom = 1.6 if what == "airship" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else (1.5 if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
+	if what.begins_with("far_"):
+		await _settle(scr)
 	scr.queue_redraw()
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()

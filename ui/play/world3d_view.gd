@@ -1367,6 +1367,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	var wf := _town_walls(walls, leaves, rect, solids)
 	faces["wall"] = wf.x
 	faces["leaf"] = wf.y
+	faces["mouth"] = 0 if lite else _far_mouths(cards, rect, org, surf_a, solids)
 	var blds: Array = []
 	for b in GameTown.in_rect(rect):
 		if not rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):
@@ -1380,11 +1381,43 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			for bx in range(r.position.x, r.end.x):
 				_add_solid(solids, bx, bz, float(bm["base"]) - 0.01, float(bm["top"]), false)
 	return {"ground": ground.commit() if faces["top"] > 0 else null, "water": water.commit() if faces["water"] > 0 else null,
-		"nodes": cards.commit() if faces["node"] + faces["stand"] > 0 else null, "trees": trees.commit() if faces["tree"] > 0 else null,
+		"nodes": cards.commit() if faces["node"] + faces["stand"] + faces["mouth"] > 0 else null, "trees": trees.commit() if faces["tree"] > 0 else null,
 		"decor": flat.commit() if faces["decor"] > 0 else null, "holes": holes.commit() if faces["hole"] > 0 else null, "glows": glows,
 		"pieces": pieces.commit() if faces["piece"] > 0 else null,
 		"walls": walls.commit() if faces["wall"] > 0 else null, "leaves": leaves.commit() if faces["leaf"] > 0 else null,
 		"buildings": blds, "solids": solids, "faces": faces, "lite": lite}
+
+
+## The far dungeons' cave mouths in a chunk (GameDelve's mouths that GameFarPlaces puts at a far dungeon's middle, drawn from above as
+## the `cave_mouth` glyph, the way in by Use): a mound of rock in `color` behind the tile (`nodes.dungeon_mouth.block`: width and height)
+## and the mouth's glyph standing upright before it (`tiles` tall), as the dungeons' entrances stand as pictures; solid to a click, so a
+## click on it walks to the mouth. The home map's mouths are not drawn here. Returns the faces made.
+func _far_mouths(st: SurfaceTool, rect: Rect2i, origin: Vector2i, surf_a: PackedFloat32Array, solids: Dictionary) -> int:
+	if GameWorldGen.in_home(rect.position.x, rect.position.y) and GameWorldGen.in_home(rect.end.x - 1, rect.end.y - 1):
+		return 0
+	var nd: Dictionary = setting("nodes").get("dungeon_mouth", {})
+	if nd.is_empty():
+		return 0
+	var mid_x := float(rect.position.x) + float(rect.size.x) * 0.5
+	var mid_z := float(rect.position.y) + float(rect.size.y) * 0.5
+	var made := 0
+	for m in GameDelve.mouths_near(d, int(mid_x), int(mid_z), float(rect.size.x)):
+		var t := Vector2i(int(m["x"]), int(m["z"]))
+		if not m.has("name") or not rect.has_point(t):
+			continue   # (a far dungeon's mouth carries its name; one in another chunk is that chunk's)
+		var surf := surf_a[(t.y - rect.position.y) * rect.size.x + (t.x - rect.position.x)]
+		var mid := Vector3(float(t.x - origin.x) + 0.5, surf, float(t.y - origin.y) + 0.5)
+		var back := Vector3(-view_basis.z.x, 0.0, -view_basis.z.z).normalized()   # away from the camera, along the ground
+		var b: Array = nd["block"]
+		var half := float(b[0]) * 0.5
+		var c := mid + back * (half * 1.414 * 0.5 + 0.65)   # the mound's near corner just behind the mouth's picture
+		var rock: Color = _rgb(nd["color"])
+		made += _tbox(st, c + Vector3(-half, -0.05, -half), c + Vector3(half, float(b[1]), half), _glyph_uv(WHITE), rock)
+		made += _tbox(st, c + Vector3(-half * 0.55, float(b[1]) - 0.05, -half * 0.55), c + Vector3(half * 0.5, float(b[1]) * 1.4, half * 0.45), _glyph_uv(WHITE), rock.lightened(0.12))
+		_card(st, mid, float(nd["tiles"]), _glyph_uv("cave_mouth"), Color.WHITE)
+		made += 1
+		_add_solid(solids, t.x, t.y, surf - 0.01, surf + float(b[1]) * 1.4, false)
+	return made
 
 
 static func _add_solid(solids: Dictionary, x: int, z: int, lo: float, hi: float, upper: bool) -> void:
@@ -2548,9 +2581,13 @@ static func _validate_life(dat: Dictionary) -> Array:
 		for c in ["trunk", "leaf", "dark", "light", "mark", "snow"]:   # (a bare tree has no leaves: only the trunk is wanted)
 			if (c == "trunk" or l.has(c)) and (typeof(l.get(c)) != TYPE_ARRAY or (l[c] as Array).size() != 3):
 				bad.append("world3d.json: trees.looks.%s.%s needs [r, g, b]" % [look, c])
-	for k in ["herb_patch", "bone_pile", "outcrop"]:
+	for k in ["herb_patch", "bone_pile", "outcrop", "dungeon_mouth"]:
 		if not (dat["nodes"] as Dictionary).has(k):
 			bad.append("world3d.json: nodes.%s is missing" % k)
+	var dm: Dictionary = (dat["nodes"] as Dictionary).get("dungeon_mouth", {})
+	if typeof(dm.get("block")) != TYPE_ARRAY or (dm["block"] as Array).size() != 2 or float(dm["block"][0]) <= 0.0 or float(dm["block"][1]) <= 0.0 \
+			or float(dm.get("tiles", 0.0)) <= 0.0 or typeof(dm.get("color")) != TYPE_ARRAY or (dm["color"] as Array).size() != 3:
+		bad.append("world3d.json: nodes.dungeon_mouth needs block [width, height] and tiles above 0 and a [r, g, b] colour")
 	var dd: Dictionary = dat["decor"]
 	if int(dd.get("texture_px", 0)) < 2 or typeof(dd.get("standing")) != TYPE_DICTIONARY:
 		bad.append("world3d.json: decor needs texture_px (2 or more) and standing")
