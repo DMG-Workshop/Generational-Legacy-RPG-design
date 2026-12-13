@@ -315,6 +315,8 @@ func refresh() -> void:
 	if space != "world":
 		return   # nothing lives or spawns indoors
 	GameFarPlaces.follow(d.seed_value, heir.x, heir.y)   # the far world's places round the heir (nothing at home: only the blocks the heir is in and beside)
+	if not GameWorldGen.in_home(heir.x, heir.y):
+		GameFarTravel.note_visit(d, heir.x, heir.y)   # a far place walked into is the family's to find on the map
 	if storey() == 0:
 		for lm in GameWildsSites.discover_near(d, heir.x, heir.y):
 			log.append({"kind": "site", "text": GameWilds.text("found", {"heir": d.heir.name, "name": GameWildsSites.name_of(lm)})})
@@ -707,7 +709,7 @@ func use() -> Dictionary:
 	if storey() == 0 and not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
 		return GameDelve.enter(self)   # down the family's mine, or into a cave mouth
 	if storey() == 0:
-		var mast := GameAirship.mast_near(heir.x, heir.y)
+		var mast := GameAirship.mast_near(heir.x, heir.y, d)
 		if mast != "":   # a town's mooring mast: the screen opens the airship panel (AirshipPanel); the world waits
 			var ml := GameAirship.mast_line(d, mast)
 			log.append({"kind": "site", "text": ml})
@@ -1185,6 +1187,16 @@ func book_travel(place_id: String) -> Dictionary:
 ## Flies the family's airship from this town's mast to another town's (GameAirship.fly): {ok, text}.
 func fly_airship(place_id: String) -> Dictionary:
 	return GameAirship.fly(self, place_id)
+
+
+## Flies the ship to dry ground near a tile of the world (GameFarTravel.fly_spot): {ok, text}.
+func fly_to_spot(at: Vector2i) -> Dictionary:
+	return GameFarTravel.fly_spot(self, at)
+
+
+## Passes through the beacon at the town's mast to another the family has lit (GameFarTravel.beacon): {ok, text}.
+func beacon_to(place_id: String) -> Dictionary:
+	return GameFarTravel.beacon(self, place_id)
 
 
 ## Gives a companion an order (`GameCompanions.set_order`): {ok, text}.

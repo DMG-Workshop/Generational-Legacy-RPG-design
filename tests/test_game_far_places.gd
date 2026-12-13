@@ -434,8 +434,10 @@ func test_town() -> void:
 	var reached := GamePath.passable(ground, Vector3i(forge["door"].x, -1, forge["door"].y), {"water": false, "ignore_blocks": false})
 	ok(reached, "the forge's door is on walkable ground")
 	# The family's marks: nothing of a far town is saved.
-	var dump := JSON.stringify(d.to_dict())
-	ok(not dump.contains("far:"), "nothing of the far world is in the save")
+	var saved := d.to_dict()
+	saved.erase("far_known")   # (the family's own record of the far places it has visited or charted, GameFarTravel: its only edit)
+	var dump := JSON.stringify(saved)
+	ok(not dump.contains("far:"), "nothing of the far world is in the save but the family's record of places visited")
 
 
 func test_dungeon_and_wilds() -> void:

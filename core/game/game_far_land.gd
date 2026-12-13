@@ -74,6 +74,19 @@ static func biome_at(seed_value: int, x: int, z: int) -> String:
 	return biome_of(seed_value, fx, fz, e, float(fields[0]), float(fields[1]), f)
 
 
+## The kind of the ground at a tile for the world map: "water" where the continent field is below the sea, else the biome of the fields.
+## Cheap (the fields only, no rivers, lakes or places): a map cell is sampled once and a window is a few thousand of them.
+static func kind_at(seed_value: int, x: int, z: int) -> String:
+	var f: Dictionary = GameWorldGen.setting("far")
+	var fx := float(x)
+	var fz := float(z)
+	var e := elevation(seed_value, fx, fz, f)
+	if e < 0.0:
+		return "water"
+	var fields := _fields(seed_value, fx, fz, f, e)
+	return biome_of(seed_value, fx, fz, e, float(fields[0]), float(fields[1]), f)
+
+
 ## The nearest far place whose ground reaches a point ({anchor, dist}), or the "no anchor" answer: a place of the far world (it has a `ground`
 ## height) with a radius, within twice its radius (the same reach the home map's towns have).
 static func _near_place(fx: float, fz: float) -> Dictionary:

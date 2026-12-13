@@ -314,7 +314,7 @@ func test_save() -> void:
 # ---------------------------------------------------------------- the autopilot
 
 func test_autopilot_never_meets_it() -> void:
-	var allowed := ["game_airship.gd", "game_sandbox.gd", "game_dynasty.gd"]
+	var allowed := ["game_airship.gd", "game_sandbox.gd", "game_dynasty.gd", "game_far_travel.gd"]
 	var offenders: Array = []
 	for f in DirAccess.get_files_at("res://core/game/"):
 		if f.get_extension() != "gd" or f in allowed:

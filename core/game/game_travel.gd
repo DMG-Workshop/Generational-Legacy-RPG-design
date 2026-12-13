@@ -39,6 +39,9 @@ static func is_city(id: String) -> bool:
 
 
 static func name_of(id: String) -> String:
+	if id.begins_with("far:") or id.begins_with("land:"):   # a far town or a landing field (GameFarTravel)
+		var far_name := GameFarTravel.name_of(id)
+		return far_name if far_name != "" else id
 	if id.begins_with("gate:"):   # a walk to a waygate (GameGateTrips.walk) is for the gate, not a town
 		return GameGates.name_of(id.substr(5))
 	return str(GameWorld.place(id).get("name", id))

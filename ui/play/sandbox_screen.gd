@@ -1168,7 +1168,7 @@ func _open_world_map() -> void:
 	panel.dynasty = app.dynasty
 	panel.sb = sb
 	if sb.space == "world":
-		panel.heir_tile = sb.heir if GameWorldGen.in_home(sb.heir.x, sb.heir.y) else GameWorldGen.NOWHERE   # (the map is the home map: the far land is not on it)
+		panel.heir_tile = sb.heir   # (in the far world too: the map then looks round them, GameMapWindow)
 	panel.on_line = func(line: String):   # a pin, a walk or a coach: the status line says so, and the view comes to the heir
 		last_line = line
 		cam = Vector2.ZERO
@@ -2010,7 +2010,7 @@ func _props_3d(look: Dictionary) -> Array:
 		if gt != null:
 			out.append({"key": "gate_%s" % g["id"], "kind": "gate", "tex": gt, "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.5,
 				"h": float(gr.size.x) * float(gt.get_height()) / maxf(1.0, float(gt.get_width())), "tint": tint})
-	for m in GameAirship.masts_in(view.grow(6)):   # the towns' mooring masts, and the family's airship at hers
+	for m in GameAirship.masts_in(view.grow(6), d):   # the towns' mooring masts, and the family's airship at hers
 		var ml := AirshipArt.at_mast(d, str(m["town"]))
 		out.append({"key": "mast_%s" % m["town"], "kind": "airship", "tex": ml["tex"], "x": float(int(m["x"])) + 0.5, "z": float(int(m["z"])) + 0.9, "h": float(ml["prop_h"]), "tint": tint})
 	for e in GameDungeonArt.entrances_in(view):
@@ -2409,7 +2409,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	if sb.storey() == 0:
 		for g in GateArt.in_view(d, view):   # the waygates: arches of old stone with a ring of runes
 			items.append([float((g["rect"] as Rect2i).end.y) - 0.5, "gate", g])
-		for m in GameAirship.masts_in(view.grow(6)):   # the towns' mooring masts, and the family's airship at hers
+		for m in GameAirship.masts_in(view.grow(6), d):   # the towns' mooring masts, and the family's airship at hers
 			items.append([float(int(m["z"])) + 0.9, "airship", m])
 	if sb.storey() == 0:
 		for t in GameTrials.sites(d):
