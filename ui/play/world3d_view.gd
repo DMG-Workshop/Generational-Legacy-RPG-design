@@ -39,6 +39,7 @@ static var _wall_atlas: Dictionary = {} # the town walls' pictures in one textur
 static var _cut_shader: Shader = null
 static var _tiles: Dictionary = {}      # "seed|cx|cz" -> what the seed says of a chunk's tiles (_tiles_of), kept across views
 static var _tiles_src: Dictionary = {}  # the data they were read with
+static var _tiles_rev := 0              # GameWorldGen.land_rev() they were read at (a far block's places loaded since: the chunks it reaches read again)
 static var _bmeshes: Dictionary = {}    # "seed|building id|look" -> its meshes (building_meshes), kept across views
 
 ## The walls' and the built pieces' shader: their picture cut to its outline, lit, dimmed by `shade` upstairs, and stippled away (a
@@ -107,6 +108,7 @@ var _started := false
 var _rebased := false           # the origin moved this sync: the view is built whole
 var _jumped := false            # this sync put the camera somewhere new at once (the first, a gate, a door): that view is built whole
 var _dirty := {}                # chunk -> true: built again at the next sync
+var _land_rev := -1             # GameWorldGen.land_rev() the built chunks were built with (-1: not yet asked)
 var _mat_ground: StandardMaterial3D
 var _mat_plain: StandardMaterial3D   # faces coloured only by their vertices (the markers, the holes' insides)
 var _mat_trees: StandardMaterial3D   # the trees' pictures (Art.tree_atlas)
@@ -835,6 +837,7 @@ func screen_chunks(depth: float) -> Array:
 func _stream() -> void:
 	var at := focus_tile()
 	GameChunkStream.follow(d.seed_value, at.x, at.y)   # the land round the focus is worked out ahead on worker threads (nothing in a test)
+	_land_check()
 	var want := wanted()
 	var keep_set := {}
 	for c in want:
@@ -938,8 +941,43 @@ func refresh_cell(x: int, z: int) -> void:
 	_family_dirty = true
 
 
+## The places changed since the chunks were built (a far block's places loaded after its ground was drawn): the built chunks they reach
+## are built again at this sync.
+func _land_check() -> void:
+	var rev := GameWorldGen.land_rev()
+	if _land_rev < 0:
+		_land_rev = rev
+	if rev == _land_rev:
+		return
+	var n := int(setting("chunk"))
+	var changed := GameWorldGen.land_changes_since(_land_rev)
+	for c in chunks:
+		for r in changed:
+			if Rect2i(c.x * n, c.y * n, n, n).grow(1).intersects(r):   # (a chunk reads the ring of columns round it)
+				_dirty[c] = true
+				break
+	_land_rev = rev
+
+
+## Lets go of the kept tiles of the chunks the places changed since they were read (see `_tiles_of`).
+static func _tiles_land_check() -> void:
+	var rev := GameWorldGen.land_rev()
+	if rev == _tiles_rev:
+		return
+	var n := int(setting("chunk"))
+	var changed := GameWorldGen.land_changes_since(_tiles_rev)
+	for key in _tiles.keys():
+		var c: Vector2i = (_tiles[key] as Dictionary)["c"]
+		for r in changed:
+			if Rect2i(c.x * n, c.y * n, n, n).grow(1).intersects(r):
+				_tiles.erase(key)
+				break
+	_tiles_rev = rev
+
+
 ## Builds every wanted chunk whole at once (a tool or test that wants the view finished; the screen streams it over frames).
 func finish() -> void:
+	_land_check()
 	for c in wanted():
 		if not chunks.has(c) or _dirty.has(c) or bool((chunks[c] as Node3D).get_meta("lite", false)):
 			chunk_tiles(c, -1)
@@ -1045,6 +1083,8 @@ func _tiles_of(c: Vector2i) -> Dictionary:
 	if not is_same(_tiles_src, data()):
 		forget_tiles()
 		_tiles_src = data()
+	if _tiles_rev != GameWorldGen.land_rev():
+		_tiles_land_check()
 	var key := "%d|%d|%d" % [d.seed_value, c.x, c.y]
 	if _tiles.has(key):
 		return _tiles[key]

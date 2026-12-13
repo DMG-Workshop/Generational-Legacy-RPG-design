@@ -17,7 +17,8 @@ const PATH := "res://data/world/far_travel.json"
 const NONE := GameWorldGen.NOWHERE
 
 static var _cache: Dictionary = {}
-static var _last_visit := ""   # the place the heir was last noted at (runtime only: a step is cheap when it is the same)
+static var _last_visit := ""   # the place the heir was last noted at (runtime only: a step is cheap when it is the same)...
+static var _last_owner := 0    # ...and the dynasty it was noted for (its instance id): a new game or a load is another dynasty, so its first far place is noted
 
 
 static func data() -> Dictionary:
@@ -185,8 +186,12 @@ static func note(d: GameDynasty, p: Dictionary, visited: bool) -> bool:
 	return true
 
 
-## The heir stands at (x, z): a far place whose ground holds the tile is a place visited.
+## The heir stands at (x, z): a far place whose ground holds the tile is a place visited. The step is cheap while the heir stays on the
+## ground of the place last noted for this same dynasty (another game or a loaded save is noted afresh).
 static func note_visit(d: GameDynasty, x: int, z: int) -> void:
+	if d.get_instance_id() != _last_owner:
+		_last_owner = d.get_instance_id()
+		_last_visit = ""
 	if GameFarPlaces.loaded_blocks().is_empty() or GameWorldGen.in_home(x, z):
 		return
 	var p := GameFarPlaces.place_at(x, z)
@@ -194,8 +199,8 @@ static func note_visit(d: GameDynasty, x: int, z: int) -> void:
 		_last_visit = ""
 		return
 	var id := str(p["id"])
-	if id == _last_visit:
-		return
+	if id == _last_visit and int(record(d, id).get("v", 0)) == 1:
+		return   # (and still in the record: nothing has taken it out meanwhile)
 	_last_visit = id
 	note(d, p, true)
 
