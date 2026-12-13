@@ -38,6 +38,7 @@ var b: GameBattle
 var arena: Control
 var scenery: TextureRect = null   # the land the fight is in (SceneryArt), under everything in the arena
 var stage: Control = null         # the land in 2.5D (BattleStage3D) in the scenery's place, only with the World view set to 2.5D
+var land := ""                    # the land of the far world the fight is in (BattleStage3D.land_at), "" for the family's place
 var field: Control             # draws the area being aimed, under the figures
 var hero_node: Control
 var hero_pose: Control = null   # the hero's FigurePose, when drawn from a sprite
@@ -625,17 +626,17 @@ func _build_ally(a: GameHeir) -> Dictionary:
 ## The land the fight is in (SceneryArt: the place's scene in its weather and season), filling the arena
 ## behind everything in it (cropped to the arena's shape in _layout), under a veil of the panel's colour so
 ## the fighters and their names stand out; a thicker veil with high contrast on. Nothing is drawn for a
-## place without a scene. With the World view set to 2.5D the land is the 3D stage (BattleStage3D) instead, under a veil of its own.
+## place without a scene. A fight in the far world is drawn in its own land (`land`), not the family's place. With the World view set to 2.5D the land is the 3D stage (BattleStage3D) instead, under a veil of its own.
 func _build_scenery() -> void:
 	if BattleStage3D.wanted():   # the World view is 2.5D: the land as a small 3D stage instead of the painted scene
 		stage = BattleStage3D.new()
 		stage.name = "Stage3D"
 		stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		arena.add_child(stage)
-		stage.setup(d, b)
+		stage.setup(d, b, land)
 		_veil(float(BattleStage3D.setting("veil_high_contrast" if UiSettings.high_contrast() else "veil")))
 		return
-	var tex := SceneryArt.for_world(d.world)
+	var tex := SceneryArt.for_world(d.world) if land == "" else SceneryArt.texture(land, d.world.weather_id, str(d.world.season().get("id", "")))
 	var lair := GameVariety.arena_place(b)   # a legend is fought in its own lair
 	if lair != "":
 		tex = SceneryArt.texture(lair, d.world.weather_id, str(d.world.season().get("id", "")))

@@ -39,6 +39,7 @@ const HousePanel := preload("res://ui/play/house_panel.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const BattleView := preload("res://ui/play/battle_view.gd")
+const BattleStage3D := preload("res://ui/play/battle_stage3d.gd")
 const MapFight := preload("res://ui/play/map_fight.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
 const SpriteMotion := preload("res://ui/play/sprite_motion.gd")
@@ -1201,6 +1202,7 @@ func _open_fight() -> void:
 	host.ground_loot = sb.space == "world" and sb.storey() == 0 and sb.fight_foes.is_empty()   # the open world's dead leave their spoils on the ground
 	var bv: Control = BattleView.new()
 	bv.app = host
+	bv.land = BattleStage3D.land_at(app.dynasty, sb.heir.x, sb.heir.y, sb.space)   # in the far world, the land it is fought in
 	host.current = bv
 	_fight = bv
 	add_child(host)
