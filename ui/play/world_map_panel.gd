@@ -30,9 +30,13 @@ var selected := ""                  # the town whose card is up
 var selected_gate := ""             # or the waygate
 var selected_pin := 0               # or the family's own pin (its id)
 var selected_spot := GameWorldGen.NOWHERE   # or a bare spot of the map
+var selected_far := ""              # or a far place (GameFarTravel's id)
 var view := GameMapView.new()       # the zoom and where the picture looks (never saved)
+var win := GameMapWindow.home()     # the raster the picture is drawn from: the home map, or a window on the far world (stage 8)
 var pin_row: HFlowContainer
 var gate_row: HFlowContainer
+var far_row: HFlowContainer
+var level_row: HFlowContainer
 var zoom_label: Label
 var name_box: LineEdit
 var note_box: LineEdit
@@ -50,6 +54,21 @@ static func make_image(d: GameDynasty) -> Image:
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var colors: Dictionary = GameSandbox.data()["tiles"]["colors"]
 	var grid := GameWorldMap.grid(d)
+	for z in n:
+		for x in n:
+			var c: Array = colors.get(str(grid[z][x]), [0.2, 0.2, 0.2])
+			img.set_pixel(x, z, Color(float(c[0]), float(c[1]), float(c[2])))
+	return img
+
+
+## The picture of a window on the far world: one pixel a cell, in the tile view's colours.
+static func make_window_image(d: GameDynasty, w: GameMapWindow) -> Image:
+	if w.is_home():
+		return make_image(d)
+	var n := w.cells
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var colors: Dictionary = GameSandbox.data()["tiles"]["colors"]
+	var grid := w.grid(d)
 	for z in n:
 		for x in n:
 			var c: Array = colors.get(str(grid[z][x]), [0.2, 0.2, 0.2])
@@ -84,6 +103,12 @@ class MapCanvas extends Control:
 	func _cell_px() -> Vector2:
 		return size / float(GameWorldMap.cells()) * _view().zoom
 
+	## Where a marker with a tile (x, z) and a home cell is drawn: at its cell on the home map (as ever), at its tile in a window on the far world.
+	func _mark(m: Dictionary) -> Vector2:
+		if _view().is_home():
+			return _at(m["cell"])
+		return _view().tile_px(Vector2i(int(m["x"]), int(m["z"])), size)
+
 	func _near_screen(p: Vector2) -> bool:
 		return Rect2(Vector2.ZERO, size).grow(80.0).has_point(p)
 
@@ -106,6 +131,8 @@ class MapCanvas extends Control:
 
 	## The town marker under a point of the canvas (within a fingertip or a few pixels), or {}.
 	func town_at(p: Vector2) -> Dictionary:
+		if panel.map3d == null and not _view().is_home():   # a window on the far world: the markers' tiles are hit where they are drawn
+			return _view().nearest(GameWorldMap.town_markers(panel.dynasty), p, size, float(UiSettings.setting("touch_target_px")) * 0.5 if UiSettings.touch() else 14.0)
 		var cell := _cell_px()
 		var reach_px := float(UiSettings.setting("touch_target_px")) * 0.5 if UiSettings.touch() else 14.0
 		if panel.map3d != null:   # in 2.5D a town is hit where its billboard stands
@@ -126,6 +153,12 @@ class MapCanvas extends Control:
 	func gate_at(p: Vector2) -> Dictionary:
 		return _hit(GameGates.markers(panel.dynasty), p, _reach("gate_reach_px", "view"))
 
+	## The far place under a point of the picture (a window on the far world, or the home map's edge), or {}.
+	func far_at(p: Vector2) -> Dictionary:
+		if panel.map3d != null:
+			return {}
+		return _hit(panel.far_marks(), p, _reach("gate_reach_px", "view"))
+
 	## A tap: a pin of the family's, else a waygate, else a town, else the bare spot under the finger.
 	func tap(p: Vector2) -> void:
 		var pin := pin_at(p)
@@ -135,6 +168,10 @@ class MapCanvas extends Control:
 		var g := gate_at(p)
 		if not g.is_empty():
 			panel.select_gate(str(g["id"]))
+			return
+		var fm := far_at(p)
+		if not fm.is_empty():
+			panel.select_far(str(fm["id"]))
 			return
 		var m := town_at(p)
 		if not m.is_empty():
@@ -148,8 +185,7 @@ class MapCanvas extends Control:
 			var mb := event as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				if mb.pressed:
-					v.step(1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1, mb.position, size, true)
-					panel.view_changed()
+					panel.zoom_step(1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1, mb.position, size, true)
 				accept_event()
 			elif mb.button_index == MOUSE_BUTTON_RIGHT and panel.map3d != null:   # 2.5D: a drag with the right button tilts the model
 				_tilting = mb.pressed
@@ -219,8 +255,14 @@ class MapCanvas extends Control:
 				KEY_RIGHT: dir = Vector2.RIGHT
 				KEY_UP: dir = Vector2.UP
 				KEY_DOWN: dir = Vector2.DOWN
-				KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: v.step(1, size * 0.5, size)
-				KEY_MINUS, KEY_KP_SUBTRACT: v.step(-1, size * 0.5, size)
+				KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+					panel.zoom_step(1, size * 0.5, size)
+					accept_event()
+					return
+				KEY_MINUS, KEY_KP_SUBTRACT:
+					panel.zoom_step(-1, size * 0.5, size)
+					accept_event()
+					return
 				KEY_PAGEUP, KEY_PAGEDOWN:   # 2.5D: tilt the model
 					if panel.map3d == null:
 						return
@@ -249,6 +291,9 @@ class MapCanvas extends Control:
 		var pin := pin_at(at_position)
 		if not pin.is_empty():
 			return "%s\n%s" % [pin["name"], pin["note"] if str(pin["note"]) != "" else GameWorldMap.text("mypin_none")]
+		var fm := far_at(at_position)
+		if not fm.is_empty():
+			return panel.far_tip(str(fm["id"]))
 		var m := town_at(at_position)
 		if m.is_empty():
 			return ""
@@ -260,19 +305,27 @@ class MapCanvas extends Control:
 			return
 		var d: GameDynasty = panel.dynasty
 		var v := _view()
-		draw_texture_rect(panel.texture, Rect2(v.from_map(Vector2.ZERO, size), size * v.zoom), false)
+		if v.is_home():
+			draw_texture_rect(panel.texture, Rect2(v.from_map(Vector2.ZERO, size), size * v.zoom), false)
+		else:   # a window on the far world: its raster, where its cells fall in the picture
+			var w: GameMapWindow = panel.win
+			var ts := v.tile_span()
+			draw_texture_rect(panel.texture, Rect2(v.from_map((Vector2(w.origin) - v.origin) / ts, size), Vector2(w.span(), w.span()) / ts * size * v.zoom), false)
 		var cell := _cell_px()
 		var mpx := float(GameWorldMap.setting("marker_px"))
 		var font := ThemeDB.fallback_font
 		var ink := Color(0.1, 0.08, 0.14)
-		for l in GameRoads.known_links(d):   # the roads out of the places the family has been to, under the markers
-			var ra := _at(GameWorldMap.cell_of(int(l["ax"]), int(l["az"])))
-			var rb := _at(GameWorldMap.cell_of(int(l["bx"]), int(l["bz"])))
-			draw_line(ra, rb, Color(0.46, 0.34, 0.2, 0.85), 1.5)
+		if v.is_home():
+			for l in GameRoads.known_links(d):   # the roads out of the places the family has been to, under the markers
+				var ra := _at(GameWorldMap.cell_of(int(l["ax"]), int(l["az"])))
+				var rb := _at(GameWorldMap.cell_of(int(l["bx"]), int(l["bz"])))
+				draw_line(ra, rb, Color(0.46, 0.34, 0.2, 0.85), 1.5)
 		for m in GameWorldMap.markers(d):
-			var at := _at(m["cell"])
+			var at := _mark(m)
 			if not _near_screen(at):
 				continue
+			if not v.is_home() and v.zoom < 2.0 and v.tile_span() >= 20000.0 and str(m["kind"]) not in ["town", "city"]:
+				continue   # (a window of the whole land: the home map is a dot, only its towns)
 			var kind := str(m["kind"])
 			if kind == "town":
 				_house(at, mpx, ink)
@@ -289,12 +342,13 @@ class MapCanvas extends Control:
 			if bool(m["known"]):
 				draw_string_outline(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
 				draw_string(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		_draw_far(d, v, mpx, font, ink)
 		for m in GameWorldMap.landmark_markers(d):
-			var lp := _at(m["cell"])
+			var lp := _mark(m)
 			var q := maxf(2.0, mpx * 0.4)
 			draw_colored_polygon(PackedVector2Array([lp + Vector2(0, -q), lp + Vector2(q, 0), lp + Vector2(0, q), lp + Vector2(-q, 0)]), Color(0.95, 0.8, 0.4))
 		for m in GameWorldMap.trial_markers(d):
-			var tp := _at(m["cell"])
+			var tp := _mark(m)
 			var tq := maxf(3.0, mpx * 0.55)
 			var tcol: Color = Kit.good() if bool(m["passed"]) else Color(0.8, 0.55, 0.95)
 			var tri := PackedVector2Array([tp + Vector2(0, -tq), tp + Vector2(tq, tq * 0.8), tp + Vector2(-tq, tq * 0.8)])
@@ -332,12 +386,38 @@ class MapCanvas extends Control:
 			draw_line(sp + Vector2(0, -8), sp + Vector2(0, 8), ink, 4.0)
 			draw_line(sp + Vector2(-8, 0), sp + Vector2(8, 0), Kit.ACCENT, 2.0)
 			draw_line(sp + Vector2(0, -8), sp + Vector2(0, 8), Kit.ACCENT, 2.0)
-		GoalView.paint_map(self, d, cell, mpx, v.from_map(Vector2.ZERO, size))   # the goal arrow's marker
-		if panel.heir_tile.x >= 0:
+		if v.is_home():
+			GoalView.paint_map(self, d, cell, mpx, v.from_map(Vector2.ZERO, size))   # the goal arrow's marker
+		if not GameWorldGen.is_nowhere(panel.heir_tile):
 			var hp := v.tile_px(panel.heir_tile, size)
 			var r := float(GameWorldMap.setting("heir_px"))
 			draw_circle(hp, r * 0.5 + 1.0, ink)
 			draw_circle(hp, r * 0.5, Color(0.95, 0.3, 0.3))
+
+	## The far world's places on a window of it (and the home map's edge): a town a house, a dungeon a dark square, the wilds a diamond, the
+	## names of those the family knows, the one selected ringed.
+	func _draw_far(d: GameDynasty, v: GameMapView, mpx: float, font: Font, ink: Color) -> void:
+		for m in panel.far_marks():
+			var at := v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size)
+			if not _near_screen(at):
+				continue
+			var kind := str(m["kind"])
+			var visited := bool(m["visited"])
+			if kind == "town":
+				_house(at, mpx, ink)
+			elif kind == "dungeon":
+				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5, Vector2(mpx, mpx)), ink)
+				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5 + Vector2.ONE, Vector2(mpx, mpx) - Vector2(2, 2)), Kit.ACCENT if visited else Kit.dim())
+			else:
+				var q := maxf(3.0, mpx * 0.5)
+				var dia := PackedVector2Array([at + Vector2(0, -q), at + Vector2(q, 0), at + Vector2(0, q), at + Vector2(-q, 0)])
+				draw_colored_polygon(PackedVector2Array([dia[0] + Vector2(0, -1), dia[1] + Vector2(1, 0), dia[2] + Vector2(0, 1), dia[3] + Vector2(-1, 0)]), ink)
+				draw_colored_polygon(dia, Color(0.95, 0.8, 0.4) if visited else Kit.dim())
+			if str(m["id"]) == panel.selected_far:
+				draw_arc(at, mpx * 1.9, 0.0, TAU, 28, Kit.ACCENT, 3.0)
+			if bool(m["known"]) and (v.tile_span() < 20000.0 or v.zoom >= 2.0):
+				draw_string_outline(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+				draw_string(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 	## The 2.5D map: the relief model's picture with its billboards, and over it the names, the selection and the marks that have no
 	## billboard (trials, waygates, the family's pins, the selected spot, the goal), each at the ground it stands on.
@@ -451,9 +531,10 @@ func _ready() -> void:
 	_skin.set_meta("pane", "world_map_panel")
 	_skin.visible = false
 	add_child(_skin)
-	if not WorldMap3D.wanted():   # (the flat picture; in 2.5D the relief model is drawn instead)
-		image = make_image(dynasty)
-		texture = ImageTexture.create_from_image(image)
+	if not GameWorldGen.is_nowhere(heir_tile) and not GameWorldGen.in_home(heir_tile.x, heir_tile.y):   # the heir is in the far world: the map looks round them
+		_look_at("region", heir_tile)
+	if not (WorldMap3D.wanted() and view.is_home()):   # (the flat picture; in 2.5D the relief model is drawn instead, on the home map)
+		_rebuild_texture()
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", Kit.style(Color("#1a1828"), 8, Kit.ACCENT))
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -497,9 +578,9 @@ func _ready() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 6)
 	body.add_child(left)
-	if WorldMap3D.wanted():   # the World view is 2.5D: the relief model in place of the flat picture
+	if WorldMap3D.wanted() and view.is_home():   # the World view is 2.5D: the relief model in place of the flat picture
 		map3d = WorldMap3D.new()
-		map3d.setup(dynasty, heir_tile)
+		map3d.setup(dynasty, heir_tile if GameWorldGen.in_home(heir_tile.x, heir_tile.y) else GameWorldGen.NOWHERE)
 	canvas = MapCanvas.new()
 	(canvas as MapCanvas).panel = self
 	canvas.name = "Canvas"
@@ -510,12 +591,14 @@ func _ready() -> void:
 	if map3d != null:
 		canvas.add_child(map3d)
 	left.add_child(_zoom_row(side))
+	left.add_child(_level_row(side))
+	level_row.visible = _levels_wanted()
 	var here := Kit.label(GameWorldMap.here_line(dynasty), 14, Kit.TEXT)
 	here.name = "HereLine"
 	here.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	here.custom_minimum_size = Vector2(minf(side, text_w), 0)
 	left.add_child(here)
-	if heir_tile.x >= 0:
+	if not GameWorldGen.is_nowhere(heir_tile):
 		var h := Kit.label(GameWorldMap.text("heir", {"heir": dynasty.heir.name, "x": heir_tile.x, "z": heir_tile.y}), 14, Kit.TEXT)
 		h.name = "HeirLine"
 		h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -543,6 +626,11 @@ func _ready() -> void:
 	pin_row.add_theme_constant_override("h_separation", 6)
 	pin_row.add_theme_constant_override("v_separation", 6)
 	right.add_child(pin_row)
+	far_row = HFlowContainer.new()   # the far places the family knows, as keys
+	far_row.name = "FarPlaces"
+	far_row.add_theme_constant_override("h_separation", 6)
+	far_row.add_theme_constant_override("v_separation", 6)
+	right.add_child(far_row)
 	gate_row = HFlowContainer.new()   # the waygates the family knows, as keys
 	gate_row.name = "Gates"
 	gate_row.add_theme_constant_override("h_separation", 6)
@@ -569,7 +657,7 @@ func _ready() -> void:
 
 ## Where the heir is for the map's sums: the tile they stand on, else the family's place's anchor (indoors, or with no sandbox).
 func _from() -> Vector2i:
-	if heir_tile.x >= 0:
+	if not GameWorldGen.is_nowhere(heir_tile):
 		return heir_tile
 	var a := GameWorldGen.anchor(str(dynasty.world.location))
 	return Vector2i(int(a.get("x", 0)), int(a.get("z", 0))) if not a.is_empty() else Vector2i.ZERO
@@ -608,18 +696,112 @@ func _zoom_row(side: float) -> Control:
 
 
 func _zoom_by(dir: int) -> void:
-	view.step(dir, canvas.size * 0.5, canvas.size)
+	zoom_step(dir, canvas.size * 0.5, canvas.size)
+
+
+## One step of zoom (a key, the wheel). On a window of the far world, zooming out from the widest picture goes to the next wider level and
+## zooming in from the closest to the next closer one (never into the home map: that is its own key); the home map zooms as it always did.
+func zoom_step(dir: int, focus_px: Vector2, side: Vector2, wheel := false) -> void:
+	if not view.is_home() and map3d == null:
+		var ids := GameMapWindow.ids()
+		var at := ids.find(view.level)
+		var near_min := view.zoom <= GameMapView.setting("zoom_min") + 0.001
+		var near_max := view.zoom >= GameMapView.setting("zoom_max") - 0.001
+		if dir < 0 and near_min and at < ids.size() - 1:
+			_look_at(str(ids[at + 1]), view.tile_at(focus_px, side))
+			view_changed()
+			return
+		if dir > 0 and near_max and at > 1:
+			_look_at(str(ids[at - 1]), view.tile_at(focus_px, side))
+			view_changed()
+			return
+	view.step(dir, focus_px, side, wheel)
 	view_changed()
 
 
-## Looks at the heir at the zoom it is at (the family's place when the heir is not on the map).
+## Looks at a level round a tile: the view, the window's raster and (on the home map in 2.5D) the relief model are set for it.
+func _look_at(id: String, focus: Vector2i) -> void:
+	view.set_level(id, focus)
+	win = GameMapWindow.home() if view.is_home() else GameMapWindow.around(view.level, focus)
+	if is_inside_tree() or canvas != null:
+		_use_3d(WorldMap3D.wanted() and view.is_home())
+	if map3d == null:
+		_rebuild_texture()
+	if level_row != null:
+		level_row.visible = true
+
+
+func _rebuild_texture() -> void:
+	image = make_window_image(dynasty, win)
+	texture = ImageTexture.create_from_image(image)
+
+
+## The relief model on (the World view is 2.5D and the map shows the home map) or off (a window on the far world is the flat picture).
+func _use_3d(on: bool) -> void:
+	if on and map3d == null and canvas != null:
+		map3d = WorldMap3D.new()
+		map3d.setup(dynasty, heir_tile if GameWorldGen.in_home(heir_tile.x, heir_tile.y) else GameWorldGen.NOWHERE)
+		canvas.add_child(map3d)
+	elif not on and map3d != null:
+		map3d.queue_free()
+		map3d = null
+
+
+## The marks of the far world in the picture (and a little beyond): GameFarTravel's, for the picture, the keys and the taps.
+func far_marks() -> Array:
+	var r := view.visible_rect()
+	return GameFarTravel.marks(dynasty, Rect2i(r.grow(r.size.x * 0.1)))
+
+
+## Looks at the heir in the level the map is at (the home map when the heir is on it, else a window round them).
 func _find_heir() -> void:
-	view.centre_on_tile(_from())
+	var at := _from()
+	if view.is_home() and not GameWorldGen.in_home(at.x, at.y):
+		_look_at("region", at)
+	elif not view.is_home():
+		_look_at(view.level, at)
+	else:
+		view.centre_on_tile(at)
 	view_changed()
 
 
-## The view moved or zoomed: the picture is drawn again.
+## A level key: the home map, or a window on the far world round the heir (else round what the picture looks at).
+func go_level(id: String) -> void:
+	var focus := view.focus_tile()
+	if id == "home":
+		focus = _from() if GameWorldGen.in_home(_from().x, _from().y) else Vector2i(GameWorldGen.home_size() / 2, GameWorldGen.home_size() / 2)
+	elif not GameWorldGen.is_nowhere(heir_tile) and view.is_home():
+		focus = heir_tile if not GameWorldGen.in_home(heir_tile.x, heir_tile.y) else focus
+	_look_at(id, focus)
+	view_changed()
+
+
+## Whether the level keys show: once the family could use the far world (it owns an airship, has a far place on record or the heir is out
+## there) or the map is already a window on it. Before that the map is the home map as it always was, with nothing added to it.
+func _levels_wanted() -> bool:
+	return not view.is_home() or GameAirship.owned(dynasty) or not dynasty.far_known.is_empty() or (not GameWorldGen.is_nowhere(heir_tile) and not GameWorldGen.in_home(heir_tile.x, heir_tile.y))
+
+
+## The keys that choose the level of the picture (GameMapWindow's levels).
+func _level_row(side: float) -> Control:
+	level_row = HFlowContainer.new()
+	level_row.name = "LevelRow"
+	level_row.add_theme_constant_override("h_separation", 6)
+	level_row.add_theme_constant_override("v_separation", 6)
+	level_row.custom_minimum_size = Vector2(minf(side, 600.0), 0)
+	for id in GameMapWindow.ids():
+		var lid := str(id)
+		var b := Kit.button(GameFarTravel.text("btn_level", {"level": GameMapWindow.level_name(lid)}), func(): go_level(lid), Vector2(0, 38))
+		b.name = "Level_" + lid
+		level_row.add_child(b)
+	return level_row
+
+
+## The view moved or zoomed: the picture is drawn again (a window on the far world is cut afresh when the picture nears its edge).
 func view_changed() -> void:
+	if not view.is_home() and map3d == null and not win.holds(view.visible_rect()):
+		win = GameMapWindow.around(view.level, view.focus_tile())
+		_rebuild_texture()
 	_sync_zoom_label()
 	if canvas != null:
 		canvas.queue_redraw()
@@ -628,11 +810,13 @@ func view_changed() -> void:
 func _sync_zoom_label() -> void:
 	if zoom_label != null:
 		zoom_label.text = GameWorldMap.text("view_line", {"zoom": snappedf(view.zoom, 0.1)})
+		if not view.is_home():
+			zoom_label.text += " " + GameFarTravel.text("level_line", {"level": GameMapWindow.level_name(view.level), "step": GameText.num(int(GameMapWindow.def(view.level)["step"]))})
 
 
 ## The rows of keys for the family's pins and the waygates it knows (drawn again when they change).
 func _build_keys() -> void:
-	for row in [pin_row, gate_row]:
+	for row in [pin_row, gate_row, far_row]:
 		for c in row.get_children():
 			row.remove_child(c)
 			c.queue_free()
@@ -651,6 +835,20 @@ func _build_keys() -> void:
 		var b := Kit.button(str(m["name"]), func(): select_pin(id), Vector2(0, 38))
 		b.name = "PinKey_%d" % id
 		pin_row.add_child(b)
+	var from := _from()
+	var shown := 0
+	var rows: Array = dynasty.far_known.duplicate()
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return GameTravel.tiles(from, Vector2i(int(a["x"]), int(a["z"]))) < GameTravel.tiles(from, Vector2i(int(b["x"]), int(b["z"]))))
+	for r in rows:
+		if shown >= 12:
+			break
+		shown += 1
+		var fid := str(r["id"])
+		var at := Vector2i(int(r["x"]), int(r["z"]))
+		var fb := Kit.button("%s (%s)" % [r["name"], GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at))], func(): select_far(fid), Vector2(0, 38))
+		fb.name = "FarKey_" + GameFarTravel.node_id(fid)
+		far_row.add_child(fb)
+	far_row.visible = shown > 0   # (nothing, not even its gap, until the family has a far place on record)
 	for g in GameGates.markers(dynasty):
 		var gid := str(g["id"])
 		var c := GameGateTrips.card(dynasty, _from(), gid)
@@ -660,6 +858,7 @@ func _build_keys() -> void:
 
 
 func _clear_selection() -> void:
+	selected_far = ""
 	selected = ""
 	selected_gate = ""
 	selected_pin = 0
@@ -679,6 +878,26 @@ func select(id: String) -> void:
 	_clear_selection()
 	selected = id
 	_show_selection()
+
+
+## A tap or key on a far place (a mark of GameFarTravel): its card comes up.
+func select_far(id: String) -> void:
+	if GameFarTravel.mark(dynasty, id).is_empty():
+		return
+	_clear_selection()
+	selected_far = id
+	_show_selection()
+
+
+## What the mouse's tooltip says of a far place.
+func far_tip(id: String) -> String:
+	var m := GameFarTravel.mark(dynasty, id)
+	if m.is_empty():
+		return ""
+	var from := _from()
+	var at := Vector2i(int(m["x"]), int(m["z"]))
+	return "%s\n%s" % [GameFarTravel.text("far_title", {"name": m["name"], "kind": GameFarTravel.kind_name(str(m["kind"]))}),
+		GameFarTravel.text("far_distance", {"distance": GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at)), "heir": dynasty.heir.name})]
 
 
 ## A tap or key on a waygate the family knows.
@@ -701,7 +920,7 @@ func select_pin(id: int) -> void:
 
 ## A tap on bare ground: its card offers a pin there.
 func select_spot(tile: Vector2i) -> void:
-	if not GameWorldGen.in_home(tile.x, tile.y):
+	if not GameWorldGen.in_world(tile.x, tile.y):
 		return
 	_clear_selection()
 	selected_spot = tile
@@ -717,6 +936,8 @@ func _build_card() -> void:
 	note_box = null
 	if selected_pin > 0:
 		_card_pin()
+	elif selected_far != "":
+		_card_far()
 	elif selected_gate != "":
 		_card_gate()
 	elif selected_spot != GameTravel.NONE:
@@ -744,7 +965,7 @@ func _card_town() -> void:
 	var title := PanelSkin.label(_skin, GameWorldMap.text("card_title", {"name": info["name"], "kind": info["kind"]}), 18, Kit.ACCENT)
 	title.name = "CardTitle"
 	col.add_child(title)
-	var dist_text := GameWorldMap.text("card_here", {"heir": dynasty.heir.name, "name": info["name"]}) if bool(info["here"]) and heir_tile.x >= 0 \
+	var dist_text := GameWorldMap.text("card_here", {"heir": dynasty.heir.name, "name": info["name"]}) if bool(info["here"]) and not GameWorldGen.is_nowhere(heir_tile) \
 		else GameWorldMap.text("card_distance", {"distance": GameTravel.distance(int(info["tiles"]), str(info["dir"])), "heir": dynasty.heir.name})
 	var dist := PanelSkin.label(_skin, dist_text, 15, Kit.TEXT)
 	dist.name = "CardDistance"
@@ -765,7 +986,7 @@ func _card_town() -> void:
 	var walk := PanelSkin.button(_skin, GameWorldMap.text("btn_walk"), func(): _walk(), Vector2(0, 40))
 	walk.name = "WalkButton"
 	var walk_why := ""
-	if bool(info["here"]) and heir_tile.x >= 0:
+	if bool(info["here"]) and not GameWorldGen.is_nowhere(heir_tile):
 		walk_why = GameWorldMap.text("book_same", {"heir": dynasty.heir.name, "name": info["name"]})
 	elif sb == null:
 		walk_why = GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name})
@@ -777,7 +998,7 @@ func _card_town() -> void:
 	book.disabled = why != ""
 	keys.add_child(book)
 	var fly_why := ""
-	if sb != null and GameAirship.owned(dynasty) and GameAirship.moored(dynasty) == GameTravel.town_at(sb.heir.x, sb.heir.y) and not bool(info["here"]):
+	if sb != null and GameAirship.owned(dynasty) and GameAirship.moored(dynasty) == GameFarTravel.berth_here(sb) and not bool(info["here"]):
 		# the family's airship rides at this town's mast: fly from it (GameAirship)
 		var fly := PanelSkin.button(_skin, GameAirship.text("map_fly"), func(): _fly(), Vector2(0, 40))
 		fly.name = "FlyButton"
@@ -853,10 +1074,103 @@ func _card_spot() -> void:
 	note_box = _edit(col, GameWorldMap.text("pin_note_hint"), "", int(GameMapPins.setting("note_max")), "PinNote")
 	var drop := PanelSkin.button(_skin, GameWorldMap.text("btn_drop"), func(): _drop_pin(), Vector2(0, 40))
 	drop.name = "DropButton"
-	_keys(col).add_child(drop)
+	var spot_keys := _keys(col)
+	spot_keys.add_child(drop)
 	var near := _spot_refusal()
 	drop.disabled = near != ""
-	_reason(col, near)
+	var why := near
+	if not GameWorldGen.in_home(selected_spot.x, selected_spot.y):   # the far world: fly there, or chart its block
+		why = _far_keys(col, spot_keys, selected_spot, "", near)
+	_reason(col, why)
+
+
+## The keys of a far spot or place: fly there (the airship), pass through its beacon, chart its block. Returns the reason that shuts the first
+## closed key (or `first`), said under the keys as text.
+func _far_keys(col: Control, keys: HFlowContainer, tile: Vector2i, id: String, first: String) -> String:
+	var reason := first
+	var fly_why := GameFarTravel.text("fly_no_ship") if not GameAirship.owned(dynasty) else (GameTravel.text("book_indoors", {"heir": dynasty.heir.name}) if sb == null else "")
+	if fly_why == "" and sb != null:
+		fly_why = GameAirship.fly_refusal(sb, id) if GameFarTravel.is_berth(id) else GameFarTravel.spot_refusal(sb, tile)
+	var fly := PanelSkin.button(_skin, GameFarTravel.text("btn_fly_far"), func(): _fly_far(tile, id), Vector2(0, 40))
+	fly.name = "FlyFarButton"
+	fly.disabled = fly_why != ""
+	keys.add_child(fly)
+	if reason == "":
+		reason = fly_why
+	if id != "" and GameFarTravel.is_beacon(dynasty, id):
+		var bw := GameTravel.text("book_indoors", {"heir": dynasty.heir.name}) if sb == null else GameFarTravel.beacon_refusal(sb, id)
+		var bb := PanelSkin.button(_skin, GameFarTravel.text("btn_beacon"), func(): _beacon_far(id), Vector2(0, 40))
+		bb.name = "BeaconButton"
+		bb.disabled = bw != ""
+		keys.add_child(bb)
+		if reason == "":
+			reason = bw
+	var blk := GameFarPlaces.block_of(tile.x, tile.y)
+	var cw := GameFarTravel.chart_why(dynasty, blk, _from())
+	var chart := PanelSkin.button(_skin, GameFarTravel.text("btn_chart", {"gold": GameText.num(GameFarTravel.chart_cost(dynasty))}), func(): _chart_far(blk), Vector2(0, 40))
+	chart.name = "ChartButton"
+	chart.disabled = cw != ""
+	keys.add_child(chart)
+	if reason == "":
+		reason = cw
+	return reason
+
+
+func _fly_far(tile: Vector2i, id: String) -> void:
+	if sb == null:
+		return
+	var r := sb.fly_airship(id) if GameFarTravel.is_berth(id) else sb.fly_to_spot(tile)
+	if bool(r["ok"]):
+		_say(str(r["text"]), true)
+	else:
+		_build_card()
+
+
+func _beacon_far(id: String) -> void:
+	if sb == null:
+		return
+	var r := sb.beacon_to(id)
+	if bool(r["ok"]):
+		_say(str(r["text"]), true)
+	else:
+		_build_card()
+
+
+func _chart_far(b: Vector2i) -> void:
+	var r := GameFarTravel.chart(dynasty, b, _from())
+	if bool(r["ok"]):
+		_say(str(r["text"]), false)
+		_changed()
+	_show_selection()
+
+
+## The card of a far place: its name and kind, whether the family has been there, how far, and what can be done from here.
+func _card_far() -> void:
+	var m := GameFarTravel.mark(dynasty, selected_far)
+	var col := _card_box()
+	if m.is_empty():
+		_line(col, GameWorldMap.text("card_none"), "CardNone", 14, Kit.dim())
+		return
+	var from := _from()
+	var at := Vector2i(int(m["x"]), int(m["z"]))
+	_line(col, GameFarTravel.text("far_title", {"name": m["name"], "kind": GameFarTravel.kind_name(str(m["kind"]))}), "CardTitle", 18, Kit.ACCENT)
+	_line(col, GameFarTravel.text("far_distance", {"distance": GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at)), "heir": dynasty.heir.name}), "CardDistance")
+	_line(col, GameFarTravel.text("far_known" if bool(m["visited"]) else ("far_charted" if bool(m["charted"]) else "far_unknown")), "CardState", 15, Kit.dim())
+	var keys := _keys(col)
+	var pinned := GameTravel.has_pin(dynasty) and GameTravel.pin_tile(dynasty) == at
+	var pin := PanelSkin.button(_skin, GameFarTravel.text("btn_unpin_far" if pinned else "btn_pin_far"), func(): _pin_far(at, str(m["name"])), Vector2(0, 40))
+	pin.name = "PinButton"
+	keys.add_child(pin)
+	_reason(col, _far_keys(col, keys, at, selected_far if str(m["kind"]) == "town" else "", ""))
+
+
+func _pin_far(at: Vector2i, nm: String) -> void:
+	if GameTravel.has_pin(dynasty) and GameTravel.pin_tile(dynasty) == at:
+		GameTravel.clear_pin(dynasty)
+	else:
+		GameTravel.set_pin_point(dynasty, at.x, at.y, nm)
+	_changed()
+	_show_selection()
 
 
 ## Why a pin cannot go down on the selected spot, or "".

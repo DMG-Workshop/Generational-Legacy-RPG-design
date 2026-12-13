@@ -171,6 +171,8 @@ static func _launch(d: GameDynasty, kind: String) -> void:
 
 ## A town's mooring mast (NONE for a place with none).
 static func mast(town: String) -> Vector2i:
+	if town.begins_with("far:") or town.begins_with("land:"):   # a far town's mast or a landing field (GameFarTravel)
+		return GameFarTravel.mast(town)
 	var off: Variant = data()["masts"].get(town)
 	var at := GameTravel.anchor_tile(town)
 	if off == null or at == GameTravel.NONE:
@@ -187,23 +189,29 @@ static func arrival(town: String) -> Vector2i:
 	return m + Vector2i(int(a[0]), int(a[1]))
 
 
-## The town whose mast is within `use_reach` of a tile ("" for none).
-static func mast_near(x: int, z: int) -> String:
+## The town whose mast is within `use_reach` of a tile ("" for none): a home town's, or, given the dynasty, the far town loaded there or the
+## landing field the family's ship rides at.
+static func mast_near(x: int, z: int, d: GameDynasty = null) -> String:
 	var reach := float(setting("use_reach"))
 	for town in data()["masts"]:
 		var m := mast(str(town))
 		if m != NONE and Vector2(m - Vector2i(x, z)).length() <= reach:
 			return str(town)
-	return ""
+	if GameWorldGen.in_home(x, z) and d == null:
+		return ""
+	return GameFarTravel.berth_near(x, z, reach, d)
 
 
-## The masts with a tile in a rectangle: [{town, x, z}] (for the screen to draw the moored ship).
-static func masts_in(rect: Rect2i) -> Array:
+## The masts with a tile in a rectangle: [{town, x, z}] (for the screen to draw the moored ship): the home towns', and, given the dynasty, the far
+## towns' loaded there and the landing field the ship rides at.
+static func masts_in(rect: Rect2i, d: GameDynasty = null) -> Array:
 	var out: Array = []
 	for town in data()["masts"]:
 		var m := mast(str(town))
 		if m != NONE and rect.has_point(m):
 			out.append({"town": str(town), "x": m.x, "z": m.y})
+	if not GameWorldGen.in_home(rect.get_center().x, rect.get_center().y, -200):   # (on the home map, with its margin, no far town or landing is near)
+		out.append_array(GameFarTravel.masts_in(rect, d))
 	return out
 
 
@@ -222,7 +230,16 @@ static func tiles(from_town: String, to_town: String) -> int:
 
 ## World-clock seconds a flight from one town's mast to another's takes.
 static func seconds(d: GameDynasty, from_town: String, to_town: String) -> float:
-	return float(tiles(from_town, to_town)) * float(hull(str(d.airship.get("kind", ""))).get("seconds_per_tile", 0.0))
+	return GameFarTravel.trip_seconds(tiles(from_town, to_town), float(hull(str(d.airship.get("kind", ""))).get("seconds_per_tile", 0.0)))
+
+
+## The gold a trip from one berth to another costs: the hull's upkeep for each `tiles_per_upkeep` tiles started (one for any flight between the
+## home map's towns).
+static func fare(d: GameDynasty, from_town: String, to_town: String) -> int:
+	var a := mast(from_town)
+	var b := mast(to_town)
+	var n := 0 if a == NONE or b == NONE else GameTravel.tiles(a, b)
+	return upkeep(d, str(d.airship.get("kind", ""))) * GameFarTravel.trips(n)
 
 
 static func hours_of(secs: float) -> float:
@@ -233,7 +250,7 @@ static func hours_of(secs: float) -> float:
 static func fly_refusal(sb: GameSandbox, id: String) -> String:
 	var d := sb.d
 	var v := {"heir": d.heir.name}
-	if not GameTravel.is_town(id) or mast(id) == NONE:
+	if not (GameTravel.is_town(id) or GameFarTravel.is_berth(id)) or mast(id) == NONE:
 		return text("fly_no_town", v)
 	v["name"] = GameTravel.name_of(id)
 	if not owned(d):
@@ -251,7 +268,7 @@ static func fly_refusal(sb: GameSandbox, id: String) -> String:
 		return text("fly_upstairs", v)
 	if not GameClock.running(d):
 		return text("fly_busy", v)
-	var here := GameTravel.town_at(sb.heir.x, sb.heir.y)
+	var here := GameFarTravel.berth_here(sb)
 	if here == "":
 		return text("fly_not_town", v)
 	if moored(d) != here:
@@ -259,7 +276,7 @@ static func fly_refusal(sb: GameSandbox, id: String) -> String:
 		return text("fly_elsewhere", v)
 	if here == id:
 		return text("fly_same", v)
-	var gold := upkeep(d, str(d.airship["kind"]))
+	var gold := fare(d, here, id)
 	if d.heir.gold < gold:
 		v["gold"] = GameText.num(gold)
 		v["have"] = GameText.num(d.heir.gold)
@@ -272,7 +289,7 @@ static func routes(sb: GameSandbox) -> Array:
 	var d := sb.d
 	var out: Array = []
 	var from := moored(d)
-	var here := GameTravel.town_at(sb.heir.x, sb.heir.y)
+	var here := GameFarTravel.berth_here(sb)
 	for t in GameTravel.towns():
 		var id := str(t)
 		if id == from or id == here or mast(id) == NONE:   # not the ship's own berth, nor the town the heir stands in
@@ -284,7 +301,7 @@ static func routes(sb: GameSandbox) -> Array:
 			row["dir"] = GameTravel.compass(mast(from), mast(id))
 			row["seconds"] = secs
 			row["hours"] = hours_of(secs)
-			row["gold"] = upkeep(d, str(d.airship["kind"]))
+			row["gold"] = fare(d, from, id)
 		out.append(row)
 	return out
 
@@ -297,15 +314,20 @@ static func fly(sb: GameSandbox, id: String) -> Dictionary:
 		return {"ok": false, "text": why}
 	var d := sb.d
 	var from := moored(d)
-	var gold := upkeep(d, str(d.airship["kind"]))
+	var gold := fare(d, from, id)
 	var n := tiles(from, id)
+	var to := arrival(id)
+	if GameFarTravel.is_berth(id):   # (a far town's ground is made, and the tile beside its mast is looked at, before the trip is paid for)
+		to = GameFarTravel.arrival_tile(d, id)
+		if to == NONE:
+			return {"ok": false, "text": GameFarTravel.text("fly_no_land", {"tiles": 12})}
 	d.heir.gold -= gold
 	var msgs: Array = []
 	GameClock.feed(d, seconds(d, from, id), msgs)
 	for m in msgs:
 		sb.log.append({"kind": "travel", "text": str(m.get("text", m)) if m is Dictionary else str(m)})
 	d.airship["moored"] = id
-	GameTravel.set_down(sb, arrival(id), id)
+	GameTravel.set_down(sb, to, id)
 	var line := text("flown", {"heir": d.heir.name, "ship": ship_name(d), "from": GameTravel.name_of(from), "name": GameTravel.name_of(id), "tiles": n, "gold": GameText.num(gold)})
 	sb.log.append({"kind": "travel", "text": line})
 	return {"ok": true, "text": line}
@@ -324,7 +346,8 @@ static func load_state(v: Variant) -> Dictionary:
 	var kind := str(s["kind"])
 	var town := str(s["moored"])
 	var nm := str(s["name"]).strip_edges().substr(0, 40)
-	if hull(kind).is_empty() or not GameTravel.is_town(town) or mast(town) == NONE or nm == "":
+	var berth := GameTravel.is_town(town) and mast(town) != NONE
+	if hull(kind).is_empty() or not (berth or GameFarTravel.is_berth(town)) or nm == "":
 		return {}
 	return {"kind": kind, "name": nm, "moored": town}
 

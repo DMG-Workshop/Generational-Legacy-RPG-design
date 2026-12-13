@@ -15,6 +15,18 @@ static func gates(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
 	return out
 
 
+## The far places loaded round a tile within `radius` tiles of (cx, cz): [{id, type, x, z}] for the pane to mark (none on the home map, where
+## nothing of the far world is made).
+static func far_marks(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
+	var out: Array = []
+	if GameWorldGen.in_home(cx, cz) or GameFarPlaces.seed_now() != d.seed_value:
+		return out
+	for p in GameFarPlaces.loaded_places():
+		if absi(int(p["x"]) - cx) <= radius and absi(int(p["z"]) - cz) <= radius:
+			out.append({"id": str(p["id"]), "type": str(p["type"]), "x": int(p["x"]), "z": int(p["z"])})
+	return out
+
+
 ## Rows (z, north first) of columns (x) of kinds, `radius` tiles each way from (cx, cz): (2 * radius + 1) squared in all.
 static func kinds(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
 	var rows: Array = []

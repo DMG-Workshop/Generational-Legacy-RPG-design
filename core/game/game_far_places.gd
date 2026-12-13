@@ -34,6 +34,11 @@ static func data() -> Dictionary:
 	return _cache
 
 
+## The seed the far world was last made for (-1 for none yet): what a berth's mast is worked out from when no dynasty is at hand.
+static func seed_now() -> int:
+	return _seed
+
+
 static func setting(key: String) -> Variant:
 	return data()["settings"][key]
 

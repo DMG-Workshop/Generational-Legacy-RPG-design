@@ -54,6 +54,7 @@ func _build() -> void:
 	if sandbox != null:
 		for r in GameAirship.routes(sandbox):
 			_body.add_child(_route(r))
+		_far_sections()
 	var close := PanelSkin.button(self, GameAirship.text("btn_close"), func(): queue_free(), Vector2(_column, 48))
 	close.name = "Close"
 	_body.add_child(close)
@@ -70,7 +71,7 @@ func _route(r: Dictionary) -> Control:
 		label = GameAirship.text("panel_row", {"name": r["name"], "tiles": int(r["tiles"]), "dir": r["dir"], "hours": "%.1f" % float(r["hours"]), "gold": GameText.num(int(r["gold"]))})
 	box.add_child(_wrapped(label, 15, Kit.TEXT))
 	var b := PanelSkin.button(self, "%s: %s" % [GameAirship.text("btn_fly"), str(r["name"])], func(): _fly(id), Vector2(_column, 48))
-	b.name = "Fly_" + id
+	b.name = "Fly_" + GameFarTravel.node_id(id)
 	b.disabled = str(r["why"]) != ""
 	box.add_child(b)
 	if str(r["why"]) != "":   # the reason is text, not a tooltip: a touch player sees it
@@ -80,6 +81,91 @@ func _route(r: Dictionary) -> Control:
 	var slot := PanelSkin.row(self)
 	slot.add_child(box)
 	return slot
+
+
+## The far lands (stage 8): the far places the family knows, to fly to in the ship, and the beacons, to pass through with no ship.
+func _far_sections() -> void:
+	var rows: Array = []
+	if GameAirship.owned(dynasty) and GameAirship.mast(GameAirship.moored(dynasty)) != GameWorldGen.NOWHERE:
+		rows = GameFarTravel.far_routes(sandbox)
+	if not rows.is_empty():   # (the panel is the home towns' alone until the family knows a far place)
+		var title := _wrapped(GameFarTravel.text("fly_far_title"), 16, Kit.ACCENT)
+		title.name = "FarTitle"
+		_body.add_child(title)
+		for r in rows:
+			_body.add_child(_far_route(r))
+	var beacons := GameFarTravel.beacon_routes(sandbox)
+	if not beacons.is_empty():
+		var bt := _wrapped(GameFarTravel.text("beacon_title"), 16, Kit.ACCENT)
+		bt.name = "BeaconTitle"
+		_body.add_child(bt)
+		for r in beacons:
+			_body.add_child(_beacon_route(r))
+
+
+## One far place to fly to.
+func _far_route(r: Dictionary) -> Control:
+	var box := VBoxContainer.new()
+	box.name = "FarRoute"
+	box.add_theme_constant_override("separation", 4)
+	var id := str(r["id"])
+	box.add_child(_wrapped(GameFarTravel.text("fly_far_row", {"name": r["name"], "tiles": GameText.num(int(r["tiles"])), "dir": r["dir"], "hours": "%.1f" % float(r["hours"]), "gold": GameText.num(int(r["gold"]))}), 15, Kit.TEXT))
+	var tile := Vector2i(int(r["x"]), int(r["z"]))
+	var why := GameAirship.fly_refusal(sandbox, id) if GameFarTravel.is_berth(id) else GameFarTravel.spot_refusal(sandbox, tile)
+	var b := PanelSkin.button(self, "%s: %s" % [GameAirship.text("btn_fly"), str(r["name"])], func(): _fly_far(id, tile), Vector2(_column, 48))
+	b.name = "FlyFar_" + GameFarTravel.node_id(id)
+	b.disabled = why != ""
+	box.add_child(b)
+	if why != "":
+		var w := _wrapped(why, 14, Kit.dim())
+		w.name = "Reason"
+		box.add_child(w)
+	var slot := PanelSkin.row(self)
+	slot.add_child(box)
+	return slot
+
+
+## One beacon to pass to.
+func _beacon_route(r: Dictionary) -> Control:
+	var box := VBoxContainer.new()
+	box.name = "BeaconRoute"
+	box.add_theme_constant_override("separation", 4)
+	var id := str(r["id"])
+	box.add_child(_wrapped(GameFarTravel.text("beacon_row", {"name": r["name"], "tiles": GameText.num(int(r["tiles"])), "dir": r["dir"], "hours": "%.1f" % float(r["hours"]), "gold": GameText.num(int(r["gold"]))}), 15, Kit.TEXT))
+	var b := PanelSkin.button(self, "%s: %s" % [GameFarTravel.text("btn_beacon"), str(r["name"])], func(): _beacon(id), Vector2(_column, 48))
+	b.name = "Beacon_" + GameFarTravel.node_id(id)
+	b.disabled = str(r["why"]) != ""
+	box.add_child(b)
+	if str(r["why"]) != "":
+		var w := _wrapped(str(r["why"]), 14, Kit.dim())
+		w.name = "Reason"
+		box.add_child(w)
+	var slot := PanelSkin.row(self)
+	slot.add_child(box)
+	return slot
+
+
+func _fly_far(id: String, tile: Vector2i) -> void:
+	if sandbox == null:
+		return
+	_done(sandbox.fly_airship(id) if GameFarTravel.is_berth(id) else sandbox.fly_to_spot(tile))
+
+
+func _beacon(id: String) -> void:
+	if sandbox == null:
+		return
+	_done(sandbox.beacon_to(id))
+
+
+func _done(r: Dictionary) -> void:
+	_line = str(r["text"])
+	dynasty._say(_line)
+	if bool(r["ok"]):
+		if on_change.is_valid():
+			on_change.call()
+		queue_free()
+		return
+	_build()
 
 
 ## Flies: the flight is the sandbox's; the panel closes once the heir is there.

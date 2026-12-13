@@ -34,6 +34,12 @@ class Dots extends Control:
 			var gc := GateArt.icon_color(str(g["mode"]))
 			draw_colored_polygon(PackedVector2Array([go + Vector2(0, -gq - 1), go + Vector2(gq + 1, 0), go + Vector2(0, gq + 1), go + Vector2(-gq - 1, 0)]), Color(0.05, 0.04, 0.08))
 			draw_colored_polygon(PackedVector2Array([go + Vector2(0, -gq), go + Vector2(gq, 0), go + Vector2(0, gq), go + Vector2(-gq, 0)]), gc)
+		for f in GameMiniMap.far_marks(pane.dynasty, sb.heir.x, sb.heir.y, pane.radius):   # a far place close by: a town a house, a cave mouth a dark dot, the wilds a gold one
+			var fo := (Vector2(float(f["x"]) + 0.5, float(f["z"]) + 0.5) - centre) * cell + size * 0.5
+			var fq := 4.0
+			var fcol := Color(0.86, 0.72, 0.5) if str(f["type"]) == "town" else (Color(0.2, 0.18, 0.26) if str(f["type"]) == "dungeon" else Color(0.95, 0.8, 0.4))
+			draw_rect(Rect2(fo - Vector2(fq + 1, fq + 1), Vector2(fq + 1, fq + 1) * 2.0), Color(0.05, 0.04, 0.08))
+			draw_rect(Rect2(fo - Vector2(fq, fq), Vector2(fq, fq) * 2.0), fcol)
 		for a in sb.creatures:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["creature"]), 2.0)
 		for a in sb.companions:
