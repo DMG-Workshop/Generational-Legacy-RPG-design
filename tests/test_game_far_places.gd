@@ -360,7 +360,7 @@ func test_roads() -> void:
 	var lane := 0
 	for t in 40:
 		var f := float(t) / 40.0
-		if GameRoads.lane(int(lerpf(float(r[0]), float(r[2]), f)), int(lerpf(float(r[1]), float(r[3]), f))):
+		if GameRoads.lane(roundi(lerpf(float(r[0]), float(r[2]), f)), roundi(lerpf(float(r[1]), float(r[3]), f))):   # (rounded: int() cuts toward 0, a tile off the line on negative ground)
 			lane += 1
 	ok(lane >= 30, "the road is drawn and walked as a road (%d of 40 tiles on it)" % lane)
 	GameFarPlaces.follow(5, 0, 0)
