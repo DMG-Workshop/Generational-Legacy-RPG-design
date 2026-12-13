@@ -478,6 +478,8 @@ static func _landmark_problems(k: String, def: Dictionary, known: Callable) -> A
 	for f in ["name", "verb", "done", "layout", "center", "outcomes"]:
 		if not def.has(f):
 			bad.append("wilds.json: the landmark '%s' has no %s" % [k, f])
+	if def.has("called") and (not def["called"] is String or str(def["called"]) == "" or str(def["called"]).substr(0, 1) != str(def["called"]).substr(0, 1).to_lower()):
+		bad.append("wilds.json: the landmark '%s' has a `called` that is not words starting with a small letter (it goes mid-sentence)" % k)
 	if not bad.is_empty():
 		return bad
 	var layout: Array = def["layout"]
