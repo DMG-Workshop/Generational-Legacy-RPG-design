@@ -13,6 +13,8 @@ const KEEP := 3   # scenes kept made at once: this fight's and the last two
 const OPS := ["sky", "wall", "clouds", "stars", "orb", "ridge", "trees", "columns", "spikes", "islands", "town",
 	"ground", "water", "road", "pools", "cracks", "details", "scatter", "prop", "band", "tint", "particles", "place"]
 const SEASONS := ["spring", "summer", "autumn", "winter"]
+## The start of a land of the far world (`far_key`): "@<scene>" or "@<scene>/<town archetype>". Not a place id of the text game.
+const FAR := "@"
 
 static var _data: Dictionary = {}
 static var _loaded := false
@@ -117,11 +119,40 @@ static func veil(high_contrast: bool) -> float:
 	return clampf(float(_data.get("veil_high_contrast" if high_contrast else "veil", 0.4)), 0.0, 1.0)
 
 
+## The land of a fight in the far world, which has no place of the text game: its scene (a far biome's, or "cave" in a far dungeon)
+## and, for a far town, the authored town it copies (`arch`), whose skyline stands on it as at home. Used as a place id here and by
+## BattleStage3D, never stored.
+static func far_key(scene: String, arch: String = "") -> String:
+	return FAR + scene + ("/" + arch if arch != "" else "")
+
+
+static func is_far(place_id: String) -> bool:
+	return place_id.begins_with(FAR)
+
+
+## The town a far land copies ("" for none): what `far_key` was given as `arch`.
+static func far_arch(place_id: String) -> String:
+	if not is_far(place_id) or not "/" in place_id:
+		return ""
+	return place_id.substr(place_id.find("/") + 1)
+
+
+## The authored place whose own layers a scene takes: the place itself, or a far town's archetype.
+static func _own_id(place_id: String) -> String:
+	return far_arch(place_id) if is_far(place_id) else place_id
+
+
 ## The scene a place is fought in: its own entry under "places", else its first biome with a scene, else the
-## fallback scene. "" when there is none (no scenery is drawn).
+## fallback scene. "" when there is none (no scenery is drawn). A land of the far world (`far_key`) is its own scene.
 static func scene_id(place_id: String) -> String:
 	_load()
 	var scenes: Dictionary = _data.get("scenes", {})
+	if is_far(place_id):
+		var want := place_id.substr(FAR.length()).get_slice("/", 0)
+		if scenes.has(want):
+			return want
+		var fbf := str(_data.get("fallback", ""))
+		return fbf if scenes.has(fbf) else ""
 	var own = _data.get("places", {}).get(place_id, {})
 	if typeof(own) == TYPE_DICTIONARY and scenes.has(str(own.get("scene", ""))):
 		return str(own["scene"])
@@ -185,7 +216,7 @@ static func paint(place_id: String, weather: String, season: String) -> Image:
 	cv.rng = CosmeticRng.keyed("%s:%s" % [place_id, sid])
 	cv.season = season
 	cv.props = _data.get("props", {})
-	var own = _data.get("places", {}).get(place_id, {})
+	var own = _data.get("places", {}).get(_own_id(place_id), {})
 	var extra: Array = own.get("layers", []) if typeof(own) == TYPE_DICTIONARY else []
 	var placed := false
 	for op in scene.get("layers", []):
