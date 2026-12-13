@@ -289,7 +289,7 @@ static func all(d: GameDynasty, from: Vector2i, ctx: Dictionary = {}) -> Array:
 	var out: Array = []
 	var seen := {}
 	if bool(ctx.get("tips", false)) and d.gen <= 1:
-		var step := GameTutorial.current(d, "sandbox", ctx.get("facts", {}))
+		var step := GameTutorial.current(d, "sandbox", ctx.get("facts", {}), from, ctx)
 		var gid := str(step.get("goal", ""))
 		if gid != "":
 			var g := _named(d, from, ctx, gid)
@@ -332,6 +332,13 @@ static func _too_far(g: Dictionary, from: Vector2i) -> bool:
 	if str(g["kind"]) not in ["guide", "store", "board", "rest"] or t == NONE:
 		return false
 	return Vector2(t - from).length() > float(setting("guide_far"))
+
+
+## Whether the tutorial step's goal `gid` is a home-town place the heir is too far from to be pointed at (see `_too_far`): the
+## tutorial passes over that step (GameTutorial.current with a `from`), so the tip and the arrow agree.
+static func step_too_far(d: GameDynasty, from: Vector2i, ctx: Dictionary, gid: String) -> bool:
+	var g := _named(d, from, ctx, gid)
+	return not g.is_empty() and _too_far(g, from)
 
 
 ## The goal to head for: the first of `all`, or {}.

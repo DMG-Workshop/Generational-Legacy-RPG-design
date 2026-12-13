@@ -44,6 +44,7 @@ func _run() -> void:
 	test_home_rest()
 	test_first_fight()
 	test_hands_off()
+	await test_far_tip()
 	await test_screen()
 	await test_phone()
 	DirAccess.remove_absolute(UiSettings.path)
@@ -362,6 +363,46 @@ func test_hands_off() -> void:
 		GameBot.step(b)
 	ok(JSON.stringify(a.to_dict()) == JSON.stringify(b.to_dict()), "asking for the goals between the autopilot's steps changes nothing")
 	ok(not JSON.stringify(a.to_dict()).contains("goal"), "no goal is saved")
+
+
+## The heir set down in the far world (thousands of tiles from home): the tip strip does not say "Walk to the marker" (the marker
+## is a home-town place the arrow does not point at either, past `guide_far`); back near home the tip is as before.
+func test_far_tip() -> void:
+	var d := _guided()
+	var sb := GameSandbox.start(d)
+	UiSettings.set_tutorial(true)
+	UiSettings.set_goal(true)
+	GoalView.reset()
+	var home_tip := GameTutorial.current(d, "sandbox", {})
+	ok(str(home_tip.get("id", "")) == "guide_walk", "without a tile the first tip is the walk to the marker: %s" % str(home_tip.get("id", "")))
+	var host := Control.new()
+	host.size = Vector2(1280, 720)
+	root.add_child(host)
+	var start := sb.heir
+	GoalView.update(d, sb)
+	var strip := GoalView.sync_tip(host, d, 40.0)
+	var words := str((strip.find_child("TipText", true, false) as Label).text) if strip != null else ""
+	ok(words == str(home_tip["text"]) and "Walk to the marker" in words, "at home the strip says to walk to the marker: %s" % words)
+	var far := Vector2i(26000, -9000)
+	ok(Vector2(GameGoal.marker_tile(d) - far).length() > float(GameGoal.setting("guide_far")), "the far tile is past guide_far")
+	sb.heir = far
+	GoalView.update(d, sb)
+	strip = GoalView.sync_tip(host, d, 40.0)
+	words = str((strip.find_child("TipText", true, false) as Label).text) if strip != null else ""
+	ok(not ("Walk to the marker" in words), "in the far world the strip does not say to walk to the marker: %s" % words)
+	var far_tip := GameTutorial.current(d, "sandbox", GoalView.facts, far, GoalView.context(d, sb))
+	ok(str(far_tip.get("id", "")) != "guide_walk" and str(far_tip.get("goal", "")) == "", "the tutorial passes over the step: %s" % str(far_tip.get("id", "")))
+	ok(GoalView.current().is_empty() or str(GoalView.current()["kind"]) != "guide", "nor does the arrow point at the marker")
+	# back near home: the tip is the walk to the marker again, word for word (the heir has moved now, which it never asked about)
+	sb.heir = start
+	GoalView.update(d, sb)
+	strip = GoalView.sync_tip(host, d, 40.0)
+	words = str((strip.find_child("TipText", true, false) as Label).text) if strip != null else ""
+	ok(words == str(home_tip["text"]), "back home the strip says to walk to the marker again: %s" % words)
+	ok(str(GoalView.current().get("id", "")) == "guide_marker", "and the arrow points at it")
+	host.queue_free()
+	GoalView.reset()
+	await _frames(1)
 
 
 func test_screen() -> void:
