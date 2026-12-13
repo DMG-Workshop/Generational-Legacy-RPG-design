@@ -37,15 +37,15 @@ func _run() -> void:
 	GameData.load_all()
 	UiSettings.path = "user://test_far_travel_settings.cfg"
 	GraphicsSettings.set_world_view("top")
-	for t in ["test_data", "test_home_identical", "test_framing", "test_extremes", "test_bounded", "test_deterministic", "test_marks_and_record", "test_chart", "test_fly_town",
-			"test_fly_spot", "test_beacons", "test_costs", "test_saves", "test_home_untouched", "test_minimap"]:
+	for t in ["test_data", "test_home_identical", "test_framing", "test_extremes", "test_sampling", "test_bounded", "test_deterministic", "test_marks_and_record", "test_chart", "test_fly_town",
+			"test_fly_spot", "test_beacons", "test_costs", "test_saves", "test_home_untouched", "test_minimap", "test_here", "test_labels"]:
 		var t0 := Time.get_ticks_msec()
 		GameFarPlaces.reset()
 		GameWorldGen.clear_surface()
 		GameMapWindow.forget()
 		call(t)
 		print("  (%s: %.1f s)" % [t, float(Time.get_ticks_msec() - t0) / 1000.0])
-	for t in ["test_panel_far", "test_panel_levels", "test_airship_panel_far"]:
+	for t in ["test_panel_far", "test_panel_here", "test_panel_levels", "test_airship_panel_far"]:
 		GameFarPlaces.reset()
 		GameWorldGen.clear_surface()
 		GameMapWindow.forget()
@@ -170,7 +170,10 @@ func test_framing() -> void:
 		var cell := w.cell_of(focus.x, focus.y)
 		var mid := w.tile_of(cell.x, cell.y)
 		ok(absi(mid.x - focus.x) <= w.step and absi(mid.y - focus.y) <= w.step, "%s: the focus's cell stands for a tile within a cell of it" % lv)
-		ok(w.kind_at(d, cell.x, cell.y) == GameMapWindow.kind_of_tile(7, mid.x, mid.y), "%s: a cell's kind is its middle tile's" % lv)
+		if lv == "region":
+			ok(w.kind_at(d, cell.x, cell.y) == GameMapWindow.kind_of_tile(7, mid.x, mid.y), "%s: a cell's kind is its middle tile's" % lv)
+		else:
+			ok(w.grid(d)[cell.y][cell.x] in (GameSandbox.data()["tiles"]["colors"] as Dictionary), "%s: a cell's kind is a kind the map has a colour for" % lv)
 		# a drag moves the picture and the focus follows
 		var before := v.focus_tile()
 		v.pan_px(Vector2(-side.x * 0.25, 0.0), side)
@@ -217,7 +220,7 @@ func test_extremes() -> void:
 			ok(g.size() == w.cells and (g[0] as PackedStringArray).size() == w.cells, "%s at %s: the raster is cells x cells" % [lv, str(t)])
 			var cell := w.cell_of(t.x, t.y)
 			var mid := w.tile_of(cell.x, cell.y)
-			ok(GameWorldGen.in_world(mid.x, mid.y) and g[cell.y][cell.x] == GameMapWindow.kind_of_tile(7, mid.x, mid.y), "%s at %s: the cell of the tile is the world's own kind there (%s)" % [lv, str(t), str(g[cell.y][cell.x])])
+			ok(GameWorldGen.in_world(mid.x, mid.y) and (g[cell.y][cell.x] == GameMapWindow.kind_of_tile(7, mid.x, mid.y) if lv == "region" else g[cell.y][cell.x] in (GameSandbox.data()["tiles"]["colors"] as Dictionary)), "%s at %s: the cell of the tile is the world's own kind there (%s)" % [lv, str(t), str(g[cell.y][cell.x])])
 	# the raster reaches the rim of the world and the sea there: the corner cell of the world level is open sea
 	var ww := GameMapWindow.around("world", Vector2i.ZERO)
 	var wg := ww.grid(d)
@@ -237,6 +240,99 @@ func test_extremes() -> void:
 	ok(GameWorldGen.in_world(v2.focus_tile().x, v2.focus_tile().y), "a focus far beyond the world lands on its edge")
 	var absurd := GameMapWindow.around("land", Vector2i(-2147483647, 2147483647))
 	ok(GameWorldGen.bounds().grow(absurd.span()).encloses(absurd.rect()), "a window round an absurd tile is cut at the edge of the world, not beyond it")
+
+
+## The land and world levels draw the land as seen from that height (GameMapWindow.map_kind): the region level is each cell's middle tile,
+## exactly; the wider levels show coherent continents, seas and climates where one sample a cell gave noise (far fewer cells that no
+## neighbour shares and far fewer borders), with about the same share of land, no coast band at the world level, and a bounded cost.
+func test_sampling() -> void:
+	var d := _fresh(77)
+	var colors: Dictionary = GameSandbox.data()["tiles"]["colors"]
+	for at in [Vector2i(1700, 1000), Vector2i(-30000, 25000)]:
+		var wr := GameMapWindow.around("region", at)
+		var gr := wr.grid(d)
+		var exact := true
+		for cz in range(0, wr.cells, 7):
+			for cx in range(0, wr.cells, 7):
+				var t := wr.tile_of(cx, cz)
+				if gr[cz][cx] != GameMapWindow.kind_of_tile(77, t.x, t.y):
+					exact = false
+		ok(exact, "region at %s: every cell is its middle tile's kind, as before" % str(at))
+		for lv in ["land", "world"]:
+			var w := GameMapWindow.around(lv, at)
+			GameMapWindow.forget()
+			var t0 := Time.get_ticks_usec()
+			var g := w.grid(d)
+			print("  (%s window build: %.0f ms)" % [lv, float(Time.get_ticks_usec() - t0) / 1000.0])
+			var naive: Array = []
+			for cz in w.cells:
+				var row: Array = []
+				for cx in w.cells:
+					var t := w.tile_of(cx, cz)
+					row.append(GameMapWindow.kind_of_tile(77, t.x, t.y))
+				naive.append(row)
+			var a := _texture(naive)
+			var b := _texture(g)
+			ok(b["lonely"] * 4 <= a["lonely"] and b["lonely"] <= w.cells * w.cells / 50, "%s at %s: few stray cells (%d, one sample a cell: %d)" % [lv, str(at), b["lonely"], a["lonely"]])
+			print("  (%s: borders %d, was %d; lonely %d, was %d)" % [lv, b["borders"], a["borders"], b["lonely"], a["lonely"]])
+			ok(float(b["borders"]) <= float(a["borders"]) * (0.85 if lv == "land" else 0.75), "%s at %s: fewer borders between kinds (%d, was %d)" % [lv, str(at), b["borders"], a["borders"]])
+			ok(absi(int(b["land"]) - int(a["land"])) <= w.cells * w.cells / 10, "%s at %s: about the same land (%d cells, one sample a cell: %d)" % [lv, str(at), b["land"], a["land"]])
+			ok(b["kinds"].keys().all(func(k): return colors.has(k)), "%s at %s: every kind has a colour: %s" % [lv, str(at), str(b["kinds"].keys())])
+			ok(lv != "world" or not b["kinds"].has("coast"), "the world level draws no coast band")
+			ok(b["kinds"].size() >= 3, "%s at %s: still several kinds of land (%s)" % [lv, str(at), str(b["kinds"].keys())])
+	# the cost: the points a window samples are bounded by its cells, and the world is never sampled tile by tile
+	var before := GameMapWindow.sampled
+	GameMapWindow.forget()
+	GameMapWindow.around("world", Vector2i.ZERO).grid(d)
+	var ww := GameMapWindow.def("world")
+	var n := int(ww["cells"]) + 2 * int(ww["smooth"][0])
+	ok(GameMapWindow.sampled - before <= n * n * int(ww["samples"]) * int(ww["samples"]), "the world level samples %d points (at most %d)" % [GameMapWindow.sampled - before, n * n * int(ww["samples"]) * int(ww["samples"])])
+	before = GameMapWindow.sampled
+	GameMapWindow.around("land", Vector2i(5000, 5000)).grid(d)
+	ok(GameMapWindow.sampled - before <= 114 * 114, "a land window samples a point a cell and a ring (%d)" % [GameMapWindow.sampled - before])
+	# map_kind is a pure function: the same point at the same step is the same kind, and a step of a region cell is the tile's own kind
+	ok(GameMapWindow.map_kind(77, 20000, -9000, 400) == GameMapWindow.map_kind(77, 20000, -9000, 400), "map_kind is the same each time")
+	ok(GameMapWindow.map_kind(77, 20000, -9000, 48) == GameMapWindow.kind_of_tile(77, 20000, -9000) and GameMapWindow.map_kind(77, 100, 100, 1600) == GameMapWindow.kind_of_tile(77, 100, 100), "at a region's step, or on the home map, map_kind is the tile's own kind")
+	# a broken sampling setting is caught
+	var lv_world: Dictionary = GameMapWindow.def("world")
+	var was: Variant = lv_world["smooth"]
+	lv_world["smooth"] = [9, 3, 5]
+	ok(not GameMapWindow.validate().is_empty(), "a smoothing of 9 passes is caught")
+	lv_world["smooth"] = was
+	was = lv_world["lowpass"]
+	lv_world["lowpass"] = [3.0, 1.0]
+	ok(not GameMapWindow.validate().is_empty(), "a lowpass whose ends are the wrong way round is caught")
+	lv_world["lowpass"] = was
+	ok(GameMapWindow.validate().is_empty(), "restored: valid")
+
+
+## How speckled a raster is: cells no neighbour shares ("lonely"), pairs of side neighbours of different kinds ("borders"), land cells, kinds.
+func _texture(g: Array) -> Dictionary:
+	var n := g.size()
+	var lonely := 0
+	var borders := 0
+	var land := 0
+	var kinds := {}
+	for z in n:
+		for x in n:
+			var k := str(g[z][x])
+			kinds[k] = true
+			if k != "water":
+				land += 1
+			if x + 1 < n and str(g[z][x + 1]) != k:
+				borders += 1
+			if z + 1 < n and str(g[z + 1][x]) != k:
+				borders += 1
+			if x == 0 or z == 0 or x == n - 1 or z == n - 1:
+				continue
+			var shared := false
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					if (dx != 0 or dz != 0) and str(g[z + dz][x + dx]) == k:
+						shared = true
+			if not shared:
+				lonely += 1
+	return {"lonely": lonely, "borders": borders, "land": land, "kinds": kinds}
 
 
 ## Caps: nothing a map or the family's record holds can grow without limit; the world is never sampled whole.
@@ -611,6 +707,95 @@ func test_minimap() -> void:
 
 
 # ---------------------------------------------------------------- the panels
+
+## Where the family is: with the heir on the home map (or none shown) the home map's markers are what they always were, the family's place
+## ringed; with the heir out in the far world no home place is "here", the far place the heir stands in is, and the line says so.
+func test_here() -> void:
+	var d := _fresh(7)
+	var plain := GameWorldMap.markers(d)
+	ok(plain.filter(func(m): return bool(m["here"])).size() == 1, "the family's place is here")
+	ok(GameWorldMap.markers(d, Vector2i(200, 300)) == plain and GameWorldMap.markers(d, GameWorldGen.NOWHERE) == plain, "a heir on the home map (or none) changes nothing")
+	ok(GameWorldMap.here_line(d, Vector2i(200, 300)) == GameWorldMap.here_line(d), "nor the line")
+	ok(not GameWorldMap.heir_away(Vector2i(200, 300)) and not GameWorldMap.heir_away(GameWorldGen.NOWHERE) and GameWorldMap.heir_away(Vector2i(-9000, 4000)), "away is off the home map")
+	var town := _far_town(7, -10, -10)
+	var at := Vector2i(int(town["x"]), int(town["z"]))
+	_sandbox(d, at + Vector2i(6, 0))
+	var away := GameWorldMap.markers(d, at + Vector2i(6, 0))
+	ok(away.size() == plain.size() and away.all(func(m): return not bool(m["here"])), "with the heir in the far world no home place is here")
+	ok(str(GameWorldMap.far_here(at + Vector2i(6, 0)).get("id", "")) == str(town["id"]), "the far town the heir stands in is (%s)" % str(GameWorldMap.far_here(at + Vector2i(6, 0)).get("id", "")))
+	ok(GameWorldMap.here_line(d, at + Vector2i(6, 0)).contains(str(town["name"])), "and the line names it: %s" % GameWorldMap.here_line(d, at + Vector2i(6, 0)))
+	var open := Vector2i(at.x + 300, at.y + 300)
+	ok(GameWorldMap.far_here(open).is_empty() or GameWorldMap.here_line(d, open).contains(str(GameWorldMap.far_here(open).get("name", "?"))), "out in the open, the far place there if any")
+	ok(GameWorldMap.far_here(Vector2i(200, 300)).is_empty(), "no far place for a heir at home")
+	var far_line := GameWorldMap.text("here_far", {"heir": d.heir.name})
+	ok(far_line.contains(d.heir.name) and not far_line.contains("{"), "the far lands' line: %s" % far_line)
+
+
+## The names on a window of the far world are placed so none lies on another (the heir's place and the selection first, then the towns),
+## and the arrow to a heir off the picture sits on its edge, on the line from the middle to the heir.
+func test_labels() -> void:
+	var font := ThemeDB.fallback_font
+	var area := Vector2(500, 500)
+	var labels: Array = []
+	for i in 12:   # a crowd: twelve names on nearly one spot, a town among them, the heir's place last
+		labels.append({"at": Vector2(250 + i * 3, 250 + (i % 3) * 4), "name": "Place%d" % i, "rank": 3})
+	labels.append({"at": Vector2(256, 252), "name": "Townish", "rank": 1})
+	labels.append({"at": Vector2(259, 254), "name": "HeirsPlace", "rank": 0})
+	var placed: Array = WorldMapPanel.MapCanvas.place_labels(labels, font, 12, 6.0, area)
+	var clash := false
+	for i in placed.size():
+		for j in range(i + 1, placed.size()):
+			if (placed[i]["rect"] as Rect2).intersects(placed[j]["rect"]):
+				clash = true
+	ok(not clash, "no two names placed on one another (%d placed)" % placed.size())
+	ok(placed.size() >= 3 and placed.size() < labels.size(), "a crowd keeps a few names and leaves the rest out (%d of %d)" % [placed.size(), labels.size()])
+	ok(str(placed[0]["name"]) == "HeirsPlace" and str(placed[1]["name"]) == "Townish", "the heir's place goes first, then the town")
+	var again: Array = WorldMapPanel.MapCanvas.place_labels(labels.duplicate(), font, 12, 6.0, area)
+	var rev := labels.duplicate()
+	rev.reverse()
+	var back: Array = WorldMapPanel.MapCanvas.place_labels(rev, font, 12, 6.0, area)
+	ok(str(again) == str(placed) and str(back) == str(placed), "the same names wherever they come in the list")
+	var lone: Array = WorldMapPanel.MapCanvas.place_labels([{"at": Vector2(100, 100), "name": "Alone", "rank": 2}], font, 12, 6.0, area)
+	ok(lone.size() == 1 and (lone[0]["pos"] as Vector2).is_equal_approx(Vector2(100 + 6.0 * 1.1, 100 - 6.0 * 0.7)), "a name with room is where it always was, right of its mark")
+	# the edge arrow
+	var e: Vector2 = WorldMapPanel.edge_point(Vector2(2000, 250), area, 10.0)
+	ok(e.is_equal_approx(Vector2(490, 250)), "a heir far to the east: the arrow is on the east edge (%s)" % str(e))
+	e = WorldMapPanel.edge_point(Vector2(-1000, -1000), area, 10.0)
+	ok(e.is_equal_approx(Vector2(10, 10)), "far to the north-west: the corner (%s)" % str(e))
+	e = WorldMapPanel.edge_point(Vector2(250, 900), area, 10.0)
+	ok(e.is_equal_approx(Vector2(250, 490)), "far to the south: the south edge (%s)" % str(e))
+	ok(WorldMapPanel.edge_point(Vector2(300, 260), area, 10.0) == Vector2(300, 260), "a point inside stays put")
+
+
+## The panel with the heir in a far town: the home level shows no home place as the family's and points the way to the heir; the far
+## window rings the town the heir is in and draws the heir over it; the lines say where the heir is. A heir at home: as it always was.
+func test_panel_here() -> void:
+	var d := _fresh(7)
+	var town := _far_town(7, -10, -10)
+	var at := Vector2i(int(town["x"]), int(town["z"]))
+	var s := _sandbox(d, at + Vector2i(4, 2))
+	var p := _panel(d, s)
+	await _frames()
+	var canvas: Control = p.canvas
+	canvas.size = Vector2(600, 600)
+	ok(_texts(p).contains(GameWorldMap.here_line(d, s.heir)) and GameWorldMap.here_line(d, s.heir).contains(str(town["name"])), "the line says the family is at the far town")
+	ok(not _texts(p).contains(GameWorldMap.here_line(d)), "not at its home place")
+	canvas.queue_redraw()
+	await _frames(2)
+	ok(p.view.tile_px(s.heir, canvas.size).distance_to(canvas.size * 0.5) < 3.0, "the heir is in the middle of the far window")
+	p.go_level("home")
+	await _frames(2)
+	ok(p.view.is_home(), "the home level")
+	var hp: Vector2 = p.view.tile_px(s.heir, canvas.size)
+	ok(not Rect2(Vector2.ZERO, canvas.size).has_point(hp), "the heir is off the home map's picture")
+	var tip: Vector2 = WorldMapPanel.edge_point(hp, canvas.size, 16.0)
+	var way := (hp - canvas.size * 0.5).normalized()
+	ok((tip - canvas.size * 0.5).normalized().dot(way) > 0.999 and (absf(tip.x - 16.0) < 0.5 or absf(tip.x - 584.0) < 0.5 or absf(tip.y - 16.0) < 0.5 or absf(tip.y - 584.0) < 0.5), "the arrow is on the picture's edge, on the way to the heir (%s)" % str(tip))
+	canvas.queue_redraw()
+	await _frames(2)
+	p.queue_free()
+	await _frames(2)
+
 
 func _named(root_node: Node, nm: String) -> Node:
 	return root_node.find_child(nm, true, false)

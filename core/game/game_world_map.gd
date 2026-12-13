@@ -63,9 +63,11 @@ static func grid(d: GameDynasty) -> Array:
 ## A marker for every place on the map: {id, name, type, kind, x, z, cell, visited, known, here}. A town or a city is known to everyone (named
 ## and marked from the start: `kind` "town" or "city"); any other place has no name here, only the `unknown` line, until the family has been
 ## there or charted it (GameWorld.charted: a bought map or a surveyor's chart), so the map does not give away what the family has not found
-## (`kind` "dungeon" or "wilds").
-static func markers(d: GameDynasty) -> Array:
+## (`kind` "dungeon" or "wilds"). `here` is the family's place, unless the heir stands at `heir` out in the far world (heir_away): then no
+## place of the home map is where the family is.
+static func markers(d: GameDynasty, heir: Vector2i = GameWorldGen.NOWHERE) -> Array:
 	var out: Array = []
+	var away := heir_away(heir)
 	for a in GameWorldGen.anchors():
 		var id := str(a["id"])
 		var visited: bool = id in d.world.visited or id == str(d.world.location)
@@ -75,7 +77,7 @@ static func markers(d: GameDynasty) -> Array:
 		var kind := ("city" if GameTravel.is_city(id) else "town") if town else ("dungeon" if str(place.get("type", "")) == "dungeon" else "wilds")
 		out.append({
 			"id": id, "name": str(place.get("name", id)) if known else text("unknown"), "type": str(place.get("type", "")), "kind": kind,
-			"x": int(a["x"]), "z": int(a["z"]), "cell": cell_of(int(a["x"]), int(a["z"])), "visited": visited, "known": known, "here": id == str(d.world.location),
+			"x": int(a["x"]), "z": int(a["z"]), "cell": cell_of(int(a["x"]), int(a["z"])), "visited": visited, "known": known, "here": id == str(d.world.location) and not away,
 		})
 	return out
 
@@ -182,8 +184,24 @@ static func landmark_lines(d: GameDynasty, max_lines: int) -> Array:
 	return out
 
 
-## The line that says where the family is.
-static func here_line(d: GameDynasty) -> String:
+## Whether a heir standing at `heir` is off the home map, out in the far world (NOWHERE, indoors or with no sandbox, is not).
+static func heir_away(heir: Vector2i) -> bool:
+	return not GameWorldGen.is_nowhere(heir) and not GameWorldGen.in_home(heir.x, heir.y)
+
+
+## The far place a heir out in the far world stands in (GameFarPlaces.place_at: a loaded town, dungeon or wilds whose ground holds the
+## tile), or {}: none, or the heir is on the home map.
+static func far_here(heir: Vector2i) -> Dictionary:
+	if not heir_away(heir):
+		return {}
+	return GameFarPlaces.place_at(heir.x, heir.y)
+
+
+## The line that says where the family is: its place, or, with the heir out in the far world, the far place they stand in or the far lands.
+static func here_line(d: GameDynasty, heir: Vector2i = GameWorldGen.NOWHERE) -> String:
+	if heir_away(heir):
+		var p := far_here(heir)
+		return text("here", {"place": str(p["name"])}) if not p.is_empty() else text("here_far", {"heir": d.heir.name})
 	return text("here", {"place": str(d.world.here().get("name", d.world.location))})
 
 
@@ -203,7 +221,7 @@ static func validate() -> Array:
 	if int(dat["settings"]["step"]) > GameWorldGen.home_size() / 4:
 		bad.append("worldmap.json: a step of %d leaves too few cells to be a map" % int(dat["settings"]["step"]))
 	bad.append_array(GameTravel.validate())
-	for k in ["unknown", "here", "heir", "title", "legend", "trial_title", "trial_none", "trial_line", "trial_more", "trial_passed", "trial_open"]:
+	for k in ["unknown", "here", "here_far", "heir", "title", "legend", "trial_title", "trial_none", "trial_line", "trial_more", "trial_passed", "trial_open"]:
 		if str(dat["text"].get(k, "")) == "":
 			bad.append("worldmap.json: text.%s is missing" % k)
 	return bad

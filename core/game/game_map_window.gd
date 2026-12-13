@@ -1,12 +1,14 @@
 ## A window on the world for the world map (stage 8 of the bigger world; data/world/far_travel.json `levels`). The map's picture is a raster of
-## `cells` cells a side, each `step` tiles wide, the kind of the ground at the middle of the cell (a biome, or "water"); the `home` level is
+## `cells` cells a side, each `step` tiles wide, the kind of the ground in the cell (a biome, or "water"); the `home` level is
 ## the authored home map exactly as GameWorldMap has always drawn it (8-tile cells, 80 of them), the other levels cut a window round a tile of
 ## the 128,000-tile world: `region` (48-tile cells), `land` (400) and `world` (1,600: the whole world in 80 cells). The world is never
-## sampled whole except at `world` level, where it is 6,400 cells; a window of the other levels is 112 x 112 cells, cut round a tile so that
+## sampled whole except at `world` level, where it is 6,400 cells (four points a cell, and a ring of two cells round it); a window of the other levels is 112 x 112 cells, cut round a tile so that
 ## its origin is a multiple of 8 cells (the same cells whatever window they are in) and kept in a small cache (`cache_max`), so the cost of the
 ## map is bounded whatever the heir does. A pure function of the seed, the level and the origin: no dice, nothing saved. The far ground is
-## the continent field and the biome fields of GameFarLand (GameFarLand.kind_at), not the surface of every tile: a river or a lake is narrower
-## than a cell and left out, as at home.
+## the continent field and the biome fields of GameFarLand, not the surface of every tile: a river or a lake is narrower than a cell and left
+## out, as at home. A far cell is the land as seen from `step` tiles up (map_kind: every octave of the fields finer than the cell faded out,
+## the most common kind of a few points at the `world` level, then single stray cells tidied into their neighbours), so the land and world
+## levels show continents, seas and climates, not the noise of one sample a cell; at the region level a cell is its middle tile's kind.
 class_name GameMapWindow
 extends RefCounted
 
@@ -19,6 +21,7 @@ var origin := Vector2i.ZERO   # the tile at the top left of the first cell
 static var _cache: Dictionary = {}   # "seed|level|ox|oz" -> the rows of kinds
 static var _order: Array = []
 static var made := 0                 # windows worked out (tests)
+static var sampled := 0              # points of the far land sampled for windows (tests)
 
 
 static func levels() -> Array:
@@ -134,11 +137,152 @@ static func kind_of_tile(seed_value: int, x: int, z: int) -> String:
 	return GameFarLand.kind_at(seed_value, x, z)
 
 
+## The kind a cell of this window is drawn in: the home map's own on the home level; on a far window the land as seen from `step` tiles up
+## (map_kind), so a cell shows the continent, the sea and the climate it lies in, not whatever one tile at its middle happens to be.
 func kind_at(d: GameDynasty, cx: int, cz: int) -> String:
 	if is_home():
 		return GameWorldMap.kind_at(d, cx, cz)
-	var t := tile_of(cx, cz)
-	return kind_of_tile(d.seed_value, t.x, t.y)
+	return _cell(d.seed_value, origin.x + cx * step, origin.y + cz * step, Lowpass.new(step, def(level)))
+
+
+## What the sums of map_kind need, read from the data once for a window (a few thousand cells ask): the fields' settings, the world's edges
+## and the octave cut for the step.
+class Lowpass:
+	var lo := 0.0
+	var hi := 0.0
+	var world := Rect2i()
+	var home := 0
+	var moat := 0
+	var f: Dictionary
+	var cont_scale := 0.0
+	var cont_oct := 0
+	var cont_cut := 0.0
+	var cont_gain := 0.0
+	var open_sea := 0.0
+	var home_from := 0.0
+	var home_to := 0.0
+	var rim_sea := 0.0
+	var gate_from := 0.0
+	var gate_to := 0.0
+	var coast := true
+	var step := 1
+	var samples := 1
+
+	func _init(step_tiles: int, lv: Dictionary = {}) -> void:
+		step = maxi(1, step_tiles)
+		samples = clampi(int(lv.get("samples", 1)), 1, 4)
+		var lp: Array = lv.get("lowpass", GameFarTravel.setting("map_lowpass"))
+		lo = float(lp[0]) * float(step)
+		hi = float(lp[1]) * float(step)
+		coast = step <= int(GameFarTravel.setting("map_coast_step"))
+		world = GameWorldGen.bounds()
+		home = GameWorldGen.home_size()
+		moat = int(GameWorldGen.setting("moat"))
+		f = GameWorldGen.setting("far")
+		cont_scale = float(f["continent_scale"])
+		cont_oct = int(f["continent_octaves"])
+		cont_cut = float(f["continent_cut"])
+		cont_gain = float(f["continent_gain"])
+		open_sea = float(f["open_sea"])
+		home_from = float(f["home_sea_from"])
+		home_to = float(f["home_sea_to"])
+		rim_sea = float(f["rim_sea"])
+		gate_from = float(f["land_gate_from"])
+		gate_to = float(f["land_gate_to"])
+
+
+## The kind of the land round a tile as a map of `step` tiles a cell draws it. The fields of GameFarLand with every octave finer than the
+## cell faded to its mean (an octave whose wavelength is `map_lowpass[1]` cells or more is kept whole, one of `map_lowpass[0]` cells or less
+## is gone), so a field that wobbles inside a cell no longer flips the cell from one kind to the next: a picture of continents, seas and
+## climates, not the noise of single samples. The thin band of coast is drawn only at a step of `map_coast_step` tiles or less. At a step of a
+## few dozen tiles every octave is kept and the answer is the tile's own (kind_of_tile). On the home map, in its moat and off the world it is
+## kind_of_tile. A pure function of the seed, the tile and the step.
+static func map_kind(seed_value: int, x: int, z: int, step: int) -> String:
+	return _kind(seed_value, x, z, Lowpass.new(step))
+
+
+## The kind of a cell whose first tile is (x0, z0): map_kind at its middle, or, for a level of `samples` n, the kind most of n x n points spread
+## over the cell have (a tie goes to the kind that reached the count first).
+static func _cell(seed_value: int, x0: int, z0: int, c: Lowpass) -> String:
+	var n := c.samples
+	if n <= 1:
+		return _kind(seed_value, x0 + c.step / 2, z0 + c.step / 2, c)
+	var votes := {}
+	var best := ""
+	var best_n := 0
+	for j in n:
+		for i in n:
+			var k := _kind(seed_value, x0 + (c.step * (2 * i + 1)) / (2 * n), z0 + (c.step * (2 * j + 1)) / (2 * n), c)
+			var v := int(votes.get(k, 0)) + 1
+			votes[k] = v
+			if v > best_n:
+				best_n = v
+				best = k
+	return best
+
+
+static func _kind(seed_value: int, x: int, z: int, c: Lowpass) -> String:
+	sampled += 1
+	var w := c.world
+	if x < w.position.x or z < w.position.y or x >= w.end.x or z >= w.end.y:
+		return "water"   # (off the world: the open sea)
+	if x >= -c.moat and z >= -c.moat and x < c.home + c.moat and z < c.home + c.moat:
+		return kind_of_tile(seed_value, x, z)   # the home map and its moat, as they are
+	var f := c.f
+	var fx := float(x)
+	var fz := float(z)
+	var cont := _fbm_lp(seed_value, GameFarLand.T_CONTINENT, fx, fz, c.cont_scale, c.cont_oct, c.lo, c.hi)
+	var e := (cont - c.cont_cut) * c.cont_gain
+	var hm := float(c.home - 1)
+	var dx := maxf(maxf(-fx, fx - hm), 0.0)
+	var dz := maxf(maxf(-fz, fz - hm), 0.0)
+	e = lerpf(c.open_sea, e, smoothstep(c.home_from, c.home_to, sqrt(dx * dx + dz * dz)))
+	var rim := minf(minf(fx - float(w.position.x), float(w.end.x - 1) - fx), minf(fz - float(w.position.y), float(w.end.y - 1) - fz))
+	e = lerpf(c.open_sea, e, smoothstep(0.0, c.rim_sea, rim))   # (GameFarLand.elevation, from the faded continent field)
+	if e < 0.0:
+		return "water"
+	var gate := smoothstep(c.gate_from, c.gate_to, e)
+	var hot := smoothstep(float(f["hot_from"]), float(f["hot_to"]), _fbm_lp(seed_value, GameFarLand.T_HOT, fx, fz, float(f["hot_scale"]), int(f["hot_octaves"]), c.lo, c.hi)) * gate
+	if hot >= float(f["volcanic_at"]):
+		return "volcanic"
+	var rug := smoothstep(float(f["rugged_from"]), float(f["rugged_to"]), _fbm_lp(seed_value, GameFarLand.T_RELIEF, fx, fz, float(f["relief_scale"]), int(f["relief_octaves"]), c.lo, c.hi)) * gate
+	if rug >= float(f["mountains_at"]):
+		return "mountains"
+	if rug >= float(f["hills_at"]):
+		return "hills"
+	if c.coast and e < float(f["coast_band"]) and GameFarLand._beach(seed_value, fx, fz, f, e, GameFarLand._height(seed_value, fx, fz, f, e, rug, hot)):
+		return "coast"   # (the beach by the sea, as GameFarLand.biome_of says)
+	var t := _fbm_lp(seed_value, GameFarLand.T_TEMPERATURE, fx, fz, float(f["climate_scale"]), int(f["climate_octaves"]), c.lo, c.hi)
+	if t < float(f["tundra_below"]):
+		return "tundra"
+	var m := _fbm_lp(seed_value, GameFarLand.T_MOISTURE, fx, fz, float(f["climate_scale"]), int(f["climate_octaves"]), c.lo, c.hi)
+	if m >= float(f["swamp_above"]) and t >= float(f["swamp_warmer"]):
+		return "swamp"
+	if m >= float(f["forest_above"]):
+		return "forest"
+	return "plains"
+
+
+## GameWorldGen._fbm with each octave faded towards its mean (0.5) by how much finer than `hi` tiles its wavelength is (gone at `lo`, and then
+## not worked out at all). With every octave at `hi` or more it is _fbm exactly.
+static func _fbm_lp(seed_value: int, tag: int, x: float, z: float, scale: float, octaves: int, lo: float, hi: float) -> float:
+	var total := 0.0
+	var norm := 0.0
+	var amp := 1.0
+	var freq := 1.0 / scale
+	var wave := scale
+	for i in octaves:
+		if wave >= hi:
+			total += amp * GameWorldGen._noise(seed_value, tag + i * 7, x * freq, z * freq)
+		elif wave <= lo:
+			total += amp * 0.5
+		else:
+			total += amp * (0.5 + smoothstep(lo, hi, wave) * (GameWorldGen._noise(seed_value, tag + i * 7, x * freq, z * freq) - 0.5))
+		norm += amp
+		amp *= 0.5
+		freq *= 2.0
+		wave *= 0.5
+	return total / norm
 
 
 ## The rows of kinds (z north first, each a row of x), from the cache when the window was made before.
@@ -148,19 +292,63 @@ func grid(d: GameDynasty) -> Array:
 	var key := "%d|%s|%d|%d" % [d.seed_value, level, origin.x, origin.y]
 	if _cache.has(key):
 		return _cache[key]
-	var rows: Array = []
-	for cz in cells:
-		var row := PackedStringArray()
-		row.resize(cells)
-		for cx in cells:
-			row[cx] = kind_at(d, cx, cz)
-		rows.append(row)
+	var l := def(level)
+	var sm: Array = l.get("smooth", GameFarTravel.setting("map_smooth"))
+	var passes := clampi(int(sm[0]), 0, 4)
+	var rows := _smooth(_raw(d, passes), passes, int(sm[1]), int(sm[2]))
 	made += 1
 	_cache[key] = rows
 	_order.append(key)
 	while _order.size() > int(GameFarTravel.setting("cache_max")):
 		_cache.erase(_order.pop_front())
 	return rows
+
+
+## The kinds of the window's cells with a ring of `margin` cells round them (what the smoothing looks at past the edge).
+func _raw(d: GameDynasty, margin: int) -> Array:
+	var rows: Array = []
+	var n := cells + margin * 2
+	var c := Lowpass.new(step, def(level))
+	for cz in n:
+		var row := PackedStringArray()
+		row.resize(n)
+		var tz := origin.y + (cz - margin) * step
+		for cx in n:
+			row[cx] = _cell(d.seed_value, origin.x + (cx - margin) * step, tz, c)
+		rows.append(row)
+	return rows
+
+
+## The rows after `passes` rounds of tidying: a cell that at most one of its eight neighbours shares takes the kind `alone` or more of them
+## share, and any cell takes a kind `most` or more of them share; each round reads the round before, and the ring round the window is spent
+## one cell a round, so `raw` has a margin of `passes` cells. A cell looks only at the cells round it, so the cells two windows share agree.
+static func _smooth(raw: Array, passes: int, alone: int, most: int) -> Array:
+	var cur := raw
+	for p in passes:
+		var n := (cur as Array).size() - 2
+		var next: Array = []
+		for cz in n:
+			var row := PackedStringArray()
+			row.resize(n)
+			var up: PackedStringArray = cur[cz]
+			var mid: PackedStringArray = cur[cz + 1]
+			var dn: PackedStringArray = cur[cz + 2]
+			for cx in n:
+				var k := mid[cx + 1]
+				var votes := {}
+				for nk in [up[cx], up[cx + 1], up[cx + 2], mid[cx], mid[cx + 2], dn[cx], dn[cx + 1], dn[cx + 2]]:
+					votes[nk] = int(votes.get(nk, 0)) + 1
+				var own := int(votes.get(k, 0))
+				var best := k
+				var best_n := 0
+				for nk in votes:
+					if nk != k and int(votes[nk]) > best_n:
+						best_n = int(votes[nk])
+						best = nk
+				row[cx] = best if (best_n >= most or (own <= 1 and best_n >= alone)) else k
+			next.append(row)
+		cur = next
+	return cur
 
 
 static func cache_size() -> int:
@@ -201,4 +389,25 @@ static func validate() -> Array:
 		for l in levels():
 			if str(l["id"]) not in ["home", "world"] and int(l["cells"]) / 2 * int(l["step"]) <= 0:
 				bad.append("far_travel.json: the level '%s' has no half window" % l["id"])
+			bad.append_array(_sampling_problems("the level '%s'" % l["id"], l))
+		bad.append_array(_sampling_problems("settings", {"lowpass": GameFarTravel.data()["settings"].get("map_lowpass"), "smooth": GameFarTravel.data()["settings"].get("map_smooth")}))
+		if typeof(GameFarTravel.data()["settings"].get("map_coast_step")) not in [TYPE_INT, TYPE_FLOAT]:
+			bad.append("far_travel.json: settings.map_coast_step must be a number of tiles")
+	return bad
+
+
+## What is wrong with how a level (or the settings' defaults) samples its cells: `lowpass` two cell counts, the first below the second;
+## `smooth` [passes 0 to 4, alone 1 to 8, most 1 to 8]; `samples` 1 to 4.
+static func _sampling_problems(what: String, l: Dictionary) -> Array:
+	var bad: Array = []
+	if l.has("lowpass"):
+		var lp: Variant = l["lowpass"]
+		if typeof(lp) != TYPE_ARRAY or (lp as Array).size() != 2 or float(lp[0]) < 0.0 or float(lp[0]) >= float(lp[1]):
+			bad.append("far_travel.json: %s: lowpass must be two cell counts, the first below the second" % what)
+	if l.has("smooth"):
+		var sm: Variant = l["smooth"]
+		if typeof(sm) != TYPE_ARRAY or (sm as Array).size() != 3 or int(sm[0]) < 0 or int(sm[0]) > 4 or int(sm[1]) < 1 or int(sm[1]) > 8 or int(sm[2]) < 1 or int(sm[2]) > 8:
+			bad.append("far_travel.json: %s: smooth must be [passes 0 to 4, alone 1 to 8, most 1 to 8]" % what)
+	if l.has("samples") and (int(l["samples"]) < 1 or int(l["samples"]) > 4):
+		bad.append("far_travel.json: %s: samples must be 1 to 4" % what)
 	return bad

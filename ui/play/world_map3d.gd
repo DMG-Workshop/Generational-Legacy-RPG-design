@@ -16,6 +16,7 @@ static var _cache: Dictionary = {}
 
 var d: GameDynasty
 var heir_tile := GameWorldGen.NOWHERE
+var heir_out := GameWorldGen.NOWHERE   # where the heir stands when out in the far world (no place of the home map is then ringed)
 var n := 0                        # cells a side
 var tops := PackedFloat32Array()  # each cell's top (world y), row by row
 var max_top := 0.0
@@ -122,6 +123,7 @@ static func icon_image(id: String) -> Image:
 func setup(dyn: GameDynasty, heir: Vector2i) -> void:
 	d = dyn
 	heir_tile = heir if GameWorldGen.in_home(heir.x, heir.y) else GameWorldGen.NOWHERE
+	heir_out = heir if GameWorldMap.heir_away(heir) else GameWorldGen.NOWHERE
 	name = "Map3D"
 	pitch = float(setting("pitch"))
 	pixel_scale = maxi(1, int(setting("pixel_scale")))
@@ -435,7 +437,7 @@ func _ring_image() -> Image:
 ## Places the billboards for what the map shows now (the places, the landmarks found, the pin's flag and the heir); again only when it changed.
 func sync_marks(pin_tile: Vector2i) -> void:
 	_pin = pin_tile
-	var sig := "%s|%s|%s|%s" % [JSON.stringify(GameWorldMap.markers(d).map(func(m): return [m["id"], m["visited"], m["here"]])), GameWorldMap.landmark_markers(d).size(), pin_tile, heir_tile]
+	var sig := "%s|%s|%s|%s" % [JSON.stringify(GameWorldMap.markers(d, heir_out).map(func(m): return [m["id"], m["visited"], m["here"]])), GameWorldMap.landmark_markers(d).size(), pin_tile, heir_tile]
 	if sig == _marks_sig:
 		return
 	_marks_sig = sig
@@ -444,7 +446,7 @@ func sync_marks(pin_tile: Vector2i) -> void:
 		c.queue_free()
 	ring = null
 	var step := float(GameWorldMap.setting("step"))
-	for m in GameWorldMap.markers(d):
+	for m in GameWorldMap.markers(d, heir_out):
 		var c: Vector2i = m["cell"]
 		var foot := Vector3((float(c.x) + 0.5) * step, top_of_cell(c), (float(c.y) + 0.5) * step)
 		if bool(m["here"]):

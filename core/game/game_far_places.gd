@@ -140,6 +140,7 @@ static func _make(seed_value: int, b: Vector2i) -> Dictionary:
 	var span := int(s["block"]) - 2 * int(s["margin"])
 	var places: Array = []
 	var cnt := counts(seed_value, b)
+	var taken := {}   # the names given in the block so far
 	for ki in KINDS.size():
 		var kind: String = KINDS[ki]
 		for i in int(cnt[kind]):
@@ -147,7 +148,9 @@ static func _make(seed_value: int, b: Vector2i) -> Dictionary:
 				var x := rect.position.x + int(s["margin"]) + int(_u(seed_value, b, 10 + ki, i, t) * float(span))
 				var z := rect.position.y + int(s["margin"]) + int(_u(seed_value, b, 20 + ki, i, t) * float(span))
 				if _fits(seed_value, kind, x, z, places):
-					places.append(_place(seed_value, b, kind, i, x, z))
+					var p := _place(seed_value, b, kind, i, x, z, taken)
+					taken[str(p["name"])] = true
+					places.append(p)
 					break
 	return {"places": places, "roads": _roads(seed_value, places)}
 
@@ -179,23 +182,68 @@ static func _fits(seed_value: int, kind: String, x: int, z: int, placed: Array) 
 	return str(GameFarLand.natural(seed_value, x, z)[2]) == ""   # (not in a river or a lake, whose bed the place's own ground is cut from)
 
 
+## The name of the `i`th place of a kind in block `b`, never one of the block's `taken` names nor an authored place's name. Each kind's names
+## (a first word and a last) are dealt out to the blocks by the block's place in a repeating square (`name_spread` of the kind blocks a side,
+## settings), so two blocks nearer than that never draw from the same names and no name comes twice in a neighbourhood. Keyed on the seed,
+## the block and the place's number alone: the same whatever was made before it. (The wilds' last word follows the biome: they are dealt out
+## by their first word.) When a block's share is used up, any name of the kind not taken in the block is drawn.
+static func name_for(seed_value: int, b: Vector2i, kind: String, i: int, biome: String, taken: Dictionary) -> String:
+	var nm: Dictionary = data()["names"]
+	var spread := maxi(1, int((data()["settings"].get("name_spread", {}) as Dictionary).get(kind, 1)))
+	var pools := _name_pools(kind, biome if kind == "wilds" else "", spread)
+	var colour := posmod(b.x, spread) * spread + posmod(b.y, spread)
+	var tag := 30 + 2 * KINDS.find(kind)
+	for pi in 2:   # the block's share, then (used up) the rest of the names
+		var pool: Array = pools[colour] if pi == 0 else pools[spread * spread]
+		if pool.is_empty():
+			continue
+		var start := mini(int(_u(seed_value, b, tag + pi, i, 0) * float(pool.size())), pool.size() - 1)
+		for k in pool.size():   # (a name taken in the block: the next one along)
+			var n := str(pool[(start + k) % pool.size()])
+			if not taken.has(n):
+				return n
+	return "%s %d" % [str(nm["wilds_first"][0]), i + 1]   # (a table too small for the block: numbered)
+
+
+static var _pools := {}   # "kind|biome|spread" -> [the names of each of the spread x spread shares..., then all of them], authored names left out
+
+
+## The names of a kind (the wilds': of a biome) dealt into spread x spread shares, and all of them last. Built once from the tables.
+static func _name_pools(kind: String, biome: String, spread: int) -> Array:
+	var key := "%s|%s|%d" % [kind, biome, spread]
+	if _pools.has(key):
+		return _pools[key]
+	var nm: Dictionary = data()["names"]
+	var firsts: Array = nm[kind + "_first"]
+	var lasts: Array = nm["town_last"] if kind == "town" else (nm["dungeon_last"] if kind == "dungeon" else nm["wilds_last"].get(biome, nm["wilds_last"]["plains"]))
+	var classes := spread * spread
+	var out: Array = []
+	for c in classes + 1:
+		out.append([])
+	var authored := {}
+	for l in GameData.world.get("locations", []):
+		authored[str(l.get("name", ""))] = true
+	for fi in firsts.size():
+		for li in lasts.size():
+			var n := (str(firsts[fi]) + str(lasts[li])) if kind == "town" else "%s %s" % [firsts[fi], lasts[li]]
+			if authored.has(n):
+				continue
+			var k := fi if kind == "wilds" else fi * lasts.size() + li
+			out[k % classes].append(n)
+			out[classes].append(n)
+	_pools[key] = out
+	return out
+
+
 static func _pick(list: Array, u: float) -> String:
 	return str(list[mini(int(u * float(list.size())), list.size() - 1)])
 
 
-static func _place(seed_value: int, b: Vector2i, kind: String, i: int, x: int, z: int) -> Dictionary:
+static func _place(seed_value: int, b: Vector2i, kind: String, i: int, x: int, z: int, taken: Dictionary = {}) -> Dictionary:
 	var k := kind_def(kind)
 	var ki := KINDS.find(kind)
 	var biome := GameFarLand.biome_at(seed_value, x, z)
-	var nm: Dictionary = data()["names"]
-	var name := ""
-	match kind:
-		"town":
-			name = _pick(nm["town_first"], _u(seed_value, b, 30, i, 0)) + _pick(nm["town_last"], _u(seed_value, b, 31, i, 0))
-		"dungeon":
-			name = "%s %s" % [_pick(nm["dungeon_first"], _u(seed_value, b, 32, i, 0)), _pick(nm["dungeon_last"], _u(seed_value, b, 33, i, 0))]
-		_:
-			name = "%s %s" % [_pick(nm["wilds_first"], _u(seed_value, b, 34, i, 0)), _pick(nm["wilds_last"].get(biome, nm["wilds_last"]["plains"]), _u(seed_value, b, 35, i, 0))]
+	var name := name_for(seed_value, b, kind, i, biome, taken)
 	var out := {"id": "far:%d:%d:%s:%d" % [b.x, b.y, kind, i], "type": kind, "name": name, "biome": biome, "x": float(x), "z": float(z), "radius": int(k["radius"]),
 		"ground": GameFarLand.ground_at(seed_value, x, z), "group": "%d,%d" % [b.x, b.y], "bx": b.x, "bz": b.y, "n": i}
 	if kind == "town":
@@ -494,6 +542,15 @@ static func validate() -> Array:
 	for biome in GameWorldGen.data()["biomes"]:
 		if not (d["names"].get("wilds_last", {}) as Dictionary).has(biome) or (d["names"]["wilds_last"][biome] as Array).is_empty():
 			bad.append("far_places.json: names.wilds_last has no names for the biome '%s'" % biome)
+	var spread: Variant = s.get("name_spread", {})
+	if typeof(spread) != TYPE_DICTIONARY:
+		bad.append("far_places.json: settings.name_spread must be a table of kinds")
+	elif bad.is_empty():
+		for kind in KINDS:
+			var n := int((spread as Dictionary).get(kind, 1))
+			var pool := (d["names"][kind + "_first"] as Array).size() * (1 if kind == "wilds" else (d["names"]["town_last" if kind == "town" else "dungeon_last"] as Array).size())
+			if n < 1 or n * n > pool:
+				bad.append("far_places.json: settings.name_spread.%s must be 1 or more and leave every block some of the %d names" % [kind, pool])
 	if not d["text"].has("arrived"):
 		bad.append("far_places.json: text.arrived is missing")
 	return bad
