@@ -10,7 +10,7 @@
 ## back wall, pillars, tombs, braziers, a town's huts, a legend's lair arch and bones), placed by hashes of the place, never a die;
 ## the sun and the ambient light by GameDay.look (darker and tinted at night), the sky lit to match, and depth fog in a foggy weather.
 ## The stage is the place's scenery scene (SceneryArt.scene_id: a place's own scene, else its first biome with one), or a legend's lair
-## (GameVariety.arena_place). All numbers are data/art/battle3d.json.
+## (GameVariety.arena_place); in the far world the land the fight is in (`land_at`: the far biome, a far town, a cave). All numbers are data/art/battle3d.json.
 ##
 ## A rendering node: it reads the dynasty and the battle and draws, never changes either, draws no die. With reduced motion the camera
 ## holds still and the flames do not flicker, and the picture is drawn once (and again only when the screen's size changes); with
@@ -90,12 +90,30 @@ static func scale_in_force() -> int:
 	return maxi(1, int(setting("pixel_scale")))
 
 
-## The place a fight is drawn in: a legend's own lair, else where the family is.
-static func place_of(dyn: GameDynasty, battle: GameBattle) -> String:
+## The place a fight is drawn in: a legend's own lair, else the land of the far world it is fought in (`land`, from `land_at`), else
+## where the family is.
+static func place_of(dyn: GameDynasty, battle: GameBattle, land: String = "") -> String:
 	var lair := GameVariety.arena_place(battle) if battle != null else ""
 	if lair != "":
 		return lair
+	if land != "":
+		return land
 	return dyn.world.location if dyn != null and dyn.world != null else ""
+
+
+## The land of the far world a fight at a tile is fought in, as SceneryArt.far_key ("" on the home map, where the family's place is
+## the land, as it always was): in a cave or mine (`space` a GameDelve space) the cave; on a far town's ground the town's biome with
+## its archetype's skyline; anywhere else the far biome of the tile (GameFarLand.biome_at). Pure: the seed, the tile and the far
+## places loaded round it.
+static func land_at(dyn: GameDynasty, x: int, z: int, space: String) -> String:
+	if dyn == null or GameWorldGen.in_home(x, z):
+		return ""
+	if space.begins_with(GameDelve.SPACE):
+		return SceneryArt.far_key("cave")
+	var p := GameFarPlaces.place_at(x, z)
+	if str(p.get("type", "")) == "town":
+		return SceneryArt.far_key(str(p.get("biome", "plains")), str(p.get("archetype", "")))
+	return SceneryArt.far_key(GameFarLand.biome_at(dyn.seed_value, x, z))
 
 
 ## The stage of a place: its scenery scene (SceneryArt.scene_id), else the first stage in the data.
@@ -132,7 +150,7 @@ static func layout(place_id: String, is_legend: bool) -> Array:
 	var ex: Dictionary = setting("extras")
 	if is_legend:
 		list += ex.get("legend", [])
-	elif str(GameWorld.place(place_id).get("type", "")) == "town":
+	elif str(GameWorld.place(place_id).get("type", "")) == "town" or SceneryArt.far_arch(place_id) != "":
 		list += ex.get("town", [])
 	var kinds: Dictionary = setting("kinds")
 	var spread := float(setting("spread"))
@@ -172,13 +190,13 @@ static func layout(place_id: String, is_legend: bool) -> Array:
 # ---------------------------------------------------------------- set up
 
 ## Builds the stage for this fight. Reads the dynasty, never changes it.
-func setup(dyn: GameDynasty, battle: GameBattle) -> void:
+func setup(dyn: GameDynasty, battle: GameBattle, land: String = "") -> void:
 	d = dyn
 	b = battle
 	name = "Stage3D"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	place = place_of(d, b)
+	place = place_of(d, b, land)
 	stage = stage_of(place)
 	legend = b != null and GameVariety.boss_index(b) >= 0
 	look = GameDay.look(d) if d != null else {}

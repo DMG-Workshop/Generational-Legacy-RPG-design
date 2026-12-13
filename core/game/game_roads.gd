@@ -116,13 +116,20 @@ static func forget_lanes() -> void:
 	_lane_memo = {}
 
 
-## Whether a tile is a road: on a road line, dry land, and not on the ground of a place or plot.
+## Whether a tile is a road: on a road line, dry land, and not on the ground of a place or plot (but for a far dungeon's: its road runs
+## on up to its cave mouth, which stands at its middle).
 static func on_road(d: GameDynasty, x: int, z: int) -> bool:
 	if not GameWorldGen.in_world(x, z) or not lane(x, z):
 		return false
-	if GameWorldGen.body_at(d.seed_value, x, z) != "" or GameWorldGen.in_anchor_ground(x, z):
+	if GameWorldGen.body_at(d.seed_value, x, z) != "" or (GameWorldGen.in_anchor_ground(x, z) and not _far_dungeon_ground(x, z)):
 		return false
 	return true
+
+
+## Whether the ground a tile is on is a far dungeon's (GameFarPlaces: a runtime place of the kind "dungeon").
+static func _far_dungeon_ground(x: int, z: int) -> bool:
+	var a: Dictionary = GameWorldGen.nearest_anchor(float(x), float(z))["anchor"]
+	return a.has("group") and str(a.get("type", "")) == "dungeon"
 
 
 ## The times the usual step takes on a tile: `pace` on a road, 1 elsewhere.

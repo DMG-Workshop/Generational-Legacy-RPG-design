@@ -586,10 +586,28 @@ static func discover_near(d: GameDynasty, x: int, z: int) -> Array:
 	for m in mouths_near(d, x, z, float(cfg("mouths")["see_range"])):
 		if not mouth_found(d, int(m["x"]), int(m["z"])):
 			_add_to(d, "mouths", _key(int(m["x"]), int(m["z"])))
-			var line := text("found_mouth", {"h": d.heir.name if d.heir != null else "Someone"})
+			var line := found_line(d, m)
 			d._say(line)
 			out.append(line)
 	return out
+
+
+## The journal's line for a cave mouth found, by the ground round it: a mouth on hill ground (every mouth of the home map) is "in the
+## hillside"; a far dungeon's (it has a name) is told by its name, in the hillside where its ground is hills, else among the rocks of
+## the ground it stands on (`mouths.ground_words`).
+static func found_line(d: GameDynasty, m: Dictionary) -> String:
+	var h := d.heir.name if d.heir != null else "Someone"
+	if not m.has("name"):
+		return text("found_mouth", {"h": h})
+	var biome := _mouth_biome(d, int(m["x"]), int(m["z"]))
+	if biome in cfg("mouths")["biomes"]:
+		return text("found_far_mouth_hill", {"h": h, "name": str(m["name"])})
+	var words: Dictionary = cfg("mouths").get("ground_words", {})
+	return text("found_far_mouth", {"h": h, "name": str(m["name"]), "ground": str(words.get(biome, words.get("plains", "open ground")))})
+
+
+static func _mouth_biome(d: GameDynasty, x: int, z: int) -> String:
+	return str(GameWorldGen.tile(d, x, z).get("biome", "")) if GameWorldGen.in_world(x, z) else ""
 
 
 # ---------------------------------------------------------------- the mine as a space
@@ -846,8 +864,9 @@ static func _break_into(d: GameDynasty, id: String) -> Array:
 		"vault":
 			var age := GameMine.age_at(d, int(p["y"]))
 			out.append(text("vault", {"age": text("age_n", {"n": age}) if age > 0 else text("age_0")}))
-		"mouth":
-			out.append(text("mouth"))
+		"mouth":   # into the hill, or (a far dungeon's mouth on open ground) down under the ground
+			var door: Vector2i = p.get("door", Vector2i.ZERO)
+			out.append(text("mouth" if _mouth_biome(d, door.x, door.y) in cfg("mouths")["biomes"] else "mouth_open"))
 		_:
 			var pool := false
 			for k in p.get("cells", {}):
@@ -1282,7 +1301,7 @@ static func validate() -> Array:
 			if "." in str(row):
 				bad.append("mining.json: the cell '%s' is a whole tile, so its glyph may not be clear anywhere" % k)
 				break
-	for k in ["opened_shaft", "opened_adit", "cannot_ground", "cannot_town", "cannot_sign", "cannot_close", "cannot_many", "cannot_cost", "cannot_landmark", "entered_mine", "entered_cave", "left", "hauled", "cart_full", "lease", "open_already", "solid", "mineral", "kind_seam", "kind_geode", "rich", "cave", "cave_pool", "vault", "age_n", "age_0", "mouth", "beast", "found_mouth", "find_material", "find_item", "find_cache", "find_relic", "find_unique", "chest", "chest_empty", "climbed_down", "climbed_up", "no_way_up", "ladder_hint", "exit_hint", "nothing", "status", "veins", "no_veins", "not_in_mine", "fight"]:
+	for k in ["opened_shaft", "opened_adit", "cannot_ground", "cannot_town", "cannot_sign", "cannot_close", "cannot_many", "cannot_cost", "cannot_landmark", "entered_mine", "entered_cave", "left", "hauled", "cart_full", "lease", "open_already", "solid", "mineral", "kind_seam", "kind_geode", "rich", "cave", "cave_pool", "vault", "age_n", "age_0", "mouth", "mouth_open", "beast", "found_mouth", "found_far_mouth", "found_far_mouth_hill", "find_material", "find_item", "find_cache", "find_relic", "find_unique", "chest", "chest_empty", "climbed_down", "climbed_up", "no_way_up", "ladder_hint", "exit_hint", "nothing", "status", "veins", "no_veins", "not_in_mine", "fight"]:
 		if not dat["delve_text"].has(k):
 			bad.append("mining.json: delve_text.%s is missing" % k)
 	return bad
