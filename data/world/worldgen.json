@@ -17,7 +17,8 @@
       "rugged_from": 0.6, "rugged_to": 0.84, "rugged_lift": 55.0, "rugged_amp": 30.0, "flat_amp": 5.0,
       "hot_from": 0.7, "hot_to": 0.86, "hot_lift": 40.0,
       "land_gate_from": 0.02, "land_gate_to": 0.16,
-      "volcanic_at": 0.55, "mountains_at": 0.75, "hills_at": 0.35, "coast_band": 0.07, "tundra_below": 0.32, "swamp_above": 0.64, "swamp_warmer": 0.42, "forest_above": 0.5
+      "volcanic_at": 0.55, "mountains_at": 0.75, "hills_at": 0.35, "coast_band": 0.07, "tundra_below": 0.32, "swamp_above": 0.64, "swamp_warmer": 0.42, "forest_above": 0.5,
+      "beach_rise": 3.0, "beach_width": 12.0, "river_warp": 90.0, "river_warp_scale": 420.0, "river_min_half": 0.8, "river_max_half": 3.2, "river_end": 0.2, "river_valley": 14.0
     },
     "sea_level": 30,
     "max_height": 160,
