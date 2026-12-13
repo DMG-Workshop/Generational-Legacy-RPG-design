@@ -363,7 +363,7 @@ func test_data() -> void:
 	ok(GameWorldGen.validate().is_empty(), "the data is sound: %s" % str(GameWorldGen.validate()))
 	var s: Dictionary = GameWorldGen.data()["settings"]
 	var far: Dictionary = s["far"]
-	var cases := [["continent_scale", 0.0], ["open_sea", 0.5], ["home_sea_to", 10.0], ["rugged_to", 0.1], ["continent_octaves", 9], ["rim_sea", -1.0], ["land_gate_to", 0.0]]
+	var cases := [["continent_scale", 0.0], ["open_sea", 0.5], ["home_sea_to", 10.0], ["rugged_to", 0.1], ["continent_octaves", 9], ["rim_sea", -1.0], ["land_gate_to", 0.0], ["beach_width", 0.0], ["river_end", 1.0], ["river_max_half", 0.1]]
 	for c in cases:
 		var was: Variant = far[c[0]]
 		far[c[0]] = c[1]
