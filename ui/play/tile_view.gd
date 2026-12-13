@@ -235,8 +235,9 @@ func setup(dyn: GameDynasty) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-## Keeps the chunks of a view (centre and half-size in tiles) and frees the others.
-func show_view(centre: Vector2, half: Vector2) -> void:
+## Keeps the chunks of a view (centre and half-size in tiles) and frees the others. `whole` (the view just after the heir was set
+## down somewhere new: a flight, a coach, a waygate) fills every chunk on screen now, whatever the budget; only the margin waits.
+func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 	_rebase(Vector2i.ZERO if interior_id != "" else RenderOrigin.next(org, centre.x, centre.y))
 	if dungeon != null:
 		return   # a dungeon is drawn whole
@@ -255,8 +256,12 @@ func show_view(centre: Vector2, half: Vector2) -> void:
 		var mid := chunk_of(floori(centre.x), floori(centre.y))
 		missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
 	waiting = 0
+	var on_screen := {}
+	if whole:
+		for c in wanted(centre, half, 0):
+			on_screen[c] = true
 	for c in missing:
-		if fill_budget > 0 and fills_now >= fill_budget:
+		if fill_budget > 0 and fills_now >= fill_budget and not on_screen.has(c):
 			waiting += 1
 			continue
 		_fill(c)   # a new chunk gets its storey layer here when a storey is shown

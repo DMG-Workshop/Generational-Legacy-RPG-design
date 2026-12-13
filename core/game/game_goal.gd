@@ -293,7 +293,7 @@ static func all(d: GameDynasty, from: Vector2i, ctx: Dictionary = {}) -> Array:
 		var gid := str(step.get("goal", ""))
 		if gid != "":
 			var g := _named(d, from, ctx, gid)
-			if not g.is_empty():
+			if not g.is_empty() and not _too_far(g, from):
 				out.append(g)
 				seen[str(g["id"])] = true
 	for id in data()["order"]:
@@ -318,10 +318,20 @@ static func all(d: GameDynasty, from: Vector2i, ctx: Dictionary = {}) -> Array:
 			_:
 				if _holds(d, from, ctx, sid):
 					var g := _named(d, from, ctx, sid)
-					if not g.is_empty() and not seen.has(str(g["id"])):
+					if not g.is_empty() and not seen.has(str(g["id"])) and not _too_far(g, from):
 						out.append(g)
 						seen[str(g["id"])] = true
 	return out
+
+
+## Whether a goal of the home town (the guided start's marker and first foe, the store, the board, the family house) is out of reach:
+## the heir is more than `guide_far` tiles from it (set down in the far world, thousands of tiles off), so it is not shown (a walk
+## across the world is no next step). A quest's goal is shown however far: the heir took the quest on.
+static func _too_far(g: Dictionary, from: Vector2i) -> bool:
+	var t: Vector2i = g["tile"]
+	if str(g["kind"]) not in ["guide", "store", "board", "rest"] or t == NONE:
+		return false
+	return Vector2(t - from).length() > float(setting("guide_far"))
 
 
 ## The goal to head for: the first of `all`, or {}.
@@ -352,7 +362,7 @@ static func validate() -> Array:
 	for k in ["settings", "order", "goals", "text"]:
 		if not dat.has(k):
 			return ["goals.json: %s is missing" % k]
-	for k in ["label_max", "rest_below", "pack_full_share", "gold_high", "marker_gate", "marker_in", "marker_reach", "foe_out", "first_foe", "first_quest", "guide_flag", "first_pots", "home_room", "home_years"]:
+	for k in ["label_max", "rest_below", "pack_full_share", "gold_high", "marker_gate", "marker_in", "marker_reach", "guide_far", "foe_out", "first_foe", "first_quest", "guide_flag", "first_pots", "home_room", "home_years"]:
 		if not (dat["settings"] as Dictionary).has(k):
 			bad.append("goals.json: settings.%s is missing" % k)
 	if not bad.is_empty():
@@ -378,6 +388,8 @@ static func validate() -> Array:
 		bad.append("goals.json: rest_below must be between 0 and 1")
 	if float(s["pack_full_share"]) <= 0.0 or float(s["pack_full_share"]) > 1.0:
 		bad.append("goals.json: pack_full_share must be above 0 and at most 1")
+	if float(s["guide_far"]) < 50.0:
+		bad.append("goals.json: guide_far must be at least 50 tiles (the marker and the first foe are near the home town's gate)")
 	if not GameWalls.DIRS.has(str(s["marker_gate"])):
 		bad.append("goals.json: marker_gate must be n, e, s or w")
 	GameData.load_all()

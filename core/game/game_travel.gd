@@ -182,6 +182,7 @@ static func set_down(sb: GameSandbox, to: Vector2i, id: String) -> void:
 	if d.state == "life":
 		sb.cancel_walk()
 		sb.heir = to
+		sb.landed += 1   # (the screen draws the new place whole at once)
 		sb.creatures = []
 		sb.armed = {}
 		sb.companions = GameCompanions.agents_for(d, float(to.x) + 0.5, float(to.y) + 0.5)

@@ -60,6 +60,13 @@ func _build() -> void:
 	_body.add_child(close)
 
 
+## The words of a route's row, the same for every kind (a home town, a far place, a beacon): the tiles and the gold grouped in
+## thousands, the hours to a tenth (grouped too).
+static func row_vals(r: Dictionary) -> Dictionary:
+	var h := "%.1f" % float(r["hours"])
+	return {"name": r["name"], "tiles": GameText.num(int(r["tiles"])), "dir": r["dir"], "hours": GameText.group_numbers(h), "gold": GameText.num(int(r["gold"]))}
+
+
 ## One town to fly to: the time and the upkeep, a Fly key and, when shut, the reason under it.
 func _route(r: Dictionary) -> Control:
 	var box := VBoxContainer.new()
@@ -68,7 +75,7 @@ func _route(r: Dictionary) -> Control:
 	var id := str(r["id"])
 	var label := str(r["name"])
 	if GameAirship.owned(dynasty):
-		label = GameAirship.text("panel_row", {"name": r["name"], "tiles": int(r["tiles"]), "dir": r["dir"], "hours": "%.1f" % float(r["hours"]), "gold": GameText.num(int(r["gold"]))})
+		label = GameAirship.text("panel_row", row_vals(r))
 	box.add_child(_wrapped(label, 15, Kit.TEXT))
 	var b := PanelSkin.button(self, "%s: %s" % [GameAirship.text("btn_fly"), str(r["name"])], func(): _fly(id), Vector2(_column, 48))
 	b.name = "Fly_" + GameFarTravel.node_id(id)
@@ -109,7 +116,7 @@ func _far_route(r: Dictionary) -> Control:
 	box.name = "FarRoute"
 	box.add_theme_constant_override("separation", 4)
 	var id := str(r["id"])
-	box.add_child(_wrapped(GameFarTravel.text("fly_far_row", {"name": r["name"], "tiles": GameText.num(int(r["tiles"])), "dir": r["dir"], "hours": "%.1f" % float(r["hours"]), "gold": GameText.num(int(r["gold"]))}), 15, Kit.TEXT))
+	box.add_child(_wrapped(GameFarTravel.text("fly_far_row", row_vals(r)), 15, Kit.TEXT))
 	var tile := Vector2i(int(r["x"]), int(r["z"]))
 	var why := GameAirship.fly_refusal(sandbox, id) if GameFarTravel.is_berth(id) else GameFarTravel.spot_refusal(sandbox, tile)
 	var b := PanelSkin.button(self, "%s: %s" % [GameAirship.text("btn_fly"), str(r["name"])], func(): _fly_far(id, tile), Vector2(_column, 48))
@@ -131,7 +138,7 @@ func _beacon_route(r: Dictionary) -> Control:
 	box.name = "BeaconRoute"
 	box.add_theme_constant_override("separation", 4)
 	var id := str(r["id"])
-	box.add_child(_wrapped(GameFarTravel.text("beacon_row", {"name": r["name"], "tiles": GameText.num(int(r["tiles"])), "dir": r["dir"], "hours": "%.1f" % float(r["hours"]), "gold": GameText.num(int(r["gold"]))}), 15, Kit.TEXT))
+	box.add_child(_wrapped(GameFarTravel.text("beacon_row", row_vals(r)), 15, Kit.TEXT))
 	var b := PanelSkin.button(self, "%s: %s" % [GameFarTravel.text("btn_beacon"), str(r["name"])], func(): _beacon(id), Vector2(_column, 48))
 	b.name = "Beacon_" + GameFarTravel.node_id(id)
 	b.disabled = str(r["why"]) != ""

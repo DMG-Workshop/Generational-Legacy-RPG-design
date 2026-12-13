@@ -1,5 +1,5 @@
 {
-  "note": "The wilds: how the open world's land looks and what is in it (roadmap: the wilds; core/game/game_wilds.gd for the look, game_wilds_sites.gd for landmarks, checked by tools/check_data.gd). Everything here is a pure function of the dynasty's seed and a tile: no die of the dynasty's is drawn and the land itself (height, water, nodes) is not touched, so towns, dungeons and the roads keep their guarantees. GROUND: each surface biome has `tones` (a translucent patch over the ground) and `decor` (small things such as tufts, flowers, reeds, boulders), each row a probability for a tile (`clump` makes it come in patches of that many tiles, `near` \"water\" wants water beside, `min_h` and `max_h` bound the height), and `trees`, the look a tree node takes in the biome (a birch, a pine, a willow, a dead tree, a giant fungus: the node is still the same oak or yew to gather). WATER has its own rows by body. AREAS: each `wilds` place of world.json has a signature drawn within its `radius` (full to `area_fade` of it, thinning to nothing at the edge, only on the place's own biome): its own tables, a `ring` of standing stones, a `lattice` of hedged fields, and its landmarks. Decoration thins to `road_floor` along a road and to nothing at a town. LANDMARKS: the world is cut into cells of `cell` tiles and each may hold one place of interest (`placement`: by biome, and by area where an area has its own), plus the `fixed` ones of an area at an offset from its anchor. A landmark is drawn from its `layout` (glyph names across, one row of tiles each, '.' for nothing) round its `center`, is found when the heir comes within `see_range`, and can be used from within `use_reach` tiles: an outcome is drawn from its `outcomes` on dice keyed on the seed and the landmark, once until `renew_gens` generations pass.",
+  "note": "The wilds: how the open world's land looks and what is in it (roadmap: the wilds; core/game/game_wilds.gd for the look, game_wilds_sites.gd for landmarks, checked by tools/check_data.gd). Everything here is a pure function of the dynasty's seed and a tile: no die of the dynasty's is drawn and the land itself (height, water, nodes) is not touched, so towns, dungeons and the roads keep their guarantees. GROUND: each surface biome has `tones` (a translucent patch over the ground) and `decor` (small things such as tufts, flowers, reeds, boulders), each row a probability for a tile (`clump` makes it come in patches of that many tiles, `near` \"water\" wants water beside, `min_h` and `max_h` bound the height), and `trees`, the look a tree node takes in the biome (a birch, a pine, a willow, a dead tree, a giant fungus: the node is still the same oak or yew to gather). WATER has its own rows by body. AREAS: each `wilds` place of world.json has a signature drawn within its `radius` (full to `area_fade` of it, thinning to nothing at the edge, only on the place's own biome): its own tables, a `ring` of standing stones, a `lattice` of hedged fields, and its landmarks. Decoration thins to `road_floor` along a road and to nothing at a town. LANDMARKS: the world is cut into cells of `cell` tiles and each may hold one place of interest (`placement`: by biome, and by area where an area has its own), plus the `fixed` ones of an area at an offset from its anchor. A landmark's `name` is its title (a card, the map); `called` is how a sentence names it mid-line (as in: {heir} comes upon a ring of standing stones; without it the name with its first letter made small and an article). A landmark is drawn from its `layout` (glyph names across, one row of tiles each, '.' for nothing) round its `center`, is found when the heir comes within `see_range`, and can be used from within `use_reach` tiles: an outcome is drawn from its `outcomes` on dice keyed on the seed and the landmark, once until `renew_gens` generations pass.",
   "settings": {
     "town_clear": 3,
     "town_fade": 22,
@@ -364,7 +364,7 @@
   },
   "landmarks": {
     "ruin": {
-      "name": "Ruin",
+      "name": "Ruin", "called": "a ruin",
       "verb": "search the ruin",
       "done": "The ruin has been picked over.",
       "layout": [["ruin_wall", ".", "ruin_wall"], ["ruin_wall", "rubble", "."], ["rubble", "ruin_wall", "rubble"]],
@@ -377,7 +377,7 @@
       ]
     },
     "bandit_camp": {
-      "name": "Bandit camp",
+      "name": "Bandit camp", "called": "a bandit camp",
       "verb": "search the camp",
       "done": "The camp has been stripped.",
       "layout": [["tent_red", "campfire", "tent_red"], [".", "crate", "."]],
@@ -395,7 +395,7 @@
       ]
     },
     "hunters_camp": {
-      "name": "Hunters' camp",
+      "name": "Hunters' camp", "called": "a hunters' camp",
       "verb": "rest at the camp",
       "done": "The hunters' fire is cold.",
       "layout": [["tent_green", "campfire", "fallen_log"]],
@@ -407,7 +407,7 @@
       ]
     },
     "traders_camp": {
-      "name": "Traders' camp",
+      "name": "Traders' camp", "called": "a traders' camp",
       "verb": "see what the traders sell",
       "done": "The traders have nothing more for you.",
       "trade": true, "merchant": {"wary": 14.0, "stock_count": [3, 4], "find": true, "buy_share": 0.6, "material_share": 0.6, "wants_slots": ["weapon", "armor", "trinket", "remedy"], "wants_tags": ["metal", "leather", "herb", "food"], "barter": [{"give": {"iron": 6}, "get": {"item": "willowbark_tonic"}}, {"give": {"leather": 5}, "get": {"gold": 60}}, {"give": {"herb": 8}, "get": {"item": "physicians_draught"}}]},
@@ -421,7 +421,7 @@
       "outcomes": []
     },
     "merchant": {
-      "name": "Wandering merchant",
+      "name": "Wandering merchant", "called": "a wandering merchant",
       "verb": "see the merchant's wares",
       "done": "The merchant has gone through their pack for you.",
       "trade": true, "merchant": {"wary": 14.0, "stock_count": [4, 6], "find": true, "buy_share": 0.7, "material_share": 0.7, "wants_slots": ["weapon", "armor", "trinket", "remedy"], "wants_tags": ["precious", "magic", "gem", "metal"], "barter": [{"give": {"silver": 3}, "get": {"gold": 90}}, {"give": {"crystal": 2}, "get": {"item": "lucky_charm"}}]},
@@ -435,7 +435,7 @@
       "outcomes": []
     },
     "caravan": {
-      "name": "Caravan",
+      "name": "Caravan", "called": "a caravan",
       "verb": "see the caravan's wares",
       "done": "The trader has shown you everything on the cart.",
       "trade": true, "merchant": {"stock_count": [3, 5], "find": false, "buy_share": 0.65, "material_share": 0.65, "wants_slots": ["weapon", "armor", "trinket", "remedy"], "wants_tags": ["metal", "leather", "herb", "food", "wood"], "barter": [{"give": {"herb": 6}, "get": {"gold": 40}}, {"give": {"leather": 4}, "get": {"gold": 45}}]},
@@ -451,7 +451,7 @@
       "outcomes": []
     },
     "shrine": {
-      "name": "Shrine",
+      "name": "Shrine", "called": "a shrine",
       "verb": "pray at the shrine",
       "done": "The shrine is quiet.",
       "layout": [["flowers_yellow", "shrine", "flowers_red"]],
@@ -473,7 +473,7 @@
       ]
     },
     "well": {
-      "name": "Well",
+      "name": "Well", "called": "a well",
       "verb": "drink from the well",
       "done": "The well has been drawn from.",
       "layout": [["well"]],
@@ -485,7 +485,7 @@
       ]
     },
     "farm": {
-      "name": "Abandoned farm",
+      "name": "Abandoned farm", "called": "an abandoned farm",
       "verb": "search the farm",
       "done": "The farm has been gleaned.",
       "layout": [
@@ -503,7 +503,7 @@
       ]
     },
     "cave": {
-      "name": "Cave mouth", "opens": true,
+      "name": "Cave mouth", "called": "a cave mouth", "opens": true,
       "verb": "explore the cave",
       "done": "The cave has been explored.",
       "layout": [["boulder", "cave", "boulder"]],
@@ -521,7 +521,7 @@
       ]
     },
     "standing_stones": {
-      "name": "Standing stones",
+      "name": "Standing stones", "called": "a ring of standing stones",
       "verb": "touch the stones",
       "done": "The stones are silent.",
       "layout": [["standing_stone", ".", "standing_stone"], [".", "cairn", "."], ["standing_stone", ".", "standing_stone"]],
@@ -534,7 +534,7 @@
       ]
     },
     "battlefield": {
-      "name": "Old battlefield",
+      "name": "Old battlefield", "called": "an old battlefield",
       "verb": "search the field",
       "done": "The field has been searched.",
       "layout": [["old_bones", "banner", "old_bones"], ["rubble", "old_bones", "."]],
@@ -557,7 +557,7 @@
       ]
     },
     "lair": {
-      "name": "Lair of {legend}",
+      "name": "Lair of {legend}", "called": "the lair of {legend}",
       "verb": "search the den",
       "done": "The den has been searched.",
       "layout": [["boulder", "lair", "boulder"], ["old_bones", ".", "old_bones"]],
@@ -587,7 +587,7 @@
       ]
     },
     "ore": {
-      "name": "Ore outcrop",
+      "name": "Ore outcrop", "called": "an ore outcrop",
       "verb": "mine the outcrop",
       "done": "The outcrop has been worked.",
       "layout": [["boulder", "ore_spot"]],
@@ -604,7 +604,7 @@
       ]
     },
     "herb_grove": {
-      "name": "Herb grove",
+      "name": "Herb grove", "called": "a herb grove",
       "verb": "gather herbs",
       "done": "The grove has been cut back.",
       "layout": [["herb_grove", "herb_grove"], ["fern", "herb_grove"]],
@@ -626,7 +626,7 @@
       ]
     },
     "fishing": {
-      "name": "Fishing spot",
+      "name": "Fishing spot", "called": "a fishing spot",
       "verb": "fish here",
       "done": "The water here has been fished out for now.",
       "need": "water",
@@ -639,7 +639,7 @@
       ]
     },
     "hermit": {
-      "name": "Hermit",
+      "name": "Hermit", "called": "a hermit",
       "verb": "talk to the hermit",
       "done": "The hermit has said all there is to say.",
       "layout": [
@@ -688,7 +688,7 @@
       ]
     },
     "wreck": {
-      "name": "Shipwreck",
+      "name": "Shipwreck", "called": "a shipwreck",
       "verb": "search the wreck",
       "done": "The wreck has been stripped.",
       "layout": [["wreck", "driftwood"]],
@@ -700,7 +700,7 @@
       ]
     },
     "fae_ring": {
-      "name": "Fae ring",
+      "name": "Fae ring", "called": "a fae ring",
       "verb": "step into the ring",
       "done": "The ring is still, and the fae are elsewhere.",
       "layout": [["fae_stone"]],

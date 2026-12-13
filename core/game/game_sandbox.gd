@@ -250,6 +250,7 @@ func _arrive() -> void:
 ## The place the heir has just walked into, until the screen has said so (runtime only).
 var arrived := ""
 var _far_told := ""   # the far town the heir was last told of (runtime only)
+var landed := 0       # times the heir was set down somewhere at once (a flight, a coach, a waygate): the screen draws its view whole (runtime only)
 
 
 ## The crowd settings must make sense: a share above 0 and up to 1, a safe distance of 0 or more, at least one creature at a time and one
@@ -319,7 +320,7 @@ func refresh() -> void:
 		GameFarTravel.note_visit(d, heir.x, heir.y)   # a far place walked into is the family's to find on the map
 	if storey() == 0:
 		for lm in GameWildsSites.discover_near(d, heir.x, heir.y):
-			log.append({"kind": "site", "text": GameWilds.text("found", {"heir": d.heir.name, "name": GameWildsSites.name_of(lm)})})
+			log.append({"kind": "site", "text": GameWilds.text("found", {"heir": d.heir.name, "name": GameWildsSites.called(lm)})})
 		for line in GameDelve.discover_near(d, heir.x, heir.y):   # cave mouths in the hills (GameDelve)
 			log.append({"kind": "site", "text": str(line)})
 		for gid in GameGates.discover_near(d, heir.x, heir.y):
@@ -511,6 +512,7 @@ func step_through(gate: String, dest: String) -> Dictionary:
 		route = []
 		heir = f
 		heir_y = GameBuild.SURFACE
+		landed += 1
 		_seat_followers()
 		refresh()
 		_arrive()

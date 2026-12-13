@@ -325,6 +325,18 @@ static func name_of(lm: Dictionary) -> String:
 	return str(_def(str(lm["kind"]))["name"]).format({"legend": legend_name(lm)})
 
 
+## How a sentence names the landmark mid-line ("{heir} comes upon {called}"): the data's `called` ("a ring of standing stones"), else
+## its name with the first letter made small and an article ("an abandoned farm"). One with a name of its own (a market stall) keeps it.
+static func called(lm: Dictionary) -> String:
+	if lm.has("name"):
+		return str(lm["name"])
+	var def := _def(str(lm["kind"]))
+	if def.has("called"):
+		return str(def["called"]).format({"legend": legend_name(lm)})
+	var n := name_of(lm)
+	return GameText.a_an(n.substr(0, 1).to_lower() + n.substr(1)) if n != "" else n
+
+
 static func area_name(lm: Dictionary) -> String:
 	var a := str(lm.get("area", ""))
 	return str(GameWorld.place(a).get("name", GameWilds.text("in_wilds"))) if a != "" else GameWilds.text("in_wilds")
