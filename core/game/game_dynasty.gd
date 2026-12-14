@@ -61,6 +61,7 @@ var sandbox_at: Dictionary = {} # where the heir last stood in the open world, {
 var felled: Dictionary = {}     # trees cut down, {"x,z": world year} (see GameWoods: a stump, then a sapling, then the tree again); saved only when not empty
 var timber: Dictionary = {}     # the wood each built piece was paid in when it was not its listed one, {"x,y,z": material} (see GameWoods.pay); saved only when not empty
 var gathered: Dictionary = {}   # nodes companions have gathered, {"x,z": world year} (see GameCompanions); saved only when not empty
+var delve_gen: int = 0          # how this world's dungeon floors and caves are laid out (GameDungeonPlan.CURRENT for a new game, 0 for saves from before: the authored floor plans and the old caves); saved only when above 0
 var dungeon_marks: Dictionary = {}   # what the heir has opened, sprung, used or killed in the dungeons, {"kind:place:key": world year} (see GameDungeons); saved only when not empty
 var last_result: String = ""    # runtime only: how the last battle ended (victory, fled, defeat), for the sandbox
 var stores: Dictionary = {}     # materials and essences the family has gathered, and how many pieces it has made (see GameCraft); saved only when not empty
@@ -107,6 +108,8 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 		GameHardMode.found(d, p_hard)
 	if not p_creative.is_empty():   # creative switches likewise, here or never (refused beside hard mode: see GameCreative.found)
 		GameCreative.found(d, p_creative)
+	d.delve_gen = GameDungeonPlan.CURRENT   # a new world's dungeons and caves are laid out by its seed
+	GameDungeonPlan.use_world(d)
 	return d
 
 
@@ -1220,6 +1223,8 @@ func to_dict() -> Dictionary:
 		out["gates"] = gates
 	if not dungeon_marks.is_empty():   # and only once something is opened, sprung, used or killed in a dungeon
 		out["dungeon_marks"] = dungeon_marks
+	if delve_gen > 0:   # a world laid out by GameDungeonPlan (every new game): saves without it keep the old floors
+		out["delve_gen"] = delve_gen
 	if not house.is_empty():   # only once something is bought: older saves and fresh ones stay alike
 		out["house"] = house
 	if not trials.is_empty():   # only once a trial step is done
@@ -1330,6 +1335,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.casts_used = GameCasting.load_used(d.get("casts_used", {}))
 	g.shop_sold = GameShops.load_sold(d.get("shop_sold", {}))
 	g.dungeon_marks = GameDungeons.load_marks(d.get("dungeon_marks", {}))
+	g.delve_gen = GameDungeonPlan.load_gen(d.get("delve_gen", 0))
 	g.house_titles = GameTitles.clean_ids(d.get("house_titles", []))
 	g.achievements = GameAchievements.load_state(d.get("achievements", {}))
 	g.house_goals = GameHouseGoals.load_state(d.get("house_goals", {}))
@@ -1369,6 +1375,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	if g.state == "succession" and g.candidates.is_empty():   # a damaged save with no one to choose from: the heir lives on
 		g.state = "life"
 	_fill_sexes(g)
+	GameDungeonPlan.use_world(g)   # the dungeons' floors of the world loaded (the authored ones for a save from before delve_gen)
 	if typeof(d.get("battle")) == TYPE_STRING and g.state == "life":
 		g._restore_battle(str(d["battle"]))
 	return g

@@ -70,6 +70,8 @@ static func wall_kind(cells: Dictionary, x: int, z: int) -> String:
 # ---------------------------------------------------------------- props
 
 static func _rate(dungeon: String, x: int, z: int, rule: int) -> float:
+	if GameDungeonPlan.active():
+		return float(absi(hash([GameDungeonPlan.seed_now(), dungeon, "prop", x, z, rule])) % 10007) / 10007.0
 	return float(absi(hash([dungeon, "prop", x, z, rule])) % 10007) / 10007.0
 
 
@@ -77,8 +79,9 @@ static func _rate(dungeon: String, x: int, z: int, rule: int) -> float:
 ## rules and the rooms' roles. Solid ones never cut the floor in two. Cached; a pure function of the id.
 static func props(space_id: String) -> Dictionary:
 	var place := space_id.trim_prefix("world/")
-	if _props.has(place):
-		return _props[place]
+	var ck := place + "|" + GameDungeonPlan.context()
+	if _props.has(ck):
+		return _props[ck]
 	var out := {}
 	var t := theme(space_id)
 	if t.is_empty() or not GameDungeons.is_dungeon("world/" + place):
@@ -139,7 +142,9 @@ static func props(space_id: String) -> Dictionary:
 							continue
 					taken[k] = true
 					out[k] = prop
-	_props[place] = out
+	if _props.size() > 200:
+		_props = {}
+	_props[ck] = out
 	return out
 
 

@@ -322,7 +322,12 @@ static func heir_at(d: GameDynasty) -> Dictionary:
 static func _layout(id: String) -> Dictionary:
 	if kind(id) != "interior":
 		return {}
-	return data()["rooms"].get(str(space(id).get("layout", "")), {})
+	var key := str(space(id).get("layout", ""))
+	if GameDungeonPlan.active() and not bool(space(id).get("far", false)) and id == root_id() + "/" + key:
+		var own := GameDungeonPlan.current(key)   # a dungeon laid out by the world's seed (GameDungeonPlan); {} for the authored floor
+		if not own.is_empty():
+			return own
+	return data()["rooms"].get(key, {})
 
 
 ## The rooms of an interior: [{id, name, rect: [x, z, width, height], entrance?}], in tiles on its own floor (x east, z

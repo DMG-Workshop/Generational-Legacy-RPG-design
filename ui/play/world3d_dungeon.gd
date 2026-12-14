@@ -100,6 +100,8 @@ func setup(v, id: String, grid: Dictionary) -> void:
 				(_room_of[c] as Array).append(str(r["id"]))
 	for dr in GameSpaces._layout(id).get("doors", []):
 		_room_of[Vector2i(int(dr["at"][0]), int(dr["at"][1]))] = [str(dr["from"]), str(dr["to"])]
+		for h in dr.get("halls", []):   # a corridor (a world's own plan, GameDungeonPlan) is seen with the two rooms it joins
+			_room_of[Vector2i(int(h[0]), int(h[1]))] = [str(dr["from"]), str(dr["to"])]
 	_make_atlas()
 	_mat = StandardMaterial3D.new()
 	_mat.albedo_texture = _atlas

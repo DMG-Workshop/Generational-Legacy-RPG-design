@@ -368,6 +368,9 @@ func _screen(what: String) -> void:
 	if what.begins_with("world25d_dungeon:"):   # (look-only) a dungeon in 2.5D: `world25d_dungeon:<place>:<x>,<z>[:all,open]`
 		await _dungeon(what.trim_prefix("world25d_"))
 		return
+	if what.begins_with("cave:") or what.begins_with("world25d_cave:"):   # (look-only) a cave behind a mouth, from above or in 2.5D
+		await _cave(int(what.get_slice(":", 1)))
+		return
 	if what.begins_with("world25d_mine:"):   # (look-only) a mine in 2.5D: `world25d_mine:<levels down>`, tunnels cut east from the way down
 		await _mine(int(what.get_slice(":", 1)))
 		return
@@ -921,10 +924,16 @@ func _interior(what: String) -> void:
 
 
 ## A dungeon seen from inside (`dungeon:<place>:<x>,<z>`: the heir at that cell of its floor, in the dark of its theme, creatures
-## standing still) or its entrance seen from the open world (`entrance:<place>`).
+## standing still) or its entrance seen from the open world (`entrance:<place>`). The stored shots show the authored floor (the house's
+## `delve_gen` set to 0); (look-only) the option `plan` keeps the world's own (GameDungeonPlan, try seed=N), and the cell may be a room's
+## id or `boss` (the middle of that room, or of the lair).
 func _dungeon(what: String) -> void:
 	var parts := what.split(":")
 	var place := parts[1]
+	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
+	if "plan" not in opts:
+		d.delve_gen = 0
+	GameDungeonPlan.use_world(d)
 	d.gen = 60
 	d.world.visit("hearthmere")
 	app.show_sandbox()
@@ -943,9 +952,11 @@ func _dungeon(what: String) -> void:
 		scr.sb.heir = Vector2i(int(door["x"]), int(door["z"]))
 		scr.sb.use()
 		var xz := parts[2].split(",")
-		scr.sb.heir = Vector2i(int(xz[0]), int(xz[1]))
+		if xz.size() == 2:
+			scr.sb.heir = Vector2i(int(xz[0]), int(xz[1]))
+		else:
+			scr.sb.heir = _room_middle("world/" + place, parts[2], scr.sb.interior)
 		scr.zoom = 1.8
-		var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
 		if "all" in opts:   # (look-only, 2.5D) every room already walked, so the whole floor is drawn
 			var seen: Dictionary = World3DDungeon.seen_of(d.seed_value, "world/" + place)
 			for r in GameSpaces.rooms("world/" + place):
@@ -958,6 +969,57 @@ func _dungeon(what: String) -> void:
 					GameDungeons.mark(d, "o", place, str(c["id"]))
 			for t in lay["traps"]:
 				GameDungeons.mark(d, "t", place, str(t["id"]))
+	scr._warm_figures()
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	scr.queue_redraw()
+	await _frames(2)
+	scr.overlay.queue_redraw()
+	await _frames(2)
+
+
+## The floor cell nearest the middle of a dungeon's room (`boss`: its lair) that the heir can stand on.
+func _room_middle(space: String, room: String, cells: Dictionary) -> Vector2i:
+	for r in GameSpaces.rooms(space):
+		if str(r["id"]) == room or (room == "boss" and str(r.get("role", "")) == "boss_lair"):
+			var rect: Array = r["rect"]
+			var mid := Vector2(float(rect[0]) + float(rect[2]) / 2.0 - 0.5, float(rect[1]) + float(rect[3]) / 2.0 - 0.5)
+			var best := Vector2i(int(rect[0]), int(rect[1]))
+			var best_d := 1e9
+			for dz in int(rect[3]):
+				for dx in int(rect[2]):
+					var c := Vector2i(int(rect[0]) + dx, int(rect[1]) + dz)
+					if GameInterior.passable(cells, c.x, c.y) and Vector2(c).distance_to(mid) < best_d:
+						best_d = Vector2(c).distance_to(mid)
+						best = c
+			return best
+	return Vector2i.ZERO
+
+
+## (look-only) A cave behind a cave mouth (`cave:<n>`, `world25d_cave:<n>`): the n-th mouth of the hills nearest the start, gone
+## into, the heir a few steps in.
+func _cave(n: int) -> void:
+	d.gen = 60
+	d.world.visit("hearthmere")
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	d.world_seconds = 0.0
+	d.clock_carry = 0.0
+	var home := GameSpaces.map_tile(GameSpaces.of_place("hearthmere"))
+	var mouths := GameDelve.mouths_near(d, home.x, home.y, 400.0)
+	mouths.sort_custom(func(a, b): return Vector2(int(a["x"]) - home.x, int(a["z"]) - home.y).length() < Vector2(int(b["x"]) - home.x, int(b["z"]) - home.y).length())
+	var m: Dictionary = mouths[mini(n, mouths.size() - 1)]
+	scr.sb.creatures.clear()
+	scr.sb.companions = []
+	scr.sb.heir = Vector2i(int(m["x"]), int(m["z"]))
+	scr.sb.refresh()
+	GameDelve.enter(scr.sb)
+	scr.sb.denizens = []
+	var p := GameDelve.mouth_pocket(d, int(m["x"]), int(m["z"]))
+	print("cave %d at %d,%d: %s, %d cells" % [n, int(m["x"]), int(m["z"]), str(p.get("style", "old")), (p["cells"] as Dictionary).size()])
+	scr.zoom = 1.4
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
