@@ -808,10 +808,14 @@ static func destinations(d: GameDynasty, id: String) -> Array:
 	return out
 
 
-## The world-clock seconds a trip takes: a base and so much a tile, capped.
+## The days a trip between two gates takes: travel_time.json's `waygate` mode (a day for the passage and so much a tile, GameTravelTime).
+static func travel_days(d: GameDynasty, a: String, b: String) -> float:
+	return GameTravelTime.days("waygate", distance(d, a, b))
+
+
+## The world-clock seconds a trip between two gates takes (what GameClock.feed is given).
 static func travel_seconds(d: GameDynasty, a: String, b: String) -> float:
-	var t: Dictionary = setting("travel")
-	return minf(float(t["cap_seconds"]), float(t["base_seconds"]) + float(t["per_tile"]) * float(distance(d, a, b)))
+	return GameTravelTime.seconds_of(travel_days(d, a, b))
 
 
 ## What a trip costs at the gates: {} for two lit gates, else {material, n} (silver) or the essence to give; "essence" is an affix id the family holds.
@@ -864,7 +868,7 @@ static func travel_plan(d: GameDynasty, a: String, b: String) -> Dictionary:
 		return plan
 	plan["ok"] = true
 	plan["charge"] = ch
-	plan["seconds"] = travel_seconds(d, a, a if realm else b) if not realm else float((setting("travel") as Dictionary)["base_seconds"])
+	plan["seconds"] = travel_seconds(d, a, b) if not realm else GameTravelTime.seconds("realm_gate", 0)   # a realm's door: the passage alone
 	return plan
 
 
@@ -1052,7 +1056,7 @@ static func validate() -> Array:
 	if not bad.is_empty():
 		return bad
 	var s: Dictionary = dat["settings"]
-	for k in ["reach", "see_range", "search", "flat_max", "min_gap", "front_search", "year_cap", "theft_chance", "wear_jitter", "dark_at", "start_split", "sizes", "size_cost", "repair", "silver", "silver_price", "silver_buy_max", "charge", "travel", "known_at_start", "lore", "scribe", "scribe_fee_mult", "scribe_silver_mult"]:
+	for k in ["reach", "see_range", "search", "flat_max", "min_gap", "front_search", "year_cap", "theft_chance", "wear_jitter", "dark_at", "start_split", "sizes", "size_cost", "repair", "silver", "silver_price", "silver_buy_max", "charge", "known_at_start", "lore", "scribe", "scribe_fee_mult", "scribe_silver_mult"]:
 		if not s.has(k):
 			bad.append("gates.json: settings.%s is missing" % k)
 	if not bad.is_empty():
@@ -1079,8 +1083,8 @@ static func validate() -> Array:
 		bad.append("gates.json: the silver '%s' is no material" % s["silver"])
 	if not GameMaterials.has(str(s["charge"].get("material", ""))):
 		bad.append("gates.json: the charge material is no material")
-	if float(s["travel"].get("base_seconds", -1.0)) < 0.0 or float(s["travel"].get("cap_seconds", 0.0)) < float(s["travel"].get("base_seconds", 0.0)):
-		bad.append("gates.json: travel needs a base of 0 or more and a cap at least the base")
+	if s.has("travel"):
+		bad.append("gates.json: settings.travel is gone: a trip's time is travel_time.json's `waygate` and `realm_gate` modes")
 	for k in ["scribe_fee_mult", "scribe_silver_mult"]:
 		if float(s[k]) <= 0.0 or float(s[k]) > 1.0:
 			bad.append("gates.json: %s must be above 0 and at most 1 (the Runescribe pays no more than others)" % k)

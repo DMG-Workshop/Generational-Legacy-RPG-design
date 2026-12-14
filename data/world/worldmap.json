@@ -1,5 +1,5 @@
 {
-  "note": "The world map view (roadmap follow-up; core/game/game_world_map.gd, drawn by ui/play/world_map_panel.gd, checked by tools/check_data.gd). The open world as one picture: the world is sampled every `step` tiles (the middle tile of each cell, its biome and whether it is under water, as GameWorldGen gives them, so the map is always the world the dynasty's seed makes) and each cell is drawn in the tile view's colour for that kind. Over it go a marker for every place on the map (a town, a dungeon or the wilds; one the family has not visited is drawn as unknown, with no name, except a town or a city, which everyone knows), where the family is now (the text game's place), and where the heir stands. Pure: nothing is saved and no dice are drawn, but for the map pin. TRAVEL (core/game/game_travel.gd): a town or city (a place with a town's ground; `cities` are the big ones) can be selected on the map for a card with three actions: Pin it (GameDynasty.map_pin, saved only when set, cleared when the heir comes within `settings.pin_clear_tiles` of the place's anchor (a pin on a bare point: `pin_clear_point_tiles`) or by Unpin; the minimap points at it), Walk there (a route in legs of `travel.leg_tiles`, through a gate by day) and Book travel (from a town's ground to another town for gold: the fare is max(`min_fee`, ceil(tiles * `gold_per_tile`)) times the shop price multiplier, `seconds_per_tile` of the world clock go by, and the heir stands `arrive_in_tiles` inside the gate nearest where they set out, the party beside them). `leg_tries` rotated aims of `leg_turn_deg` degrees each are tried for a leg, a leg must gain `leg_min_gain` tiles, a target is moved to the nearest walkable tile within `snap_tiles`, and a walk that is stopped (a gate shutting) is planned again `replans` times.",
+  "note": "The world map view (roadmap follow-up; core/game/game_world_map.gd, drawn by ui/play/world_map_panel.gd, checked by tools/check_data.gd). The open world as one picture: the world is sampled every `step` tiles (the middle tile of each cell, its biome and whether it is under water, as GameWorldGen gives them, so the map is always the world the dynasty's seed makes) and each cell is drawn in the tile view's colour for that kind. Over it go a marker for every place on the map (a town, a dungeon or the wilds; one the family has not visited is drawn as unknown, with no name, except a town or a city, which everyone knows), where the family is now (the text game's place), and where the heir stands. Pure: nothing is saved and no dice are drawn, but for the map pin. TRAVEL (core/game/game_travel.gd): a town or city (a place with a town's ground; `cities` are the big ones) can be selected on the map for a card with three actions: Pin it (GameDynasty.map_pin, saved only when set, cleared when the heir comes within `settings.pin_clear_tiles` of the place's anchor (a pin on a bare point: `pin_clear_point_tiles`) or by Unpin; the minimap points at it), Walk there (a route in legs of `travel.leg_tiles`, through a gate by day) and Book travel (from a town's ground to another town for gold: the fare is max(`min_fee`, ceil(tiles * `gold_per_tile`)) times the shop price multiplier, travel_time.json's `coach` days a tile go by on the world clock (GameTravelTime), and the heir stands `arrive_in_tiles` inside the gate nearest where they set out, the party beside them). `leg_tries` rotated aims of `leg_turn_deg` degrees each are tried for a leg, a leg must gain `leg_min_gain` tiles, a target is moved to the nearest walkable tile within `snap_tiles`, and a walk that is stopped (a gate shutting) is planned again `replans` times.",
   "settings": {"step": 8, "marker_px": 6, "heir_px": 5, "pin_clear_tiles": 40, "pin_clear_point_tiles": 3, "pin_name_max": 32},
   "view": {"zoom_min": 1.0, "zoom_max": 8.0, "zoom_step": 1.5, "wheel_step": 1.2, "tap_slop_px": 10, "pan_key_px": 60, "gate_reach_px": 22},
   "pins": {"max": 24, "name_max": 24, "note_max": 140, "default_name": "Pin", "reach_px": 20, "clear_tiles": 3},
@@ -8,7 +8,6 @@
   "travel": {
     "min_fee": 15,
     "gold_per_tile": 0.25,
-    "seconds_per_tile": 0.12,
     "arrive_in_tiles": 3,
     "leg_tiles": 32,
     "leg_tries": 7,
@@ -41,7 +40,7 @@
     "card_title": "{name} ({kind})",
     "card_distance": "{distance} of {heir}",
     "card_here": "{heir} stands in {name}.",
-    "card_fare": "Booking travel there costs {gold} gold.",
+    "card_fare": "Booking travel there costs {gold} gold and takes about {time}.",
     "card_none": "Select a town or a city on the map: its card has Pin it, Walk there and Book travel.",
     "btn_pin": "Pin it",
     "btn_unpin": "Unpin",

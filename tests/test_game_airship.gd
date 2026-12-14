@@ -90,14 +90,14 @@ func test_data() -> void:
 		ok(GameAirship.mast(str(t)) != GameAirship.NONE, "%s has a mooring mast" % t)
 	ok(not GameAirship.row("shipwright").is_empty() and "brinehaven" in GameShops.def("shipwright")["towns"], "the Brinehaven shipwright sells them")
 	for h in GameAirship.hulls():
-		ok(float(h["seconds_per_tile"]) < float(GameTravel.setting("seconds_per_tile")), "a %s flies faster than a coach" % h["name"])
+		ok(GameTravelTime.days_per_tile("airship", GameAirship.pace(str(h["id"]))) < GameTravelTime.days_per_tile("coach"), "a %s flies faster than a coach" % h["name"])
 
 
 func test_breaks() -> void:
 	var good := GameAirship.data().duplicate(true)
 	var cases := {
 		"no hulls": func(t): t.erase("hulls"),
-		"slow hull": func(t): t["hulls"][0]["seconds_per_tile"] = 1.0,
+		"slow hull": func(t): t["hulls"][0]["pace"] = 5.0,
 		"unknown material": func(t): t["hulls"][0]["build"]["materials"]["moonrock"] = 4,
 		"bad colour": func(t): t["hulls"][1]["look"]["stripe"] = "not a colour",
 		"twice": func(t): t["hulls"][1]["id"] = t["hulls"][0]["id"],
@@ -248,7 +248,7 @@ func test_fly() -> void:
 	var r2 := s.fly_airship("hearthmere")
 	ok(bool(r2["ok"]) and s.heir == GameAirship.arrival("hearthmere") and d.airship["moored"] == "hearthmere", "it flies by night too")
 	var routes := GameAirship.routes(s)
-	ok(routes.size() == GameTown.towns().size() - 1 and routes.all(func(e): return str(e["why"]) == "" and float(e["hours"]) > 0.0 and int(e["gold"]) == upkeep), "from there it can fly to every other town: %s" % str(routes))
+	ok(routes.size() == GameTown.towns().size() - 1 and routes.all(func(e): return str(e["why"]) == "" and float(e["days"]) > 0.0 and int(e["gold"]) == upkeep), "from there it can fly to every other town: %s" % str(routes))
 
 
 func test_refusals() -> void:
@@ -408,7 +408,7 @@ func test_panel() -> void:
 	s.d.airship["moored"] = "hearthmere"
 	p = await _open(s, "hearthmere")
 	fly = _named(p, "Fly_kingshold") as Button
-	ok(fly != null and not fly.disabled and _texts(p).contains("hours") and _texts(p).contains("upkeep"), "the ship at this mast: each town with its time and upkeep, and an open key")
+	ok(fly != null and not fly.disabled and _texts(p).contains("days, ") and _texts(p).contains("upkeep"), "the ship at this mast: each town with its time and upkeep, and an open key")
 	s.d.clock_carry = 0.0
 	fly.pressed.emit()
 	await _frames(2)

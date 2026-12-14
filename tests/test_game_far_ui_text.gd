@@ -1,6 +1,6 @@
 ## Words and layout a look at the far world found wrong: a landmark named mid-sentence in lower case with its article ("Tess comes
 ## upon a ring of standing stones", not "... upon Standing stones"); the airship panel's rows in one form for a home town, a far place
-## and a beacon (thousands grouped, "about N hours", "N gold of upkeep"); the guided start's marker not pointed at from the far world
+## and a beacon (thousands grouped, "about 3.4 years", "N gold of upkeep"); the guided start's marker not pointed at from the far world
 ## (thousands of tiles off); the status line's tiles grouped; the view drawn whole on the first frame after the heir is set down
 ## somewhere new (no black strip while the chunks come in); and a fight over the map laid out under the map's bar at every text scale.
 ## Run: godot --headless --path . -s res://tests/test_game_far_ui_text.gd
@@ -117,15 +117,15 @@ func test_landmark_called() -> void:
 
 
 func test_airship_rows() -> void:
-	var r := {"name": "Ashford", "tiles": 3611, "dir": "NE", "hours": 1234.46, "gold": 84000}
+	var r := {"name": "Ashford", "tiles": 3611, "dir": "NE", "days": 1234.46, "gold": 84000}
 	var v := AirshipPanel.row_vals(r)
-	ok(v["tiles"] == "3,611" and v["gold"] == "84,000" and v["hours"] == "1,234.5", "a row's numbers are grouped in thousands: %s" % str(v))
+	ok(v["tiles"] == "3,611" and v["gold"] == "84,000" and v["time"] == "3.4 years", "a row's numbers are grouped in thousands and its time in years: %s" % str(v))
 	var home := GameAirship.text("panel_row", v)
 	var far := GameFarTravel.text("fly_far_row", v)
 	ok(home == far, "a home town's row and a far place's read the same: '%s' / '%s'" % [home, far])
-	ok(far == "Ashford: 3,611 tiles NE, about 1,234.5 hours, 84,000 gold of upkeep", "in the one form: %s" % far)
+	ok(far == "Ashford: 3,611 tiles NE, about 3.4 years, 84,000 gold of upkeep", "in the one form: %s" % far)
 	var beacon := GameFarTravel.text("beacon_row", v)
-	ok(beacon.begins_with("Ashford: 3,611 tiles NE, about 1,234.5 hours, 84,000 gold"), "a beacon's row in the same form: %s" % beacon)
+	ok(beacon.begins_with("Ashford: 3,611 tiles NE, about 3.4 years, 84,000 gold"), "a beacon's row in the same form: %s" % beacon)
 	ok(not far.ends_with(".") and not home.ends_with(".") and not beacon.ends_with("."), "none of them ends in a stop where the others do not")
 
 

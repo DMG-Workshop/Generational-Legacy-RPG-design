@@ -50,11 +50,6 @@
    "n": 1,
    "essences": 1
   },
-  "travel": {
-   "base_seconds": 3.0,
-   "per_tile": 0.04,
-   "cap_seconds": 30.0
-  },
   "known_at_start": [
    "road"
   ],

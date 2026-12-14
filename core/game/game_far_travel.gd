@@ -436,12 +436,6 @@ static func trips(n: int) -> int:
 	return maxi(1, ceili(float(n) / float(setting("tiles_per_upkeep"))))
 
 
-## The world-clock seconds of a trip of `n` tiles at `spt` seconds a tile: the first `cruise_from` tiles at that pace, the rest at `cruise_mult` of it.
-static func trip_seconds(n: int, spt: float) -> float:
-	var near := mini(n, int(setting("cruise_from")))
-	return (float(near) + float(n - near) * float(setting("cruise_mult"))) * spt
-
-
 # ---------------------------------------------------------------- flying to a spot
 
 ## Why the family's ship cannot fly from where the heir stands to a landing near `aim` ("" when it can; the land itself is looked for in `fly_spot`).
@@ -503,7 +497,7 @@ static func fly_spot(sb: GameSandbox, aim: Vector2i) -> Dictionary:
 	return {"ok": true, "text": line}
 
 
-## The far places the family could fly to, nearest first, for the airship panel: [{id, name, type, x, z, tiles, dir, hours, gold}] (at most `max`),
+## The far places the family could fly to, nearest first, for the airship panel: [{id, name, type, x, z, tiles, dir, days, gold}] (at most `max`),
 ## from the berth the ship is moored at.
 static func far_routes(sb: GameSandbox, max_rows: int = 12) -> Array:
 	var d := sb.d
@@ -519,9 +513,8 @@ static func far_routes(sb: GameSandbox, max_rows: int = 12) -> Array:
 			continue
 		var at := Vector2i(int(r["x"]), int(r["z"]))
 		var n := GameTravel.tiles(from, at)
-		var secs := trip_seconds(n, float(GameAirship.hull(kind).get("seconds_per_tile", 0.0)))
 		out.append({"id": str(r["id"]), "name": str(r["name"]), "type": str(r["type"]), "x": at.x, "z": at.y, "tiles": n, "dir": GameTravel.compass(from, at),
-			"hours": GameAirship.hours_of(secs), "gold": GameAirship.upkeep(d, kind) * trips(n)})
+			"days": GameTravelTime.days("airship", n, GameAirship.pace(kind)), "gold": GameAirship.upkeep(d, kind) * trips(n)})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tiles"]) < int(b["tiles"]) or (int(a["tiles"]) == int(b["tiles"]) and str(a["id"]) < str(b["id"])))
 	return out.slice(0, max_rows)
 
@@ -549,12 +542,14 @@ static func is_beacon(d: GameDynasty, id: String) -> bool:
 	return false
 
 
-## What a beacon trip of `n` tiles costs: {tiles, gold, seconds}.
+## What a beacon trip of `n` tiles costs: {tiles, gold, days, seconds} (the time is travel_time.json's `beacon` rate, GameTravelTime; the gold
+## a tile beyond `beacon.gold_far_from` tiles is `gold_far_mult` of the rest).
 static func beacon_charge(d: GameDynasty, n: int) -> Dictionary:
 	var bs: Dictionary = setting("beacon")
-	var near := mini(n, int(setting("cruise_from")))
+	var near := mini(n, int(bs["gold_far_from"]))
 	var gold := (float(near) + float(n - near) * float(bs["gold_far_mult"])) * float(bs["gold_per_tile"])
-	return {"tiles": n, "gold": maxi(int(round(float(bs["min"]) * GameItems.price_mult(d))), int(ceil(gold * GameItems.price_mult(d)))), "seconds": trip_seconds(n, float(bs["seconds_per_tile"]))}
+	var days := GameTravelTime.days("beacon", n)
+	return {"tiles": n, "gold": maxi(int(round(float(bs["min"]) * GameItems.price_mult(d))), int(ceil(gold * GameItems.price_mult(d)))), "days": days, "seconds": GameTravelTime.seconds_of(days)}
 
 
 ## Why the heir cannot pass through the beacon here to the one at `id` ("" when they can).
@@ -589,7 +584,7 @@ static func beacon_refusal(sb: GameSandbox, id: String) -> String:
 	return ""
 
 
-## The beacons the heir could pass to from here, nearest first, for the airship panel: [{id, name, tiles, dir, hours, gold, why}].
+## The beacons the heir could pass to from here, nearest first, for the airship panel: [{id, name, tiles, dir, days, gold, why}].
 static func beacon_routes(sb: GameSandbox) -> Array:
 	var d := sb.d
 	var out: Array = []
@@ -599,13 +594,13 @@ static func beacon_routes(sb: GameSandbox) -> Array:
 		var id := str(b["id"])
 		if id == here or (GameTravel.is_town(here) and GameTravel.is_town(id)):   # (the home map has its roads, coaches, gates and ships)
 			continue
-		var row := {"id": id, "name": str(b["name"]), "tiles": 0, "dir": "", "hours": 0.0, "gold": 0, "why": beacon_refusal(sb, id)}
+		var row := {"id": id, "name": str(b["name"]), "tiles": 0, "dir": "", "days": 0.0, "gold": 0, "why": beacon_refusal(sb, id)}
 		if from != NONE:
 			var n := GameTravel.tiles(from, b["tile"])
 			var ch := beacon_charge(d, n)
 			row["tiles"] = n
 			row["dir"] = GameTravel.compass(from, b["tile"])
-			row["hours"] = GameAirship.hours_of(float(ch["seconds"]))
+			row["days"] = float(ch["days"])
 			row["gold"] = int(ch["gold"])
 		out.append(row)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tiles"]) < int(b["tiles"]) or (int(a["tiles"]) == int(b["tiles"]) and str(a["id"]) < str(b["id"])))
@@ -656,25 +651,27 @@ static func problems(dat: Dictionary) -> Array:
 	if not bad.is_empty():
 		return bad
 	var s: Dictionary = dat["settings"]
-	for k in ["known_max", "chart_gold", "chart_reach", "mast_offset", "name_max", "land_search", "land_search_far", "land_step", "tiles_per_upkeep", "cruise_from", "cruise_mult",
+	for k in ["known_max", "chart_gold", "chart_reach", "mast_offset", "name_max", "land_search", "land_search_far", "land_step", "tiles_per_upkeep",
 			"landing_reach", "marks_max", "cache_max", "beacon"]:
 		if not s.has(k):
 			bad.append("far_travel.json: settings.%s is missing" % k)
 	if not bad.is_empty():
 		return bad
-	for k in ["known_max", "chart_gold", "chart_reach", "name_max", "land_search", "land_step", "tiles_per_upkeep", "cruise_from", "marks_max", "cache_max"]:
+	for k in ["known_max", "chart_gold", "chart_reach", "name_max", "land_search", "land_step", "tiles_per_upkeep", "marks_max", "cache_max"]:
 		if int(s[k]) < 1:
 			bad.append("far_travel.json: settings.%s must be at least 1" % k)
 	if int(s["land_search_far"]) < int(s["land_step"]):
 		bad.append("far_travel.json: land_search_far must be at least land_step")
 	if int(s["known_max"]) > 1000 or int(s["marks_max"]) > 5000 or int(s["cache_max"]) > 64:
 		bad.append("far_travel.json: the limits are too large to be bounded (known_max 1000, marks_max 5000, cache_max 64)")
-	if float(s["cruise_mult"]) <= 0.0 or float(s["cruise_mult"]) > 1.0 or float(s["landing_reach"]) < 1.0:
-		bad.append("far_travel.json: cruise_mult must be above 0 and at most 1, landing_reach at least 1")
+	if float(s["landing_reach"]) < 1.0:
+		bad.append("far_travel.json: landing_reach must be at least 1")
+	if s.has("cruise_from") or s.has("cruise_mult") or (typeof(s["beacon"]) == TYPE_DICTIONARY and (s["beacon"] as Dictionary).has("seconds_per_tile")):
+		bad.append("far_travel.json: a trip's time is travel_time.json's now (days a tile): cruise_from, cruise_mult and beacon.seconds_per_tile are gone")
 	if (s["mast_offset"] as Array).size() != 2:
 		bad.append("far_travel.json: mast_offset is no [dx, dz]")
 	var bs: Dictionary = s["beacon"]
-	for k in ["gold_per_tile", "gold_far_mult", "min", "seconds_per_tile"]:
+	for k in ["gold_per_tile", "gold_far_mult", "min", "gold_far_from"]:
 		if not bs.has(k) or float(bs[k]) <= 0.0:
 			bad.append("far_travel.json: settings.beacon.%s must be above 0" % k)
 	for k in TEXT_KEYS:

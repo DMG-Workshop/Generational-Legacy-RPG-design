@@ -344,7 +344,7 @@ func _build_airship() -> void:
 		bb.name = "BuyAirship_" + kind
 		var why_buy := GameAirship.refusal(dynasty, kind, false)
 		bb.disabled = why_buy != ""
-		rows.add_child(_service_row(GameAirship.hull_name(kind).capitalize(), GameAirship.text("row_buy", {"hull": GameAirship.hull_name(kind), "about": str(hl["about"]), "gold": GameText.num(cost), "speed": GameAirship.tiles_per_hour(kind), "upkeep": GameText.num(GameAirship.upkeep(dynasty, kind))}), "", "%sg" % GameText.num(cost), Kit.TEXT, "", bb, _afford(cost)))
+		rows.add_child(_service_row(GameAirship.hull_name(kind).capitalize(), GameAirship.text("row_buy", {"hull": GameAirship.hull_name(kind), "about": str(hl["about"]), "gold": GameText.num(cost), "speed": GameText.num(GameAirship.tiles_per_day(kind)), "upkeep": GameText.num(GameAirship.upkeep(dynasty, kind))}), "", "%sg" % GameText.num(cost), Kit.TEXT, "", bb, _afford(cost)))
 		if why_buy != "":
 			rows.add_child(_wrap(Kit.label(why_buy, 13, Kit.dim())))
 		var fee := GameAirship.build_fee(dynasty, kind)

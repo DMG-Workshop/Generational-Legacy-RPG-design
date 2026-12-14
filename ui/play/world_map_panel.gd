@@ -1073,7 +1073,7 @@ func _card_town() -> void:
 	dist.name = "CardDistance"
 	dist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(dist)
-	var fare := PanelSkin.label(_skin, GameWorldMap.text("card_fare", {"gold": GameText.num(int(info["fare"]))}), 15, Kit.dim())
+	var fare := PanelSkin.label(_skin, GameWorldMap.text("card_fare", {"gold": GameText.num(int(info["fare"])), "time": str(info.get("time", ""))}), 15, Kit.dim())
 	fare.name = "CardFare"
 	fare.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(fare)

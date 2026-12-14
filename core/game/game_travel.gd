@@ -84,13 +84,14 @@ static func town_at(x: int, z: int) -> String:
 	return place if is_town(place) else ""
 
 
-## What the world map says of a town from where the heir stands: {id, name, city, kind, tiles, dir, fare, here, x, z}.
+## What the world map says of a town from where the heir stands: {id, name, city, kind, tiles, dir, fare, time, here, x, z} (`time`: the
+## words of how long the coach takes, GameTravelTime.words).
 static func card(d: GameDynasty, from: Vector2i, id: String) -> Dictionary:
 	if not is_town(id):
 		return {}
 	var at := anchor_tile(id)
 	return {"id": id, "name": name_of(id), "city": is_city(id), "kind": text("kind_city" if is_city(id) else "kind_town"),
-		"tiles": tiles(from, at), "dir": compass(from, at), "fare": fare(d, from, id), "here": town_at(from.x, from.y) == id, "x": at.x, "z": at.y}
+		"tiles": tiles(from, at), "dir": compass(from, at), "fare": fare(d, from, id), "time": GameTravelTime.words_of_seconds(seconds(from, id)), "here": town_at(from.x, from.y) == id, "x": at.x, "z": at.y}
 
 
 # ---------------------------------------------------------------- the fare
@@ -103,9 +104,9 @@ static func fare(d: GameDynasty, from: Vector2i, id: String) -> int:
 	return maxi(1, int(round(float(base) * GameItems.price_mult(d))))
 
 
-## The seconds of the world clock a coach to a town takes.
+## The seconds of the world clock a coach to a town takes (travel_time.json's `coach` rate a tile, GameTravelTime).
 static func seconds(from: Vector2i, id: String) -> float:
-	return float(tiles(from, anchor_tile(id))) * float(setting("seconds_per_tile"))
+	return GameTravelTime.seconds("coach", tiles(from, anchor_tile(id)))
 
 
 ## Why travel cannot be booked to a town from here ("" when it can).
@@ -411,7 +412,7 @@ static func validate() -> Array:
 	if not bad.is_empty():
 		return bad
 	var t: Dictionary = dat["travel"]
-	for k in ["min_fee", "gold_per_tile", "seconds_per_tile", "arrive_in_tiles", "leg_tiles", "leg_tries", "leg_turn_deg", "leg_min_gain", "snap_tiles", "replans"]:
+	for k in ["min_fee", "gold_per_tile", "arrive_in_tiles", "leg_tiles", "leg_tries", "leg_turn_deg", "leg_min_gain", "snap_tiles", "replans"]:
 		if not t.has(k) or typeof(t[k]) not in [TYPE_INT, TYPE_FLOAT]:
 			bad.append("worldmap.json: travel.%s is missing" % k)
 	for k in ["pin_clear_tiles", "pin_clear_point_tiles", "pin_name_max"]:
@@ -419,8 +420,8 @@ static func validate() -> Array:
 			bad.append("worldmap.json: settings.%s must be at least 1" % k)
 	if not bad.is_empty():
 		return bad
-	if int(t["min_fee"]) < 1 or float(t["gold_per_tile"]) <= 0.0 or float(t["seconds_per_tile"]) < 0.0:
-		bad.append("worldmap.json: travel needs a fee of at least 1, gold a tile above 0 and seconds a tile of 0 or more")
+	if int(t["min_fee"]) < 1 or float(t["gold_per_tile"]) <= 0.0:
+		bad.append("worldmap.json: travel needs a fee of at least 1 and gold a tile above 0")
 	if int(t["arrive_in_tiles"]) < 2 or int(t["leg_tiles"]) < 8 or int(t["leg_tries"]) < 1 or int(t["snap_tiles"]) < 0 or int(t["replans"]) < 0:
 		bad.append("worldmap.json: travel arrives at least 2 tiles inside, walks legs of at least 8 tiles and tries at least once")
 	if float(t["leg_min_gain"]) <= 0.0 or float(t["leg_min_gain"]) >= float(t["leg_tiles"]):

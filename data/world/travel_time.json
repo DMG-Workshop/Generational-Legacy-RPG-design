@@ -1,0 +1,22 @@
+{
+  "note": "How long a trip takes, by distance (core/game/game_travel_time.gd, checked by tools/check_data.gd). Every trip that moves the heir without walking each tile in real time costs `base_days` plus `days_per_tile` for each tile of the trip, in days of the heir's life; a year is `days_per_year` days. The days go to the world clock (GameClock.feed, at balance.json `clock_seconds_per_year` seconds a year), so the heir ages, the seasons turn, wages, disease and the death roll come round through GameDynasty.pass_time exactly as they do for any other time. Modes: `coach` is booked travel between the home map's towns (GameTravel.book); `airship` is a flight from a mooring mast (GameAirship.fly, GameFarTravel.fly_far), at the hull's `pace` in airships.json times this rate (the skiff is 1: about five years to cross the whole 128,000-tile world, some seventy tiles a day); `beacon` is a passage between lit beacons (GameFarTravel.beacon), twice as quick as a skiff since a beacon carries no hull and only between places the family has already reached; `waygate` is a step through the Old Roads' arches (GameGates.travel_plan) at the beacon's pace with a day for the passage itself; `realm_gate` is the door from a realm gate into its realm (no distance: the base only). On foot the heir walks the open world in real time and the world clock runs as they walk (sandbox.json `walk_seconds` a tile), so walking has no rate here: GameTravelTime.foot_days_per_tile works out what it comes to. `words` turn a span of days into the words the panels show: under a day is `under_day`, then days up to `days_below`, weeks up to `weeks_below` days, months until a year, then years to a tenth.",
+  "days_per_year": 365.0,
+  "modes": {
+    "coach": {"days_per_tile": 0.04, "base_days": 0.0},
+    "airship": {"days_per_tile": 0.01427, "base_days": 0.0},
+    "beacon": {"days_per_tile": 0.007135, "base_days": 0.0},
+    "waygate": {"days_per_tile": 0.007135, "base_days": 1.0},
+    "realm_gate": {"days_per_tile": 0.0, "base_days": 1.0}
+  },
+  "words": {
+    "days_below": 14,
+    "weeks_below": 61,
+    "under_day": "less than a day",
+    "day": "a day",
+    "days": "{n} days",
+    "weeks": "{n} weeks",
+    "months": "{n} months",
+    "year": "a year",
+    "years": "{n} years"
+  }
+}

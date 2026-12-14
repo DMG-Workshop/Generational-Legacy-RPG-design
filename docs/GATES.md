@@ -126,9 +126,10 @@ the guard post, and, when the arch works, the gates it leads to with name, place
 
 * The destination must be a working gate on a shared network (or the gate's own realm). A **flickering** arch (at either end) needs a
   **charge**: 1 silver, or any one essence. A lit pair is free.
-* The trip takes `base_seconds` 3 plus `per_tile` 0.04 a tile, capped at 30 seconds, of **world-clock seconds** fed to `GameClock.feed`: the
-  heir ages, wages are paid and the day moves exactly as they would walking. (The longest trip is half a year of the clock.) It draws no die
-  of the dynasty's, unless the clock rolls a year over, as it would walking.
+* The trip takes `data/world/travel_time.json`'s `waygate` time: a day for the passage plus about a hundred and fortieth of a day a tile
+  (a beacon's pace, twice a skiff's; `realm_gate`, the door into a realm, is the day alone), turned into **world-clock seconds** fed to
+  `GameClock.feed`: the heir ages, wages are paid and the day moves exactly as they would walking. (The longest trip on the home map is about a
+  week.) It draws no die of the dynasty's, unless the clock rolls a year over, as it would walking.
 * The heir comes out on the open tile in front of the far gate, creatures near the old one are left behind, companions who follow stand
   beside them (guards, stayers and gatherers keep their posts), and `_arrive()` runs for a town place.
 

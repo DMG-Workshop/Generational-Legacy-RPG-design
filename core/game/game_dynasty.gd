@@ -320,6 +320,8 @@ func _coming_of_age() -> void:
 func years_for(action: String) -> int:
 	if action == "event":   # a fight an event led to; exploring already took its year
 		return int(GameData.bal("event_fight_years"))
+	if action == "map_fight":   # a fight on the open world's map (`map_fight`): the walk there already ran on the clock
+		return int(GameData.bal("map_fight_years"))
 	return int(GameData.bal("years_per_action").get(action, 3))
 
 
@@ -721,6 +723,10 @@ func start_legend() -> GameBattle:
 
 var battle_kind: String = ""
 
+## Whether the fight now on is one on the open world's map (GameSandbox marks it with `mark_map_fight` when it starts one): a won or lost map
+## fight passes balance.json `map_fight_years` instead of its kind's years. Kept with a fight in progress in the save (`to_save`), else runtime.
+var map_fight := false
+
 ## Runtime only, never saved: where the heir falls back to if they get away from the fight a creature in the open world began
 ## (GameSandbox._contact): {x, z}. Kept while that fight is fled from, dropped for any other end of it.
 var sandbox_escape: Dictionary = {}
@@ -740,6 +746,7 @@ func _begin_battle(foes: Array, kind: String) -> GameBattle:
 	GameCasting.on_battle(self, battle)   # a blessing a shop laid on the party is applied (none: nothing happens)
 	GameMartial.on_battle(self, battle, kind)   # a formation, an ambush on a scouted hunt (only for a house that chose them)
 	battle_kind = kind
+	map_fight = false
 	_say(GameMessages.text("life", "battle_begins", {"foes": GameMessages.text("life", "list_comma").join(foes.map(func(e): return e["name"]))}))
 	return battle
 
@@ -824,7 +831,7 @@ func finish_battle() -> Array:
 			for m in msgs:
 				_say(m)
 			_check_milestone("first_quest")
-			msgs.append_array(_finish_time(battle_kind, []))
+			msgs.append_array(_finish_time(_fight_time_kind(), []))
 			if state == "life":
 				loot = GamePlague.offer(self, b)
 		"fled":
@@ -850,7 +857,7 @@ func finish_battle() -> Array:
 				msgs.append_array(party_msgs)
 				for m in msgs:
 					_say(m)
-				msgs.append_array(_finish_time(battle_kind, []))
+				msgs.append_array(_finish_time(_fight_time_kind(), []))
 			elif rng.randf() < float(GameData.bal("death_chance_on_defeat")):
 				msgs.append(GameMessages.text("life", "slain_in_battle", {"name": heir.name}))
 				msgs.append_array(party_msgs)
@@ -867,7 +874,7 @@ func finish_battle() -> Array:
 				msgs.append_array(party_msgs)
 				for m in msgs:
 					_say(m)
-				msgs.append_array(_finish_time(battle_kind, []))
+				msgs.append_array(_finish_time(_fight_time_kind(), []))
 		_:
 			msgs.append_array(party_msgs)
 			for m in msgs:
@@ -876,6 +883,19 @@ func finish_battle() -> Array:
 	if b.result == "victory" or b.result == "defeat":   # a mod's rules on a won or lost fight, while the heir lives (nothing at all with none)
 		GameRules.fire(self, "battle_won" if b.result == "victory" else "battle_lost", msgs)
 	return msgs
+
+
+## What the years of the fight just ended are counted as: a map fight's own, else the fight's kind.
+func _fight_time_kind() -> String:
+	var mf := map_fight
+	map_fight = false
+	return "map_fight" if mf else battle_kind
+
+
+## Marks the fight now on as one on the open world's map (its years are `map_fight_years`). The sandbox calls it on every fight it starts.
+func mark_map_fight() -> void:
+	if battle != null:
+		map_fight = true
 
 
 func _finish_time(action: String, msgs: Array) -> Array:
@@ -1363,6 +1383,8 @@ func to_save() -> Dictionary:
 	out["version"] = GameSaveVersion.CURRENT
 	if battle != null:
 		var fight := {"kind": battle_kind, "battle": battle.to_dict()}
+		if map_fight:
+			fight["map"] = true
 		if command_round != null and command_round.b == battle:
 			fight["round"] = command_round.to_dict()
 		out["battle"] = Marshalls.variant_to_base64(fight)
@@ -1390,6 +1412,7 @@ func _restore_battle(text: String) -> void:
 		return
 	battle = b
 	battle_kind = str(v.get("kind", "hunt"))
+	map_fight = typeof(v.get("map")) == TYPE_BOOL and bool(v["map"])   # (a save from before map fights had years of their own: the kind's)
 	command_round = null
 	if typeof(v.get("round")) == TYPE_DICTIONARY:
 		command_round = GameRound.restore(v["round"], b, auto_party, party)

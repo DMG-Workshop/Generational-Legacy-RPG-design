@@ -1071,6 +1071,7 @@ static func tick(sb: GameSandbox) -> bool:
 			var fight := d.start_encounter([str(a["id"])], "", 1.0, [int(a["level"])])
 			if fight == null:
 				return false
+			d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
 			sb.denizens.erase(a)
 			sb.fight_foes = [a]
 			var names: Array = fight.enemies.map(func(e): return str(e["name"]))

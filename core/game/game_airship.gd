@@ -4,7 +4,8 @@
 ## saved only when owned, loaded clean by `load_state`). Each town has a mooring mast, a tile that is a pure function of the town (an offset
 ## from its anchor in `masts`, on its cleared ground, off its buildings, walls, doors and road posts; `validate` checks every town on a few
 ## seeds). Use at the mast (GameSandbox.use) opens the panel, and `fly` takes the heir from the town the ship is moored at to another town's
-## mast: the upkeep is paid in gold, tiles * the hull's `seconds_per_tile` of world clock pass (GameClock.feed, faster than a coach), and the
+## mast: the upkeep is paid in gold, the days of the flight pass on the world clock (travel_time.json's `airship` rate a tile times the hull's
+## `pace`, GameTravelTime, fed to GameClock.feed; quicker than a coach), and the
 ## heir is set down beside the far mast (GameTravel.set_down: the party beside them, the old place's creatures left, the town arrived at, a
 ## pin on it taken off) and the ship is moored there. City to city only: there is no free flight yet. No die of the dynasty's is drawn, and
 ## nothing in the rules of a life (the autopilot) ever asks for any of it.
@@ -68,10 +69,14 @@ static func upkeep(d: GameDynasty, kind: String) -> int:
 	return maxi(1, int(round(float(hull(kind).get("upkeep", 0)) * GameItems.price_mult(d))))
 
 
-## Tiles the hull flies in an hour of the day (GameDay's), for the shop's row.
-static func tiles_per_hour(kind: String) -> int:
-	var per_hour := float(GameDay.setting("day_seconds")) / 24.0
-	return int(round(per_hour / maxf(0.001, float(hull(kind).get("seconds_per_tile", 1.0)))))
+## How much of travel_time.json's `airship` rate a tile the hull takes (1 is the rate; under 1 is quicker).
+static func pace(kind: String) -> float:
+	return maxf(0.01, float(hull(kind).get("pace", 1.0)))
+
+
+## Tiles the hull flies in a day, for the shop's row.
+static func tiles_per_day(kind: String) -> int:
+	return int(round(1.0 / maxf(0.000001, GameTravelTime.days_per_tile("airship", pace(kind)))))
 
 
 ## The materials a hull is built from, as text ("40 planks, 20 hemp").
@@ -228,9 +233,14 @@ static func tiles(from_town: String, to_town: String) -> int:
 	return GameTravel.tiles(mast(from_town), mast(to_town))
 
 
-## World-clock seconds a flight from one town's mast to another's takes.
+## Days a flight from one berth's mast to another's takes (GameTravelTime's `airship` rate at the hull's pace).
+static func days(d: GameDynasty, from_town: String, to_town: String) -> float:
+	return GameTravelTime.days("airship", tiles(from_town, to_town), pace(str(d.airship.get("kind", ""))))
+
+
+## World-clock seconds a flight from one berth's mast to another's takes.
 static func seconds(d: GameDynasty, from_town: String, to_town: String) -> float:
-	return GameFarTravel.trip_seconds(tiles(from_town, to_town), float(hull(str(d.airship.get("kind", ""))).get("seconds_per_tile", 0.0)))
+	return GameTravelTime.seconds_of(days(d, from_town, to_town))
 
 
 ## The gold a trip from one berth to another costs: the hull's upkeep for each `tiles_per_upkeep` tiles started (one for any flight between the
@@ -240,10 +250,6 @@ static func fare(d: GameDynasty, from_town: String, to_town: String) -> int:
 	var b := mast(to_town)
 	var n := 0 if a == NONE or b == NONE else GameTravel.tiles(a, b)
 	return upkeep(d, str(d.airship.get("kind", ""))) * GameFarTravel.trips(n)
-
-
-static func hours_of(secs: float) -> float:
-	return secs / maxf(0.001, float(GameDay.setting("day_seconds"))) * 24.0
 
 
 ## Why the ship cannot fly to `id` from where the heir stands ("" when it can).
@@ -284,7 +290,7 @@ static func fly_refusal(sb: GameSandbox, id: String) -> String:
 	return ""
 
 
-## The towns the ship could fly to from where it is moored, for the panel: [{id, name, tiles, dir, seconds, hours, gold, why}].
+## The towns the ship could fly to from where it is moored, for the panel: [{id, name, tiles, dir, seconds, days, gold, why}].
 static func routes(sb: GameSandbox) -> Array:
 	var d := sb.d
 	var out: Array = []
@@ -294,13 +300,12 @@ static func routes(sb: GameSandbox) -> Array:
 		var id := str(t)
 		if id == from or id == here or mast(id) == NONE:   # not the ship's own berth, nor the town the heir stands in
 			continue
-		var row := {"id": id, "name": GameTravel.name_of(id), "tiles": 0, "dir": "", "seconds": 0.0, "hours": 0.0, "gold": 0, "why": fly_refusal(sb, id)}
+		var row := {"id": id, "name": GameTravel.name_of(id), "tiles": 0, "dir": "", "seconds": 0.0, "days": 0.0, "gold": 0, "why": fly_refusal(sb, id)}
 		if owned(d):
-			var secs := seconds(d, from, id)
 			row["tiles"] = tiles(from, id)
 			row["dir"] = GameTravel.compass(mast(from), mast(id))
-			row["seconds"] = secs
-			row["hours"] = hours_of(secs)
+			row["days"] = days(d, from, id)
+			row["seconds"] = GameTravelTime.seconds_of(float(row["days"]))
 			row["gold"] = fare(d, from, id)
 		out.append(row)
 	return out
@@ -391,14 +396,14 @@ static func problems(dat: Dictionary) -> Array:
 		bad.append("airships.json: arrive must be a tile beside the mast")
 	if (s["names"] as Array).is_empty() or (s["names"] as Array).any(func(n): return str(n).strip_edges() == "" or str(n).length() > 40):
 		bad.append("airships.json: names needs names of 1 to 40 characters")
-	var coach := float(GameTravel.setting("seconds_per_tile"))
+	var coach := GameTravelTime.days_per_tile("coach")
 	var seen := {}
 	if (dat["hulls"] as Array).is_empty():
 		bad.append("airships.json: there is no hull")
 	for h in dat["hulls"]:
 		var id := str(h.get("id", ""))
 		var missing := false
-		for k in ["id", "name", "about", "price", "build", "seconds_per_tile", "upkeep", "look"]:
+		for k in ["id", "name", "about", "price", "build", "pace", "upkeep", "look"]:
 			if not h.has(k):
 				bad.append("airships.json: the hull '%s' has no %s" % [id, k])
 				missing = true
@@ -417,9 +422,9 @@ static func problems(dat: Dictionary) -> Array:
 		for m in mats:
 			if not GameMaterials.has(str(m)) or int(mats[m]) < 1:
 				bad.append("airships.json: the hull '%s' is built from '%s', which is no material or no count" % [id, m])
-		var spt := float(h["seconds_per_tile"])
-		if spt <= 0.0 or spt >= coach:
-			bad.append("airships.json: the hull '%s' must fly faster than a coach (seconds_per_tile above 0 and under %s)" % [id, coach])
+		var p := float(h["pace"])
+		if p < 0.25 or p > 2.0 or GameTravelTime.days_per_tile("airship", p) >= coach:
+			bad.append("airships.json: the hull '%s' needs a pace of 0.25 to 2 and must fly faster than a coach (%s days a tile)" % [id, coach])
 		var lk: Dictionary = h["look"]
 		for k in LOOK_COLOURS:
 			if not str(lk.get(k, "")).is_valid_html_color():
