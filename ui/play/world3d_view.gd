@@ -1367,7 +1367,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	var wf := _town_walls(walls, leaves, rect, solids)
 	faces["wall"] = wf.x
 	faces["leaf"] = wf.y
-	faces["mouth"] = 0 if lite else _far_mouths(cards, rect, org, surf_a, solids)
+	faces["mouth"] = 0 if lite else _mouths(cards, rect, org, surf_a, solids)
 	var blds: Array = []
 	for b in GameTown.in_rect(rect):
 		if not rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):
@@ -1388,36 +1388,115 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 		"buildings": blds, "solids": solids, "faces": faces, "lite": lite}
 
 
-## The far dungeons' cave mouths in a chunk (GameDelve's mouths that GameFarPlaces puts at a far dungeon's middle, drawn from above as
-## the `cave_mouth` glyph, the way in by Use): a mound of rock in `color` behind the tile (`nodes.dungeon_mouth.block`: width and height)
-## and the mouth's glyph standing upright before it (`tiles` tall), as the dungeons' entrances stand as pictures; solid to a click, so a
-## click on it walks to the mouth. The home map's mouths are not drawn here. Returns the faces made.
-func _far_mouths(st: SurfaceTool, rect: Rect2i, origin: Vector2i, surf_a: PackedFloat32Array, solids: Dictionary) -> int:
-	if GameWorldGen.in_home(rect.position.x, rect.position.y) and GameWorldGen.in_home(rect.end.x - 1, rect.end.y - 1):
-		return 0
-	var nd: Dictionary = setting("nodes").get("dungeon_mouth", {})
-	if nd.is_empty():
-		return 0
-	var mid_x := float(rect.position.x) + float(rect.size.x) * 0.5
-	var mid_z := float(rect.position.y) + float(rect.size.y) * 0.5
+## Every way down in a chunk, drawn from above as glyphs (TileView's things layer) and here as what stands on the ground: a cave mouth
+## of GameDelve's (`mouths_near`: the home map's hill caves and the far world's, and a far dungeon's mouth at its middle, which carries
+## its name) and each mine the family opened (`GameDelve.mines`: a shaft's head frame, an adit driven into the hillside). Each stands
+## on the very tile the game goes down from (`GameDelve.entrance_at`), so it follows the places wherever the seed puts them. Looks from
+## `nodes` (`mouth_look`): a mound of rock `block` [width, height] in `color` (a hill cave's mixed `ground_mix` toward its ground's own
+## colour) behind the tile, on the side away from the open ground it faces (`mouth_front`), its foot down to the lowest ground under it
+## so it never floats, and the way's glyph standing upright on the tile (`tiles` tall); solid to a click, so a click walks to it. The
+## home map's dungeons are their entrance pictures (`entrance_props`). Returns the faces made.
+func _mouths(st: SurfaceTool, rect: Rect2i, origin: Vector2i, surf_a: PackedFloat32Array, solids: Dictionary) -> int:
 	var made := 0
-	for m in GameDelve.mouths_near(d, int(mid_x), int(mid_z), float(rect.size.x)):
+	var toward := camera_side()
+	for m in mouths_in(d, rect):
+		var nd := mouth_look(str(m["kind"]))
+		if nd.is_empty():
+			continue
 		var t := Vector2i(int(m["x"]), int(m["z"]))
-		if not m.has("name") or not rect.has_point(t):
-			continue   # (a far dungeon's mouth carries its name; one in another chunk is that chunk's)
 		var surf := surf_a[(t.y - rect.position.y) * rect.size.x + (t.x - rect.position.x)]
 		var mid := Vector3(float(t.x - origin.x) + 0.5, surf, float(t.y - origin.y) + 0.5)
-		var back := Vector3(-view_basis.z.x, 0.0, -view_basis.z.z).normalized()   # away from the camera, along the ground
-		var b: Array = nd["block"]
-		var half := float(b[0]) * 0.5
-		var c := mid + back * (half * 1.414 * 0.5 + 0.65)   # the mound's near corner just behind the mouth's picture
-		var rock: Color = _rgb(nd["color"])
-		made += _tbox(st, c + Vector3(-half, -0.05, -half), c + Vector3(half, float(b[1]), half), _glyph_uv(WHITE), rock)
-		made += _tbox(st, c + Vector3(-half * 0.55, float(b[1]) - 0.05, -half * 0.55), c + Vector3(half * 0.5, float(b[1]) * 1.4, half * 0.45), _glyph_uv(WHITE), rock.lightened(0.12))
-		_card(st, mid, float(nd["tiles"]), _glyph_uv("cave_mouth"), Color.WHITE)
+		var top := surf + float(nd["tiles"])
+		if nd.has("block"):
+			var b: Array = nd["block"]
+			var half := float(b[0]) * 0.5
+			var front := mouth_front(d.seed_value, t.x, t.y, toward)
+			var u := Vector2(-front.x, -front.y).normalized()   # away from the open ground, along the ground
+			var reach := half * (absf(u.x) + absf(u.y)) * 0.5 + 0.65   # the mound's near edge just behind the mouth's picture
+			var c := mid + Vector3(u.x, 0.0, u.y) * reach
+			var foot := surf
+			for fz in range(floori(c.z - half), floori(c.z + half) + 1):   # the lowest ground under the mound: its foot reaches down to it
+				for fx in range(floori(c.x - half), floori(c.x + half) + 1):
+					foot = minf(foot, float(column(d.seed_value, fx + origin.x, fz + origin.y)["top"]))
+			var rock: Color = _rgb(nd["color"])
+			if float(nd.get("ground_mix", 0.0)) > 0.0:
+				rock = rock.lerp(GroundArt.base_color(str(column(d.seed_value, t.x, t.y)["kind"])), float(nd["ground_mix"]))
+			var hi := surf + float(b[1])
+			made += _tbox(st, Vector3(c.x - half, foot - 0.05, c.z - half), Vector3(c.x + half, hi, c.z + half), _glyph_uv(WHITE), rock)
+			made += _tbox(st, Vector3(c.x - half * 0.55, hi - 0.05, c.z - half * 0.55), Vector3(c.x + half * 0.5, surf + float(b[1]) * 1.4, c.z + half * 0.45), _glyph_uv(WHITE), rock.lightened(0.12))
+			top = maxf(top, surf + float(b[1]) * 1.4)
+		_card(st, mid, float(nd["tiles"]), _glyph_uv(str(nd["glyph"])), Color.WHITE)
 		made += 1
-		_add_solid(solids, t.x, t.y, surf - 0.01, surf + float(b[1]) * 1.4, false)
+		_add_solid(solids, t.x, t.y, surf - 0.01, top, false)
 	return made
+
+
+## The home map's dungeons in 2.5D, as the props the screen stands up (World3DSky.set_props): each entrance's picture
+## (DungeonEntranceArt) whose tiles reach into `view`, its foot on the row of its door tile and its middle over the door, the tile Use
+## goes in from (`GameDungeonArt.entrance_rect` from the dungeon's own door in GameSpaces, so it follows the dungeon wherever it is).
+static func entrance_props(view: Rect2i, tint: Color) -> Array:
+	var out: Array = []
+	for e in GameDungeonArt.entrances_in(view):
+		var er: Rect2i = e["rect"]
+		var et: Texture2D = DungeonEntranceArt.texture(str(e["place"]))
+		if et != null:
+			out.append({"key": "entrance_%s" % e["place"], "kind": "entrance", "tex": et, "x": float(er.position.x) + float(er.size.x) * 0.5, "z": float(er.end.y) - 0.3,
+				"h": float(er.size.x) * float(et.get_height()) / maxf(1.0, float(et.get_width())), "tint": tint, "place": str(e["place"])})
+	return out
+
+
+## The ways down whose tile is in a rectangle of the open world: [{x, z, kind (dungeon: a far dungeon's mouth; cave: a cave mouth; shaft
+## or adit: a mine of the family's), name (a far dungeon's)}], read from GameDelve each time (a mine opened is there at the next build).
+static func mouths_in(dyn: GameDynasty, rect: Rect2i) -> Array:
+	var out: Array = []
+	var seen := {}
+	for mn in GameDelve.mines(dyn):
+		var mt := Vector2i(int(mn["x"]), int(mn["z"]))
+		if rect.has_point(mt):
+			out.append({"x": mt.x, "z": mt.y, "kind": str(mn["kind"])})
+			seen[mt] = true
+	var mid := Vector2(rect.position) + Vector2(rect.size) * 0.5
+	for m in GameDelve.mouths_near(dyn, int(mid.x), int(mid.y), Vector2(rect.size).length() * 0.5 + 1.0):
+		var t := Vector2i(int(m["x"]), int(m["z"]))
+		if rect.has_point(t) and not seen.has(t):
+			out.append({"x": t.x, "z": t.y, "kind": "dungeon" if m.has("name") else "cave", "name": str(m.get("name", ""))})
+			seen[t] = true
+	return out
+
+
+## How a way down of `kind` (mouths_in) is drawn: its `nodes` entry with the glyph it stands as, or {}.
+static func mouth_look(kind: String) -> Dictionary:
+	var key: String = {"dungeon": "dungeon_mouth", "cave": "cave_mouth", "adit": "mine_adit", "shaft": "mine_head"}.get(kind, "")
+	var nd: Dictionary = (setting("nodes") as Dictionary).get(key, {})
+	if nd.is_empty():
+		return {}
+	var out := nd.duplicate()
+	out["glyph"] = "cave_mouth" if kind in ["dungeon", "cave"] else key
+	return out
+
+
+## The tile-step toward the camera along the ground (the way a picture standing upright faces): (1, 1) for the isometric diagonal.
+func camera_side() -> Vector2i:
+	return Vector2i(signi(roundi(view_basis.z.x * 2.0)), signi(roundi(view_basis.z.z * 2.0)))
+
+
+## The side a way down at (x, z) opens toward: of the steps toward the camera (`toward`, then each of its two halves), the first whose
+## tile is dry, outside a dungeon's entrance and no higher than the mouth's own; else the first that is dry; else `toward`. Its mound
+## stands on the other side. Pure (the seed and the tile).
+static func mouth_front(seed_value: int, x: int, z: int, toward: Vector2i) -> Vector2i:
+	var steps: Array = [toward]
+	if toward.x != 0 and toward.y != 0:
+		steps.append_array([Vector2i(0, toward.y), Vector2i(toward.x, 0)])
+	var own := float(column(seed_value, x, z)["top"])
+	var dry: Array = []
+	for s in steps:
+		var col := column(seed_value, x + s.x, z + s.y)
+		if bool(col["wet"]) or GameDungeonArt.blocks(x + s.x, z + s.y):
+			continue
+		if float(col["top"]) <= own + 0.001:
+			return s
+		dry.append(s)
+	return dry[0] if not dry.is_empty() else toward
 
 
 static func _add_solid(solids: Dictionary, x: int, z: int, lo: float, hi: float, upper: bool) -> void:
@@ -2581,13 +2660,15 @@ static func _validate_life(dat: Dictionary) -> Array:
 		for c in ["trunk", "leaf", "dark", "light", "mark", "snow"]:   # (a bare tree has no leaves: only the trunk is wanted)
 			if (c == "trunk" or l.has(c)) and (typeof(l.get(c)) != TYPE_ARRAY or (l[c] as Array).size() != 3):
 				bad.append("world3d.json: trees.looks.%s.%s needs [r, g, b]" % [look, c])
-	for k in ["herb_patch", "bone_pile", "outcrop", "dungeon_mouth"]:
+	for k in ["herb_patch", "bone_pile", "outcrop", "dungeon_mouth", "cave_mouth", "mine_adit", "mine_head"]:
 		if not (dat["nodes"] as Dictionary).has(k):
 			bad.append("world3d.json: nodes.%s is missing" % k)
-	var dm: Dictionary = (dat["nodes"] as Dictionary).get("dungeon_mouth", {})
-	if typeof(dm.get("block")) != TYPE_ARRAY or (dm["block"] as Array).size() != 2 or float(dm["block"][0]) <= 0.0 or float(dm["block"][1]) <= 0.0 \
-			or float(dm.get("tiles", 0.0)) <= 0.0 or typeof(dm.get("color")) != TYPE_ARRAY or (dm["color"] as Array).size() != 3:
-		bad.append("world3d.json: nodes.dungeon_mouth needs block [width, height] and tiles above 0 and a [r, g, b] colour")
+	for k in ["dungeon_mouth", "cave_mouth", "mine_adit", "mine_head"]:   # the ways down (_mouths): a glyph `tiles` tall, and a mound where there is a block
+		var dm: Dictionary = (dat["nodes"] as Dictionary).get(k, {})
+		var mound_ok := not dm.has("block") or (typeof(dm.get("block")) == TYPE_ARRAY and (dm["block"] as Array).size() == 2 and float(dm["block"][0]) > 0.0 and float(dm["block"][1]) > 0.0 \
+				and typeof(dm.get("color")) == TYPE_ARRAY and (dm["color"] as Array).size() == 3 and float(dm.get("ground_mix", 0.0)) >= 0.0 and float(dm.get("ground_mix", 0.0)) <= 1.0)
+		if float(dm.get("tiles", 0.0)) <= 0.0 or not mound_ok or (k == "dungeon_mouth" and not dm.has("block")):
+			bad.append("world3d.json: nodes.%s needs tiles above 0 and, for a mound, block [width, height] above 0, a [r, g, b] colour and ground_mix from 0 to 1" % k)
 	var dd: Dictionary = dat["decor"]
 	if int(dd.get("texture_px", 0)) < 2 or typeof(dd.get("standing")) != TYPE_DICTIONARY:
 		bad.append("world3d.json: decor needs texture_px (2 or more) and standing")

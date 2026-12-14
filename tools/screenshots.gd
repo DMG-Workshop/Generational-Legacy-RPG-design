@@ -89,6 +89,9 @@ const LOOK_SHOTS := [
 	["world_map_25d", DESKTOP, false, "worldmap25d"],
 	["world_map_25d_phone", PHONE, true, "worldmap25d"],
 	["world_pin", DESKTOP, false, "worldpin"],
+	["walk_ask", DESKTOP, false, "walkask"],
+	["walk_ask_phone", PHONE, true, "walkask"],
+	["walk_arrived", DESKTOP, false, "walkarrived"],
 	["far_town", DESKTOP, false, "far_town"],
 	["far_town_25d", DESKTOP, false, "far_town25d"],
 	["far_wilds", DESKTOP, false, "far_wilds"],
@@ -391,6 +394,27 @@ func _screen(what: String) -> void:
 				await _frames(2)
 		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
 			await _open_world("river")
+		"mouth", "mouth_mine":   # (look-only: `show=mouth`, with only=world_25d for 2.5D) the heir a few tiles from the home map's first cave mouth (GameDelve's), or with an adit and a shaft opened beside it
+			await _open_world("river")
+			var n := int(GameDelve.cfg("mouths")["cell"])
+			var at := Vector2i(-1, -1)
+			for i in 196:
+				var m := GameDelve.mouth_in_cell(d, i % 14, i / 14)
+				if not m.is_empty() and GameWorldGen.in_home(int(m["x"]), int(m["z"])) and at.x < 0:
+					at = Vector2i(int(m["x"]), int(m["z"]))
+			if _arg("mouth_at", "") != "":
+				at = Vector2i(int(_arg("mouth_at", "").get_slice(",", 0)), int(_arg("mouth_at", "").get_slice(",", 1)))
+			if what == "mouth_mine":
+				GameDelve._st_w(d)["mines"] = [{"x": at.x + 5, "z": at.y + 1, "kind": "adit", "gen": 1}, {"x": at.x + 2, "z": at.y + 4, "kind": "shaft", "gen": 1}]
+			print("cave mouth at %d,%d (cell %d)" % [at.x, at.y, n])
+			app.current.sb.heir = at + Vector2i(1, 3)
+			app.current.zoom = float(_arg("zoom", "1.8"))
+			app.current.cam = Vector2.ZERO
+			app.current._process(0.0)
+			for pane in app.current.find_children("*", "Control", true, false):   # the minimap round the heir's new tile (the screen is not processing)
+				if pane.get_script() != null and str(pane.get_script().resource_path).ends_with("minimap_pane.gd"):
+					pane.refresh()
+			await _frames(4)
 		"world25d_forest", "world25d_snow", "world25d_rain":   # (look-only, batch 3) the 2.5D view in a forest, the tundra in snow, the swamp in rain
 			var wild: String = {"world25d_forest": "wilds_forest", "world25d_snow": "wilds_tundra", "world25d_rain": "wilds_swamp"}[what]
 			d.world.weather_id = {"world25d_forest": "clear", "world25d_snow": "snow", "world25d_rain": "rain"}[what]
@@ -458,7 +482,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -679,7 +703,7 @@ func _select_tab(n: Node, name: String) -> void:
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
-	var town := what in ["town", "worldmap", "worldmap25d", "worldpin"]
+	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)
 	if WILDS_SPOTS.has(what):
 		var wa := GameWorldGen.anchor(str(WILDS_SPOTS[what][0]))
@@ -837,6 +861,24 @@ func _open_world(what: String) -> void:
 				if f != null:
 					t.current_tab = f.get_index()
 		await _frames(3)
+	if what == "walkask" or what == "walkarrived":   # (look-only) Walk there to Kingshold: the card asking with the tiles and the time, or the heir arrived
+		scr._open_world_map()
+		await _frames(3)
+		for c in scr.get_children():
+			if c.has_method("select") and c.has_method("_ask_walk"):
+				c.select("kingshold")
+				await _frames(2)
+				(c.find_child("WalkButton", true, false) as Button).pressed.emit()
+				for i in 400:
+					if bool(c.trip.get("done", true)):
+						break
+					await _frames(1)
+				await _frames(2)
+				if what == "walkarrived":
+					GameTravelTime._cache["trip"]["meet_share"] = 0.0   # (no creature on the road for the picture)
+					(c.find_child("WalkGoButton", true, false) as Button).pressed.emit()
+					GameTravelTime._cache["trip"]["meet_share"] = 0.02
+		await _frames(6)
 	if what == "worldmap" or what == "worldmap25d":   # (look-only) the world map with a town's card up (in 2.5D: the relief model, with a pin on Kingshold)
 		if what == "worldmap25d":
 			GameTravel.set_pin(d, "kingshold")

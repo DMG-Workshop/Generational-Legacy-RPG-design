@@ -1,7 +1,8 @@
 {
-  "note": "How long a trip takes, by distance (core/game/game_travel_time.gd, checked by tools/check_data.gd). Every trip that moves the heir without walking each tile in real time costs `base_days` plus `days_per_tile` for each tile of the trip, in days of the heir's life; a year is `days_per_year` days. The days go to the world clock (GameClock.feed, at balance.json `clock_seconds_per_year` seconds a year), so the heir ages, the seasons turn, wages, disease and the death roll come round through GameDynasty.pass_time exactly as they do for any other time. Modes: `coach` is booked travel between the home map's towns (GameTravel.book); `airship` is a flight from a mooring mast (GameAirship.fly, GameFarTravel.fly_far), at the hull's `pace` in airships.json times this rate (the skiff is 1: about five years to cross the whole 128,000-tile world, some seventy tiles a day); `beacon` is a passage between lit beacons (GameFarTravel.beacon), twice as quick as a skiff since a beacon carries no hull and only between places the family has already reached; `waygate` is a step through the Old Roads' arches (GameGates.travel_plan) at the beacon's pace with a day for the passage itself; `realm_gate` is the door from a realm gate into its realm (no distance: the base only). On foot the heir walks the open world in real time and the world clock runs as they walk (sandbox.json `walk_seconds` a tile), so walking has no rate here: GameTravelTime.foot_days_per_tile works out what it comes to. `words` turn a span of days into the words the panels show: under a day is `under_day`, then days up to `days_below`, weeks up to `weeks_below` days, months until a year, then years to a tenth.",
+  "note": "How long a trip takes, by distance (core/game/game_travel_time.gd, checked by tools/check_data.gd). Every trip that moves the heir without walking each tile in real time costs `base_days` plus `days_per_tile` for each tile of the trip, in days of the heir's life; a year is `days_per_year` days. The days go to the world clock (GameClock.feed, at balance.json `clock_seconds_per_year` seconds a year), so the heir ages, the seasons turn, wages, disease and the death roll come round through GameDynasty.pass_time exactly as they do for any other time. Modes: `coach` is booked travel between the home map's towns (GameTravel.book); `airship` is a flight from a mooring mast (GameAirship.fly, GameFarTravel.fly_far), at the hull's `pace` in airships.json times this rate (the skiff is 1: about five years to cross the whole 128,000-tile world, some seventy tiles a day); `beacon` is a passage between lit beacons (GameFarTravel.beacon), twice as quick as a skiff since a beacon carries no hull and only between places the family has already reached; `waygate` is a step through the Old Roads' arches (GameGates.travel_plan) at the beacon's pace with a day for the passage itself; `realm_gate` is the door from a realm gate into its realm (no distance: the base only). `walk` is on foot over the open world's ground (GameSandbox.move, each tile walked by hand, and GameWalkTrip, a walk ordered from the map, which skips ahead): twenty tiles a day, so the 640-tile home map is about a month and the 128,000-tile world some seventeen years. A rider pays the walk's rate times the mount's own `pace` (data/creatures/mount.json, the same number that shortens a ridden step): a horse some 29 to 33 tiles a day, a trained drake some 42. While the heir walks by hand the real-time clock counts only the day (GameSandbox.feed_clock), so a step is paid once. `trip` is a walk ordered from the map (GameWalkTrip): its route is planned in legs as GameTravel's walk plans them (over open ground the straight way of up to `line_tiles` tiles is taken first, when every step of it can be walked: as short as any route and far quicker to find), at most `max_legs` legs at once (a longer walk stops where the plan ends and can be ordered on), and the days go to the clock at once. Road meetings: each tile of the route past the first `meet_after` holds a creature as GameSpawn.spawn_at rolls it (keyed on the seed, the tile and the trip, never the dynasty's dice), and a hostile one that is met (`meet_share` of them) stops the walk there with a fight, as one met by hand would. `text` is what the map card and the log say. `words` turn a span of days into the words the panels show: under a day is `under_day`, then days up to `days_below`, weeks up to `weeks_below` days, months until a year, then years to a tenth.",
   "days_per_year": 365.0,
   "modes": {
+    "walk": {"days_per_tile": 0.05, "base_days": 0.0},
     "coach": {"days_per_tile": 0.04, "base_days": 0.0},
     "airship": {"days_per_tile": 0.01427, "base_days": 0.0},
     "beacon": {"days_per_tile": 0.007135, "base_days": 0.0},
@@ -18,5 +19,25 @@
     "months": "{n} months",
     "year": "a year",
     "years": "{n} years"
+  },
+  "trip": {
+    "max_legs": 200,
+    "line_tiles": 64,
+    "meet_after": 8,
+    "meet_share": 0.02,
+    "text": {
+      "card_foot": "On foot it is about {time}.",
+      "btn_walk": "Walk there",
+      "confirm": "Walk there: {tiles} tiles, about {time}.",
+      "confirm_part": "Walk {tiles} tiles toward {name}, about {time}; the way on is found from there.",
+      "planning": "Finding the way... {tiles} tiles so far.",
+      "btn_go": "Set out",
+      "btn_cancel": "Not now",
+      "no_way": "{heir} can find no way to walk to {name} from here.",
+      "arrived": "{heir} walks {tiles} tiles to {name} in {time}.",
+      "part": "{heir} walks {tiles} tiles toward {name} in {time}, and stops to find the way on.",
+      "met": "{heir} has walked {tiles} tiles toward {name}, {time} on the road, when something bars the way.",
+      "died": "{heir} walked {tiles} tiles toward {name} and did not live to see it."
+    }
   }
 }
