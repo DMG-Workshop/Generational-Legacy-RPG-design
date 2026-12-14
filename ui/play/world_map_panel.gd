@@ -20,6 +20,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
 const WorldMap3D := preload("res://ui/play/world_map3d.gd")
+const PLAN_MS := 12   # how long a frame spends finding a walk's route (GameWalkTrip.more)
 
 var dynasty: GameDynasty
 var sb: GameSandbox = null          # the open world as it runs, for Walk there and Book travel (none: the card only pins)
@@ -31,6 +32,7 @@ var selected_gate := ""             # or the waygate
 var selected_pin := 0               # or the family's own pin (its id)
 var selected_spot := GameWorldGen.NOWHERE   # or a bare spot of the map
 var selected_far := ""              # or a far place (GameFarTravel's id)
+var trip: Dictionary = {}           # a walk planned from the card and waiting for Set out (GameWalkTrip.plan), {} for none
 var view := GameMapView.new()       # the zoom and where the picture looks (never saved)
 var win := GameMapWindow.home()     # the raster the picture is drawn from: the home map, or a window on the far world (stage 8)
 var pin_row: HFlowContainer
@@ -960,6 +962,7 @@ func _build_keys() -> void:
 
 
 func _clear_selection() -> void:
+	trip = {}
 	selected_far = ""
 	selected = ""
 	selected_gate = ""
@@ -1077,6 +1080,11 @@ func _card_town() -> void:
 	fare.name = "CardFare"
 	fare.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(fare)
+	if not bool(info["here"]):
+		var foot := PanelSkin.label(_skin, GameWalkTrip.foot_line(dynasty, int(info["tiles"])), 15, Kit.dim())   # how long on foot, as the crow flies
+		foot.name = "CardFoot"
+		foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(foot)
 	var keys := HFlowContainer.new()
 	keys.add_theme_constant_override("h_separation", 6)
 	keys.add_theme_constant_override("v_separation", 6)
@@ -1085,13 +1093,15 @@ func _card_town() -> void:
 	var pin := PanelSkin.button(_skin, GameWorldMap.text("btn_unpin" if pinned else "btn_pin"), func(): _pin(), Vector2(0, 40))
 	pin.name = "PinButton"
 	keys.add_child(pin)
-	var walk := PanelSkin.button(_skin, GameWorldMap.text("btn_walk"), func(): _walk(), Vector2(0, 40))
+	var walk := PanelSkin.button(_skin, GameWorldMap.text("btn_walk"), func(): _ask_walk(GameTravel.anchor_tile(selected), GameTravel.name_of(selected), selected), Vector2(0, 40))
 	walk.name = "WalkButton"
 	var walk_why := ""
 	if bool(info["here"]) and not GameWorldGen.is_nowhere(heir_tile):
 		walk_why = GameWorldMap.text("book_same", {"heir": dynasty.heir.name, "name": info["name"]})
 	elif sb == null:
 		walk_why = GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name})
+	else:
+		walk_why = GameWalkTrip.refusal(sb)
 	walk.disabled = walk_why != ""
 	keys.add_child(walk)
 	var book := PanelSkin.button(_skin, GameWorldMap.text("btn_book"), func(): _book(), Vector2(0, 40))
@@ -1107,6 +1117,8 @@ func _card_town() -> void:
 		fly_why = GameAirship.fly_refusal(sb, selected)
 		fly.disabled = fly_why != ""
 		keys.add_child(fly)
+	if _trip_box(col, selected):
+		return
 	# What shuts a key is said as text under the keys, never in a tooltip (a finger has none).
 	var reason_text := why if why != "" else (walk_why if walk_why != "" else fly_why)
 	if reason_text != "":
@@ -1151,6 +1163,67 @@ func _reason(col: Control, text: String) -> void:
 	reason.name = "Reason"
 	reason.custom_minimum_size = Vector2(maxf(120.0, card.custom_minimum_size.x - 40.0), 0)
 	col.add_child(reason)
+
+
+## Plans a walk from the card to `goal` (GameWalkTrip.plan) and shows how far and how long it is, with Set out and Not now; the card
+## is drawn again with it. `place` is what the walk is for ("gate:<id>", "pin:<id>" or a town's id).
+func _ask_walk(goal: Vector2i, nm: String, place: String) -> void:
+	if sb == null:
+		return
+	trip = GameWalkTrip.plan(sb, goal, nm, place, PLAN_MS)
+	_build_card()
+
+
+## A long walk's route is found a little each frame (GameWalkTrip.more), the card saying how far it has got, so the map never stalls.
+func _process(_delta: float) -> void:
+	if trip.is_empty() or bool(trip.get("done", true)) or sb == null:
+		return
+	trip = GameWalkTrip.more(sb, trip, PLAN_MS)
+	if bool(trip["done"]):
+		_build_card()
+	else:
+		var l := find_child("WalkConfirm", true, false) as Label
+		if l != null:
+			l.text = GameWalkTrip.text("planning", {"tiles": GameText.num(int(trip["tiles"]))})
+
+
+## The planned walk under a card whose walk is for `place`: its line and the keys to set out or not, or why there is no walk. True when shown.
+func _trip_box(col: Control, place: String) -> bool:
+	if trip.is_empty() or str(trip.get("place", "")) != place:
+		return false
+	if not bool(trip.get("done", true)):
+		_line(col, GameWalkTrip.text("planning", {"tiles": GameText.num(int(trip["tiles"]))}), "WalkConfirm", 16, Kit.dim())
+		var stop := PanelSkin.button(_skin, GameWalkTrip.text("btn_cancel"), func():
+			trip = {}
+			_build_card(), Vector2(0, 40))
+		stop.name = "WalkCancelButton"
+		_keys(col).add_child(stop)
+		return true
+	if not bool(trip["ok"]):
+		_reason(col, str(trip["why"]))
+		return true
+	_line(col, str(trip["line"]), "WalkConfirm", 16, Kit.ACCENT)
+	var keys := _keys(col)
+	var go := PanelSkin.button(_skin, GameWalkTrip.text("btn_go"), func(): _set_out(), Vector2(0, 40))
+	go.name = "WalkGoButton"
+	keys.add_child(go)
+	var no := PanelSkin.button(_skin, GameWalkTrip.text("btn_cancel"), func():
+		trip = {}
+		_build_card(), Vector2(0, 40))
+	no.name = "WalkCancelButton"
+	keys.add_child(no)
+	return true
+
+
+## Sets out on the planned walk: the heir is moved along it at once and the days go by (GameWalkTrip.go); the map closes.
+func _set_out() -> void:
+	if sb == null or trip.is_empty():
+		return
+	var r := GameWalkTrip.go(sb, trip)
+	trip = {}
+	_say(str(r["text"]), bool(r["ok"]))
+	if not bool(r["ok"]):
+		_build_card()
 
 
 ## A line to type in (the pin's name or its note), as wide as the card.
@@ -1317,6 +1390,14 @@ func _card_pin() -> void:
 	var down := PanelSkin.button(_skin, GameWorldMap.text("btn_remove_pin"), func(): _remove_pin(), Vector2(0, 40))
 	down.name = "RemoveButton"
 	keys.add_child(down)
+	var pin_at := Vector2i(int(p["x"]), int(p["z"]))
+	var walk := PanelSkin.button(_skin, GameWalkTrip.text("btn_walk"), func(): _ask_walk(pin_at, str(p["name"]), "pin:%d" % selected_pin), Vector2(0, 40))
+	walk.name = "PinWalkButton"
+	var walk_why := GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name}) if sb == null else GameWalkTrip.refusal(sb)
+	walk.disabled = walk_why != "" or GameTravel.tiles(from, pin_at) <= 1
+	keys.add_child(walk)
+	if not _trip_box(col, "pin:%d" % selected_pin):
+		_reason(col, walk_why)
 
 
 func _save_pin() -> void:
@@ -1357,11 +1438,13 @@ func _card_gate() -> void:
 	_line(col, GameWorldMap.text("gate_title", {"name": c["name"], "mode": c["mode_name"]}), "CardTitle", 18, Kit.ACCENT)
 	_line(col, GameWorldMap.text("gate_where", {"place": c["place"], "tiles": c["tiles"], "dir": c["dir"], "heir": dynasty.heir.name}), "CardDistance")
 	var keys := _keys(col)
-	var walk := PanelSkin.button(_skin, GameWorldMap.text("gate_btn_walk"), func(): _walk_gate(), Vector2(0, 40))
+	var walk := PanelSkin.button(_skin, GameWorldMap.text("gate_btn_walk"), func(): _ask_walk(GameGates.front_of(dynasty, selected_gate), str(c["name"]), "gate:" + selected_gate), Vector2(0, 40))
 	walk.name = "GateWalkButton"
 	var walk_why := ""
 	if sb == null:
 		walk_why = GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name})
+	else:
+		walk_why = GameWalkTrip.refusal(sb)
 	walk.disabled = walk_why != ""
 	keys.add_child(walk)
 	var go := PanelSkin.button(_skin, GameWorldMap.text("gate_btn_go"), func(): _step_gate(), Vector2(0, 40))
@@ -1369,16 +1452,9 @@ func _card_gate() -> void:
 	var why := GameGateTrips.refusal(sb, selected_gate) if sb != null else GameWorldMap.text("book_indoors", {"heir": dynasty.heir.name})
 	go.disabled = why != ""
 	keys.add_child(go)
-	_reason(col, why if why != "" else walk_why)   # what shuts a key is said as text under the keys, never in a tooltip
-
-
-func _walk_gate() -> void:
-	if sb == null:
+	if _trip_box(col, "gate:" + selected_gate):
 		return
-	var r := GameGateTrips.walk(sb, selected_gate)
-	_say(str(r["text"]), bool(r["ok"]))
-	if not bool(r["ok"]):
-		_build_card()
+	_reason(col, why if why != "" else walk_why)   # what shuts a key is said as text under the keys, never in a tooltip
 
 
 func _step_gate() -> void:
@@ -1402,13 +1478,6 @@ func _pin() -> void:
 		_say(GameWorldMap.text("pin_set", {"name": c["name"], "distance": GameTravel.distance(int(c["tiles"]), str(c["dir"]))}), false)
 	_build_card()
 	canvas.queue_redraw()
-
-
-func _walk() -> void:
-	if sb == null:
-		return
-	var r := sb.walk_there(selected)
-	_say(str(r["text"]), true)
 
 
 func _book() -> void:

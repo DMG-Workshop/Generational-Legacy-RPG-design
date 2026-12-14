@@ -89,6 +89,9 @@ const LOOK_SHOTS := [
 	["world_map_25d", DESKTOP, false, "worldmap25d"],
 	["world_map_25d_phone", PHONE, true, "worldmap25d"],
 	["world_pin", DESKTOP, false, "worldpin"],
+	["walk_ask", DESKTOP, false, "walkask"],
+	["walk_ask_phone", PHONE, true, "walkask"],
+	["walk_arrived", DESKTOP, false, "walkarrived"],
 	["far_town", DESKTOP, false, "far_town"],
 	["far_town_25d", DESKTOP, false, "far_town25d"],
 	["far_wilds", DESKTOP, false, "far_wilds"],
@@ -476,7 +479,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -697,7 +700,7 @@ func _select_tab(n: Node, name: String) -> void:
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
-	var town := what in ["town", "worldmap", "worldmap25d", "worldpin"]
+	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)
 	if WILDS_SPOTS.has(what):
 		var wa := GameWorldGen.anchor(str(WILDS_SPOTS[what][0]))
@@ -855,6 +858,24 @@ func _open_world(what: String) -> void:
 				if f != null:
 					t.current_tab = f.get_index()
 		await _frames(3)
+	if what == "walkask" or what == "walkarrived":   # (look-only) Walk there to Kingshold: the card asking with the tiles and the time, or the heir arrived
+		scr._open_world_map()
+		await _frames(3)
+		for c in scr.get_children():
+			if c.has_method("select") and c.has_method("_ask_walk"):
+				c.select("kingshold")
+				await _frames(2)
+				(c.find_child("WalkButton", true, false) as Button).pressed.emit()
+				for i in 400:
+					if bool(c.trip.get("done", true)):
+						break
+					await _frames(1)
+				await _frames(2)
+				if what == "walkarrived":
+					GameTravelTime._cache["trip"]["meet_share"] = 0.0   # (no creature on the road for the picture)
+					(c.find_child("WalkGoButton", true, false) as Button).pressed.emit()
+					GameTravelTime._cache["trip"]["meet_share"] = 0.02
+		await _frames(6)
 	if what == "worldmap" or what == "worldmap25d":   # (look-only) the world map with a town's card up (in 2.5D: the relief model, with a pin on Kingshold)
 		if what == "worldmap25d":
 			GameTravel.set_pin(d, "kingshold")
