@@ -173,6 +173,14 @@ static func pace(sb: GameSandbox) -> float:
 	return lerpf(1.0, _by_training(e, "pace"), share(e))
 
 
+## The pace of the mount the heir rides once warmed up (1 on foot): what a long walk ordered from the map pays its days by (GameWalkTrip).
+static func ride_pace(d: GameDynasty) -> float:
+	var e := mounted(d)
+	if e.is_empty():
+		return 1.0
+	return lerpf(1.0, _by_training(e, "pace"), share(e))
+
+
 # ---------------------------------------------------------------- companions
 
 ## The saddles in the heir's pack: one for each rider, the heir and every companion riding.

@@ -250,11 +250,24 @@ static func plan_next(sb: GameSandbox) -> bool:
 		sb.log.append({"kind": "travel", "text": text("walk_shut" if shut else "walk_arrived", v)})
 		sb.cancel_walk()
 		return false
-	var ground := GamePath.world_ground(d)
-	var total := Vector2(stop - sb.heir).length()
+	var leg := next_leg(GamePath.world_ground(d), sb.heir, stop)
+	if not leg.is_empty():
+		sb.route = leg
+		return true
+	sb.log.append({"kind": "travel", "text": text("walk_stalled", v)})
+	sb.cancel_walk()
+	return false
+
+
+## The next leg of a walk from `at` toward `stop` over `ground` (GamePath.world_ground): the tiles to walk, `at` not among them, or [] when
+## no way on is found. Aims `leg_tiles` toward the stop (`leg_tries` aims turned `leg_turn_deg` either way, each gaining at least
+## `leg_min_gain`), or the stop itself when it is within a leg. Pure: the hand walk (plan_next) and a walk ordered from the map
+## (GameWalkTrip) plan the same legs.
+static func next_leg(ground: Dictionary, at: Vector2i, stop: Vector2i) -> Array:
+	var total := Vector2(stop - at).length()
 	var leg := float(setting("leg_tiles"))
 	var step := leg if total > leg else maxf(4.0, total * 0.6)
-	var aim := Vector2(stop - sb.heir).normalized()
+	var aim := Vector2(stop - at).normalized()
 	var cands: Array = []
 	if total <= leg:
 		cands.append(stop)
@@ -262,23 +275,21 @@ static func plan_next(sb: GameSandbox) -> bool:
 	for i in tries:
 		var k := (i + 1) / 2 * (1 if i % 2 == 0 else -1)
 		var dir := aim.rotated(deg_to_rad(float(setting("leg_turn_deg")) * float(k)))
-		var t := Vector2i(roundi(float(sb.heir.x) + dir.x * step), roundi(float(sb.heir.y) + dir.y * step))
+		var t := Vector2i(roundi(float(at.x) + dir.x * step), roundi(float(at.y) + dir.y * step))
 		t = _snap(ground, t)
-		if t != NONE and t != sb.heir and Vector2(stop - t).length() <= total - float(setting("leg_min_gain")):
+		if t != NONE and t != at and Vector2(stop - t).length() <= total - float(setting("leg_min_gain")):
 			cands.append(t)
 	for t in cands:
-		var found := GamePath.find(ground, Vector3i(sb.heir.x, -1, sb.heir.y), Vector3i(t.x, -1, t.y), "walker", int(GameSandbox.setting("route_nodes")))
+		var found := GamePath.find(ground, Vector3i(at.x, -1, at.y), Vector3i(t.x, -1, t.y), "walker", int(GameSandbox.setting("route_nodes")))
 		if not found["found"]:
 			continue
 		var path: Array = found["path"]
-		sb.route = []
+		var out: Array = []
 		for i in range(1, path.size()):
-			sb.route.append(Vector2i(path[i].x, path[i].z))
-		if not sb.route.is_empty():
-			return true
-	sb.log.append({"kind": "travel", "text": text("walk_stalled", v)})
-	sb.cancel_walk()
-	return false
+			out.append(Vector2i(path[i].x, path[i].z))
+		if not out.is_empty():
+			return out
+	return []
 
 
 ## The nearest walkable tile to `t` (within `snap_tiles`), or NONE.

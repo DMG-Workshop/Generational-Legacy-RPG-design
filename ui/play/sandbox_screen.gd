@@ -343,7 +343,7 @@ func _process(delta: float) -> void:
 		sb.step(1)
 		_tick_wait += float(GameSandbox.setting("tick_seconds"))
 	_drop_news()
-	var lines := GameClock.feed(d, delta * sb.time_flow())
+	var lines := sb.feed_clock(delta)   # the years of a step walked on the open world are paid by distance (GameSandbox.move); the day runs on
 	for e in lines:
 		last_line = str(e.get("text", e)) if e is Dictionary else str(e)
 	_save_wait -= delta
