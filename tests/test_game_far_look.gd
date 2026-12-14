@@ -192,8 +192,9 @@ func test_mouth_25d() -> void:
 	# A chunk with no far dungeon draws none; the home map's chunks are as before.
 	var empty := v.chunk_meshes(c + Vector2i(12, 12))
 	var hm := v.chunk_meshes(Vector2i(4, 4))
-	ok(int(empty["faces"].get("mouth", 0)) == 0 or not GameDelve.mouths_near(d, (c.x + 12) * n + n / 2, (c.y + 12) * n + n / 2, float(n)).any(func(q): return q.has("name")), "a chunk with no far dungeon draws no mouth")
-	ok(int(hm["faces"].get("mouth", 0)) == 0, "the home map draws no far mouth")
+	ok((int(empty["faces"].get("mouth", 0)) == 0) == World3DView.mouths_in(d, Rect2i((c.x + 12) * n, (c.y + 12) * n, n, n)).is_empty(), "a chunk with no way down draws no mouth")
+	var hways := World3DView.mouths_in(d, Rect2i(4 * n, 4 * n, n, n))
+	ok(not hways.any(func(q): return str(q["kind"]) == "dungeon") and (int(hm["faces"].get("mouth", 0)) > 0) == not hways.is_empty(), "the home map draws no far mouth, only its own ways down: %s" % str(hways))
 	v.queue_free()
 	# Entered from the 2.5D view as from above: Use on the mouth goes down, and the cave is drawn as a mine.
 	sb.heir = Vector2i(mx, mz)
