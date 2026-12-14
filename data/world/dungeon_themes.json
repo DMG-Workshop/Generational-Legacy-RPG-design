@@ -1,5 +1,5 @@
 {
-  "note": "Dungeon looks (core/game/game_dungeon_art.gd, ui/play/dungeon_view.gd, ui/play/dungeon_entrance_art.gd; checked by tools/check_data.gd). `dungeons` gives each dungeon place its theme. A theme has a `palette` (a character is a colour) and 8 by 8 pixel `glyphs` ('.' is clear): the floor in three looks (floor_a, floor_b, floor_c, chosen by a hash of the tile), wall_face (a wall with floor to its south), wall_top, door, exit, and the props it uses. `shared.containers` are the shapes of the loot containers (chest, crate, rack, hoard, urn, sarcophagus, each closed and `_open`), coloured by the theme's `containers` colours (M main, N dark, H light, T trim, P black). `propdefs` say what each prop is (name, whether it blocks the way, the radius of light it gives, whether it hangs on a wall). `ambient` rules place props from the dungeon's id alone (`where`: floor, edge, corner, center, pillar, head, wall_north; `roles` limits them to rooms of those roles). `light` is the darkness (0 to 1), the heir's own light radius in tiles and a tint. `entrance` is the dungeon's door drawn on the open world, w by h tiles of 16 pixels, the door tile at the bottom middle. Nothing here is saved or random.",
+  "note": "Dungeon looks (core/game/game_dungeon_art.gd, ui/play/dungeon_view.gd, ui/play/dungeon_entrance_art.gd; checked by tools/check_data.gd). `dungeons` gives each dungeon place its theme. A theme has a `palette` (a character is a colour) and 8 by 8 pixel `glyphs` ('.' is clear): the floor in three looks (floor_a, floor_b, floor_c, chosen by a hash of the tile), wall_face (a wall with floor to its south), wall_top, door, exit, and the props it uses. `shared.containers` are the shapes of the loot containers (chest, crate, rack, hoard, urn, sarcophagus, each closed and `_open`), coloured by the theme's `containers` colours (M main, N dark, H light, T trim, P black). `propdefs` say what each prop is (name, whether it blocks the way, the radius of light it gives, whether it hangs on a wall). `ambient` rules place props from the dungeon's id alone (`where`: floor, edge, corner, center, pillar, head, wall_north; `roles` limits them to rooms of those roles). `light` is the darkness (0 to 1), the heir's own light radius in tiles and a tint. `styles` weigh the ways a world's plan joins the rooms (the `plans` of dungeons.json: cavern, grid, tunnels). `entrance` is the dungeon's door drawn on the open world, w by h tiles of 16 pixels, the door tile at the bottom middle. Nothing here is saved or random.",
   "dungeons": {
     "goblin_warrens": "warren",
     "hollow_barrow": "barrow",
@@ -28,6 +28,7 @@
     "warren": {
       "name": "Warren",
       "about": "Packed earth, bones and crude torches: a goblin warren.",
+      "styles": {"tunnels": 3, "cavern": 2},
       "palette": {
         "a": "#3a2a1a",
         "b": "#52402a",
@@ -232,6 +233,7 @@
     "barrow": {
       "name": "Barrow",
       "about": "Flagstones, sarcophagi, urns and candles: a king's tomb.",
+      "styles": {"grid": 3, "tunnels": 1},
       "palette": {
         "a": "#2a2c34",
         "b": "#3c4048",
@@ -448,6 +450,7 @@
     "ember": {
       "name": "Ember",
       "about": "Cracked obsidian lit by lava: a smoking mountain's forge-halls.",
+      "styles": {"cavern": 3, "tunnels": 2},
       "palette": {
         "a": "#1e1816",
         "b": "#2c2422",
@@ -661,6 +664,7 @@
     "temple": {
       "name": "Sunken temple",
       "about": "Green-stained flagstones and standing water: a drowned shrine.",
+      "styles": {"grid": 3, "cavern": 1},
       "palette": {
         "a": "#1c3236",
         "b": "#2c4a4a",
@@ -868,6 +872,7 @@
     "halls": {
       "name": "Dwarf halls",
       "about": "Carved stone, forges and rune pillars: abandoned dwarf-halls.",
+      "styles": {"grid": 3, "cavern": 1},
       "palette": {
         "a": "#2c2c34",
         "b": "#44444e",
@@ -1086,6 +1091,7 @@
     "rift": {
       "name": "Rift",
       "about": "Shards of void-crystal over a floor that is not quite there.",
+      "styles": {"cavern": 3, "tunnels": 1},
       "palette": {
         "a": "#14101e",
         "b": "#201a30",

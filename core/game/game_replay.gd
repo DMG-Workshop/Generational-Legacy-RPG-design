@@ -287,9 +287,12 @@ static func found(s: Dictionary) -> GameDynasty:
 
 
 ## A short fingerprint of everything a run has made so far: the dynasty as it would be saved (a fight in
-## progress included) and the state of its dice.
+## progress included) and the state of its dice. Not `delve_gen` (how the dungeons are laid out, GameDungeonPlan): every house founded
+## now has it, no command reads it, and replays recorded before it must still match.
 static func fingerprint(d: GameDynasty) -> String:
-	return (JSON.stringify(d.to_save(), "", true) + "|" + str(d.rng.state)).sha256_text().substr(0, 16)
+	var saved := d.to_save()
+	saved.erase("delve_gen")
+	return (JSON.stringify(saved, "", true) + "|" + str(d.rng.state)).sha256_text().substr(0, 16)
 
 
 static func _no(why: String) -> Dictionary:

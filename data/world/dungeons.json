@@ -1,5 +1,5 @@
 {
- "note": "What is in each dungeon (core/game/game_dungeons.gd, checked by tools/check_data.gd). A dungeon's rooms have a `role` in spaces.json `rooms`; here each dungeon says, per role, who lives in such a room (`foes`: how many, from a weighted pool; a creature appears only in its own era, and the dungeon's `fallback` pool is used when none of the pool is of the era), what stands in it (`containers`: a kind and a loot tier from data/items/dungeon_loot.json), what is hidden in it (`traps`, from `traps` below) and `features` (a prop of the theme the heir can use: a shrine that heals, or an inscription). The lair boss of a dungeon is the creature world.json gives as its `lair`, put in its boss_lair room when it is stirring. Where things stand is worked out from the dungeon's id alone (the same every game); who is met and what is found use dice keyed on the seed, never the dynasty's. What the heir has opened, sprung, used or killed is saved in the dynasty's `dungeon_marks` (only once something is) and comes back after `refill_years` or `foe_years` of the world's calendar.",
+ "note": "What is in each dungeon (core/game/game_dungeons.gd, checked by tools/check_data.gd). A dungeon's rooms have a `role` in spaces.json `rooms`; here each dungeon says, per role, who lives in such a room (`foes`: how many, from a weighted pool; a creature appears only in its own era, and the dungeon's `fallback` pool is used when none of the pool is of the era), what stands in it (`containers`: a kind and a loot tier from data/items/dungeon_loot.json), what is hidden in it (`traps`, from `traps` below) and `features` (a prop of the theme the heir can use: a shrine that heals, or an inscription). The lair boss of a dungeon is the creature world.json gives as its `lair`, put in its boss_lair room when it is stirring. Where things stand is worked out from the dungeon's id and the world's seed (`plans` below: every new game lays its dungeons out anew; a save from before keeps the authored floors of spaces.json and the old spots); who is met and what is found use dice keyed on the seed, never the dynasty's. What the heir has opened, sprung, used or killed is saved in the dynasty's `dungeon_marks` (only once something is) and comes back after `refill_years` or `foe_years` of the world's calendar.",
  "settings": {
   "refill_years": 30.0,
   "foe_years": 12.0,
@@ -435,7 +435,36 @@
       }
      ]
     }
-   }
+   },
+   "extra_rooms": [
+    {
+     "id": "side_burrow",
+     "name": "Side burrow",
+     "role": "nest",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "id": "lookout",
+     "name": "Lookout",
+     "role": "guard_room",
+     "size": [
+      3,
+      3
+     ]
+    },
+    {
+     "id": "loot_pile",
+     "name": "Loot pile",
+     "role": "armoury",
+     "size": [
+      3,
+      4
+     ]
+    }
+   ]
   },
   "hollow_barrow": {
    "locks": [
@@ -849,7 +878,36 @@
       }
      ]
     }
-   }
+   },
+   "extra_rooms": [
+    {
+     "id": "side_crypt",
+     "name": "Side crypt",
+     "role": "crypt",
+     "size": [
+      5,
+      3
+     ]
+    },
+    {
+     "id": "rat_hole",
+     "name": "Rat hole",
+     "role": "nest",
+     "size": [
+      3,
+      3
+     ]
+    },
+    {
+     "id": "watch_niche",
+     "name": "Watch niche",
+     "role": "guard_room",
+     "size": [
+      4,
+      3
+     ]
+    }
+   ]
   },
   "emberpeak": {
    "locks": [
@@ -1259,7 +1317,36 @@
       }
      ]
     }
-   }
+   },
+   "extra_rooms": [
+    {
+     "id": "cinder_hall",
+     "name": "Cinder hall",
+     "role": "guard_room",
+     "size": [
+      5,
+      3
+     ]
+    },
+    {
+     "id": "ash_nest",
+     "name": "Ash nest",
+     "role": "nest",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "id": "smelter",
+     "name": "Smelter",
+     "role": "forge",
+     "size": [
+      4,
+      3
+     ]
+    }
+   ]
   },
   "sunken_temple": {
    "locks": [
@@ -1653,7 +1740,36 @@
       }
      ]
     }
-   }
+   },
+   "extra_rooms": [
+    {
+     "id": "flooded_cloister",
+     "name": "Flooded cloister",
+     "role": "cistern",
+     "size": [
+      5,
+      3
+     ]
+    },
+    {
+     "id": "eel_pit",
+     "name": "Eel pit",
+     "role": "nest",
+     "size": [
+      3,
+      4
+     ]
+    },
+    {
+     "id": "vestry",
+     "name": "Vestry",
+     "role": "armoury",
+     "size": [
+      3,
+      3
+     ]
+    }
+   ]
   },
   "deepstone_halls": {
    "locks": [
@@ -2118,7 +2234,36 @@
       }
      ]
     }
-   }
+   },
+   "extra_rooms": [
+    {
+     "id": "side_forge",
+     "name": "Side forge",
+     "role": "forge",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "id": "guard_post",
+     "name": "Guard post",
+     "role": "guard_room",
+     "size": [
+      3,
+      3
+     ]
+    },
+    {
+     "id": "cave_in",
+     "name": "Cave-in",
+     "role": "nest",
+     "size": [
+      4,
+      4
+     ]
+    }
+   ]
   },
   "the_rift": {
    "locks": [
@@ -2502,6 +2647,123 @@
       }
      ]
     }
+   },
+   "extra_rooms": [
+    {
+     "id": "rift_scar",
+     "name": "Rift scar",
+     "role": "nest",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "id": "broken_camp",
+     "name": "Broken camp",
+     "role": "barracks",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "id": "lost_post",
+     "name": "Lost post",
+     "role": "guard_room",
+     "size": [
+      3,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "plans": {
+  "note": "Each world lays its dungeons out anew from its seed (core/game/game_dungeon_plan.gd; a save without `delve_gen` keeps the authored floors of spaces.json). The authored rooms keep their ids, names and roles, the lock doors still join the same two rooms and every room stays on the same side of each lock, so the boss, the unique loot, the people and the key puzzle are the dungeon's own; what moves is the rooms' sizes and places, the corridors and loops, and which room a key lies in (one no deeper behind the locks than the authored one). A plan drops `drop` rooms that hold nothing the dungeon needs (never below `min_rooms`) and adds `extra` of the dungeon's `extra_rooms` (never above `max_rooms`). The theme's `styles` (dungeon_themes.json) weigh which way the rooms are joined: `door_only` the share of rooms set wall to wall behind one door, else a corridor of `corridor` cells (the door at its far end) with `bends` turns; `jitter` grows or shrinks each side, `odd` keeps the sides odd and `centered` puts every door in the middle of its wall (a grid), `chain` is the share of rooms hung on the room placed last (long winding runs), `loops` how many extra ways join two rooms behind the same locks. A plan that does not fit in `tries` per room is tried again, up to `attempts`, then the authored floor is used.",
+  "attempts": 24,
+  "tries": 40,
+  "min_size": 3,
+  "max_size": 8,
+  "min_rooms": 6,
+  "max_rooms": 10,
+  "drop": [
+   0,
+   2
+  ],
+  "extra": [
+   0,
+   2
+  ],
+  "styles": {
+   "cavern": {
+    "name": "Cavern",
+    "jitter": [
+     0,
+     2
+    ],
+    "odd": false,
+    "centered": false,
+    "door_only": 0.6,
+    "corridor": [
+     2,
+     3
+    ],
+    "bends": [
+     0,
+     1
+    ],
+    "chain": 0.15,
+    "loops": [
+     1,
+     3
+    ]
+   },
+   "grid": {
+    "name": "Crypt grid",
+    "jitter": [
+     -1,
+     1
+    ],
+    "odd": true,
+    "centered": true,
+    "door_only": 0.0,
+    "corridor": [
+     2,
+     3
+    ],
+    "bends": [
+     0,
+     0
+    ],
+    "chain": 0.0,
+    "loops": [
+     1,
+     3
+    ]
+   },
+   "tunnels": {
+    "name": "Winding tunnels",
+    "jitter": [
+     -1,
+     0
+    ],
+    "odd": false,
+    "centered": false,
+    "door_only": 0.1,
+    "corridor": [
+     4,
+     8
+    ],
+    "bends": [
+     1,
+     2
+    ],
+    "chain": 0.6,
+    "loops": [
+     0,
+     1
+    ]
    }
   }
  },

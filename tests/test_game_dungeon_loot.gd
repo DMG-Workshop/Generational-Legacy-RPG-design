@@ -62,6 +62,7 @@ func test_pure() -> void:
 	d.world.year += float(GameDungeons.setting("refill_years")) + 1.0
 	ok(GameDungeonLoot.cycle_of(d) == 1 and GameDungeonLoot.roll(d, "hollow_barrow", "bone_vault#0", "rich") != a, "a refilled container gives new things (the cycle moves with the calendar)")
 	ok(GameDungeonLoot.roll(d, "nowhere", "x#0", "rich")["gold"] == 0 and GameDungeonLoot.roll(d, "emberpeak", "x#0", "golden")["items"].is_empty(), "an unknown dungeon or tier gives nothing")
+	GameDungeonPlan.use(0, 0)   # the authored floor (a new game's own plan is checked in test_game_dungeon_plan.gd)
 	ok(GameDungeonLoot.depth_of("hollow_barrow", "antechamber#0") == 0 and GameDungeonLoot.depth_of("hollow_barrow", "tomb#0") == 2, "the depth of a room is its doors from the entrance")
 
 

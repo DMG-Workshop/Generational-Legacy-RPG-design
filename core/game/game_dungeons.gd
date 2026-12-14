@@ -52,6 +52,8 @@ static func _key(x: int, z: int) -> String:
 
 
 static func _hash(tags: Array) -> int:
+	if GameDungeonPlan.active():   # a world laid out by its seed: the spots move with the seed too
+		return absi(hash([GameDungeonPlan.seed_now()] + tags))
 	return absi(hash(tags))
 
 
@@ -66,8 +68,9 @@ static func layout(space_id: String) -> Dictionary:
 	var place := place_of(space_id)
 	if place == "":
 		return {}
-	if _layouts.has(place):
-		return _layouts[place]
+	var ck := place + "|" + GameDungeonPlan.context()
+	if _layouts.has(ck):
+		return _layouts[ck]
 	var cells := GameInterior.cells(space_id)
 	var out := {"containers": [], "traps": [], "foes": [], "boss": {}, "features": [], "locks": [], "people": [], "solid": {}, "reserved": {}}
 	var near_door := {}
@@ -117,7 +120,7 @@ static func layout(space_id: String) -> Dictionary:
 					break
 		# a key lies in a container of its room (placed first, so no other container takes its spot)
 		for kspec in data()["dungeons"][place].get("keys", []):
-			if str(kspec["room"]) != rid:
+			if GameDungeonPlan.key_room(place, kspec) != rid:
 				continue
 			for c in edge:
 				if out["reserved"].has(_key(c.x, c.y)):
@@ -179,8 +182,15 @@ static func layout(space_id: String) -> Dictionary:
 		var at := _door_between(space_id, str(lk["door"][0]), str(lk["door"][1]))
 		if at != Vector2i(-9999, -9999):
 			out["locks"].append({"id": str(lk["id"]), "x": at.x, "z": at.y, "key": str(lk["key"]), "name": str(lk["name"]), "rooms": [str(lk["door"][0]), str(lk["door"][1])]})
-	_layouts[place] = out
+	if _layouts.size() > 200:
+		_layouts = {}
+	_layouts[ck] = out
 	return out
+
+
+## Lets the layout of a dungeon in the world in use go (GameDungeonPlan, a plan that did not hold).
+static func forget_layout(place: String) -> void:
+	_layouts.erase(place + "|" + GameDungeonPlan.context())
 
 
 ## The cell of the door between two rooms of a plan, or (-9999, -9999) when there is none.
@@ -249,6 +259,8 @@ static func still_connected(cells: Dictionary, solid: Dictionary) -> bool:
 ## of the art as `prop` cells that cannot be stood on. Given the dynasty, a door whose key has not been used is `locked`, a cell
 ## that cannot be stood on either (it is `door` once opened).
 static func walk_cells(space_id: String, d: GameDynasty = null) -> Dictionary:
+	if d != null:
+		GameDungeonPlan.use_world(d)
 	var cells := GameInterior.cells(space_id)
 	if not is_dungeon(space_id):
 		return cells
@@ -274,6 +286,7 @@ static func inhabitants(d: GameDynasty, space_id: String) -> Array:
 	var out: Array = []
 	if place == "":
 		return out
+	GameDungeonPlan.use_world(d)
 	var lay := layout(space_id)
 	var tables: Dictionary = data()["dungeons"][place]["roles"]
 	var era := d.era_gen()
@@ -636,7 +649,17 @@ static func step_on(d: GameDynasty, space_id: String, x: int, z: int, warded: bo
 
 # ---------------------------------------------------------------- the data
 
+## Checks the authored data (the floors of spaces.json, whatever world is in use: GameDungeonPlan checks the plans).
 static func validate() -> Array:
+	var keep_seed := GameDungeonPlan.seed_now()
+	var keep_gen := GameDungeonPlan.gen_now()
+	GameDungeonPlan.use(0, 0)
+	var bad := _validate()
+	GameDungeonPlan.use(keep_seed, keep_gen)
+	return bad
+
+
+static func _validate() -> Array:
 	var bad: Array = []
 	var dat := data()
 	for k in ["settings", "roles", "kinds", "traps", "dungeons", "text"]:

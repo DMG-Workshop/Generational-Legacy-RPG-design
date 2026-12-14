@@ -290,6 +290,80 @@ static func _dress(d: GameDynasty, id: String, cells: Dictionary, circles: Array
 			cells[k] = "stalagmite"
 
 
+## A style from `{id: {weight, ...}}` or `{id: weight}`, by a keyed hash of the seed and the place.
+static func _style(d: GameDynasty, table: Dictionary, tag: String, a: int, b: int, c: int) -> String:
+	var total := 0.0
+	for k in table:
+		total += float(table[k]["weight"]) if typeof(table[k]) == TYPE_DICTIONARY else float(table[k])
+	var roll := _u(d, tag + "_style", a, b, c) * total
+	for k in table:
+		roll -= float(table[k]["weight"]) if typeof(table[k]) == TYPE_DICTIONARY else float(table[k])
+		if roll < 0.0:
+			return str(k)
+	return str(table.keys().back())
+
+
+## The holes of a styled cave: as `_circles`, with the style's counts, radii and step (`alternate`: every other hole small; `turn`: each
+## hole goes on from the last at most this share of a turn off the way it went, a winding run).
+static func _styled_circles(d: GameDynasty, tag: String, a: int, b: int, c: int, st: Dictionary, lo: Vector2, hi: Vector2, first: Vector2) -> Array:
+	var out: Array = []
+	var n := _span(d, tag + "sn", a, b, c, st["circles"])
+	var r0 := float(st["radius"][0])
+	var r1 := float(st["radius"][1])
+	var at := first
+	var ang := TAU * _u(d, tag + "sa", a, b, c)
+	for i in n:
+		var u := _u(d, tag + "sr%d" % i, a, b, c)
+		if bool(st.get("alternate", false)):
+			u = u * 0.35 if i % 2 == 1 else 0.6 + 0.4 * u
+		var r := r0 + (r1 - r0) * u
+		if i > 0:
+			var prev: Vector3 = out.back()
+			if st.has("turn"):   # a winding run: each hole turns a little from the way the last went
+				ang += (_u(d, tag + "sa%d" % i, a, b, c) - 0.5) * 2.0 * float(st["turn"]) * TAU
+			else:
+				ang = TAU * _u(d, tag + "sa%d" % i, a, b, c)
+			at = Vector2(prev.x, prev.y) + Vector2(cos(ang), sin(ang)) * (prev.z + r) * 0.5 * float(st["step"])
+		at = Vector2(clampf(at.x, lo.x + r, hi.x - r), clampf(at.y, lo.y + r, hi.y - r))
+		out.append(Vector3(at.x, at.y, r))
+	return out
+
+
+## Fills in the floor of a cave cut off from `start` (or the floor nearest it), and the stalagmites and pool that only touched that floor:
+## the cave is one piece to walk.
+static func _keep_joined(cells: Dictionary, start: Vector2i) -> void:
+	var s := start
+	if str(cells.get(_key(s.x, s.y), "")) != "cave_floor":
+		var best := 1e9
+		for k in cells:
+			var p := GameInterior._parse(k)
+			if str(cells[k]) == "cave_floor" and Vector2(p - start).length() < best:
+				best = Vector2(p - start).length()
+				s = p
+	var seen := {_key(s.x, s.y): true}
+	var stack: Array = [s]
+	while not stack.is_empty():
+		var c: Vector2i = stack.pop_back()
+		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + dir
+			var nk := _key(n.x, n.y)
+			if not seen.has(nk) and str(cells.get(nk, "")) == "cave_floor":
+				seen[nk] = true
+				stack.append(n)
+	for k in cells.keys():
+		if seen.has(k):
+			continue
+		if str(cells[k]) == "cave_floor":
+			cells.erase(k)
+			continue
+		var p := GameInterior._parse(k)
+		var near := false
+		for a in GameInterior.AROUND:
+			near = near or seen.has(_key(p.x + a.x, p.y + a.y))
+		if not near:
+			cells.erase(k)
+
+
 ## The cave a box of the ground holds: {id, kind "cave", y, cells {"x,z": cave_floor | stalagmite | pool}, circles}, or {}.
 static func cave_pocket(d: GameDynasty, bx: int, by: int, bz: int) -> Dictionary:
 	var id := "c:%d,%d,%d" % [bx, by, bz]
@@ -309,10 +383,20 @@ static func cave_pocket(d: GameDynasty, bx: int, by: int, bz: int) -> Dictionary
 		var lo := Vector2(bx * block + 1, bz * block + 1)
 		var hi := Vector2((bx + 1) * block - 1, (bz + 1) * block - 1)
 		var first := lo + (hi - lo) * Vector2(0.3 + 0.4 * _u(d, "cave_x", bx, by, bz), 0.3 + 0.4 * _u(d, "cave_z", bx, by, bz))
-		var circles := _circles(d, "cave", bx, by, bz, cv["circles"], cv["radius"], float(cv["step"]), lo, hi, first)
+		var circles: Array = []
+		var style := ""
+		if d.delve_gen >= 1:   # a world laid out by its seed (GameDungeonPlan): one of the styles
+			style = _style(d, cv["styles"], "cave", bx, by, bz)
+			circles = _styled_circles(d, "cave", bx, by, bz, cv["styles"][style], lo, hi, first)
+		else:
+			circles = _circles(d, "cave", bx, by, bz, cv["circles"], cv["radius"], float(cv["step"]), lo, hi, first)
 		var cells := _fill(d, id, circles, "cave_floor")
 		_dress(d, id, cells, circles, cv, Vector2i(-99999, -99999))
+		if d.delve_gen >= 1:
+			_keep_joined(cells, Vector2i(int(floor(circles[0].x)), int(floor(circles[0].y))))
 		out = {"id": id, "kind": "cave", "y": y, "cells": cells, "circles": circles}
+		if style != "":
+			out["style"] = style
 	_pockets[ck] = out
 	return out
 
@@ -369,13 +453,26 @@ static func mouth_pocket(d: GameDynasty, mx: int, mz: int) -> Dictionary:
 		return _pockets[ck]
 	var mc := cfg("mouths")
 	var reach := float(mc["radius"][1]) * (1.0 + float(cfg("caves")["step"])) * float(mc["circles"][1]) + 1.0
+	var style := ""
+	if d.delve_gen >= 1:   # a world laid out by its seed: one of the styles, within the half cell natural_at looks in
+		style = _style(d, mc["styles"], "mouth", mx, 0, mz)
+		var sr: Dictionary = mc["styles"][style]
+		reach = minf(float(sr["radius"][1]) * (1.0 + float(sr["step"])) * float(sr["circles"][1]) + 1.0, float(mc["cell"]) * 0.5 - 2.0)
 	var lo := Vector2(mx - reach, mz - reach)
 	var hi := Vector2(mx + reach + 1, mz + reach + 1)
-	var circles := _circles(d, "mouth", mx, 0, mz, mc["circles"], mc["radius"], float(cfg("caves")["step"]), lo, hi, Vector2(float(mx) + 0.5, float(mz) + 0.5))
+	var circles: Array = []
+	if style != "":
+		circles = _styled_circles(d, "mouth", mx, 0, mz, mc["styles"][style], lo, hi, Vector2(float(mx) + 0.5, float(mz) + 0.5))
+	else:
+		circles = _circles(d, "mouth", mx, 0, mz, mc["circles"], mc["radius"], float(cfg("caves")["step"]), lo, hi, Vector2(float(mx) + 0.5, float(mz) + 0.5))
 	var cells := _fill(d, id, circles, "cave_floor")
 	cells[_key(mx, mz)] = "cave_floor"
 	_dress(d, id, cells, circles, cfg("caves"), Vector2i(mx, mz))
+	if style != "":
+		_keep_joined(cells, Vector2i(mx, mz))
 	var out := {"id": id, "kind": "mouth", "y": 0, "cells": cells, "circles": circles, "door": Vector2i(mx, mz)}
+	if style != "":
+		out["style"] = style
 	_pockets[ck] = out
 	return out
 
@@ -397,12 +494,22 @@ static func vault_pocket(d: GameDynasty, bx: int, by: int, bz: int) -> Dictionar
 		var x0 := bx * block + 2 + int(_u(d, "vault_x", bx, by, bz) * float(block - w - 4))
 		var z0 := bz * block + 2 + int(_u(d, "vault_z", bx, by, bz) * float(block - h - 4))
 		var cells := {}
+		var chest := Vector2i(x0 + w / 2, z0 + h / 2)
+		var shape := "hall"
+		if d.delve_gen >= 1:   # a world laid out by its seed: a hall, a pillared hall or a cross
+			shape = _style(d, vc["shapes"], "vault", bx, by, bz)
 		for dx in w:
 			for dz in h:
-				cells[_key(x0 + dx, z0 + dz)] = "vault_floor"
-		var chest := Vector2i(x0 + w / 2, z0 + h / 2)
+				var c := Vector2i(x0 + dx, z0 + dz)
+				if shape == "pillars" and dx % 3 == 1 and dz % 3 == 1 and absi(c.x - chest.x) + absi(c.y - chest.y) > 1:
+					continue
+				if shape == "cross" and absi(c.x - chest.x) > maxi(1, w / 4) and absi(c.y - chest.y) > maxi(1, h / 4):
+					continue
+				cells[_key(c.x, c.y)] = "vault_floor"
 		cells[_key(chest.x, chest.y)] = "chest"
 		out = {"id": id, "kind": "vault", "y": y, "cells": cells, "chest": chest}
+		if d.delve_gen >= 1:
+			out["shape"] = shape
 	_pockets[ck] = out
 	return out
 
@@ -1248,6 +1355,29 @@ static func validate() -> Array:
 			bad.append("mining.json: vaults.from must be within max_depth and the chances 0 to 1")
 		if int(vc["gold"][0]) < 0 or int(vc["gold"][1]) < int(vc["gold"][0]) or int(vc["items"]) < 0 or float(vc["boost"]) <= 0.0:
 			bad.append("mining.json: vaults gold must be [min, max] from 0, items 0 or more and boost above 0")
+	# the styles of a world laid out by its seed (delve_gen)
+	for pair in [["caves", cv], ["mouths", mo]]:
+		var styles: Variant = (pair[1] as Dictionary).get("styles")
+		if typeof(styles) != TYPE_DICTIONARY or (styles as Dictionary).is_empty():
+			bad.append("mining.json: %s.styles is missing" % pair[0])
+			continue
+		for s in styles:
+			var st: Dictionary = styles[s]
+			var good := float(st.get("weight", 0)) > 0.0 and float(st.get("step", 0)) > 0.0 and float(st.get("step", 9)) < 1.8
+			for k in ["circles", "radius"]:
+				var v: Variant = st.get(k)
+				good = good and typeof(v) == TYPE_ARRAY and (v as Array).size() == 2 and float(v[0]) >= 1.0 and float(v[1]) >= float(v[0])
+			if good and str(pair[0]) == "caves" and float(st["radius"][1]) * 2.0 + 2.0 >= float(cv.get("block", 0)):
+				good = false
+			if not good:
+				bad.append("mining.json: %s.styles.%s needs a weight, circles and radius [min, max] from 1, a step above 0 and under 1.8 (each hole meets the last), and holes that fit the block" % [pair[0], s])
+	var shapes: Variant = vc.get("shapes")
+	if typeof(shapes) != TYPE_DICTIONARY or (shapes as Dictionary).is_empty():
+		bad.append("mining.json: vaults.shapes is missing")
+	else:
+		for s in shapes:
+			if str(s) not in ["hall", "pillars", "cross"] or float(shapes[s]) <= 0.0:
+				bad.append("mining.json: vaults.shapes has '%s' (hall, pillars or cross, with a weight above 0)" % s)
 	# finds and uniques
 	for row in dat["finds"]:
 		var id := str(row.get("id", ""))

@@ -259,7 +259,17 @@ static func _give_item(d: GameDynasty, id: String) -> String:
 
 # ---------------------------------------------------------------- the data
 
+## Checks the authored data (the floors of spaces.json, whatever world is in use).
 static func validate() -> Array:
+	var keep_seed := GameDungeonPlan.seed_now()
+	var keep_gen := GameDungeonPlan.gen_now()
+	GameDungeonPlan.use(0, 0)
+	var bad := _validate()
+	GameDungeonPlan.use(keep_seed, keep_gen)
+	return bad
+
+
+static func _validate() -> Array:
 	var bad: Array = []
 	var dat := data()
 	for k in ["settings", "tiers", "kinds", "dungeons"]:
