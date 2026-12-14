@@ -626,6 +626,7 @@ func _realm_contact() -> bool:
 	var fight := d.start_encounter(ids, "", 1.0, levels, keys)
 	if fight == null:
 		return false
+	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
 	d.sandbox_escape = {"x": outside.x, "z": outside.y, "space": space}
 	for a in gone:
 		denizens.erase(a)
@@ -1570,6 +1571,7 @@ func _contact() -> bool:
 	var fight := d.start_encounter(ids, "", 1.0, levels, tiles)
 	if fight == null:
 		return false
+	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
 	var away := _escape_tile(Vector2(float(creatures[first]["x"]), float(creatures[first]["z"])))
 	var by_fire := GameCamp.escape_tile(self)   # a fight fled from ends beside the camp, when there is one
 	if not GameWorldGen.is_nowhere(by_fire):
@@ -1726,6 +1728,7 @@ func begin_landmark_fight(lm: Dictionary, plan: Dictionary) -> bool:
 	var fight := d.start_encounter(plan["foes"], str(lm["area"]), float(plan["level_mult"]), [], keys)
 	if fight == null:
 		return false
+	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
 	GameWildsFights.mark_fought(d, lm)
 	fight_spots = [Vector2(float(lm["x"]) + 0.5, float(lm["z"]) + 0.5)]
 	fight_site = {"id": str(lm["id"]), "lm": lm, "foes": plan["foes"]}
@@ -1847,6 +1850,7 @@ func _dungeon_contact() -> bool:
 		fight = d.start_encounter(ids, place, 1.0, [], gone.map(func(a): return [place, str(a["room"]), str(a["key"])]))
 	if fight == null:
 		return false
+	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
 	d.sandbox_escape = {"x": outside.x, "z": outside.y, "space": space}
 	for a in gone:
 		denizens.erase(a)

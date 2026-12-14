@@ -61,10 +61,9 @@ func _build() -> void:
 
 
 ## The words of a route's row, the same for every kind (a home town, a far place, a beacon): the tiles and the gold grouped in
-## thousands, the hours to a tenth (grouped too).
+## thousands, the time in days, weeks, months or years (GameTravelTime.words).
 static func row_vals(r: Dictionary) -> Dictionary:
-	var h := "%.1f" % float(r["hours"])
-	return {"name": r["name"], "tiles": GameText.num(int(r["tiles"])), "dir": r["dir"], "hours": GameText.group_numbers(h), "gold": GameText.num(int(r["gold"]))}
+	return {"name": r["name"], "tiles": GameText.num(int(r["tiles"])), "dir": r["dir"], "time": GameTravelTime.words(float(r.get("days", 0.0))), "gold": GameText.num(int(r["gold"]))}
 
 
 ## One town to fly to: the time and the upkeep, a Fly key and, when shut, the reason under it.

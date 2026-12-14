@@ -502,8 +502,7 @@ func test_fly_town() -> void:
 	var paid := gold - d.heir.gold
 	ok(paid == GameAirship.upkeep(d, "skiff") * GameFarTravel.trips(n) and paid > GameAirship.upkeep(d, "skiff"), "the upkeep scales with the distance: %d gold for %d tiles" % [paid, n])
 	var secs := d.world_seconds - ws
-	ok(secs > 0.0 and absf(secs - GameFarTravel.trip_seconds(n, 0.05)) < 1.0, "the clock runs the trip (%.1f s)" % secs)
-	ok(secs < float(n) * 0.05 * 0.2, "far trips cruise: much quicker than the home pace (%.1f s of %.1f)" % [secs, float(n) * 0.05])
+	ok(secs > 0.0 and absf(secs - GameTravelTime.seconds("airship", n, GameAirship.pace("skiff"))) < 0.01, "the clock runs the trip at the airship's days a tile (%.1f s)" % secs)
 	var ground := GamePath.world_ground(d)
 	ok(GameFarTravel.standable(ground, s.heir), "the heir is set down on dry, clear ground at %s" % str(s.heir))
 	ok(Vector2(s.heir - GameAirship.mast(id)).length() <= 12.0, "beside the far mast")
@@ -620,13 +619,11 @@ func test_beacons() -> void:
 func test_costs() -> void:
 	var d := _fresh(7)
 	ok(GameFarTravel.trips(1) == 1 and GameFarTravel.trips(1500) == 1 and GameFarTravel.trips(1501) == 2 and GameFarTravel.trips(64000) == 43, "an upkeep for each 1,500 tiles started: %d for 64,000" % GameFarTravel.trips(64000))
-	ok(is_equal_approx(GameFarTravel.trip_seconds(900, 0.05), 45.0), "a trip within the home map's reach takes the hull's pace (%.2f s)" % GameFarTravel.trip_seconds(900, 0.05))
-	var far := GameFarTravel.trip_seconds(64000, 0.05)
-	ok(far < 400.0 and far > 100.0, "half the world is a few years of the clock, not a lifetime (%.0f s)" % far)
-	ok(GameFarTravel.trip_seconds(128000, 0.05) < 800.0, "the whole world too")
-	ok(GameFarTravel.trip_seconds(100, 0.05) == 5.0, "short trips are unchanged")
-	var hours := GameAirship.hours_of(far)
-	ok(hours > 10.0 and hours < 100.0, "and a day-clock of a day or two (%.1f hours)" % hours)
+	var near_days := GameTravelTime.days("airship", 900)
+	ok(near_days > 3.0 and near_days < 30.0, "a skiff's trip within the home map's reach is days (%.1f)" % near_days)
+	var far := GameTravelTime.days("airship", 64000) / GameTravelTime.days_per_year()
+	ok(far > 2.0 and far < 3.0, "half the world is two and a half years, not a lifetime (%.2f)" % far)
+	ok(is_equal_approx(GameTravelTime.days("airship", 128000), 2.0 * GameTravelTime.days("airship", 64000)), "time goes by the tile: no taper for the far part")
 	var near := GameFarTravel.beacon_charge(d, 100)
 	var wide := GameFarTravel.beacon_charge(d, 64000)
 	ok(int(near["gold"]) >= int(GameFarTravel.setting("beacon")["min"]) and int(wide["gold"]) > int(near["gold"]) and int(wide["gold"]) < 64000.0 * 0.05, "a beacon trip costs more far than near, but the far part is cheap (%d gold for 64,000)" % int(wide["gold"]))
@@ -1033,7 +1030,7 @@ func test_airship_panel_far() -> void:
 	ok(_named(panel, "FarTitle") != null and _named(panel, "FlyFar_" + GameFarTravel.node_id(str(town["id"]))) != null and _named(panel, "FlyFar_" + GameFarTravel.node_id(str(place["id"]))) != null, "the mast's panel lists the far places the family knows")
 	var tb := _named(panel, "FlyFar_" + GameFarTravel.node_id(str(town["id"]))) as Button
 	ok(not tb.disabled, "with open keys")
-	ok(_texts(panel).contains("tiles") and _texts(panel).contains("hours"), "their distance and time are told")
+	ok(_texts(panel).contains("tiles") and _texts(panel).contains("about "), "their distance and time are told")
 	ok(_named(panel, "Beacon_" + GameFarTravel.node_id(str(town["id"]))) != null and not (_named(panel, "Beacon_" + GameFarTravel.node_id(str(town["id"]))) as Button).disabled, "and the visited town's beacon")
 	var gold := d.heir.gold
 	tb.pressed.emit()

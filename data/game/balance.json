@@ -85,6 +85,7 @@
   "event_arrive_types": ["wilds", "dungeon"],
   "event_quiet_xp": 5,
   "event_fight_years": 1,
+  "map_fight_years": 1,
   "event_fight_power": 0.9,
   "event_fight_reward": 1.2,
   "event_proficiency_step": 1,

@@ -201,7 +201,7 @@ func _travel() -> Control:
 		var id := str(e["id"])
 		var label := "%s, %s" % [str(e["name"]), str(e["place"])] if str(e["kind"]) == "gate" else "%s (%s)" % [str(e["name"]), str(e["place"])]
 		if int(e["distance"]) > 0:
-			label += ", %d tiles" % int(e["distance"])
+			label += ", %d tiles, about %s" % [int(e["distance"]), GameTravelTime.words(GameGates.travel_days(dynasty, gate, id))]
 		var b := PanelSkin.button(self, label, func(): _pick(id), Vector2(_column, 48))
 		b.name = "Dest_" + id.replace(":", "_")
 		b.toggle_mode = true
