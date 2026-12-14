@@ -391,6 +391,27 @@ func _screen(what: String) -> void:
 				await _frames(2)
 		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
 			await _open_world("river")
+		"mouth", "mouth_mine":   # (look-only: `show=mouth`, with only=world_25d for 2.5D) the heir a few tiles from the home map's first cave mouth (GameDelve's), or with an adit and a shaft opened beside it
+			await _open_world("river")
+			var n := int(GameDelve.cfg("mouths")["cell"])
+			var at := Vector2i(-1, -1)
+			for i in 196:
+				var m := GameDelve.mouth_in_cell(d, i % 14, i / 14)
+				if not m.is_empty() and GameWorldGen.in_home(int(m["x"]), int(m["z"])) and at.x < 0:
+					at = Vector2i(int(m["x"]), int(m["z"]))
+			if _arg("mouth_at", "") != "":
+				at = Vector2i(int(_arg("mouth_at", "").get_slice(",", 0)), int(_arg("mouth_at", "").get_slice(",", 1)))
+			if what == "mouth_mine":
+				GameDelve._st_w(d)["mines"] = [{"x": at.x + 5, "z": at.y + 1, "kind": "adit", "gen": 1}, {"x": at.x + 2, "z": at.y + 4, "kind": "shaft", "gen": 1}]
+			print("cave mouth at %d,%d (cell %d)" % [at.x, at.y, n])
+			app.current.sb.heir = at + Vector2i(1, 3)
+			app.current.zoom = float(_arg("zoom", "1.8"))
+			app.current.cam = Vector2.ZERO
+			app.current._process(0.0)
+			for pane in app.current.find_children("*", "Control", true, false):   # the minimap round the heir's new tile (the screen is not processing)
+				if pane.get_script() != null and str(pane.get_script().resource_path).ends_with("minimap_pane.gd"):
+					pane.refresh()
+			await _frames(4)
 		"world25d_forest", "world25d_snow", "world25d_rain":   # (look-only, batch 3) the 2.5D view in a forest, the tundra in snow, the swamp in rain
 			var wild: String = {"world25d_forest": "wilds_forest", "world25d_snow": "wilds_tundra", "world25d_rain": "wilds_swamp"}[what]
 			d.world.weather_id = {"world25d_forest": "clear", "world25d_snow": "snow", "world25d_rain": "rain"}[what]

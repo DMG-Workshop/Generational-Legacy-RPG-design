@@ -40,6 +40,16 @@ class Dots extends Control:
 			var fcol := Color(0.86, 0.72, 0.5) if str(f["type"]) == "town" else (Color(0.2, 0.18, 0.26) if str(f["type"]) == "dungeon" else Color(0.95, 0.8, 0.4))
 			draw_rect(Rect2(fo - Vector2(fq + 1, fq + 1), Vector2(fq + 1, fq + 1) * 2.0), Color(0.05, 0.04, 0.08))
 			draw_rect(Rect2(fo - Vector2(fq, fq), Vector2(fq, fq) * 2.0), fcol)
+		for w in GameMiniMap.ways_down(pane.dynasty, sb.heir.x, sb.heir.y, pane.radius):   # the ways down: a dungeon's door a dark square, a cave mouth a dark wedge, a mine a timber one
+			var wo := (Vector2(float(w["x"]) + 0.5, float(w["z"]) + 0.5) - centre) * cell + size * 0.5
+			var ink := Color(0.05, 0.04, 0.08)
+			if str(w["type"]) == "dungeon":
+				draw_rect(Rect2(wo - Vector2(5, 5), Vector2(10, 10)), ink)
+				draw_rect(Rect2(wo - Vector2(4, 4), Vector2(8, 8)), Color(0.2, 0.18, 0.26))
+				continue
+			var wc := Color(0.62, 0.42, 0.2) if str(w["type"]) == "mine" else Color(0.32, 0.3, 0.28)
+			draw_colored_polygon(PackedVector2Array([wo + Vector2(0, -6), wo + Vector2(6, 4), wo + Vector2(-6, 4)]), ink)
+			draw_colored_polygon(PackedVector2Array([wo + Vector2(0, -4), wo + Vector2(4, 3), wo + Vector2(-4, 3)]), wc)
 		for a in sb.creatures:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["creature"]), 2.0)
 		for a in sb.companions:
