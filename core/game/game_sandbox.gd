@@ -42,6 +42,7 @@ var delve_y := 0                   # the depth the heir stands at down there (Ga
 static func start(dyn: GameDynasty) -> GameSandbox:
 	var s := GameSandbox.new()
 	s.d = dyn
+	GameWorldGen.sync(dyn)   # (the dynasty's own world: its seed and world generation)
 	var w := GameSpaces.where(dyn)
 	var t := Vector2i(int(w["x"]), int(w["z"]))
 	if GameWorldGen.is_nowhere(t):

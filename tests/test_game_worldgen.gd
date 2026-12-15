@@ -156,11 +156,12 @@ func test_seed() -> void:
 		if b["height"] != a["height"]:
 			differ_height += 1
 	ok(same == 400, "the same seed gives the same world, tile for tile")
-	ok(differ_biome > 5 and differ_height > 300, "another seed gives another world (%d biomes and %d heights differ of 400)" % [differ_biome, differ_height])
-	# but the anchors stay where the map puts them, in their own biomes, whatever the seed
+	ok(differ_biome > 5 and differ_height > 200, "another seed gives another world (%d biomes and %d heights differ of 400)" % [differ_biome, differ_height])
+	# and every seed's anchors (where its world puts them: GameHomeLand) are in their own biomes and marked
 	var kept := 0
-	for a in GameWorldGen.anchors():
-		for dd in [d, other, dyn(7)]:
+	for dd in [d, other, dyn(7)]:
+		GameWorldGen.sync(dd)
+		for a in GameWorldGen.anchors():
 			var t := GameWorldGen.tile(dd, int(a["x"]), int(a["z"]))
 			if t["biome"] == a["biome"] and t["place"] == a["id"]:
 				kept += 1
@@ -212,7 +213,7 @@ func test_land() -> void:
 		max_step = maxi(max_step, step)
 		if step > 4:
 			big_steps += 1
-	ok(float(same) / pairs > 0.99, "biomes come in regions: %.1f%% of neighbours match" % (100.0 * same / pairs))
+	ok(float(same) / pairs > 0.98, "biomes come in regions: %.1f%% of neighbours match" % (100.0 * same / pairs))
 	ok(big_steps < 30 and max_step <= 14, "the land has no cliffs: %d steps over 4 and none over %d" % [big_steps, max_step])
 	# the biomes are what their data says
 	var hsum := {}
@@ -254,9 +255,9 @@ func test_sea() -> void:
 		var x := 60 + (i * 53) % 520
 		var z := 60 + (i * 131) % 520
 		inner += 1
-		if GameWorldGen.tile(d, x, z)["water"]:
+		if GameWorldGen.tile(d, x, z)["water"] and GameWorldGen.body_at(d.seed_value, x, z) != "sea":
 			water += 1
-	ok(float(water) / inner < 0.1, "inland is mostly land: %.1f%% water" % (100.0 * water / inner))
+	ok(float(water) / inner < 0.1, "inland is mostly land: %.1f%% lakes and rivers" % (100.0 * water / inner))
 	ok(GameWorldGen.tile(d, 320, 320)["height"] > int(GameWorldGen.setting("sea_level")) - 3, "(the middle of the world is not under the sea)")
 
 

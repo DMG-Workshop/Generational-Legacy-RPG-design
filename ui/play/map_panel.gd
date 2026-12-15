@@ -30,14 +30,22 @@ class MapCanvas extends Control:
 
 	func _ready() -> void:
 		for l in GameData.world["locations"]:
-			grid = Vector2(maxf(grid.x, float(l["x"])), maxf(grid.y, float(l["y"])))
+			var g := _cell(str(l["id"]))
+			grid = Vector2(maxf(grid.x, g.x), maxf(grid.y, g.y))
 		resized.connect(queue_redraw)
 
+	## Where a place stands on the home map, in the map's squares (world.json's x and y on the authored map; a new game's own spot,
+	## GameWorldGen.anchor, on a map laid out from its seed).
+	static func _cell(id: String) -> Vector2:
+		var a := GameWorldGen.anchor(id)
+		var scale := float(GameWorldGen.setting("scale"))
+		return Vector2((float(a.get("x", 0.0)) - scale * 0.5) / scale, (float(a.get("z", 0.0)) - scale * 0.5) / scale)
+
 	func _pos(id: String) -> Vector2:
-		var p := GameWorld.place(id)
+		var p := _cell(id)
 		var half := BOX * 0.5 + Vector2(2, 2)
 		var span := Vector2(maxf(0.0, size.x - half.x * 2.0), maxf(0.0, size.y - half.y * 2.0))
-		return half + Vector2(float(p["x"]) / grid.x * span.x, float(p["y"]) / grid.y * span.y)
+		return half + Vector2(p.x / maxf(grid.x, 1.0) * span.x, p.y / maxf(grid.y, 1.0) * span.y)
 
 	func _draw() -> void:
 		var font := get_theme_default_font()

@@ -7,6 +7,7 @@ static var save_path: String = "user://dynasty_save.json"
 const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows the same span
 
 var seed_value: int = 0
+var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
 var rng := RandomNumberGenerator.new()
 var dynasty_name: String = ""
 var gen: int = 1
@@ -85,6 +86,8 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	var d := GameDynasty.new()
 	d.seed_value = p_seed
 	d.rng.seed = p_seed
+	d.world_gen = GameWorldGen.WORLD_GEN   # (a new game's home map is laid out from its seed; old saves keep the authored one)
+	GameWorldGen.sync(d)
 	var h := GameHeir.new()
 	h.id = d._take_id()
 	h.name = founder_name if founder_name != "" else GameInheritance.random_name(d.rng)
@@ -1256,6 +1259,8 @@ func to_dict() -> Dictionary:
 		out["auto_party"] = auto_party
 	if not hard.is_empty():   # only for a house founded with a hard-mode option
 		out["hard"] = hard
+	if world_gen > 0:
+		out["world_gen"] = world_gen
 	if not creative.is_empty():   # only for a house founded in creative mode
 		out["creative"] = creative
 	if not rivals.is_empty():   # only once an heir has been passed over on the succession screen
@@ -1270,12 +1275,24 @@ func to_dict() -> Dictionary:
 	return out
 
 
+## The saved world generation, checked: none (an old save) is 0, the authored map; a whole number from 0 to GameWorldGen.WORLD_GEN is kept;
+## anything else (a corrupt or future value) is the newest this game knows.
+static func load_world_gen(v: Variant) -> int:
+	if v == null:
+		return 0
+	if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or is_nan(float(v)) or is_inf(float(v)):
+		return GameWorldGen.WORLD_GEN
+	return clampi(int(v), 0, GameWorldGen.WORLD_GEN)
+
+
 static func from_dict(d: Dictionary) -> GameDynasty:
 	GameData.load_all()
 	var g := GameDynasty.new()
 	g.seed_value = GameLoad.whole(d.get("seed"), 0, -9223372036854775807, 9223372036854775807) if typeof(d.get("seed")) == TYPE_INT else int(GameLoad.num(d.get("seed"), 0.0, -9.2e18, 9.2e18))
 	g.rng.seed = g.seed_value
 	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
+	g.world_gen = load_world_gen(d.get("world_gen"))
+	GameWorldGen.sync(g)   # (before anything reads where the places are)
 	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))
 	g.gen = GameLoad.whole(d.get("gen"), 1, 1, GameAges.max_generations())
 	g.heir = GameHeir.from_dict(GameLoad.dict(d.get("heir")))

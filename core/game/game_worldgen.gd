@@ -45,6 +45,11 @@ const SURF_SHIFT := 4                   # a surface chunk is 16 x 16 tiles (its 
 const SURF_SIDE := 16
 const SURF_FILLED := 1 << 62            # set in a stored tile: the slot holds one (an empty slot is 0)
 const SURF_OFFSET := 32768              # height and depth are stored as 16-bit numbers plus this
+## The world generation a new game gets (GameDynasty.world_gen): 0 is the authored home map (old saves), 1 the home map made from the seed
+## (GameHomeLand: places, coast, rivers and lakes laid out per seed).
+const WORLD_GEN := 1
+static var _gen := 0                    # the world generation in force (use_world): what anchors(), roads() and the land answer for
+static var _gen_seed := 0               # and the seed it is in force for (generation 1 lays the places out by it)
 
 
 ## One chunk of the surface store: the tiles asked for so far, each packed in one 64-bit number
@@ -66,7 +71,63 @@ static func data() -> Dictionary:
 		_roads = []
 		_zones = []
 		_invalidate_index()
+		GameHomeLand.forget_all()
 	return _cache
+
+
+## Puts a world in force: the seed and the world generation (0 the authored home map, as every save before generation 1 has; 1 the home map
+## laid out from the seed, GameHomeLand). Everything that follows the places (anchors, roads, the kept land, the towns, walls, spaces, gates,
+## landmarks and the rest of what is worked out from where the places are) is let go when it changes, to be worked out again for the new one.
+## GameDynasty.new_game and from_dict call it; `sync` does for a dynasty.
+static func use_world(seed_value: int, gen: int) -> void:
+	gen = clampi(gen, 0, WORLD_GEN)
+	if gen == _gen and (gen == 0 or seed_value == _gen_seed):
+		_gen_seed = seed_value
+		return
+	GameChunkStream.drain()   # (no worker may read the places or the land while they change)
+	if _gen >= 1:
+		GameHomeLand.stash(_gen_seed)
+	_gen = gen
+	_gen_seed = seed_value
+	_anchors = []
+	_roads = []
+	_zones = []
+	_invalidate_index()
+	clear_surface()
+	_surf_seed = -1
+	GameHomeLand.forget()
+	if gen >= 1:
+		GameHomeLand.restore(seed_value)
+	_places_moved()
+
+
+## Puts the world of a dynasty in force (its seed and its `world_gen`).
+static func sync(d: GameDynasty) -> void:
+	if d != null:
+		use_world(d.seed_value, d.world_gen)
+
+
+## The world generation in force (see use_world).
+static func world_gen() -> int:
+	return _gen
+
+
+## Lets go of everything other systems worked out from where the places are (the world in force changed).
+static func _places_moved() -> void:
+	GameTown._cache = {}
+	GameWalls.reset()
+	GameSpaces._cache = {}
+	GameGates._seed = -1
+	GameRoads._cache = {}
+	GameWildsSites._seed = -1
+	GameWildsSites.clear_cells()
+	GameWilds._cache = {}
+	GameTownLife._layouts = {}
+	GameTownLife._stall_cache = {}
+	GameVillagers._trips = {}
+	GameWorldMap._tiles = {}
+	GameDelve.reset()
+	GameMapWindow.forget()
 
 
 static func setting(key: String) -> Variant:
@@ -139,6 +200,7 @@ static func anchors() -> Array:
 	if _anchors.is_empty():
 		_invalidate_index()
 		var scale := int(setting("scale"))
+		var laid := GameHomeLand.place_positions(_gen_seed) if _gen >= 1 else {}
 		for l in GameData.world["locations"]:
 			var surface := "plains"
 			for b in l.get("biomes", []):
@@ -146,8 +208,11 @@ static func anchors() -> Array:
 				if mapped != "":
 					surface = mapped
 					break
+			var at := Vector2(float(int(l["x"]) * scale + scale / 2), float(int(l["y"]) * scale + scale / 2))
+			if laid.has(str(l["id"])):
+				at = laid[str(l["id"])]
 			_anchors.append({"id": str(l["id"]), "type": str(l["type"]), "name": str(l["name"]), "biome": surface,
-				"x": float(int(l["x"]) * scale + scale / 2), "z": float(int(l["y"]) * scale + scale / 2),
+				"x": at.x, "z": at.y,
 				"radius": int(setting("anchor_radius").get(str(l["type"]), 0))})
 	return _anchors
 
@@ -174,12 +239,16 @@ static func plots() -> Array:
 	anchors()
 	if _zones.is_empty() or _zones.size() == _anchors.size():
 		_zones = _anchors.duplicate()
+		var laid := GameHomeLand.place_positions(_gen_seed) if _gen >= 1 else {}
 		for p in setting("plots"):
 			var near := anchor(str(p["near"]))
 			if near.is_empty():
 				continue
+			var at := Vector2(float(near["x"]) + float(p["dx"]), float(near["z"]) + float(p["dz"]))
+			if laid.has(str(p["id"])):
+				at = laid[str(p["id"])]
 			_zones.append({"id": str(p["id"]), "type": "plot", "name": "%s's homestead" % near["name"], "place": str(near["id"]), "biome": str(near["biome"]),
-				"x": float(near["x"]) + float(p["dx"]), "z": float(near["z"]) + float(p["dz"]), "radius": int(p["radius"])})
+				"x": at.x, "z": at.y, "radius": int(p["radius"])})
 	return _zones.slice(_anchors.size())
 
 
@@ -645,6 +714,8 @@ static func blend(seed_value: int, x: float, z: float) -> Dictionary:
 ## it grows past SURFACE_KEEP; it holds nothing the seed and the tile do not give, so a cleared cache changes nothing.
 static func _surface(seed_value: int, x: int, z: int) -> Array:
 	if seed_value != _surf_seed:
+		if _gen >= 1 and seed_value != _gen_seed:
+			use_world(seed_value, _gen)   # (generation 1's places follow the seed: asking another seed's land is asking for its world)
 		clear_surface()
 		_surf_seed = seed_value
 	var cx := x >> SURF_SHIFT
@@ -680,6 +751,8 @@ static func _compute_surface(seed_value: int, x: int, z: int) -> Array:
 	var moat := int(setting("moat"))
 	if x < -moat or z < -moat or x >= home + moat or z >= home + moat:
 		return GameFarLand.surface(seed_value, x, z)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
+	if _gen >= 1:
+		return GameHomeLand.surface(seed_value, x, z)   # the home map laid out from the seed (its own coast, rivers and lakes)
 	var fx := float(x)
 	var fz := float(z)
 	var land := blend(seed_value, fx, fz)
@@ -761,6 +834,8 @@ static func prepare_threads() -> void:
 	_blend_index()
 	_anchor_index()
 	_road_index()
+	if _gen >= 1:
+		GameHomeLand.prepare(_gen_seed)
 
 
 ## The surface of every tile of one 16 x 16 chunk (row by row, `SURF_SIDE` squared entries, each [biome, height, body, depth]), worked out from
@@ -979,6 +1054,8 @@ static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) 
 
 ## One tile of the world: {x, z, biome, height, water, node, place}. Outside the world is ocean.
 static func tile(d: GameDynasty, x: int, z: int) -> Dictionary:
+	if d.world_gen != _gen or (_gen >= 1 and d.seed_value != _gen_seed):
+		sync(d)
 	if is_open_sea(x, z):
 		return {"x": x, "z": z, "biome": "ocean", "height": int(setting("sea_level")) - 8, "water": true, "body": "sea", "depth": 8, "node": {}, "place": ""}
 	var here := _surface(d.seed_value, x, z)
@@ -1116,6 +1193,7 @@ static func validate() -> Array:
 	if world < home_n + 2 * int(s.get("moat", 0)) or world > 1000000 or (world - home_n) % 2 != 0 or int(s.get("moat", -1)) < int(s["shore"]) or int(s.get("moat", 0)) > 1024:
 		bad.append("worldgen.json: settings.world_size must be at most 1000000, hold the home map and its moat, and leave the same margin each side; settings.moat must be from shore to 1024")
 	bad.append_array(GameFarLand.validate(s))
+	bad.append_array(GameHomeLand.validate(s))
 	if int(s["shore"]) < 1 or int(s["shore"]) * 2 >= int(s["scale"]) * int(s["map_size"]):
 		bad.append("worldgen.json: shore must be at least 1 and less than half the world")
 	for ty in ["town", "dungeon", "wilds"]:
