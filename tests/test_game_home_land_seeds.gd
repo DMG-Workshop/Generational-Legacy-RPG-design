@@ -2,7 +2,7 @@
 ## dry and in its own biome; the start town and the heir's first tile are dry; every place can be walked to from the start town over the
 ## land (a flood along the roads by the walker's own climb and drop, no corner cutting, trees and rocks aside); no road lies under a river
 ## or a lake; the realms' gates and the underworld's shaft stand on dry open ground; rivers never rise downstream and end in the sea, a lake
-## or another river; and the border is the moat's ocean (no seam).
+## or another river; the border is the moat's ocean (no seam); and the gates and the shaft can be walked to as well.
 ## Run: godot --headless --path . -s res://tests/test_game_home_land_seeds.gd -- [seeds=1-50]
 extends SceneTree
 
@@ -130,7 +130,8 @@ func sweep(sd: int) -> void:
 				seam += 1
 	ok(seam == 0, "seed %d: no seam at the border (%d)" % [sd, seam])
 	# every place reached over the land from the start town
-	var got := _reach(sd)
+	var seen := {}
+	var got := _reach(sd, seen)
 	var missing: Array = []
 	for a in GameWorldGen.anchors():
 		if not got.has(str(a["id"])):
@@ -142,18 +143,24 @@ func sweep(sd: int) -> void:
 			if not got.has(str(a["id"])):
 				missing.append(str(a["id"]))
 	ok(missing.is_empty(), "seed %d: every place can be walked to from %s (not: %s)" % [sd, str(GameData.world["start"]), str(missing)])
+	# and so can what the data fixed on the authored map: a walk from each joins the land reached above
+	var cut: Array = []
+	for t in fixed:
+		var p := GameWorldGen.home_point(int(t[0]), int(t[1]))
+		if not _joins(sd, p, seen):
+			cut.append(p)
+	ok(cut.is_empty(), "seed %d: the realms' gates and the underworld's shaft can be walked to %s" % [sd, str(cut)])
 
 
 ## The places a walker reaches from the start town, flooding the land within `band` tiles of a road (by the walker's climb and drop, no
 ## corner cutting; trees and rocks aside). Reaching them inside the band proves they can be reached at all.
-func _reach(sd: int) -> Dictionary:
+func _reach(sd: int, seen: Dictionary) -> Dictionary:
 	var band := 12.0
 	var mv: Dictionary = GamePath.data()["movers"]["walker"]
 	var up := int(mv["max_climb"])
 	var down := int(mv["max_drop"])
 	var start_id := str(GameData.world["start"])
 	var st := GameWorldGen.anchor(start_id)
-	var seen := {}
 	var q: Array = [Vector2i(int(st["x"]), int(st["z"]))]
 	seen[GameWorldGen.tile_key(q[0].x, q[0].y)] = true
 	var head := 0
@@ -190,6 +197,50 @@ func _reach(sd: int) -> Dictionary:
 		if seen.has(GameWorldGen.tile_key(int(a["x"]), int(a["z"]))):
 			out[str(a["id"])] = true
 	return out
+
+
+## Whether a walker from tile p comes to land in `seen` (by the walker's climb and drop, no corner cutting): the open tiles nearest the
+## start town first, so a way that is there is found in a few thousand steps; given up after 80000.
+func _joins(sd: int, p: Vector2i, seen: Dictionary) -> bool:
+	var mv: Dictionary = GamePath.data()["movers"]["walker"]
+	var up := int(mv["max_climb"])
+	var down := int(mv["max_drop"])
+	var st := GameWorldGen.anchor(str(GameData.world["start"]))
+	var goal := Vector2(float(st["x"]), float(st["z"]))
+	var buckets := {}
+	var low := int(Vector2(p).distance_to(goal))
+	buckets[low] = [p]
+	var been := {GameWorldGen.tile_key(p.x, p.y): true}
+	var steps := 0
+	while steps < 80000:
+		while low < 2000 and (not buckets.has(low) or (buckets[low] as Array).is_empty()):
+			low += 1
+		if low >= 2000:
+			return false
+		var c: Vector2i = (buckets[low] as Array).pop_back()
+		steps += 1
+		if seen.has(GameWorldGen.tile_key(c.x, c.y)):
+			return true
+		var hc := GameWorldGen.height_at(sd, c.x, c.y)
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var nx := c.x + dx
+				var nz := c.y + dz
+				var key := GameWorldGen.tile_key(nx, nz)
+				if (dx == 0 and dz == 0) or been.has(key) or not GameWorldGen.in_home(nx, nz) or GameWorldGen.water_at(sd, nx, nz):
+					continue
+				if dx != 0 and dz != 0 and (GameWorldGen.water_at(sd, nx, c.y) or GameWorldGen.water_at(sd, c.x, nz)):
+					continue
+				var dh := GameWorldGen.height_at(sd, nx, nz) - hc
+				if dh > up or -dh > down:
+					continue
+				been[key] = true
+				var k := int(Vector2(float(nx), float(nz)).distance_to(goal))
+				if not buckets.has(k):
+					buckets[k] = []
+				(buckets[k] as Array).append(Vector2i(nx, nz))
+				low = mini(low, k)
+	return false
 
 
 ## The places a walker reaches from the start town over the whole home map (as _reach, with no band).

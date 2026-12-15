@@ -181,8 +181,9 @@ static func _spread() -> float:
 
 
 ## Where a tile the data names on the authored map (a realm's gate, the underworld's shaft) lies on this seed's: turned and squeezed as the
-## places are, then the nearest good ground to that spot, ring by ring outwards and nearest the middle first on a ring (`_spot_good`).
-## Kept for the world in force.
+## places are; then, so that it is never on land the walker cannot reach (an island a bay and a lake cut off), walked to in a straight line
+## from the nearest place as far as dry, gentle ground goes (`_walk_end`); then the nearest good ground to where that walk stopped that a
+## straight walk joins to it, ring by ring outwards and nearest the middle first on a ring (`_spot_good`). Kept for the world in force.
 static func home_point(seed_value: int, x: int, z: int) -> Vector2i:
 	var key := Vector2i(x, z)
 	if _points_seed != seed_value:
@@ -194,7 +195,7 @@ static func home_point(seed_value: int, x: int, z: int) -> Vector2i:
 	var n := float(GameWorldGen.home_size())
 	var c := Vector2(n * 0.5, n * 0.5)
 	var p := _turn(Vector2(float(x) + 0.5, float(z) + 0.5) - c, _turn_of(seed_value)) * _spread() + c
-	var at := Vector2i(floori(p.x), floori(p.y))
+	var at := _walk_end(seed_value, _nearest_place(seed_value, p), Vector2i(floori(p.x), floori(p.y)))
 	var best := at
 	var step := maxi(1, int(cfg("layout")["spot_step"]))
 	for r in range(0, int(cfg("layout")["spot_search"]) + 1, step):
@@ -205,13 +206,53 @@ static func home_point(seed_value: int, x: int, z: int) -> Vector2i:
 					continue
 				var t := at + Vector2i(dx, dz)
 				var dd := Vector2(float(t.x) + 0.5, float(t.y) + 0.5).distance_to(c)
-				if dd < best_d and _spot_good(seed_value, t.x, t.y):
+				if dd < best_d and _spot_good(seed_value, t.x, t.y) and _walk_end(seed_value, at, t) == t:
 					best_d = dd
 					best = t
 		if best_d < INF:
 			break
 	_points[key] = best
 	return best
+
+
+## The tile of the authored place nearest to p on this seed's map (every place is reached on foot from every other: tests/test_game_home_land_seeds.gd).
+static func _nearest_place(seed_value: int, p: Vector2) -> Vector2i:
+	var laid := place_positions(seed_value)
+	var best := Vector2i(floori(p.x), floori(p.y))
+	var best_d := INF
+	for l in GameData.world["locations"]:
+		var q: Vector2 = laid[str(l["id"])]
+		if q.distance_to(p) < best_d:
+			best_d = q.distance_to(p)
+			best = Vector2i(int(q.x), int(q.y))
+	return best
+
+
+## How far a straight walk from a towards b gets: a tile at a time along x or z (never across a corner), each one dry and no more than the
+## walker's climb or drop above or below the last (GamePath's walker). The last tile reached; b when the whole way is open.
+static func _walk_end(seed_value: int, a: Vector2i, b: Vector2i) -> Vector2i:
+	var mv: Dictionary = GamePath.data()["movers"]["walker"]
+	var lim := float(mini(int(mv["max_climb"]), int(mv["max_drop"])))
+	var dx := b.x - a.x
+	var dz := b.y - a.y
+	var sx := signi(dx)
+	var sz := signi(dz)
+	var cur := a
+	var h := float(surface(seed_value, a.x, a.y)[1])
+	while cur != b:
+		var nx := cur + Vector2i(sx, 0)
+		var nz := cur + Vector2i(0, sz)
+		var ex := absi((nx.x - a.x) * dz - (nx.y - a.y) * dx)
+		var ez := absi((nz.x - a.x) * dz - (nz.y - a.y) * dx)
+		var nxt := nz
+		if cur.x != b.x and (cur.y == b.y or ex <= ez):
+			nxt = nx
+		var here := surface(seed_value, nxt.x, nxt.y)
+		if str(here[2]) != "" or str(here[0]) == "ocean" or absf(float(here[1]) - h) > lim:
+			return cur
+		h = float(here[1])
+		cur = nxt
+	return cur
 
 
 ## Good ground for something the data puts at a fixed tile: on the map, `spot_keep` tiles in from the shore, clear of every place's ground
