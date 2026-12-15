@@ -71,10 +71,12 @@ func _go(s: GameSandbox, to: Vector2i) -> bool:
 
 
 ## A walkable cell beside a thing at (x, z) that the heir can stand on now.
+## A floor cell beside (x, z) the heir can walk to now (a room's floor, or the corridor before a door of a world's own plan).
 func _beside(s: GameSandbox, x: int, z: int) -> Vector2i:
+	var seen := GameInterior.reachable(s.interior)
 	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var c: Vector2i = Vector2i(x, z) + dir
-		if GameInterior.passable(s.interior, c.x, c.y) and GameInterior.room_at(s.space, c.x, c.y) != "":
+		if GameInterior.passable(s.interior, c.x, c.y) and seen.has("%d,%d" % [c.x, c.y]):
 			return c
 	return Vector2i(-99, -99)
 
@@ -132,7 +134,7 @@ func test_walk() -> void:
 	ok(not s.can_step(int(vault["x"]) - s.heir.x, int(vault["z"]) - s.heir.y)["ok"], "and cannot be walked through")
 	# the key lies in the ossuary
 	var kc: Dictionary = lay["containers"].filter(func(c): return str(c.get("key", "")) == "bone_key")[0]
-	ok(str(kc["room"]) == "ossuary", "the bone key is in the ossuary")
+	ok(str(kc["room"]) == GameDungeonPlan.key_room("hollow_barrow", {"id": "bone_key", "room": "ossuary"}), "the bone key is in the room the world's plan gives it (the ossuary on the authored floor)")
 	var spot := _beside(s, int(kc["x"]), int(kc["z"]))
 	ok(_go(s, spot), "the heir walks to the key's %s" % kc["kind"])
 	var got := s.use()
@@ -162,7 +164,7 @@ func test_walk() -> void:
 	ok(back["%d,%d" % [tomb["x"], tomb["z"]]] == "locked", "the tomb door is still shut")
 	# the key to the tomb is in the bone vault, behind the door just opened
 	var sc: Dictionary = lay["containers"].filter(func(c): return str(c.get("key", "")) == "king_seal")[0]
-	ok(str(sc["room"]) == "bone_vault", "the king's seal is in the vault that the first key opens")
+	ok(str(sc["room"]) == GameDungeonPlan.key_room("hollow_barrow", {"id": "king_seal", "room": "bone_vault"}) and str(sc["room"]) not in ["tomb"], "the king's seal is where the plan puts it (the vault the first key opens, on the authored floor), never behind the tomb door")
 
 
 func test_save() -> void:

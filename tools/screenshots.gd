@@ -89,6 +89,9 @@ const LOOK_SHOTS := [
 	["world_map_25d", DESKTOP, false, "worldmap25d"],
 	["world_map_25d_phone", PHONE, true, "worldmap25d"],
 	["world_pin", DESKTOP, false, "worldpin"],
+	["walk_ask", DESKTOP, false, "walkask"],
+	["walk_ask_phone", PHONE, true, "walkask"],
+	["walk_arrived", DESKTOP, false, "walkarrived"],
 	["far_town", DESKTOP, false, "far_town"],
 	["far_town_25d", DESKTOP, false, "far_town25d"],
 	["far_wilds", DESKTOP, false, "far_wilds"],
@@ -368,6 +371,9 @@ func _screen(what: String) -> void:
 	if what.begins_with("world25d_dungeon:"):   # (look-only) a dungeon in 2.5D: `world25d_dungeon:<place>:<x>,<z>[:all,open]`
 		await _dungeon(what.trim_prefix("world25d_"))
 		return
+	if what.begins_with("cave:") or what.begins_with("world25d_cave:"):   # (look-only) a cave behind a mouth, from above or in 2.5D
+		await _cave(int(what.get_slice(":", 1)))
+		return
 	if what.begins_with("world25d_mine:"):   # (look-only) a mine in 2.5D: `world25d_mine:<levels down>`, tunnels cut east from the way down
 		await _mine(int(what.get_slice(":", 1)))
 		return
@@ -388,6 +394,27 @@ func _screen(what: String) -> void:
 				await _frames(2)
 		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
 			await _open_world("river")
+		"mouth", "mouth_mine":   # (look-only: `show=mouth`, with only=world_25d for 2.5D) the heir a few tiles from the home map's first cave mouth (GameDelve's), or with an adit and a shaft opened beside it
+			await _open_world("river")
+			var n := int(GameDelve.cfg("mouths")["cell"])
+			var at := Vector2i(-1, -1)
+			for i in 196:
+				var m := GameDelve.mouth_in_cell(d, i % 14, i / 14)
+				if not m.is_empty() and GameWorldGen.in_home(int(m["x"]), int(m["z"])) and at.x < 0:
+					at = Vector2i(int(m["x"]), int(m["z"]))
+			if _arg("mouth_at", "") != "":
+				at = Vector2i(int(_arg("mouth_at", "").get_slice(",", 0)), int(_arg("mouth_at", "").get_slice(",", 1)))
+			if what == "mouth_mine":
+				GameDelve._st_w(d)["mines"] = [{"x": at.x + 5, "z": at.y + 1, "kind": "adit", "gen": 1}, {"x": at.x + 2, "z": at.y + 4, "kind": "shaft", "gen": 1}]
+			print("cave mouth at %d,%d (cell %d)" % [at.x, at.y, n])
+			app.current.sb.heir = at + Vector2i(1, 3)
+			app.current.zoom = float(_arg("zoom", "1.8"))
+			app.current.cam = Vector2.ZERO
+			app.current._process(0.0)
+			for pane in app.current.find_children("*", "Control", true, false):   # the minimap round the heir's new tile (the screen is not processing)
+				if pane.get_script() != null and str(pane.get_script().resource_path).ends_with("minimap_pane.gd"):
+					pane.refresh()
+			await _frames(4)
 		"world25d_forest", "world25d_snow", "world25d_rain":   # (look-only, batch 3) the 2.5D view in a forest, the tundra in snow, the swamp in rain
 			var wild: String = {"world25d_forest": "wilds_forest", "world25d_snow": "wilds_tundra", "world25d_rain": "wilds_swamp"}[what]
 			d.world.weather_id = {"world25d_forest": "clear", "world25d_snow": "snow", "world25d_rain": "rain"}[what]
@@ -455,7 +482,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -676,7 +703,7 @@ func _select_tab(n: Node, name: String) -> void:
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
-	var town := what in ["town", "worldmap", "worldmap25d", "worldpin"]
+	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)
 	if WILDS_SPOTS.has(what):
 		var wa := GameWorldGen.anchor(str(WILDS_SPOTS[what][0]))
@@ -834,6 +861,24 @@ func _open_world(what: String) -> void:
 				if f != null:
 					t.current_tab = f.get_index()
 		await _frames(3)
+	if what == "walkask" or what == "walkarrived":   # (look-only) Walk there to Kingshold: the card asking with the tiles and the time, or the heir arrived
+		scr._open_world_map()
+		await _frames(3)
+		for c in scr.get_children():
+			if c.has_method("select") and c.has_method("_ask_walk"):
+				c.select("kingshold")
+				await _frames(2)
+				(c.find_child("WalkButton", true, false) as Button).pressed.emit()
+				for i in 400:
+					if bool(c.trip.get("done", true)):
+						break
+					await _frames(1)
+				await _frames(2)
+				if what == "walkarrived":
+					GameTravelTime._cache["trip"]["meet_share"] = 0.0   # (no creature on the road for the picture)
+					(c.find_child("WalkGoButton", true, false) as Button).pressed.emit()
+					GameTravelTime._cache["trip"]["meet_share"] = 0.02
+		await _frames(6)
 	if what == "worldmap" or what == "worldmap25d":   # (look-only) the world map with a town's card up (in 2.5D: the relief model, with a pin on Kingshold)
 		if what == "worldmap25d":
 			GameTravel.set_pin(d, "kingshold")
@@ -921,10 +966,16 @@ func _interior(what: String) -> void:
 
 
 ## A dungeon seen from inside (`dungeon:<place>:<x>,<z>`: the heir at that cell of its floor, in the dark of its theme, creatures
-## standing still) or its entrance seen from the open world (`entrance:<place>`).
+## standing still) or its entrance seen from the open world (`entrance:<place>`). The stored shots show the authored floor (the house's
+## `delve_gen` set to 0); (look-only) the option `plan` keeps the world's own (GameDungeonPlan, try seed=N), and the cell may be a room's
+## id or `boss` (the middle of that room, or of the lair).
 func _dungeon(what: String) -> void:
 	var parts := what.split(":")
 	var place := parts[1]
+	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
+	if "plan" not in opts:
+		d.delve_gen = 0
+	GameDungeonPlan.use_world(d)
 	d.gen = 60
 	d.world.visit("hearthmere")
 	app.show_sandbox()
@@ -943,9 +994,11 @@ func _dungeon(what: String) -> void:
 		scr.sb.heir = Vector2i(int(door["x"]), int(door["z"]))
 		scr.sb.use()
 		var xz := parts[2].split(",")
-		scr.sb.heir = Vector2i(int(xz[0]), int(xz[1]))
+		if xz.size() == 2:
+			scr.sb.heir = Vector2i(int(xz[0]), int(xz[1]))
+		else:
+			scr.sb.heir = _room_middle("world/" + place, parts[2], scr.sb.interior)
 		scr.zoom = 1.8
-		var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
 		if "all" in opts:   # (look-only, 2.5D) every room already walked, so the whole floor is drawn
 			var seen: Dictionary = World3DDungeon.seen_of(d.seed_value, "world/" + place)
 			for r in GameSpaces.rooms("world/" + place):
@@ -958,6 +1011,57 @@ func _dungeon(what: String) -> void:
 					GameDungeons.mark(d, "o", place, str(c["id"]))
 			for t in lay["traps"]:
 				GameDungeons.mark(d, "t", place, str(t["id"]))
+	scr._warm_figures()
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	scr.queue_redraw()
+	await _frames(2)
+	scr.overlay.queue_redraw()
+	await _frames(2)
+
+
+## The floor cell nearest the middle of a dungeon's room (`boss`: its lair) that the heir can stand on.
+func _room_middle(space: String, room: String, cells: Dictionary) -> Vector2i:
+	for r in GameSpaces.rooms(space):
+		if str(r["id"]) == room or (room == "boss" and str(r.get("role", "")) == "boss_lair"):
+			var rect: Array = r["rect"]
+			var mid := Vector2(float(rect[0]) + float(rect[2]) / 2.0 - 0.5, float(rect[1]) + float(rect[3]) / 2.0 - 0.5)
+			var best := Vector2i(int(rect[0]), int(rect[1]))
+			var best_d := 1e9
+			for dz in int(rect[3]):
+				for dx in int(rect[2]):
+					var c := Vector2i(int(rect[0]) + dx, int(rect[1]) + dz)
+					if GameInterior.passable(cells, c.x, c.y) and Vector2(c).distance_to(mid) < best_d:
+						best_d = Vector2(c).distance_to(mid)
+						best = c
+			return best
+	return Vector2i.ZERO
+
+
+## (look-only) A cave behind a cave mouth (`cave:<n>`, `world25d_cave:<n>`): the n-th mouth of the hills nearest the start, gone
+## into, the heir a few steps in.
+func _cave(n: int) -> void:
+	d.gen = 60
+	d.world.visit("hearthmere")
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	d.world_seconds = 0.0
+	d.clock_carry = 0.0
+	var home := GameSpaces.map_tile(GameSpaces.of_place("hearthmere"))
+	var mouths := GameDelve.mouths_near(d, home.x, home.y, 400.0)
+	mouths.sort_custom(func(a, b): return Vector2(int(a["x"]) - home.x, int(a["z"]) - home.y).length() < Vector2(int(b["x"]) - home.x, int(b["z"]) - home.y).length())
+	var m: Dictionary = mouths[mini(n, mouths.size() - 1)]
+	scr.sb.creatures.clear()
+	scr.sb.companions = []
+	scr.sb.heir = Vector2i(int(m["x"]), int(m["z"]))
+	scr.sb.refresh()
+	GameDelve.enter(scr.sb)
+	scr.sb.denizens = []
+	var p := GameDelve.mouth_pocket(d, int(m["x"]), int(m["z"]))
+	print("cave %d at %d,%d: %s, %d cells" % [n, int(m["x"]), int(m["z"]), str(p.get("style", "old")), (p["cells"] as Dictionary).size()])
+	scr.zoom = 1.4
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)

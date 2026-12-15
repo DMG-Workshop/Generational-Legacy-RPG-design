@@ -27,6 +27,26 @@ static func far_marks(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
 	return out
 
 
+## The ways down within `radius` tiles of (cx, cz), for the pane to mark: [{type, x, z, id}], each at the tile the game goes down from: a
+## dungeon of the home map at its entrance's door (`type` dungeon, `id` the place; GameSpaces' door, as GameDungeonArt draws it), a cave
+## mouth (`cave`; a far dungeon's own mouth is left to `far_marks`) and a mine of the family's (`mine`). Read each time from GameDelve and
+## the dungeons' doors, so they follow the places wherever the seed puts them.
+static func ways_down(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
+	var out: Array = []
+	var box := Rect2i(cx - radius, cz - radius, radius * 2 + 1, radius * 2 + 1)
+	for e in GameDungeonArt.entrances_in(box):
+		var door: Dictionary = GameSpaces.space("world/" + str(e["place"])).get("door", {})
+		if not door.is_empty() and box.has_point(Vector2i(int(door["x"]), int(door["z"]))):
+			out.append({"type": "dungeon", "id": str(e["place"]), "x": int(door["x"]), "z": int(door["z"])})
+	for m in GameDelve.mines(d):
+		if box.has_point(Vector2i(int(m["x"]), int(m["z"]))):
+			out.append({"type": "mine", "id": "", "x": int(m["x"]), "z": int(m["z"])})
+	for m in GameDelve.mouths_near(d, cx, cz, float(radius) * 1.5):
+		if not m.has("name") and box.has_point(Vector2i(int(m["x"]), int(m["z"]))) and GameDelve.mine_at(d, int(m["x"]), int(m["z"])).is_empty():
+			out.append({"type": "cave", "id": "", "x": int(m["x"]), "z": int(m["z"])})
+	return out
+
+
 ## Rows (z, north first) of columns (x) of kinds, `radius` tiles each way from (cx, cz): (2 * radius + 1) squared in all.
 static func kinds(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
 	var rows: Array = []

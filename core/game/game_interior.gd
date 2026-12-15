@@ -33,6 +33,8 @@ static func cells(space_id: String) -> Dictionary:
 			for dx in int(rect[2]):
 				out[key(int(rect[0]) + dx, int(rect[1]) + dz)] = "floor"
 	for door in GameSpaces._layout(space_id).get("doors", []):
+		for h in door.get("halls", []):   # the corridor before a door of a dungeon laid out by its world (GameDungeonPlan)
+			out[key(int(h[0]), int(h[1]))] = "floor"
 		out[key(int(door["at"][0]), int(door["at"][1]))] = "door"
 	var e := entry()
 	if out.has(key(e.x, e.y)):

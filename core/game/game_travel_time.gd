@@ -1,14 +1,14 @@
-## How long a trip takes, by distance (data/world/travel_time.json, checked by tools/check_data.gd). Every trip that moves the heir
-## without walking each tile in real time (a coach, an airship, a beacon, a waygate) costs a mode's `base_days` plus `days_per_tile` a
-## tile, in days of the heir's life. The days reach the world as world-clock seconds (`seconds`, at balance.json clock_seconds_per_year),
-## which the caller feeds to GameClock.feed, so ageing, the seasons, wages, disease and the death roll all come round through
-## GameDynasty.pass_time as for any other time: there is no side path. Walking on foot is real time on the world clock and has no rate
-## here; `foot_days_per_tile` says what it comes to. Logic only, no dice, nothing saved.
+## How long a trip takes, by distance (data/world/travel_time.json, checked by tools/check_data.gd). Every trip (on foot, a coach, an
+## airship, a beacon, a waygate) costs a mode's `base_days` plus `days_per_tile` a tile, in days of the heir's life. The days reach the
+## world as world-clock seconds (`seconds`, at balance.json clock_seconds_per_year), which the caller feeds to GameClock.feed, so ageing,
+## the seasons, wages, disease and the death roll all come round through GameDynasty.pass_time as for any other time: there is no side
+## path. On foot (`walk`) each tile walked by hand on the open world pays it (GameSandbox.move) and a walk ordered from the map pays its
+## route's tiles at once (GameWalkTrip); a rider pays it times the mount's pace (`ride_days_per_tile`). Logic only, no dice, nothing saved.
 class_name GameTravelTime
 extends RefCounted
 
 const PATH := "res://data/world/travel_time.json"
-const MODES := ["coach", "airship", "beacon", "waygate", "realm_gate"]
+const MODES := ["walk", "coach", "airship", "beacon", "waygate", "realm_gate"]
 const WORDS := ["under_day", "day", "days", "weeks", "months", "year", "years"]
 
 static var _cache: Dictionary = {}
@@ -54,10 +54,14 @@ static func seconds(id: String, tiles: int, pace: float = 1.0) -> float:
 	return seconds_of(days(id, tiles, pace))
 
 
-## Days a tile walked on foot comes to: the heir steps a tile every sandbox.json `walk_seconds` of real time, and the world clock runs
-## all the while.
+## Days a tile walked on foot costs (the `walk` mode).
 static func foot_days_per_tile() -> float:
-	return days_of(float(GameSandbox.setting("walk_seconds")))
+	return days_per_tile("walk")
+
+
+## Days a tile on foot costs at a mount's `pace` (GameMount: below 1 is quicker; 1 on foot): the walk's rate times it.
+static func ride_days_per_tile(pace: float = 1.0) -> float:
+	return days_per_tile("walk", clampf(pace, 0.05, 1.0) if is_finite(pace) else 1.0)
 
 
 ## The words of a span of days for a panel ("less than a day", "4 days", "3 weeks", "7 months", "a year", "5.0 years").
@@ -110,14 +114,23 @@ static func validate() -> Array:
 			bad.append("travel_time.json: '%s' is no mode of travel (%s)" % [id, ", ".join(PackedStringArray(MODES))])
 	if not bad.is_empty():
 		return bad
-	for id in ["coach", "airship", "beacon", "waygate"]:
+	for id in ["walk", "coach", "airship", "beacon", "waygate"]:
 		if days_per_tile(id) <= 0.0:
 			bad.append("travel_time.json: the mode '%s' must take some time a tile" % id)
 	# the order of the ways to travel: on foot slowest, then the coach, the airship, the beacon
 	if not (days_per_tile("airship") < days_per_tile("coach")):
 		bad.append("travel_time.json: an airship must be quicker a tile than a coach")
-	if not (days_per_tile("coach") < foot_days_per_tile()):
-		bad.append("travel_time.json: a coach must be quicker a tile than walking (%.3f days a tile)" % foot_days_per_tile())
+	if not (days_per_tile("coach") < days_per_tile("walk")):
+		bad.append("travel_time.json: a coach must be quicker a tile than walking (%.3f days a tile)" % days_per_tile("walk"))
+	var quickest := 1.0   # the quickest mount there is, fully trained: still slower a tile than an airship
+	for sp in GameMount.data().get("mounts", {}):
+		var m: Dictionary = GameMount.data()["mounts"][sp]
+		quickest = minf(quickest, minf(float(m.get("pace", 1.0)), float(m.get("trained_pace", m.get("pace", 1.0)))))
+	if not (ride_days_per_tile(quickest) > days_per_tile("airship")):
+		bad.append("travel_time.json: the quickest mount (pace %.2f) must still be slower a tile than an airship" % quickest)
+	var on_foot := days("walk", 128000) / dpy
+	if on_foot < 10.0 or on_foot > 30.0:
+		bad.append("travel_time.json: walking across the 128,000-tile world should take 10 to 30 years, not %.1f" % on_foot)
 	if days_per_tile("beacon") > days_per_tile("airship"):
 		bad.append("travel_time.json: a beacon must be no slower a tile than an airship")
 	var cross := days("airship", 128000) / dpy

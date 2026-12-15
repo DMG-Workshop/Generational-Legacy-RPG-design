@@ -319,7 +319,7 @@ func test_travel_from_the_map() -> void:
 	ok(not scr._modal_open(), "and closes the map (the world goes on)")
 	ok(scr.last_line.contains("Ironford") and scr.last_line.contains(str(fare)), "the status says so: %s" % scr.last_line)
 	ok(GameTravel.pin_place(d) == "kingshold", "the pin on another town stays")
-	# walk to Kingshold: the pin is there, a route starts, and a key press ends it
+	# walk to Kingshold: Walk there plans the route and asks, with the tiles and the time; Set out skips ahead (GameWalkTrip)
 	scr._open_world_map()
 	await process_frame
 	for c in scr.get_children():
@@ -328,16 +328,25 @@ func test_travel_from_the_map() -> void:
 	panel.select("kingshold")
 	await process_frame
 	(panel.find_child("WalkButton", true, false) as Button).pressed.emit()
+	for i in 600:
+		if bool(panel.trip.get("done", true)):
+			break
+		await process_frame
+	await process_frame
+	var ask := panel.find_child("WalkConfirm", true, false) as Label
+	ok(ask != null and ask.text.begins_with("Walk there:") and ask.text.contains("tiles, about"), "Walk there asks first, saying the tiles and the time: %s" % (ask.text if ask != null else ""))
+	var years := d.clock_carry
+	GameTravelTime._cache["trip"]["meet_share"] = 0.0   # (no creature on the road for this part)
+	(panel.find_child("WalkGoButton", true, false) as Button).pressed.emit()
+	GameTravelTime._cache["trip"]["meet_share"] = 0.02
 	await process_frame
 	await process_frame
-	ok(not scr._modal_open() and scr.sb.walk_goal == GameTravel.anchor_tile("kingshold") and not scr.sb.route.is_empty(), "Walk there closes the map and starts the walk")
-	var said := false
-	for e in scr.sb.log:
-		if str(e["text"]) == GameWorldMap.text("walk_start", {"heir": d.heir.name, "name": "Kingshold", "tiles": GameTravel.tiles(scr.sb.heir, GameTravel.anchor_tile("kingshold")), "dir": GameTravel.compass(scr.sb.heir, GameTravel.anchor_tile("kingshold"))}):
-			said = true
-	ok(said, "saying so in the log")
+	ok(not scr._modal_open() and GameTravel.town_at(scr.sb.heir.x, scr.sb.heir.y) == "kingshold", "Set out closes the map with the heir in Kingshold")
+	ok(d.clock_carry > years or d.heir.age > 0, "the walk's days went by")
+	ok(scr.last_line.contains("Kingshold"), "the status says so: %s" % scr.last_line)
+	ok(not GameTravel.has_pin(d) or GameTravel.pin_place(d) != "kingshold", "the pin on Kingshold comes off")
 	scr.sb.cancel_walk()
-	ok(scr.sb.route.is_empty() and scr.sb.walk_goal == GameTravel.NONE, "(a key, a stick or a click does the same through cancel_walk)")
+	ok(scr.sb.route.is_empty() and scr.sb.walk_goal == GameTravel.NONE, "(no walk is left going)")
 	scr.queue_free()
 	app.queue_free()
 	await process_frame

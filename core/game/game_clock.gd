@@ -29,13 +29,15 @@ static func span_years() -> float:
 
 
 ## `seconds` of real time go by. Returns the messages of whatever the world lived through. Held time is lost,
-## not saved up: a fight does not bank years.
-static func feed(d: GameDynasty, seconds: float, msgs: Array = []) -> Array:
+## not saved up: a fight does not bank years. With `day` false only the years move, not the hour (GameDay): a tile walked by hand,
+## whose day goes by in real time (GameSandbox.feed_clock).
+static func feed(d: GameDynasty, seconds: float, msgs: Array = [], day: bool = true) -> Array:
 	if is_nan(seconds) or is_inf(seconds) or seconds <= 0.0 or not running(d):   # NaN and infinite time never reach the world
 		return msgs
 	if not is_finite(d.clock_carry) or d.clock_carry < 0.0:
 		d.clock_carry = 0.0
-	d.world_seconds += seconds   # the day follows these (GameDay); they stop with the clock
+	if day:
+		d.world_seconds += seconds   # the day follows these (GameDay); they stop with the clock
 	d.clock_carry += seconds / seconds_per_year()
 	var span := span_years()
 	var spans := 0
@@ -46,6 +48,14 @@ static func feed(d: GameDynasty, seconds: float, msgs: Array = []) -> Array:
 	if d.clock_carry >= span:   # the world stopped (a fight, an event, a death) or one feed was absurdly long: what is left over is lost, not banked
 		d.clock_carry = fmod(d.clock_carry, span)
 	return msgs
+
+
+## `seconds` of the day go by and no years: the day and night (GameDay) keep their real-time pace while the heir walks by hand, whose
+## years each tile pays by distance (GameSandbox.feed_clock), and a walk ordered from the map moves the hour on by its days
+## (GameWalkTrip). Only while the clock runs, as `feed`.
+static func feed_day(d: GameDynasty, seconds: float) -> void:
+	if is_finite(seconds) and seconds > 0.0 and running(d):
+		d.world_seconds += seconds
 
 
 ## Years the clock holds, not yet lived through.

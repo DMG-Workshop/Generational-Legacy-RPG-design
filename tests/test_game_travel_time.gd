@@ -76,7 +76,14 @@ func test_data() -> void:
 		"a world crossed in a lifetime": func(t):
 			t["modes"]["airship"]["days_per_tile"] = 0.03
 			t["modes"]["coach"]["days_per_tile"] = 0.5,
-		"a coach no quicker than walking": func(t): t["modes"]["coach"]["days_per_tile"] = 2.0,
+		"a coach no quicker than walking": func(t): t["modes"]["coach"]["days_per_tile"] = 0.06,
+		"walking gone": func(t): (t["modes"] as Dictionary).erase("walk"),
+		"a world walked in a summer": func(t): t["modes"]["walk"]["days_per_tile"] = 0.0001,
+		"a world walked in a century": func(t): t["modes"]["walk"]["days_per_tile"] = 0.9,
+		"a mount quicker than an airship": func(t):
+			t["modes"]["walk"]["days_per_tile"] = 0.045
+			t["modes"]["coach"]["days_per_tile"] = 0.044
+			t["modes"]["airship"]["days_per_tile"] = 0.022,
 		"words without a count": func(t): t["words"]["weeks"] = "some weeks",
 		"a word gone": func(t): (t["words"] as Dictionary).erase("under_day"),
 		"a short year": func(t): t["days_per_year"] = 12.0,
@@ -105,7 +112,9 @@ func test_rates() -> void:
 	var foot := GameTravelTime.foot_days_per_tile()
 	var air := GameTravelTime.days_per_tile("airship")
 	ok(foot > 3.0 * air, "walking is slower a tile than an airship (%.3f days a tile on foot, %.4f by air)" % [foot, air])
-	ok(is_equal_approx(foot, float(GameSandbox.setting("walk_seconds")) / GameClock.seconds_per_year() * GameTravelTime.days_per_year()), "walking's days a tile are the world clock's own: the heir walks in real time")
+	ok(is_equal_approx(foot, GameTravelTime.days_per_tile("walk")) and is_equal_approx(foot, 0.05), "walking is the `walk` mode's 0.05 days a tile (twenty tiles a day)")
+	var on_foot := _years(GameTravelTime.days("walk", 128000))
+	ok(on_foot > 15.0 and on_foot < 20.0, "walking across the 128,000-tile world takes some seventeen years (%.1f)" % on_foot)
 	var coach := GameTravelTime.days_per_tile("coach")
 	ok(coach < foot and coach > air, "a coach is quicker than walking and slower than an airship (%.3f)" % coach)
 	var beacon := GameTravelTime.days_per_tile("beacon")

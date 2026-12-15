@@ -343,7 +343,7 @@ func _process(delta: float) -> void:
 		sb.step(1)
 		_tick_wait += float(GameSandbox.setting("tick_seconds"))
 	_drop_news()
-	var lines := GameClock.feed(d, delta * sb.time_flow())
+	var lines := sb.feed_clock(delta)   # the years of a step walked on the open world are paid by distance (GameSandbox.move); the day runs on
 	for e in lines:
 		last_line = str(e.get("text", e)) if e is Dictionary else str(e)
 	_save_wait -= delta
@@ -2038,12 +2038,7 @@ func _props_3d(look: Dictionary) -> Array:
 	for m in GameAirship.masts_in(view.grow(6), d):   # the towns' mooring masts, and the family's airship at hers
 		var ml := AirshipArt.at_mast(d, str(m["town"]))
 		out.append({"key": "mast_%s" % m["town"], "kind": "airship", "tex": ml["tex"], "x": float(int(m["x"])) + 0.5, "z": float(int(m["z"])) + 0.9, "h": float(ml["prop_h"]), "tint": tint})
-	for e in GameDungeonArt.entrances_in(view):
-		var er: Rect2i = e["rect"]
-		var et: Texture2D = DungeonEntranceArt.texture(str(e["place"]))
-		if et != null:
-			out.append({"key": "entrance_%s" % e["place"], "kind": "entrance", "tex": et, "x": float(er.position.x) + float(er.size.x) * 0.5, "z": float(er.end.y) - 0.3,
-				"h": float(er.size.x) * float(et.get_height()) / maxf(1.0, float(et.get_width())), "tint": tint})
+	out.append_array(World3DView.entrance_props(view, tint))
 	return out
 
 

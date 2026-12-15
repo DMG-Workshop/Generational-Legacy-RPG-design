@@ -206,6 +206,7 @@ func move(dx: int, dz: int) -> Dictionary:
 		_leave_print(heir)
 	heir += Vector2i(dx, dz)
 	_stride_on()
+	_pay_step()
 	_arrive()
 	GameTravel.after_step(self)   # a pin the heir has come to comes off
 	refresh()
@@ -383,6 +384,39 @@ func refresh() -> void:
 ## The sandbox screen multiplies its walk and run pace by it; nothing else in the open world's rules does.
 func step_pace() -> float:
 	return GameWeatherFx.walk_mult(d) * GameMount.pace(self) if space == "world" else 1.0
+
+
+## Real seconds of the clock still covered by the last step paid by distance (a tile walked by hand on the open world's ground costs
+## travel_time.json's `walk` days, at the mount's pace): while it lasts, `feed_clock` lets the real-time clock move the day on but no
+## years, so a step is never paid twice. Runtime only, never saved.
+var foot_hold := 0.0
+var _foot_lines: Array = []   # what the years a step paid brought (a birthday, a season), for the next feed_clock to hand the screen
+
+
+## A tile walked on the open world's ground pays its days (GameTravelTime's `walk`, times the mount's pace) on the world clock, and the
+## real time the step takes (sandbox.json `walk_seconds`, the road's and the weather's pace) is held from the real-time clock's years.
+## Indoors, underground and upstairs the real-time clock goes on as ever. Draws no dice (whole years pass through pass_time as ever).
+func _pay_step() -> void:
+	if space != "world" or storey() > 0 or not GameClock.running(d):
+		return
+	var pace := GameMount.pace(self)
+	GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(pace)), _foot_lines, false)   # (the day keeps real time: feed_clock moves it)
+	foot_hold = float(setting("walk_seconds")) * GameRoads.pace_for(self) * step_pace()
+
+
+## Feeds the world clock `real` seconds of play (the screen, every frame; a realm's flow scales it): the years of the part not covered by
+## a step just paid by distance (`foot_hold`), and the day all of it. Returns the messages of whatever the world lived through, the
+## steps' first.
+func feed_clock(real: float) -> Array:
+	var out: Array = _foot_lines
+	_foot_lines = []
+	if not is_finite(real) or real <= 0.0:
+		return out
+	var flow := time_flow()
+	var walked := clampf(foot_hold, 0.0, real)
+	foot_hold = maxf(0.0, foot_hold - real)
+	GameClock.feed_day(d, walked * flow)
+	return GameClock.feed(d, (real - walked) * flow, out)
 
 
 ## Steps taken in a row on the open world (a pause of GameMount's gap_seconds of world time, or going indoors, starts it again): a
