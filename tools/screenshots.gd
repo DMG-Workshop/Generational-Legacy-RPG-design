@@ -345,6 +345,9 @@ func _game() -> void:
 	d = app.dynasty
 	d.world_gen = int(_arg("world", "0"))   # the stored shots show the authored home map (world_gen 0); (look-only) world=1 draws the seed's own
 	GameWorldGen.sync(d)
+	if _arg("towns", "") != "planned":   # the stored pictures keep the authored towns (an old save's); (look-only) towns=planned lays them out from the seed
+		d.town_gen = 0
+		GameTownPlan.use(d.seed_value, 0)
 	d.pending_event = {}
 	d.heir.level = 18
 	d.heir.gold = 1800
@@ -726,7 +729,9 @@ func _open_world(what: String) -> void:
 		spot = GameAirship.arrival("hearthmere") + Vector2i(-3, 3)
 	if what == "gate":
 		var gate: Dictionary = GameWalls.gates("hearthmere")[0]   # the north gate, seen from inside the wall, its two guards at their posts
-		spot = (gate["inner"] as Vector2i) + Vector2i(0, 5)
+		spot = (gate["inner"] as Vector2i) - (gate["dir"] as Vector2i) * 5 if d.town_gen > 0 else (gate["inner"] as Vector2i) + Vector2i(0, 5)
+	if town and d.town_gen > 0:   # (look-only, towns=planned) the market square of Hearthmere as the seed lays it out
+		spot = GameTravel.anchor_tile("hearthmere") + Vector2i(0, 1)
 	if what == "homestead" or what == "dollhouse":
 		var plot := GameBuild.base()
 		spot = Vector2i(int(plot["x"]), int(plot["z"])) + (Vector2i.ZERO if what == "homestead" else Vector2i(0, 4))   # inside the house, or at its door with the roof half lifted

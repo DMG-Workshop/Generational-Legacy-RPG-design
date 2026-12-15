@@ -39,6 +39,14 @@ static func data() -> Dictionary:
 	return _cache
 
 
+## Lets the spaces go, to be made again (the towns were laid out again: GameTownPlan moves their doors).
+static func reset_layout() -> void:
+	_spaces = {}
+	_order = []
+	_doors_built = false
+	_doors = {}
+
+
 static func root_id() -> String:
 	return str(data()["root"]["id"])
 
@@ -60,18 +68,30 @@ static func _build() -> void:
 		_add({"id": id, "kind": kind, "name": str(l["name"]), "parent": root, "place": pid,
 			"door": {"space": root, "x": int(a["x"]), "z": int(a["z"])}, "radius": int(a.get("radius", 0)),
 			"layout": pid if kind == "interior" else ""})
+		var planned := _planned_doors(pid)   # a planned town's doors (GameTownPlan): {} for the authored ones
 		for service in l.get("services", []):
-			var off: Array = door_offset(pid, str(service), [0, 0])
+			var off: Array = planned.get(str(service), door_offset(pid, str(service), [0, 0]))
 			_add({"id": id + "/" + str(service), "kind": "interior", "name": str(dat["service_names"].get(str(service), str(service).capitalize())), "parent": id, "place": pid,
 				"service": str(service), "door": {"space": id, "x": int(a["x"]) + int(off[0]), "z": int(a["z"]) + int(off[1])}, "radius": 0,
 				"layout": str(service)})
 		if pid == home:
 			var h: Dictionary = dat["house"]
 			_add({"id": id + "/" + str(h["id"]), "kind": "interior", "name": str(h["name"]), "parent": id, "place": pid,
-				"door": {"space": id, "x": int(a["x"]) + int(h["door"][0]), "z": int(a["z"]) + int(h["door"][1])}, "radius": 0,
+				"door": {"space": id, "x": int(a["x"]) + int(planned.get("family", h["door"])[0]), "z": int(a["z"]) + int(planned.get("family", h["door"])[1])}, "radius": 0,
 				"layout": str(h["id"])})
 	_build_underworld(dat)
 	_build_realms(dat)
+
+
+## The doors of a planned home town (GameTownPlan, a game founded with town plans): {service or "family": [dx, dz]}; {} for an authored town.
+static func _planned_doors(place: String) -> Dictionary:
+	var out := {}
+	var plan := GameTownPlan.home(place)
+	for b in plan.get("buildings", []):
+		if str(b["kind"]) != "house":
+			var dr: Vector2i = b["door"]
+			out[str(b["kind"])] = [dr.x, dr.y]
+	return out
 
 
 ## Where a service's door is, [east, south] of the town's anchor: the town's own entry in `town_doors` (the shops of

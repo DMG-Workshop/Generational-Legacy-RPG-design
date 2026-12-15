@@ -3,8 +3,8 @@
 ## building and on dry flat ground; each road leaves by a gate; a cart-wide passage with a tower either side; no tree on the wall or in a
 ## gate's way; every place and the homestead plot still reachable from Hearthmere through the gates; A* routes via the gates (villagers'
 ## field trips, the heir's routes); creatures keep off the wall; two guards at every gate at every hour; and breaks of each rule.
-## These run on the authored home map (world_gen 0, which several seeds share); test_seeded runs the wall's own rules on maps laid out
-## from the seed, where the towns move.
+## These run on the authored home map (world_gen 0, which several seeds share); test_seeded runs walls.json's walls on maps laid out from the
+## seed, where the towns move (a new game's own walls, laid out by its town plans there, are swept by test_game_home_land_seeds.gd).
 ## Run: godot --headless --path . -s res://tests/test_game_walls.gd
 extends SceneTree
 
@@ -29,6 +29,7 @@ func _run() -> void:
 	GameData.load_all()
 	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameWorldGen.use_world(77, 0)
+	GameTownPlan.use(77, 0)
 	test_ring()
 	test_gates()
 	test_ground()
@@ -46,9 +47,13 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
+## A house of the authored towns and walls (an old save's, town_gen 0): this suite checks walls.json's walls; a new game's walls, laid out
+## by its seed, are test_game_town_plans.gd's. On the authored home map (world_gen 0) unless `gen` says otherwise (test_seeded).
 func _dyn(seed_value: int = 77, gen: int = 0) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.town_gen = 0
+	GameTownPlan.use(seed_value, 0)
 	d.world_gen = gen
 	GameWorldGen.sync(d)
 	return d

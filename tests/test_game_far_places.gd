@@ -421,7 +421,8 @@ func test_town() -> void:
 	var kinds := {}
 	for b in buildings:
 		kinds[str(b["kind"])] = int(kinds.get(str(b["kind"]), 0)) + 1
-	ok(buildings.size() >= 15 and kinds.has("forge") and kinds.has("temple") and kinds.has("store") and kinds.has("tavern") and kinds.has("board") and int(kinds.get("house", 0)) == GameTown.data()["houses"].size(), "the town has its core buildings and houses: %s" % str(kinds))
+	var houses: int = GameTown.data()["houses"].size() if not town.has("plan") else (town["plan"]["buildings"] as Array).filter(func(b): return str(b["kind"]) == "house").size()   # (a town plan's own houses: GameTownPlan)
+	ok(buildings.size() >= 15 and kinds.has("forge") and kinds.has("temple") and kinds.has("store") and kinds.has("tavern") and kinds.has("board") and houses > 0 and int(kinds.get("house", 0)) == houses, "the town has its core buildings and houses: %s" % str(kinds))
 	ok(GameTown.blocks(int(buildings[0]["x"]), int(buildings[0]["z"])) and GameTown.at(int(buildings[0]["x"]), int(buildings[0]["z"]))["id"] == buildings[0]["id"], "a far building blocks a walker and is found at its tile")
 	ok(GameTown.in_rect(Rect2i(int(town["x"]) - 40, int(town["z"]) - 40, 80, 80)).size() == buildings.size() and GameTown.in_rect(Rect2i(int(town["x"]) + 3000, int(town["z"]), 80, 80)).is_empty(), "in_rect finds the town's buildings where they stand")
 	# Every building's door is on the town's ground, free to stand on, on dry flat ground, and leads to an interior with a person.

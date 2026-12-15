@@ -13,6 +13,11 @@ static var _cache: Dictionary = {}
 static var _trips: Dictionary = {}   # "seed|building|i" -> the day's trip (the way is worked out once)
 
 
+## Lets the worked-out trips go (the towns were laid out again: GameTownPlan).
+static func reset_layout() -> void:
+	_trips = {}
+
+
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)
@@ -284,11 +289,13 @@ static func _at(pts: Array, target: float, forward: bool) -> Dictionary:
 
 ## The guards of a gate (GameWalls.gates): everyone who holds it over the day, `per_shift` for each shift, as [{id, class, race,
 ## color, creature "", scale, service "", job (the post job's name), job_id, shift, from, to, gate, place, post (the tile they stand
-## on), dx}]. A guard's race comes from their town's races by the id; the colour is the town's. No dice.
+## on), dx}]. A guard's race comes from their town's races by the id; the colour is the town's (a far town's, the authored town whose
+## banner it flies: GameWalls.banner_of). No dice.
 static func guards(g: Dictionary) -> Array:
 	var gd: Dictionary = data()["guards"]
 	var place := str(g["place"])
-	var races: Array = data()["races"].get(place, ["human"])
+	var kin := GameWalls.banner_of(place)
+	var races: Array = data()["races"].get(kin, ["human"])
 	var job := _post_job(str(gd["job"]))
 	var out: Array = []
 	var posts: Array = g["posts"]
@@ -297,7 +304,7 @@ static func guards(g: Dictionary) -> Array:
 			var id := "%s:%s%d" % [g["id"], sh["id"], i]
 			var race := str(races[_h(id + "r") % races.size()])
 			var post: Vector2i = posts[i % posts.size()] if not posts.is_empty() else g["centre"]
-			out.append({"id": id, "class": str(gd["class"]), "race": race, "color": str(gd["colors"].get(place, "#b8403a")), "creature": "", "scale": scale_of(race),
+			out.append({"id": id, "class": str(gd["class"]), "race": race, "color": str(gd["colors"].get(kin, "#b8403a")), "creature": "", "scale": scale_of(race),
 				"service": "", "job": str(job.get("name", "Gate guard")), "job_id": str(gd["job"]), "shift": str(sh["id"]), "from": float(sh["from"]), "to": float(sh["to"]),
 				"gate": str(g["id"]), "place": place, "post": post, "dx": 1 if i % 2 == 0 else -1})
 	return out

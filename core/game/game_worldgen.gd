@@ -170,6 +170,7 @@ static func _places_moved() -> void:
 	GameTalk._rumours = {}
 	GameDelve.reset()
 	GameMapWindow.forget()
+	GameTownPlan.reset()   # (a town plan reads the roads that leave its town)
 
 
 static func setting(key: String) -> Variant:

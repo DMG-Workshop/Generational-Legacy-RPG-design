@@ -1,0 +1,354 @@
+## The towns of a new game, laid out from the seed (core/game/game_town_plan.gd, data/world/town_plans.json): every town, the home map's
+## four and the far ones, has a wall with gates where its roads come in, guards at every gate and its own street pattern; the layouts
+## differ from seed to seed and from town to town and are the same every time for one seed; on many seeds every service stands, every
+## door and gate can be walked to from the square, the wall is closed but for its gates, and nothing spawns inside or just outside it;
+## a city is bigger than a town; and an old save (no town_gen) keeps the authored towns exactly as before.
+## Run: godot --headless --path . -s res://tests/test_game_town_plans.gd
+extends SceneTree
+
+## The authored towns (buildings, walls and gates of the home map) as every game had them before town plans, worked out by `_digest` on
+## the main branch before town plans came in. An old save must load these and nothing else.
+const LEGACY_DIGEST := "3e5744de58cca8a06dea1332c08bc8a4"
+const SEEDS := 50
+const FAR_BLOCKS := [Vector2i(3, 0), Vector2i(-2, 3), Vector2i(1, -4)]   # (blocks of the far world a few blocks from home: the home map's own neighbours are mostly sea)
+
+var fails := 0
+var checks := 0
+
+
+func ok(cond: bool, what: String) -> bool:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", what)
+	return cond
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	GameData.load_all()
+	test_data()
+	test_old_save()
+	test_save_field()
+	test_stable()
+	test_home_towns()
+	test_far_towns()
+	test_far_loaded()
+	print("town plans tests: %d checks, %d failures" % [checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _dyn(seed_value: int) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	return d
+
+
+## The home map's towns as they stand now: every building, every wall tile and every gate.
+func _digest() -> String:
+	var parts: Array = []
+	for b in GameTown.all():
+		parts.append("%s|%d|%d|%d|%d|%d|%d" % [b["id"], int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]), int(b["door"].x), int(b["door"].y)])
+	var places: Array = GameWalls.walled()
+	places.sort()
+	for place in places:
+		var keys: Array = GameWalls.tiles(str(place)).keys()
+		keys.sort()
+		parts.append("%s:%s" % [place, ";".join(keys)])
+		for g in GameWalls.gates(str(place)):
+			parts.append("%s|%s|%s|%s" % [g["id"], g["centre"], g["inner"], g["outer"]])
+	return "\n".join(parts).md5_text()
+
+
+func test_data() -> void:
+	var bad := GameTownPlan.validate()
+	ok(bad.is_empty(), "the town plans' data is sound: %s" % str(bad))
+	ok(GameTownPlan.CURRENT >= 1, "town plans have a generation")
+
+
+## An old save (written before town plans: no town_gen) loads the authored towns, exactly as they were.
+func test_old_save() -> void:
+	var d := _dyn(77)
+	ok(d.town_gen == GameTownPlan.CURRENT, "a new game lays its towns out (town_gen %d)" % d.town_gen)
+	var planned := _digest()
+	var dict := d.to_dict()
+	ok(int(dict.get("town_gen", 0)) == GameTownPlan.CURRENT, "and its save says so")
+	dict.erase("town_gen")
+	var old := GameDynasty.from_dict(dict)
+	ok(old.town_gen == 0 and not GameTownPlan.active(), "a save with no town_gen is an old one: the authored towns")
+	var legacy := _digest()
+	ok(legacy == LEGACY_DIGEST, "an old save's towns are the authored ones, unchanged (%s)" % legacy)
+	ok(legacy != planned, "and a new game's are not those")
+	ok(GameTown.buildings("hearthmere").size() > 0 and GameWalls.gates("hearthmere").size() == 4, "the old Hearthmere: its buildings and four gates")
+	for sd in [3, 1234]:   # the authored towns are the same on every seed
+		var o2 := GameDynasty.from_dict(_old_dict(sd))
+		ok(o2.town_gen == 0 and _digest() == LEGACY_DIGEST, "seed %d: an old save has the authored towns too" % sd)
+	# the far towns of an old save are the archetypes' copies, with no plan and no wall
+	var far := _far_town(1234, 0)
+	ok(not far.is_empty() and not far.has("plan"), "an old save's far towns are the archetypes' copies (no plan)")
+	# back to a new game: its own towns again
+	var again := GameDynasty.from_dict(d.to_dict())
+	ok(again.town_gen == GameTownPlan.CURRENT and _digest() == planned, "loading the new game again: its own towns, the same as before")
+
+
+func _old_dict(sd: int) -> Dictionary:
+	var dict := _dyn(sd).to_dict()
+	dict.erase("town_gen")
+	return dict
+
+
+## The saved field: written for a new game, clean from a corrupt value.
+func test_save_field() -> void:
+	var dict := _dyn(9).to_dict()
+	for v in ["junk", -4, null, 2.5e9, NAN]:
+		dict["town_gen"] = v
+		var g := GameDynasty.from_dict(dict)
+		ok(g.town_gen >= 0 and g.town_gen <= GameTownPlan.CURRENT, "a corrupt town_gen (%s) loads clean (%d)" % [str(v), g.town_gen])
+	dict["town_gen"] = 99
+	ok(GameDynasty.from_dict(dict).town_gen == GameTownPlan.CURRENT, "a town_gen from the future is the newest known")
+
+
+## One seed: the same towns every time, however they were reached.
+func test_stable() -> void:
+	var place := "ironford"
+	var services: Array = GameWorld.place(place).get("services", [])
+	var a := GameTownPlan.make(41, place, GameTownPlan.road_angles(place), services, false, false)
+	var b := GameTownPlan.make(41, place, GameTownPlan.road_angles(place), services, false, false)
+	ok(var_to_str(a) == var_to_str(b), "a plan is a pure function of the seed and the town")
+	_dyn(41)
+	var first := _digest()
+	_dyn(42)
+	var other := _digest()
+	_dyn(41)
+	ok(_digest() == first, "seed 41 again after seed 42: the same towns")
+	ok(other != first, "and seed 42's differ")
+
+
+## The four home towns on many seeds: varied, and every one playable.
+## Inside the wall by GameWalls.inside (a shut gate stops a walk outside it): the anchor and every door are, each gate's outer tile is not.
+func _inside_check(label: String, place: String, anchor: Vector2i, gates: Array) -> void:
+	var outs: Array = []
+	for g in gates:
+		if GameWalls.inside(place, g["outer"]) or not GameWalls.inside(place, g["inner"]):
+			outs.append(g["id"])
+	var doors := 0
+	for b in GameTown.buildings(place):
+		if not GameWalls.inside(place, b["door"]):
+			doors += 1
+	ok(GameWalls.inside(place, anchor) and outs.is_empty() and doors == 0, "%s: the anchor and every door are inside the wall, each gate's way out is not (%s, %d doors)" % [label, str(outs), doors])
+
+
+func test_home_invariants_for(sd: int, sigs: Dictionary, styles: Dictionary, shapes: Dictionary) -> void:
+	GameTownPlan.use(sd, GameTownPlan.CURRENT)
+	var per_shift := int(GameVillagers.data()["guards"]["per_shift"])
+	var radii := {}
+	var seen_here := {}
+	var biggest_house := 0
+	for place in GameTown.towns():
+		var p := GameTownPlan.home(str(place))
+		if not ok(not p.is_empty() and bool(p["ok"]), "seed %d: %s has a plan with room for all its buildings" % [sd, place]):
+			continue
+		var probs := GameTownPlan.problems(p)
+		ok(probs.is_empty(), "seed %d: %s: every door and gate is reached and the wall is whole: %s" % [sd, place, str(probs)])
+		styles[str(p["style"])] = true
+		shapes[str(p["shape"])] = true
+		radii[place] = GameWalls.radius(str(place))
+		# every service (and the family house at home) stands, and only one of each
+		var kinds := {}
+		for b in GameTown.buildings(str(place)):
+			kinds[str(b["kind"])] = int(kinds.get(str(b["kind"]), 0)) + 1
+		var missing: Array = []
+		for sv in GameWorld.place(str(place)).get("services", []):
+			if int(kinds.get(str(sv), 0)) != 1:
+				missing.append(sv)
+		ok(missing.is_empty(), "seed %d: %s has every service once (%s)" % [sd, place, str(missing)])
+		if str(place) == str(GameData.world["start"]):
+			ok(int(kinds.get("family", 0)) == 1, "seed %d: the family house stands at home" % sd)
+		ok(int(kinds.get("house", 0)) >= 1, "seed %d: %s has houses (%d)" % [sd, place, int(kinds.get("house", 0))])
+		for b in GameTown.buildings(str(place)):
+			if str(b["kind"]) == "house":
+				biggest_house = maxi(biggest_house, int(b["w"]) * int(b["h"]))
+		# the gates: at least two, one for every road, each guarded day and night
+		var gates := GameWalls.gates(str(place))
+		ok(gates.size() >= int(GameTownPlan.setting("min_gates")), "seed %d: %s has %d gates" % [sd, place, gates.size()])
+		var road_gates := 0
+		for ang in GameTownPlan.road_angles(str(place)):
+			for g in p["gates"]:
+				if (g.get("roads", []) as Array).has(ang):
+					road_gates += 1
+					break
+		ok(road_gates == GameTownPlan.road_angles(str(place)).size(), "seed %d: %s: every road comes in by a gate" % [sd, place])
+		for g in gates:
+			for hour in [3.0, 13.0, 21.5]:
+				ok(GameVillagers.guards_on(g, hour).size() >= per_shift, "seed %d: %s is guarded at %.1f" % [sd, g["id"], hour])
+		var a := GameWorldGen.anchor(str(place))
+		_walk_check("seed %d: %s" % [sd, place], int(a["x"]), int(a["z"]), GameWalls.radius(str(place)), GameTown.buildings(str(place)), gates)
+		_inside_check("seed %d: %s" % [sd, place], str(place), Vector2i(int(a["x"]), int(a["z"])), gates)
+		var sig := "%s|%s|%d|%s" % [p["style"], p["shape"], gates.size(), str((p["buildings"] as Array).map(func(b): return b["door"]))]
+		sigs[place] = (sigs.get(place, {}) as Dictionary)
+		sigs[place][sig] = true
+		seen_here[sig.md5_text()] = true
+	ok(seen_here.size() == GameTown.towns().size(), "seed %d: each town has its own layout" % sd)
+	var need := 0.0
+	for m in GameVillagers.data()["monsters"]:
+		need = maxf(need, GameVillagers.need_of(float(m["scale"])))
+	ok(float(biggest_house) >= need, "seed %d: a house is big enough for the biggest monster (%d of %.0f tiles)" % [sd, biggest_house, need])
+	if sd % 10 == 1:   # the data checks that read the towns as they stand, on a few of the seeds
+		var bad: Array = GameVillagers.validate() + GameWalls.validate() + GameTown.validate()
+		ok(bad.is_empty(), "seed %d: the villagers, walls and towns check out on the planned towns: %s" % [sd, str(bad)])
+	for c in GameTownPlan.data()["settings"]["cities"]:
+		for place in radii:
+			if place != c:
+				ok(float(radii[c]) > float(radii[place]), "seed %d: the city %s (%.1f) is bigger than %s (%.1f)" % [sd, c, radii[c], place, radii[place]])
+
+
+## On the game's own tiles (GameWalls and GameTown as the walker meets them): from the square every door and every gate's outside is
+## reached with the gates open; with them shut nothing past the wall is; and the ground inside and just outside spawns nothing.
+func _walk_check(what: String, ax: int, az: int, r: float, buildings: Array, gates: Array) -> void:
+	var box := int(ceil(r)) + 4
+	for shut in [false, true]:
+		var seen := {Vector2i(ax, az): true}
+		var q: Array = [Vector2i(ax, az)]
+		var escaped := false
+		var head := 0
+		while head < q.size():
+			var c: Vector2i = q[head]
+			head += 1
+			for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nb: Vector2i = c + dv
+				if seen.has(nb) or absi(nb.x - ax) > box or absi(nb.y - az) > box:
+					continue
+				if GameWalls.stops_reach(nb.x, nb.y, shut) or GameTown.blocks(nb.x, nb.y):
+					continue
+				seen[nb] = true
+				q.append(nb)
+				if Vector2(nb - Vector2i(ax, az)).length() > r + 1.5:
+					escaped = true
+		if shut:
+			ok(not escaped, "%s: with the gates shut no one walks out" % what)
+		else:
+			var lost: Array = []
+			for b in buildings:
+				if not seen.has(b["door"]):
+					lost.append(b["id"])
+			ok(lost.is_empty(), "%s: every door is reached from the square (%s)" % [what, str(lost)])
+			for g in gates:
+				ok(seen.has(g["outer"]), "%s: %s is walked through" % [what, g["id"]])
+				ok(GameSandbox.in_town((g["outer"] as Vector2i).x, (g["outer"] as Vector2i).y), "%s: nothing spawns at %s" % [what, g["id"]])
+	ok(GameSandbox.in_town(ax + int(floor(r)), az) and GameSandbox.in_town(ax, az - int(floor(r))), "%s: nor at the wall" % what)
+
+
+func test_home_towns() -> void:
+	var sigs := {}
+	var styles := {}
+	var shapes := {}
+	var t0 := Time.get_ticks_msec()
+	for sd in range(1, SEEDS + 1):
+		_dyn(sd)   # (a new game of that seed: what the game itself does)
+		test_home_invariants_for(sd, sigs, styles, shapes)
+	print("  %d seeds of home towns in %d ms" % [SEEDS, Time.get_ticks_msec() - t0])
+	for place in sigs:
+		ok((sigs[place] as Dictionary).size() == SEEDS, "%s is laid out differently on each of %d seeds (%d)" % [place, SEEDS, (sigs[place] as Dictionary).size()])
+	ok(styles.size() == (GameTownPlan.data()["styles"] as Dictionary).size(), "every street pattern turns up (%s)" % str(styles.keys()))
+	ok(shapes.size() == (GameTownPlan.data()["shapes"] as Dictionary).size(), "every wall shape turns up (%s)" % str(shapes.keys()))
+
+
+## The first town of the blocks round the home map, made for a seed and town generation: {} when none.
+func _far_town(sd: int, gen: int) -> Dictionary:
+	for b in FAR_BLOCKS + [Vector2i(2, 2), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(4, -2)]:
+		if not GameFarPlaces.exists(b):
+			continue
+		for p in GameFarPlaces._make(sd, b, gen)["places"]:
+			if str(p["type"]) == "town":
+				return p
+	return {}
+
+
+## The far towns of many seeds: each with a plan that has room for its services, reached and walled, a gate for each road.
+func test_far_towns() -> void:
+	var n := 0
+	var styles := {}
+	var cities := 0
+	var keys := {}
+	var t0 := Time.get_ticks_msec()
+	for sd in range(1, SEEDS + 1):
+		for b in FAR_BLOCKS:
+			if not GameFarPlaces.exists(b):
+				continue
+			var made := GameFarPlaces._make(sd, b, GameTownPlan.CURRENT)
+			for p in made["places"]:
+				if str(p["type"]) != "town":
+					continue
+				n += 1
+				ok(p.has("plan"), "seed %d: the far town %s is laid out" % [sd, p["id"]])
+				if not p.has("plan"):
+					continue
+				var plan: Dictionary = p["plan"]
+				ok(bool(plan["ok"]) and GameTownPlan.problems(plan).is_empty(), "seed %d: %s: room for its services, every door and gate reached, the wall whole" % [sd, p["id"]])
+				var kinds := (plan["buildings"] as Array).map(func(bd): return str(bd["kind"]))
+				for sv in p["services"]:
+					ok(kinds.has(str(sv)), "seed %d: %s has its %s" % [sd, p["id"], sv])
+				ok((plan["gates"] as Array).size() >= 2, "seed %d: %s has gates" % [sd, p["id"]])
+				var roads := GameTownPlan.angles_from(float(p["x"]), float(p["z"]), made["roads"])
+				for ang in roads:
+					var found := false
+					for g in plan["gates"]:
+						if (g.get("roads", []) as Array).has(ang):
+							found = true
+							ok(str(g.get("road", "")) != "", "seed %d: %s's gate %s knows where its road goes" % [sd, p["id"], g["side"]])
+					ok(found, "seed %d: %s: the road at %.0f degrees comes in by a gate" % [sd, p["id"], ang])
+				styles[str(plan["style"])] = true
+				keys[str([plan["style"], plan["shape"], plan["buildings"].map(func(bd): return bd["door"])]).md5_text()] = true
+				if bool(p["city"]):
+					cities += 1
+					ok(float(plan["radius"]) >= float(GameTownPlan.setting("radius")["city"][0]) - 1.0, "seed %d: the city %s is big" % [sd, p["id"]])
+	print("  %d far towns in %d ms" % [n, Time.get_ticks_msec() - t0])
+	ok(n >= SEEDS, "many far towns were tried (%d)" % n)
+	ok(keys.size() == n, "every far town has its own layout (%d of %d)" % [keys.size(), n])
+	ok(styles.size() == (GameTownPlan.data()["styles"] as Dictionary).size(), "far towns take every street pattern (%s)" % str(styles.keys()))
+	ok(cities > 0 and cities < n, "some far towns are cities (%d of %d)" % [cities, n])
+	ok(not _far_town(7, 0).has("plan"), "with no town plans (an old save) a far town keeps the archetype's layout")
+
+
+## A far town streamed in round the heir: its wall, gates and guards stand, its buildings and doors, its mast on the street, no spawns.
+func test_far_loaded() -> void:
+	var d := _dyn(5)
+	var town := _far_town(5, GameTownPlan.CURRENT)
+	if not ok(not town.is_empty(), "a far town near the home map"):
+		return
+	var id := str(town["id"])
+	GameFarPlaces.follow(5, int(town["x"]), int(town["z"]))
+	ok(GameWalls.far_walled().has(id), "%s is walled once it is loaded" % id)
+	var gates := GameWalls.gates(id)
+	ok(gates.size() >= 2, "with its gates (%d)" % gates.size())
+	var per_shift := int(GameVillagers.data()["guards"]["per_shift"])
+	var near := GameVillagers.walkers_near(d, float(town["x"]), float(town["z"]), 60.0, 12.0)
+	for g in gates:
+		var on := GameVillagers.guards_on(g, 12.0)
+		ok(on.size() >= per_shift, "%s is guarded" % g["id"])
+		if not on.is_empty():
+			ok(str(on[0]["color"]) == str(GameVillagers.data()["guards"]["colors"].get(GameWalls.banner_of(id), "")), "in the colours of %s" % GameWalls.banner_of(id))
+		ok(near.any(func(w): return str(w["gate"]) == str(g["id"])), "and the guards are about")
+		ok(GameSandbox.in_town((g["outer"] as Vector2i).x, (g["outer"] as Vector2i).y), "nothing spawns at %s" % g["id"])
+		ok(GameWalls.stops_reach((g["outer"] as Vector2i).x, (g["outer"] as Vector2i).y, false) == false, "%s's way out is open" % g["id"])
+	var kinds := {}
+	for b in GameTown.buildings(id):
+		kinds[str(b["kind"])] = true
+	for sv in town["services"]:
+		ok(kinds.has(str(sv)), "%s's %s stands" % [id, sv])
+	_walk_check(id, int(town["x"]), int(town["z"]), GameWalls.radius(id), GameTown.buildings(id), gates)
+	_inside_check(id, id, Vector2i(int(town["x"]), int(town["z"])), gates)
+	var m := GameFarTravel.mast(id)
+	ok(m != GameFarTravel.NONE and GameTown.street_at(m.x, m.y) and not GameTown.blocks(m.x, m.y) and GameWalls.kind_at(m.x, m.y) == "", "the mast of %s stands on its street (%s)" % [id, m])
+	# trees keep off the town's ground, also past the anchor's flat
+	var trees := 0
+	for t in town["plan"]["rim"]:
+		var c: Vector2i = t
+		if not (GameWorldGen.tile(d, int(town["x"]) + c.x, int(town["z"]) + c.y)["node"] as Dictionary).is_empty():
+			trees += 1
+	ok(trees == 0, "no tree or rock inside %s's wall (%d)" % [id, trees])
+	GameFarPlaces.follow(5, 0, 0)
+	ok(not GameWalls.far_walled().has(id) and GameWalls.gates(id).is_empty(), "left behind, its wall is let go")

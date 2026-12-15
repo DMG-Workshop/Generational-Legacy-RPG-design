@@ -40,6 +40,7 @@ var delve_y := 0                   # the depth the heir stands at down there (Ga
 
 ## A sandbox for a dynasty, with the heir where the text game has them and the world kept round them.
 static func start(dyn: GameDynasty) -> GameSandbox:
+	GameTownPlan.use(dyn.seed_value, dyn.town_gen)   # the towns of this dynasty's world (planned, or the authored ones of an old save)
 	var s := GameSandbox.new()
 	s.d = dyn
 	GameWorldGen.sync(dyn)   # (the dynasty's own world: its seed and world generation)
@@ -300,6 +301,8 @@ static func in_town(x: int, z: int) -> bool:
 		var a := GameWorldGen.anchor(str(place))
 		if Vector2(x - int(a["x"]), z - int(a["z"])).length() <= GameWalls.radius(str(place)) + float(setting("spawn_town_margin")):
 			return true
+	if GameWalls.in_far_ring(x, z, float(setting("spawn_town_margin"))):
+		return true   # a walled far town's ring (GameFarPlaces with town plans)
 	return GameSpaces.at_tile(x, z) != GameSpaces.root_id()
 
 

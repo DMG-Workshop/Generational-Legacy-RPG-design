@@ -7,8 +7,12 @@ extends SceneTree
 # Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land
 # (the authored home map, world generation 0, as every old save has it).
 const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
-# The same with the home map laid out from the seed (world generation 1, every new game), taken when it was made: its edge meets the moat as the old one did.
-const SEEDED := {5: 1806930328, 1234: 766424934, 77: 138614620}
+# The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1: their walls and the ground inside them kept
+# clear of trees): taken when town plans came in. HOME above is an old save's (town_gen 0), which keeps the authored towns.
+const HOME_TOWNS := {5: 1576941907, 1234: 1624828347, 77: 250036674}
+# And over a new game's home map, laid out from the seed (world generation 1: the places, the land and the water) with its towns laid out
+# by the seed too. Regenerate (only for a change to how the home map is laid out) from this suite's FAIL lines.
+const SEEDED := {5: 0, 1234: 0, 77: 0}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
@@ -43,8 +47,10 @@ func dyn(seed_value: int, gen: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
 	return d
 
 
-func _home_digest(seed_value: int, gen: int = 0) -> int:
+func _home_digest(seed_value: int, town_gen: int = 0, gen: int = 0) -> int:
 	var d := dyn(seed_value, gen)
+	d.town_gen = town_gen   # (0: an old save's towns, the authored ones)
+	GameTownPlan.use(seed_value, town_gen)
 	GameWorldGen.clear_surface()
 	var h := 0
 	for z in range(-250, 890, 7):
@@ -62,9 +68,12 @@ func test_home_unchanged() -> void:
 	for sd in HOME:
 		var got := _home_digest(sd)
 		ok(got == int(HOME[sd]), "seed %d: the home map, its moat and its edge are what they were before the far land (%d)" % [sd, got])
+	for sd in HOME_TOWNS:
+		var got2 := _home_digest(sd, GameTownPlan.CURRENT)
+		ok(got2 == int(HOME_TOWNS[sd]), "seed %d, towns laid out by the seed: the home map is what it was when town plans came in (%d)" % [sd, got2])
 	for sd in SEEDED:
-		var got := _home_digest(sd, 1)
-		ok(got == int(SEEDED[sd]), "seed %d: the home map laid out from the seed, its moat and its edge are what they were when it was made (%d)" % [sd, got])
+		var got3 := _home_digest(sd, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		ok(got3 == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): the home map, its moat and its edge are what they were when it was made (%d)" % [sd, got3])
 	# The legacy ocean tile, everywhere in the moat, whatever the seed.
 	var d := dyn(5)
 	var t := GameWorldGen.tile(d, -200, 300)

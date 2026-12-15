@@ -1,0 +1,106 @@
+{
+  "note": "How the towns of a new game are laid out (core/game/game_town_plan.gd, checked by tools/check_data.gd). A game founded since town plans came in (GameDynasty.town_gen 1) lays every town out afresh from keyed hashes of the seed and the town: a `style` (its street pattern), a wall `shape` and size, gates where the roads come in, a market square at the anchor and the buildings along the streets. Saves from before keep the authored towns of towns.json and walls.json exactly (town_gen 0). `radius` is the wall's reach from the anchor for a town and for a city (`cities` at home, `city_share` of the far towns); a town grows within its range by how many services it has, and by `grow` steps (never past its range) when its buildings do not fit, for up to `tries` tries, each with its streets laid a little differently (from the `round_after`th on, in a round wall with the `roomiest` street pattern); a try with every service standing but fewer than `min_houses` houses is kept only if no later try does better. The wall stays on dry ground (within anchor_radius.town plus water.clear_inner of worldgen.json) and every building on the town's flat, cleared ground (anchor_radius.town and towns.json's max_reach); the ground inside the wall past that is kept clear of trees and rocks. Each town tries first for `big_houses` (`count` houses of the first of `sizes` that fits: room for the biggest monster of villagers.json), then plain houses of `house_w` by `house_h`, up to a keyed number of `houses`. The main streets (an avenue, the high street, the ways in from the gates, the first ring) are wide; the rest are `side_street` tiles wide. A building keeps `gap` tiles from any other; a house keeps that from a service but only `house_gap` from another house (0: a terrace, wall to wall). `kinds` says where a service likes to stand: by the square, by a gate, on the main streets or somewhere quiet. Nothing here is random in play or saved.",
+  "settings": {
+    "version": 1,
+    "extent": 44,
+    "radius": {
+      "town": [24, 34],
+      "city": [35, 36]
+    },
+    "grow": 2,
+    "tries": 8,
+    "round_after": 2,
+    "roomiest": "grid",
+    "max_radius": 36,
+    "cities": ["kingshold"],
+    "city_share": 0.3,
+    "gate_width": 3,
+    "tower_len": 2,
+    "gate_room": 11,
+    "min_gates": 2,
+    "extra_gate": {
+      "town": 0.3,
+      "city": 0.8
+    },
+    "max_shift": 0.35,
+    "inside": 3,
+    "wall_margin": 2,
+    "lane_max": 6,
+    "gap": 1,
+    "house_gap": 0,
+    "side_street": 1,
+    "houses": {
+      "town": [10, 18],
+      "city": [22, 34]
+    },
+    "min_houses": {
+      "town": 6,
+      "city": 10
+    },
+    "house_w": [5, 7],
+    "house_h": [4, 5],
+    "big_houses": {"count": 2, "sizes": [[7, 5], [6, 5]]},
+    "reserve_pad": 1,
+    "check_seeds": 12,
+    "wall_lane": 0.85,
+    "alley": 6
+  },
+  "styles": {
+    "grid": {
+      "weight": 3,
+      "rows": [8, 12],
+      "cols": [14, 20],
+      "city_cols": [12, 16],
+      "drop": 0.15,
+      "plaza": [4, 7, 3, 4]
+    },
+    "radial": {
+      "weight": 3,
+      "plaza": [5, 8],
+      "city_plaza": [7, 9],
+      "spokes": [1, 3],
+      "ring": [0.5, 0.62]
+    },
+    "high_street": {
+      "weight": 3,
+      "width": 4,
+      "lanes": [8, 12],
+      "cross": [14, 20],
+      "city_cross": [12, 16],
+      "plaza": [5, 7, 3, 4],
+      "bend": 3
+    },
+    "hill_ring": {
+      "weight": 2,
+      "plaza": [6, 8],
+      "ring1": [15, 18],
+      "ring_gap": [9, 12],
+      "spokes": [2, 3]
+    }
+  },
+  "shapes": {
+    "round": {
+      "weight": 3,
+      "wobble": 0.035
+    },
+    "square": {
+      "weight": 2,
+      "power": [4.0, 7.0],
+      "stretch": [0.86, 1.0]
+    },
+    "octagon": {
+      "weight": 2,
+      "cut": [0.72, 0.8]
+    },
+    "oval": {
+      "weight": 2,
+      "ratio": [0.78, 0.9]
+    }
+  },
+  "kinds": {
+    "plaza": ["temple", "store", "board", "tavern", "bank", "guild_hall", "bakery", "greengrocer", "butcher", "fishmonger", "dairy", "jeweller", "bathhouse", "scribe", "bookseller", "cartographer", "apothecary", "pawnbroker", "barber", "chandler", "shrine"],
+    "gate": ["forge", "stables", "stockyard", "smelter", "mason", "carpenter", "miller", "brewery", "shipwright", "barracks", "hunters_lodge", "armourer", "bowyer", "leatherworker", "nursery", "potter", "glassblower"],
+    "quiet": ["black_market", "family", "alchemist", "spell_shop", "enchanter", "herbalist", "gem_cutter", "tailor", "cobbler"]
+  },
+  "first": ["temple", "board", "store", "tavern", "family"]
+}

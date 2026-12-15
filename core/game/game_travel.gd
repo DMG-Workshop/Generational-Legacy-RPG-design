@@ -225,7 +225,7 @@ static func walk_stop(sb: GameSandbox) -> Vector2i:
 	var place := sb.walk_place
 	if goal == NONE or place == "" or place.begins_with("gate:") or not GameWalls.shut_now(sb.d):
 		return goal
-	if Vector2(sb.heir - goal).length() <= GameWalls.radius(place):
+	if GameWalls.inside(place, sb.heir):
 		return goal   # already inside
 	var best := goal
 	var best_d := INF
