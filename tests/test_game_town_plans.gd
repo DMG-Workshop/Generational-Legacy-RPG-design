@@ -77,6 +77,7 @@ func test_old_save() -> void:
 	var dict := d.to_dict()
 	ok(int(dict.get("town_gen", 0)) == GameTownPlan.CURRENT, "and its save says so")
 	dict.erase("town_gen")
+	dict.erase("world_gen")   # (nor where the places are: an old save keeps the authored home map too, GameWorldGen.use_world)
 	var old := GameDynasty.from_dict(dict)
 	ok(old.town_gen == 0 and not GameTownPlan.active(), "a save with no town_gen is an old one: the authored towns")
 	var legacy := _digest()
@@ -97,6 +98,7 @@ func test_old_save() -> void:
 func _old_dict(sd: int) -> Dictionary:
 	var dict := _dyn(sd).to_dict()
 	dict.erase("town_gen")
+	dict.erase("world_gen")
 	return dict
 
 

@@ -12,7 +12,7 @@ const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
 const HOME_TOWNS := {5: 1576941907, 1234: 1624828347, 77: 250036674}
 # And over a new game's home map, laid out from the seed (world generation 1: the places, the land and the water) with its towns laid out
 # by the seed too. Regenerate (only for a change to how the home map is laid out) from this suite's FAIL lines.
-const SEEDED := {5: 0, 1234: 0, 77: 0}
+const SEEDED := {5: 1768444235, 1234: 1613406330, 77: 1935613929}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
