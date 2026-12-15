@@ -18,6 +18,11 @@ static var _glow_seed := 0
 static var _stalls: Dictionary = {}     # seed -> [stall]
 
 
+## Forgets the stalls by the town gates (the towns were laid out afresh: GameTownPlan.reset).
+static func reset_layout() -> void:
+	_stalls = {}
+
+
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)

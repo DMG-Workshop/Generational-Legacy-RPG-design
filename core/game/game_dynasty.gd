@@ -7,6 +7,7 @@ static var save_path: String = "user://dynasty_save.json"
 const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows the same span
 
 var seed_value: int = 0
+var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 planned per seed; saved only when above 0
 var rng := RandomNumberGenerator.new()
 var dynasty_name: String = ""
 var gen: int = 1
@@ -86,6 +87,8 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	var d := GameDynasty.new()
 	d.seed_value = p_seed
 	d.rng.seed = p_seed
+	d.town_gen = GameTownPlan.CURRENT   # a new game lays its towns out from its seed
+	GameTownPlan.use(p_seed, d.town_gen)
 	var h := GameHeir.new()
 	h.id = d._take_id()
 	h.name = founder_name if founder_name != "" else GameInheritance.random_name(d.rng)
@@ -1189,6 +1192,8 @@ func to_dict() -> Dictionary:
 		"quests": quests.to_dict(), "party": party.to_dict(), "pending_event": pending_event,
 		"shop_state": shop_state, "ages": ages.to_dict(), "auto_battle": auto_battle, "loot": loot,
 	}
+	if town_gen > 0:   # a game with planned towns (older saves have none: their towns are the authored ones)
+		out["town_gen"] = town_gen
 	if not roster.is_empty():   # only once something is found: older saves and fresh ones stay alike
 		out["roster"] = roster
 	if not stores.is_empty():   # likewise: only once something is gathered
@@ -1280,6 +1285,8 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	var g := GameDynasty.new()
 	g.seed_value = GameLoad.whole(d.get("seed"), 0, -9223372036854775807, 9223372036854775807) if typeof(d.get("seed")) == TYPE_INT else int(GameLoad.num(d.get("seed"), 0.0, -9.2e18, 9.2e18))
 	g.rng.seed = g.seed_value
+	g.town_gen = GameLoad.whole(d.get("town_gen"), 0, 0, GameTownPlan.CURRENT)
+	GameTownPlan.use(g.seed_value, g.town_gen)
 	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
 	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))
 	g.gen = GameLoad.whole(d.get("gen"), 1, 1, GameAges.max_generations())

@@ -18,6 +18,12 @@ static var _layouts: Dictionary = {}   # "seed|town" -> {fire, stalls}: time-fre
 static var _stall_cache: Dictionary = {}   # "seed|town" -> the town's stalls as landmarks
 
 
+## Lets the stalls and fires worked out go (the towns were laid out again: GameTownPlan).
+static func reset_layout() -> void:
+	_layouts = {}
+	_stall_cache = {}
+
+
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)

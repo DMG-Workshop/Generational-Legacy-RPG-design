@@ -12,6 +12,8 @@ static var _all: Array = []
 static var _index: Dictionary = {}   # "x,z" -> index into _all, for each tile of a body
 static var _far: Dictionary = {}     # a far town's place id -> its {rect: Rect2i (its ground), buildings: Array} (GameFarPlaces; runtime, never saved)
 static var _far_index: Dictionary = {}   # GameWorldGen.tile_key of a tile of a far body -> the building
+static var _streets: Dictionary = {}     # GameWorldGen.tile_key -> true: a planned town's streets, squares and lanes (GameTownPlan; none for the authored towns)
+static var _far_streets: Dictionary = {} # a far town's place id -> [tile keys of its streets]
 
 
 static func data() -> Dictionary:
@@ -38,9 +40,29 @@ static func towns() -> Array:
 ## Every building of every town: {id, kind, place, x, z, w, h, door (Vector2i, the tile in front of it), style}. `kind` is a
 ## service's name (forge, temple, store, tavern, board, black_market), "family" or "house".
 static func all() -> Array:
+	GameTownPlan.sync()
 	if _all.is_empty():
 		_build()
 	return _all
+
+
+## Lets the home towns' buildings go, to be raised again (the towns were laid out again: GameTownPlan). The far towns stay.
+static func reset_layout() -> void:
+	_all = []
+	_index = {}
+	var keep := {}
+	for place in _far_streets:
+		for k in _far_streets[place]:
+			keep[k] = true
+	_streets = keep
+
+
+## Whether a tile is a street, square or lane of a planned town (drawn as a road; GameRoads.on_road). Never for the authored towns.
+static func street_at(x: int, z: int) -> bool:
+	if _streets.is_empty() and (not GameTownPlan.active() or not _all.is_empty()):
+		return false
+	all()
+	return _streets.has(GameWorldGen.tile_key(x, z))
 
 
 static func buildings(place_id: String) -> Array:
@@ -65,6 +87,8 @@ static func size_of(kind: String) -> Vector2i:
 static func _build() -> void:
 	var home := str(GameData.world["start"])
 	for place in towns():
+		if _build_planned(place):
+			continue
 		var a := GameWorldGen.anchor(place)
 		var ax := int(a["x"])
 		var az := int(a["z"])
@@ -89,6 +113,26 @@ static func _build() -> void:
 			var h := int(off[3]) if off.size() > 3 else int(setting("h"))
 			_add(place, "house", x, z, w, h, Vector2i(x + (w - 1) / 2, z + h), n)
 			n += 1
+
+
+## A home town of a game founded with town plans: each building where its town's plan puts it (services, the family house, the houses).
+## False for an authored town (an old save's, or one whose plan found no room: it keeps the authored layout).
+static func _build_planned(place: String) -> bool:
+	var plan := GameTownPlan.home(place)
+	if plan.is_empty():
+		return false
+	var a := GameWorldGen.anchor(place)
+	var ax := int(a["x"])
+	var az := int(a["z"])
+	var n := 0
+	for b in plan["buildings"]:
+		var dr: Vector2i = b["door"]
+		_add(place, str(b["kind"]), ax + int(b["x"]), az + int(b["z"]), int(b["w"]), int(b["h"]), Vector2i(ax + dr.x, az + dr.y), n)
+		n += 1
+	for t in plan["streets"] + plan["approach"]:
+		var c: Vector2i = t
+		_streets[GameWorldGen.tile_key(ax + c.x, az + c.y)] = true
+	return true
 
 
 static func _add(place: String, kind: String, x: int, z: int, w: int, h: int, door: Vector2i, n: int) -> void:
@@ -168,6 +212,33 @@ static func add_far(place: String, x: int, z: int, doors: Dictionary) -> Array:
 	return out
 
 
+## Raises a planned far town (GameFarPlaces with town plans): every building of `plan` (GameTownPlan.make) round the anchor at (x, z), its
+## streets as a planned home town's. Returns the buildings ({id, kind, place, x, z, w, h, door, style, far}). Runtime only.
+static func add_far_plan(place: String, x: int, z: int, plan: Dictionary) -> Array:
+	remove_far(place)
+	var out: Array = []
+	var n := 0
+	for b in plan["buildings"]:
+		var dr: Vector2i = b["door"]
+		out.append(_far_building(place, str(b["kind"]), x + int(b["x"]), z + int(b["z"]), int(b["w"]), int(b["h"]), Vector2i(x + dr.x, z + dr.y), n))
+		n += 1
+	var rect := Rect2i(x, z, 1, 1)
+	for b in out:
+		rect = rect.merge(Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])))
+		for dz in int(b["h"]):
+			for dx in int(b["w"]):
+				_far_index[GameWorldGen.tile_key(int(b["x"]) + dx, int(b["z"]) + dz)] = b
+	var keys: Array = []
+	for t in plan["streets"] + plan["approach"]:
+		var c: Vector2i = t
+		var k := GameWorldGen.tile_key(x + c.x, z + c.y)
+		keys.append(k)
+		_streets[k] = true
+	_far_streets[place] = keys
+	_far[place] = {"rect": rect.grow(1), "buildings": out}
+	return out
+
+
 static func _far_building(place: String, kind: String, x: int, z: int, w: int, h: int, door: Vector2i, n: int) -> Dictionary:
 	return {"id": "%s/%s%d" % [place, kind, n], "kind": kind, "place": place, "x": x, "z": z, "w": w, "h": h, "door": door,
 		"style": absi(hash("%s:%d" % [place, n])) % int(setting("styles")), "far": true}
@@ -175,6 +246,10 @@ static func _far_building(place: String, kind: String, x: int, z: int, w: int, h
 
 ## Takes a far town's buildings away again.
 static func remove_far(place: String) -> void:
+	if _far_streets.has(place):
+		for k in _far_streets[place]:
+			_streets.erase(k)
+		_far_streets.erase(place)
 	if not _far.has(place):
 		return
 	for b in _far[place]["buildings"]:
@@ -194,6 +269,10 @@ static func far_count() -> int:
 
 
 static func clear_far() -> void:
+	for place in _far_streets:
+		for k in _far_streets[place]:
+			_streets.erase(k)
+	_far_streets = {}
 	_far = {}
 	_far_index = {}
 

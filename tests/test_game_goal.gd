@@ -93,7 +93,8 @@ func test_goals() -> void:
 	var save_before := JSON.stringify(d.to_dict())
 	var list := GameGoal.all(d, from, {})
 	ok(_ids(list) == ["board_new"], "a new house with a board in its town: read the board (%s)" % str(_ids(list)))
-	ok(list[0]["tile"] == GameGoal.service_tile("hearthmere", "board") and list[0]["tile"] == Vector2i(160, 282), "pointing at the board's door %s" % str(list[0]["tile"]))
+	var board_doors := GameTown.buildings("hearthmere").filter(func(b): return str(b["kind"]) == "board").map(func(b): return b["door"])   # (where the seed's town plan put it)
+	ok(list[0]["tile"] == GameGoal.service_tile("hearthmere", "board") and board_doors.has(list[0]["tile"]), "pointing at the board's door %s" % str(list[0]["tile"]))
 	# a creature near: hunt it, after the board
 	var wolf := GameBehaviour.new_agent(1, "wolf", float(from.x) + 8.5, float(from.y) + 0.5)
 	wolf["level"] = 1
