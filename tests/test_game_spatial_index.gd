@@ -9,7 +9,7 @@ extends SceneTree
 # world generation 0, as every old save has it).
 const LOCKED := {5: 2031769175, 1234: 792095869, 77: 778980313}
 # The same with the places where the seed puts them (world generation 1, every new game), taken by the index when it was made.
-const SEEDED := {5: 0, 1234: 0, 77: 0}
+const SEEDED := {5: 738692693, 1234: 1008549478, 77: 1965834798}
 
 var fails := 0
 var checks := 0

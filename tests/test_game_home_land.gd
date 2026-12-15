@@ -8,7 +8,7 @@ extends SceneTree
 ## Digests of a strip of land across the home map (see _strip): generation 0 (the authored map, never to change: taken by the code before
 ## generation 1, 2024 being the seed of the old save in tests/fixtures/old_save_pr4_life.json) and generation 1.
 const LEGACY := {7: 1107644595, 77: 419352806, 2024: 1597169787}
-const SEEDED := {7: 0, 77: 0}
+const SEEDED := {7: 948540338, 77: 996881655}
 
 var fails := 0
 var checks := 0

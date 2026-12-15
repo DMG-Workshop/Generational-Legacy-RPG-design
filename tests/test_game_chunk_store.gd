@@ -9,7 +9,7 @@ extends SceneTree
 # generation 0, as every old save has it).
 const LOCKED := {5: 1712091904, 1234: 362697205}
 # The same over the home map laid out from the seed (world generation 1, every new game), taken when it was made.
-const SEEDED := {5: 0, 1234: 0}
+const SEEDED := {5: 1263154581, 1234: 2085646491}
 const WINDOWS := [[-40, -40, 60, 60], [600, 600, 650, 650], [100000, -300, 100010, -290], [-1, -1, 17, 17]]
 
 var fails := 0

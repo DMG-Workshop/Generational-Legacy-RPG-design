@@ -8,7 +8,7 @@ extends SceneTree
 # (the authored home map, world generation 0, as every old save has it).
 const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
 # The same with the home map laid out from the seed (world generation 1, every new game), taken when it was made: its edge meets the moat as the old one did.
-const SEEDED := {5: 0, 1234: 0, 77: 0}
+const SEEDED := {5: 1806930328, 1234: 766424934, 77: 138614620}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
