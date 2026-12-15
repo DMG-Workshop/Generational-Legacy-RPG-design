@@ -99,6 +99,10 @@ static func use_world(seed_value: int, gen: int) -> void:
 	if gen >= 1:
 		GameHomeLand.restore(seed_value)
 	_places_moved()
+	_land_rev += 1   # (a view draws everything it holds again: the whole land can have changed)
+	_land_log.append([_land_rev, _everywhere()])
+	while _land_log.size() > LAND_LOG:
+		_land_log.pop_front()
 
 
 ## Puts the world of a dynasty in force (its seed and its `world_gen`).

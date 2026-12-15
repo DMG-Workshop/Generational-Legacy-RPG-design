@@ -485,7 +485,10 @@ static func surface(seed_value: int, x: int, z: int) -> Array:
 		var a: Dictionary = near["anchor"]
 		if float(near["dist"]) > float(a["radius"]) + float(GameWorldGen.setting("water")["clear_inner"]):
 			biome = "coast"
-	return [biome, final, body, int(round(float(wet[2])))]
+	var depth := 0
+	if body == "lake":   # (the bed's height and its depth add up to the lake's own level, the same on every tile of it: a flat water)
+		depth = maxi(0, int(round(float(wet[0]) + float(wet[2]))) - final)
+	return [biome, final, body, depth]
 
 
 # ---------------------------------------------------------------- rivers and lakes

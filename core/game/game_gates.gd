@@ -207,6 +207,10 @@ static func _spot_ok(d: GameDynasty, x: int, z: int) -> bool:
 		hi = maxi(hi, h)
 	if hi - lo > int(setting("flat_max")):
 		return false
+	if d.world_gen >= 1:   # on a home map laid out from the seed the ground in front is open too, so the arch is never reached through one tile
+		for t in [Vector2i(x, z + 1), Vector2i(x, z + 2), Vector2i(x - 1, z + 2), Vector2i(x + 1, z + 2)]:
+			if not _plain(d, t.x, t.y):
+				return false
 	for a in GameWorldGen.zones_near(float(x), float(z), 8.0):   # never on a dungeon's mouth or a plot
 		var r := float(a["radius"])
 		var dist := Vector2(float(x) - float(a["x"]), float(z) - float(a["z"])).length()

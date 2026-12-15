@@ -1,7 +1,8 @@
 ## The home map made from the seed (GameHomeLand), swept over many seeds: on every one, every place is on the map, apart from the others,
 ## dry and in its own biome; the start town and the heir's first tile are dry; every place can be walked to from the start town over the
 ## land (a flood along the roads by the walker's own climb and drop, no corner cutting, trees and rocks aside); no road lies under a river
-## or a lake; rivers never rise downstream and end in the sea, a lake or another river; and the border is the moat's ocean (no seam).
+## or a lake; the realms' gates and the underworld's shaft stand on dry open ground; rivers never rise downstream and end in the sea, a lake
+## or another river; and the border is the moat's ocean (no seam).
 ## Run: godot --headless --path . -s res://tests/test_game_home_land_seeds.gd -- [seeds=1-50]
 extends SceneTree
 
@@ -78,6 +79,15 @@ func sweep(sd: int) -> void:
 	ok(bad.is_empty(), "seed %d: every place on the map, apart, dry and in its own biome %s" % [sd, str(bad)])
 	var s := GameSandbox.start(d)
 	ok(GameWorldGen.body_at(sd, s.heir.x, s.heir.y) == "" and GameWorldGen.in_home(s.heir.x, s.heir.y), "seed %d: the heir starts on dry land (%s)" % [sd, str(s.heir)])
+	# what the data fixes on the authored map (the realms' gates, the underworld's shaft) is moved to dry ground off every place's
+	var fixed: Array = GameSpaces.data()["realm_gates"].values()
+	fixed.append(GameSpaces.data()["underworld"]["shaft"])
+	var astray: Array = []
+	for t in fixed:
+		var p := GameWorldGen.home_point(int(t[0]), int(t[1]))
+		if GameWorldGen.body_at(sd, p.x, p.y) != "" or GameWorldGen.in_anchor_ground(p.x, p.y) or not GameWorldGen.in_home(p.x, p.y, 8):
+			astray.append(p)
+	ok(astray.is_empty(), "seed %d: the realms' gates and the underworld's shaft stand on dry open ground %s" % [sd, str(astray)])
 	# roads never under a river or a lake
 	var wet := 0
 	for r in GameWorldGen.roads():

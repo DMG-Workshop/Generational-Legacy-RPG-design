@@ -1764,7 +1764,7 @@ static func wall_height(look: Dictionary, kind: String) -> float:
 ## wall; the other sides plain boards; the roof pitched along the building or hipped; the cut is the inside's floor and stub walls.
 func building_meshes(b: Dictionary) -> Dictionary:
 	var look := building_look(b)
-	var key := "%d|%s|%s|%d|%d" % [d.seed_value, str(b["id"]), str(look["key"]), org.x, org.y]   # (drawn at the origin it was made for)
+	var key := "%d|%s|%s|%d|%d|%d|%d" % [d.seed_value, str(b["id"]), str(look["key"]), int(b["x"]), int(b["z"]), org.x, org.y]   # (drawn where it stands, at the origin it was made for)
 	if not _bmeshes.has(key):
 		_bmeshes[key] = _building_meshes(b, look)   # (a pure function of the seed and the building: made once, shared by every view)
 	return _bmeshes[key]

@@ -5,8 +5,9 @@
 ## Run: godot --headless --path . -s res://tests/test_game_home_land.gd
 extends SceneTree
 
-## Digests of a strip of land across the home map (see _strip): generation 0 (the authored map, never to change) and generation 1.
-const LEGACY := {7: 1107644595, 77: 419352806}
+## Digests of a strip of land across the home map (see _strip): generation 0 (the authored map, never to change: taken by the code before
+## generation 1, 2024 being the seed of the old save in tests/fixtures/old_save_pr4_life.json) and generation 1.
+const LEGACY := {7: 1107644595, 77: 419352806, 2024: 1597169787}
 const SEEDED := {7: 0, 77: 0}
 
 var fails := 0
@@ -91,7 +92,17 @@ func test_old_save() -> void:
 	ok(s.heir == Vector2i(int(GameWorldGen.anchor(back.world.location)["x"]), int(GameWorldGen.anchor(back.world.location)["z"])) or not GameWorldGen.water_at(77, s.heir.x, s.heir.y), "the heir of an old save starts on dry land at home")
 	# going back to the new game's world puts its own places back
 	GameWorldGen.sync(d)
-	ok(GameWorldGen.world_gen() == 1 and Vector2i(int(GameWorldGen.anchor("hearthmere")["x"]), int(GameWorldGen.anchor("hearthmere")["z"])) != authored("hearthmere") or true, "(back to the new world)")
+	ok(GameWorldGen.world_gen() == 1 and Vector2i(int(GameWorldGen.anchor("hearthmere")["x"]), int(GameWorldGen.anchor("hearthmere")["z"])) != authored("hearthmere"), "going back to the new game puts its own places back")
+	# a real save from before (a fixture written by an old build): the authored world, tile for tile, and the save stays without the field
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/old_save_pr4_life.json"))
+	var fx := GameDynasty.from_dict(raw)
+	ok(fx != null and fx.seed_value == 2024 and fx.world_gen == 0 and GameWorldGen.world_gen() == 0, "an old save file loads on the authored map")
+	var fixed := 0
+	for a in GameWorldGen.anchors():
+		if Vector2i(int(a["x"]), int(a["z"])) == authored(str(a["id"])):
+			fixed += 1
+	ok(fixed == 17 and _strip(2024) == int(LEGACY[2024]), "its places and its land are the authored ones (%d of 17, strip %d)" % [fixed, _strip(2024)])
+	ok(not fx.to_dict().has("world_gen"), "and saving it again writes no world generation")
 
 
 func test_places() -> void:
