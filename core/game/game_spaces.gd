@@ -656,7 +656,7 @@ static func _validate_underworld(dat: Dictionary) -> Array:
 	var uw: Dictionary = dat["underworld"]
 	if not _tile_ok(uw.get("shaft")):
 		bad.append("spaces.json: the underworld's shaft must be a tile [x, z] of the open world")
-	elif GameWorldGen.in_anchor_ground(int(uw["shaft"][0]), int(uw["shaft"][1])):
+	elif GameWorldGen.in_authored_ground(int(uw["shaft"][0]), int(uw["shaft"][1])):
 		bad.append("spaces.json: the underworld's shaft is on a place's cleared ground")
 	var zone_ids: Array = []
 	for z in GameMine.data()["zones"]:
@@ -696,7 +696,7 @@ static func _validate_realms(dat: Dictionary) -> Array:
 		if not _tile_ok(gates[r]):
 			bad.append("spaces.json: the gate of '%s' must be a tile [x, z] of the open world" % r)
 			continue
-		if GameWorldGen.in_anchor_ground(int(gates[r][0]), int(gates[r][1])):
+		if GameWorldGen.in_authored_ground(int(gates[r][0]), int(gates[r][1])):
 			bad.append("spaces.json: the gate of '%s' is on a place's cleared ground" % r)
 		var key := "%d,%d" % [int(gates[r][0]), int(gates[r][1])]
 		if seen.has(key):

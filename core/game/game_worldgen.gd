@@ -116,6 +116,22 @@ static func world_gen() -> int:
 	return _gen
 
 
+## The seed of the world in force (see use_world; what it was last set to when the authored map is in force).
+static func world_seed() -> int:
+	return _gen_seed
+
+
+## Calls f(seed) for each seed with the authored home map in force, then puts back the world that was in force: for the data checks that
+## look at the land on a few seeds. The data is written for the authored map, where the places are the same on every seed; on a map laid out
+## from the seed they move, and tests/test_game_home_land_seeds.gd runs the same checks over many seeds.
+static func on_authored(seeds: Array, f: Callable) -> void:
+	var was := [_gen_seed, _gen]
+	for sd in seeds:
+		use_world(int(sd), 0)
+		f.call(int(sd))
+	use_world(int(was[0]), int(was[1]))
+
+
 ## Where a tile the data names on the authored home map (a realm's gate, the underworld's shaft) lies in the world in force: the tile itself
 ## on the authored map; on a seeded one that spot turned as the places are and moved to good dry ground near it (GameHomeLand.home_point).
 static func home_point(x: int, z: int) -> Vector2i:
@@ -1037,6 +1053,32 @@ static func biome_at(seed_value: int, x: int, z: int) -> String:
 static func in_anchor_ground(x: int, z: int) -> bool:
 	var near := nearest_anchor(float(x), float(z))
 	return float(near["anchor"]["radius"]) > 0.0 and float(near["dist"]) <= float(near["anchor"]["radius"])
+
+
+## in_anchor_ground on the authored home map, whatever world is in force: the data's fixed tiles (a realm's gate, the underworld's shaft) are
+## written on that map (on a seeded one they are moved off every place's ground, home_point), so it is there that they are checked.
+static func in_authored_ground(x: int, z: int) -> bool:
+	GameData.load_all()
+	var scale := int(setting("scale"))
+	var radii: Dictionary = setting("anchor_radius")
+	var at := {}
+	var zs: Array = []
+	for l in GameData.world["locations"]:
+		var p := Vector2(float(int(l["x"]) * scale + scale / 2), float(int(l["y"]) * scale + scale / 2))
+		if not at.has(str(l["id"])):
+			at[str(l["id"])] = p
+		zs.append([p, float(int(radii.get(str(l["type"]), 0)))])
+	for p in setting("plots"):
+		if at.has(str(p["near"])):
+			zs.append([(at[str(p["near"])] as Vector2) + Vector2(float(p["dx"]), float(p["dz"])), float(int(p["radius"]))])
+	var best := INF
+	var r := 0.0
+	for zn in zs:
+		var dd := (zn[0] as Vector2).distance_to(Vector2(float(x), float(z)))
+		if dd < best:
+			best = dd
+			r = float(zn[1])
+	return r > 0.0 and best <= r
 
 
 ## The node on a tile: {kind, name, material, amount} or {}. Placed from the biome's table and a clumping noise; never on

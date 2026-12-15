@@ -118,14 +118,14 @@ func test_world_has_relief() -> void:
 		for x in range(int(ir["x"]) + 12, int(ir["x"]) + 60):
 			seen[GameRelief.step_at(d, x, z)] = true
 	ok(seen.size() >= 3, "hills are lit in at least three steps: %s" % str(seen.keys()))
-	# A town's flat is flat: no slope in its light.
+	# A town's flat is flat: no slope in its light (on its round ground; past it the land may fall away, towards a shore)
 	var hm := GameWorldGen.anchor("hearthmere")
 	var r := int(hm["radius"]) - 2
 	var flat := true
 	var first := GameRelief.step_at(d, int(hm["x"]), int(hm["z"]))
 	for dz in range(-r, r + 1):
 		for dx in range(-r, r + 1):
-			if GameRelief.step_at(d, int(hm["x"]) + dx, int(hm["z"]) + dz) != first:
+			if dx * dx + dz * dz <= r * r and GameRelief.step_at(d, int(hm["x"]) + dx, int(hm["z"]) + dz) != first:
 				flat = false
 	ok(flat, "a town's cleared ground is one light")
 

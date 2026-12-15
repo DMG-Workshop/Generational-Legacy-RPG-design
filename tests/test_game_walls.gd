@@ -3,6 +3,8 @@
 ## building and on dry flat ground; each road leaves by a gate; a cart-wide passage with a tower either side; no tree on the wall or in a
 ## gate's way; every place and the homestead plot still reachable from Hearthmere through the gates; A* routes via the gates (villagers'
 ## field trips, the heir's routes); creatures keep off the wall; two guards at every gate at every hour; and breaks of each rule.
+## These run on the authored home map (world_gen 0, which several seeds share); test_seeded runs the wall's own rules on maps laid out
+## from the seed, where the towns move.
 ## Run: godot --headless --path . -s res://tests/test_game_walls.gd
 extends SceneTree
 
@@ -26,6 +28,7 @@ func _init() -> void:
 func _run() -> void:
 	GameData.load_all()
 	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
+	GameWorldGen.use_world(77, 0)
 	test_ring()
 	test_gates()
 	test_ground()
@@ -38,14 +41,48 @@ func _run() -> void:
 	test_breaks()
 	test_art()
 	test_screen_draws_them()
+	test_seeded()
 	print("walls tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
 
-func _dyn(seed_value: int = 77) -> GameDynasty:
+func _dyn(seed_value: int = 77, gen: int = 0) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.world_gen = gen
+	GameWorldGen.sync(d)
 	return d
+
+
+## On maps laid out from the seed (the towns elsewhere on each): every wall on dry ground within a step or two of its town, each gate open
+## onto dry ground with a walker's way out to it from the anchor, each road leaving by a gate, and no way out with the gates shut.
+func test_seeded() -> void:
+	for sd in [3, 14, 24, 99]:
+		var d := _dyn(sd, GameWorldGen.WORLD_GEN)
+		var ground := GamePath.world_ground(d, {})
+		var bad: Array = []
+		for place in GameWalls.walled():
+			var a := GameWorldGen.anchor(place)
+			var centre := Vector2i(int(a["x"]), int(a["z"]))
+			var h0 := GameWorldGen.height_at(sd, centre.x, centre.y)
+			for key in GameWalls.tiles(place):
+				var p := (key as String).split(",")
+				if GameWorldGen.water_at(sd, int(p[0]), int(p[1])) or absi(GameWorldGen.height_at(sd, int(p[0]), int(p[1])) - h0) > int(GameWalls.setting("max_step")):
+					bad.append("%s's wall at %s" % [place, key])
+					break
+			var far_out := centre + Vector2i(int(GameWalls.radius(place)) + 3, int(GameWalls.radius(place)) + 3)
+			if GameWalls.reaches(place, centre, far_out, false):
+				bad.append("%s can be left with the gates shut" % place)
+			for g in GameWalls.gates(place):
+				var o: Vector2i = g["outer"]
+				if GameWorldGen.water_at(sd, o.x, o.y) or GameWorldGen.water_at(sd, g["inner"].x, g["inner"].y):
+					bad.append("%s opens onto water" % g["id"])
+				if not bool(GamePath.find(ground, Vector3i(centre.x, -1, centre.y), Vector3i(o.x, -1, o.y), "walker", 6000).get("found", false)):
+					bad.append("no way out by %s" % g["id"])
+			for road in GameWalls.roads_from(place):
+				if not GameWalls.gates(place).any(func(g): return GameWalls._angle_diff(float(road["angle"]), float(GameWalls.ANGLES[str(g["side"])])) <= float(GameWalls.setting("road_angle"))):
+					bad.append("the road from %s to %s has no gate" % [place, road["to"]])
+		ok(bad.is_empty(), "seed %d laid out from the seed: the walls stand on dry flat ground, their gates open onto dry ground and lead out, every road has its gate %s" % [sd, str(bad)])
 
 
 func _fresh() -> void:
@@ -53,7 +90,9 @@ func _fresh() -> void:
 
 
 func test_ring() -> void:
+	var d := _dyn()
 	ok(GameWalls.validate().is_empty(), "the data is sound: %s" % str(GameWalls.validate()))
+	var ground := GamePath.world_ground(d)
 	var towns := GameTown.towns()
 	ok(GameWalls.walled().size() == 4 and towns.size() == 4, "all four towns have a wall")
 	for place in towns:
@@ -74,7 +113,7 @@ func test_ring() -> void:
 			near = minf(near, dist)
 			if GameWalls.blocks(x, z):
 				walls += 1
-				ok(not GamePath.passable(GamePath.world_ground(_dyn()), Vector3i(x, -1, z), GamePath.data()["movers"]["walker"]), "%s: a wall tile at %d,%d stops a walker" % [place, x, z])
+				ok(not GamePath.passable(ground, Vector3i(x, -1, z), GamePath.data()["movers"]["walker"]), "%s: a wall tile at %d,%d stops a walker" % [place, x, z])
 		ok(walls > 150, "%s's wall has %d solid tiles, a ring of some length" % [place, walls])
 		ok(far <= r and near > r - float(GameWalls.setting("thickness")) - 0.01, "%s: the ring lies between %.1f and %.1f of the anchor" % [place, near, far])
 		# every building tile and door is inside, with ground to spare

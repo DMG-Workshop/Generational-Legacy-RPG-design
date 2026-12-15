@@ -419,17 +419,20 @@ func test_world() -> void:
 	var straight := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 	ok(float(r["cost"]) >= straight * 0.5 and float(r["cost"]) < straight * 3.0, "at a cost that is sensible for %.0f tiles as the crow flies: %.1f" % [straight, float(r["cost"])])
 	ok(GamePath.find(g, a, b, "walker", 6000) == r, "and the same each time")
-	# the sea
+	# the sea (from the first dry tile east of 60, 300: on a map laid out from the seed the coast lies further in)
+	var land := _s(60, 300)
+	while g["surface"].call(land.x, land.z)["water"] and land.x < 400:
+		land = _s(land.x + 1, land.z)
 	var west := _s(-10, 300)
-	var shore := GamePath.find(g, _s(60, 300), west, "walker", 6000)
+	var shore := GamePath.find(g, land, west, "walker", 6000)
 	ok(not shore["found"] and shore["partial"] and shore["path"].size() > 5, "a walker cannot reach a goal out at sea: it gets the way to the shore")
 	var last: Vector3i = shore["path"].back()
 	ok(not g["surface"].call(last.x, last.z)["water"], "and the nearest cell it reaches is dry land")
-	var sea := _s(0, 300)
-	while not g["surface"].call(sea.x, sea.z)["water"] and sea.x < 60:
-		sea = _s(sea.x + 1, sea.z)
-	var fly := GamePath.find(g, _s(60, 300), sea, "flier", 6000)
-	ok(fly["found"] and fly["path"].size() <= 61, "a flier crosses straight to it (%d cells)" % fly["path"].size())
+	var sea := land
+	while not g["surface"].call(sea.x, sea.z)["water"] and sea.x > -10:
+		sea = _s(sea.x - 1, sea.z)
+	var fly := GamePath.find(g, land, sea, "flier", 6000)
+	ok(fly["found"] and fly["path"].size() <= land.x - sea.x + 1, "a flier crosses straight to the water west of it (%d cells)" % fly["path"].size())
 	ok(GamePath.mover_for("harpy") == "flier" and GamePath.mover_for("wolf") == "walker" and GamePath.mover_for("sheep") == "walker", "fliers fly and the rest walk")
 	# digging and building change the way in the real world: a long wall, then a tunnel under it
 	var x0 := 250

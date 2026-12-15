@@ -271,7 +271,7 @@ static func _make(place: String) -> void:
 	var half := int(setting("gate_width")) / 2
 	var towers := int(setting("tower_len"))
 	var list: Array = []
-	for g in data()["towns"][place]["gates"]:
+	for g in _gate_specs(place):
 		var side := str(g["side"])
 		if not DIRS.has(side):
 			continue
@@ -335,6 +335,47 @@ static func _make(place: String) -> void:
 
 
 ## Fills in a gate's middle, inner and outer tiles and the posts of its guards from the passage the ring left.
+## The gates a town's wall is built with: the data's. On a home map laid out from the seed (GameWorldGen.world_gen 1) the towns sit
+## elsewhere and their roads leave in other ways, so a road that leaves by none of them (within `road_angle`) gets a gate of its own on the
+## side it leaves by, shifted along the wall as little as keeps its way in clear of the town's buildings.
+static func _gate_specs(place: String) -> Array:
+	var out: Array = (data()["towns"][place]["gates"] as Array).duplicate()
+	if GameWorldGen.world_gen() < 1:
+		return out
+	for r in roads_from(place):
+		var angle := float(r["angle"])
+		if out.any(func(g): return DIRS.has(str(g.get("side", ""))) and _angle_diff(angle, float(ANGLES[str(g["side"])])) <= float(setting("road_angle"))):
+			continue
+		var near := "e"
+		for side in ANGLES:
+			if _angle_diff(angle, float(ANGLES[side])) < _angle_diff(angle, float(ANGLES[near])):
+				near = side
+		out.append({"side": near, "shift": _free_shift(place, near)})
+	return out
+
+
+## The shift along the wall (0, 1, -1, 2, ... up to `max_shift`) at which a gate on that side of a town has its passage and the ground
+## just inside it clear of the town's buildings; 0 when none is.
+static func _free_shift(place: String, side: String) -> int:
+	var a := GameWorldGen.anchor(place)
+	var at := Vector2i(int(a["x"]), int(a["z"]))
+	var dir: Vector2i = DIRS[side]
+	var tang := Vector2i(absi(dir.y), absi(dir.x))
+	var r := int(radius(place))
+	var half := int(setting("gate_width")) / 2 + 1
+	for i in range(0, 2 * int(setting("max_shift")) + 1):
+		var sh := (i + 1) / 2 * (1 if i % 2 == 1 else -1)
+		var clear := true
+		for t in range(-half, half + 1):
+			for depth in range(r - int(setting("inside")) - 2, r + 1):
+				var tile := at + dir * depth + tang * (sh + t)
+				if GameTown.blocks(tile.x, tile.y):
+					clear = false
+		if clear:
+			return sh
+	return 0
+
+
 static func _place_gate(gate: Dictionary, ring: Dictionary, ax: int, az: int, c: int, half: int, along_x: bool) -> void:
 	var dir: Vector2i = gate["dir"]
 	var tang := Vector2i(1, 0) if along_x else Vector2i(0, 1)
@@ -496,14 +537,27 @@ static func validate() -> Array:
 		for g in gl:
 			if not reaches(str(place), inside, g["outer"], true):
 				bad.append("walls.json: nobody can walk out of %s by the gate %s" % [place, g["id"]])
-		# the ground under the wall is dry and flat, on several seeds
-		for sd in s["check_seeds"]:
-			var h0 := GameWorldGen.height_at(int(sd), ax, az)
-			for key in tiles(str(place)):
-				var p := (key as String).split(",")
-				var x := int(p[0])
-				var z := int(p[1])
-				if not GameWorldGen.in_world(x, z) or GameWorldGen.water_at(int(sd), x, z) or absi(GameWorldGen.height_at(int(sd), x, z) - h0) > int(s["max_step"]):
-					bad.append("walls.json: the wall of %s stands on wet or uneven ground at %d,%d on the seed %d" % [place, x, z, int(sd)])
-					break
+	# the ground under each wall is dry and flat on several seeds
+	GameWorldGen.on_authored(s["check_seeds"], func(sd: int) -> void: bad.append_array(wet_walls(dat, sd)))
+	reset()
+	return bad
+
+
+## The walls that stand on wet or uneven ground on the seed's land with the world in force (validate; on maps laid out from the seed,
+## tests/test_game_home_land_seeds.gd).
+static func wet_walls(dat: Dictionary, sd: int) -> Array:
+	var bad: Array = []
+	reset()
+	for place in dat["towns"]:
+		var a := GameWorldGen.anchor(str(place))
+		if a.is_empty() or str(a["type"]) != "town":
+			continue
+		var h0 := GameWorldGen.height_at(sd, int(a["x"]), int(a["z"]))
+		for key in tiles(str(place)):
+			var p := (key as String).split(",")
+			var x := int(p[0])
+			var z := int(p[1])
+			if not GameWorldGen.in_world(x, z) or GameWorldGen.water_at(sd, x, z) or absi(GameWorldGen.height_at(sd, x, z) - h0) > int(dat["settings"]["max_step"]):
+				bad.append("walls.json: the wall of %s stands on wet or uneven ground at %d,%d on the seed %d" % [place, x, z, sd])
+				break
 	return bad

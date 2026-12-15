@@ -2,7 +2,8 @@
 ## dry and in its own biome; the start town and the heir's first tile are dry; every place can be walked to from the start town over the
 ## land (a flood along the roads by the walker's own climb and drop, no corner cutting, trees and rocks aside); no road lies under a river
 ## or a lake; the realms' gates and the underworld's shaft stand on dry open ground; rivers never rise downstream and end in the sea, a lake
-## or another river; the border is the moat's ocean (no seam); and the gates and the shaft can be walked to as well.
+## or another river; the border is the moat's ocean (no seam); the gates and the shaft can be walked to as well; and the walls and the
+## airships' masts stand where walls.json and airships.json ask.
 ## Run: godot --headless --path . -s res://tests/test_game_home_land_seeds.gd -- [seeds=1-50]
 extends SceneTree
 
@@ -88,6 +89,12 @@ func sweep(sd: int) -> void:
 		if GameWorldGen.body_at(sd, p.x, p.y) != "" or GameWorldGen.in_anchor_ground(p.x, p.y) or not GameWorldGen.in_home(p.x, p.y, 8):
 			astray.append(p)
 	ok(astray.is_empty(), "seed %d: the realms' gates and the underworld's shaft stand on dry open ground %s" % [sd, str(astray)])
+	# the towns' walls stand on dry, flat ground and the airships' masts on dry walkable ground off the posts and stalls (the checks
+	# walls.json and airships.json make of the authored map)
+	var wet_walls := GameWalls.wet_walls(GameWalls.data(), sd)
+	ok(wet_walls.is_empty(), "seed %d: the walls stand on dry flat ground %s" % [sd, str(wet_walls)])
+	var masts := GameAirship.masts_on(GameAirship.data(), sd)
+	ok(masts.is_empty(), "seed %d: the masts stand on dry walkable ground %s" % [sd, str(masts)])
 	# roads never under a river or a lake
 	var wet := 0
 	for r in GameWorldGen.roads():

@@ -149,7 +149,9 @@ func test_underworld() -> void:
 	var dp := GameSpaces.space("world/underworld/deep")
 	ok(u["kind"] == "underworld" and u["parent"] == "world" and u["depth"] == {"from": 12, "to": 159}, "the underground band is an underworld space under the open world, from depth 12 to 159")
 	ok(dp["kind"] == "underworld" and dp["parent"] == "world/underworld/underground" and dp["depth"] == {"from": 160, "to": 400}, "the deep band lies under the underground, from 160 to the mine's deepest cell")
-	ok(GameSpaces.map_tile("world/underworld/underground") == GameSpaces.map_tile("world/underworld/deep") and GameSpaces.map_tile("world/underworld/deep") == Vector2i(316, 316), "both bands are entered at the shaft's tile on the open world")
+	var sh: Array = GameSpaces.data()["underworld"]["shaft"]
+	var shaft := GameWorldGen.home_point(int(sh[0]), int(sh[1]))   # (316, 316) on the authored map; moved with the land on a seeded one
+	ok(GameSpaces.map_tile("world/underworld/underground") == GameSpaces.map_tile("world/underworld/deep") and GameSpaces.map_tile("world/underworld/deep") == shaft, "both bands are entered at the shaft's tile on the open world (%s)" % str(shaft))
 	ok(GameSpaces.chain("world/underworld/deep") == ["world/underworld/deep", "world/underworld/underground", "world"], "the deep band's chain runs up through the underground to the open world")
 	var down := GameSpaces.route("world/hearthmere", "world/underworld/deep")
 	ok(_steps(down) == ["leave world/hearthmere", "walk world", "enter world/underworld/underground", "walk world/underworld/underground", "enter world/underworld/deep"], "from Hearthmere down two bands: out to the shaft, down the underground, into the deep (%s)" % str(_steps(down)))
@@ -162,7 +164,8 @@ func test_underworld() -> void:
 	ok(GameSpaces.route("world/underworld/underground", "world/underworld/deep").size() == 2, "from the underground to the deep is a walk down and an entry")
 	ok(GameWorldGen.is_nowhere(GameSpaces.map_tile("world/underworld/nowhere")) and GameSpaces.space("world/underworld/deep") != {}, "an unknown band is nowhere; the deep band is a space")
 	ok(GameSpaces.band_span("deep")["to"] == 400 and GameSpaces.band_span("underground")["name"] == "Underground" and GameSpaces.band_span("atlantis").is_empty(), "bands take their depths and names from the mine's zones")
-	ok(not GameWorldGen.in_anchor_ground(316, 316), "the shaft is clear of every place's ground")
+	ok(not GameWorldGen.in_anchor_ground(shaft.x, shaft.y), "the shaft is clear of every place's ground")
+	ok(sh == [316, 316] or sh == [316.0, 316.0], "the data writes the shaft at 316, 316 of the authored map")
 
 
 func test_realms() -> void:

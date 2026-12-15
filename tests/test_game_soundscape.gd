@@ -782,12 +782,16 @@ func test_world() -> void:
 	await _frames(2)
 	ok(not s.fx_log.is_empty() and str(s.fx_log[0]).begins_with("step_"), "a step is heard when the heir's tile changes: %s" % str(s.fx_log))
 	s._signal_steps = true   # back to how the real screen runs
+	var steps: Dictionary = SoundScape.data()["footsteps"]
+	var hear: Variant = steps["hear_tiles"]
+	steps["hear_tiles"] = -1.0   # (townsfolk walking by near the heir are heard too, wherever the seed put the town: not this check's)
 	s.fx_log.clear()
 	sb.heir += Vector2i(1, 0)
 	s.clock = 530.0
 	Sound.footstep("sand")   # the movement's own call stands the screen's detection down
 	await _frames(2)
 	ok(s.fx_log == ["step_sand"], "when the movement calls the hook the screen adds none of its own: %s" % str(s.fx_log))
+	steps["hear_tiles"] = hear
 	# the world's own sounds
 	s.fx_log.clear()
 	d.heir.gold += 25

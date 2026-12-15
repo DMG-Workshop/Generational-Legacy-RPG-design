@@ -447,7 +447,6 @@ static func _mast_problems(dat: Dictionary) -> Array:
 	var doors := {}
 	for b in GameTown.all():
 		doors[b["door"]] = true
-	var spots := {}
 	for town in GameTown.towns():
 		if not masts.has(town):
 			bad.append("airships.json: the town %s has no mast" % town)
@@ -459,7 +458,6 @@ static func _mast_problems(dat: Dictionary) -> Array:
 			continue
 		var m := at + Vector2i(int(off[0]), int(off[1]))
 		var land := m + Vector2i(int(a[0]), int(a[1]))
-		spots[town] = [m, land]
 		for t in [m, land]:
 			if GameTravel.town_at(t.x, t.y) != str(town):
 				bad.append("airships.json: the mast of %s is off the town's ground at %d,%d" % [town, t.x, t.y])
@@ -470,20 +468,34 @@ static func _mast_problems(dat: Dictionary) -> Array:
 			bad.append("airships.json: '%s' has a mast but is no town" % town)
 	if not bad.is_empty():
 		return bad
-	for sd in dat["settings"]["check_seeds"]:
-		var d := GameDynasty.new()
-		d.seed_value = int(sd)
-		var posts := {}
-		for p in GameRoads.posts(d):
-			posts[Vector2i(int(p["x"]), int(p["z"]))] = true
-		var ground := GamePath.world_ground(d)
-		for town in spots:
-			var lay := GameTownLife.layout(d, str(town))
-			var taken: Array = (lay["stalls"] as Array).duplicate()
-			taken.append(lay["fire"])
-			for t in spots[town]:
-				if posts.has(t) or t in taken:
-					bad.append("airships.json: the mast of %s at %d,%d is on a road post, a stall or a feast fire on the seed %d" % [town, t.x, t.y, int(sd)])
-				if GameWorldGen.water_at(int(sd), t.x, t.y) or not GamePath.passable(ground, Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
-					bad.append("airships.json: the mast of %s at %d,%d is not dry walkable ground on the seed %d" % [town, t.x, t.y, int(sd)])
+	GameWorldGen.on_authored(dat["settings"]["check_seeds"], func(sd: int) -> void: bad.append_array(masts_on(dat, sd)))
+	return bad
+
+
+## What is wrong with the masts (the mast and the tile beside it on a road post, a stall or a feast fire, or not dry walkable ground) on the
+## seed's land with the world in force, the masts found again round where the towns are in it (_mast_problems; on maps laid out from the
+## seed, tests/test_game_home_land_seeds.gd).
+static func masts_on(dat: Dictionary, sd: int) -> Array:
+	var bad: Array = []
+	var d := GameDynasty.new()
+	d.seed_value = sd
+	d.world_gen = GameWorldGen.world_gen()
+	var a: Array = dat["settings"]["arrive"]
+	var spots := {}
+	for town in GameTown.towns():
+		var m := GameTravel.anchor_tile(str(town)) + Vector2i(int(dat["masts"][town][0]), int(dat["masts"][town][1]))
+		spots[town] = [m, m + Vector2i(int(a[0]), int(a[1]))]
+	var posts := {}
+	for p in GameRoads.posts(d):
+		posts[Vector2i(int(p["x"]), int(p["z"]))] = true
+	var ground := GamePath.world_ground(d)
+	for town in spots:
+		var lay := GameTownLife.layout(d, str(town))
+		var taken: Array = (lay["stalls"] as Array).duplicate()
+		taken.append(lay["fire"])
+		for t in spots[town]:
+			if posts.has(t) or t in taken:
+				bad.append("airships.json: the mast of %s at %d,%d is on a road post, a stall or a feast fire on the seed %d" % [town, t.x, t.y, int(sd)])
+			if GameWorldGen.water_at(int(sd), t.x, t.y) or not GamePath.passable(ground, Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
+				bad.append("airships.json: the mast of %s at %d,%d is not dry walkable ground on the seed %d" % [town, t.x, t.y, int(sd)])
 	return bad
