@@ -331,6 +331,7 @@ func test_greeting() -> void:
 		if GameTalk.wants(d, "a", 5, Vector2i(x, 4), 50) != GameTalk.wants(other, "a", 5, Vector2i(x, 4), 50):
 			differ = true
 	ok(differ, "the seed changes the rolls")
+	GameTownPlan.use(d.seed_value, d.town_gen)   # (a new game lays the towns out by its seed: back to d's towns, the world in play)
 	var days_differ := false
 	for x in 30:
 		if GameTalk.wants(d, "a", 5, Vector2i(x, 4), 50) != GameTalk.wants(d, "a", 6, Vector2i(x, 4), 50):

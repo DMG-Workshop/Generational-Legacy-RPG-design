@@ -22,6 +22,13 @@ static var _posts_seed := -1
 static var _glyphs: Dictionary = {}
 
 
+## Lets the signposts go, to be placed again (the towns' gates moved: GameTownPlan).
+static func reset_posts() -> void:
+	_posts = []
+	_post_at = {}
+	_posts_seed = -1
+
+
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)
@@ -292,7 +299,7 @@ static func posts(d: GameDynasty) -> Array:
 			var p := at + dir * (_ground(here) + setting("gap")) + Vector2(-dir.y, dir.x) * setting("side") * _side(l, "end" + here + other)
 			var lines: Array = [_line(here, p), _line(other, p)]
 			add.call("end", _spot(d, p, taken), _name_of(here), lines)
-	for g in GameWalls.all_gates():
+	for g in GameWalls.home_gates():   # (the home map's: a far town's gate has no sign)
 		var place := str(g["place"])
 		var out: Vector2i = g["outer"]
 		var dir2 := Vector2(g["dir"])

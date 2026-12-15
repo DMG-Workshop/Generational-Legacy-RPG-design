@@ -53,12 +53,13 @@ static func key(mode: String, seed_val: int, cls: String, n: int, kind: String) 
 	return "%s|%d|%s|%d|%s" % [mode, seed_val, cls, n, kind]
 
 
-## Removes the "sex" keys (see GameSex), the "delve_gen" key and empty "companion_id" keys from a save snapshot, in place: it changes no play, and it must
+## Removes the "sex" keys (see GameSex), the "delve_gen" and "town_gen" keys and empty "companion_id" keys from a save snapshot, in place: it changes no play, and it must
 ## not copy the snapshot, because a save's lists are shared with the game and the golden digests depend on that.
 static func drop_sex(v: Variant) -> Variant:
 	if typeof(v) == TYPE_DICTIONARY:
 		v.erase("sex")
 		v.erase("delve_gen")   # how the world's dungeons are laid out (GameDungeonPlan): no play reads it, the digests were taken before it
+		v.erase("town_gen")    # how the world's towns are laid out (GameTownPlan): likewise
 		if v.has("companion_id") and v["companion_id"] == "":   # the adoption key (see GameHeir.companion_id): empty for every life that adopts no one
 			v.erase("companion_id")
 		for k in v:

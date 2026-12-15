@@ -310,6 +310,10 @@ static func mast(id: String) -> Vector2i:
 	var p := place_of(GameFarPlaces.seed_now(), id)
 	if p.is_empty():
 		return NONE
+	var plan: Dictionary = p.get("plan", {})
+	if bool(plan.get("ok", false)):   # a laid-out town (GameTownPlan): by its market square, on the street
+		var m: Vector2i = plan["mast"]
+		return Vector2i(int(p["x"]) + m.x, int(p["z"]) + m.y)
 	var off: Array = setting("mast_offset")
 	return Vector2i(int(p["x"]) + int(off[0]), int(p["z"]) + int(off[1]))
 

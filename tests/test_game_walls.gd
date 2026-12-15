@@ -42,9 +42,13 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
+## A house of the authored towns and walls (an old save's, town_gen 0): this suite checks walls.json's walls; a new game's walls, laid out
+## by its seed, are test_game_town_plans.gd's.
 func _dyn(seed_value: int = 77) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.town_gen = 0
+	GameTownPlan.use(seed_value, 0)
 	return d
 
 

@@ -6,6 +6,9 @@ extends SceneTree
 
 # Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land.
 const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
+# The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1: their walls and the ground inside them kept
+# clear of trees): taken when town plans came in. HOME above is an old save's (town_gen 0), which keeps the authored towns.
+const HOME_TOWNS := {5: 1576941907, 1234: 1624828347, 77: 250036674}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
@@ -37,8 +40,10 @@ func dyn(seed_value: int) -> GameDynasty:
 	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 
 
-func _home_digest(seed_value: int) -> int:
+func _home_digest(seed_value: int, town_gen: int = 0) -> int:
 	var d := dyn(seed_value)
+	d.town_gen = town_gen   # (0: an old save's towns, the authored ones)
+	GameTownPlan.use(seed_value, town_gen)
 	GameWorldGen.clear_surface()
 	var h := 0
 	for z in range(-250, 890, 7):
@@ -56,6 +61,9 @@ func test_home_unchanged() -> void:
 	for sd in HOME:
 		var got := _home_digest(sd)
 		ok(got == int(HOME[sd]), "seed %d: the home map, its moat and its edge are what they were before the far land (%d)" % [sd, got])
+	for sd in HOME_TOWNS:
+		var got2 := _home_digest(sd, GameTownPlan.CURRENT)
+		ok(got2 == int(HOME_TOWNS[sd]), "seed %d, towns laid out by the seed: the home map is what it was when town plans came in (%d)" % [sd, got2])
 	# The legacy ocean tile, everywhere in the moat, whatever the seed.
 	var d := dyn(5)
 	var t := GameWorldGen.tile(d, -200, 300)

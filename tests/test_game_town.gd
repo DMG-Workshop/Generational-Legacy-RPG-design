@@ -51,9 +51,13 @@ func _near(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01 and absf(a.a - b.a) < 0.01
 
 
+## A house of the authored towns (an old save's, town_gen 0): this suite checks towns.json's layout; a new game's towns, laid out by its
+## seed, are test_game_town_plans.gd's.
 func _dyn(seed_value: int = 77) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.town_gen = 0
+	GameTownPlan.use(seed_value, 0)
 	return d
 
 

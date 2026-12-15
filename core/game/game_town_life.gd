@@ -14,8 +14,14 @@ const PATH := "res://data/world/town_life.json"
 const RULE_KEYS := ["bosses", "quests", "level", "generation", "gold", "built", "creatures", "flag", "flag_prefix"]
 
 static var _cache: Dictionary = {}
-static var _layouts: Dictionary = {}   # "seed|town" -> {fire, stalls}: time-free, so worked out once
-static var _stall_cache: Dictionary = {}   # "seed|town" -> the town's stalls as landmarks
+static var _layouts: Dictionary = {}   # _key -> {fire, stalls}: time-free, so worked out once
+static var _stall_cache: Dictionary = {}   # _key -> the town's stalls as landmarks
+
+
+## The key of a town's stalls and fire worked out: the seed's, and the town plans' in use (GameTownPlan lays a new game's towns out by
+## its seed; an old save keeps the authored ones), so a town laid out again is worked out again.
+static func _key(d: GameDynasty, place: String) -> String:
+	return "%d|%d|%d|%s" % [d.seed_value, GameTownPlan.seed_now(), GameTownPlan.gen_now(), place]
 
 
 static func data() -> Dictionary:
@@ -93,7 +99,7 @@ static func _tile_ok(d: GameDynasty, x: int, z: int) -> bool:
 ## Where a town keeps its feast fire and its market stalls: {fire: Vector2i, stalls: [Vector2i]}, ordinary ground in the ring `ring_min` to `ring_max` tiles
 ## from the anchor, off every building and `door_clear` tiles from a door, at least `spacing` apart, in an order a hash of the seed and the town gives.
 static func layout(d: GameDynasty, place: String) -> Dictionary:
-	var key := "%d|%s" % [d.seed_value, place]
+	var key := _key(d, place)
 	if _layouts.has(key):
 		return _layouts[key]
 	var out := {"fire": GameWorldGen.NOWHERE, "stalls": []}
@@ -148,7 +154,7 @@ static func stalls(d: GameDynasty) -> Array:
 
 
 static func _town_stalls(d: GameDynasty, place: String) -> Array:
-	var key := "%d|%s" % [d.seed_value, place]
+	var key := _key(d, place)
 	if _stall_cache.has(key):
 		return _stall_cache[key]
 	var out: Array = []

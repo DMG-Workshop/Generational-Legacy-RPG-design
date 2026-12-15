@@ -16,6 +16,7 @@ const SLOT_STATES := ["whole", "worn", "broken", "stripped"]
 
 static var _cache: Dictionary = {}
 static var _seed := -1
+static var _town_gen := -1               # the town plans the arches were placed round (GameTownPlan.gen_now)
 static var _placed: Dictionary = {}      # gate id -> {x, z, fx, fz} for the seed
 static var _order: Array = []            # the ids in data order
 static var _solid: Dictionary = {}       # "x,z" -> true for the pillars of every arch (see `blocks`)
@@ -105,9 +106,10 @@ static func year(d: GameDynasty) -> int:
 # ---------------------------------------------------------------- placement
 
 static func _ensure(d: GameDynasty) -> void:
-	if d.seed_value == _seed and not _order.is_empty():
+	if d.seed_value == _seed and GameTownPlan.gen_now() == _town_gen and not _order.is_empty():
 		return
 	_seed = d.seed_value
+	_town_gen = GameTownPlan.gen_now()   # (the arches keep off the towns' walls and buildings, which a town plan moves)
 	_placed = {}
 	_order = []
 	_solid = {}

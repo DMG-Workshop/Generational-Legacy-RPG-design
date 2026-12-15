@@ -2156,25 +2156,24 @@ func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dic
 	var lf := 0
 	var ld := float(wd["leaf_depth"])
 	var lh := float(WallArt.data()["lintel_height"])
-	for place in GameWalls.walled():
-		for g in GameWalls.gates(place):
-			var dir: Vector2i = g["dir"]
-			var centre: Vector2i = g["centre"]
-			for t in g["tiles"]:
-				var tile: Vector2i = t
-				if not rect.has_point(tile) or (tile - centre).x * dir.x + (tile - centre).y * dir.y != 0:
-					continue
-				var base := float(column(d.seed_value, tile.x, tile.y)["top"])
-				var a := Vector3(tile.x - org.x, base, tile.y - org.y)
-				var b := Vector3(tile.x - org.x + 1, base + lh, tile.y - org.y + 1)
-				if dir.x == 0:
-					a.z += 0.5 - ld * 0.5
-					b.z -= 0.5 - ld * 0.5
-				else:
-					a.x += 0.5 - ld * 0.5
-					b.x -= 0.5 - ld * 0.5
-				var lk := "leaf:%d" % ((tile.x + tile.y) % 2)
-				lf += _tbox(leaves, a, b, _wall_uv(lk, 0.0, T, 0.0, lh * T), Color.WHITE)
+	for g in GameWalls.gates_in(rect):   # (a far town's too)
+		var dir: Vector2i = g["dir"]
+		var centre: Vector2i = g["centre"]
+		for t in g["tiles"]:
+			var tile: Vector2i = t
+			if not rect.has_point(tile) or (tile - centre).x * dir.x + (tile - centre).y * dir.y != 0:
+				continue
+			var base := float(column(d.seed_value, tile.x, tile.y)["top"])
+			var a := Vector3(tile.x - org.x, base, tile.y - org.y)
+			var b := Vector3(tile.x - org.x + 1, base + lh, tile.y - org.y + 1)
+			if dir.x == 0:
+				a.z += 0.5 - ld * 0.5
+				b.z -= 0.5 - ld * 0.5
+			else:
+				a.x += 0.5 - ld * 0.5
+				b.x -= 0.5 - ld * 0.5
+			var lk := "leaf:%d" % ((tile.x + tile.y) % 2)
+			lf += _tbox(leaves, a, b, _wall_uv(lk, 0.0, T, 0.0, lh * T), Color.WHITE)
 	return Vector2i(made, lf)
 
 

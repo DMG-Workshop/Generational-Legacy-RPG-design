@@ -6,7 +6,12 @@
 extends SceneTree
 
 # _home_digest over the home square and its surroundings, taken with the scans over all the places this index replaced.
+# Taken over an old save's home map (town_gen 0: the authored towns), as it was when the index came in.
 const LOCKED := {5: 2031769175, 1234: 792095869, 77: 778980313}
+# The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1): taken when town plans came in, with
+# the places scanned, and checked below against the grid searched with several bucket sizes. Regenerate (only for a change to town plans or
+# to what a home map holds) by running this suite and copying its "DIGEST PLANNED" lines.
+const PLANNED := {5: 1554432082, 1234: 1955961087, 77: 1641745562}
 
 var fails := 0
 var checks := 0
@@ -33,13 +38,16 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func dyn(seed_value: int) -> GameDynasty:
-	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+func dyn(seed_value: int, town_gen: int = 0) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.town_gen = town_gen   # (0: an old save's towns, the authored ones LOCKED was taken over)
+	GameTownPlan.use(seed_value, town_gen)
+	return d
 
 
 ## Everything the index answers, over a grid that takes in the home square, its sea and the land outside it.
-func _home_digest(seed_value: int, step: int = 9) -> int:
-	var d := dyn(seed_value)
+func _home_digest(seed_value: int, step: int = 9, town_gen: int = 0) -> int:
+	var d := dyn(seed_value, town_gen)
 	GameWorldGen.clear_surface()
 	var kinds: Array = GameWilds.data()["landmarks"].keys()
 	kinds.sort()
@@ -70,6 +78,27 @@ func test_locked() -> void:
 		print("DIGEST ", sd, " ", got)
 		if LOCKED.has(sd):
 			ok(got == int(LOCKED[sd]), "seed %d: every answer of the places is what the scans gave (%d)" % [sd, got])
+	# A new game's towns, laid out by the seed: the scans' answers are pinned, and the grid gives the very same ones.
+	var was := GameSpatial.grid_from
+	var cell: Variant = GameWorldGen.data()["settings"]["index_cell"]
+	for sd in [5, 1234, 77]:
+		GameSpatial.grid_from = was
+		GameWorldGen._invalidate_index()
+		var got := _home_digest(sd, 9, GameTownPlan.CURRENT)
+		print("DIGEST PLANNED ", sd, " ", got)
+		if PLANNED.has(sd):
+			ok(got == int(PLANNED[sd]), "seed %d, towns laid out by the seed: every answer of the places is the same as when town plans came in (%d)" % [sd, got])
+		var want := _home_digest(sd, 31, GameTownPlan.CURRENT)
+		GameSpatial.grid_from = 0
+		for c in ([64, 7] if sd == 5 else [16]):
+			GameWorldGen.data()["settings"]["index_cell"] = c
+			GameWorldGen._invalidate_index()
+			var grid := _home_digest(sd, 31, GameTownPlan.CURRENT)
+			ok(grid == want, "seed %d, towns laid out by the seed, a grid searched with buckets of %d tiles: the scans' answers (%d, %d)" % [sd, c, grid, want])
+		GameWorldGen.data()["settings"]["index_cell"] = cell
+	GameSpatial.grid_from = was
+	GameWorldGen._invalidate_index()
+	GameTownPlan.use(5, 0)
 
 
 ## Searching the grid (instead of scanning the few places), whatever the size of its buckets, gives the very same answers.

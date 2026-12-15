@@ -20,6 +20,9 @@ static var _kinds: Dictionary = {}    # "x,z" -> the tile's record, for every to
 static var _gates: Dictionary = {}    # place -> [gate]
 static var _clear: Dictionary = {}    # "x,z" -> true: the wall's tiles and the ground in front of and behind each gate
 static var _pieces: Array = []        # every tile of every wall as {x, z, k, s, i, a (a gate's axis), p (the place)}, for the screen
+static var _far: Dictionary = {}      # a far town's place id -> {x, z, radius, rect, tiles, gates, pieces, keys, clear} (GameFarPlaces; runtime only)
+static var _far_kinds: Dictionary = {}   # GameWorldGen.tile_key -> the record of a far wall's tile
+static var _far_clear: Dictionary = {}   # GameWorldGen.tile_key -> how many far walls keep the tile clear
 
 
 static func data() -> Dictionary:
@@ -51,26 +54,80 @@ static func walled() -> Array:
 
 ## The wall's radius (tiles) round a town's anchor.
 static func radius(place: String) -> float:
+	if _far.has(place):
+		return float(_far[place]["radius"])
+	var plan := GameTownPlan.home(place)
+	if not plan.is_empty():
+		return float(plan["radius"])
 	return float(data()["towns"].get(place, {}).get("radius", setting("radius")))
+
+
+## Whether a tile lies within a town's wall (on it counts): a planned town's (a new game's, or a far town's) by the rows of its plan, the
+## round wall of an old save's town by its radius.
+static func inside(place: String, t: Vector2i) -> bool:
+	var rows: Variant = null
+	var ax := 0
+	var az := 0
+	if _far.has(place):
+		var f: Dictionary = _far[place]
+		rows = f.get("rows")
+		ax = int(f["x"])
+		az = int(f["z"])
+	else:
+		var a := GameWorldGen.anchor(place)
+		if a.is_empty():
+			return false
+		ax = int(a["x"])
+		az = int(a["z"])
+		var plan := GameTownPlan.home(place)
+		if not plan.is_empty():
+			rows = plan.get("rows")
+	if not rows is Dictionary:
+		return Vector2(t.x - ax, t.y - az).length() <= radius(place)
+	var span: Variant = (rows as Dictionary).get(t.y - az)
+	return span is Vector2i and t.x - ax >= (span as Vector2i).x and t.x - ax <= (span as Vector2i).y
 
 
 ## Every gate of a town: {id, place, side, axis ("ns" or "ew"), dir (the way out), centre (the middle tile of the passage), inner and
 ## outer (the tiles just inside and outside it), tiles (the passage's tiles), posts (where the two guards on duty stand, inside the
 ## wall either side of the passage)}.
 static func gates(place: String) -> Array:
+	if _far.has(place):
+		return _far[place]["gates"]
 	_ensure()
 	return _gates.get(place, [])
 
 
+## Every gate of every walled town: the home map's, then the far towns' loaded now.
 static func all_gates() -> Array:
+	var out := home_gates()
+	for place in _far:
+		out.append_array(_far[place]["gates"])
+	return out
+
+
+## The gates of the home map's towns.
+static func home_gates() -> Array:
 	var out: Array = []
 	for place in walled():
 		out.append_array(gates(place))
 	return out
 
 
+## The gates with a tile of their passage in a rectangle (the home map's and the far towns').
+static func gates_in(rect: Rect2i) -> Array:
+	var out: Array = []
+	for g in all_gates():
+		var c: Vector2i = g["centre"]
+		if rect.grow(4).has_point(c):
+			out.append(g)
+	return out
+
+
 ## The wall's tiles of a town: {"x,z": {k, s, i}}.
 static func tiles(place: String) -> Dictionary:
+	if _far.has(place):
+		return _far[place]["tiles"]
 	_ensure()
 	return _tiles.get(place, {})
 
@@ -83,26 +140,39 @@ static func pieces_in(rect: Rect2i) -> Array:
 	for p in _pieces:
 		if rect.has_point(Vector2i(int(p["x"]), int(p["z"]))):
 			out.append(p)
+	for place in _far:
+		var f: Dictionary = _far[place]
+		if not (f["rect"] as Rect2i).intersects(rect):
+			continue
+		for p in f["pieces"]:
+			if rect.has_point(Vector2i(int(p["x"]), int(p["z"]))):
+				out.append(p)
 	return out
 
 
 ## What a tile of a wall is ("wall", "tower", "jamb" or "gate"), or "" for none.
 static func kind_at(x: int, z: int) -> String:
-	_ensure()
-	var r: Variant = _kinds.get(_k(x, z))
+	var r: Variant = _rec(x, z)
 	return "" if r == null else str((r as Dictionary)["k"])
 
 
 static func record_at(x: int, z: int) -> Dictionary:
-	_ensure()
-	var r: Variant = _kinds.get(_k(x, z))
+	var r: Variant = _rec(x, z)
 	return {} if r == null else r
+
+
+## The record of a wall's tile (the home map's or a far town's), or null.
+static func _rec(x: int, z: int) -> Variant:
+	_ensure()
+	var r: Variant = _kinds.get(_k(x, z)) if not _kinds.is_empty() else null
+	if r == null and not _far_kinds.is_empty():
+		r = _far_kinds.get(GameWorldGen.tile_key(x, z))
+	return r
 
 
 ## Whether a tile is a wall or a tower, which a walker cannot cross (a gate's passage is open).
 static func blocks(x: int, z: int) -> bool:
-	_ensure()
-	var r: Variant = _kinds.get(_k(x, z))
+	var r: Variant = _rec(x, z)
 	return r != null and str((r as Dictionary)["k"]) in SOLID
 
 
@@ -115,8 +185,7 @@ static func shut_now(d: GameDynasty) -> bool:
 ## Whether a tile stops a blow or a reach (not just a step): a wall or tower, or a gate's passage while the gates are shut. A tree does not
 ## (a creature can strike past one); a building's body is `GameTown.blocks`, which the caller asks too.
 static func stops_reach(x: int, z: int, gates_shut: bool) -> bool:
-	_ensure()
-	var r: Variant = _kinds.get(_k(x, z))
+	var r: Variant = _rec(x, z)
 	if r == null:
 		return false
 	var k := str((r as Dictionary)["k"])
@@ -172,7 +241,7 @@ static func built_stops(built: Dictionary, x: int, z: int) -> bool:
 ## Whether the world leaves a tile free of trees and rocks: the wall itself and the way in and out of each gate.
 static func cleared(x: int, z: int) -> bool:
 	_ensure()
-	return _clear.has(_k(x, z))
+	return _clear.has(_k(x, z)) or (not _far_clear.is_empty() and _far_clear.has(GameWorldGen.tile_key(x, z)))
 
 
 ## The gate whose passage (or the tile just in front of or behind it) holds a tile, or {}.
@@ -200,6 +269,8 @@ static func gate_near(x: float, z: float, reach: float) -> Dictionary:
 ## The place a gate's road leads to: the destination of the text game's road that leaves the town on this side (within
 ## `road_angle` degrees of it), the nearest in angle; "" when none leaves that way.
 static func road_of(g: Dictionary) -> String:
+	if g.has("road"):
+		return str(g["road"])   # a far town's gate: the place its road leads to, worked out when it was raised
 	var best := ""
 	var best_diff := float(setting("road_angle")) + 0.001
 	for r in roads_from(str(g["place"])):
@@ -232,11 +303,25 @@ static func _angle_diff(a: float, b: float) -> float:
 # ---------------------------------------------------------------- the build
 
 static func _ensure() -> void:
+	GameTownPlan.sync()
 	if _built:
 		return
 	_built = true
 	for place in walled():
-		_make(place)
+		var plan := GameTownPlan.home(place)
+		if plan.is_empty():
+			_make(place)
+		else:
+			var a := GameWorldGen.anchor(place)
+			var made := _from_plan(place, int(a["x"]), int(a["z"]), plan, place)
+			_tiles[place] = made["tiles"]
+			_gates[place] = made["gates"]
+			for key in made["tiles"]:
+				_kinds[key] = made["tiles"][key]
+			for key in made["clear"]:
+				var t: Vector2i = key
+				_clear[_k(t.x, t.y)] = true
+			_pieces.append_array(made["pieces"])
 
 
 ## Forgets the data and the built walls (read again from the file).
@@ -253,6 +338,117 @@ static func reset() -> void:
 	_gates = {}
 	_clear = {}
 	_pieces = []
+
+
+## A planned town's wall in tiles of the world (the plan's offsets round the anchor at ax, az): {tiles ({"x,z": record}), gates (as `gates`),
+## pieces (for the screen), clear (the tiles kept free of trees: the wall and the way in and out of each gate, Vector2i each)}. `banner`
+## is the town whose banner its jambs carry (a far town carries its archetype's).
+static func _from_plan(place: String, ax: int, az: int, plan: Dictionary, banner: String) -> Dictionary:
+	var ring := {}
+	var pieces: Array = []
+	var clear: Array = []
+	for t in plan["wall"]:
+		var c: Vector2i = t
+		var rec: Dictionary = (plan["wall"][t] as Dictionary).duplicate()
+		ring[_k(ax + c.x, az + c.y)] = rec
+		var pc := rec.duplicate()
+		pc["x"] = ax + c.x
+		pc["z"] = az + c.y
+		pc["p"] = banner
+		pc["town"] = place
+		pieces.append(pc)
+		clear.append(Vector2i(ax + c.x, az + c.y))
+	for t in plan.get("rim", []):   # the town's ground past the anchor's flat: no tree grows inside the wall
+		var c2: Vector2i = t
+		clear.append(Vector2i(ax + c2.x, az + c2.y))
+	var off := Vector2i(ax, az)
+	var list: Array = []
+	var half := int(setting("gate_width")) / 2
+	for g in plan["gates"]:
+		var side := str(g["side"])
+		var n := int(g["n"])
+		var gate := {"id": "%s/gate_%s%s" % [place, side, "" if n <= 1 else str(n)], "place": place, "side": side, "axis": str(g["axis"]), "dir": g["dir"],
+			"shift": int(g["shift"]), "tiles": (g["tiles"] as Array).map(func(t: Vector2i) -> Vector2i: return t + off),
+			"centre": (g["centre"] as Vector2i) + off, "inner": (g["inner"] as Vector2i) + off, "outer": (g["outer"] as Vector2i) + off,
+			"posts": (g["posts"] as Array).map(func(t: Vector2i) -> Vector2i: return t + off)}
+		if g.has("road"):
+			gate["road"] = str(g["road"])
+		list.append(gate)
+		var dir: Vector2i = gate["dir"]
+		var tang := Vector2i(1, 0) if dir.x == 0 else Vector2i(0, 1)
+		var far_in: Vector2i = (gate["inner"] as Vector2i) - dir * (int(setting("inside")) - 1)
+		var far_out: Vector2i = (gate["outer"] as Vector2i) + dir * (int(setting("approach")) - 1)
+		var steps := absi((far_out - far_in).x) + absi((far_out - far_in).y)
+		for i in range(steps + 1):
+			for o in range(-half, half + 1):
+				clear.append(far_in + dir * i + tang * o)
+	return {"tiles": ring, "gates": list, "pieces": pieces, "clear": clear}
+
+
+# ---------------------------------------------------------------- the walls of the far towns
+
+## Raises a far town's wall from its plan (GameFarPlaces, a game with town plans) round the anchor at (x, z); `banner` is the authored town
+## whose banner and guards' colours it takes, `roads` the place each gate's road leads to ({side+n: place name}, optional). Runtime only.
+static func add_far(place: String, x: int, z: int, plan: Dictionary, banner: String) -> void:
+	remove_far(place)
+	var made := _from_plan(place, x, z, plan, banner)
+	var keys: Array = []
+	for p in made["pieces"]:
+		var k := GameWorldGen.tile_key(int(p["x"]), int(p["z"]))
+		_far_kinds[k] = p
+		keys.append(k)
+	var ck: Array = []
+	for t in made["clear"]:
+		var c: Vector2i = t
+		var k2 := GameWorldGen.tile_key(c.x, c.y)
+		_far_clear[k2] = int(_far_clear.get(k2, 0)) + 1
+		ck.append(k2)
+	for g in made["gates"]:
+		g["banner"] = banner
+	var r := float(plan["radius"])
+	var ri := int(ceil(r)) + int(setting("approach")) + 2
+	_far[place] = {"x": x, "z": z, "radius": r, "rect": Rect2i(x - ri, z - ri, 2 * ri + 1, 2 * ri + 1), "tiles": made["tiles"], "gates": made["gates"],
+		"rows": plan.get("rows", {}), "pieces": made["pieces"], "keys": keys, "clear": ck, "banner": banner}
+
+
+static func remove_far(place: String) -> void:
+	if not _far.has(place):
+		return
+	var f: Dictionary = _far[place]
+	for k in f["keys"]:
+		_far_kinds.erase(k)
+	for k in f["clear"]:
+		var left := int(_far_clear.get(k, 0)) - 1
+		if left <= 0:
+			_far_clear.erase(k)
+		else:
+			_far_clear[k] = left
+	_far.erase(place)
+
+
+static func clear_far() -> void:
+	_far = {}
+	_far_kinds = {}
+	_far_clear = {}
+
+
+## The far towns walled now (their place ids).
+static func far_walled() -> Array:
+	return _far.keys()
+
+
+## The banner a far town's wall carries (its archetype), or the place itself.
+static func banner_of(place: String) -> String:
+	return str(_far[place]["banner"]) if _far.has(place) else place
+
+
+## Whether a tile lies within `margin` tiles past the wall of a far town loaded now (nothing spawns there: the danger ring).
+static func in_far_ring(x: int, z: int, margin: float) -> bool:
+	for place in _far:
+		var f: Dictionary = _far[place]
+		if Vector2(x - int(f["x"]), z - int(f["z"])).length() <= float(f["radius"]) + margin:
+			return true
+	return false
 
 
 static func _make(place: String) -> void:
@@ -377,7 +573,7 @@ static func _place_gate(gate: Dictionary, ring: Dictionary, ax: int, az: int, c:
 ## Whether a walker (eight ways, no cutting a corner) can get from `from` to `to` over a town's tiles, the wall's tiles and the
 ## buildings blocking and `open_gates` letting the passages through. Bounded to a box round the anchor.
 static func reaches(place: String, from: Vector2i, to: Vector2i, open_gates: bool) -> bool:
-	var a := GameWorldGen.anchor(place)
+	var a := GameWorldGen.anchor(place) if not _far.has(place) else {"x": _far[place]["x"], "z": _far[place]["z"]}
 	var box := int(ceil(radius(place))) + int(setting("approach")) + 4
 	var ax := int(a["x"])
 	var az := int(a["z"])
@@ -443,7 +639,8 @@ static func validate() -> Array:
 			bad.append("walls.json: '%s' is not a town" % place)
 			continue
 		var r := radius(str(place))
-		if r < town_ground + 1.0 or r > town_ground + float(GameWorldGen.data()["settings"]["water"]["clear_inner"]):
+		var planned := not GameTownPlan.home(str(place)).is_empty()   # (a game with town plans: its own wall, checked by GameTownPlan too)
+		if not planned and (r < town_ground + 1.0 or r > town_ground + float(GameWorldGen.data()["settings"]["water"]["clear_inner"])):
 			bad.append("walls.json: the wall of %s (radius %.0f) should stand just past the town's ground (%.0f) and on dry ground" % [place, r, town_ground])
 		var ax := int(a["x"])
 		var az := int(a["z"])
@@ -466,7 +663,7 @@ static func validate() -> Array:
 			elif absi(int(g.get("shift", 0))) > int(s["max_shift"]):
 				bad.append("walls.json: a gate of %s is shifted more than %d tiles" % [place, int(s["max_shift"])])
 		for g in gl:
-			if sides.has(str(g["side"])):
+			if sides.has(str(g["side"])) and not planned:   # (a planned town may have two on a side, where two roads come in)
 				bad.append("walls.json: %s has two gates on the %s side" % [place, g["side"]])
 			sides[str(g["side"])] = true
 			# the passage is as wide as a gate is and has its inner and outer tiles on open, flat, dry ground
@@ -496,8 +693,8 @@ static func validate() -> Array:
 		for g in gl:
 			if not reaches(str(place), inside, g["outer"], true):
 				bad.append("walls.json: nobody can walk out of %s by the gate %s" % [place, g["id"]])
-		# the ground under the wall is dry and flat, on several seeds
-		for sd in s["check_seeds"]:
+		# the ground under the wall is dry and flat, on several seeds (a planned wall: on its own seed's)
+		for sd in (s["check_seeds"] if not planned else [GameTownPlan.seed_now()]):
 			var h0 := GameWorldGen.height_at(int(sd), ax, az)
 			for key in tiles(str(place)):
 				var p := (key as String).split(",")
