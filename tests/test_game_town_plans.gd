@@ -128,6 +128,19 @@ func test_stable() -> void:
 
 
 ## The four home towns on many seeds: varied, and every one playable.
+## Inside the wall by GameWalls.inside (a shut gate stops a walk outside it): the anchor and every door are, each gate's outer tile is not.
+func _inside_check(label: String, place: String, anchor: Vector2i, gates: Array) -> void:
+	var outs: Array = []
+	for g in gates:
+		if GameWalls.inside(place, g["outer"]) or not GameWalls.inside(place, g["inner"]):
+			outs.append(g["id"])
+	var doors := 0
+	for b in GameTown.buildings(place):
+		if not GameWalls.inside(place, b["door"]):
+			doors += 1
+	ok(GameWalls.inside(place, anchor) and outs.is_empty() and doors == 0, "%s: the anchor and every door are inside the wall, each gate's way out is not (%s, %d doors)" % [label, str(outs), doors])
+
+
 func test_home_invariants_for(sd: int, sigs: Dictionary, styles: Dictionary, shapes: Dictionary) -> void:
 	GameTownPlan.use(sd, GameTownPlan.CURRENT)
 	var per_shift := int(GameVillagers.data()["guards"]["per_shift"])
@@ -173,6 +186,7 @@ func test_home_invariants_for(sd: int, sigs: Dictionary, styles: Dictionary, sha
 				ok(GameVillagers.guards_on(g, hour).size() >= per_shift, "seed %d: %s is guarded at %.1f" % [sd, g["id"], hour])
 		var a := GameWorldGen.anchor(str(place))
 		_walk_check("seed %d: %s" % [sd, place], int(a["x"]), int(a["z"]), GameWalls.radius(str(place)), GameTown.buildings(str(place)), gates)
+		_inside_check("seed %d: %s" % [sd, place], str(place), Vector2i(int(a["x"]), int(a["z"])), gates)
 		var sig := "%s|%s|%d|%s" % [p["style"], p["shape"], gates.size(), str((p["buildings"] as Array).map(func(b): return b["door"]))]
 		sigs[place] = (sigs.get(place, {}) as Dictionary)
 		sigs[place][sig] = true
@@ -326,6 +340,7 @@ func test_far_loaded() -> void:
 	for sv in town["services"]:
 		ok(kinds.has(str(sv)), "%s's %s stands" % [id, sv])
 	_walk_check(id, int(town["x"]), int(town["z"]), GameWalls.radius(id), GameTown.buildings(id), gates)
+	_inside_check(id, id, Vector2i(int(town["x"]), int(town["z"])), gates)
 	var m := GameFarTravel.mast(id)
 	ok(m != GameFarTravel.NONE and GameTown.street_at(m.x, m.y) and not GameTown.blocks(m.x, m.y) and GameWalls.kind_at(m.x, m.y) == "", "the mast of %s stands on its street (%s)" % [id, m])
 	# trees keep off the town's ground, also past the anchor's flat

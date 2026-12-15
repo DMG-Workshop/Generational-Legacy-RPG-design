@@ -81,7 +81,6 @@ static func reset() -> void:
 	GameSpaces.reset_layout()
 	GameRoads.reset_posts()
 	GameVillagers.reset_layout()
-	GameTownLife.reset_layout()
 	GameNightLife.reset_layout()
 
 
@@ -193,7 +192,8 @@ static func _weighted(seed_value: int, key: String, tag: String, table: Dictiona
 
 # ---------------------------------------------------------------- the plan
 
-## A town's plan, in offsets from its anchor: {style, shape, city, radius (the wall's furthest reach), wall ({Vector2i: {k, s, i, a}}: k is
+## A town's plan, in offsets from its anchor: {style, shape, city, radius (the wall's furthest reach), rows ({z: Vector2i(west, east)}:
+## each row of the inside, the wall's cells in it), wall ({Vector2i: {k, s, i, a}}: k is
 ## wall, tower, jamb or gate as GameWalls has it), gates ([{side, dir, axis, shift, tiles, centre, inner, outer, posts, n}]), buildings
 ## ([{kind, x, z, w, h, door}]: the `services` in their order, then the family house when `family`, then the plain houses), streets
 ## ([Vector2i]: streets, squares, lanes and doorsteps, and the way out of each gate to the town's ground's edge), rim ([Vector2i]: the
@@ -331,7 +331,7 @@ static func _attempt(seed_value: int, key: String, roads: Array, services: Array
 			rim.append(g.pos(i))
 	var approach := _approaches(g, gates)
 	var mast := _mast_spot(g, square)
-	return {"ok": ok, "style": style, "shape": shape, "city": city, "radius": g.reach, "wall": wall, "gates": gates, "buildings": placed,
+	return {"ok": ok, "style": style, "shape": shape, "city": city, "radius": g.reach, "rows": g.rows, "wall": wall, "gates": gates, "buildings": placed,
 		"streets": streets, "approach": approach, "rim": rim, "squares": square, "mast": mast, "key": base_key, "tries": attempt + 1, "cells": g.cells if debug else PackedByteArray(), "halo": g.halo if debug else PackedByteArray()}
 
 
@@ -350,6 +350,7 @@ class Grid extends RefCounted:
 	var cells := PackedByteArray()
 	var reach := 0.0
 	var side_max := {"n": 0, "e": 0, "s": 0, "w": 0}   # how far the inside reaches each way (cells)
+	var rows := {}   # each row of the inside (z offset): Vector2i(the westmost cell, the eastmost), the wall's own cells in it
 
 	var halo := PackedByteArray()   # cells within the gap of a building: no other building stands there
 	var run := PackedInt32Array()   # open cells (free, out of every halo) in a row from each cell eastward
@@ -528,6 +529,18 @@ static func _lay_shape(g: Grid, seed_value: int, key: String, shape: String, r: 
 	for i in wall:
 		cells[i] = WALL
 	g.cells = cells
+	var rows := {}
+	for z in range(-ci, ci + 1):
+		var row := (z + e) * n + e
+		var west := ci + 1
+		var east := -ci - 1
+		for x in range(-ci, ci + 1):
+			if cells[row + x] != OUT:
+				west = mini(west, x)
+				east = maxi(east, x)
+		if west <= east:
+			rows[z] = Vector2i(west, east)
+	g.rows = rows
 
 
 ## Where the gates go: one where each road meets the wall (on the side the road leaves by, shifted along it to the crossing; two roads

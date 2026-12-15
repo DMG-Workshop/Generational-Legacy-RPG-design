@@ -403,7 +403,8 @@ func test_walk_shut_gate() -> void:
 		steps += 1
 	ok(s.walk_goal == GameTravel.NONE, "the walk ends")
 	var outside := Vector2(s.heir - GameTravel.anchor_tile("hearthmere")).length()
-	ok(outside > GameWalls.radius("hearthmere"), "outside the wall (%.1f tiles from the anchor), at the shut gate" % outside)
+	# (outside the wall: past its radius for a round authored wall; a planned wall is no circle, so its own rows say: GameWalls.inside)
+	ok(not GameWalls.inside("hearthmere", s.heir), "outside the wall (%.1f tiles from the anchor), at the shut gate" % outside)
 	var shut_line := GameWorldMap.text("walk_shut", {"heir": d.heir.name, "name": "Hearthmere"})
 	var said := false
 	for e in s.log:

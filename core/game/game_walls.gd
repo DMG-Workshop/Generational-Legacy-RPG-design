@@ -62,6 +62,32 @@ static func radius(place: String) -> float:
 	return float(data()["towns"].get(place, {}).get("radius", setting("radius")))
 
 
+## Whether a tile lies within a town's wall (on it counts): a planned town's (a new game's, or a far town's) by the rows of its plan, the
+## round wall of an old save's town by its radius.
+static func inside(place: String, t: Vector2i) -> bool:
+	var rows: Variant = null
+	var ax := 0
+	var az := 0
+	if _far.has(place):
+		var f: Dictionary = _far[place]
+		rows = f.get("rows")
+		ax = int(f["x"])
+		az = int(f["z"])
+	else:
+		var a := GameWorldGen.anchor(place)
+		if a.is_empty():
+			return false
+		ax = int(a["x"])
+		az = int(a["z"])
+		var plan := GameTownPlan.home(place)
+		if not plan.is_empty():
+			rows = plan.get("rows")
+	if not rows is Dictionary:
+		return Vector2(t.x - ax, t.y - az).length() <= radius(place)
+	var span: Variant = (rows as Dictionary).get(t.y - az)
+	return span is Vector2i and t.x - ax >= (span as Vector2i).x and t.x - ax <= (span as Vector2i).y
+
+
 ## Every gate of a town: {id, place, side, axis ("ns" or "ew"), dir (the way out), centre (the middle tile of the passage), inner and
 ## outer (the tiles just inside and outside it), tiles (the passage's tiles), posts (where the two guards on duty stand, inside the
 ## wall either side of the passage)}.
@@ -382,7 +408,7 @@ static func add_far(place: String, x: int, z: int, plan: Dictionary, banner: Str
 	var r := float(plan["radius"])
 	var ri := int(ceil(r)) + int(setting("approach")) + 2
 	_far[place] = {"x": x, "z": z, "radius": r, "rect": Rect2i(x - ri, z - ri, 2 * ri + 1, 2 * ri + 1), "tiles": made["tiles"], "gates": made["gates"],
-		"pieces": made["pieces"], "keys": keys, "clear": ck, "banner": banner}
+		"rows": plan.get("rows", {}), "pieces": made["pieces"], "keys": keys, "clear": ck, "banner": banner}
 
 
 static func remove_far(place: String) -> void:
