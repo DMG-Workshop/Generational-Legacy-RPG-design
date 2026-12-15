@@ -86,7 +86,7 @@ static func door_offset(place: String, service: String, fallback: Variant) -> Va
 
 static func _build_underworld(dat: Dictionary) -> void:
 	var uw: Dictionary = dat["underworld"]
-	var shaft := Vector2i(int(uw["shaft"][0]), int(uw["shaft"][1]))
+	var shaft := GameWorldGen.home_point(int(uw["shaft"][0]), int(uw["shaft"][1]))   # (on a seeded home map, moved with the land)
 	var above := root_id()
 	for band in uw["bands"]:
 		var span := band_span(str(band))
@@ -104,7 +104,8 @@ static func _build_realms(dat: Dictionary) -> void:
 		var has_gate := gates.has(r)
 		var door := {}
 		if has_gate:
-			door = {"space": root, "x": int(gates[r][0]), "z": int(gates[r][1])}
+			var at := GameWorldGen.home_point(int(gates[r][0]), int(gates[r][1]))
+			door = {"space": root, "x": at.x, "z": at.y}
 		_add({"id": "realm/" + str(r), "kind": "realm", "name": GameRealms.name_of(str(r)), "parent": root if has_gate else "",
 			"place": "", "realm": str(r), "door": door, "radius": 0})
 

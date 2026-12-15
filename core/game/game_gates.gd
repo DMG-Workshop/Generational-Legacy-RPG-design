@@ -16,6 +16,7 @@ const SLOT_STATES := ["whole", "worn", "broken", "stripped"]
 
 static var _cache: Dictionary = {}
 static var _seed := -1
+static var _gen := -1                    # and the world generation they were placed for (GameDynasty.world_gen)
 static var _placed: Dictionary = {}      # gate id -> {x, z, fx, fz} for the seed
 static var _order: Array = []            # the ids in data order
 static var _solid: Dictionary = {}       # "x,z" -> true for the pillars of every arch (see `blocks`)
@@ -105,9 +106,11 @@ static func year(d: GameDynasty) -> int:
 # ---------------------------------------------------------------- placement
 
 static func _ensure(d: GameDynasty) -> void:
-	if d.seed_value == _seed and not _order.is_empty():
+	if d.seed_value == _seed and d.world_gen == _gen and not _order.is_empty():
 		return
+	GameWorldGen.sync(d)   # (the places of this dynasty's world)
 	_seed = d.seed_value
+	_gen = d.world_gen
 	_placed = {}
 	_order = []
 	_solid = {}
@@ -130,7 +133,7 @@ static func _nominal(g: Dictionary) -> Vector2i:
 	var a: Dictionary = g["anchor"]
 	if a.has("realm"):
 		var t: Array = GameSpaces.data()["realm_gates"].get(str(a["realm"]), [0, 0])
-		return Vector2i(int(t[0]), int(t[1]))
+		return GameWorldGen.home_point(int(t[0]), int(t[1]))   # (on a seeded home map, moved with the land)
 	var an := GameWorldGen.anchor(str(a.get("place", "")))
 	if an.is_empty():
 		return GameWorldGen.NOWHERE

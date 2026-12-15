@@ -112,20 +112,42 @@ static func world_gen() -> int:
 	return _gen
 
 
-## Lets go of everything other systems worked out from where the places are (the world in force changed).
+## Where a tile the data names on the authored home map (a realm's gate, the underworld's shaft) lies in the world in force: the tile itself
+## on the authored map; on a seeded one that spot turned as the places are and moved to good dry ground near it (GameHomeLand.home_point).
+static func home_point(x: int, z: int) -> Vector2i:
+	if _gen < 1:
+		return Vector2i(x, z)
+	return GameHomeLand.home_point(_gen_seed, x, z)
+
+
+## Lets go of everything other systems worked out from where the places are or from the land (the world in force changed), never the data
+## they read (a test may have changed it): the towns' buildings, the walls, the spaces and their doors, the dungeons' entrances, the roads'
+## lines and posts, the landmarks, the wilds' rings, the stalls and trips of the towns, the trial sites, the glowcaps, the rumours, the cave mouths
+## and the map windows. (The waygates and the far places key their own on the seed and the world generation.)
 static func _places_moved() -> void:
-	GameTown._cache = {}
+	GameTown._all = []
+	GameTown._index = {}
 	GameWalls.reset()
-	GameSpaces._cache = {}
-	GameGates._seed = -1
-	GameRoads._cache = {}
+	GameSpaces._spaces = {}
+	GameSpaces._order = []
+	GameSpaces._doors_built = false
+	GameDungeonArt._solid = {}
+	GameRoads._links = []
+	GameRoads._lane_memo = {}
+	GameRoads._posts = []
+	GameRoads._post_at = {}
+	GameRoads._posts_seed = -1
 	GameWildsSites._seed = -1
 	GameWildsSites.clear_cells()
-	GameWilds._cache = {}
+	GameWilds._rings = {}
+	GameWilds._areas = []
 	GameTownLife._layouts = {}
 	GameTownLife._stall_cache = {}
 	GameVillagers._trips = {}
 	GameWorldMap._tiles = {}
+	GameNightLife._glow_seed = -1
+	GameNightLife._stalls = {}
+	GameTalk._rumours = {}
 	GameDelve.reset()
 	GameMapWindow.forget()
 

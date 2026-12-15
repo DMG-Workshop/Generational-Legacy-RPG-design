@@ -45,6 +45,8 @@ static var _inset_max := 0.0         # the furthest in from the edge the shore c
 static var _grid := PackedFloat32Array()   # the shore distance worked out on the coarse grid (`rivers.step`), with the world in force
 static var _grid_seed := 0
 static var _grid_built := false
+static var _points: Dictionary = {}  # authored tile -> where it lies on the seed's map (home_point)
+static var _points_seed := 0
 static var _kept: Dictionary = {}    # seed -> what was worked out for it (stash), the last KEEP_WORLDS
 static var _kept_order: Array = []
 const KEEP_WORLDS := 4
@@ -56,6 +58,7 @@ static func cfg(block: String) -> Dictionary:
 
 ## Forgets everything worked out for the world in force (GameWorldGen.use_world and a reload of the data call it).
 static func forget() -> void:
+	_points = {}
 	_net = {}
 	_coasts = []
 	_coasts_built = false
@@ -116,13 +119,9 @@ static func place_positions(seed_value: int) -> Dictionary:
 	var radii: Dictionary = GameWorldGen.setting("anchor_radius")
 	var locs: Array = GameData.world["locations"]
 	var c := Vector2(n * 0.5, n * 0.5)
-	var turn := int(GameWorldGen._lat(seed_value, T_TURN, 0, 0) * 8.0) % 8
-	var far := 1.0
-	for l in locs:
-		var p := Vector2(float(int(l["x"])) * scale + scale * 0.5, float(int(l["y"])) * scale + scale * 0.5) - c
-		far = maxf(far, maxf(absf(p.x), absf(p.y)))
+	var turn := _turn_of(seed_value)
 	var edge := float(s["edge"])
-	var spread := (n * 0.5 - edge) / far
+	var spread := _spread()
 	var warp := float(s["warp"])
 	var ws := float(s["warp_scale"])
 	var jit := float(s["jitter"])
@@ -164,6 +163,74 @@ static func place_positions(seed_value: int) -> Dictionary:
 			continue
 		out[str(p["id"])] = _plot_spot(seed_value, p, near, out, locs, rad, edge, n)
 	return out
+
+
+## Which of the eight turns and mirrors of the square a seed's layout takes.
+static func _turn_of(seed_value: int) -> int:
+	return int(GameWorldGen._lat(seed_value, T_TURN, 0, 0) * 8.0) % 8
+
+
+## How much the authored layout is squeezed towards the middle so that every place sits `edge` tiles in from the border.
+static func _spread() -> float:
+	var n := float(GameWorldGen.home_size())
+	var scale := float(GameWorldGen.setting("scale"))
+	var far := 1.0
+	for l in GameData.world["locations"]:
+		far = maxf(far, maxf(absf(float(int(l["x"])) * scale + scale * 0.5 - n * 0.5), absf(float(int(l["y"])) * scale + scale * 0.5 - n * 0.5)))
+	return (n * 0.5 - float(cfg("layout")["edge"])) / far
+
+
+## Where a tile the data names on the authored map (a realm's gate, the underworld's shaft) lies on this seed's: turned and squeezed as the
+## places are, then the nearest good ground to that spot, ring by ring outwards and nearest the middle first on a ring (`_spot_good`).
+## Kept for the world in force.
+static func home_point(seed_value: int, x: int, z: int) -> Vector2i:
+	var key := Vector2i(x, z)
+	if _points_seed != seed_value:
+		_points = {}
+		_points_seed = seed_value
+	if _points.has(key):
+		return _points[key]
+	GameData.load_all()
+	var n := float(GameWorldGen.home_size())
+	var c := Vector2(n * 0.5, n * 0.5)
+	var p := _turn(Vector2(float(x) + 0.5, float(z) + 0.5) - c, _turn_of(seed_value)) * _spread() + c
+	var at := Vector2i(floori(p.x), floori(p.y))
+	var best := at
+	var step := maxi(1, int(cfg("layout")["spot_step"]))
+	for r in range(0, int(cfg("layout")["spot_search"]) + 1, step):
+		var best_d := INF
+		for dz in range(-r, r + 1, step):
+			for dx in range(-r, r + 1, step):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var t := at + Vector2i(dx, dz)
+				var dd := Vector2(float(t.x) + 0.5, float(t.y) + 0.5).distance_to(c)
+				if dd < best_d and _spot_good(seed_value, t.x, t.y):
+					best_d = dd
+					best = t
+		if best_d < INF:
+			break
+	_points[key] = best
+	return best
+
+
+## Good ground for something the data puts at a fixed tile: on the map, `spot_keep` tiles in from the shore, clear of every place's ground
+## by `spot_clear`, dry and nearly level here and three tiles each way, off the rivers and lakes.
+static func _spot_good(seed_value: int, x: int, z: int) -> bool:
+	var s := cfg("layout")
+	if not GameWorldGen.in_home(x, z, 12) or coast_c(seed_value, x, z) < float(s["spot_keep"]):
+		return false
+	if not GameWorldGen.zones_near(float(x), float(z), float(s["spot_clear"])).is_empty():
+		return false
+	var lo := INF
+	var hi := -INF
+	for o in [Vector2i.ZERO, Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3)]:
+		var here := surface(seed_value, x + o.x, z + o.y)
+		if str(here[2]) != "" or str(here[0]) == "ocean":
+			return false
+		lo = minf(lo, float(here[1]))
+		hi = maxf(hi, float(here[1]))
+	return hi - lo <= 2.0
 
 
 ## One of the eight turns and mirrors of the square, about its middle.
@@ -951,7 +1018,7 @@ static func validate(s: Dictionary) -> Array:
 	if not s.has("home") or typeof(s["home"]) != TYPE_DICTIONARY:
 		return ["worldgen.json: settings.home is missing"]
 	var keys := {
-		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "relax"],
+		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "relax", "spot_keep", "spot_clear", "spot_search", "spot_step"],
 		"coast": ["corner", "fine", "keep_slope", "coast_warp", "coast_warp_scale", "inset", "side_extra", "side_reach", "bay_amp", "bay_scale", "bay_octaves", "border_sea", "harbour_gap", "harbour_near", "harbour_reach", "keep", "road_keep", "sea_floor", "shelf", "rise", "beach_width", "beach_rise"],
 		"rivers": ["step", "basin_from", "basin_scale", "basin_depth", "basin_top", "place_rise", "route_noise", "route_scale", "lake_eps", "lake_nodes", "lake_depth", "lake_road_keep", "acc_min", "acc_full", "head_min", "min_rivers", "spring", "spring_len", "spring_half", "min_half", "max_half", "valley", "bank", "ford_half", "smooth", "meander", "meander_wave", "bucket"],
 	}
@@ -978,6 +1045,8 @@ static func validate(s: Dictionary) -> Array:
 		bad.append("worldgen.json: settings.home.rivers step must be 4 to 32, bucket 8 or more and smooth 0 to 4")
 	if float(r["min_half"]) <= 0.4 or float(r["max_half"]) < float(r["min_half"]) or float(r["acc_full"]) <= float(r["acc_min"]) or int(r["min_rivers"]) < 1:
 		bad.append("worldgen.json: settings.home.rivers needs min_half above 0.4, max_half at least min_half, acc_full above acc_min and min_rivers 1 or more")
+	if float(l["spot_keep"]) < 0.0 or float(l["spot_clear"]) < 0.0 or int(l["spot_step"]) < 1 or int(l["spot_search"]) < int(l["spot_step"]) or int(l["spot_search"]) > half:
+		bad.append("worldgen.json: settings.home.layout spot_keep and spot_clear must be 0 or more, spot_step 1 or more and spot_search from spot_step to half the map")
 	if float(r["meander"]) < 0.0 or float(r["meander"]) > float(r["step"]) or float(r["meander_wave"]) <= 0.0:
 		bad.append("worldgen.json: settings.home.rivers meander must be 0 to step, meander_wave above 0")
 	return bad
