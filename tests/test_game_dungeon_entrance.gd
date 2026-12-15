@@ -21,6 +21,7 @@ func _init() -> void:
 
 func _run() -> void:
 	GameData.load_all()
+	_dyn()   # every check below in the one world, seed 7's (where the doors are depends on it, GameWorldGen.use_world)
 	test_body()
 	test_walk()
 	test_route()
@@ -64,8 +65,8 @@ func test_body() -> void:
 
 func test_walk() -> void:
 	for p in _places():
-		var door := _door(str(p))
 		var d := _dyn()
+		var door := _door(str(p))   # (after the house: where the door is depends on its world, GameWorldGen.use_world)
 		var s := GameSandbox.start(d)
 		s.heir = door
 		ok(not s.can_step(0, -1)["ok"], "%s: from the door the heir cannot walk into the hill" % p)
