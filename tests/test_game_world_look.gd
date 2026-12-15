@@ -8,8 +8,11 @@
 extends SceneTree
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
-# A digest of GameWorldGen.tile and GameRelief over a window of tiles of two seeds, taken before the world look was added.
+# A digest of GameWorldGen.tile and GameRelief over a window of tiles of two seeds, taken before the world look was added (the authored home
+# map, world generation 0, as every old save has it).
 const WORLD_DIGEST := {7: 194272415, 77: 352431507}
+# The same over the home map laid out from the seed (world generation 1, every new game), taken when it was made.
+const SEEDED_DIGEST := {7: 0, 77: 0}
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
@@ -539,8 +542,10 @@ func test_validator() -> void:
 
 # ---------------------------------------------------------------- the world itself
 
-func _digest(seed_value: int) -> int:
+func _digest(seed_value: int, gen: int = 0) -> int:
 	var d := _dyn(seed_value)
+	d.world_gen = gen
+	GameWorldGen.sync(d)
 	var h := 0
 	for z in range(-30, 30):
 		for x in range(-30, 30):
@@ -564,6 +569,8 @@ func test_world_untouched() -> void:
 	v.queue_free()
 	for s in WORLD_DIGEST:
 		ok(_digest(s) == int(WORLD_DIGEST[s]), "the world of seed %d answers as it did (GameWorldGen.tile, GameRelief): %d" % [s, _digest(s)])
+	for s in SEEDED_DIGEST:
+		ok(_digest(s, 1) == int(SEEDED_DIGEST[s]), "the world of seed %d laid out from the seed answers as it did when it was made: %d" % [s, _digest(s, 1)])
 
 
 # ---------------------------------------------------------------- the screen

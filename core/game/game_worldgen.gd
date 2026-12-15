@@ -123,7 +123,7 @@ static func home_point(x: int, z: int) -> Vector2i:
 ## Lets go of everything other systems worked out from where the places are or from the land (the world in force changed), never the data
 ## they read (a test may have changed it): the towns' buildings, the walls, the spaces and their doors, the dungeons' entrances, the roads'
 ## lines and posts, the landmarks, the wilds' rings, the stalls and trips of the towns, the trial sites, the glowcaps, the rumours, the cave mouths
-## and the map windows. (The waygates and the far places key their own on the seed and the world generation.)
+## and the map windows. (The waygates key theirs on the seed and the world generation; the far land beyond the moat does not change with it.)
 static func _places_moved() -> void:
 	GameTown._all = []
 	GameTown._index = {}

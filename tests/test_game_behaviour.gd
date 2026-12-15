@@ -446,14 +446,21 @@ func test_terrain() -> void:
 
 func test_world() -> void:
 	var d := dyn()
-	# find the shore on a row of the generated world: land at x_w + 6, sea at x_w - 8
-	var x_w := 120
-	while x_w > 0 and not GameWorldGen.tile(d, x_w, 300)["water"]:
-		x_w -= 1
-	ok(x_w > 0 and x_w < 60, "(the generated world has a west shore at x = %d on this row)" % x_w)
+	# find the shore on a row of the generated world: land at x_w + 6, sea at x_w - 8 (the first row from z = 300 whose first water west of
+	# the middle is the sea, with dry land east of it: the seed lays the coast out, so the row is looked for)
+	var x_w := 0
+	var row := 300
+	for k in 40:
+		row = 300 + ((k + 1) >> 1) * 6 * (1 if k % 2 == 1 else -1)
+		x_w = 200
+		while x_w > 0 and not GameWorldGen.tile(d, x_w, row)["water"]:
+			x_w -= 1
+		if x_w > 0 and x_w < 190 and str(GameWorldGen.tile(d, x_w, row)["body"]) == "sea" and str(GameWorldGen.tile(d, x_w - 8, row)["body"]) == "sea":
+			break
+	ok(x_w > 0 and x_w < 190, "(the generated world has a west shore at x = %d on the row z = %d)" % [x_w, row])
 	var start_x := float(x_w + 6)
-	var wolf := [GameBehaviour.new_agent(1, "wolf", start_x, 300.0)]
-	var view := GameBehaviour.world_view(d, [{"x": float(x_w - 8), "z": 300.0}], true)
+	var wolf := [GameBehaviour.new_agent(1, "wolf", start_x, float(row))]
+	var view := GameBehaviour.world_view(d, [{"x": float(x_w - 8), "z": float(row)}], true)
 	var cur := wolf
 	var wet := 0
 	var nearest := 999.0

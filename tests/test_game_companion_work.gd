@@ -198,6 +198,8 @@ func test_idle_haul_and_night() -> void:
 
 func test_watch() -> void:
 	var d := _house(["bren_cask", "maddy_thorn"])
+	d.world_gen = 0   # the authored home map, where the post at (50, 50) and the ground east of it are open land (a seed's own map may put the sea there)
+	GameWorldGen.sync(d)
 	var post := GameCompanions.new_agent(1, "bren_cask", 50.0, 50.0)
 	var reach := float(GameCompanions.setting("guard_radius")) * GameCompanions.class_mult("bren_cask", "guard")
 	var far := reach * 1.25   # beyond a plain guard's post, inside a watch's at night

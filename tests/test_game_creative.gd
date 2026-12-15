@@ -460,9 +460,19 @@ func _wild_tile(s: GameSandbox) -> Vector2i:
 			var t: Vector2i = from + dir * r
 			if not GameWorldGen.in_world(t.x, t.y) or GameSandbox.in_town(t.x, t.y):
 				continue
-			if GamePath.passable(ground, Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
+			if GamePath.passable(ground, Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}) and _lively(s.d, t):
 				return t
 	return from
+
+
+## Whether creatures live round a tile: one of the tiles two to six from it would spawn one now (the seed lays the land out, so the
+## ground a fixed way off may be bare rock where nothing walks at this hour).
+func _lively(d: GameDynasty, t: Vector2i) -> bool:
+	for dz in range(-6, 7):
+		for dx in range(-6, 7):
+			if Vector2(dx, dz).length() >= 2.0 and GameSpawn.spawn_at(d, t.x + dx, -1, t.y + dz, 0, GameDay.is_night(d)) != "":
+				return true
+	return false
 
 
 func test_console() -> void:

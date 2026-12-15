@@ -343,6 +343,8 @@ func _screens25d(what: String) -> void:
 func _game() -> void:
 	app.new_game("Tess", "warrior", "faetouched", int(_arg("seed", "77")), "human")   # (look-only) seed=N draws another world
 	d = app.dynasty
+	d.world_gen = int(_arg("world", "0"))   # the stored shots show the authored home map (world_gen 0); (look-only) world=1 draws the seed's own
+	GameWorldGen.sync(d)
 	d.pending_event = {}
 	d.heir.level = 18
 	d.heir.gold = 1800

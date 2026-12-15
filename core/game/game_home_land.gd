@@ -426,9 +426,26 @@ static func dry(seed_value: int, x: int, z: int) -> Array:
 		var f := clampf((float(near["dist"]) - r) / r, 0.0, 1.0)
 		f = f * f * (3.0 - 2.0 * f)
 		h = lerpf(float(GameWorldGen.data()["biomes"][str(a["biome"])]["base"]), h, f)
+	h = _graded(fx, fz, h)
 	var c := coast_c(seed_value, x, z)
 	h = _basin(seed_value, fx, fz, h, c, near)
 	return [str(land["biome"]), shore_height(h, c), c, near]
+
+
+## The land round every place with ground of its own (a town, a dungeon, a plot) is graded to it: it never rises or falls faster than
+## `grade` a tile from the level of that ground (its biome's base) out to where the land meets it (`grade_reach` at most), so a place
+## the seed sets among lower or higher land stands on a mound or in a hollow a walker can cross, never on a plateau ringed by cliffs.
+static func _graded(fx: float, fz: float, h: float) -> float:
+	var s := cfg("layout")
+	var g := float(s["grade"])
+	for a in GameWorldGen.zones_near(fx, fz, float(s["grade_reach"])):
+		var r := float(a["radius"])
+		if r <= 0.0:
+			continue
+		var lim := maxf(Vector2(fx - float(a["x"]), fz - float(a["z"])).length() - r, 0.0) * g
+		var base := float(GameWorldGen.data()["biomes"][str(a["biome"])]["base"])
+		h = base + clampf(h - base, -lim, lim)
+	return h
 
 
 ## Where a keyed noise has a basin (`basin_from` up), the land is dug down by up to `basin_depth`, never by the sea, on a place's ground or
@@ -1018,7 +1035,7 @@ static func validate(s: Dictionary) -> Array:
 	if not s.has("home") or typeof(s["home"]) != TYPE_DICTIONARY:
 		return ["worldgen.json: settings.home is missing"]
 	var keys := {
-		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "relax", "spot_keep", "spot_clear", "spot_search", "spot_step"],
+		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "relax", "grade", "grade_reach", "spot_keep", "spot_clear", "spot_search", "spot_step"],
 		"coast": ["corner", "fine", "keep_slope", "coast_warp", "coast_warp_scale", "inset", "side_extra", "side_reach", "bay_amp", "bay_scale", "bay_octaves", "border_sea", "harbour_gap", "harbour_near", "harbour_reach", "keep", "road_keep", "sea_floor", "shelf", "rise", "beach_width", "beach_rise"],
 		"rivers": ["step", "basin_from", "basin_scale", "basin_depth", "basin_top", "place_rise", "route_noise", "route_scale", "lake_eps", "lake_nodes", "lake_depth", "lake_road_keep", "acc_min", "acc_full", "head_min", "min_rivers", "spring", "spring_len", "spring_half", "min_half", "max_half", "valley", "bank", "ford_half", "smooth", "meander", "meander_wave", "bucket"],
 	}
@@ -1045,6 +1062,8 @@ static func validate(s: Dictionary) -> Array:
 		bad.append("worldgen.json: settings.home.rivers step must be 4 to 32, bucket 8 or more and smooth 0 to 4")
 	if float(r["min_half"]) <= 0.4 or float(r["max_half"]) < float(r["min_half"]) or float(r["acc_full"]) <= float(r["acc_min"]) or int(r["min_rivers"]) < 1:
 		bad.append("worldgen.json: settings.home.rivers needs min_half above 0.4, max_half at least min_half, acc_full above acc_min and min_rivers 1 or more")
+	if float(l["grade"]) < 0.5 or float(l["grade"]) > 2.0 or float(l["grade_reach"]) < 8.0 or float(l["grade_reach"]) > 128.0:
+		bad.append("worldgen.json: settings.home.layout grade must be 0.5 to 2 (a walker climbs 2 a tile) and grade_reach 8 to 128")
 	if float(l["spot_keep"]) < 0.0 or float(l["spot_clear"]) < 0.0 or int(l["spot_step"]) < 1 or int(l["spot_search"]) < int(l["spot_step"]) or int(l["spot_search"]) > half:
 		bad.append("worldgen.json: settings.home.layout spot_keep and spot_clear must be 0 or more, spot_step 1 or more and spot_search from spot_step to half the map")
 	if float(r["meander"]) < 0.0 or float(r["meander"]) > float(r["step"]) or float(r["meander_wave"]) <= 0.0:

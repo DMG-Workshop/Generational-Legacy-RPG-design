@@ -4,8 +4,11 @@
 ## Run: godot --headless --path . -s res://tests/test_game_far_land.gd
 extends SceneTree
 
-# Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land.
+# Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land
+# (the authored home map, world generation 0, as every old save has it).
 const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
+# The same with the home map laid out from the seed (world generation 1, every new game), taken when it was made: its edge meets the moat as the old one did.
+const SEEDED := {5: 0, 1234: 0, 77: 0}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
@@ -33,12 +36,15 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func dyn(seed_value: int) -> GameDynasty:
-	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+func dyn(seed_value: int, gen: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = gen
+	GameWorldGen.sync(d)
+	return d
 
 
-func _home_digest(seed_value: int) -> int:
-	var d := dyn(seed_value)
+func _home_digest(seed_value: int, gen: int = 0) -> int:
+	var d := dyn(seed_value, gen)
 	GameWorldGen.clear_surface()
 	var h := 0
 	for z in range(-250, 890, 7):
@@ -56,6 +62,9 @@ func test_home_unchanged() -> void:
 	for sd in HOME:
 		var got := _home_digest(sd)
 		ok(got == int(HOME[sd]), "seed %d: the home map, its moat and its edge are what they were before the far land (%d)" % [sd, got])
+	for sd in SEEDED:
+		var got := _home_digest(sd, 1)
+		ok(got == int(SEEDED[sd]), "seed %d: the home map laid out from the seed, its moat and its edge are what they were when it was made (%d)" % [sd, got])
 	# The legacy ocean tile, everywhere in the moat, whatever the seed.
 	var d := dyn(5)
 	var t := GameWorldGen.tile(d, -200, 300)

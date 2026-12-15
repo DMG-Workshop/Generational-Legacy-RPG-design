@@ -124,11 +124,11 @@ func _building_offset(town: String) -> Array:
 
 
 func test_masts() -> void:
-	var doors := {}
-	for b in GameTown.all():
-		doors[b["door"]] = true
 	for sd in [3, 9, 33, 55, 101]:
 		var d := _fresh("brinehaven", sd)
+		var doors := {}   # (the buildings of this seed's towns: a new game's places are laid out by its seed)
+		for b in GameTown.all():
+			doors[b["door"]] = true
 		var posts := {}
 		for p in GameRoads.posts(d):
 			posts[Vector2i(int(p["x"]), int(p["z"]))] = true

@@ -5,8 +5,11 @@
 ## Run: godot --headless --path . -s res://tests/test_game_spatial_index.gd
 extends SceneTree
 
-# _home_digest over the home square and its surroundings, taken with the scans over all the places this index replaced.
+# _home_digest over the home square and its surroundings, taken with the scans over all the places this index replaced (the authored home map,
+# world generation 0, as every old save has it).
 const LOCKED := {5: 2031769175, 1234: 792095869, 77: 778980313}
+# The same with the places where the seed puts them (world generation 1, every new game), taken by the index when it was made.
+const SEEDED := {5: 0, 1234: 0, 77: 0}
 
 var fails := 0
 var checks := 0
@@ -33,13 +36,16 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func dyn(seed_value: int) -> GameDynasty:
-	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+func dyn(seed_value: int, gen: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = gen
+	GameWorldGen.sync(d)
+	return d
 
 
 ## Everything the index answers, over a grid that takes in the home square, its sea and the land outside it.
-func _home_digest(seed_value: int, step: int = 9) -> int:
-	var d := dyn(seed_value)
+func _home_digest(seed_value: int, step: int = 9, gen: int = 0) -> int:
+	var d := dyn(seed_value, gen)
 	GameWorldGen.clear_surface()
 	var kinds: Array = GameWilds.data()["landmarks"].keys()
 	kinds.sort()
@@ -70,6 +76,9 @@ func test_locked() -> void:
 		print("DIGEST ", sd, " ", got)
 		if LOCKED.has(sd):
 			ok(got == int(LOCKED[sd]), "seed %d: every answer of the places is what the scans gave (%d)" % [sd, got])
+		var seeded := _home_digest(sd, 9, 1)
+		print("SEEDED DIGEST ", sd, " ", seeded)
+		ok(seeded == int(SEEDED[sd]), "seed %d: every answer of the places where the seed puts them is what the index gave when it was made (%d)" % [sd, seeded])
 
 
 ## Searching the grid (instead of scanning the few places), whatever the size of its buckets, gives the very same answers.

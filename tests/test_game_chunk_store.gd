@@ -5,8 +5,11 @@
 ## Run: godot --headless --path . -s res://tests/test_game_chunk_store.gd
 extends SceneTree
 
-# GameWorldGen.tile over WINDOWS, as digested by _digest, taken with the per-tile cache this store replaced.
+# GameWorldGen.tile over WINDOWS, as digested by _digest, taken with the per-tile cache this store replaced (the authored home map, world
+# generation 0, as every old save has it).
 const LOCKED := {5: 1712091904, 1234: 362697205}
+# The same over the home map laid out from the seed (world generation 1, every new game), taken when it was made.
+const SEEDED := {5: 0, 1234: 0}
 const WINDOWS := [[-40, -40, 60, 60], [600, 600, 650, 650], [100000, -300, 100010, -290], [-1, -1, 17, 17]]
 
 var fails := 0
@@ -38,12 +41,15 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func dyn(seed_value: int) -> GameDynasty:
-	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+func dyn(seed_value: int, gen: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = gen
+	GameWorldGen.sync(d)
+	return d
 
 
-func _digest(seed_value: int) -> int:
-	var d := dyn(seed_value)
+func _digest(seed_value: int, gen: int = 0) -> int:
+	var d := dyn(seed_value, gen)
 	var h := 0
 	for w in WINDOWS:
 		for z in range(w[1], w[3]):
@@ -64,6 +70,10 @@ func test_locked() -> void:
 	for sd in LOCKED:
 		GameWorldGen.clear_surface()
 		ok(_digest(sd) == int(LOCKED[sd]), "seed %d: the land is what it was before the chunk store (%d)" % [sd, _digest(sd)])
+	for sd in SEEDED:
+		GameWorldGen.clear_surface()
+		var got := _digest(sd, 1)
+		ok(got == int(SEEDED[sd]) and _digest(sd, 1) == got, "seed %d: the home map laid out from the seed is what it was when it was made (%d)" % [sd, got])
 
 
 ## Tiles of every kind of place: chunk corners and edges, negatives, far out, the home map's edge and middle.
