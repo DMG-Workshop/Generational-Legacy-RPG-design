@@ -7,6 +7,7 @@ const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const FamilyTreeView := preload("res://ui/play/family_tree_view.gd")
+const RealmsPanel := preload("res://ui/play/realms_panel.gd")
 
 var dynasty: GameDynasty
 var on_change: Callable   # called after a title is put on or taken off, or a creature sold or freed (the screen behind redraws)
@@ -544,6 +545,10 @@ func _fill_creatures() -> void:
 			var wl := Kit.label(" ".join(parts), 14, Kit.good())
 			wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			box.add_child(wl)
+	if alive and GameRealms.in_play(dynasty):   # once a gate is open or a creature lives away (before that, a house's tab is as it was)
+		var rb := PanelSkin.button(self, GameRealms.text("panel_button"), func(): _realms(), Vector2(0, 44))
+		rb.name = "Realms"
+		box.add_child(rb)
 	if dynasty.roster.is_empty():
 		var none := Kit.label(GameFinding.text("empty", {}), 15, Kit.TEXT)
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -562,6 +567,11 @@ func _fill_creatures() -> void:
 		var l := Kit.label(d["line"], 14, Kit.TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(l)
+		if GameRealms.where(e) != GameRealms.home():   # kept in another realm: where, and at what pace
+			var rl := Kit.label(GameRealms.where_line(e), 13, Kit.dim())
+			rl.name = "LivesIn"
+			rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			text.add_child(rl)
 		var id := int(e["id"])
 		var price := GameText.num(GameRanch.sell_price(e, dynasty))
 		var btns := VBoxContainer.new()
@@ -744,6 +754,21 @@ func _lend(id: int, cid: String, on: bool) -> void:
 	if line != "" and on_change.is_valid():
 		on_change.call()
 	_fill_creatures()
+
+
+## The Realms screen opens over the Chronicle (a pane of its own when the Chronicle is one, as the house's panels do); a creature
+## sent across tells the screen behind and redraws this tab.
+func _realms() -> void:
+	var panel: Control = RealmsPanel.new()
+	panel.dynasty = dynasty
+	panel.on_change = func():
+		if on_change.is_valid():
+			on_change.call()
+		if is_inside_tree() and not is_queued_for_deletion():
+			_fill_creatures()
+	if has_meta("pane"):
+		panel.set_meta("pane", panel.get_script().resource_path.get_file().get_basename())
+	get_parent().add_child(panel)
 
 
 ## Sets a creature to breed or to rest, and redraws the tab.
