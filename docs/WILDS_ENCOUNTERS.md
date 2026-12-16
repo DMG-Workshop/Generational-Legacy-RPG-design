@@ -1,6 +1,6 @@
 # Wilds: landmarks that start fights, and the merchant panel
 
-Design for two missing pieces of the open world's wilds (see `CLAUDE.md` "The wilds"). Status: **the merchant panel (section 2) is built and tested**; landmark fights (section 1) are specified, not built. It reuses what exists:
+Design for two missing pieces of the open world's wilds (see `CLAUDE.md` "The wilds"). Status: **both are built and tested**: landmark fights (section 1, `tests/test_game_wilds_fights.gd`) and the merchant panel (section 2). It reuses what exists:
 `GameWildsSites` (landmarks, `use`, `used`), `GameSandbox.use()` and `offer()`, `GameSandbox._contact()` and `GameDynasty.start_encounter(ids, place)`, the
 area spawn tables (`data/creatures/spawn.json` `areas`), `GameWildsLoot`, the shop panel (`ui/play/shop_panel.gd`), and the map-fight stand-in (`ui/play/map_fight.gd`).
 

@@ -13,12 +13,13 @@ page says how to measure, and what will count as a pass, so the verdict is not m
 the Graphics setting "World view") draws the world the trial's "lowres" way: an orthographic camera at the isometric angle,
 the 3D world rendered into a small `SubViewport` (the map area divided by the Graphics preset's pixel scale) and scaled up
 with nearest filtering, the camera snapped to whole rendered pixels (the picture shifted by what the snap took off, so the
-view still glides), `Sprite3D` figures with nearest filtering and alpha cut, no sun shadow and no torch lights yet. It is
-off by default (the view from above stays the default). **The phone measurements are still owed**: nothing in the game's
+view still glides), `Sprite3D` figures with nearest filtering and alpha cut, and no sun shadow; the night's lights and the
+lamp underground are real lights, capped by the Graphics preset. It is the default view on every platform (Top-down stays a
+choice in the Graphics menu). **The phone measurements are still owed**: nothing in the game's
 2.5D view has been timed on the target phone, and the game's scene differs from the trial's (chunked terrain meshes over a
 much larger field, upright cards for the trees, boxes for buildings), so the trial's numbers, once taken, are a guide for it,
-not a pass for it. Measure the game's view too (the open world in 2.5D, walking through a town and a forest) before making
-2.5D the default on phones.
+not a pass for it. Measure the game's view too (the open world in 2.5D, walking through a town and a forest): it is already the
+default on phones.
 
 ## What the trial is
 

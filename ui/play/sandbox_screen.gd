@@ -2358,7 +2358,7 @@ func _paint_stick(c: Control, origin: Vector2, area: Vector2, colors: Dictionary
 ## lit windows of the town's buildings (WorldLook). Only the open world has any.
 func _paint_glow(c: Control) -> void:
 	if sb == null or sb.space != "world" or in_3d():
-		return   # (the 2.5D view's lights come in a later batch)
+		return   # (the 2.5D view draws its own night lights: world3d_sky.gd)
 	var look := GameDay.look(app.dynasty)
 	if WorldLook.night_glow(look) <= 0.0:
 		return
