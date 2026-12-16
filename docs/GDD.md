@@ -511,7 +511,7 @@ Every few generations, dragon raids, rival houses, monster surges, or undead arm
 
 ## Eggs, Young, Ranching and Breeding
 
-Creatures are not tamed. They are found young and raised. This replaces the Beast Tamer job's "recruit defeated monsters" idea as the way a creature joins the family (the table above still lists it; whether a tamer keeps any way to recruit grown creatures is open). This is design intent, not built; `docs/ROADMAP.md` items 55 to 58 hold the plan.
+Creatures are mostly found young and raised. This replaces the Beast Tamer job's "recruit defeated monsters" idea as the way a creature joins the family (the table above still lists it). The one way to take a grown creature is taming a wild mount (a wolf, frost wolf, moss stag or drake) with bait, open to any heir (`GameMount`, `tests/test_game_mounts_more.gd`); defeated monsters are not recruited. Items 55 to 58 of `docs/ROADMAP.md` are built; the *Built so far* notes below say what.
 
 - **How creatures are born.** Every creature either **lays eggs** (dragons, drakes, birds, reptiles, spiders) or bears **live young** (wolves, bears, cats), and its young have a name: hatchling or whelp, pup, cub, kit, foal.
 - **Finding young.** The heir may find a clutch of eggs or a litter: in a nest or lair after a hunt, at an Explore event, beside a slain mother. The chance depends on the place and the creature (a legend's clutch is rare and guarded), the Beast Tamer job, traits and class. An egg is kept warm until it hatches, or it spoils; young are fed and sheltered until they grow. A creature raised from the egg or the cub is bonded to the heir who raised it; there is no roll to tame it, and the bond grows with care.

@@ -16,4 +16,4 @@ This is step 5 of the art direction, "the world": how the open-world map's groun
 
 ## Not built
 
-Foam that moves; shadows that spill into the next tile or follow the time of day; wind in the trees; seasonal ground (snow on plains in winter); lit windows placed from each building's own art; weather sound.
+Foam that moves; shadows that spill into the next tile or follow the time of day; wind in the trees; seasonal ground (snow on plains in winter); lit windows placed from each building's own art. (Weather sound is built: rain, wind and snow beds in `data/ui/soundscape.json`.)
