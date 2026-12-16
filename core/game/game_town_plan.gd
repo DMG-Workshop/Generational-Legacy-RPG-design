@@ -112,22 +112,37 @@ static func home(place: String) -> Dictionary:
 		_anchor_ref = GameWorldGen.anchors()
 	GameData.load_all()
 	var services: Array = GameWorld.place(place).get("services", [])
-	var reserve: Array = []
-	var mast: Variant = GameAirship.data()["masts"].get(place)
-	if typeof(mast) == TYPE_ARRAY and (mast as Array).size() == 2:
-		var m := Vector2i(int(mast[0]), int(mast[1]))
-		var arr: Array = GameAirship.data()["settings"]["arrive"]
-		reserve.append(m)
-		reserve.append(m + Vector2i(int(arr[0]), int(arr[1])))
+	var reserve := _reserve(place)
 	var ax := int(a["x"])
 	var az := int(a["z"])
-	var sd := _seed
+	var sd := GameWorldGen.world_seed() if GameWorldGen.world_gen() >= 1 else _seed   # (the land of the world in force: asking another seed's would switch the world under the plan)
 	var dry := func(t: Vector2i) -> bool: return not GameWorldGen.water_at(sd, ax + t.x, az + t.y)   # (a gate with no road opens on dry ground)
 	var p := make(_seed, place, road_angles(place), services, place == str(GameData.world["start"]), is_city_home(place), reserve, dry)
 	if not bool(p["ok"]):
 		p = {}   # no room for every service on any try (never seen; the tests try many seeds): the town keeps its authored layout
 	_home[place] = p
 	return p
+
+
+## The tiles a home town's plan keeps open (offsets from its anchor): its mooring mast and the tile beside it where the heir is set down.
+static func _reserve(place: String) -> Array:
+	var out: Array = []
+	var mast: Variant = GameAirship.data()["masts"].get(place)
+	if typeof(mast) == TYPE_ARRAY and (mast as Array).size() == 2:
+		var m := Vector2i(int(mast[0]), int(mast[1]))
+		var arr: Array = GameAirship.data()["settings"]["arrive"]
+		out.append(m)
+		out.append(m + Vector2i(int(arr[0]), int(arr[1])))
+	return out
+
+
+## The tiles of the map a planned home town keeps open for what moors there (`_reserve`), so its market keeps off them too: [] when the
+## towns are not planned (an old save's authored towns are as they were).
+static func kept_open(place: String) -> Array:
+	var a := GameWorldGen.anchor(place)
+	if not active() or a.is_empty():
+		return []
+	return _reserve(place).map(func(t: Vector2i) -> Vector2i: return t + Vector2i(int(a["x"]), int(a["z"])))
 
 
 ## The angles (degrees, 0 east, 90 south) of the roads that leave a home place, as GameWorldGen has its roads now (either end).

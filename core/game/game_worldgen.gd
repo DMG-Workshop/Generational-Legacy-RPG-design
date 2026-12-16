@@ -142,7 +142,7 @@ static func home_point(x: int, z: int) -> Vector2i:
 
 ## Lets go of everything other systems worked out from where the places are or from the land (the world in force changed), never the data
 ## they read (a test may have changed it): the towns' buildings, the walls, the spaces and their doors, the dungeons' entrances, the roads'
-## lines and posts, the landmarks, the wilds' rings, the stalls and trips of the towns, the trial sites, the glowcaps, the rumours, the cave mouths
+## lines and posts, the landmarks, the wilds' rings, the trips of the towns (their stalls are keyed on the world), the trial sites, the glowcaps, the rumours, the cave mouths
 ## and the map windows. (The waygates key theirs on the seed and the world generation; the far land beyond the moat does not change with it.)
 static func _places_moved() -> void:
 	GameTown._all = []
@@ -161,8 +161,6 @@ static func _places_moved() -> void:
 	GameWildsSites.clear_cells()
 	GameWilds._rings = {}
 	GameWilds._areas = []
-	GameTownLife._layouts = {}
-	GameTownLife._stall_cache = {}
 	GameVillagers._trips = {}
 	GameWorldMap._tiles = {}
 	GameNightLife._glow_seed = -1
@@ -739,8 +737,9 @@ static func nearest_anchor(x: float, z: float) -> Dictionary:
 ## What the land at a point is made of: {biome, base, amp}. The biome is that of the nearest anchor once the point is warped
 ## (the warp fades to nothing at an anchor, so an anchor's own ground is its own biome); the base and amp blend the
 ## nearest few anchors' biomes, so the heights run into each other without cliffs.
-static func blend(seed_value: int, x: float, z: float) -> Dictionary:
-	var near := nearest_anchor(x, z)
+static func blend(seed_value: int, x: float, z: float, near: Dictionary = {}) -> Dictionary:
+	if near.is_empty():
+		near = nearest_anchor(x, z)
 	var fade := clampf(float(near["dist"]) / float(setting("anchor_lock")), 0.0, 1.0)
 	var amp_w := float(setting("warp_amp")) * fade
 	var wx := x + (_fbm(seed_value, 11, x, z, float(setting("warp_scale")), 2) - 0.5) * 2.0 * amp_w
@@ -813,10 +812,10 @@ static func _compute_surface(seed_value: int, x: int, z: int) -> Array:
 		return GameHomeLand.surface(seed_value, x, z)   # the home map laid out from the seed (its own coast, rivers and lakes)
 	var fx := float(x)
 	var fz := float(z)
-	var land := blend(seed_value, fx, fz)
+	var near := nearest_anchor(fx, fz)
+	var land := blend(seed_value, fx, fz, near)
 	var n := _fbm(seed_value, 21, fx, fz, float(setting("height_scale")), int(setting("height_octaves")))
 	var h: float = float(land["base"]) + (n - 0.5) * 2.0 * float(land["amp"])
-	var near := nearest_anchor(fx, fz)
 	var a: Dictionary = near["anchor"]
 	var r := float(a["radius"])
 	if r > 0.0 and float(near["dist"]) < r * 2.0:

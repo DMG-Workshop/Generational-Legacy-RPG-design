@@ -8,7 +8,7 @@ extends SceneTree
 ## Digests of a strip of land across the home map (see _strip): generation 0 (the authored map, never to change: taken by the code before
 ## generation 1, 2024 being the seed of the old save in tests/fixtures/old_save_pr4_life.json) and generation 1.
 const LEGACY := {7: 1107644595, 77: 419352806, 2024: 1597169787}
-const SEEDED := {7: 948540338, 77: 996881655}
+const SEEDED := {7: 1304206449, 77: 1356007475}
 
 var fails := 0
 var checks := 0
@@ -67,7 +67,7 @@ func test_gate() -> void:
 			moved += 1
 	ok(moved >= 12, "a new game's places are not the authored ones (%d of 17 moved)" % moved)
 	ok(GameDynasty.load_world_gen(null) == 0, "no world generation in a save: the authored map")
-	ok(GameDynasty.load_world_gen("x") == GameWorldGen.WORLD_GEN and GameDynasty.load_world_gen(NAN) == GameWorldGen.WORLD_GEN, "a corrupt one loads clean")
+	ok(GameDynasty.load_world_gen("x") == 0 and GameDynasty.load_world_gen(NAN) == 0 and GameDynasty.load_world_gen(INF) == 0, "a corrupt one loads clean, as the authored map (as a corrupt town_gen does)")
 	ok(GameDynasty.load_world_gen(-3) == 0 and GameDynasty.load_world_gen(99) == GameWorldGen.WORLD_GEN, "and one out of range is held in range")
 	var plain := GameDynasty.new()
 	ok(plain.world_gen == 0 and not plain.to_dict().has("world_gen") if plain.heir != null else plain.world_gen == 0, "a dynasty made by hand is of the authored map")

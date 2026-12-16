@@ -14,7 +14,7 @@ const LOCKED := {5: 2031769175, 1234: 792095869, 77: 778980313}
 const PLANNED := {5: 347119879, 1234: 1321495668, 77: 956877390}   # (retaken when each gate came to stand where its road crosses the wall)
 # And over a new game's home map, the places, land and water laid out from the seed (world generation 1) and the towns too: taken when it was
 # made. Regenerate (only for a change to how the home map is laid out) from this suite's "SEEDED DIGEST" lines.
-const SEEDED := {5: 667069803, 1234: 1334306898, 77: 614512559}
+const SEEDED := {5: 1626242179, 1234: 254420955, 77: 877889192}
 
 var fails := 0
 var checks := 0

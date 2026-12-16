@@ -353,9 +353,19 @@ func _grove(d: GameDynasty) -> Vector2:
 			var z := int(a["z"]) + int(round(sin(ang) * r))
 			if not GameWorldGen.in_world(x, z) or GameWorldGen.in_anchor_ground(x, z) or GameWorldGen.tile(d, x, z)["water"]:
 				continue
+			if not _open_way(d, x, z, 40):   # (the heir waits 40 tiles east: a haul there and back is a walk, not a river or a town wall to get round)
+				continue
 			if GameCompanions.scan(d, Vector2(x, z)).size() >= 8:
 				return Vector2(float(x), float(z))
 	return Vector2(-1, -1)
+
+
+## Whether the tiles from (x, z) to `n` tiles east of it are all dry open land, off every place's ground.
+func _open_way(d: GameDynasty, x: int, z: int, n: int) -> bool:
+	for s in range(0, n + 1):
+		if not GameWorldGen.in_world(x + s, z) or GameWorldGen.in_anchor_ground(x + s, z) or bool(GameWorldGen.tile(d, x + s, z)["water"]):
+			return false
+	return true
 
 
 ## The first loads a gathering companion brings in, for a house with and without a Wildcaller at its head.

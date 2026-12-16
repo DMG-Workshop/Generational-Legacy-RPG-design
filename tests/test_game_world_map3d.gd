@@ -217,13 +217,20 @@ func test_panel_25d() -> void:
 	(panel.find_child("Town_ironford", true, false) as Button).pressed.emit()
 	await process_frame
 	ok(panel.selected == "ironford" and (panel.find_child("CardTitle", true, false) as Label).text == "Ironford (Town)", "a town's key under the picture still selects it")
-	# a tap on bare ground: the tile it shows
+	# a tap on bare ground: the tile it shows (at (300, 420), or on a new game's map, where the seed puts the towns, the first ground from
+	# there out that no town's marker is near)
 	var spot := Vector2i(300, 420)
 	var sp: Vector2 = m3.tile_px(spot)
-	var far_from_all := true
-	for mk in GameWorldMap.town_markers(d):
-		if m3.marker_px(mk).distance_to(sp) < 30.0:
-			far_from_all = false
+	var far_from_all := false
+	for j in 64:
+		spot = Vector2i(300, 420) + Vector2i(int(round(cos(float(j) * 2.4) * float(j) * 4.0)), int(round(sin(float(j) * 2.4) * float(j) * 4.0)))
+		sp = m3.tile_px(spot)
+		far_from_all = true
+		for mk in GameWorldMap.town_markers(d):
+			if m3.marker_px(mk).distance_to(sp) < 30.0:
+				far_from_all = false
+		if far_from_all:
+			break
 	_click(canvas, sp)
 	ok(far_from_all and panel.selected == "" and panel.selected_spot != GameTravel.NONE, "a tap on bare ground selects the spot")
 	ok(GameWorldMap.cell_of(panel.selected_spot.x, panel.selected_spot.y) == GameWorldMap.cell_of(spot.x, spot.y) or m3.top_of_cell(GameWorldMap.cell_of(panel.selected_spot.x, panel.selected_spot.y)) > m3.top_of_cell(GameWorldMap.cell_of(spot.x, spot.y)),

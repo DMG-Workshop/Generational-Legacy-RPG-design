@@ -445,19 +445,38 @@ func test_terrain() -> void:
 
 
 func test_world() -> void:
+	_wolf_at_shore(0)
+	_wolf_at_shore(GameWorldGen.WORLD_GEN)
 	var d := dyn()
-	# find the shore on a row of the generated world: land at x_w + 6, sea at x_w - 8 (the first row from z = 300 whose first water west of
-	# the middle is the sea, with dry land east of it: the seed lays the coast out, so the row is looked for)
-	var x_w := 0
+	# nothing of the dynasty's moves
+	var before := d.rng.state
+	var save_before := JSON.stringify(d.to_dict())
+	_sim([GameBehaviour.new_agent(1, "goblin", 300.0, 300.0)], 50, _none)
+	ok(d.rng.state == before and JSON.stringify(d.to_dict()) == save_before, "behaviour draws nothing from the dynasty's dice and changes nothing that is saved")
+
+
+## A wolf in the generated world runs to its prey across the shore and never into the sea: on the authored map (an old save's) at the
+## west shore of the row z = 300, as ever; on a new game's map, the seed lays the coast out, so the row is looked for: the first from
+## z = 300 whose first water west of x = 200 is the sea, with sea 8 tiles beyond.
+func _wolf_at_shore(gen: int) -> void:
+	var d := dyn()
+	d.world_gen = gen
+	GameWorldGen.sync(d)
+	var x_w := 120
 	var row := 300
-	for k in 40:
-		row = 300 + ((k + 1) >> 1) * 6 * (1 if k % 2 == 1 else -1)
-		x_w = 200
-		while x_w > 0 and not GameWorldGen.tile(d, x_w, row)["water"]:
+	if gen == 0:
+		while x_w > 0 and not GameWorldGen.tile(d, x_w, 300)["water"]:
 			x_w -= 1
-		if x_w > 0 and x_w < 190 and str(GameWorldGen.tile(d, x_w, row)["body"]) == "sea" and str(GameWorldGen.tile(d, x_w - 8, row)["body"]) == "sea":
-			break
-	ok(x_w > 0 and x_w < 190, "(the generated world has a west shore at x = %d on the row z = %d)" % [x_w, row])
+		ok(x_w > 0 and x_w < 60, "(the generated world has a west shore at x = %d on this row)" % x_w)
+	else:
+		for k in 40:
+			row = 300 + ((k + 1) >> 1) * 6 * (1 if k % 2 == 1 else -1)
+			x_w = 200
+			while x_w > 0 and not GameWorldGen.tile(d, x_w, row)["water"]:
+				x_w -= 1
+			if x_w > 0 and x_w < 190 and str(GameWorldGen.tile(d, x_w, row)["body"]) == "sea" and str(GameWorldGen.tile(d, x_w - 8, row)["body"]) == "sea":
+				break
+		ok(x_w > 0 and x_w < 190, "(a new game's world has a west shore at x = %d on the row z = %d)" % [x_w, row])
 	var start_x := float(x_w + 6)
 	var wolf := [GameBehaviour.new_agent(1, "wolf", start_x, float(row))]
 	var view := GameBehaviour.world_view(d, [{"x": float(x_w - 8), "z": float(row)}], true)
@@ -469,12 +488,7 @@ func test_world() -> void:
 		if GameWorldGen.tile(d, int(floor(float(cur[0]["x"]))), int(floor(float(cur[0]["z"]))))["water"]:
 			wet += 1
 		nearest = minf(nearest, float(cur[0]["x"]))
-	ok(wet == 0 and nearest >= float(x_w) - 1.0 and nearest < start_x - 3.0, "a wolf in the generated world runs to the shore and never into the sea: %d wet steps, closest x %.1f (shore %d)" % [wet, nearest, x_w])
-	# nothing of the dynasty's moves
-	var before := d.rng.state
-	var save_before := JSON.stringify(d.to_dict())
-	_sim([GameBehaviour.new_agent(1, "goblin", 300.0, 300.0)], 50, _none)
-	ok(d.rng.state == before and JSON.stringify(d.to_dict()) == save_before, "behaviour draws nothing from the dynasty's dice and changes nothing that is saved")
+	ok(wet == 0 and nearest >= float(x_w) - 1.0 and nearest < start_x - 3.0, "world_gen %d: a wolf in the generated world runs to the shore and never into the sea: %d wet steps, closest x %.1f (shore %d)" % [gen, wet, nearest, x_w])
 
 
 # ---------------------------------------------------------------- every creature

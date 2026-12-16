@@ -1285,14 +1285,10 @@ func to_dict() -> Dictionary:
 	return out
 
 
-## The saved world generation, checked: none (an old save) is 0, the authored map; a whole number from 0 to GameWorldGen.WORLD_GEN is kept;
-## anything else (a corrupt or future value) is the newest this game knows.
+## The saved world generation, checked: none (an old save) is 0, the authored map; a number is held from 0 to GameWorldGen.WORLD_GEN;
+## anything else (corrupt) is 0, the authored map, as a corrupt town_gen is.
 static func load_world_gen(v: Variant) -> int:
-	if v == null:
-		return 0
-	if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or is_nan(float(v)) or is_inf(float(v)):
-		return GameWorldGen.WORLD_GEN
-	return clampi(int(v), 0, GameWorldGen.WORLD_GEN)
+	return GameLoad.whole(v, 0, 0, GameWorldGen.WORLD_GEN)
 
 
 static func from_dict(d: Dictionary) -> GameDynasty:

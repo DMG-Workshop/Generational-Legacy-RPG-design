@@ -1381,13 +1381,12 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	faces["mouth"] = 0 if lite else _mouths(cards, rect, org, surf_a, solids)
 	var blds: Array = []
 	for b in GameTown.in_rect(rect):
-		if not rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):
-			continue   # each building once, in the chunk of its corner
 		var bm := building_meshes(b)
-		faces["glow"] += int(bm["glows"])
-		faces["building"] += 1
-		blds.append(bm)
-		var r: Rect2i = bm["rect"]
+		if rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):   # each building drawn once, in the chunk of its corner
+			faces["glow"] += int(bm["glows"])
+			faces["building"] += 1
+			blds.append(bm)
+		var r: Rect2i = (bm["rect"] as Rect2i).intersection(rect)   # and solid in every chunk it stands in (a click asks the chunk of the tile)
 		for bz in range(r.position.y, r.end.y):
 			for bx in range(r.position.x, r.end.x):
 				_add_solid(solids, bx, bz, float(bm["base"]) - 0.01, float(bm["top"]), false)

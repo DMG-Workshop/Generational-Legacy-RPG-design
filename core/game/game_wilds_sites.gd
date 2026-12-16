@@ -25,6 +25,7 @@ static func _def(kind: String) -> Dictionary:
 
 
 static func _ensure(d: GameDynasty) -> void:
+	GameWorldGen.sync(d)   # (the landmarks lie round the places of the dynasty's own world: a switch lets them go, `_seed` -1)
 	if d.seed_value != _seed:
 		_seed = d.seed_value
 		_cells = {}
@@ -135,15 +136,13 @@ static func _place_fixed(d: GameDynasty) -> void:
 				continue
 			var tx := int(a["x"]) + int(f["at"][0])
 			var tz := int(a["z"]) + int(f["at"][1])
-			var found := GameWorldGen.NOWHERE
 			var at_anchor: bool = int(f["at"][0]) == 0 and int(f["at"][1]) == 0
-			for r in range(0, OFFSETS_SEARCH + 1):
-				for dz in range(-r, r + 1):
-					for dx in range(-r, r + 1):
-						if maxi(absi(dx), absi(dz)) != r or not GameWorldGen.is_nowhere(found):
-							continue
-						if _spot_ok(d, kind, tx + dx, tz + dz, at_anchor and r == 0):
-							found = Vector2i(tx + dx, tz + dz)
+			var found := _ring_spot(d, kind, tx, tz, at_anchor)
+			if GameWorldGen.is_nowhere(found) and d.world_gen >= 1 and str(_def(kind).get("need", "")) == "water":
+				# on a seeded map the water an offset was written beside lies elsewhere: the bank of the water nearest it in the area
+				var wet := _water_nearest(d, Vector2i(int(a["x"]), int(a["z"])), Vector2i(tx, tz), int(GameWilds.data()["areas"][id].get("radius", 0)))
+				if not GameWorldGen.is_nowhere(wet):
+					found = _ring_spot(d, kind, wet.x, wet.y, false)
 			if not GameWorldGen.is_nowhere(found):
 				var lm := _register(d, kind, found.x, found.y, str(id))
 				_fixed.append(lm)
@@ -151,6 +150,31 @@ static func _place_fixed(d: GameDynasty) -> void:
 					var k := _key(int(ft[0]), int(ft[1]))
 					if not _foot.has(k):
 						_foot[k] = str(ft[2])
+
+
+## The first good spot for a fixed landmark in rings round a tile, out to OFFSETS_SEARCH (NOWHERE if none).
+static func _ring_spot(d: GameDynasty, kind: String, tx: int, tz: int, at_anchor: bool) -> Vector2i:
+	for r in range(0, OFFSETS_SEARCH + 1):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) == r and _spot_ok(d, kind, tx + dx, tz + dz, at_anchor and r == 0):
+					return Vector2i(tx + dx, tz + dz)
+	return GameWorldGen.NOWHERE
+
+
+## The water tile nearest `to` within `radius` of a place's anchor (NOWHERE if there is none).
+static func _water_nearest(d: GameDynasty, anchor: Vector2i, to: Vector2i, radius: int) -> Vector2i:
+	var best := GameWorldGen.NOWHERE
+	var best_d := INF
+	for z in range(anchor.y - radius, anchor.y + radius + 1):
+		for x in range(anchor.x - radius, anchor.x + radius + 1):
+			if Vector2(x - anchor.x, z - anchor.y).length() > float(radius):
+				continue
+			var dist := Vector2(x - to.x, z - to.y).length()
+			if dist < best_d and GameWorldGen.water_at(d.seed_value, x, z):
+				best_d = dist
+				best = Vector2i(x, z)
+	return best
 
 
 ## The landmarks of one cell of the grid, worked out once.

@@ -248,12 +248,15 @@ static func at_tile(x: int, z: int) -> String:
 	_build()
 	var best := root_id()
 	var best_d := 1e18
+	var past := float(GameWorldGen.data()["settings"]["water"]["clear_inner"])   # (the furthest a planned wall reaches past a town's ground)
 	for id in _order:
 		var s: Dictionary = _spaces[id]
 		if str(s["kind"]) != "area" or int(s["radius"]) <= 0:
 			continue
 		var dist := Vector2(x - int(s["door"]["x"]), z - int(s["door"]["z"])).length()
-		if dist <= float(s["radius"]) and dist < best_d:
+		if dist >= best_d:
+			continue
+		if dist <= float(s["radius"]) or (dist <= float(s["radius"]) + past and _in_planned_wall(str(s["place"]), x, z)):
 			best_d = dist
 			best = id
 	if best == root_id() and not _far.is_empty():
@@ -263,6 +266,12 @@ static func at_tile(x: int, z: int) -> String:
 				if _far.has(id):
 					return id
 	return best
+
+
+## Whether a tile is inside the wall of a town laid out by its plan (GameTownPlan): a plan's wall may reach a few tiles past the town's
+## round ground where a road comes in (a city's especially, wherever its roads leave), and what is inside the wall is the town's.
+static func _in_planned_wall(place: String, x: int, z: int) -> bool:
+	return place != "" and not GameTownPlan.home(place).is_empty() and GameWalls.inside(place, Vector2i(x, z))
 
 
 ## The interior whose door is on a tile of the open world ("" when none): a dungeon's door, a town service's or the family house's, the far

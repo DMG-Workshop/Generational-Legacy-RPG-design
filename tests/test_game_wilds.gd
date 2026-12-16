@@ -27,6 +27,7 @@ func _run() -> void:
 	test_pure()
 	test_biomes()
 	test_areas()
+	test_areas_seeded()
 	test_thinning()
 	test_trees()
 	test_spawn()
@@ -35,9 +36,11 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func _fresh(seed_value: int = 77) -> GameDynasty:
+func _fresh(seed_value: int = 77, gen: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.world_gen = gen
+	GameWorldGen.sync(d)
 	return d
 
 
@@ -166,8 +169,11 @@ func test_biomes() -> void:
 	ok(high.has("crystal") and not low.has("crystal"), "crystals grow only on the high ground (min_h)")
 
 
+## The counts below are a sample of a square round each area's middle, tuned on the authored home map (world_gen 0), where they were
+## taken: Greenvale's hedges, for one, run on a lattice of the world's own cells, so how many fall in the square depends on where the
+## area sits. test_areas_seeded asks the same of maps laid out from the seed without the counts.
 func test_areas() -> void:
-	var d := _fresh()
+	var d := _fresh(77, 0)
 	var seen := {}
 	var counts := {}
 	for id in GameWilds.data()["areas"]:
@@ -198,6 +204,20 @@ func test_areas() -> void:
 	ok(GameWilds.area_of(int(w["x"]) + 200, int(w["z"]), "forest") == "", "and none beyond its radius")
 
 
+## On maps laid out from the seed each area still shows its signature round its middle, wherever it sits.
+func test_areas_seeded() -> void:
+	for sd in [5, 77, 1234]:
+		var d := _fresh(sd)
+		var c := {}
+		for id in ["elderglade", "greenvale", "whisperwood", "frostreach"]:
+			var a := GameWorldGen.anchor(id)
+			c[id] = _count(d, int(a["x"]), int(a["z"]), 22)
+		ok(int(c["elderglade"].get("standing_stone", 0)) >= 10 and int(c["greenvale"].get("hedge", 0)) > 0 and int(c["greenvale"].get("wheat", 0)) > 0
+			and int(c["whisperwood"].get("fog", 0)) > 150 and int(c["frostreach"].get("snow_patch", 0)) > 200,
+			"seed %d laid out from the seed: the stones, the hedged fields, the fog and the snow are each at their area (%d stones, %d hedges, %d wheat, %d fog, %d snow)" % [sd,
+			int(c["elderglade"].get("standing_stone", 0)), int(c["greenvale"].get("hedge", 0)), int(c["greenvale"].get("wheat", 0)), int(c["whisperwood"].get("fog", 0)), int(c["frostreach"].get("snow_patch", 0))])
+
+
 func test_thinning() -> void:
 	var d := _fresh()
 	var h := GameWorldGen.anchor("hearthmere")
@@ -222,7 +242,15 @@ func test_thinning() -> void:
 				near_door += 1
 	ok(near_door == 0, "nor at a dungeon's mouth (%d)" % near_door)
 	ok(GameWilds.thin(int(h["x"]), int(h["z"])) == 0.0, "thin is 0 at a town")
-	var far_t := GameWilds.thin(int(GameWorldGen.anchor("whisperwood")["x"]) + 10, int(GameWorldGen.anchor("whisperwood")["z"]) + 10)
+	# in the open: a tile off Whisperwood's middle that no road passes near (on a map laid out from the seed the roads run elsewhere)
+	var ww := GameWorldGen.anchor("whisperwood")
+	var open := Vector2i(int(ww["x"]) + 10, int(ww["z"]) + 10)
+	for k in 16:
+		var p := Vector2(float(ww["x"]), float(ww["z"])) + Vector2.from_angle(TAU * float(k) / 16.0) * 14.0
+		if GameWorldGen.road_distance(p.x, p.y) > float(GameWilds.setting("road_fade")) + 1.0:
+			open = Vector2i(int(p.x), int(p.y))
+			break
+	var far_t := GameWilds.thin(open.x, open.y)
 	ok(far_t > 0.9, "and nearly 1 in the open (%.2f)" % far_t)
 	# a road thins it
 	var roads := GameWorldGen.roads()

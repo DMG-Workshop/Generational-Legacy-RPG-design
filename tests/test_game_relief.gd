@@ -118,16 +118,26 @@ func test_world_has_relief() -> void:
 		for x in range(int(ir["x"]) + 12, int(ir["x"]) + 60):
 			seen[GameRelief.step_at(d, x, z)] = true
 	ok(seen.size() >= 3, "hills are lit in at least three steps: %s" % str(seen.keys()))
-	# A town's flat is flat: no slope in its light (on its round ground; past it the land may fall away, towards a shore)
+	# A town's flat is flat: no slope in its light. On a new game's map, over its round ground (past it the land may fall away, towards a
+	# shore); on the authored map (an old save's), over the whole square inside it, as ever.
+	ok(_town_flat(d, false), "a town's cleared ground is one light")
+	var old := _dyn()
+	old.world_gen = 0
+	GameWorldGen.sync(old)
+	ok(_town_flat(old, true), "and on the authored map, the square of it")
+	GameWorldGen.sync(d)
+
+
+## Whether Hearthmere's ground is all one light: the square inside its radius less 2, or the disc.
+func _town_flat(d: GameDynasty, square: bool) -> bool:
 	var hm := GameWorldGen.anchor("hearthmere")
 	var r := int(hm["radius"]) - 2
-	var flat := true
 	var first := GameRelief.step_at(d, int(hm["x"]), int(hm["z"]))
 	for dz in range(-r, r + 1):
 		for dx in range(-r, r + 1):
-			if dx * dx + dz * dz <= r * r and GameRelief.step_at(d, int(hm["x"]) + dx, int(hm["z"]) + dz) != first:
-				flat = false
-	ok(flat, "a town's cleared ground is one light")
+			if (square or dx * dx + dz * dz <= r * r) and GameRelief.step_at(d, int(hm["x"]) + dx, int(hm["z"]) + dz) != first:
+				return false
+	return true
 
 
 func test_kept_heights() -> void:

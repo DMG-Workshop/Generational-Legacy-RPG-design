@@ -1,11 +1,14 @@
 ## The home map made from the seed (GameHomeLand), swept over many seeds: on every one, every place is on the map, apart from the others,
 ## dry and in its own biome; the start town and the heir's first tile are dry; every place can be walked to from the start town over the
-## land (a flood along the roads by the walker's own climb and drop, no corner cutting, trees and rocks aside); no road lies under a river
-## or a lake; the realms' gates and the underworld's shaft stand on dry open ground; rivers never rise downstream and end in the sea, a lake
-## or another river; the border is the moat's ocean (no seam); the gates and the shaft can be walked to as well; and the walls and the
-## airships' masts stand where walls.json and airships.json ask.
+## land (a flood along the roads by the walker's own climb and drop, four ways and never through a wall or a building but by the gates,
+## trees and rocks aside); no road lies under a river or a lake; the realms' gates and the underworld's shaft stand on dry open ground;
+## rivers never rise downstream and end in the sea, a lake or another river; the border is the moat's ocean (no seam); the gates and
+## the shaft can be walked to as well; the walls and the airships' masts stand where walls.json and airships.json ask; lakes lie on low
+## ground, never open into the sea, and with the rivers leave the inland mostly land; and the wilds' landmarks fixed by water have it.
 ## Run: godot --headless --path . -s res://tests/test_game_home_land_seeds.gd -- [seeds=1-50]
 extends SceneTree
+
+const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]   # (the floods step four ways: never a corner)
 
 var fails := 0
 var checks := 0
@@ -78,6 +81,22 @@ func sweep(sd: int) -> void:
 			if str(t["biome"]) != str(a["biome"]) or str(t["place"]) != str(a["id"]):
 				bad.append("%s is not in its own biome (%s)" % [a["id"], t["biome"]])
 	ok(bad.is_empty(), "seed %d: every place on the map, apart, dry and in its own biome %s" % [sd, str(bad)])
+	# the family's plot: dry, flat, clear of trees, rocks and the town's buildings and walls, and cleared ground to the land
+	var plot := GameWorldGen.plot(str(GameData.world["start"]))
+	var pr := int(plot["radius"])
+	var plot_bad := 0
+	var plot_h := {}
+	for dz in range(-pr, pr + 1):
+		for dx in range(-pr, pr + 1):
+			if Vector2(dx, dz).length() > float(pr):
+				continue
+			var px := int(plot["x"]) + dx
+			var pz := int(plot["z"]) + dz
+			var pt := GameWorldGen.tile(d, px, pz)
+			plot_h[int(pt["height"])] = true
+			if pt["water"] or str(pt["body"]) != "" or not (pt["node"] as Dictionary).is_empty() or GameTown.blocks(px, pz) or GameWalls.kind_at(px, pz) != "":
+				plot_bad += 1
+	ok(plot_bad == 0 and plot_h.size() == 1 and GameWorldGen.in_anchor_ground(int(plot["x"]), int(plot["z"])), "seed %d: the plot is dry, flat and clear (%d tiles not, %d heights)" % [sd, plot_bad, plot_h.size()])
 	var s := GameSandbox.start(d)
 	ok(GameWorldGen.body_at(sd, s.heir.x, s.heir.y) == "" and GameWorldGen.in_home(s.heir.x, s.heir.y), "seed %d: the heir starts on dry land (%s)" % [sd, str(s.heir)])
 	# what the data fixes on the authored map (the realms' gates, the underworld's shaft) is moved to dry ground off every place's
@@ -107,6 +126,40 @@ func sweep(sd: int) -> void:
 			if body == "river" or body == "lake" or body == "sea":
 				wet += 1
 	ok(wet == 0, "seed %d: no road runs under water (%d)" % [sd, wet])
+	# lakes lie on low ground and never open into the sea; inland the land is mostly land (the rules the authored map's water keeps)
+	var high_lakes := 0
+	for l in GameHomeLand.lakes(sd):
+		if float(l["level"]) >= float(w["lake_land_max"]):
+			high_lakes += 1
+	var by_sea := 0
+	for z in range(0, n, 2):
+		for x in range(0, n, 2):
+			if GameWorldGen.body_at(sd, x, z) != "lake":
+				continue
+			for off in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+				if GameWorldGen.body_at(sd, x + off.x, z + off.y) == "sea":
+					by_sea += 1
+	ok(high_lakes == 0 and by_sea == 0, "seed %d: every lake lies under %d and no sea touches one (%d high, %d by the sea)" % [sd, int(w["lake_land_max"]), high_lakes, by_sea])
+	var inland := 0
+	for i in 3000:
+		var x := 60 + (i * 53) % 520
+		var z := 60 + (i * 131) % 520
+		var b := GameWorldGen.body_at(sd, x, z)
+		if b == "lake" or b == "river":
+			inland += 1
+	# every landmark the wilds fix by water (Mirefen's fishing) finds water in its area and is placed
+	var want := 0
+	for id in GameWilds.data()["areas"]:
+		for f in GameWilds.data()["areas"][id].get("fixed", []):
+			if str(GameWildsSites._def(str(f["kind"])).get("need", "")) == "water":
+				want += 1
+	GameWildsSites._ensure(d)
+	var placed := 0
+	for lm in GameWildsSites._fixed:
+		if str(GameWildsSites._def(str(lm["kind"])).get("need", "")) == "water":
+			placed += 1
+	ok(want > 0 and placed == want, "seed %d: every landmark the wilds set by water is placed by water (%d of %d)" % [sd, placed, want])
+	ok(float(inland) / 3000.0 < 0.12, "seed %d: inland is mostly land (%.1f%% lakes and rivers)" % [sd, 100.0 * float(inland) / 3000.0])
 	# rivers
 	var up := 0
 	var lost := 0
@@ -159,8 +212,8 @@ func sweep(sd: int) -> void:
 	ok(cut.is_empty(), "seed %d: the realms' gates and the underworld's shaft can be walked to %s" % [sd, str(cut)])
 
 
-## The places a walker reaches from the start town, flooding the land within `band` tiles of a road (by the walker's climb and drop, no
-## corner cutting; trees and rocks aside). Reaching them inside the band proves they can be reached at all.
+## The places a walker reaches from the start town, flooding the land within `band` tiles of a road (by the walker's climb and drop, four
+## ways, never through a wall or a building but by the gates; trees and rocks aside). Reaching them inside the band proves they can be reached at all.
 func _reach(sd: int, seen: Dictionary) -> Dictionary:
 	var band := 12.0
 	var mv: Dictionary = GamePath.data()["movers"]["walker"]
@@ -181,24 +234,19 @@ func _reach(sd: int, seen: Dictionary) -> Dictionary:
 		var c: Vector2i = q[head]
 		head += 1
 		var hc := GameWorldGen.height_at(sd, c.x, c.y)
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				if dx == 0 and dz == 0:
-					continue
-				var nx := c.x + dx
-				var nz := c.y + dz
-				var key := GameWorldGen.tile_key(nx, nz)
-				if seen.has(key) or not GameWorldGen.in_home(nx, nz) or GameWorldGen.water_at(sd, nx, nz):
-					continue
-				if dx != 0 and dz != 0 and (GameWorldGen.water_at(sd, nx, c.y) or GameWorldGen.water_at(sd, c.x, nz)):
-					continue
-				var dh := GameWorldGen.height_at(sd, nx, nz) - hc
-				if dh > up or -dh > down:
-					continue
-				if not in_band.call(nx, nz):
-					continue
-				seen[key] = true
-				q.append(Vector2i(nx, nz))
+		for o in STEPS:
+			var nx := c.x + o.x
+			var nz := c.y + o.y
+			var key := GameWorldGen.tile_key(nx, nz)
+			if seen.has(key) or not GameWorldGen.in_home(nx, nz) or GameWorldGen.water_at(sd, nx, nz) or _shut(nx, nz):
+				continue
+			var dh := GameWorldGen.height_at(sd, nx, nz) - hc
+			if dh > up or -dh > down:
+				continue
+			if not in_band.call(nx, nz):
+				continue
+			seen[key] = true
+			q.append(Vector2i(nx, nz))
 	var out := {}
 	for a in GameWorldGen.anchors():
 		if seen.has(GameWorldGen.tile_key(int(a["x"]), int(a["z"]))):
@@ -206,7 +254,7 @@ func _reach(sd: int, seen: Dictionary) -> Dictionary:
 	return out
 
 
-## Whether a walker from tile p comes to land in `seen` (by the walker's climb and drop, no corner cutting): the open tiles nearest the
+## Whether a walker from tile p comes to land in `seen` (by the walker's climb and drop, four ways, by the gates): the open tiles nearest the
 ## start town first, so a way that is there is found in a few thousand steps; given up after 80000.
 func _joins(sd: int, p: Vector2i, seen: Dictionary) -> bool:
 	var mv: Dictionary = GamePath.data()["movers"]["walker"]
@@ -229,25 +277,27 @@ func _joins(sd: int, p: Vector2i, seen: Dictionary) -> bool:
 		if seen.has(GameWorldGen.tile_key(c.x, c.y)):
 			return true
 		var hc := GameWorldGen.height_at(sd, c.x, c.y)
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				var nx := c.x + dx
-				var nz := c.y + dz
-				var key := GameWorldGen.tile_key(nx, nz)
-				if (dx == 0 and dz == 0) or been.has(key) or not GameWorldGen.in_home(nx, nz) or GameWorldGen.water_at(sd, nx, nz):
-					continue
-				if dx != 0 and dz != 0 and (GameWorldGen.water_at(sd, nx, c.y) or GameWorldGen.water_at(sd, c.x, nz)):
-					continue
-				var dh := GameWorldGen.height_at(sd, nx, nz) - hc
-				if dh > up or -dh > down:
-					continue
-				been[key] = true
-				var k := int(Vector2(float(nx), float(nz)).distance_to(goal))
-				if not buckets.has(k):
-					buckets[k] = []
-				(buckets[k] as Array).append(Vector2i(nx, nz))
-				low = mini(low, k)
+		for o in STEPS:
+			var nx := c.x + o.x
+			var nz := c.y + o.y
+			var key := GameWorldGen.tile_key(nx, nz)
+			if been.has(key) or not GameWorldGen.in_home(nx, nz) or GameWorldGen.water_at(sd, nx, nz) or _shut(nx, nz):
+				continue
+			var dh := GameWorldGen.height_at(sd, nx, nz) - hc
+			if dh > up or -dh > down:
+				continue
+			been[key] = true
+			var k := int(Vector2(float(nx), float(nz)).distance_to(goal))
+			if not buckets.has(k):
+				buckets[k] = []
+			(buckets[k] as Array).append(Vector2i(nx, nz))
+			low = mini(low, k)
 	return false
+
+
+## Whether a walker cannot stand on a tile for a wall (a gate is open) or a town's building.
+func _shut(x: int, z: int) -> bool:
+	return GameWalls.blocks(x, z) or GameTown.blocks(x, z)
 
 
 ## The places a walker reaches from the start town over the whole home map (as _reach, with no band).
@@ -263,7 +313,7 @@ func _flood(sd: int) -> Dictionary:
 	for z in n:
 		for x in n:
 			hs[z * n + x] = GameWorldGen.height_at(sd, x, z)
-			dry[z * n + x] = 0 if GameWorldGen.water_at(sd, x, z) else 1
+			dry[z * n + x] = 0 if GameWorldGen.water_at(sd, x, z) or _shut(x, z) else 1
 	var st := GameWorldGen.anchor(str(GameData.world["start"]))
 	var seen := PackedByteArray()
 	seen.resize(n * n)
@@ -275,22 +325,19 @@ func _flood(sd: int) -> Dictionary:
 		head += 1
 		var cx := c % n
 		var cz := c / n
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				var nx := cx + dx
-				var nz := cz + dz
-				if (dx == 0 and dz == 0) or nx < 0 or nz < 0 or nx >= n or nz >= n:
-					continue
-				var ni := nz * n + nx
-				if seen[ni] == 1 or dry[ni] == 0:
-					continue
-				if dx != 0 and dz != 0 and (dry[cz * n + nx] == 0 or dry[nz * n + cx] == 0):
-					continue
-				var dh := hs[ni] - hs[c]
-				if dh > up or -dh > down:
-					continue
-				seen[ni] = 1
-				q.append(ni)
+		for o in STEPS:
+			var nx := cx + o.x
+			var nz := cz + o.y
+			if nx < 0 or nz < 0 or nx >= n or nz >= n:
+				continue
+			var ni := nz * n + nx
+			if seen[ni] == 1 or dry[ni] == 0:
+				continue
+			var dh := hs[ni] - hs[c]
+			if dh > up or -dh > down:
+				continue
+			seen[ni] = 1
+			q.append(ni)
 	var out := {}
 	for a in GameWorldGen.anchors():
 		if seen[int(a["z"]) * n + int(a["x"])] == 1:

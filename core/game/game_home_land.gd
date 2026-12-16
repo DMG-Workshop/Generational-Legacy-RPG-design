@@ -34,6 +34,8 @@ const T_COAST_Z := 701
 const T_ROUTE := 721
 const T_COAST_FINE := 741
 const T_BASIN := 761
+const T_LAKE_EDGE := 781
+const T_POND := 801
 
 static var _net: Dictionary = {}     # the river and lake net of the world in force ({} until built)
 static var _net_seed := 0
@@ -45,6 +47,11 @@ static var _inset_max := 0.0         # the furthest in from the edge the shore c
 static var _grid := PackedFloat32Array()   # the shore distance worked out on the coarse grid (`rivers.step`), with the world in force
 static var _grid_seed := 0
 static var _grid_built := false
+static var _ponds: Array = []        # the ponds dug beside the places of `pond_biomes` (a swamp's black water): [Vector2 centre, level], with the world in force
+static var _spots: Array = []        # their centres
+static var _ponds_seed := 0
+static var _ponds_built := false
+static var _ponds_levelled := false
 static var _points: Dictionary = {}  # authored tile -> where it lies on the seed's map (home_point)
 static var _points_seed := 0
 static var _kept: Dictionary = {}    # seed -> what was worked out for it (stash), the last KEEP_WORLDS
@@ -64,6 +71,10 @@ static func forget() -> void:
 	_coasts_built = false
 	_grid = PackedFloat32Array()
 	_grid_built = false
+	_ponds = []
+	_spots = []
+	_ponds_built = false
+	_ponds_levelled = false
 
 
 ## Forgets every world worked out, the ones kept for a switch back too (the data was read again).
@@ -77,7 +88,8 @@ static func forget_all() -> void:
 static func stash(seed_value: int) -> void:
 	if not _grid_built or _grid_seed != seed_value or not _coasts_built or _coasts_seed != seed_value:
 		return
-	_kept[seed_value] = {"net": _net if _net_seed == seed_value else {}, "grid": _grid, "coasts": _coasts, "sides": _sides, "inset_max": _inset_max}
+	_kept[seed_value] = {"net": _net if _net_seed == seed_value else {}, "grid": _grid, "coasts": _coasts, "sides": _sides, "inset_max": _inset_max,
+		"ponds": _ponds if _ponds_built and _ponds_levelled and _ponds_seed == seed_value else null}
 	_kept_order.erase(seed_value)
 	_kept_order.append(seed_value)
 	while _kept_order.size() > KEEP_WORLDS:
@@ -99,12 +111,19 @@ static func restore(seed_value: int) -> void:
 	_coasts_built = true
 	_net = k["net"]
 	_net_seed = seed_value
+	if k["ponds"] != null:
+		_ponds = k["ponds"]
+		_spots = _ponds.map(func(q: Array) -> Vector2: return q[0])
+		_ponds_seed = seed_value
+		_ponds_built = true
+		_ponds_levelled = true
 
 
 ## Builds what a worker thread reads (the net and the harbours) on the calling thread, for the seed in force.
 static func prepare(seed_value: int) -> void:
 	_harbours(seed_value)
 	_coast_grid(seed_value)
+	ponds(seed_value)
 	net(seed_value)
 
 
@@ -139,7 +158,27 @@ static func place_positions(seed_value: int) -> Dictionary:
 		town.append(str(l["type"]) == "town")
 	var gap := float(s["gap"])
 	var town_gap := float(s["town_gap"])
+	var fan := _road_ends(locs)
+	var fan_min := deg_to_rad(float(s["road_spread"]))
 	for it in int(s["relax"]):
+		# the roads that leave a town fan out at least `road_spread` apart (each its own gate in the wall, or one shared): the two places
+		# whose roads leave too close together are turned apart about the town
+		for i in pts.size():
+			if not bool(town[i]):
+				continue
+			var ends: Array = fan[i]
+			for a in ends.size():
+				for b in range(a + 1, ends.size()):
+					var j: int = ends[a]
+					var k: int = ends[b]
+					var vj: Vector2 = pts[j] - pts[i]
+					var vk: Vector2 = pts[k] - pts[i]
+					var diff := vj.angle_to(vk)
+					if absf(diff) >= fan_min:
+						continue
+					var half := (fan_min - absf(diff)) * 0.5 * (1.0 if diff >= 0.0 else -1.0)
+					pts[j] = pts[i] + vj.rotated(-half)
+					pts[k] = pts[i] + vk.rotated(half)
 		for i in pts.size():
 			for j in range(i + 1, pts.size()):
 				var want: float = float(rad[i]) + float(rad[j]) + (town_gap if bool(town[i]) or bool(town[j]) else gap)
@@ -162,6 +201,26 @@ static func place_positions(seed_value: int) -> Dictionary:
 		if near == null:
 			continue
 		out[str(p["id"])] = _plot_spot(seed_value, p, near, out, locs, rad, edge, n)
+	return out
+
+
+## The places each place has a road to (the links of the text game, either way), by their order in the locations: [[index]].
+static func _road_ends(locs: Array) -> Array:
+	var at := {}
+	for i in locs.size():
+		at[str(locs[i]["id"])] = i
+	var out: Array = []
+	for i in locs.size():
+		out.append([])
+	for i in locs.size():
+		for link in locs[i].get("links", []):
+			var j: int = at.get(str(link["to"]), -1)
+			if j < 0 or j == i:
+				continue
+			if not (out[i] as Array).has(j):
+				(out[i] as Array).append(j)
+			if not (out[j] as Array).has(i):
+				(out[j] as Array).append(i)
 	return out
 
 
@@ -457,10 +516,10 @@ static func is_beach(seed_value: int, x: int, z: int, c: float, h: float) -> boo
 static func dry(seed_value: int, x: int, z: int) -> Array:
 	var fx := float(x)
 	var fz := float(z)
-	var land := GameWorldGen.blend(seed_value, fx, fz)
+	var near := GameWorldGen.nearest_anchor(fx, fz)
+	var land := GameWorldGen.blend(seed_value, fx, fz, near)
 	var n := GameWorldGen._fbm(seed_value, 21, fx, fz, float(GameWorldGen.setting("height_scale")), int(GameWorldGen.setting("height_octaves")))
 	var h: float = float(land["base"]) + (n - 0.5) * 2.0 * float(land["amp"])
-	var near := GameWorldGen.nearest_anchor(fx, fz)
 	var a: Dictionary = near["anchor"]
 	var r := float(a["radius"])
 	if r > 0.0 and float(near["dist"]) < r * 2.0:
@@ -494,6 +553,18 @@ static func _graded(fx: float, fz: float, h: float) -> float:
 static func _basin(seed_value: int, fx: float, fz: float, h: float, c: float, near: Dictionary) -> float:
 	var rv := cfg("rivers")
 	var b := smoothstep(float(rv["basin_from"]), float(rv["basin_from"]) + 0.2, GameWorldGen._fbm(seed_value, T_BASIN, fx, fz, float(rv["basin_scale"]), 2))
+	var pr := float(rv["pond_radius"])
+	var dig := 0.0
+	var lift := 0.0
+	for p in _pond_spots(seed_value):
+		var pd := Vector2(fx, fz).distance_to(p)
+		if pd < pr + 6.0:
+			lift = maxf(lift, 1.0 - smoothstep(pr, pr + 6.0, pd))
+		if pd < pr:
+			dig = maxf(dig, float(rv["pond_depth"]) * (1.0 - smoothstep(pr * 0.3, pr, pd)))
+	if lift > 0.0:   # (a pond's rim stands `pond_rise` over the sea at least, so a swamp at the sea's level still holds one)
+		h = lerpf(h, maxf(h, float(GameWorldGen.setting("sea_level")) + float(rv["pond_rise"])), lift) - dig
+	b *= 1.0 - lift   # (no basin breaks a pond's rim)
 	if b <= 0.0:
 		return h
 	var w: Dictionary = GameWorldGen.setting("water")
@@ -505,6 +576,75 @@ static func _basin(seed_value: int, fx: float, fz: float, h: float, c: float, ne
 		return h
 	b *= smoothstep(float(rv["lake_road_keep"]) - 4.0, float(rv["lake_road_keep"]) + 4.0, GameWorldGen.road_distance(fx, fz))
 	return h - float(rv["basin_depth"]) * b
+
+
+## The ponds of the world in force: beside each place whose biome is one of `pond_biomes` (a swamp has black water), a hollow of
+## `pond_radius` dug like a basin, so the flood makes it a lake. It lies off the place's ground, the roads, the other places and the shore,
+## in the first of 12 ways round the place from a keyed one where all that holds (out at one of three distances); none if nowhere does.
+static func ponds(seed_value: int) -> Array:
+	_pond_spots(seed_value)
+	if _ponds_levelled:
+		return _ponds
+	# the level of each: the lowest of its rim (the land at its radius, before the pond), a little under
+	var pr := float(cfg("rivers")["pond_radius"])
+	for p in _ponds:
+		var low := INF
+		for k in 12:
+			var e: Vector2 = (p[0] as Vector2) + Vector2.from_angle(TAU * float(k) / 12.0) * pr
+			low = minf(low, float(dry(seed_value, int(e.x), int(e.y))[1]))
+		p[1] = low - 0.5
+	_ponds_levelled = true
+	return _ponds
+
+
+## Where the ponds of the world in force lie (their centres), worked out once.
+static func _pond_spots(seed_value: int) -> Array:
+	if _ponds_built and _ponds_seed == seed_value:
+		return _spots
+	var rv := cfg("rivers")
+	var w: Dictionary = GameWorldGen.setting("water")
+	var pr := float(rv["pond_radius"])
+	var want: Array = rv["pond_biomes"]
+	var out: Array = []
+	var i := 0
+	for a in GameWorldGen.anchors():
+		i += 1
+		if not (str(a["biome"]) in want):
+			continue
+		var at := Vector2(float(a["x"]), float(a["z"]))
+		var turn := GameWorldGen._lat(seed_value, T_POND, i, 0) * TAU
+		var found := false
+		for ring in 3:
+			var dist := float(a["radius"]) + float(w["clear_outer"]) + float(rv["step"]) + pr + 4.0 + float(ring) * 10.0   # (past the calm round the place)
+			for k in 12:
+				var p := at + Vector2.from_angle(turn + TAU * float(k) / 12.0) * dist
+				if _pond_ok(seed_value, p, pr):
+					out.append([p, 0.0])
+					found = true
+					break
+			if found:
+				break
+	_ponds = out
+	_spots = out.map(func(q: Array) -> Vector2: return q[0])
+	_ponds_seed = seed_value
+	_ponds_built = true
+	_ponds_levelled = false
+	return _spots
+
+
+static func _pond_ok(seed_value: int, p: Vector2, pr: float) -> bool:
+	var rv := cfg("rivers")
+	var w: Dictionary = GameWorldGen.setting("water")
+	if not GameWorldGen.in_home(int(p.x), int(p.y), int(pr) + 24):
+		return false
+	if GameWorldGen.road_distance(p.x, p.y) < float(rv["lake_road_keep"]) + pr + 4.0:
+		return false
+	if coast_c(seed_value, int(p.x), int(p.y)) < float(rv["lake_sea_keep"]) + pr:
+		return false
+	for z in GameWorldGen.zones_near(p.x, p.y, pr + float(w["clear_outer"]) + 40.0):
+		if p.distance_to(Vector2(float(z["x"]), float(z["z"]))) < float(z["radius"]) + float(w["clear_outer"]) + pr + 4.0:
+			return false
+	return true
 
 
 ## A tile of the home map and its moat: [biome, height, body, lake depth], as GameWorldGen._compute_surface answers.
@@ -547,11 +687,21 @@ static func water(seed_value: int, x: int, z: int, h: float, c: float, near: Dic
 	var sea := float(GameWorldGen.setting("sea_level"))
 	var fx := float(x)
 	var fz := float(z)
+	var rv0 := cfg("rivers")
+	for p in ponds(seed_value):   # (worked out by prepare before a worker asks)
+		var pd := Vector2(fx, fz).distance_to(p[0])
+		var reach := float(rv0["pond_radius"]) * 0.55 + (GameWorldGen._noise(seed_value, T_LAKE_EDGE, fx / 4.0, fz / 4.0) - 0.5) * 3.0
+		if pd < reach and h < float(p[1]) - 0.3:
+			return [h, "lake", float(p[1]) - h]
+		if pd < float(rv0["pond_radius"]):   # (the rest of its hollow is its bank, over the water)
+			h = maxf(h, float(p[1]) + 0.5)
 	var lv := _lake_level(nt, x, z)
 	if lv > 0.0 and h < lv - 0.3 and calm >= 1.0:
-		if GameWorldGen.road_distance(fx, fz) <= float(w["road_width"]):
-			return [maxf(h, sea), "ford", 0.0]
-		return [h, "lake", lv - h]
+		if h < _lake_reach(seed_value, nt, x, z, lv) - 0.3 and c >= float(cfg("rivers")["lake_sea_keep"]) * 0.25:   # (and never at the sea's edge)
+			if GameWorldGen.road_distance(fx, fz) <= float(w["road_width"]):
+				return [maxf(h, sea), "ford", 0.0]
+			return [h, "lake", lv - h]
+		h = maxf(h, sea + 1.0)   # (the rounded shore of a lake whose bed lies under the sea level: a bank, never a pool of sea inland)
 	var q := _river_near(nt, fx, fz)
 	if q.is_empty():
 		return [h, "", 0.0]
@@ -587,6 +737,29 @@ static func _lake_level(nt: Dictionary, x: int, z: int) -> float:
 	var i := clampi(x / step, 0, side - 2)
 	var j := clampi(z / step, 0, side - 2)
 	return maxf(maxf(lake[j * side + i], lake[j * side + i + 1]), maxf(lake[(j + 1) * side + i], lake[(j + 1) * side + i + 1]))
+
+
+## How high the water of a lake at level `lv` reaches over a tile: the level where every corner of its coarse cell reads the lake, falling
+## by `lake_edge` towards a corner that does not (blended across the cell, with a keyed wobble of `lake_wobble`), so a lake on flat ground
+## ends in a rounded shore inside the cell, not along the grid. The water itself stays at `lv`, flat.
+static func _lake_reach(seed_value: int, nt: Dictionary, x: int, z: int, lv: float) -> float:
+	var step: int = nt["step"]
+	var side: int = nt["side"]
+	var lake: PackedFloat32Array = nt["lake"]
+	var i := clampi(x / step, 0, side - 2)
+	var j := clampi(z / step, 0, side - 2)
+	var c := [lake[j * side + i], lake[j * side + i + 1], lake[(j + 1) * side + i], lake[(j + 1) * side + i + 1]]
+	if c.min() >= 0.0:
+		return lv
+	var rv := cfg("rivers")
+	var low := lv - float(rv["lake_edge"])
+	var tx := clampf((float(x) + 0.5 - float(i * step)) / float(step), 0.0, 1.0)
+	var tz := clampf((float(z) + 0.5 - float(j * step)) / float(step), 0.0, 1.0)
+	var v: Array = []
+	for k in 4:
+		v.append(lv if float(c[k]) >= 0.0 else low)
+	var r := lerpf(lerpf(v[0], v[1], tx), lerpf(v[2], v[3], tx), tz)
+	return r + (GameWorldGen._noise(seed_value, T_LAKE_EDGE, float(x) / 5.0, float(z) / 5.0) - 0.5) * 2.0 * float(rv["lake_wobble"])
 
 
 ## The nearest stretch of river to a point within its valley: [distance, water level there, half width there], or [].
@@ -711,6 +884,8 @@ static func _build(seed_value: int) -> Dictionary:
 	placed.resize(cnt)
 	var kind := PackedByteArray()   # 0 land, 1 sea (an outlet)
 	kind.resize(cnt)
+	var shore := PackedFloat32Array()   # how far in from the shore each node is
+	shore.resize(cnt)
 	var nodes: Array = []           # the tile of each node
 	nodes.resize(cnt)
 	for j in side:
@@ -722,6 +897,7 @@ static func _build(seed_value: int) -> Dictionary:
 			var land := dry(seed_value, x, z)
 			var h: float = land[1]
 			h0[k] = h
+			shore[k] = float(land[2])
 			var near: Dictionary = land[3]
 			var a: Dictionary = near["anchor"]
 			var calm := smoothstep(float(w["clear_inner"]) + float(a["radius"]), float(w["clear_outer"]) + float(a["radius"]) + float(step), float(near["dist"]))
@@ -772,6 +948,7 @@ static func _build(seed_value: int) -> Dictionary:
 	var seen := PackedByteArray()
 	seen.resize(cnt)
 	var lakes: Array = []
+	var found: Array = []   # the basins that may hold a lake: {level, ks (the nodes under it)}
 	for k0 in cnt:
 		if seen[k0] == 1 or kind[k0] == 1 or fill[k0] - route[k0] < float(rv["lake_eps"]):
 			continue
@@ -809,14 +986,36 @@ static func _build(seed_value: int) -> Dictionary:
 			var t: Vector2i = nodes[k]
 			if ok and GameWorldGen.road_distance(float(t.x), float(t.y)) < float(rv["lake_road_keep"]):
 				ok = false
-		if not ok or deepest < float(rv["lake_depth"]) or level < sea:
+			if shore[k] < float(rv["lake_sea_keep"]):
+				ok = false   # (a hollow by the shore opens to the sea: no lake beside it)
+		if not ok or deepest < float(rv["lake_depth"]) or level < sea or level >= float(w["lake_land_max"]):   # (a lake lies on low ground)
 			continue
-		var tiles: Array = []
+		var under_ks: Array = []
 		for k in comp:
 			if level - h0[k] > 0.5:   # (a node of the basin whose ground stands at the water is its shore: a river runs on through it)
-				lake[k] = level
-				tiles.append(nodes[k])
-		lakes.append({"level": level, "nodes": tiles})
+				under_ks.append(k)
+		found.append({"level": level, "ks": under_ks, "comp": comp})
+	# The largest first, while the lakes stay within `lake_share` of the land (the largest always): the rest drain as rivers.
+	var land_nodes := 0
+	for k in cnt:
+		if kind[k] == 0:
+			land_nodes += 1
+	found.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p["ks"].size() > q["ks"].size() or (p["ks"].size() == q["ks"].size() and int(p["ks"][0]) < int(q["ks"][0])))
+	var wet_nodes := 0
+	var basin := PackedFloat32Array()   # each kept lake's level on every node of the basin the flood filled (its shore nodes too), else -1
+	basin.resize(cnt)
+	basin.fill(-1.0)
+	for f in found:
+		if not lakes.is_empty() and float(wet_nodes + f["ks"].size()) > float(rv["lake_share"]) * float(land_nodes):
+			continue
+		wet_nodes += f["ks"].size()
+		var tiles: Array = []
+		for k in f["ks"]:
+			lake[k] = float(f["level"])
+			tiles.append(nodes[k])
+		for k in f["comp"]:
+			basin[k] = float(f["level"])
+		lakes.append({"level": float(f["level"]), "nodes": tiles})
 	# How much water each node gathers (itself and all above it) and the highest ground above it.
 	var acc := PackedFloat32Array()
 	acc.resize(cnt)
@@ -889,7 +1088,7 @@ static func _build(seed_value: int) -> Dictionary:
 	var visited := PackedByteArray()
 	visited.resize(cnt)
 	var rivers: Array = []
-	var span := float(acc_full_of(rv) - bar)
+	var span := float(rv["acc_full"]) - bar
 	for hk in heads:
 		var path: Array = []
 		var from_lake := _lake_feeder(hk, side, down, lake)
@@ -931,24 +1130,23 @@ static func _build(seed_value: int) -> Dictionary:
 		var shaped := _shape(seed_value, rivers.size(), pts, lv, hw, rv)
 		shaped["end"] = end
 		rivers.append(shaped)
-	# A tile reads the lake level of the nodes round its cell and the two rings beyond, so a shore follows the lie of the land, not the grid.
+	# A tile reads the lake level of the basin nodes round its cell (its shore nodes too) and of the ring just past them, so a shore follows
+	# the lie of the land, not the grid; no further, where the land below the level is the valley the lake spills into, not the lake; and
+	# never near the sea.
 	var look := lake.duplicate()
 	for k in cnt:
-		if lake[k] < 0.0:
+		if basin[k] < 0.0:
 			continue
 		var i := k % side
 		var j := k / side
-		for dj in range(-2, 3):
-			for di in range(-2, 3):
+		for dj in range(-1, 2):
+			for di in range(-1, 2):
 				var ni := i + di
 				var nj := j + dj
-				if ni >= 0 and nj >= 0 and ni < side and nj < side and kind[nj * side + ni] == 0 and placed[nj * side + ni] == 0:
-					look[nj * side + ni] = maxf(look[nj * side + ni], lake[k])
+				var m := nj * side + ni
+				if ni >= 0 and nj >= 0 and ni < side and nj < side and kind[m] == 0 and placed[m] == 0 and shore[m] >= float(rv["lake_sea_keep"]) * 0.5:
+					look[m] = maxf(look[m], basin[k])
 	return _index_net(rivers, lakes, look, step, side, rv, n)
-
-
-static func acc_full_of(rv: Dictionary) -> float:
-	return float(rv["acc_full"])
 
 
 ## Whether a river node has a river node running into it.
@@ -1079,9 +1277,9 @@ static func validate(s: Dictionary) -> Array:
 	if not s.has("home") or typeof(s["home"]) != TYPE_DICTIONARY:
 		return ["worldgen.json: settings.home is missing"]
 	var keys := {
-		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "relax", "grade", "grade_reach", "spot_keep", "spot_clear", "spot_search", "spot_step"],
+		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "road_spread", "relax", "grade", "grade_reach", "spot_keep", "spot_clear", "spot_search", "spot_step"],
 		"coast": ["corner", "fine", "keep_slope", "coast_warp", "coast_warp_scale", "inset", "side_extra", "side_reach", "bay_amp", "bay_scale", "bay_octaves", "border_sea", "harbour_gap", "harbour_near", "harbour_reach", "keep", "road_keep", "sea_floor", "shelf", "rise", "beach_width", "beach_rise"],
-		"rivers": ["step", "basin_from", "basin_scale", "basin_depth", "basin_top", "place_rise", "route_noise", "route_scale", "lake_eps", "lake_nodes", "lake_depth", "lake_road_keep", "acc_min", "acc_full", "head_min", "min_rivers", "spring", "spring_len", "spring_half", "min_half", "max_half", "valley", "bank", "ford_half", "smooth", "meander", "meander_wave", "bucket"],
+		"rivers": ["step", "basin_from", "basin_scale", "basin_depth", "basin_top", "place_rise", "route_noise", "route_scale", "lake_eps", "lake_nodes", "lake_depth", "lake_road_keep", "lake_sea_keep", "lake_share", "lake_edge", "lake_wobble", "pond_radius", "pond_depth", "pond_rise", "acc_min", "acc_full", "head_min", "min_rivers", "spring", "spring_len", "spring_half", "min_half", "max_half", "valley", "bank", "ford_half", "smooth", "meander", "meander_wave", "bucket"],
 	}
 	for block in keys:
 		if not s["home"].has(block) or typeof(s["home"][block]) != TYPE_DICTIONARY:
@@ -1090,6 +1288,14 @@ static func validate(s: Dictionary) -> Array:
 		for k in keys[block]:
 			if not s["home"][block].has(k) or not (typeof(s["home"][block][k]) in [TYPE_INT, TYPE_FLOAT]):
 				bad.append("worldgen.json: settings.home.%s.%s is missing or not a number" % [block, k])
+	if s["home"].has("rivers") and typeof(s["home"]["rivers"]) == TYPE_DICTIONARY:
+		var pb: Variant = s["home"]["rivers"].get("pond_biomes")
+		if typeof(pb) != TYPE_ARRAY:
+			bad.append("worldgen.json: settings.home.rivers.pond_biomes must be a list of surface biomes")
+		else:
+			for b in pb:
+				if not GameWorldGen.data()["biomes"].has(str(b)):
+					bad.append("worldgen.json: settings.home.rivers.pond_biomes names %s, which is no surface biome" % str(b))
 	if not bad.is_empty():
 		return bad
 	var l: Dictionary = s["home"]["layout"]
