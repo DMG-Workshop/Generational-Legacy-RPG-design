@@ -8,8 +8,11 @@
 extends SceneTree
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
-# A digest of GameWorldGen.tile and GameRelief over a window of tiles of two seeds, taken before the world look was added.
+# A digest of GameWorldGen.tile and GameRelief over a window of tiles of two seeds, taken before the world look was added (the authored home
+# map, world generation 0, as every old save has it).
 const WORLD_DIGEST := {7: 194272415, 77: 352431507}
+# The same over the home map laid out from the seed (world generation 1, every new game), taken when it was made.
+const SEEDED_DIGEST := {7: 1918919156, 77: 244272500}
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 var fails := 0
@@ -178,14 +181,22 @@ func test_edges() -> void:
 	ok(corner[px - 1] > 0.9 and corner[0] == 0.0 and corner[px * px - 1] == 0.0, "a north-east corner edge is in that corner only")
 
 
-## A water tile with land beside it, found in the world.
+## A water tile with land beside it, found in the world: first in the corner the authored map has one in,
+## then (a map laid out from the seed has open sea there) along every fifth row of the home map.
 func _shore(d: GameDynasty) -> Vector2i:
 	for z in range(-60, 60):
 		for x in range(-60, 60):
-			var t := GameWorldGen.tile(d, x, z)
-			if bool(t["water"]) and not bool(GameWorldGen.tile(d, x - 1, z)["water"]) and GameBuild.kind_at(d, x, GameBuild.SURFACE, z) == "":
+			if _is_shore(d, x, z):
+				return Vector2i(x, z)
+	for z in range(60, 640, 5):
+		for x in range(0, 640):
+			if _is_shore(d, x, z):
 				return Vector2i(x, z)
 	return Vector2i(100000, 100000)
+
+
+func _is_shore(d: GameDynasty, x: int, z: int) -> bool:
+	return bool(GameWorldGen.tile(d, x, z)["water"]) and not bool(GameWorldGen.tile(d, x - 1, z)["water"]) and GameBuild.kind_at(d, x, GameBuild.SURFACE, z) == ""
 
 
 func test_edges_drawn() -> void:
@@ -295,8 +306,13 @@ func test_shadows() -> void:
 	var v := TileView.new()
 	root.add_child(v)
 	v.setup(d)
-	for z in range(-40, 40):
-		for x in range(-40, 40):
+	var mid := Vector2i.ZERO   # the corner of the authored map; a map laid out from the seed has sea there, so round the first town
+	if d.world_gen >= 1:
+		GameWorldGen.sync(d)
+		var a: Dictionary = GameWorldGen.anchors()[0]
+		mid = Vector2i(int(a["x"]), int(a["z"]))
+	for z in range(mid.y - 40, mid.y + 40):
+		for x in range(mid.x - 40, mid.x + 40):
 			var t := GameWorldGen.tile(d, x, z)
 			var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
 			var thing := v._thing_from(t, built, x, z)
@@ -539,8 +555,10 @@ func test_validator() -> void:
 
 # ---------------------------------------------------------------- the world itself
 
-func _digest(seed_value: int) -> int:
+func _digest(seed_value: int, gen: int = 0) -> int:
 	var d := _dyn(seed_value)
+	d.world_gen = gen
+	GameWorldGen.sync(d)
 	var h := 0
 	for z in range(-30, 30):
 		for x in range(-30, 30):
@@ -564,6 +582,8 @@ func test_world_untouched() -> void:
 	v.queue_free()
 	for s in WORLD_DIGEST:
 		ok(_digest(s) == int(WORLD_DIGEST[s]), "the world of seed %d answers as it did (GameWorldGen.tile, GameRelief): %d" % [s, _digest(s)])
+	for s in SEEDED_DIGEST:
+		ok(_digest(s, 1) == int(SEEDED_DIGEST[s]), "the world of seed %d laid out from the seed answers as it did when it was made: %d" % [s, _digest(s, 1)])
 
 
 # ---------------------------------------------------------------- the screen

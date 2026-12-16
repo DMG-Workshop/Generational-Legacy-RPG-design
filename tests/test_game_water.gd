@@ -2,6 +2,8 @@
 ## each seed's world has a sea, lakes and rivers in sensible shares; an anchor's ground is dry; rivers have a valley, thin out up
 ## the heights and cross at fords; a lake lies on low ground; a walker cannot cross a river or a lake but can use a ford; the
 ## roads leave a causeway where they cross water; the land between the places stays connected; the map shows seas and lakes; the view draws them; the data checks.
+## These are the authored home map's water (world_gen 0, as an old save has it: GameWorldGen's own `_water`); a new game's rivers, lakes and
+## coast, laid out from the seed by GameHomeLand, are swept by tests/test_game_home_land_seeds.gd and tests/test_game_home_land.gd.
 ## Run: godot --headless --path . -s res://tests/test_game_water.gd
 extends SceneTree
 
@@ -17,12 +19,21 @@ func ok(cond: bool, what: String) -> void:
 		print("FAIL: ", what)
 
 
+## A house on the authored home map (world_gen 0).
+func _dyn(seed_value: int) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = 0
+	GameWorldGen.sync(d)
+	return d
+
+
 func _init() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
 	GameData.load_all()
+	GameWorldGen.use_world(77, 0)
 	test_shares()
 	test_anchors_dry()
 	test_sea_rule()
@@ -97,7 +108,7 @@ func test_anchors_dry() -> void:
 					if b != "":
 						wet += 1
 		ok(looked > 500 and wet == 0, "seed %d: the ground round every place is dry land (%d wet of %d looked at)" % [sd, wet, looked])
-	var d := GameDynasty.new_game(77, "Tess", "warrior", "faetouched", "human")
+	var d := _dyn(77)
 	for a in GameWorldGen.anchors():
 		var t := GameWorldGen.tile(d, int(a["x"]), int(a["z"]))
 		ok(not t["water"] and t["body"] == "", "%s stands on dry land" % a["id"])
@@ -118,7 +129,7 @@ func test_sea_rule() -> void:
 					high_sea += 1
 		ok(low_dry == 0, "seed %d: no dry tile or ford lies under the sea level (%d)" % [sd, low_dry])
 		ok(high_sea == 0, "seed %d: the sea is only what lies under the sea level (%d)" % [sd, high_sea])
-	var d := GameDynasty.new_game(77, "Tess", "warrior", "faetouched", "human")
+	var d := _dyn(77)
 	var out := GameWorldGen.tile(d, -3, 40)
 	ok(out["water"] and out["body"] == "sea", "outside the world is sea")
 	ok(GameWorldGen.is_water("sea") and GameWorldGen.is_water("lake") and GameWorldGen.is_water("river"), "sea, lake and river are water")
@@ -162,7 +173,7 @@ func test_valleys_and_lakes() -> void:
 		for p in lakes:
 			deepest = mini(deepest, GameWorldGen.height_at(sd, p.x, p.y))
 		ok(deepest <= int(GameWorldGen.setting("sea_level")), "seed %d: the deepest lake bed is at or under the sea level (%d)" % [sd, deepest])
-		var d := GameDynasty.new_game(sd, "Tess", "warrior", "faetouched", "human")
+		var d := _dyn(sd)
 		var deep := 0
 		var shallow := 0
 		for p in lakes:
@@ -202,7 +213,7 @@ func test_valleys_and_lakes() -> void:
 
 func test_fords() -> void:
 	var sd: int = SEEDS[0]
-	var d := GameDynasty.new_game(sd, "Tess", "warrior", "faetouched", "human")
+	var d := _dyn(sd)
 	var scan := _scan(sd, 3)
 	var ford: Vector2i = scan["ford"][scan["ford"].size() / 2]
 	var t := GameWorldGen.tile(d, ford.x, ford.y)
@@ -224,7 +235,7 @@ func test_fords() -> void:
 func test_walking() -> void:
 	# The heir cannot step into a river or a lake, and can step onto a ford.
 	var sd: int = SEEDS[0]
-	var d := GameDynasty.new_game(sd, "Tess", "warrior", "faetouched", "human")
+	var d := _dyn(sd)
 	var scan := _scan(sd, 2)
 	var s := GameSandbox.start(d)
 	var found := {"river": false, "lake": false, "ford": false}
@@ -255,7 +266,7 @@ func test_routes() -> void:
 	# Places are joined: a walker finds its way between places across the rivers (round them or by a ford). (Whisperwood is left out:
 	# on seed 77 its forest walls it off from Hearthmere with or without water.)
 	for sd in [77, 5]:
-		var d := GameDynasty.new_game(sd, "Tess", "warrior", "faetouched", "human")
+		var d := _dyn(sd)
 		var ground := GamePath.world_ground(d)
 		var home := GameWorldGen.anchor("hearthmere")
 		for other in ["greenvale", "ironford"]:
@@ -373,7 +384,7 @@ func test_connected() -> void:
 
 func test_map_and_view() -> void:
 	var sd: int = SEEDS[0]
-	var d := GameDynasty.new_game(sd, "Tess", "warrior", "faetouched", "human")
+	var d := _dyn(sd)
 	var step := int(GameWorldMap.setting("step"))
 	var lake_cell := Vector2i(-1, -1)
 	var river_cell := Vector2i(-1, -1)
@@ -411,7 +422,7 @@ func test_pure() -> void:
 	var other := _scan(sd + 1, 8)
 	var mine := _scan(sd, 8)
 	ok(differs > 0 or (other.get("river", []) as Array) != (mine.get("river", []) as Array), "another seed lays its water differently")
-	var d := GameDynasty.new_game(sd, "Tess", "warrior", "faetouched", "human")
+	var d := _dyn(sd)
 	var before := d.rng.state
 	for i in 50:
 		GameWorldGen.tile(d, 100 + i * 7, 300 + i * 3)

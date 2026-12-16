@@ -1381,13 +1381,12 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	faces["mouth"] = 0 if lite else _mouths(cards, rect, org, surf_a, solids)
 	var blds: Array = []
 	for b in GameTown.in_rect(rect):
-		if not rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):
-			continue   # each building once, in the chunk of its corner
 		var bm := building_meshes(b)
-		faces["glow"] += int(bm["glows"])
-		faces["building"] += 1
-		blds.append(bm)
-		var r: Rect2i = bm["rect"]
+		if rect.has_point(Vector2i(int(b["x"]), int(b["z"]))):   # each building drawn once, in the chunk of its corner
+			faces["glow"] += int(bm["glows"])
+			faces["building"] += 1
+			blds.append(bm)
+		var r: Rect2i = (bm["rect"] as Rect2i).intersection(rect)   # and solid in every chunk it stands in (a click asks the chunk of the tile)
 		for bz in range(r.position.y, r.end.y):
 			for bx in range(r.position.x, r.end.x):
 				_add_solid(solids, bx, bz, float(bm["base"]) - 0.01, float(bm["top"]), false)
@@ -1775,7 +1774,7 @@ static func wall_height(look: Dictionary, kind: String) -> float:
 ## wall; the other sides plain boards; the roof pitched along the building or hipped; the cut is the inside's floor and stub walls.
 func building_meshes(b: Dictionary) -> Dictionary:
 	var look := building_look(b)
-	var key := "%d|%s|%s|%d|%d" % [d.seed_value, str(b["id"]), str(look["key"]), org.x, org.y]   # (drawn at the origin it was made for)
+	var key := "%d|%s|%s|%d|%d|%d|%d" % [d.seed_value, str(b["id"]), str(look["key"]), int(b["x"]), int(b["z"]), org.x, org.y]   # (drawn where it stands, at the origin it was made for)
 	if not _bmeshes.has(key):
 		_bmeshes[key] = _building_meshes(b, look)   # (a pure function of the seed and the building: made once, shared by every view)
 	return _bmeshes[key]

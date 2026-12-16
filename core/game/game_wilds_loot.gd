@@ -51,15 +51,17 @@ static func _rarity_index(id: String) -> int:
 
 
 ## One item id for a landmark, or "" for a kind with nothing to give. `opts`: boost (a multiplier from the outcome), n (the use
-## count), biome (for generic land), slots (the outcome's own slot weights, replacing the landmark's).
+## count), biome (for generic land), slots (the outcome's own slot weights, replacing the landmark's), gen (the generation the item is
+## made for, the dynasty's by default).
 static func roll(d: GameDynasty, area: String, landmark_id: String, kind: String, opts: Dictionary = {}) -> String:
+	var gen := int(opts.get("gen", d.gen))
 	var cfg := config(area, str(opts.get("biome", "")), kind)
 	var slots: Dictionary = opts["slots"] if not (opts.get("slots", {}) as Dictionary).is_empty() else cfg["slots"]
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([d.seed_value, "wilds_loot", area, landmark_id, int(opts.get("n", 0)), kind])
 	var chance := float(data()["settings"]["unique_chance"]) * float(cfg["unique_mult"])
 	var u := r.randf()
-	var pool: Array = (cfg["uniques"] as Array).filter(func(x): return int(x["min_gen"]) <= d.gen and not GameItems.owns(d.heir, str(x["id"])))
+	var pool: Array = (cfg["uniques"] as Array).filter(func(x): return int(x["min_gen"]) <= gen and not GameItems.owns(d.heir, str(x["id"])))
 	var pick := r.randi()
 	if u < chance and not pool.is_empty():
 		return str(pool[pick % pool.size()]["id"])
@@ -82,7 +84,7 @@ static func roll(d: GameDynasty, area: String, landmark_id: String, kind: String
 	for t in int(data()["settings"]["tries"]):
 		var ir := RandomNumberGenerator.new()
 		ir.seed = r.randi()
-		var id := GameLoot.roll_item(ir, d.gen, boost)
+		var id := GameLoot.roll_item(ir, gen, boost)
 		var p := GameLoot.parse(id)
 		if p.is_empty() or str(p["slot"]) != slot:
 			continue
@@ -99,7 +101,7 @@ static func roll(d: GameDynasty, area: String, landmark_id: String, kind: String
 			best_i = score
 	if best != "":
 		return best
-	return GameLoot.roll_item(r, d.gen, boost)
+	return GameLoot.roll_item(r, gen, boost)
 
 
 ## Puts a find in the pack (sold where it lies when too heavy, as the generator does); {name, line}.

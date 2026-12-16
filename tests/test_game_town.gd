@@ -105,6 +105,7 @@ func test_layout() -> void:
 
 
 func test_blocking() -> void:
+	var d := _dyn()   # (first: a new game's places are laid out by its seed, so the buildings are taken on its map)
 	var b: Dictionary = GameTown.buildings("hearthmere")[0]
 	ok(GameTown.blocks(int(b["x"]), int(b["z"])) and GameTown.blocks(int(b["x"]) + int(b["w"]) - 1, int(b["z"]) + int(b["h"]) - 1), "the corners of a building block")
 	ok(not GameTown.blocks(int(b["x"]) - 1, int(b["z"])) and not GameTown.blocks(int(b["x"]) + int(b["w"]), int(b["z"])), "and the tiles beside it do not")
@@ -116,7 +117,6 @@ func test_blocking() -> void:
 		if x["id"] == b["id"]:
 			found = true
 	ok(found and GameTown.in_rect(Rect2i(-500, -500, 3, 3)).is_empty(), "in_rect finds the buildings in a view")
-	var d := _dyn()
 	var ground := GamePath.world_ground(d)
 	var walker: Dictionary = GamePath.data()["movers"]["walker"]
 	ok(not GamePath.passable(ground, Vector3i(int(b["x"]), GamePath.SURFACE, int(b["z"])), walker), "a walker cannot stand in a building")
@@ -198,6 +198,7 @@ func test_plot() -> void:
 	ok(Vector2(float(plot["x"]) - float(a["x"]), float(plot["z"]) - float(a["z"])).length() > float(a["radius"]) + float(plot["radius"]), "and it lies clear of the town's ground")
 	for sd in [77, 5, 12, 31]:
 		var d := _dyn(sd)
+		plot = GameWorldGen.plot(home)   # (the plot moves with the places on a map laid out from the seed)
 		var r := int(plot["radius"])
 		var bad := 0
 		var heights := {}

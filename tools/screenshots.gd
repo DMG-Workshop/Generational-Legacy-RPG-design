@@ -348,6 +348,8 @@ func _screens25d(what: String) -> void:
 func _game() -> void:
 	app.new_game("Tess", "warrior", "faetouched", int(_arg("seed", "77")), "human")   # (look-only) seed=N draws another world
 	d = app.dynasty
+	d.world_gen = int(_arg("world", "0"))   # the stored shots show the authored home map (world_gen 0); (look-only) world=1 draws the seed's own
+	GameWorldGen.sync(d)
 	if _arg("towns", "") != "planned":   # the stored pictures keep the authored towns (an old save's); (look-only) towns=planned lays them out from the seed
 		d.town_gen = 0
 		GameTownPlan.use(d.seed_value, 0)

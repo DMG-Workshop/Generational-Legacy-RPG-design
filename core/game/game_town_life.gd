@@ -21,7 +21,7 @@ static var _stall_cache: Dictionary = {}   # _key -> the town's stalls as landma
 ## The key of a town's stalls and fire worked out: the seed's, and the town plans' in use (GameTownPlan lays a new game's towns out by
 ## its seed; an old save keeps the authored ones), so a town laid out again is worked out again.
 static func _key(d: GameDynasty, place: String) -> String:
-	return "%d|%d|%d|%s" % [d.seed_value, GameTownPlan.seed_now(), GameTownPlan.gen_now(), place]
+	return "%d|%d|%d|%d|%d|%s" % [d.seed_value, GameTownPlan.seed_now(), GameTownPlan.gen_now(), GameWorldGen.world_seed(), GameWorldGen.world_gen(), place]   # (and where the town is: GameWorldGen.use_world)
 
 
 static func data() -> Dictionary:
@@ -97,7 +97,8 @@ static func _tile_ok(d: GameDynasty, x: int, z: int) -> bool:
 
 
 ## Where a town keeps its feast fire and its market stalls: {fire: Vector2i, stalls: [Vector2i]}, ordinary ground in the ring `ring_min` to `ring_max` tiles
-## from the anchor, off every building and `door_clear` tiles from a door, at least `spacing` apart, in an order a hash of the seed and the town gives.
+## from the anchor, off every building, `door_clear` tiles from a door and off what a planned town keeps open (its mooring mast), at least
+## `spacing` apart, in an order a hash of the seed and the town gives.
 static func layout(d: GameDynasty, place: String) -> Dictionary:
 	var key := _key(d, place)
 	if _layouts.has(key):
@@ -108,6 +109,7 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 		var ax := int(a["x"])
 		var az := int(a["z"])
 		var doors: Array = GameTown.buildings(place).map(func(b): return b["door"])
+		var mast := GameTownPlan.kept_open(place)   # (a planned town's mooring mast and the tile where the heir is set down)
 		var cands: Array = []
 		var rmax := int(setting("ring_max"))
 		for dz in range(-rmax, rmax + 1):
@@ -120,7 +122,7 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 					if maxi(absi(t.x - dr.x), absi(t.y - dr.y)) <= int(setting("door_clear")):
 						near_door = true
 						break
-				if not near_door and _tile_ok(d, t.x, t.y):
+				if not near_door and not (t in mast) and _tile_ok(d, t.x, t.y):
 					cands.append(t)
 		cands.sort_custom(func(p, q): return _h([d.seed_value, "town_life", place, p.x, p.y]) < _h([d.seed_value, "town_life", place, q.x, q.y]))
 		var picked: Array = []

@@ -16,6 +16,7 @@ const SLOT_STATES := ["whole", "worn", "broken", "stripped"]
 
 static var _cache: Dictionary = {}
 static var _seed := -1
+static var _gen := -1                    # and the world generation they were placed for (GameDynasty.world_gen)
 static var _town_gen := -1               # the town plans the arches were placed round (GameTownPlan.gen_now)
 static var _placed: Dictionary = {}      # gate id -> {x, z, fx, fz} for the seed
 static var _order: Array = []            # the ids in data order
@@ -106,9 +107,11 @@ static func year(d: GameDynasty) -> int:
 # ---------------------------------------------------------------- placement
 
 static func _ensure(d: GameDynasty) -> void:
-	if d.seed_value == _seed and GameTownPlan.gen_now() == _town_gen and not _order.is_empty():
+	if d.seed_value == _seed and d.world_gen == _gen and GameTownPlan.gen_now() == _town_gen and not _order.is_empty():
 		return
+	GameWorldGen.sync(d)   # (the places of this dynasty's world)
 	_seed = d.seed_value
+	_gen = d.world_gen
 	_town_gen = GameTownPlan.gen_now()   # (the arches keep off the towns' walls and buildings, which a town plan moves)
 	_placed = {}
 	_order = []
@@ -132,7 +135,7 @@ static func _nominal(g: Dictionary) -> Vector2i:
 	var a: Dictionary = g["anchor"]
 	if a.has("realm"):
 		var t: Array = GameSpaces.data()["realm_gates"].get(str(a["realm"]), [0, 0])
-		return Vector2i(int(t[0]), int(t[1]))
+		return GameWorldGen.home_point(int(t[0]), int(t[1]))   # (on a seeded home map, moved with the land)
 	var an := GameWorldGen.anchor(str(a.get("place", "")))
 	if an.is_empty():
 		return GameWorldGen.NOWHERE
@@ -206,6 +209,10 @@ static func _spot_ok(d: GameDynasty, x: int, z: int) -> bool:
 		hi = maxi(hi, h)
 	if hi - lo > int(setting("flat_max")):
 		return false
+	if d.world_gen >= 1:   # on a home map laid out from the seed the ground in front is open too, so the arch is never reached through one tile
+		for t in [Vector2i(x, z + 1), Vector2i(x, z + 2), Vector2i(x - 1, z + 2), Vector2i(x + 1, z + 2)]:
+			if not _plain(d, t.x, t.y):
+				return false
 	for a in GameWorldGen.zones_near(float(x), float(z), 8.0):   # never on a dungeon's mouth or a plot
 		var r := float(a["radius"])
 		var dist := Vector2(float(x) - float(a["x"]), float(z) - float(a["z"])).length()

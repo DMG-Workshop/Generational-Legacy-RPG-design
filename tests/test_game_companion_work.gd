@@ -198,14 +198,53 @@ func test_idle_haul_and_night() -> void:
 
 func test_watch() -> void:
 	var d := _house(["bren_cask", "maddy_thorn"])
-	var post := GameCompanions.new_agent(1, "bren_cask", 50.0, 50.0)
+	d.world_gen = 0   # the authored home map (an old save's), where the post at (50, 50) and the ground east of it are open land
+	GameWorldGen.sync(d)
+	_watch_at(d, 50.0, 50.0)
+	d.world_gen = GameWorldGen.WORLD_GEN   # and a new game's, where the seed lays the land out: a post with open land east of it is looked for
+	GameWorldGen.sync(d)
+	var at := _open_post(d, float(GameCompanions.setting("guard_radius")) * GameCompanions.class_mult("bren_cask", "guard") * 1.25 + 3.0)
+	ok(at.x >= 0.0, "(a post with open land east of it on the new game's map: %s)" % at)
+	_watch_at(d, at.x, at.y)
+	var s := GameSandbox.start(d)
+	s.creatures.clear()
+	var seen: Array = []
+	for i in GameCompanions.ORDERS.size():
+		s.cycle_order("bren_cask")
+		seen.append(GameCompanions.order_of(d, "bren_cask"))
+	ok(seen.has("watch") and seen.size() == 5, "the sandbox's order button turns through the watch: %s" % ", ".join(seen))
+
+
+## A dry tile with open, dry, nearly level land `span` tiles east of it (and 5 south), out from the start town; (-1, -1) if none.
+func _open_post(d: GameDynasty, span: float) -> Vector2:
+	var home := GameWorldGen.anchor("hearthmere")
+	for r in range(60, 260, 10):
+		for k in 24:
+			var px := int(home["x"]) + int(round(cos(float(k) / 24.0 * TAU) * r))
+			var pz := int(home["z"]) + int(round(sin(float(k) / 24.0 * TAU) * r))
+			var good := true
+			var h0 := int(GameWorldGen.tile(d, px, pz)["height"])
+			for dx in range(0, int(ceil(span)) + 1):
+				for dz in [0, 5]:
+					var t := GameWorldGen.tile(d, px + dx, pz + dz)
+					if t["water"] or not t["node"].is_empty() or absi(int(t["height"]) - h0) > 2 or str(t.get("place", "")) != "" or GameTown.blocks(px + dx, pz + dz):
+						good = false
+			if good:
+				return Vector2(px, pz)
+	return Vector2(-1, -1)
+
+
+## A watch at a post (px, pz): by night it goes out to a threat beyond a guard's reach, by day it rests; a guard does not go that far; at
+## the threat by night it fights.
+func _watch_at(d: GameDynasty, px: float, pz: float) -> void:
+	var post := GameCompanions.new_agent(1, "bren_cask", px, pz)
 	var reach := float(GameCompanions.setting("guard_radius")) * GameCompanions.class_mult("bren_cask", "guard")
 	var far := reach * 1.25   # beyond a plain guard's post, inside a watch's at night
-	var threat := [{"x": 50.0 + far, "z": 50.0}]
+	var threat := [{"x": px + far, "z": pz}]
 	GameCompanions.set_order(d, "bren_cask", "watch")
-	var night := GameCompanions.view(d, 50.0, 55.0, threat)
+	var night := GameCompanions.view(d, px, pz + 5.0, threat)
 	night["night"] = true
-	var day := GameCompanions.view(d, 50.0, 55.0, threat)
+	var day := GameCompanions.view(d, px, pz + 5.0, threat)
 	day["night"] = false
 	var a1 := post.duplicate(true)
 	a1["order"] = "watch"
@@ -214,25 +253,18 @@ func test_watch() -> void:
 	var a2 := post.duplicate(true)
 	a2["order"] = "watch"
 	var r2 := GameCompanions.step_all(d, [a2], day, 1)
-	ok(str(r2["agents"][0]["mode"]) == "hold" and r2["events"].is_empty() and r2["agents"][0]["x"] == 50.0, "by day the same watch rests at its post: %s" % str(r2["agents"][0]["mode"]))
+	ok(str(r2["agents"][0]["mode"]) == "hold" and r2["events"].is_empty() and r2["agents"][0]["x"] == px, "by day the same watch rests at its post: %s" % str(r2["agents"][0]["mode"]))
 	GameCompanions.set_order(d, "bren_cask", "guard")
 	var a3 := post.duplicate(true)
 	a3["order"] = "guard"
 	var r3 := GameCompanions.step_all(d, [a3], night, 1)
 	ok(str(r3["agents"][0]["mode"]) != "intercept", "a plain guard does not go that far (%s)" % str(r3["agents"][0]["mode"]))
 	GameCompanions.set_order(d, "bren_cask", "watch")
-	var near := [{"x": 50.0 + reach * 0.5, "z": 50.0}]
-	var nv := GameCompanions.view(d, 50.0, 55.0, near)
+	var near := [{"x": px + reach * 0.5, "z": pz}]
+	var nv := GameCompanions.view(d, px, pz + 5.0, near)
 	nv["night"] = true
 	var a4 := post.duplicate(true)
 	a4["order"] = "watch"
-	a4["x"] = 50.0 + reach * 0.5 - 1.0   # already at the threat
+	a4["x"] = px + reach * 0.5 - 1.0   # already at the threat
 	var r4 := GameCompanions.step_all(d, [a4], nv, 1)
 	ok(r4["events"].any(func(e): return e["type"] == "engage"), "a watch at the threat by night fights it like a guard")
-	var s := GameSandbox.start(d)
-	s.creatures.clear()
-	var seen: Array = []
-	for i in GameCompanions.ORDERS.size():
-		s.cycle_order("bren_cask")
-		seen.append(GameCompanions.order_of(d, "bren_cask"))
-	ok(seen.has("watch") and seen.size() == 5, "the sandbox's order button turns through the watch: %s" % ", ".join(seen))

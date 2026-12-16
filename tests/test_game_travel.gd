@@ -217,9 +217,11 @@ func test_arrival_tiles() -> void:
 				bad += 1
 				print("  walled in at ", place, t)
 	ok(seen == 12 and bad == 0, "12 arrivals, each inside the wall, walkable, on the town's ground and not walled in (%d bad)" % bad)
-	# the gate nearest the origin: Brinehaven is east of Hearthmere, so the way in is by its west side
+	# the gate nearest the origin: the way in is by the side of Brinehaven that faces Hearthmere (on the authored map, its west; a map laid
+	# out from the seed puts the two towns elsewhere)
 	var t2 := GameTravel.arrival_tile(GameTravel.anchor_tile("hearthmere"), "brinehaven")
-	ok(t2.x < GameTravel.anchor_tile("brinehaven").x, "coming from the west, the heir is set down inside the west of Brinehaven")
+	var bh := Vector2(GameTravel.anchor_tile("brinehaven"))
+	ok((Vector2(t2) - bh).dot(Vector2(GameTravel.anchor_tile("hearthmere")) - bh) > 0.0, "coming from Hearthmere, the heir is set down inside the side of Brinehaven that faces it (%s)" % str(t2))
 	# at night the same
 	d.world_seconds = _time(d, true)
 	ok(GameTravel.arrival_tile(GameTravel.anchor_tile("hearthmere"), "brinehaven") == t2, "and by night the same tile, just inside the (shut) gate")

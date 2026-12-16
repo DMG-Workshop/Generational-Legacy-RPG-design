@@ -4,13 +4,17 @@
 ## Run: godot --headless --path . -s res://tests/test_game_far_land.gd
 extends SceneTree
 
-# Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land.
+# Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land
+# (the authored home map, world generation 0, as every old save has it).
 const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
 # The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1: their walls and the ground inside them kept
 # clear of trees): taken when town plans came in, and again when each gate came to stand where its road crosses the wall. Regenerate (only for a
 # change to town plans) by running this suite and copying the digest each failing "towns laid out by the seed" line prints. HOME above is an old
 # save's (town_gen 0), which keeps the authored towns.
 const HOME_TOWNS := {5: 1192554735, 1234: 1377740125, 77: 250036674}
+# And over a new game's home map, laid out from the seed (world generation 1: the places, the land and the water) with its towns laid out
+# by the seed too. Regenerate (only for a change to how the home map is laid out) from this suite's FAIL lines.
+const SEEDED := {5: 1484814768, 1234: 1577101847, 77: 1642749357}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
@@ -38,12 +42,15 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func dyn(seed_value: int) -> GameDynasty:
-	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+func dyn(seed_value: int, gen: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = gen
+	GameWorldGen.sync(d)
+	return d
 
 
-func _home_digest(seed_value: int, town_gen: int = 0) -> int:
-	var d := dyn(seed_value)
+func _home_digest(seed_value: int, town_gen: int = 0, gen: int = 0) -> int:
+	var d := dyn(seed_value, gen)
 	d.town_gen = town_gen   # (0: an old save's towns, the authored ones)
 	GameTownPlan.use(seed_value, town_gen)
 	GameWorldGen.clear_surface()
@@ -66,6 +73,9 @@ func test_home_unchanged() -> void:
 	for sd in HOME_TOWNS:
 		var got2 := _home_digest(sd, GameTownPlan.CURRENT)
 		ok(got2 == int(HOME_TOWNS[sd]), "seed %d, towns laid out by the seed: the home map is what it was when town plans came in (%d)" % [sd, got2])
+	for sd in SEEDED:
+		var got3 := _home_digest(sd, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		ok(got3 == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): the home map, its moat and its edge are what they were when it was made (%d)" % [sd, got3])
 	# The legacy ocean tile, everywhere in the moat, whatever the seed.
 	var d := dyn(5)
 	var t := GameWorldGen.tile(d, -200, 300)

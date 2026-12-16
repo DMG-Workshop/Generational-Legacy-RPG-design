@@ -7,6 +7,7 @@ static var save_path: String = "user://dynasty_save.json"
 const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows the same span
 
 var seed_value: int = 0
+var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
 var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 planned per seed; saved only when above 0
 var rng := RandomNumberGenerator.new()
 var dynasty_name: String = ""
@@ -87,6 +88,8 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	var d := GameDynasty.new()
 	d.seed_value = p_seed
 	d.rng.seed = p_seed
+	d.world_gen = GameWorldGen.WORLD_GEN   # (a new game's home map is laid out from its seed; old saves keep the authored one)
+	GameWorldGen.sync(d)
 	d.town_gen = GameTownPlan.CURRENT   # a new game lays its towns out from its seed
 	GameTownPlan.use(p_seed, d.town_gen)
 	var h := GameHeir.new()
@@ -1266,6 +1269,8 @@ func to_dict() -> Dictionary:
 		out["auto_party"] = auto_party
 	if not hard.is_empty():   # only for a house founded with a hard-mode option
 		out["hard"] = hard
+	if world_gen > 0:
+		out["world_gen"] = world_gen
 	if not creative.is_empty():   # only for a house founded in creative mode
 		out["creative"] = creative
 	if not rivals.is_empty():   # only once an heir has been passed over on the succession screen
@@ -1280,6 +1285,12 @@ func to_dict() -> Dictionary:
 	return out
 
 
+## The saved world generation, checked: none (an old save) is 0, the authored map; a number is held from 0 to GameWorldGen.WORLD_GEN;
+## anything else (corrupt) is 0, the authored map, as a corrupt town_gen is.
+static func load_world_gen(v: Variant) -> int:
+	return GameLoad.whole(v, 0, 0, GameWorldGen.WORLD_GEN)
+
+
 static func from_dict(d: Dictionary) -> GameDynasty:
 	GameData.load_all()
 	var g := GameDynasty.new()
@@ -1288,6 +1299,8 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.town_gen = GameLoad.whole(d.get("town_gen"), 0, 0, GameTownPlan.CURRENT)
 	GameTownPlan.use(g.seed_value, g.town_gen)
 	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
+	g.world_gen = load_world_gen(d.get("world_gen"))
+	GameWorldGen.sync(g)   # (before anything reads where the places are)
 	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))
 	g.gen = GameLoad.whole(d.get("gen"), 1, 1, GameAges.max_generations())
 	g.heir = GameHeir.from_dict(GameLoad.dict(d.get("heir")))

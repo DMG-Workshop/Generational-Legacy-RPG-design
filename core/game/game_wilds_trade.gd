@@ -87,7 +87,7 @@ static func wares(d: GameDynasty, lm: Dictionary) -> Array:
 		if not sold_out(d, lm, key):
 			out.append({"key": key, "id": id, "price": GameTownLife.market_price(lm, price_of(d, id))})   # a town's market stall is a tenth cheaper
 	if bool(md.get("find", false)):
-		var find := GameWildsLoot.roll(d, str(lm["area"]), str(lm["id"]), str(lm["kind"]), {"boost": 1.0, "n": period(d), "biome": str(lm["biome"]), "slots": {}})
+		var find := GameWildsLoot.roll(d, str(lm["area"]), str(lm["id"]), str(lm["kind"]), {"boost": 1.0, "n": period(d), "biome": str(lm["biome"]), "slots": {}, "gen": period(d) * int(GameWilds.setting("renew_gens")) + 1})   # (made for the period's first generation, so the find stays while the trader does)
 		if find != "" and not GameItems.item_def(find).is_empty() and not bool(GameItems.item_def(find).get("unique", false)):
 			var fkey := "find:" + find
 			if not sold_out(d, lm, fkey):

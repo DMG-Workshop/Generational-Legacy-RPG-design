@@ -106,7 +106,7 @@ static func door_offset(place: String, service: String, fallback: Variant) -> Va
 
 static func _build_underworld(dat: Dictionary) -> void:
 	var uw: Dictionary = dat["underworld"]
-	var shaft := Vector2i(int(uw["shaft"][0]), int(uw["shaft"][1]))
+	var shaft := GameWorldGen.home_point(int(uw["shaft"][0]), int(uw["shaft"][1]))   # (on a seeded home map, moved with the land)
 	var above := root_id()
 	for band in uw["bands"]:
 		var span := band_span(str(band))
@@ -124,7 +124,8 @@ static func _build_realms(dat: Dictionary) -> void:
 		var has_gate := gates.has(r)
 		var door := {}
 		if has_gate:
-			door = {"space": root, "x": int(gates[r][0]), "z": int(gates[r][1])}
+			var at := GameWorldGen.home_point(int(gates[r][0]), int(gates[r][1]))
+			door = {"space": root, "x": at.x, "z": at.y}
 		_add({"id": "realm/" + str(r), "kind": "realm", "name": GameRealms.name_of(str(r)), "parent": root if has_gate else "",
 			"place": "", "realm": str(r), "door": door, "radius": 0})
 
@@ -247,12 +248,15 @@ static func at_tile(x: int, z: int) -> String:
 	_build()
 	var best := root_id()
 	var best_d := 1e18
+	var past := float(GameWorldGen.data()["settings"]["water"]["clear_inner"])   # (the furthest a planned wall reaches past a town's ground)
 	for id in _order:
 		var s: Dictionary = _spaces[id]
 		if str(s["kind"]) != "area" or int(s["radius"]) <= 0:
 			continue
 		var dist := Vector2(x - int(s["door"]["x"]), z - int(s["door"]["z"])).length()
-		if dist <= float(s["radius"]) and dist < best_d:
+		if dist >= best_d:
+			continue
+		if dist <= float(s["radius"]) or (dist <= float(s["radius"]) + past and _in_planned_wall(str(s["place"]), x, z)):
 			best_d = dist
 			best = id
 	if best == root_id() and not _far.is_empty():
@@ -262,6 +266,12 @@ static func at_tile(x: int, z: int) -> String:
 				if _far.has(id):
 					return id
 	return best
+
+
+## Whether a tile is inside the wall of a town laid out by its plan (GameTownPlan): a plan's wall may reach a few tiles past the town's
+## round ground where a road comes in (a city's especially, wherever its roads leave), and what is inside the wall is the town's.
+static func _in_planned_wall(place: String, x: int, z: int) -> bool:
+	return place != "" and not GameTownPlan.home(place).is_empty() and GameWalls.inside(place, Vector2i(x, z))
 
 
 ## The interior whose door is on a tile of the open world ("" when none): a dungeon's door, a town service's or the family house's, the far
@@ -675,7 +685,7 @@ static func _validate_underworld(dat: Dictionary) -> Array:
 	var uw: Dictionary = dat["underworld"]
 	if not _tile_ok(uw.get("shaft")):
 		bad.append("spaces.json: the underworld's shaft must be a tile [x, z] of the open world")
-	elif GameWorldGen.in_anchor_ground(int(uw["shaft"][0]), int(uw["shaft"][1])):
+	elif GameWorldGen.in_authored_ground(int(uw["shaft"][0]), int(uw["shaft"][1])):
 		bad.append("spaces.json: the underworld's shaft is on a place's cleared ground")
 	var zone_ids: Array = []
 	for z in GameMine.data()["zones"]:
@@ -715,7 +725,7 @@ static func _validate_realms(dat: Dictionary) -> Array:
 		if not _tile_ok(gates[r]):
 			bad.append("spaces.json: the gate of '%s' must be a tile [x, z] of the open world" % r)
 			continue
-		if GameWorldGen.in_anchor_ground(int(gates[r][0]), int(gates[r][1])):
+		if GameWorldGen.in_authored_ground(int(gates[r][0]), int(gates[r][1])):
 			bad.append("spaces.json: the gate of '%s' is on a place's cleared ground" % r)
 		var key := "%d,%d" % [int(gates[r][0]), int(gates[r][1])]
 		if seen.has(key):

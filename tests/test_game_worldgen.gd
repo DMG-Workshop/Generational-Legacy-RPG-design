@@ -8,6 +8,7 @@ extends SceneTree
 
 var fails := 0
 var checks := 0
+var _gen := 0   # the world generation the tests below are run on: the authored map first (as an old save has it), then a new game's
 
 
 func ok(cond: bool, what: String) -> void:
@@ -34,12 +35,21 @@ func _run() -> void:
 	test_nodes()
 	test_chunks()
 	test_untouched()
+	# and the same land rules on a new game's map, laid out from the seed (GameHomeLand): its places stand elsewhere and its coast has
+	# bays, so a few bounds are its own (stated where they are checked)
+	_gen = GameWorldGen.WORLD_GEN
+	test_seed()
+	test_land()
+	test_sea()
 	print("worldgen tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
 
 func dyn(seed_value: int = 5) -> GameDynasty:
-	return GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = _gen
+	GameWorldGen.sync(d)
+	return d
 
 
 # ---------------------------------------------------------------- data
@@ -140,27 +150,34 @@ func test_bounds() -> void:
 
 func test_seed() -> void:
 	var d := dyn()
-	var other := dyn(99)
 	var same := 0
 	var differ_biome := 0
 	var differ_height := 0
+	# (each world is asked in turn, not tile by tile: on a new game's map another seed's land is another world, put in force when asked)
+	var first: Array = []
 	for i in 400:
-		var x := (i * 37) % 640
-		var z := (i * 91) % 640
-		var a := GameWorldGen.tile(d, x, z)
-		if GameWorldGen.tile(dyn(), x, z) == a:
+		first.append(GameWorldGen.tile(d, (i * 37) % 640, (i * 91) % 640))
+	var again := dyn()
+	for i in 400:
+		if GameWorldGen.tile(again, (i * 37) % 640, (i * 91) % 640) == first[i]:
 			same += 1
-		var b := GameWorldGen.tile(other, x, z)
+	var other := dyn(99)
+	for i in 400:
+		var a: Dictionary = first[i]
+		var b := GameWorldGen.tile(other, (i * 37) % 640, (i * 91) % 640)
 		if b["biome"] != a["biome"]:
 			differ_biome += 1
 		if b["height"] != a["height"]:
 			differ_height += 1
 	ok(same == 400, "the same seed gives the same world, tile for tile")
-	ok(differ_biome > 5 and differ_height > 300, "another seed gives another world (%d biomes and %d heights differ of 400)" % [differ_biome, differ_height])
-	# but the anchors stay where the map puts them, in their own biomes, whatever the seed
+	# (on a new game's map the places move with the seed and each town's flat ground moves with them, so fewer tiles of two seeds
+	# differ by chance in height alone than on the authored map, where the land is the only thing the seed changes)
+	ok(differ_biome > 5 and differ_height > (300 if _gen == 0 else 200), "world_gen %d: another seed gives another world (%d biomes and %d heights differ of 400)" % [_gen, differ_biome, differ_height])
+	# and every seed's anchors (where its world puts them: GameHomeLand) are in their own biomes and marked
 	var kept := 0
-	for a in GameWorldGen.anchors():
-		for dd in [d, other, dyn(7)]:
+	for dd in [d, other, dyn(7)]:
+		GameWorldGen.sync(dd)
+		for a in GameWorldGen.anchors():
 			var t := GameWorldGen.tile(dd, int(a["x"]), int(a["z"]))
 			if t["biome"] == a["biome"] and t["place"] == a["id"]:
 				kept += 1
@@ -212,7 +229,8 @@ func test_land() -> void:
 		max_step = maxi(max_step, step)
 		if step > 4:
 			big_steps += 1
-	ok(float(same) / pairs > 0.99, "biomes come in regions: %.1f%% of neighbours match" % (100.0 * same / pairs))
+	# (a new game's coast has beaches, a strip of its own biome along every shore, so a few more neighbours differ)
+	ok(float(same) / pairs > (0.99 if _gen == 0 else 0.98), "world_gen %d: biomes come in regions: %.1f%% of neighbours match" % [_gen, 100.0 * same / pairs])
 	ok(big_steps < 30 and max_step <= 14, "the land has no cliffs: %d steps over 4 and none over %d" % [big_steps, max_step])
 	# the biomes are what their data says
 	var hsum := {}
@@ -254,9 +272,10 @@ func test_sea() -> void:
 		var x := 60 + (i * 53) % 520
 		var z := 60 + (i * 131) % 520
 		inner += 1
-		if GameWorldGen.tile(d, x, z)["water"]:
+		# (a new game's coast has bays that reach in past x = 60: there only lakes and rivers are counted)
+		if GameWorldGen.tile(d, x, z)["water"] and (_gen == 0 or GameWorldGen.body_at(d.seed_value, x, z) != "sea"):
 			water += 1
-	ok(float(water) / inner < 0.1, "inland is mostly land: %.1f%% water" % (100.0 * water / inner))
+	ok(float(water) / inner < 0.1, "world_gen %d: inland is mostly land: %.1f%% water" % [_gen, 100.0 * water / inner])
 	ok(GameWorldGen.tile(d, 320, 320)["height"] > int(GameWorldGen.setting("sea_level")) - 3, "(the middle of the world is not under the sea)")
 
 

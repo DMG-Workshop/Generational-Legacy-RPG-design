@@ -43,6 +43,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameTownPlan.use(dyn.seed_value, dyn.town_gen)   # the towns of this dynasty's world (planned, or the authored ones of an old save)
 	var s := GameSandbox.new()
 	s.d = dyn
+	GameWorldGen.sync(dyn)   # (the dynasty's own world: its seed and world generation)
 	var w := GameSpaces.where(dyn)
 	var t := Vector2i(int(w["x"]), int(w["z"]))
 	if GameWorldGen.is_nowhere(t):

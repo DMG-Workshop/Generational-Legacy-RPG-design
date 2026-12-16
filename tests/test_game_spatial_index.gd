@@ -12,6 +12,9 @@ const LOCKED := {5: 2031769175, 1234: 792095869, 77: 778980313}
 # the places scanned, and checked below against the grid searched with several bucket sizes. Regenerate (only for a change to town plans or
 # to what a home map holds) by running this suite and copying its "DIGEST PLANNED" lines.
 const PLANNED := {5: 347119879, 1234: 1321495668, 77: 956877390}   # (retaken when each gate came to stand where its road crosses the wall)
+# And over a new game's home map, the places, land and water laid out from the seed (world generation 1) and the towns too: taken when it was
+# made. Regenerate (only for a change to how the home map is laid out) from this suite's "SEEDED DIGEST" lines.
+const SEEDED := {5: 1626242179, 1234: 254420955, 77: 877889192}
 
 var fails := 0
 var checks := 0
@@ -38,16 +41,18 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func dyn(seed_value: int, town_gen: int = 0) -> GameDynasty:
+func dyn(seed_value: int, town_gen: int = 0, gen: int = 0) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.town_gen = town_gen   # (0: an old save's towns, the authored ones LOCKED was taken over)
 	GameTownPlan.use(seed_value, town_gen)
+	d.world_gen = gen   # (0: an old save's home map, the authored one)
+	GameWorldGen.sync(d)
 	return d
 
 
 ## Everything the index answers, over a grid that takes in the home square, its sea and the land outside it.
-func _home_digest(seed_value: int, step: int = 9, town_gen: int = 0) -> int:
-	var d := dyn(seed_value, town_gen)
+func _home_digest(seed_value: int, step: int = 9, town_gen: int = 0, gen: int = 0) -> int:
+	var d := dyn(seed_value, town_gen, gen)
 	GameWorldGen.clear_surface()
 	var kinds: Array = GameWilds.data()["landmarks"].keys()
 	kinds.sort()
@@ -98,6 +103,11 @@ func test_locked() -> void:
 		GameWorldGen.data()["settings"]["index_cell"] = cell
 	GameSpatial.grid_from = was
 	GameWorldGen._invalidate_index()
+	GameTownPlan.use(5, 0)
+	for sd in SEEDED:
+		var seeded := _home_digest(sd, 9, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		print("SEEDED DIGEST ", sd, " ", seeded)
+		ok(seeded == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): every answer of the places is what the index gave when it was made (%d)" % [sd, seeded])
 	GameTownPlan.use(5, 0)
 
 
