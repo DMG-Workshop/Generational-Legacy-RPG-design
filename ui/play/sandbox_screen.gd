@@ -2233,20 +2233,71 @@ func _warm_trips(centre: Vector2, radius: float) -> void:
 		_trips_warm[tk] = true   # every trip of this town is known
 
 
-## The small boxes the 2.5D view still stands in for loot lying where the dead fell (the camp, caravans, stalls, trial sites, waygates
-## and entrances are the view's props since batch 3: `_props_3d`).
+## The loot lying where the dead fell in sight, for the 2.5D view to draw as small models by its shape, in its rarity's colour, a beam
+## over the rare (the camp, caravans, stalls, trial sites, waygates and entrances are the view's props since batch 3: `_props_3d`).
 func _markers_3d() -> Array:
-	var d: GameDynasty = app.dynasty
-	var view: Rect2i = view3d.visible_tiles
 	var out: Array = []
-	for p in GameDrops.lying(d):
-		if view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))):
-			out.append({"kind": "drop", "x": float(p["x"]), "z": float(p["z"])})
+	for p in _drops_3d():
+		out.append({"kind": "drop", "x": float(p["x"]), "z": float(p["z"]), "shape": GameDrops.shape_of(p), "color": DropArt.color_of(p), "beam": GameDrops.beams(p)})
 	return out
 
 
-## What is drawn over the 2.5D view: the route and the mark where a click walks to, the creatures' level tags, the speech bubbles and a
-## click's name tag, each placed with World3DView.project (the night's light and tint are the 3D view's own).
+## The drops lying within the 2.5D view's tiles.
+func _drops_3d() -> Array:
+	var view: Rect2i = view3d.visible_tiles
+	return GameDrops.lying(app.dynasty).filter(func(p): return view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))))
+
+
+## Where each drop's rarity word goes over the 2.5D view, as from above (only once a tile is `label_min_cell` pixels wide): [{drop, at
+## (in the screen's map, so with `origin`)}].
+func drop_tags_3d() -> Array:
+	var v := view3d
+	var out: Array = []
+	if v == null or sb.space != "world" or v.px_per_unit < float(GameDrops.setting("label_min_cell")):
+		return out
+	for p in _drops_3d():
+		var x := float(p["x"])
+		var z := float(p["z"])
+		out.append({"drop": p, "at": Vector2(0, BAR) + v.project(x, z, v.stand_y(x, z)) + Vector2(0, v.px_per_unit * 0.43)})
+	return out
+
+
+## Where each signpost's name tag goes over the 2.5D view: the posts `RoadsideArt.tags_near` the heir shows from above (on the ground
+## floor of the open world only, as from above), each with its bottom middle over the top of its post's card: [{post, alpha, at (in
+## the screen's map)}].
+func signpost_tags_3d() -> Array:
+	var v := view3d
+	var out: Array = []
+	if v == null or sb.space != "world" or sb.storey() != 0:
+		return out
+	var post_h := float(World3DView.setting("decor")["standing"]["signpost"])
+	for t in RoadsideArt.tags_near(app.dynasty, sb.heir_point()):
+		var pos: Vector2 = t["pos"]
+		out.append({"post": t["post"], "alpha": t["alpha"], "at": Vector2(0, BAR) + v.project(pos.x, pos.y, v.stand_y(pos.x, pos.y) + post_h) - Vector2(0, 2.0)})
+	return out
+
+
+## Where the goal's arrow goes over the 2.5D view: its tile's middle projected at its ground (or, out of the chunks' tiles, at the
+## focus's height: the view is orthographic, so it still lies the right way on the screen), and GoalView.mark_at of it, the marker over
+## the tile or the arrow at the edge: {tile, p, mark} (in the screen's map), {} for no goal, a map pin (which wins) or off the open world.
+func goal_mark_3d() -> Dictionary:
+	var v := view3d
+	if v == null or sb.space != "world":
+		return {}
+	var tile := GoalView.world_tile(app.dynasty)
+	if tile == GameGoal.NONE:
+		return {}
+	var gx := float(tile.x) + 0.5
+	var gz := float(tile.y) + 0.5
+	var gy := v.stand_y(gx, gz) if v.visible_tiles.has_point(tile) else v.focus.y
+	var origin := Vector2(0, BAR)
+	var p := origin + v.project(gx, gz, gy)
+	return {"tile": tile, "p": p, "mark": GoalView.mark_at(p, GoalView.world_rect(overlay, origin, Vector2(size.x, size.y - BAR)))}
+
+
+## What is drawn over the 2.5D view: the route and the mark where a click walks to, the creatures' level tags, the speech bubbles, the
+## drops' rarity words, the signposts' name tags, the goal's arrow and a click's name tag, each placed with World3DView.project (the
+## night's light and tint are the 3D view's own).
 func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	var v := view3d
 	var cell: float = v.px_per_unit
@@ -2261,6 +2312,13 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
 	_paint_bubbles(c)
+	for t in drop_tags_3d():   # the drops' rarity words, the signposts' tags and the goal's arrow, as from above
+		DropArt.paint_tag(c, t["drop"], t["at"])
+	for t in signpost_tags_3d():
+		RoadsideArt.paint_tag(c, t["post"], t["at"], float(t["alpha"]), RoadsideArt.tag_font_size(zoom))
+	var gm := goal_mark_3d()
+	if not gm.is_empty():
+		GoalView.paint_world_at(c, gm["p"], sb.heir, Vector2(0, BAR), Vector2(size.x, size.y - BAR), cell)
 	if mode == "build":   # the piece's cell (or the house's plot) at the storey being built on, green where it may go
 		var lift := World3DView.storey_lift(sb.build_level)
 		var cell_t: Vector2i = sb.heir + facing_dir

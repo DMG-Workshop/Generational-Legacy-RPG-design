@@ -131,6 +131,8 @@ const LOOK_SHOTS := [
 	["world_25d_rain", DESKTOP, false, "world25d_rain"],
 	["world_25d_interior", DESKTOP, false, "world25d_interior"],
 	["world_25d_camp", DESKTOP, false, "world25d_camp"],
+	["world_25d_drops", DESKTOP, false, "world25d_drops"],
+	["world_25d_roadside", DESKTOP, false, "world25d_roadside"],
 	["world_ride", DESKTOP, false, "world_ride:horse"],
 	["world_25d_ride", DESKTOP, false, "world25d_ride:wolf"],
 	["world_25d_ride_drake", DESKTOP, false, "world25d_ride:drake"],
@@ -485,7 +487,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -704,6 +706,27 @@ func _select_tab(n: Node, name: String) -> void:
 		_select_tab(c, name)
 
 
+## (look-only) The nearest tile to `from` with flat, dry open ground round it (no tree, rock or town) where the drops' row lies, so
+## nothing stands in front of them in 2.5D.
+func _clear_spot(from: Vector2i) -> Vector2i:
+	for r in 40:
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var at := from + Vector2i(dx, dz)
+				var h := int(GameWorldGen.tile(d, at.x, at.y)["height"])
+				var ok := true
+				for z in range(at.y - 3, at.y + 5):
+					for x in range(at.x - 7, at.x + 8):
+						var t := GameWorldGen.tile(d, x, z)
+						if not ok or t["water"] or not (t["node"] as Dictionary).is_empty() or GameSandbox.in_town(x, z) or absi(int(t["height"]) - h) > 1:
+							ok = false
+				if ok:
+					return at
+	return from
+
+
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
 	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
@@ -791,7 +814,25 @@ func _open_world(what: String) -> void:
 			scr.sb.creatures.append(ag)
 		scr.sb.use_smoke()
 		scr._refresh_panes()
-	if what == "drops":   # (look-only) loot of every kind and rarity lying on the ground by the heir, one with its time nearly out
+	if what in ["roadside", "roadside_night", "world25d_drops", "world25d_roadside"]:   # (look only) a road with its signpost, a caravan passing and a camp at night (in 2.5D by day, by the post)
+		var found := false
+		for k in 2000:
+			d.world_seconds = float(k) * 3.0
+			for st in GameCaravans.out(d):
+				for p in GameRoads.posts(d):
+					if str(p["kind"]) != "gate" and Vector2(float(p["x"]) + 0.5, float(p["z"]) + 0.5).distance_to(Vector2(float(st["x"]), float(st["z"]))) < 5.0 and not found:
+						found = true
+						scr.sb.heir = Vector2i(int(p["x"]) + (7 if what in ["roadside", "world25d_drops"] else 2), int(p["z"]) + 3)
+			if found:
+				break
+		if what == "roadside_night":
+			d.world_seconds = 105.0
+			scr.sb.camp = {"x": scr.sb.heir.x - 1, "z": scr.sb.heir.y, "since": d.world_seconds, "rests": 2, "cooks": 2}
+		scr.sb.refresh()
+		scr.sb.creatures.clear()
+	if what == "drops" or what == "world25d_drops":   # (look-only) loot of every kind and rarity lying on the ground by the heir, one with its time nearly out (in 2.5D on open ground by a road)
+		if what == "world25d_drops":
+			scr.sb.heir = _clear_spot(scr.sb.heir)
 		var at2: Vector2 = scr.sb.heir_point()
 		scr.sb.creatures.clear()
 		var seen := {}
@@ -814,25 +855,9 @@ func _open_world(what: String) -> void:
 			p["sick"] = []
 		d.drops = row
 		d.world_seconds = 5.0
-	if what in ["roadside", "roadside_night"]:   # (look only) a road with its signpost, a caravan passing and a camp at night
-		var found := false
-		for k in 2000:
-			d.world_seconds = float(k) * 3.0
-			for st in GameCaravans.out(d):
-				for p in GameRoads.posts(d):
-					if str(p["kind"]) != "gate" and Vector2(float(p["x"]) + 0.5, float(p["z"]) + 0.5).distance_to(Vector2(float(st["x"]), float(st["z"]))) < 5.0 and not found:
-						found = true
-						scr.sb.heir = Vector2i(int(p["x"]) + (2 if what == "roadside_night" else 7), int(p["z"]) + 3)
-			if found:
-				break
-		if what == "roadside_night":
-			d.world_seconds = 105.0
-			scr.sb.camp = {"x": scr.sb.heir.x - 1, "z": scr.sb.heir.y, "since": d.world_seconds, "rests": 2, "cooks": 2}
-		scr.sb.refresh()
-		scr.sb.creatures.clear()
 	if what == "turned":   # the heir faces left (the art faces right): a turned figure must stand on its shadow, as an unturned one does
 		scr.facing_dir = Vector2i(-1, 0)
-	scr.zoom = 1.6 if what == "airship" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else (1.5 if what == "gate" else 0.75)))
+	scr.zoom = 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else (1.5 if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
 	if what.begins_with("far_") or what == "river":   # (the river is far from where the screen opened: its tiles are filled a few a frame)

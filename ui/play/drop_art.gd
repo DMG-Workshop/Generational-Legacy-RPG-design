@@ -48,6 +48,11 @@ static func paint(c: CanvasItem, p: Dictionary, at: Vector2, cell: float, dim: C
 		_label(c, tag_of(p), rest + Vector2(0, cell * 0.28), col, dim.a)
 
 
+## A drop's rarity word and mark (`tag_of`) centred under `at`, as `paint` writes it under the drop (the 2.5D view's overlay uses it).
+static func paint_tag(c: CanvasItem, p: Dictionary, at: Vector2, alpha: float = 1.0) -> void:
+	_label(c, tag_of(p), at, color_of(p), alpha)
+
+
 static func _shadow(c: CanvasItem, at: Vector2, r: float) -> void:
 	c.draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
 	c.draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.3))
