@@ -1,5 +1,5 @@
 {
-  "note": "Creatures of the realms (roadmap item 58; core/game/game_realms.gd, checked by tools/check_data.gd). Every creature belongs to a realm: `of` names the ones that are not of the home realm (`settings.home`), and a creature that is not listed is of home. A creature of another realm is rarer at home and sells for `foreign_value_mult` there. THE WORLDS ARE JOINED BY GATES: each realm but home has a gate, open once its flag `gate_<realm>` is set (`settings.gate_prefix`; `GameRealms.open_gate`, which the Standing Stones event opens for the Verdant Court). A kept creature is taken to a realm (`move`) only through the open gates of the realms it leaves and enters; there it is unsettled (`unsettled`: it costs more to keep, sours faster, works and breeds less) until it has lived there `adapt_years` of that realm, unless that realm is one of its own; home never needs adapting to. Young of parents of two different realms carry both (`realms`) and take the mark of each world (`marks`, at most `max_marks`), and only while both gates are open. A mark changes the same numbers a trait does. The mark of an unstable realm (the Void, the Dreaming) is unstable: each year it is awake with `awake_chance`, rolled on dice keyed on the dynasty seed, the year, the creature and the mark, never the dynasty's; while dormant it does nothing. The Verdant Court's creatures are the thornhound, the moss stag and the glimmer moth. TIME: each realm has a `flow` (its years for each year at home: 1 at home, 0.5 in the Verdant Court and the Dreaming, 0.25 in the Void, 1.5 in the Elemental Planes); a creature kept in a realm ages, costs keep, works and adapts by that realm's years, so a pen there lives at its realm's pace. Not built: gates to any other realm (their flags are read but nothing opens them), a screen that takes a creature across, and a screen that shows a creature's realm or its flow.",
+  "note": "Creatures of the realms (roadmap item 58; core/game/game_realms.gd, checked by tools/check_data.gd). Every creature belongs to a realm: `of` names the ones that are not of the home realm (`settings.home`), and a creature that is not listed is of home. A creature of another realm is rarer at home and sells for `foreign_value_mult` there. THE WORLDS ARE JOINED BY GATES: each realm but home has a gate, open once its flag `gate_<realm>` is set (`settings.gate_prefix`; `GameRealms.open_gate`, which the Standing Stones event opens for the Verdant Court). A kept creature is taken to a realm (`move`) only through the open gates of the realms it leaves and enters; there it is unsettled (`unsettled`: it costs more to keep, sours faster, works and breeds less) until it has lived there `adapt_years` of that realm, unless that realm is one of its own; home never needs adapting to. Young of parents of two different realms carry both (`realms`) and take the mark of each world (`marks`, at most `max_marks`), and only while both gates are open. A mark changes the same numbers a trait does. The mark of an unstable realm (the Void, the Dreaming) is unstable: each year it is awake with `awake_chance`, rolled on dice keyed on the dynasty seed, the year, the creature and the mark, never the dynasty's; while dormant it does nothing. The Verdant Court's creatures are the thornhound, the moss stag and the glimmer moth. TIME: each realm has a `flow` (its years for each year at home: 1 at home, 0.5 in the Verdant Court and the Dreaming, 0.25 in the Void, 1.5 in the Elemental Planes); a creature kept in a realm ages, costs keep, works and adapts by that realm's years, so a pen there lives at its realm's pace. THE SCREEN: the Realms screen (ui/play/realms_panel.gd, opened from the Chronicle's Creatures tab once a gate is open or a creature lives away) lists the open realms with their time and every kept creature with where it lives, and sends one across through `move`; its words are the `text` keys GameRealms.SCREEN_TEXT names, each checked with the blanks it must fill.",
   "settings": {
     "home": "material",
     "linked": true,
@@ -52,6 +52,29 @@
     "sleeps": "The mark on {name} goes quiet: {mark}.",
     "born_marked": "{name} carries two worlds: {marks}.",
     "gate_shut": "The way to {realm} is shut. Nothing crosses it yet.",
-    "gate_open": "The way to {realm} is open: creatures and heirs can cross to it now."
+    "gate_open": "The way to {realm} is open: creatures and heirs can cross to it now.",
+    "panel_title": "Realms of House {house}",
+    "panel_button": "Realms: where the creatures live",
+    "panel_about": "A kept creature can be sent through an open gate to another realm, and lives there by that realm's time. Until it has settled where it lives it costs more to keep, sours faster, and works and breeds less. Mating and carrying young keep home's time wherever it lives.",
+    "realms_head": "The open realms",
+    "realm_kept": "Kept here: {n}.",
+    "realm_settle": "A creature not of this realm needs {span} of this realm's time to settle here.",
+    "flow_same": "Time runs as it does at home.",
+    "flow_slow": "Time runs slow: {years} years pass here for each year at home, so a creature kept here ages, costs its keep, works and settles more slowly.",
+    "flow_fast": "Time runs fast: {years} years pass here for each year at home, so a creature kept here ages, costs its keep, works and settles sooner.",
+    "shut_one": "The gate of one other realm is still shut: nothing crosses it yet.",
+    "shut_many": "The gates of {n} other realms are still shut: nothing crosses them yet.",
+    "no_way": "No gate to another realm is open yet, so every creature stays at home.",
+    "kept_head": "The kept creatures",
+    "none_kept": "No creature is kept.",
+    "lives_in": "Lives in {realm}.",
+    "lives_pace": "Lives in {realm}, where {years} years pass for each year at home.",
+    "of_line": "It is {of}.",
+    "unsettled": "Not settled yet: {span} more there before it is at ease.",
+    "settled_away": "Settled there.",
+    "loses": "Sending it on loses the {span} it has spent settling.",
+    "send": "Send to {realm}",
+    "span_one": "{n} year",
+    "span_many": "{n} years"
   }
 }
