@@ -7,6 +7,9 @@ extends RefCounted
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const LootPop := preload("res://ui/play/loot_pop.gd")
+const BLINK_ALPHA := 0.45   # how much of a drop shows in the dim half of a blink
+const BLINK_STEPS := 4.0    # halves of a blink a second
+const PHASE_STEP := 0.37    # how far out of step (of a bob) each of seven drops in a row is
 
 
 ## The mark and word a drop wears: "* Rare", or "Common".
@@ -20,16 +23,43 @@ static func color_of(p: Dictionary) -> Color:
 	return LootPop.info(GameDrops.rarity_of(p))["color"]
 
 
+## The clock a drop's bob and blink run on (seconds of the real clock), the same in both views.
+static func clock() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Whether drops move at all: not with reduced motion (read once a frame, not once a drop: it is a read of the settings file).
+static func motion_on() -> bool:
+	return UiSettings.motion_time(1.0) > 0.0
+
+
+## How far the drop `uid` is lifted off its rest by the soft bob at `seconds` of `clock` (`bob_hz` times a second, `bob_tiles` high,
+## each drop a little out of step with its neighbours): in tiles, up is more; 0 when not `live` (`motion_on`). The view from above
+## draws it as a screen offset (down is more, so it takes the negative), the 2.5D view lifts the model by it.
+static func lift(uid: int, seconds: float, live: bool) -> float:
+	if not live:
+		return 0.0
+	var hz := float(GameDrops.setting("bob_hz"))
+	return -sin((seconds * hz + float(uid % 7) * PHASE_STEP) * TAU) * float(GameDrops.setting("bob_tiles"))
+
+
+## How much of a drop shows at `seconds` of `clock` with `left` seconds of the world clock before it is gone: in its last
+## `fade_seconds` it blinks (BLINK_STEPS times a second it turns between BLINK_ALPHA and whole), with motion on (`live`) only.
+static func blink_alpha(left: float, seconds: float, live: bool) -> float:
+	if left < float(GameDrops.setting("fade_seconds")) and live and int(seconds * BLINK_STEPS) % 2 == 0:
+		return BLINK_ALPHA   # about to go: it blinks
+	return 1.0
+
+
 ## Draws one drop with its feet at `at` (a screen point), on a tile `cell` pixels wide, tinted by `dim` (the night), at `seconds` of
 ## the real clock (the bob), with `left` seconds of the world clock before it is gone.
 static func paint(c: CanvasItem, p: Dictionary, at: Vector2, cell: float, dim: Color, seconds: float, left: float) -> void:
-	var live := UiSettings.motion_time(1.0) > 0.0
-	var fade := float(GameDrops.setting("fade_seconds"))
-	if left < fade and live and int(seconds * 4.0) % 2 == 0:
-		dim = Color(dim.r, dim.g, dim.b, 0.45)   # about to go: it blinks
+	var live := motion_on()
+	var blink := blink_alpha(left, seconds, live)
+	if blink < 1.0:
+		dim = Color(dim.r, dim.g, dim.b, blink)
 	var col := color_of(p)
-	var hz := float(GameDrops.setting("bob_hz"))
-	var bob := sin((seconds * hz + float(int(p["uid"]) % 7) * 0.37) * TAU) * float(GameDrops.setting("bob_tiles")) * cell if live else 0.0
+	var bob := -lift(int(p["uid"]), seconds, live) * cell
 	var rest := at + Vector2(0, cell * 0.15)
 	_shadow(c, rest, cell * 0.28)
 	var up := rest + Vector2(0, bob - cell * 0.12)

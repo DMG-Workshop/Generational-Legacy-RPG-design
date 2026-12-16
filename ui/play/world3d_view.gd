@@ -11,7 +11,7 @@
 ## houses, with the inside and its people under it); the town walls, towers and gates from WallArt's pictures, stippled away where they
 ## stand between the camera and the heir, the leaves across a shut gate; the family's built pieces as blocks of their glyphs on the
 ## ground and every storey, their storeys and roofs lifting as the town's do, and a storey shown with the ground dimmed (`set_level`);
-## loot on the ground as small models by its shape (`set_markers`); and, still as stand-ins, nodes as upright cards of their glyphs. The light and its tint follow
+## loot on the ground as small models by its shape (`set_markers`) that bob and blink as from above (`animate_drops`); and, still as stand-ins, nodes as upright cards of their glyphs. The light and its tint follow
 ## GameDay.look, and windows glow at night. All numbers are data/art/world3d.json.
 ##
 ## A rendering node: it reads the dynasty and draws, never changes it, draws no die. `project` and `pick` are the maths the screen's
@@ -27,6 +27,7 @@ const SkyNode := preload("res://ui/play/world3d_sky.gd")
 const Rooms := preload("res://ui/play/world3d_rooms.gd")
 const Dungeon := preload("res://ui/play/world3d_dungeon.gd")
 const Mine := preload("res://ui/play/world3d_mine.gd")
+const DropArt := preload("res://ui/play/drop_art.gd")
 const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const WHITE := "__white"
@@ -83,7 +84,15 @@ var sun: DirectionalLight3D
 var env: Environment
 var terrain: Node3D             # the chunks
 var figures_root: Node3D        # the billboards
-var markers: MeshInstance3D     # what lies on the ground (the drops), rebuilt when it changes
+var markers: MeshInstance3D     # what lies on the ground that is no drop model (placeholder boxes), rebuilt when it changes
+var drop_nodes: Array[MeshInstance3D] = []   # the drops' models, one node each (children of `markers`), kept and reused; the first `drop_count` show
+var drop_count := 0
+var _drop_base := PackedFloat32Array()   # each shown drop's foot height (drawn numbers), its uid (the bob's step) and when it goes (world clock)
+var _drop_uid := PackedInt32Array()
+var _drop_until := PackedFloat64Array()
+var motion := true                       # things move: no reduced motion (read at each sync; the camera's ease, the drops' bob and blink)
+var _drop_meshes := {}                   # "shape|colour" -> a drop's model standing at (0, 0, 0), shared by every drop that looks so
+var _mat_blink: StandardMaterial3D       # a drop's model in the dim half of its blink (DropArt.BLINK_ALPHA of it shows)
 var beams: MeshInstance3D       # the columns of light over the drops that beam (a child of `markers`)
 var chunks := {}                # Vector2i chunk -> Node3D (children: ground, water, nodes, props)
 var sprites := {}               # figure key -> Sprite3D
@@ -421,6 +430,10 @@ func setup(dyn: GameDynasty) -> void:
 	_mat_nodes.metallic_specular = 0.0
 	_mat_nodes.cull_mode = BaseMaterial3D.CULL_DISABLED
 	markers.material_override = _mat_plain
+	_mat_blink = _mat_plain.duplicate() as StandardMaterial3D
+	_mat_blink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_blink.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	_mat_blink.albedo_color = Color(1, 1, 1, DropArt.BLINK_ALPHA)
 	var mat_beam := StandardMaterial3D.new()
 	mat_beam.vertex_color_use_as_albedo = true
 	mat_beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -510,7 +523,8 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 	rebase(wanted_origin(target.x, target.y))
 	var tl := lv(target.x, target.y)
 	var goal := Vector3(tl.x, stand_y(target.x, target.y) + storey_lift(level), tl.y)
-	var follow := UiSettings.motion_time(float(setting("follow_seconds")))
+	motion = DropArt.motion_on()   # (the settings file is read once a frame, here)
+	var follow := float(setting("follow_seconds")) if motion else 0.0
 	_jumped = _rebased or not _started or Vector2(focus.x - goal.x, focus.z - goal.z).length() > float(setting("snap_tiles"))
 	if _jumped or follow <= 0.0 or dt <= 0.0:
 		focus = goal
@@ -2517,11 +2531,12 @@ func _ghost(key: String, s: Sprite3D) -> void:
 	g.modulate = Color(c.r, c.g, c.b, float(setting("figures")["xray_alpha"]))
 
 
-## What lies on the ground: [{kind (a `markers` entry), x, z, w?, h? (tiles; else the kind's size), shape?, color?, beam?}]. One with a
-## `shape` of the data's `drops.shapes` (GameDrops.shape_of: bundle, coins, gem or egg) is a small model in `drops`' colours with its
-## rarity's `color` on it (`drop_faces`), and one that beams has a column of light over it in `beams`; anything else is its kind's
-## placeholder box. Built again only when the list changes. The markers' meta `shapes` counts the models by shape, `spots` holds each
-## one's foot (drawn numbers) and `beams` how many beam.
+## What lies on the ground: [{kind (a `markers` entry), x, z, w?, h? (tiles; else the kind's size), shape?, color?, beam?, uid?, until?}].
+## One with a `shape` of the data's `drops.shapes` (GameDrops.shape_of: bundle, coins, gem or egg) is a small model in `drops`' colours
+## with its rarity's `color` on it (`drop_faces`), a node of its own in `drop_nodes` so it can bob and blink (`animate_drops`, by its
+## `uid` and the world clock's `until`, when it goes), and one that beams has a column of light over it in `beams` (which stays still,
+## as from above); anything else is its kind's placeholder box in `markers`' mesh. Built again only when the list changes. The
+## markers' meta `shapes` counts the models by shape, `spots` holds each one's foot (drawn numbers) and `beams` how many beam.
 func set_markers(list: Array) -> void:
 	var key := str(list.hash())
 	if key == _marker_key:
@@ -2537,6 +2552,10 @@ func set_markers(list: Array) -> void:
 	var lit := 0
 	var shapes := {}
 	var spots: Array = []
+	drop_count = 0
+	_drop_base.resize(0)
+	_drop_uid.resize(0)
+	_drop_until.resize(0)
 	for m in list:
 		var x := float(m["x"])
 		var z := float(m["z"])
@@ -2546,7 +2565,7 @@ func set_markers(list: Array) -> void:
 		if (dd["shapes"] as Dictionary).has(shape):
 			var foot := Vector3(ml.x, base, ml.y)
 			var col: Color = m.get("color", Color.WHITE)
-			made += drop_faces(st, foot, shape, col)
+			_drop_node(foot, shape, col, int(m.get("uid", 0)), float(m.get("until", INF)))
 			shapes[shape] = int(shapes.get(shape, 0)) + 1
 			spots.append(foot)
 			if bool(m.get("beam", false)):
@@ -2561,11 +2580,61 @@ func set_markers(list: Array) -> void:
 		var dd2 := float(m.get("h", sz))
 		var c := _rgb(spec["color"])
 		made += box(st, Vector3(ml.x - w * 0.5, base, ml.y - dd2 * 0.5), Vector3(ml.x + w * 0.5, base + float(spec["height"]), ml.y + dd2 * 0.5), c, c.darkened(0.25))
+	for i in range(drop_count, drop_nodes.size()):   # those no longer wanted wait, hidden, for the next drops
+		drop_nodes[i].visible = false
+		drop_nodes[i].mesh = null
 	markers.mesh = st.commit() if made > 0 else null
 	beams.mesh = bst.commit() if lit > 0 else null
 	markers.set_meta("shapes", shapes)
 	markers.set_meta("spots", spots)
 	markers.set_meta("beams", lit)
+
+
+## Shows the next drop's model (`drop_count`) standing at `foot`: a kept node if there is one, its model shared with every drop of
+## the same shape and colour.
+func _drop_node(foot: Vector3, shape: String, col: Color, uid: int, until: float) -> void:
+	var mk := "%s|%s" % [shape, col.to_html()]
+	var mesh: ArrayMesh = _drop_meshes.get(mk)
+	if mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var _faces := drop_faces(st, Vector3.ZERO, shape, col)
+		mesh = st.commit()
+		_drop_meshes[mk] = mesh
+	if drop_count == drop_nodes.size():
+		var n := MeshInstance3D.new()
+		n.name = "Drop%d" % drop_count
+		n.material_override = _mat_plain
+		markers.add_child(n)
+		drop_nodes.append(n)
+	var node: MeshInstance3D = drop_nodes[drop_count]
+	node.mesh = mesh
+	node.position = foot
+	node.material_override = _mat_plain
+	node.visible = true
+	_drop_base.append(foot.y)
+	_drop_uid.append(uid)
+	_drop_until.append(until)
+	drop_count += 1
+
+
+## Moves the drops as the view from above does (DropArt.lift and DropArt.blink_alpha, on the same clock, DropArt.clock): each model
+## lifted by its soft bob, raised by drops.json's `bob_tiles` so the bob's low just touches the ground (as from above, where a drop
+## hovers over its shadow; tiles times `drops.scale`, as the models are) and, in its last `fade_seconds` before `until` (the world
+## clock's `now`), blinking to DropArt.BLINK_ALPHA; with reduced motion (`motion`, as the last sync read it) neither. Called every
+## frame, after the sync; it makes nothing.
+func animate_drops(seconds: float, now: float) -> void:
+	if drop_count == 0:
+		return
+	var live := motion
+	var k := float(setting("drops")["scale"])
+	var rest := float(GameDrops.setting("bob_tiles")) if live else 0.0
+	for i in drop_count:
+		var n := drop_nodes[i]
+		n.position.y = _drop_base[i] + (DropArt.lift(_drop_uid[i], seconds, live) + rest) * k
+		var mat := _mat_plain if DropArt.blink_alpha(_drop_until[i] - now, seconds, live) >= 1.0 else _mat_blink
+		if n.material_override != mat:
+			n.material_override = mat
 
 
 ## A drop's model standing at `foot` (drawn numbers, on the ground): a chest-like bundle (wood, a lighter lid, a dark band at the lid
