@@ -115,9 +115,6 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   pointed at (`UiSkin.dress_popup`); name tags and speech bubbles are plates; the tutorial tip strip dresses itself as a plate when it
   enters the tree on a wide window with a mouse. `UiSkin.hud_active(host)` is the test (not a pane, so it does not ask for the pane meta).
   The `hud` block of `skin.json` holds the sizes and `UiSkin.validate` checks it, with more contrast pairs for the keys and the gold.
-- **Not built yet:** the title and life screens, icon outlines for items and creatures, panels' own inner boxes (a `Kit.panel` inside a pane
-  stays dark), a touch version of the skin, panel buttons in the header (the ring and the Menu slot open the panels), and the pixel font
-  (done afterwards: see Pixel font).
 - **Pixel font:** Silkscreen (`assets/fonts`, OFL) for ribbon titles, bar words, plate and badge text, buttons, tabs and headings, through `UiSkin.font_for`, `font_size_for`, `dress_font` and `pick`; sizes snap to whole multiples of the font's pixel at the player's text size and fall back to the engine's font where none is near; `body` text never uses it; high contrast takes the bold face; the Plain font option turns it off. `tests/test_game_skin_font.gd`.
 - **Step 2, big panels:** the house, chronicle, shops, quest board, tavern and the skill tree's side column draw with `PanelSkin`
   (`ui/play/panel_skin.gd`) when they are a skinned pane: each row or card is an inset slot with its text on the slot's brown (palette `slot_dim`,
@@ -135,7 +132,6 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   why. Opened from a house that is a pane, the workshop, heirlooms and trials open as panes too (`HousePanel._open_over`). Every key is a
   raised parchment key; a compact window, a touch screen and the full-screen overlays keep the old look and the old rich layout exactly
   (the workshop stays one long list). `tests/test_game_skin_overlays_a.gd` checks.
-  touch screen). Not yet: the workshop, heirlooms, trials and looks panels (they get the pane's face and labels but keep dark inner boxes).
 - **Step 2, overlays part B:** the chronicle's Statistics and Ages tabs are stacks of parchment cards, each with a small crimson ribbon heading
   and inset rows (name at the left, numbers right-aligned in a column, a segmented bar for causes of death and gold); the Creatures tab has an
   inset slot per creature and raised keys (and the market's); the tavern's Hire, Skill tree and Dismiss keys are raised and a member's health and
@@ -156,7 +152,6 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   plates and the party strip's chips are slim segmented bars, red for health and blue for mana (no picture at this size: the numbers are
   on the plate). A compact window or a touch screen keeps the older dark look, as the panes do. Not done: the party strip's chip faces
   (they keep their state colours as edges on a slot-coloured face), the top bar's title and Auto-battle row, the foe name plates.
-- **Not built yet:** the title and life screens, the action bar and header (the wooden header texture exists but is not drawn), the
 - **Step 2, the full-screen text screens:** the title, the life screen, the succession and ending screens and the menu and controls panels wear the
   skin on every device (`SkinScreen.apply`, `UiSkin.screen_active`, the data's `screens`): a night-sky backdrop (colour bands, a tile of stars, a
   strip of hills; still, so nothing to turn off for reduced motion), parchment panels with ink text, crimson ribbon titles, wooden planks of the
@@ -165,9 +160,9 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   at 125%; the buttons keep their fingertip height. The contrast of headings on the sky, coloured news on the well and the text of planks and
   fields is checked in both palettes by `UiSkin.validate`. The overlay panels opened from the life screen (shops, the chronicle, the house) keep
   their own look until they are done.
-- **Not built yet:** the action bar and header (the wooden header texture exists but is not drawn), the
-  ring and thing menu, icon outlines, panels' own inner boxes (a `Kit.panel` inside a pane stays dark), a touch version of the skin,
-  and the pixel font (done afterwards: see Pixel font).
+- **Not built yet:** icon outlines for items and creatures, panel buttons in the header (the ring and the Menu slot open the panels), a
+  touch version of the skin, and the parts each step above lists as not done. Built since the earlier lists: the title and life screens,
+  the header and action bar, the ring and thing menu, the overlay panels and the pixel font.
 
 The touch layout keeps its current interface until a touch version of the skin is designed (`docs/MOBILE.md`).
 

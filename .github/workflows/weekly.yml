@@ -3,6 +3,8 @@ name: Weekly build
 # Every Monday: the smoke play (a seeded life through the real screens), every game suite and the data check, then
 # the Windows exe, kept for 14 days as the week's build to play through with docs/PLAYTEST.md. It also starts by
 # hand from the Actions tab. It does not touch release.yml, which stays a manual and release-triggered build.
+# A matrix may have at most 256 jobs, so the suites are grouped the same way as in tests.yml: once there are
+# more than 240, neighbouring suites share a job (the job name lists them).
 
 on:
   schedule:
@@ -53,8 +55,9 @@ jobs:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          list=$(ls tests/test_game_*.gd tests/test_round_determinism.gd | sed 's#^tests/##; s#\.gd$##' | grep -E '^[a-z0-9_]+$' | jq -R . | jq -sc .)
+          list=$(ls tests/test_game_*.gd tests/test_round_determinism.gd | sed 's#^tests/##; s#\.gd$##' | grep -E '^[a-z0-9_]+$' | jq -R . | jq -sc '(length / 240 | ceil) as $k | [range(0; length; $k) as $i | .[$i:$i+$k] | join(" ")]')
           echo "suites=$list" >> "$GITHUB_OUTPUT"
+          echo "$list"
 
   test:
     name: ${{ matrix.suite }}
@@ -70,14 +73,19 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Run the suite
         env:
-          SUITE: ${{ matrix.suite }}
+          SUITES: ${{ matrix.suite }}
         run: |
           set -o pipefail
-          godot --headless --path . -s "res://tests/${SUITE}.gd" 2>&1 | tee suite.log
-          if grep -q 'SCRIPT ERROR' suite.log; then
-            echo "::error::${SUITE} printed a script error; the checks after it did not run."
-            exit 1
-          fi
+          failed=0
+          for SUITE in ${SUITES}; do
+            godot --headless --path . -s "res://tests/${SUITE}.gd" 2>&1 | tee suite.log || failed=1
+            # A suite can exit 0 after a script error and silently skip the checks that follow it.
+            if grep -q 'SCRIPT ERROR' suite.log; then
+              echo "::error::${SUITE} printed a script error; the checks after it did not run."
+              failed=1
+            fi
+          done
+          exit ${failed}
 
   windows:
     name: Build the Windows exe
