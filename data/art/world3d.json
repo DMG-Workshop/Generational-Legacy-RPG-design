@@ -119,6 +119,24 @@
     "medium": {"keep": 1, "lights": true, "light_cap": 4, "weather": true, "decor": 0.7},
     "high": {"keep": 1, "lights": true, "light_cap": 8, "weather": true, "decor": 1.0}
   },
+  "drops": {
+    "note": "Loot lying on the ground (GameDrops.lying, drawn by World3DView.set_markers from the screen's _markers_3d): each drop is a small model of boxes and turned rings by its GameDrops.shape_of (`shapes`: a chest-like bundle with its clasp, a few piles of coins, a gem hovering over the ground, an egg with a band), all sizes in tiles times `scale`, each turned ring `sides` sided; its rarity's colour (DropArt.color_of) is on the clasp, the gem, the egg's band and the coin piles' top, and a drop that beams (GameDrops.beams) throws a column of light `beam.width` wide at its foot, `beam.back` tiles behind it from the camera, as tall as drops.json's beam_tiles, fading from `beam.alpha` to nothing. The colours are the view from above's (ui/play/drop_art.gd).",
+    "scale": 1.15,
+    "sides": 8,
+    "wood": [0.48, 0.33, 0.19],
+    "lid": [0.6, 0.42, 0.25],
+    "band": [0.17, 0.11, 0.05],
+    "gold": [0.91, 0.76, 0.29],
+    "gold_edge": [0.48, 0.35, 0.08],
+    "shell": [0.94, 0.9, 0.81],
+    "shapes": {
+      "bundle": {"w": 0.46, "d": 0.32, "h": 0.2, "lid": 0.09, "clasp": 0.11},
+      "coins": {"r": 0.12, "coin": 0.035, "piles": [[-0.12, 0.05, 3], [0.12, 0.07, 2], [0.0, -0.1, 4]]},
+      "gem": {"r": 0.14, "h": 0.34, "hover": 0.1},
+      "egg": {"r": 0.14, "h": 0.38}
+    },
+    "beam": {"width": 0.14, "alpha": 0.4, "back": 0.25}
+  },
   "placeholders": {
     "node_tiles": 1.6,
     "markers": {

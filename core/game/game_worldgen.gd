@@ -598,6 +598,21 @@ static func _note_place(place: Dictionary, as_anchor: bool) -> void:
 	_batch_rects.append_array(place_footprint(place))
 
 
+## Notes that what is drawn in `region` (tiles) changed with no change of the land (a far town raised there: its buildings, wall and the
+## trees its ground keeps clear; GameFarPlaces): the views draw it again (`land_changes_since`), and what is worked out from the towns is let go.
+static func note_drawn(region: Rect2i) -> void:
+	if _batch > 0:
+		_batch_views.append(region)
+		return
+	_land_rev += 1
+	_land_log.append([_land_rev, region])
+	while _land_log.size() > LAND_LOG:
+		_land_log.pop_front()
+	GameWildsSites.clear_cells()
+	GameRoads.forget_lanes()
+	GameDelve.forget_mouths()
+
+
 ## Notes where what is drawn can change in the open change: `region` (tiles) and every footprint, or everywhere without a region.
 static func _note_views(region: Rect2i) -> void:
 	if not region.has_area() or _batch_all:

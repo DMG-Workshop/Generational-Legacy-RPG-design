@@ -19,6 +19,9 @@ const NONE := GameWorldGen.NOWHERE
 static var _cache: Dictionary = {}
 static var _last_visit := ""   # the place the heir was last noted at (runtime only: a step is cheap when it is the same)...
 static var _last_owner := 0    # ...and the dynasty it was noted for (its instance id): a new game or a load is another dynasty, so its first far place is noted
+static var _spots: Dictionary = {}   # far place id -> {id, type, name, x, z}: what is known of it for the seed `_spots_seed` (`place_of`)
+static var _spots_seed := -1
+const SPOTS_KEEP := 4096
 
 
 static func data() -> Dictionary:
@@ -79,7 +82,9 @@ static func is_berth(id: String) -> bool:
 	return is_far_town(id) or is_landing(id)
 
 
-## A far place worked out: the loaded one, or the one its block makes (a pure function of the seed). {} for an id that is no place of the world.
+## A far place worked out: the loaded one, the one its block makes (a pure function of the seed), or what is known of it already ({id, type,
+## name, x, z}: from a block made before, or the family's record; `_spots`), so the masts and names of many far places (the airship's
+## panel, the beacons) are found without making their blocks again. {} for an id that is no place of the world.
 static func place_of(seed_value: int, id: String) -> Dictionary:
 	var q := parse(id)
 	if q.is_empty():
@@ -87,13 +92,31 @@ static func place_of(seed_value: int, id: String) -> Dictionary:
 	for p in GameWorldGen.runtime_places():
 		if str(p["id"]) == id:
 			return p
+	if seed_value == _spots_seed and _spots.has(id):
+		return _spots[id]
 	var b := Vector2i(int(q["bx"]), int(q["bz"]))
 	if not GameFarPlaces.exists(b):
 		return {}
 	for p in GameFarPlaces.places_of(seed_value, b):
 		if str(p["id"]) == id:
+			_spot(seed_value, id, str(p["type"]), str(p["name"]), int(p["x"]), int(p["z"]))
 			return p
 	return {}
+
+
+## Keeps what is known of a far place for `place_of` (a seed's: another seed's are let go; at most SPOTS_KEEP).
+static func _spot(seed_value: int, id: String, type: String, name: String, x: int, z: int) -> void:
+	if seed_value != _spots_seed or _spots.size() >= SPOTS_KEEP:
+		_spots = {}
+		_spots_seed = seed_value
+	_spots[id] = {"id": id, "type": type, "name": name, "x": x, "z": z}
+
+
+## Takes what the family's record says of the far places it knows (their names and anchors) for `place_of`.
+static func _learn(d: GameDynasty) -> void:
+	for r in d.far_known:
+		if d.seed_value != _spots_seed or not _spots.has(str(r["id"])):
+			_spot(d.seed_value, str(r["id"]), str(r["type"]), str(r["name"]), int(r["x"]), int(r["z"]))
 
 
 ## The name of a far berth or place, "" for anything else.
@@ -310,12 +333,17 @@ static func mast(id: String) -> Vector2i:
 	var p := place_of(GameFarPlaces.seed_now(), id)
 	if p.is_empty():
 		return NONE
-	var plan: Dictionary = p.get("plan", {})
-	if bool(plan.get("ok", false)):   # a laid-out town (GameTownPlan): by its market square, on the street
-		var m: Vector2i = plan["mast"]
-		return Vector2i(int(p["x"]) + m.x, int(p["z"]) + m.y)
+	return mast_at(GameFarPlaces.seed_now(), id, int(p["x"]), int(p["z"]))
+
+
+## The mast of the far town `id` whose anchor is (x, z), worked out from them alone (no block is made: the beacons ask it of every town the
+## family has visited): in a game with town plans by its market square (GameTownPlan.far_mast, which the town's plan keeps open), else
+## `mast_offset` from the anchor.
+static func mast_at(seed_value: int, id: String, x: int, z: int) -> Vector2i:
+	if GameTownPlan.gen_now() >= 1:
+		return Vector2i(x, z) + GameTownPlan.far_mast(seed_value, id)
 	var off: Array = setting("mast_offset")
-	return Vector2i(int(p["x"]) + int(off[0]), int(p["z"]) + int(off[1]))
+	return Vector2i(x + int(off[0]), z + int(off[1]))
 
 
 ## The berth whose mast is within `reach` tiles of a tile: a far town loaded round it, or the landing field the ship rides at. "" for none.
@@ -512,6 +540,7 @@ static func far_routes(sb: GameSandbox, max_rows: int = 12) -> Array:
 	if from == NONE:
 		return out
 	var kind := str(d.airship["kind"])
+	_learn(d)
 	for r in d.far_known:
 		if str(r["id"]) == GameAirship.moored(d):
 			continue
@@ -527,15 +556,15 @@ static func far_routes(sb: GameSandbox, max_rows: int = 12) -> Array:
 
 ## The beacons: every home town with a mast, and every far town the family has visited: [{id, name, tile}].
 static func beacons(d: GameDynasty) -> Array:
+	_learn(d)
 	var out: Array = []
 	for t in GameTravel.towns():
 		var m := GameAirship.mast(str(t))
 		if m != NONE:
 			out.append({"id": str(t), "name": GameTravel.name_of(str(t)), "tile": m})
 	for r in d.far_known:
-		if str(r["type"]) == "town" and int(r["v"]) == 1:
-			var m := GameAirship.mast(str(r["id"]))
-			out.append({"id": str(r["id"]), "name": str(r["name"]), "tile": m if m != NONE else Vector2i(int(r["x"]), int(r["z"])) + Vector2i(int(setting("mast_offset")[0]), int(setting("mast_offset")[1]))})
+		if str(r["type"]) == "town" and int(r["v"]) == 1:   # (from the record: no block is made for a town long left behind)
+			out.append({"id": str(r["id"]), "name": str(r["name"]), "tile": mast_at(d.seed_value, str(r["id"]), int(r["x"]), int(r["z"]))})
 	return out
 
 

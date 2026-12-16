@@ -11,7 +11,7 @@
 ## houses, with the inside and its people under it); the town walls, towers and gates from WallArt's pictures, stippled away where they
 ## stand between the camera and the heir, the leaves across a shut gate; the family's built pieces as blocks of their glyphs on the
 ## ground and every storey, their storeys and roofs lifting as the town's do, and a storey shown with the ground dimmed (`set_level`);
-## and, still as stand-ins, nodes as upright cards of their glyphs and markers for things on the ground. The light and its tint follow
+## loot on the ground as small models by its shape (`set_markers`); and, still as stand-ins, nodes as upright cards of their glyphs. The light and its tint follow
 ## GameDay.look, and windows glow at night. All numbers are data/art/world3d.json.
 ##
 ## A rendering node: it reads the dynasty and draws, never changes it, draws no die. `project` and `pick` are the maths the screen's
@@ -83,7 +83,8 @@ var sun: DirectionalLight3D
 var env: Environment
 var terrain: Node3D             # the chunks
 var figures_root: Node3D        # the billboards
-var markers: MeshInstance3D     # the small boxes for things on the ground, rebuilt when they change
+var markers: MeshInstance3D     # what lies on the ground (the drops), rebuilt when it changes
+var beams: MeshInstance3D       # the columns of light over the drops that beam (a child of `markers`)
 var chunks := {}                # Vector2i chunk -> Node3D (children: ground, water, nodes, props)
 var sprites := {}               # figure key -> Sprite3D
 var ghosts := {}                # figure key -> its see-through copy, drawn over everything (`xray`: the heir and the party are never lost behind a roof)
@@ -374,6 +375,9 @@ func setup(dyn: GameDynasty) -> void:
 	markers = MeshInstance3D.new()
 	markers.name = "Markers"
 	world.add_child(markers)
+	beams = MeshInstance3D.new()
+	beams.name = "Beams"
+	markers.add_child(beams)
 	_perf = perf()
 	_mat_ground = StandardMaterial3D.new()
 	_mat_ground.vertex_color_use_as_albedo = true
@@ -417,6 +421,13 @@ func setup(dyn: GameDynasty) -> void:
 	_mat_nodes.metallic_specular = 0.0
 	_mat_nodes.cull_mode = BaseMaterial3D.CULL_DISABLED
 	markers.material_override = _mat_plain
+	var mat_beam := StandardMaterial3D.new()
+	mat_beam.vertex_color_use_as_albedo = true
+	mat_beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat_beam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beams.material_override = mat_beam
 	if _cut_shader == null:
 		_cut_shader = Shader.new()
 		_cut_shader.code = CUT_SHADER
@@ -2507,31 +2518,170 @@ func _ghost(key: String, s: Sprite3D) -> void:
 	g.modulate = Color(c.r, c.g, c.b, float(setting("figures")["xray_alpha"]))
 
 
-## The small boxes for things on the ground that have no 3D art yet: [{kind (a `markers` entry), x, z, w?, h? (tiles; else the kind's
-## size)}]. Built again only when the list changes.
+## What lies on the ground: [{kind (a `markers` entry), x, z, w?, h? (tiles; else the kind's size), shape?, color?, beam?}]. One with a
+## `shape` of the data's `drops.shapes` (GameDrops.shape_of: bundle, coins, gem or egg) is a small model in `drops`' colours with its
+## rarity's `color` on it (`drop_faces`), and one that beams has a column of light over it in `beams`; anything else is its kind's
+## placeholder box. Built again only when the list changes. The markers' meta `shapes` counts the models by shape, `spots` holds each
+## one's foot (drawn numbers) and `beams` how many beam.
 func set_markers(list: Array) -> void:
 	var key := str(list.hash())
 	if key == _marker_key:
 		return
 	_marker_key = key
 	var md: Dictionary = setting("placeholders")["markers"]
+	var dd: Dictionary = setting("drops")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bst := SurfaceTool.new()
+	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var made := 0
+	var lit := 0
+	var shapes := {}
+	var spots: Array = []
 	for m in list:
+		var x := float(m["x"])
+		var z := float(m["z"])
+		var base := stand_y(x, z)
+		var ml := lv(x, z)
+		var shape := str(m.get("shape", ""))
+		if (dd["shapes"] as Dictionary).has(shape):
+			var foot := Vector3(ml.x, base, ml.y)
+			var col: Color = m.get("color", Color.WHITE)
+			made += drop_faces(st, foot, shape, col)
+			shapes[shape] = int(shapes.get(shape, 0)) + 1
+			spots.append(foot)
+			if bool(m.get("beam", false)):
+				lit += 1
+				_beam_faces(bst, foot, col)
+			continue
 		var spec: Dictionary = md.get(str(m["kind"]), {})
 		if spec.is_empty():
 			continue
 		var sz := float(spec["size"])
 		var w := float(m.get("w", sz))
-		var dd := float(m.get("h", sz))
-		var x := float(m["x"])
-		var z := float(m["z"])
-		var base := stand_y(x, z)
+		var dd2 := float(m.get("h", sz))
 		var c := _rgb(spec["color"])
-		var ml := lv(x, z)
-		made += box(st, Vector3(ml.x - w * 0.5, base, ml.y - dd * 0.5), Vector3(ml.x + w * 0.5, base + float(spec["height"]), ml.y + dd * 0.5), c, c.darkened(0.25))
+		made += box(st, Vector3(ml.x - w * 0.5, base, ml.y - dd2 * 0.5), Vector3(ml.x + w * 0.5, base + float(spec["height"]), ml.y + dd2 * 0.5), c, c.darkened(0.25))
 	markers.mesh = st.commit() if made > 0 else null
+	beams.mesh = bst.commit() if lit > 0 else null
+	markers.set_meta("shapes", shapes)
+	markers.set_meta("spots", spots)
+	markers.set_meta("beams", lit)
+
+
+## A drop's model standing at `foot` (drawn numbers, on the ground): a chest-like bundle (wood, a lighter lid, a dark band at the lid
+## line and a clasp of `rarity` on its front, the south face, which the camera sees), piles of coins (turned rings, the top coin of
+## each pile edged in `rarity`), a gem (a turned diamond of `rarity` hovering) or an egg (a turned shell with a band of `rarity`).
+## Returns the faces made. Sizes are `drops.shapes` in tiles times `drops.scale`.
+static func drop_faces(st: SurfaceTool, foot: Vector3, shape: String, rarity: Color) -> int:
+	var dd: Dictionary = setting("drops")
+	var k := float(dd["scale"])
+	var sp: Dictionary = dd["shapes"][shape]
+	var n := int(dd["sides"])
+	var made := 0
+	match shape:
+		"bundle":
+			var hw := float(sp["w"]) * k * 0.5
+			var hd := float(sp["d"]) * k * 0.5
+			var h := float(sp["h"]) * k
+			var lid := float(sp["lid"]) * k
+			var wood := _rgb(dd["wood"])
+			var band := _rgb(dd["band"])
+			made += box(st, foot + Vector3(-hw, 0.0, -hd), foot + Vector3(hw, h, hd), wood, wood.darkened(0.15))
+			made += box(st, foot + Vector3(-hw - 0.01, h, -hd - 0.01), foot + Vector3(hw + 0.01, h + 0.025 * k, hd + 0.01), band, band)
+			made += box(st, foot + Vector3(-hw, h + 0.025 * k, -hd), foot + Vector3(hw, h + lid, hd), _rgb(dd["lid"]), _rgb(dd["lid"]).darkened(0.12))
+			var cl := float(sp["clasp"]) * k * 0.5
+			made += box(st, foot + Vector3(-cl, h - cl * 1.6, hd - 0.005), foot + Vector3(cl, h + cl * 0.8, hd + 0.03 * k), rarity, rarity.darkened(0.2))
+		"coins":
+			var r := float(sp["r"]) * k
+			var coin := float(sp["coin"]) * k
+			var gold := _rgb(dd["gold"])
+			var edge := _rgb(dd["gold_edge"])
+			for pile in sp["piles"]:
+				var at := foot + Vector3(float(pile[0]) * k, 0.0, float(pile[1]) * k)
+				var tall := int(pile[2])
+				made += _lathe(st, at, [[r, 0.0], [r, coin * float(tall)]], n, [edge], gold.lerp(rarity, 0.35))
+				for i in range(1, tall):   # the coins' edges as thin dark rings
+					made += _lathe(st, at, [[r * 1.02, coin * float(i) - 0.004], [r * 1.02, coin * float(i) + 0.004]], n, [edge.darkened(0.3)], Color(0, 0, 0, 0))
+		"gem":
+			var r := float(sp["r"]) * k
+			var h := float(sp["h"]) * k
+			var up := float(sp["hover"]) * k
+			made += _lathe(st, foot + Vector3(0.0, up, 0.0), [[0.0, 0.0], [r, h * 0.55], [r * 0.6, h * 0.85], [0.0, h * 0.85]], 6,
+				[rarity.darkened(0.25), rarity.lightened(0.2), rarity.lightened(0.45)], Color(0, 0, 0, 0))
+		"egg":
+			var r := float(sp["r"]) * k
+			var h := float(sp["h"]) * k
+			var shell := _rgb(dd["shell"])
+			made += _lathe(st, foot, [[r * 0.55, 0.0], [r * 0.92, h * 0.16], [r, h * 0.36], [r * 0.98, h * 0.46], [r * 0.85, h * 0.66], [r * 0.5, h * 0.88], [0.0, h]], n,
+				[shell, shell, rarity, shell, shell, shell], Color(0, 0, 0, 0))
+	return made
+
+
+## A turned shape about the vertical through `at`: `rings` ([radius, height], bottom up), `n` sides, each band between two rings in
+## its colour of `colors` (the last again past the end); a ring of radius 0 closes it to a point, and a top cap is made in `cap` when the
+## last ring is open and `cap` is not clear. Returns the faces made.
+static func _lathe(st: SurfaceTool, at: Vector3, rings: Array, n: int, colors: Array, cap: Color) -> int:
+	var made := 0
+	for j in rings.size() - 1:
+		var r0 := float(rings[j][0])
+		var y0 := float(rings[j][1])
+		var r1 := float(rings[j + 1][0])
+		var y1 := float(rings[j + 1][1])
+		var col: Color = colors[mini(j, colors.size() - 1)]
+		for i in n:
+			var a0 := TAU * float(i) / float(n)
+			var a1 := TAU * float(i + 1) / float(n)
+			var am := (a0 + a1) * 0.5
+			var slope := (r0 - r1) / maxf(0.0001, absf(y1 - y0))
+			var normal := Vector3(cos(am), slope, sin(am)).normalized()
+			var p00 := at + Vector3(cos(a0) * r0, y0, sin(a0) * r0)
+			var p01 := at + Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+			var p10 := at + Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+			var p11 := at + Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			if r1 <= 0.0:
+				_tri(st, p00, p01, p10, normal, col)
+			elif r0 <= 0.0:
+				_tri(st, p00, p11, p10, normal, col)
+			else:
+				_quad(st, p00, p01, p11, p10, normal, col)
+			made += 1
+	var last: Array = rings[rings.size() - 1]
+	if float(last[0]) > 0.0 and cap.a > 0.0:
+		var mid := at + Vector3(0.0, float(last[1]), 0.0)
+		for i in n:
+			var a0 := TAU * float(i) / float(n)
+			var a1 := TAU * float(i + 1) / float(n)
+			_tri(st, mid, mid + Vector3(cos(a0), 0.0, sin(a0)) * float(last[0]), mid + Vector3(cos(a1), 0.0, sin(a1)) * float(last[0]), Vector3.UP, cap)
+			made += 1
+	return made
+
+
+## A triangle facing `normal`, wound as `_quad` winds.
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, normal: Vector3, color: Color) -> void:
+	st.set_color(color)
+	st.set_normal(normal)
+	for v in ([a, b, c] if (b - a).cross(c - a).dot(normal) < 0.0 else [a, c, b]):
+		st.add_vertex(v)
+
+
+## The column of light over a drop that beams: a quad standing across the camera's view `beam.back` tiles behind `foot` (so the drop
+## stands in front of it, as from above), `beam.width` wide there and narrower at its top (drops.json's `beam_tiles` up), `rarity` at
+## `beam.alpha` fading to nothing.
+func _beam_faces(st: SurfaceTool, foot: Vector3, rarity: Color) -> void:
+	var bd: Dictionary = setting("drops")["beam"]
+	var right := Vector3(view_basis.x.x, 0.0, view_basis.x.z).normalized()
+	foot -= Vector3(view_basis.z.x, 0.0, view_basis.z.z).normalized() * float(bd["back"])
+	var w := float(bd["width"]) * float(setting("drops")["scale"])
+	var up := Vector3.UP * float(GameDrops.setting("beam_tiles"))
+	var low := Color(rarity, float(bd["alpha"]))
+	var high := Color(rarity, 0.0)
+	var v := [foot - right * w, foot + right * w, foot + right * w * 0.4 + up, foot - right * w * 0.4 + up]
+	var cols := [low, low, high, high]
+	st.set_normal(Vector3.UP)
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_color(cols[i])
+		st.add_vertex(v[i])
 
 
 # ---------------------------------------------------------------- the check
@@ -2619,7 +2769,51 @@ static func validate() -> Array:
 		var m: Dictionary = ph["markers"][k]
 		if not m.has("size") or not m.has("height") or typeof(m.get("color")) != TYPE_ARRAY or (m["color"] as Array).size() != 3:
 			bad.append("world3d.json: marker '%s' needs size, height and an [r, g, b] colour" % k)
+	bad.append_array(_validate_drops(dat))
 	bad.append_array(_validate_life(dat))
+	return bad
+
+
+## Checks `drops`: the colours, a model for every shape GameDrops draws, sizes above 0 and the beam.
+static func _validate_drops(dat: Dictionary) -> Array:
+	var bad: Array = []
+	var dd: Variant = dat.get("drops")
+	if typeof(dd) != TYPE_DICTIONARY:
+		return ["world3d.json: drops is missing"]
+	if float(dd.get("scale", 0.0)) <= 0.0 or int(dd.get("sides", 0)) < 3:
+		bad.append("world3d.json: drops.scale must be above 0 and drops.sides at least 3")
+	for c in ["wood", "lid", "band", "gold", "gold_edge", "shell"]:
+		if typeof(dd.get(c)) != TYPE_ARRAY or (dd[c] as Array).size() != 3:
+			bad.append("world3d.json: drops.%s needs [r, g, b]" % c)
+	var need := {"bundle": ["w", "d", "h", "lid", "clasp"], "coins": ["r", "coin"], "gem": ["r", "h", "hover"], "egg": ["r", "h"]}
+	var shapes: Variant = dd.get("shapes")
+	if typeof(shapes) != TYPE_DICTIONARY:
+		return bad + ["world3d.json: drops.shapes is missing"]
+	var drawn := {}
+	for kind in GameDrops.data()["kinds"]:
+		drawn[str(GameDrops.data()["kinds"][kind]["shape"])] = true
+	drawn["gem"] = true   # (an item of gem_from or better)
+	for shape in drawn:
+		if not (shapes as Dictionary).has(shape):
+			bad.append("world3d.json: drops.shapes has no model for the drop shape '%s'" % shape)
+	for shape in shapes:
+		if not need.has(shape):
+			bad.append("world3d.json: drops.shapes.%s is no shape a drop is drawn as (%s)" % [shape, ", ".join(need.keys())])
+			continue
+		for k in need[shape]:
+			if float(shapes[shape].get(k, 0.0)) <= 0.0:
+				bad.append("world3d.json: drops.shapes.%s.%s must be above 0" % [shape, k])
+	if shapes.has("coins"):
+		var piles: Variant = shapes["coins"].get("piles")
+		if typeof(piles) != TYPE_ARRAY or (piles as Array).is_empty():
+			bad.append("world3d.json: drops.shapes.coins.piles needs [x, z, coins] for each pile")
+		else:
+			for pile in piles:
+				if typeof(pile) != TYPE_ARRAY or (pile as Array).size() != 3 or int(pile[2]) < 1:
+					bad.append("world3d.json: drops.shapes.coins.piles needs [x, z, coins] for each pile, at least one coin")
+	var bd: Variant = dd.get("beam")
+	if typeof(bd) != TYPE_DICTIONARY or float(bd.get("width", 0.0)) <= 0.0 or float(bd.get("alpha", 0.0)) <= 0.0 or float(bd.get("alpha", 0.0)) > 1.0 or float(bd.get("back", -1.0)) < 0.0:
+		bad.append("world3d.json: drops.beam needs width above 0, alpha above 0 and at most 1 and back 0 or more")
 	return bad
 
 

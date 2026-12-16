@@ -419,7 +419,8 @@ func test_pick_faces() -> void:
 				print("  miss ", fx, " ", fy, " ", hit)
 	ok(hits + hidden == tries and hits >= tries / 2, "a click on the tavern's front picks the tavern, or a building in front of it (%d and %d of %d)" % [hits, hidden, tries])
 	var pt := v.pick_point(v.project(float(r.position.x) + float(r.size.x) * 0.5, float(r.end.y) + 0.001, base + (top - base) * 0.5))
-	ok(GameTown.at(floori(pt.x), floori(pt.y)) == b, "and the point it gives is on the tavern's tiles, where the screen names it")
+	var named := GameTown.at(floori(pt.x), floori(pt.y))
+	ok(named == b or (not named.is_empty() and int(named["z"]) >= r.end.y), "and the point it gives is on the tavern's tiles, or on the building in front of it that the click meets, where the screen names it (%s)" % str(named.get("id", "")))
 	# the ground behind it from the camera is not what the click finds
 	var behind := Vector2i(r.position.x + r.size.x / 2, r.position.y - 1)
 	var pb := v.project(float(behind.x) + 0.5, float(behind.y) + 0.5, float(World3DView.column(d.seed_value, behind.x, behind.y)["surface"]))

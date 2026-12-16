@@ -8,8 +8,10 @@ extends SceneTree
 # (the authored home map, world generation 0, as every old save has it).
 const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
 # The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1: their walls and the ground inside them kept
-# clear of trees): taken when town plans came in. HOME above is an old save's (town_gen 0), which keeps the authored towns.
-const HOME_TOWNS := {5: 1576941907, 1234: 1624828347, 77: 250036674}
+# clear of trees): taken when town plans came in, and again when each gate came to stand where its road crosses the wall. Regenerate (only for a
+# change to town plans) by running this suite and copying the digest each failing "towns laid out by the seed" line prints. HOME above is an old
+# save's (town_gen 0), which keeps the authored towns.
+const HOME_TOWNS := {5: 1192554735, 1234: 1377740125, 77: 250036674}
 # And over a new game's home map, laid out from the seed (world generation 1: the places, the land and the water) with its towns laid out
 # by the seed too. Regenerate (only for a change to how the home map is laid out) from this suite's FAIL lines.
 const SEEDED := {5: 1768444235, 1234: 1613406330, 77: 1935613929}

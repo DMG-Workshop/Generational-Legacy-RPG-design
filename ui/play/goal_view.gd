@@ -224,16 +224,51 @@ static func _pulse() -> float:
 ## The arrow over the open world: a bobbing marker above the goal's tile when it is in view, else an arrow at the edge of the view
 ## pointing the way, with the goal's words. `area` is the map area at `origin`, `centre` the tile at its middle, `cell` a tile's pixels.
 static func paint_world(c: Control, d: GameDynasty, origin: Vector2, area: Vector2, centre: Vector2, cell: float) -> void:
+	var tile := world_tile(d)
+	if tile == GameGoal.NONE:
+		return
+	paint_world_at(c, origin + (Vector2(tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, Vector2i(centre), origin, area, cell)
+
+
+## The tile the arrow over the world points at: the shown goal's, or GameGoal.NONE for none, a goal with no tile or a map pin set (the
+## pin wins).
+static func world_tile(d: GameDynasty) -> Vector2i:
 	var g := current()
 	if g.is_empty() or g["tile"] == GameGoal.NONE or GameTravel.has_pin(d):
-		return
+		return GameGoal.NONE
+	return g["tile"]
+
+
+## Where the arrow over the world goes for a goal whose tile's middle shows at `p` (a screen point: from above, or projected by the
+## 2.5D view), in `rect` (the room the panes leave, less a margin): {inside: true, at: p} for the marker over the tile, else
+## {inside: false, at (on the edge of `rect`), dir (the way to the goal)} for the arrow at the edge.
+static func mark_at(p: Vector2, rect: Rect2) -> Dictionary:
+	if rect.has_point(p):
+		return {"inside": true, "at": p, "dir": Vector2.ZERO}
+	var mid := rect.get_center()
+	var dir := (p - mid).normalized()
+	var half := rect.size * 0.5
+	var t := minf(half.x / maxf(absf(dir.x), 0.0001), half.y / maxf(absf(dir.y), 0.0001))
+	return {"inside": false, "at": mid + dir * t, "dir": dir}
+
+
+## The room the arrow over the world keeps to: the map area less the panes that stay up, less a margin.
+static func world_rect(c: Control, origin: Vector2, area: Vector2) -> Rect2:
+	return free_rect(c.get_parent() as Control, Rect2(origin, area)).grow(-18.0)
+
+
+## The arrow over the world, given where the goal's tile shows (`p`, a screen point) and the tile the distance is counted from
+## (`from`): the bobbing marker over the tile with the goal's words when it is in view, else the arrow at the edge with its words and
+## how far (see `paint_world`).
+static func paint_world_at(c: Control, p: Vector2, from: Vector2i, origin: Vector2, area: Vector2, cell: float) -> void:
+	var g := current()
 	var tile: Vector2i = g["tile"]
-	var p := origin + (Vector2(tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
 	var col := Kit.good()
 	var ink := Color(0.05, 0.04, 0.08)
-	var rect := free_rect(c.get_parent() as Control, Rect2(origin, area)).grow(-18.0)
+	var rect := world_rect(c, origin, area)
 	var font := ThemeDB.fallback_font
-	if rect.has_point(p):
+	var mark := mark_at(p, rect)
+	if bool(mark["inside"]):
 		var bob := _pulse() * 3.0
 		var tip := p + Vector2(0.0, -cell * 0.9 + bob)
 		var w := maxf(7.0, cell * 0.28)
@@ -245,13 +280,10 @@ static func paint_world(c: Control, d: GameDynasty, origin: Vector2, area: Vecto
 		c.draw_style_box(Kit.style(Color(0.1, 0.09, 0.14, 0.88), 5, col), box)
 		c.draw_string(font, box.position + Vector2(6.0, sz.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.92, 0.9, 0.96))
 		return
-	var mid := rect.get_center()
-	var dir := (p - mid).normalized()
-	var half := rect.size * 0.5
-	var t := minf(half.x / maxf(absf(dir.x), 0.0001), half.y / maxf(absf(dir.y), 0.0001))
-	var at := mid + dir * t
+	var dir: Vector2 = mark["dir"]
+	var at: Vector2 = mark["at"]
 	draw_pointer(c, at, dir, 11.0, col, ink)
-	var n := GameTravel.tiles(Vector2i(centre), tile)
+	var n := GameTravel.tiles(from, tile)
 	var text := "%s  %d" % [str(g["label"]), n]
 	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 	var box := Rect2(at - dir * 30.0 - sz * 0.5 - Vector2(5, 3), sz + Vector2(10, 6))

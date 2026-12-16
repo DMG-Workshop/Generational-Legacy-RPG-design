@@ -124,8 +124,11 @@ static func forget_lanes() -> void:
 
 
 ## Whether a tile is a road: on a road line, dry land, and not on the ground of a place or plot (but for a far dungeon's: its road runs
-## on up to its cave mouth, which stands at its middle).
+## on up to its cave mouth, which stands at its middle); or, in a game with town plans, a planned town's street, square, lane or gate's
+## way in and out (GameTown.street_at), dry: the town's streets are drawn and walked as roads and join the road outside to its gate.
 static func on_road(d: GameDynasty, x: int, z: int) -> bool:
+	if GameTown.street_at(x, z):
+		return GameWorldGen.in_world(x, z) and GameWorldGen.body_at(d.seed_value, x, z) == ""
 	if not GameWorldGen.in_world(x, z) or not lane(x, z):
 		return false
 	if GameWorldGen.body_at(d.seed_value, x, z) != "" or (GameWorldGen.in_anchor_ground(x, z) and not _far_dungeon_ground(x, z)):

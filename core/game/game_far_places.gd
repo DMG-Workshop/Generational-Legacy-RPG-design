@@ -30,6 +30,15 @@ static var made := 0                    # blocks worked out (tests)
 static var _ahead: Dictionary = {}      # tile_key of a block -> BlockJob: a block being worked out on a worker (only with threads)
 static var _later_add: Array = []       # the blocks `follow` left to load on the next frames (`pump`), and to let go
 static var _later_drop: Array = []
+# A planned town's layout (GameTownPlan, a game with town plans) is made only when its ground is needed: the heir within `plan_near` tiles
+# of it (made here if no worker has it ready), or within `plan_ahead` with threads (made on a worker and raised when done). Kept by the
+# town's id, apart from the blocks, the least recently used let go past `plan_keep`.
+static var _plans: Dictionary = {}      # town id -> its plan ({}: none, the archetype's layout)
+static var _plan_stamp: Dictionary = {}
+static var _plan_jobs: Dictionary = {}  # town id -> PlanJob on a worker
+static var _unraised: Dictionary = {}   # town id -> the place of a planned town loaded but not raised yet
+static var _at := Vector2i(1 << 40, 1 << 40)   # the tile `follow` was last asked about
+static var plans_made := 0              # plans worked out (tests)
 
 
 ## One block worked out on a worker thread (`_make` reads the data and the fields of the land, never the runtime places, and writes no static).
@@ -43,6 +52,24 @@ class BlockJob extends RefCounted:
 
 	func run() -> void:
 		out = GameFarPlaces._make(seed_value, b, gen)
+
+	func wait() -> void:
+		if not waited:
+			WorkerThreadPool.wait_for_task_completion(task)
+			waited = true
+
+
+## One town's plan worked out on a worker (`make_plan` reads the data and the fields of the land only).
+class PlanJob extends RefCounted:
+	var seed_value := 0
+	var gen := 0
+	var town: Dictionary = {}
+	var task := -1
+	var waited := false
+	var out: Dictionary = {}
+
+	func run() -> void:
+		out = GameFarPlaces.make_plan(seed_value, town)
 
 	func wait() -> void:
 		if not waited:
@@ -167,11 +194,7 @@ static func prefetch(seed_value: int, list: Array) -> int:
 	if seed_value != _seed or GameTownPlan.gen_now() != _gen:
 		_reset(seed_value)
 	data()
-	GameTownPlan.data()
-	GameTown.data()
-	GameWalls.data()
-	GameWorldGen.prepare_threads()
-	GameChunkStream._ensure_guard()
+	_warm()
 	var started := 0
 	for c in list:
 		var b: Vector2i = c
@@ -188,6 +211,16 @@ static func prefetch(seed_value: int, list: Array) -> int:
 	return started
 
 
+## Loads everything a worker reads before one starts (never on a worker).
+static func _warm() -> void:
+	GameTownPlan.data()
+	GameTown.data()
+	GameWalls.data()
+	GameTownPlan.warm()
+	GameWorldGen.prepare_threads()
+	GameChunkStream._ensure_guard()
+
+
 ## Takes the blocks the workers have finished into the cache (never waits).
 static func _collect() -> void:
 	for key in _ahead.keys():
@@ -201,11 +234,14 @@ static func _collect() -> void:
 			_keep_block(key, job.out)
 
 
-## Waits for every block on a worker and drops them (a new seed, the game closing).
+## Waits for every block and town plan on a worker and drops them (a new seed, the game closing).
 static func wait_prefetch() -> void:
 	for key in _ahead.keys():
 		(_ahead[key] as BlockJob).wait()
 	_ahead.clear()
+	for id in _plan_jobs.keys():
+		(_plan_jobs[id] as PlanJob).wait()
+	_plan_jobs.clear()
 
 
 static func prefetching() -> int:
@@ -248,20 +284,15 @@ static func _make(seed_value: int, b: Vector2i, gen: int = 0) -> Dictionary:
 	if gen >= 1:
 		for p in places:
 			if str(p["type"]) == "town":
-				_plan_town(seed_value, b, p, roads, places)
+				_note_town(seed_value, b, p, roads, places)
 	return {"places": places, "roads": roads}
 
 
-## Lays a far town out (a game with town plans): a plan of its own (GameTownPlan.make) keyed on the seed and the town, with a gate where each
-## of the block's roads meets its wall (each gate knows the place its road leads to) and a building for every service it keeps. A keyed share
-## are cities. Pure: on a worker it reads only the data.
-static func _plan_town(seed_value: int, b: Vector2i, p: Dictionary, roads: Array, places: Array) -> void:
+## Marks a far town to be laid out (a game with town plans): whether it is a city (a keyed share are), the angles of the block's roads
+## that leave it and the place each leads to. Cheap: the plan itself (`make_plan`) is made only when the town's ground is needed.
+static func _note_town(seed_value: int, b: Vector2i, p: Dictionary, roads: Array, places: Array) -> void:
 	var x := float(p["x"])
 	var z := float(p["z"])
-	var city := _u(seed_value, b, 50, int(p["n"]), 0) < float(GameTownPlan.setting("city_share"))
-	var plan := GameTownPlan.make(seed_value, str(p["id"]), GameTownPlan.angles_from(x, z, roads), p["services"], false, city, [])
-	if not bool(plan["ok"]):
-		return   # no room for every service on any try (never seen): the archetype's layout, as before plans
 	var leaving: Array = []   # [angle, the place's name] of each road out of the town
 	for q in places:
 		if q == p:
@@ -273,18 +304,140 @@ static func _plan_town(seed_value: int, b: Vector2i, p: Dictionary, roads: Array
 			var b_there := is_equal_approx(float(r[2]), float(q["x"])) and is_equal_approx(float(r[3]), float(q["z"]))
 			if (a_here and b_there) or (b_here and a_there):
 				leaving.append([rad_to_deg(atan2(float(q["z"]) - z, float(q["x"]) - x)), str(q["name"])])
-	for g in plan["gates"]:   # the nearest in angle of the roads that leave by the gate's side
+	p["planned"] = true
+	p["city"] = _u(seed_value, b, 50, int(p["n"]), 0) < float(GameTownPlan.setting("city_share"))
+	p["road_angles"] = GameTownPlan.angles_from(x, z, roads)
+	p["leaving"] = leaving
+
+
+## A far town's plan (GameTownPlan.make) keyed on the seed and the town, with a gate where each of the block's roads meets its wall (each
+## gate knows the place its road leads to), its mooring mast where GameTownPlan.far_mast says, no gate with no road opening on water, and a
+## building for every service it keeps; {} when no try found room for every service (never seen: the town keeps the archetype's layout).
+## Pure: on a worker it reads only the data and the fields of the land.
+static func make_plan(seed_value: int, p: Dictionary) -> Dictionary:
+	var id := str(p["id"])
+	var x := int(p["x"])
+	var z := int(p["z"])
+	var town := {"x": float(p["x"]), "z": float(p["z"]), "radius": int(p["radius"]), "ground": float(p["ground"])}
+	var dry := func(t: Vector2i) -> bool: return not GameFarLand.wet_by(seed_value, x + t.x, z + t.y, town)
+	var plan := GameTownPlan.make(seed_value, id, p["road_angles"], p["services"], false, bool(p["city"]), GameTownPlan.far_mast_tiles(seed_value, id), dry)
+	if not bool(plan["ok"]):
+		return {}
+	for g in plan["gates"]:   # where its road leads: the road the gate was cut for, else the nearest in angle that leaves by its side
+		var own := not (g["roads"] as Array).is_empty()
+		var toward := float(g["roads"][0]) if own else float({"e": 0.0, "s": 90.0, "w": 180.0, "n": -90.0}[str(g["side"])])
 		var best := ""
-		var best_diff := 60.0
-		var side_ang := float({"e": 0.0, "s": 90.0, "w": 180.0, "n": -90.0}[str(g["side"])])
-		for l in leaving:
-			var diff := absf(fposmod(float(l[0]) - side_ang + 180.0, 360.0) - 180.0)
+		var best_diff := 360.0 if own else 60.0
+		for l in p["leaving"]:
+			var diff := absf(fposmod(float(l[0]) - toward + 180.0, 360.0) - 180.0)
 			if diff < best_diff:
 				best_diff = diff
 				best = str(l[1])
 		g["road"] = best
-	p["plan"] = plan
-	p["city"] = city
+	return plan
+
+
+## The plan of a far town (made here, or taken from a worker or the cache): {} for a town with none (an old save's, or no room).
+static func plan_of(p: Dictionary) -> Dictionary:
+	if not bool(p.get("planned", false)):
+		return {}
+	var id := str(p["id"])
+	_plan_tick(id)
+	if _plans.has(id):
+		return _plans[id]
+	var plan := {}
+	if _plan_jobs.has(id):
+		var job: PlanJob = _plan_jobs[id]
+		job.wait()
+		_plan_jobs.erase(id)
+		plan = job.out
+	else:
+		plan = make_plan(_seed, p)
+	plans_made += 1
+	_keep_plan(id, plan)
+	return plan
+
+
+static func _plan_tick(id: String) -> void:
+	_tick += 1
+	_plan_stamp[id] = _tick
+
+
+static func _keep_plan(id: String, plan: Dictionary) -> void:
+	if _plans.size() >= int(setting("plan_keep")):
+		var order: Array = []
+		for k in _plan_stamp:
+			if _plans.has(k):
+				order.append([int(_plan_stamp[k]), k])
+		order.sort()
+		for i in maxi(1, order.size() / 4):
+			_plans.erase(order[i][1])
+			_plan_stamp.erase(order[i][1])
+	_plans[id] = plan
+	_plan_tick(id)
+
+
+## Starts a town's plan on a worker (threads only; not one kept or started already).
+static func _start_plan(p: Dictionary) -> void:
+	var id := str(p["id"])
+	if _plans.has(id) or _plan_jobs.has(id) or not threaded():
+		return
+	_warm()
+	var job := PlanJob.new()
+	job.seed_value = _seed
+	job.gen = _gen
+	job.town = {"id": id, "x": p["x"], "z": p["z"], "radius": p["radius"], "ground": p["ground"], "services": (p["services"] as Array).duplicate(),
+		"city": p["city"], "road_angles": (p["road_angles"] as Array).duplicate(), "leaving": (p["leaving"] as Array).duplicate(true)}
+	job.task = WorkerThreadPool.add_task(job.run, true, "town plan")
+	_plan_jobs[id] = job
+
+
+## Takes the plans the workers have finished into the cache (never waits).
+static func _collect_plans() -> void:
+	for id in _plan_jobs.keys():
+		var job: PlanJob = _plan_jobs[id]
+		if not job.waited and not WorkerThreadPool.is_task_completed(job.task):
+			continue
+		job.wait()
+		_plan_jobs.erase(id)
+		if job.seed_value == _seed and job.gen == _gen:
+			plans_made += 1
+			_keep_plan(str(id), job.out)
+
+
+## Raises the loaded towns whose ground is needed round a tile: every one within `plan_near` (its plan made here, or waited for, all of
+## them started on workers first so they are made side by side), and with threads those within `plan_ahead` whose plans the workers have
+## ready; the rest within `plan_ahead` are started on workers. Each town raised is one change of what is drawn there.
+static func _raise_near(tx: int, tz: int) -> void:
+	if _unraised.is_empty():
+		return
+	if not _plan_jobs.is_empty():
+		_collect_plans()
+	var near := float(setting("plan_near"))
+	var ahead := float(setting("plan_ahead"))
+	var now: Array = []
+	for id in _unraised:
+		var p: Dictionary = _unraised[id]
+		var dist := Vector2(float(tx) - float(p["x"]), float(tz) - float(p["z"])).length()
+		if dist <= near or (dist <= ahead and _plans.has(id)):
+			now.append(p)
+		elif dist <= ahead:
+			_start_plan(p)
+	if now.is_empty():
+		return
+	for p in now:
+		_start_plan(p)   # (side by side on the workers; nothing without threads)
+	for p in now:
+		var plan := plan_of(p)
+		_unraised.erase(str(p["id"]))
+		_raise_town(p, plan)
+		var ri := int(ceil(float(plan.get("radius", p["radius"])))) + int(GameWalls.setting("approach")) + 4
+		GameWorldGen.note_drawn(Rect2i(int(p["x"]) - ri, int(p["z"]) - ri, 2 * ri + 1, 2 * ri + 1))
+
+
+## Whether a far town is raised (its buildings, wall and doors in place); false for one loaded whose plan waits, or one not loaded.
+static func raised(id: String) -> bool:
+	return GameTown.far_buildings(id).size() > 0 and not _unraised.has(id)
 
 
 ## Whether a place of a kind can stand at a tile: in the world, on land (not near the shore: a town's ring too), off the biomes its kind
@@ -462,6 +615,10 @@ static func _reset(seed_value: int) -> void:
 	GameSpaces.clear_far()
 	_loaded = {}
 	_blocks = {}
+	_plans = {}
+	_plan_stamp = {}
+	_unraised = {}
+	_at = Vector2i(1 << 40, 1 << 40)
 	_stamp = {}
 	_wild_count = 0
 	_later_add = []
@@ -483,8 +640,10 @@ static func follow(seed_value: int, tx: int, tz: int) -> void:
 		_reset(seed_value)
 	if not _ahead.is_empty():
 		_collect()
+	_at = Vector2i(tx, tz)
 	var here := block_of(tx, tz)
 	if here == _cur:
+		_raise_near(tx, tz)
 		return
 	_cur = here
 	var r := int(setting("load_radius"))
@@ -522,6 +681,7 @@ static func follow(seed_value: int, tx: int, tz: int) -> void:
 		for c in now:
 			_load(seed_value, c)
 		GameWorldGen.end_places_change()
+	_raise_near(tx, tz)
 	if threaded() and here != Vector2i.ZERO:
 		var ring: Array = []
 		for dz in range(-r - 1, r + 2):
@@ -544,6 +704,13 @@ static func urgent(b: Vector2i, tx: int, tz: int) -> bool:
 ## Whether blocks wait to be loaded or let go (`follow` spread them over the next frames).
 static func waiting() -> bool:
 	return not _later_add.is_empty() or not _later_drop.is_empty()
+
+
+## Raises the towns round the heir whose plans the workers have finished (GameChunkStream, once a frame while the land streams): never
+## waits, and nothing to do most frames.
+static func pump_towns() -> void:
+	if not _plan_jobs.is_empty() and not _unraised.is_empty():
+		_raise_near(_at.x, _at.y)
 
 
 ## Whether the next `pump` has something to do without working a block out on this thread with threads on (a block to let go, or one made).
@@ -594,6 +761,7 @@ static func pump() -> void:
 		if not _loaded.has(GameWorldGen.tile_key(c.x, c.y)):
 			_load(_seed, c)
 	GameWorldGen.end_places_change()
+	_raise_near(_at.x, _at.y)
 
 
 ## Loads and lets go of every block `follow` left for later, now (a tool or test that wants the world settled).
@@ -614,8 +782,10 @@ static func _load(seed_value: int, b: Vector2i) -> void:
 	for p in places:
 		if str(p["type"]) == "wilds":
 			_wild_count += 1
+		elif str(p["type"]) == "town" and bool(p.get("planned", false)):
+			_unraised[str(p["id"])] = p   # laid out and raised when its ground is needed (`_raise_near`)
 		elif str(p["type"]) == "town":
-			_raise_town(p)
+			_raise_town(p, {})
 
 
 static func _unload(b: Vector2i) -> void:
@@ -630,6 +800,7 @@ static func _unload(b: Vector2i) -> void:
 			if str(p["type"]) == "wilds":
 				_wild_count -= 1
 			elif str(p["type"]) == "town":
+				_unraised.erase(str(p["id"]))
 				GameTown.remove_far(str(p["id"]))
 				GameWalls.remove_far(str(p["id"]))
 				GameSpaces.remove_far_town(str(p["id"]), p["services"])
@@ -637,11 +808,11 @@ static func _unload(b: Vector2i) -> void:
 	GameWorldGen.remove_runtime_places(func(p): return str(p.get("group", "")) == group, rect.grow(8))
 
 
-## Puts a far town's buildings and doors in place: the service doors of its archetype at the archetype's offsets from the anchor.
-static func _raise_town(p: Dictionary) -> void:
+## Puts a far town's buildings and doors in place: with a `plan` (a game with town plans) its own layout, wall, gates and guards, else the
+## service doors of its archetype at the archetype's offsets from the anchor.
+static func _raise_town(p: Dictionary, plan: Dictionary) -> void:
 	var arch := str(p["archetype"])
-	if p.has("plan"):   # a planned town (a game with town plans): its own layout, wall, gates and guards
-		var plan: Dictionary = p["plan"]
+	if not plan.is_empty():
 		var px := int(p["x"])
 		var pz := int(p["z"])
 		var built := GameTown.add_far_plan(str(p["id"]), px, pz, plan)
@@ -732,9 +903,12 @@ static func validate() -> Array:
 		if not d.has(k):
 			return ["far_places.json: %s is missing" % k]
 	var s: Dictionary = d["settings"]
-	for k in ["block", "margin", "tries", "load_radius", "keep_radius", "block_keep", "land_min", "ring_min", "ring_samples", "link_reach", "link_step", "shop_keep"]:
+	for k in ["block", "margin", "tries", "load_radius", "keep_radius", "block_keep", "land_min", "ring_min", "ring_samples", "link_reach", "link_step", "shop_keep", "plan_near", "plan_ahead", "plan_keep"]:
 		if not s.has(k) or typeof(s[k]) not in [TYPE_INT, TYPE_FLOAT]:
 			return ["far_places.json: settings.%s is missing or not a number" % k]
+	var leg := float(GameWalkTrip.setting("line_tiles")) + float(GameTownPlan.setting("max_radius")) + float(GameWalls.setting("approach"))
+	if float(s["plan_near"]) < leg or float(s["plan_ahead"]) < float(s["plan_near"]) or int(s["plan_keep"]) < 4:
+		bad.append("far_places.json: settings.plan_near must reach a walk's straight leg past the widest town (%.0f tiles), plan_ahead at least that, plan_keep at least 4" % leg)
 	if int(s["block"]) != GameWorldGen.home_size():
 		bad.append("far_places.json: settings.block must be the home map's size (%d): a block holds what the home map holds" % GameWorldGen.home_size())
 	if int(s["load_radius"]) < 1 or int(s["keep_radius"]) <= int(s["load_radius"]) or int(s["keep_radius"]) > 6:

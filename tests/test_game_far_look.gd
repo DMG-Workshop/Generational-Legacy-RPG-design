@@ -137,9 +137,15 @@ func test_road_to_mouth() -> void:
 		if GameWorldGen.body_at(d.seed_value, t.x, t.y) == "" and not GameRoads.on_road(d, t.x, t.y):
 			gap += 1
 	ok(gap == 0, "with no gap on the dungeon's ground between the road and the mouth (%d tiles off the road)" % gap)
-	# The home map's roads still stop at a place's ground.
+	# The home map's roads still stop at a place's ground: in an old save (authored towns) the town's middle is no road; in a game with town
+	# plans it is road only as the town's own square (GameTown.street_at, which GameRoads.on_road counts as road), not as the world's road.
 	var hm := GameWorldGen.anchor("hearthmere")
-	ok(not GameRoads.on_road(d, int(hm["x"]), int(hm["z"])), "a home town's ground is still no road")
+	var hx := int(hm["x"])
+	var hz := int(hm["z"])
+	ok(GameRoads.on_road(d, hx, hz) == GameTown.street_at(hx, hz), "a planned home town's middle is road only as its own square")
+	GameTownPlan.use(d.seed_value, 0)
+	ok(not GameRoads.on_road(d, hx, hz) and not GameTown.street_at(hx, hz), "an authored home town's ground is still no road")
+	GameTownPlan.use(d.seed_value, GameTownPlan.CURRENT)
 
 
 func test_journal() -> void:
