@@ -217,6 +217,7 @@ static func _warm() -> void:
 	GameTown.data()
 	GameWalls.data()
 	GameTownPlan.warm()
+	warm_names()
 	GameWorldGen.prepare_threads()
 	GameChunkStream._ensure_guard()
 
@@ -475,7 +476,7 @@ static func _fits(seed_value: int, kind: String, x: int, z: int, placed: Array) 
 static func name_for(seed_value: int, b: Vector2i, kind: String, i: int, biome: String, taken: Dictionary) -> String:
 	var nm: Dictionary = data()["names"]
 	var spread := maxi(1, int((data()["settings"].get("name_spread", {}) as Dictionary).get(kind, 1)))
-	var pools := _name_pools(kind, biome if kind == "wilds" else "", spread)
+	var pools := _name_pools(kind, _last_biome(biome) if kind == "wilds" else "", spread)
 	var colour := posmod(b.x, spread) * spread + posmod(b.y, spread)
 	var tag := 30 + 2 * KINDS.find(kind)
 	for pi in 2:   # the block's share, then (used up) the rest of the names
@@ -493,14 +494,33 @@ static func name_for(seed_value: int, b: Vector2i, kind: String, i: int, biome: 
 static var _pools := {}   # "kind|biome|spread" -> [the names of each of the spread x spread shares..., then all of them], authored names left out
 
 
-## The names of a kind (the wilds': of a biome) dealt into spread x spread shares, and all of them last. Built once from the tables.
+## Builds every kind's name pools (each biome of the wilds' last words) on the main thread, before a worker starts: the workers only read
+## `_pools`, never write it (a Dictionary filled from two threads at once is not safe).
+static func warm_names() -> void:
+	var nm: Dictionary = data()["names"]
+	for kind in KINDS:
+		var spread := maxi(1, int((data()["settings"].get("name_spread", {}) as Dictionary).get(kind, 1)))
+		if kind == "wilds":
+			for biome in nm["wilds_last"]:
+				_name_pools(kind, str(biome), spread)
+		else:
+			_name_pools(kind, "", spread)
+
+
+## The biome whose last words a wilds' name takes: its own when the table has it, else the plains'.
+static func _last_biome(biome: String) -> String:
+	return biome if (data()["names"]["wilds_last"] as Dictionary).has(biome) else "plains"
+
+
+## The names of a kind (the wilds': of a biome of the table, _last_biome) dealt into spread x spread shares, and all of them last. Built once
+## from the tables, on the main thread (warm_names); a worker that found one missing would build it and not keep it.
 static func _name_pools(kind: String, biome: String, spread: int) -> Array:
 	var key := "%s|%s|%d" % [kind, biome, spread]
 	if _pools.has(key):
 		return _pools[key]
 	var nm: Dictionary = data()["names"]
 	var firsts: Array = nm[kind + "_first"]
-	var lasts: Array = nm["town_last"] if kind == "town" else (nm["dungeon_last"] if kind == "dungeon" else nm["wilds_last"].get(biome, nm["wilds_last"]["plains"]))
+	var lasts: Array = nm["town_last"] if kind == "town" else (nm["dungeon_last"] if kind == "dungeon" else nm["wilds_last"][biome])
 	var classes := spread * spread
 	var out: Array = []
 	for c in classes + 1:
@@ -516,7 +536,8 @@ static func _name_pools(kind: String, biome: String, spread: int) -> Array:
 			var k := fi if kind == "wilds" else fi * lasts.size() + li
 			out[k % classes].append(n)
 			out[classes].append(n)
-	_pools[key] = out
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_pools[key] = out
 	return out
 
 

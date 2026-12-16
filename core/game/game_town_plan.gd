@@ -608,6 +608,13 @@ static func _gate_specs(seed_value: int, key: String, roads: Array, city: bool, 
 			break
 		tried[side] = true
 		_free_gate(g, wall, specs, taken, side, int(round((_u(seed_value, key, "gate_shift", specs.size()) - 0.5) * 8.0)), room, dry)
+	# Still short (a town by a lake, its sides' middles wet, or one face holding every road): any side, gates there or not, the whole face; and
+	# last only the tile outside the gate dry (the wall stands on the town's dry ground, so that tile always is). Never seen on 30 seeds' towns.
+	for reach in [-1, 0]:
+		var k := 0
+		while specs.size() < int(s["min_gates"]) and k < 4:
+			if not _free_gate(g, wall, specs, taken, str(order[(turn + k) % 4]), 0, room, dry, true, reach):
+				k += 1
 	if _u(seed_value, key, "extra_gate") < float(s["extra_gate"]["city" if city else "town"]):
 		var used2 := {}
 		for sp in specs:
@@ -749,10 +756,10 @@ static func _recentre(g: Grid, wall: Dictionary, spec: Dictionary, taken: Dictio
 	_claim(taken, spec, true)
 
 
-## Adds a gate with no road on a side, as near row `want` as one fits within `max_shift` of the side's middle, `room` from the side's other
-## gates and with dry ground outside it for `dry_reach` tiles. Whether one was cut.
-static func _free_gate(g: Grid, wall: Dictionary, specs: Array, taken: Dictionary, side: String, want: int, room: int, dry: Callable) -> bool:
-	var lim := int(floor(float(_side_half(g, side)) * float(setting("max_shift"))))
+## Adds a gate with no road on a side, as near row `want` as one fits within `max_shift` of the side's middle (`wide`: anywhere along it),
+## `room` from the side's other gates and with dry ground outside it for `dry_reach` tiles (`reach` 0 or more: that many). Whether one was cut.
+static func _free_gate(g: Grid, wall: Dictionary, specs: Array, taken: Dictionary, side: String, want: int, room: int, dry: Callable, wide := false, reach := -1) -> bool:
+	var lim := int(floor(float(_side_half(g, side)) * (1.0 if wide else float(setting("max_shift")))))
 	var dir: Vector2i = SIDES[side]
 	var tang := Vector2i(1, 0) if dir.x == 0 else Vector2i(0, 1)
 	var half := int(setting("gate_width")) / 2
@@ -769,7 +776,7 @@ static func _free_gate(g: Grid, wall: Dictionary, specs: Array, taken: Dictionar
 				var mid := _face(wall, g.e, side, t)
 				var out: Vector2i = (mid[0] as Vector2i) + dir
 				var wet := false
-				for i in int(setting("dry_reach")) + 1:
+				for i in (int(setting("dry_reach")) if reach < 0 else reach) + 1:
 					for o in range(-half, half + 1):
 						if not bool(dry.call(out + dir * i + tang * o)):
 							wet = true
@@ -1625,6 +1632,25 @@ const SHAPE_KEYS := {
 }
 
 
+## The building a far town with no plan (GameFarPlaces._raise_town keeps its archetype's layout: towns.json's houses and a service building
+## at each door) has over an offset from its anchor, "" for none. Its mast (GameFarTravel.mast_at: far_mast) must stand clear of them all.
+static func _under_fallback(t: Vector2i) -> String:
+	for off in GameTown.data()["houses"]:
+		var w := int(off[2]) if off.size() > 2 else int(GameTown.setting("w"))
+		var h := int(off[3]) if off.size() > 3 else int(GameTown.setting("h"))
+		if Rect2i(int(off[0]), int(off[1]), w, h).has_point(t):
+			return "a house"
+	for place in GameTown.towns():
+		for sv in GameWorld.place(str(place)).get("services", []):
+			var door: Variant = GameSpaces.door_offset(str(place), str(sv), null)
+			if door == null:
+				continue
+			var size := GameTown.size_of(str(sv))
+			if Rect2i(int(door[0]) - (size.x - 1) / 2, int(door[1]) - size.y, size.x, size.y).has_point(t):
+				return "the %s of %s" % [sv, place]
+	return ""
+
+
 static func _is_span(v: Variant) -> bool:
 	return typeof(v) == TYPE_ARRAY and (v as Array).size() == 2 and typeof(v[0]) in [TYPE_INT, TYPE_FLOAT] and typeof(v[1]) in [TYPE_INT, TYPE_FLOAT]
 
@@ -1707,6 +1733,8 @@ static func validate() -> Array:
 		var t := Vector2i(int(m[0]), int(m[1]))
 		if t == Vector2i.ZERO or t + Vector2i(int(arr[0]), int(arr[1])) == Vector2i.ZERO or not _on_every_square(t) or not _on_every_square(t + Vector2i(int(arr[0]), int(arr[1]))):
 			bad.append("town_plans.json: settings.mast_spots: the spot %s and the tile beside it must lie on the smallest square of every street pattern, off the anchor" % str(m))
+		elif _under_fallback(t) != "" or _under_fallback(t + Vector2i(int(arr[0]), int(arr[1]))) != "":
+			bad.append("town_plans.json: settings.mast_spots: the spot %s or the tile beside it is under %s of a far town that had no plan (towns.json houses, spaces.json doors)" % [str(m), _under_fallback(t) + _under_fallback(t + Vector2i(int(arr[0]), int(arr[1])))])
 	if int(s["version"]) != CURRENT:
 		bad.append("town_plans.json: settings.version must be %d" % CURRENT)
 	var ground := float(GameWorldGen.data()["settings"]["anchor_radius"]["town"]) + float(GameWorldGen.data()["settings"]["water"]["clear_inner"])
