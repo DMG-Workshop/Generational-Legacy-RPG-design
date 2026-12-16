@@ -267,6 +267,7 @@ static func pump(m: int = -1) -> void:
 	var s := settings()
 	if m == Mode.THREADED:
 		poll()
+		GameFarPlaces.pump_towns()   # (a far town whose plan a worker finished is raised)
 		if GameFarPlaces.waiting() and GameFarPlaces.ready():   # far blocks wait to come in: no new job until the workers are idle, then in
 			if not _jobs.is_empty():
 				return   # (they finish within a chunk's time; the places then change with nothing to wait for)

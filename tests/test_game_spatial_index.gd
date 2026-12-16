@@ -11,7 +11,7 @@ const LOCKED := {5: 2031769175, 1234: 792095869, 77: 778980313}
 # The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1): taken when town plans came in, with
 # the places scanned, and checked below against the grid searched with several bucket sizes. Regenerate (only for a change to town plans or
 # to what a home map holds) by running this suite and copying its "DIGEST PLANNED" lines.
-const PLANNED := {5: 1554432082, 1234: 1955961087, 77: 1641745562}
+const PLANNED := {5: 347119879, 1234: 1321495668, 77: 956877390}   # (retaken when each gate came to stand where its road crosses the wall)
 
 var fails := 0
 var checks := 0

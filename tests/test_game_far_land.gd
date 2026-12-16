@@ -7,8 +7,10 @@ extends SceneTree
 # Over the home map and its moat (-250 to 890 every 7 tiles: GameWorldGen.tile) and the relief read at the home map's edge: taken before the far land.
 const HOME := {5: 1452981548, 1234: 1377740125, 77: 250036674}
 # The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1: their walls and the ground inside them kept
-# clear of trees): taken when town plans came in. HOME above is an old save's (town_gen 0), which keeps the authored towns.
-const HOME_TOWNS := {5: 1576941907, 1234: 1624828347, 77: 250036674}
+# clear of trees): taken when town plans came in, and again when each gate came to stand where its road crosses the wall. Regenerate (only for a
+# change to town plans) by running this suite and copying the digest each failing "towns laid out by the seed" line prints. HOME above is an old
+# save's (town_gen 0), which keeps the authored towns.
+const HOME_TOWNS := {5: 1192554735, 1234: 1377740125, 77: 250036674}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0

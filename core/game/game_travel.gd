@@ -138,7 +138,8 @@ static func refusal(sb: GameSandbox, id: String) -> String:
 
 
 ## The tile the heir stands on when a coach sets them down at a town: `arrive_in_tiles` inside the gate nearest where they set out
-## (so no wall is crossed). A town with no gate puts them at its anchor.
+## (so no wall is crossed), and a few more along the gate's lane when that is still short of the town's ground (a planned town's gate in
+## a corner of its wall; an authored town's arrival is always on it). A town with no gate puts them at its anchor.
 static func arrival_tile(from: Vector2i, id: String) -> Vector2i:
 	var best := {}
 	var best_d := INF
@@ -149,7 +150,13 @@ static func arrival_tile(from: Vector2i, id: String) -> Vector2i:
 			best = g
 	if best.is_empty():
 		return anchor_tile(id)
-	return (best["inner"] as Vector2i) - (best["dir"] as Vector2i) * (int(setting("arrive_in_tiles")) - 1)
+	var dir: Vector2i = best["dir"]
+	var t: Vector2i = (best["inner"] as Vector2i) - dir * (int(setting("arrive_in_tiles")) - 1)
+	for i in 3:
+		if town_at(t.x, t.y) == id or GameTown.blocks(t.x - dir.x, t.y - dir.y) or GameWalls.blocks(t.x - dir.x, t.y - dir.y):
+			break
+		t -= dir
+	return t
 
 
 ## Books the coach: {ok, text}. The fare comes out of the heir's gold, the clock runs `seconds` (ages and weather move on) and the heir
