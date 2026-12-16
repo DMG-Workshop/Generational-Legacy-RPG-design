@@ -44,7 +44,8 @@ func _fresh(seed_value: int = 7) -> GameDynasty:
 	return d
 
 
-## The first road tile on the straight road between two places, walking from the first toward the second.
+## The first road tile on the straight road between two places, walking from the first toward the second (past the towns' own streets,
+## which are roads too in a game with town plans).
 func _road_tile(d: GameDynasty, a: String, b: String) -> Vector2i:
 	var pa := GameWorldGen.anchor(a)
 	var pb := GameWorldGen.anchor(b)
@@ -54,7 +55,7 @@ func _road_tile(d: GameDynasty, a: String, b: String) -> Vector2i:
 	for i in range(0, n):
 		var p := from.lerp(to, float(i) / float(n))
 		var t := Vector2i(int(round(p.x)), int(round(p.y)))
-		if GameRoads.on_road(d, t.x, t.y):
+		if GameRoads.on_road(d, t.x, t.y) and not GameTown.street_at(t.x, t.y):
 			return t
 	return Vector2i(-1, -1)
 
@@ -114,7 +115,14 @@ func test_roads() -> void:
 	ok(GameRoads.on_road(d, t.x, t.y) and not GameWorldGen.water_at(d.seed_value, t.x, t.y), "on dry land")
 	ok(not GameWorldGen.in_anchor_ground(t.x, t.y), "outside a place's ground")
 	var anchor := GameWorldGen.anchor("ironford")
-	ok(not GameRoads.on_road(d, int(anchor["x"]), int(anchor["z"])), "a town's own ground is no road")
+	var ax := int(anchor["x"])
+	var az := int(anchor["z"])
+	ok(GameRoads.on_road(d, ax, az) == GameTown.street_at(ax, az) and GameRoads.on_road(d, ax, az), "a planned town's square is road, as its streets are (GameTown.street_at)")
+	ok(not GameRoads.on_road(d, ax + 9, az + 9) or GameTown.street_at(ax + 9, az + 9), "and the rest of its ground is not")
+	var old := _fresh()
+	GameTownPlan.use(old.seed_value, 0)   # an old save: the authored towns, whose ground is never road
+	ok(not GameRoads.on_road(old, ax, az) and not GameTown.street_at(ax, az), "an authored town's own ground is no road")
+	GameTownPlan.use(d.seed_value, GameTownPlan.CURRENT)
 	ok(not GameRoads.on_road(d, -5, 10) and not GameRoads.on_road(d, 3000, 3000), "nor is anything off the world")
 	var wet := 0
 	var wrong := 0
@@ -127,7 +135,7 @@ func test_roads() -> void:
 			var p := from.lerp(to, float(i) / float(n))
 			var x := int(round(p.x))
 			var z := int(round(p.y))
-			if GameRoads.on_road(d, x, z):
+			if GameRoads.on_road(d, x, z) and not GameTown.street_at(x, z):
 				road_tiles += 1
 				if GameWorldGen.body_at(d.seed_value, x, z) != "":
 					wet += 1
@@ -140,7 +148,7 @@ func test_roads() -> void:
 	for i in 60:
 		var x := 20 + i * 10
 		var z := 20 + (i * 37) % 600
-		if GameWorldGen.road_distance(float(x), float(z)) > 3.0 and GameRoads.on_road(d, x, z):
+		if GameWorldGen.road_distance(float(x), float(z)) > 3.0 and GameRoads.on_road(d, x, z) and not GameTown.street_at(x, z):
 			far += 1
 	ok(far == 0, "bare ground away from the roads is not road")
 	# the same for the same tile every time

@@ -31,12 +31,15 @@ func _init() -> void:
 func _run() -> void:
 	GameData.load_all()
 	test_data()
+	test_data_gaps()
 	test_old_save()
 	test_save_field()
 	test_stable()
 	test_home_towns()
 	test_far_towns()
 	test_far_loaded()
+	test_far_lazy()
+	test_dry_gates()
 	print("town plans tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -69,6 +72,36 @@ func test_data() -> void:
 	ok(GameTownPlan.CURRENT >= 1, "town plans have a generation")
 
 
+## A town_plans.json (a mod's, say) that drops or garbles a number the plan reads gives check_data a clean problem naming it, never a
+## script error in a new game: the settings, every street pattern's and wall shape's own numbers, the kinds and the mast spots.
+func test_data_gaps() -> void:
+	var good: Dictionary = GameTownPlan.data().duplicate(true)
+	var cases := [
+		["settings", "wall_lane", null], ["settings", "alley", null], ["settings", "gate_run", null], ["settings", "dry_reach", null],
+		["settings", "wall_lane", "wide"], ["settings", "house_w", 4], ["settings", "mast_spots", null], ["settings", "mast_spots", [[3]]],
+		["settings", "mast_spots", [[40, 40]]], ["settings", "mast_spots", [[0, -1]]],
+		["styles.grid", "rows", null], ["styles.grid", "plaza", [3, 3]], ["styles.radial", "spokes", null], ["styles.high_street", "width", null],
+		["styles.hill_ring", "ring1", "far"], ["styles", "maze", {"weight": 1}],
+		["shapes.square", "power", null], ["shapes.round", "wobble", [1, 2]], ["shapes.oval", "ratio", null], ["shapes", "star", {"weight": 1}],
+		["kinds", "gate", null], ["kinds", "plaza", "inn"], ["", "kinds", null],
+	]
+	for c in cases:
+		var d: Dictionary = good.duplicate(true)
+		var row: Dictionary = d
+		for part in str(c[0]).split(".", false):
+			row = row[part]
+		if c[2] == null:
+			row.erase(c[1])
+		else:
+			row[c[1]] = c[2]
+		GameTownPlan._cache = d
+		var bad: Array = GameTownPlan.validate()
+		var named: bool = bad.any(func(m): return str(m).contains(str(c[1])) or (str(c[0]) != "" and str(m).contains(str(c[0]).get_slice(".", 1))))
+		ok(not bad.is_empty() and named, "town_plans.json with %s.%s = %s is refused by name: %s" % [c[0], c[1], str(c[2]), str(bad)])
+	GameTownPlan._cache = {}
+	ok(GameTownPlan.validate().is_empty(), "the real town_plans.json is sound again after the broken copies")
+
+
 ## An old save (written before town plans: no town_gen) loads the authored towns, exactly as they were.
 func test_old_save() -> void:
 	var d := _dyn(77)
@@ -88,7 +121,7 @@ func test_old_save() -> void:
 		ok(o2.town_gen == 0 and _digest() == LEGACY_DIGEST, "seed %d: an old save has the authored towns too" % sd)
 	# the far towns of an old save are the archetypes' copies, with no plan and no wall
 	var far := _far_town(1234, 0)
-	ok(not far.is_empty() and not far.has("plan"), "an old save's far towns are the archetypes' copies (no plan)")
+	ok(not far.is_empty() and not far.get("planned", false), "an old save's far towns are the archetypes' copies (no plan)")
 	# back to a new game: its own towns again
 	var again := GameDynasty.from_dict(d.to_dict())
 	ok(again.town_gen == GameTownPlan.CURRENT and _digest() == planned, "loading the new game again: its own towns, the same as before")
@@ -181,6 +214,7 @@ func test_home_invariants_for(sd: int, sigs: Dictionary, styles: Dictionary, sha
 					road_gates += 1
 					break
 		ok(road_gates == GameTownPlan.road_angles(str(place)).size(), "seed %d: %s: every road comes in by a gate" % [sd, place])
+		_gates_on_roads("seed %d: %s" % [sd, place], p, GameTownPlan.road_angles(str(place)))
 		for g in gates:
 			for hour in [3.0, 13.0, 21.5]:
 				ok(GameVillagers.guards_on(g, hour).size() >= per_shift, "seed %d: %s is guarded at %.1f" % [sd, g["id"], hour])
@@ -283,11 +317,17 @@ func test_far_towns() -> void:
 				if str(p["type"]) != "town":
 					continue
 				n += 1
-				ok(p.has("plan"), "seed %d: the far town %s is laid out" % [sd, p["id"]])
-				if not p.has("plan"):
+				ok(p.get("planned", false) and not p.has("plan"), "seed %d: the far town %s is to be laid out, and its block made no plan" % [sd, p["id"]])
+				var plan := GameFarPlaces.make_plan(sd, p)
+				if not ok(not plan.is_empty(), "seed %d: the far town %s is laid out" % [sd, p["id"]]):
 					continue
-				var plan: Dictionary = p["plan"]
 				ok(bool(plan["ok"]) and GameTownPlan.problems(plan).is_empty(), "seed %d: %s: room for its services, every door and gate reached, the wall whole" % [sd, p["id"]])
+				_gates_on_roads("seed %d: %s" % [sd, p["id"]], plan, GameTownPlan.angles_from(float(p["x"]), float(p["z"]), made["roads"]))
+				var m := GameTownPlan.far_mast(sd, str(p["id"]))
+				var streets := {}
+				for t in plan["streets"]:
+					streets[t] = true
+				ok(streets.has(m) and streets.has(m + Vector2i(0, 1)), "seed %d: %s's mast %s and the tile beside it are on the square" % [sd, p["id"], m])
 				var kinds := (plan["buildings"] as Array).map(func(bd): return str(bd["kind"]))
 				for sv in p["services"]:
 					ok(kinds.has(str(sv)), "seed %d: %s has its %s" % [sd, p["id"], sv])
@@ -310,7 +350,7 @@ func test_far_towns() -> void:
 	ok(keys.size() == n, "every far town has its own layout (%d of %d)" % [keys.size(), n])
 	ok(styles.size() == (GameTownPlan.data()["styles"] as Dictionary).size(), "far towns take every street pattern (%s)" % str(styles.keys()))
 	ok(cities > 0 and cities < n, "some far towns are cities (%d of %d)" % [cities, n])
-	ok(not _far_town(7, 0).has("plan"), "with no town plans (an old save) a far town keeps the archetype's layout")
+	ok(not _far_town(7, 0).get("planned", false), "with no town plans (an old save) a far town keeps the archetype's layout")
 
 
 ## A far town streamed in round the heir: its wall, gates and guards stand, its buildings and doors, its mast on the street, no spawns.
@@ -345,10 +385,154 @@ func test_far_loaded() -> void:
 	ok(m != GameFarTravel.NONE and GameTown.street_at(m.x, m.y) and not GameTown.blocks(m.x, m.y) and GameWalls.kind_at(m.x, m.y) == "", "the mast of %s stands on its street (%s)" % [id, m])
 	# trees keep off the town's ground, also past the anchor's flat
 	var trees := 0
-	for t in town["plan"]["rim"]:
+	for t in GameFarPlaces.make_plan(5, town)["rim"]:
 		var c: Vector2i = t
 		if not (GameWorldGen.tile(d, int(town["x"]) + c.x, int(town["z"]) + c.y)["node"] as Dictionary).is_empty():
 			trees += 1
 	ok(trees == 0, "no tree or rock inside %s's wall (%d)" % [id, trees])
 	GameFarPlaces.follow(5, 0, 0)
 	ok(not GameWalls.far_walled().has(id) and GameWalls.gates(id).is_empty(), "left behind, its wall is let go")
+
+
+## Where a road's line from the anchor first meets the plan's wall (an offset), and the gate cut for it: the crossing must be within 3 tiles
+## of that gate's middle (a road at any angle, a diagonal one too, comes in by its gate, not round the corner).
+func _gates_on_roads(what: String, plan: Dictionary, angles: Array) -> void:
+	for ang in angles:
+		var dir := Vector2(cos(deg_to_rad(float(ang))), sin(deg_to_rad(float(ang))))
+		var cross := Vector2i.ZERO
+		var t := 0.0
+		while t < float(plan["radius"]) + 4.0:
+			var c := Vector2i(int(round(dir.x * t)), int(round(dir.y * t)))
+			if (plan["wall"] as Dictionary).has(c):
+				cross = c
+				break
+			t += 0.25
+		var gate: Dictionary = {}
+		for g in plan["gates"]:
+			if (g.get("roads", []) as Array).has(ang):
+				gate = g
+		var dist := Vector2(gate.get("centre", Vector2i(9999, 9999)) - cross).length()
+		ok(not gate.is_empty() and dist <= 3.0, "%s: the road at %.0f degrees meets the wall at %s, %.1f tiles from its gate's middle" % [what, float(ang), cross, dist])
+
+
+## A far town is laid out only when its ground is needed: making its block makes no plan; loaded with the heir far off it stands unraised;
+## the heir coming near raises it; the masts and beacons of many far towns are worked out with no plan and no block made.
+func test_far_lazy() -> void:
+	var d := _dyn(21)
+	var town := {}
+	var block := Vector2i.ZERO
+	for b in FAR_BLOCKS + [Vector2i(2, 2), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(4, -2)]:
+		if not GameFarPlaces.exists(b):
+			continue
+		for p in GameFarPlaces.places_of(21, b):
+			if str(p["type"]) == "town" and town.is_empty():
+				town = p
+				block = b
+	if not ok(not town.is_empty(), "a far town of seed 21"):
+		return
+	var id := str(town["id"])
+	var made := GameFarPlaces.plans_made
+	var r := GameFarPlaces.block_rect(block)
+	# load its block with the heir in a far corner of it, well past plan_near
+	var far_tile := Vector2i.ZERO
+	for c in [r.position + Vector2i(8, 8), Vector2i(r.end.x - 8, r.position.y + 8), Vector2i(r.position.x + 8, r.end.y - 8), r.end - Vector2i(8, 8)]:
+		if Vector2(c - Vector2i(int(town["x"]), int(town["z"]))).length() > float(GameFarPlaces.setting("plan_near")) + 20.0:
+			far_tile = c
+			break
+	GameFarPlaces.follow(21, far_tile.x, far_tile.y)
+	GameFarPlaces.settle()
+	ok(GameFarPlaces.loaded_places().any(func(p): return str(p["id"]) == id), "%s's block is loaded with the heir at %s" % [id, far_tile])
+	ok(not GameFarPlaces.raised(id) and GameTown.far_buildings(id).is_empty() and not GameWalls.far_walled().has(id), "but the town is not laid out while the heir is far off")
+	ok(GameFarPlaces.plans_made == made, "and no plan was made for it (%d)" % (GameFarPlaces.plans_made - made))
+	var m := GameFarTravel.mast(id)
+	ok(m == Vector2i(int(town["x"]), int(town["z"])) + GameTownPlan.far_mast(21, id) and GameFarPlaces.plans_made == made, "its mast is known without its plan (%s)" % m)
+	# the heir walks up to it
+	GameFarPlaces.follow(21, int(town["x"]) + int(GameFarPlaces.setting("plan_near")) - 2, int(town["z"]))
+	ok(GameFarPlaces.raised(id) and GameWalls.far_walled().has(id) and GameTown.far_buildings(id).size() > 0, "within plan_near of it the town stands, walled")
+	ok(GameFarPlaces.plans_made == made + 1, "with one plan made (%d)" % (GameFarPlaces.plans_made - made))
+	ok(GameTown.street_at(m.x, m.y) and not GameTown.blocks(m.x, m.y) and GameWalls.kind_at(m.x, m.y) == "", "the mast worked out alone stands on the raised town's street")
+	var arr: Array = GameAirship.setting("arrive")
+	var land := m + Vector2i(int(arr[0]), int(arr[1]))
+	ok(GameTown.street_at(land.x, land.y) and not GameTown.blocks(land.x, land.y), "and the heir is set down beside it on the street")
+	# away again, and back: the plan is kept by the town, not made again
+	GameFarPlaces.follow(21, 0, 0)
+	ok(not GameWalls.far_walled().has(id), "left behind, it is let go")
+	GameFarPlaces.follow(21, int(town["x"]), int(town["z"]))
+	ok(GameFarPlaces.raised(id) and GameFarPlaces.plans_made == made + 1, "back again it stands from the plan kept (%d made)" % (GameFarPlaces.plans_made - made))
+	# the beacons of many visited far towns, every block long let go: no block and no plan made
+	for bz in range(-5, 6):
+		for bx in range(-5, 6):
+			var b := Vector2i(bx, bz)
+			if GameFarPlaces.exists(b):
+				for p in GameFarPlaces.places_of(21, b):
+					if str(p["type"]) == "town":
+						GameFarTravel.note(d, p, true)
+	var want := {}
+	for rec in d.far_known:
+		if str(rec["type"]) == "town":
+			want[str(rec["id"])] = Vector2i(int(rec["x"]), int(rec["z"])) + GameTownPlan.far_mast(21, str(rec["id"]))
+	GameFarPlaces.reset()
+	GameFarPlaces.follow(21, 300, 300)
+	var blocks := GameFarPlaces.made
+	var plans := GameFarPlaces.plans_made
+	var t0 := Time.get_ticks_usec()
+	var bs := GameFarTravel.beacons(d)
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	ok(GameFarPlaces.made == blocks and GameFarPlaces.plans_made == plans, "the beacons of %d far towns are worked out with no block or plan made (%.1f ms)" % [want.size(), ms])
+	var right := 0
+	for bc in bs:
+		if want.has(str(bc["id"])) and bc["tile"] == want[str(bc["id"])]:
+			right += 1
+	ok(want.size() >= 10 and right == want.size(), "and each is at its town's mast (%d of %d)" % [right, want.size()])
+	# an old save's far towns stand as soon as their block is loaded, as before
+	d.town_gen = 0
+	GameTownPlan.use(21, 0)
+	GameFarPlaces.follow(21, far_tile.x, far_tile.y)
+	GameFarPlaces.settle()
+	ok(GameTown.far_buildings(id).size() > 0 and not GameWalls.far_walled().has(id), "an old save's far town (the archetype's copy) stands once loaded, with no wall")
+	ok(GameFarTravel.mast(id) == Vector2i(int(town["x"]), int(town["z"])) + Vector2i(int(GameFarTravel.setting("mast_offset")[0]), int(GameFarTravel.setting("mast_offset")[1])), "and its mast is where it always was")
+	GameFarPlaces.follow(21, 0, 0)
+
+
+## A far town's gate with no road never opens on water: on many seeds, every such gate of the far towns round home has dry ground for
+## `dry_reach` tiles straight out of it, as GameWorldGen has the land with the town loaded (seed 8's far:1:-4:town:5 had one on a lake).
+func test_dry_gates() -> void:
+	var n := 0
+	var bad: Array = []
+	for sd in range(1, 21):
+		_dyn(sd)
+		for b in FAR_BLOCKS + [Vector2i(2, 2), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(4, -2)]:
+			if not GameFarPlaces.exists(b):
+				continue
+			for p in GameFarPlaces.places_of(sd, b):
+				if str(p["type"]) != "town":
+					continue
+				GameFarPlaces.follow(sd, int(p["x"]), int(p["z"]))
+				var at := Vector2i(int(p["x"]), int(p["z"]))
+				for g in GameFarPlaces.plan_of(p).get("gates", []):
+					if not (g["roads"] as Array).is_empty():
+						continue
+					n += 1
+					var dv: Vector2i = g["dir"]
+					var tang := Vector2i(1, 0) if dv.x == 0 else Vector2i(0, 1)
+					for k in int(GameTownPlan.setting("dry_reach")) + 1:
+						for o in [-1, 0, 1]:
+							var c: Vector2i = at + (g["outer"] as Vector2i) + dv * k + tang * int(o)
+							if GameWorldGen.water_at(sd, c.x, c.y):
+								bad.append("seed %d %s gate %s at %s" % [sd, p["id"], g["side"], c])
+	ok(n >= 20 and bad.is_empty(), "no far gate without a road opens on water (%d gates): %s" % [n, str(bad.slice(0, 6))])
+	var d := _dyn(8)
+	var town := {}
+	for p in GameFarPlaces.places_of(8, Vector2i(1, -4)):
+		if str(p["id"]) == "far:1:-4:town:5":
+			town = p
+	if ok(not town.is_empty(), "seed 8 has far:1:-4:town:5"):
+		GameFarPlaces.follow(8, int(town["x"]), int(town["z"]))
+		var wet := 0
+		for g in GameWalls.gates("far:1:-4:town:5"):
+			for k in int(GameTownPlan.setting("dry_reach")) + 1:
+				var c2: Vector2i = (g["outer"] as Vector2i) + (g["dir"] as Vector2i) * k
+				if GameWorldGen.water_at(d.seed_value, c2.x, c2.y):
+					wet += 1
+		ok(wet == 0, "seed 8: far:1:-4:town:5 has no gate opening on its lake (%d wet tiles)" % wet)
+	GameFarPlaces.follow(8, 0, 0)

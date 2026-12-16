@@ -137,7 +137,14 @@ static func _near_place(fx: float, fz: float) -> Dictionary:
 	return best
 
 
-static func _work(seed_value: int, x: int, z: int, places: bool) -> Array:
+## Whether a tile near a far town is water (a sea, lake or river; a ford is not), the town's own levelled and calmed ground taken in but
+## no other place and no road: what a worker laying the town out (GameFarPlaces, GameTownPlan) can ask before the town is one of
+## GameWorldGen's places. A pure function of the seed, the tile and the town ({x, z, radius, ground}).
+static func wet_by(seed_value: int, x: int, z: int, town: Dictionary) -> bool:
+	return GameWorldGen.is_water(str(_work(seed_value, x, z, false, town)[2]))
+
+
+static func _work(seed_value: int, x: int, z: int, places: bool, town: Dictionary = {}) -> Array:
 	var f: Dictionary = GameWorldGen.setting("far")
 	var fx := float(x)
 	var fz := float(z)
@@ -149,8 +156,13 @@ static func _work(seed_value: int, x: int, z: int, places: bool) -> Array:
 	var h := _height(seed_value, fx, fz, f, e, rug, hot)
 	var biome := biome_of(seed_value, fx, fz, e, rug, hot, f, h)
 	var near := NO_ANCHOR
-	if places:
-		near = _near_place(fx, fz)
+	if not town.is_empty():   # (one town alone, as _near_place would find it: its ground reaches twice its radius)
+		var td := Vector2(fx - float(town["x"]), fz - float(town["z"])).length()
+		if td < float(town["radius"]) * 2.0:
+			near = {"anchor": town, "dist": td}
+	if places or not town.is_empty():
+		if places:
+			near = _near_place(fx, fz)
 		var a: Dictionary = near["anchor"]
 		if a.has("ground"):
 			var r := float(a["radius"])

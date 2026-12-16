@@ -57,7 +57,9 @@ static func reset_layout() -> void:
 	_streets = keep
 
 
-## Whether a tile is a street, square or lane of a planned town (drawn as a road; GameRoads.on_road). Never for the authored towns.
+## Whether a tile is a street, square, lane or doorstep of a planned town (a game with town plans: GameTownPlan, home or far), the passage
+## of one of its gates or the way out of a gate to its road. GameRoads.on_road takes it for a road (drawn as one, walked at a road's pace).
+## Never for the authored towns (an old save's), nor for a far town not raised yet.
 static func street_at(x: int, z: int) -> bool:
 	if _streets.is_empty() and (not GameTownPlan.active() or not _all.is_empty()):
 		return false

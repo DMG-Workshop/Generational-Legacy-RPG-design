@@ -119,7 +119,11 @@ static func home(place: String) -> Dictionary:
 		var arr: Array = GameAirship.data()["settings"]["arrive"]
 		reserve.append(m)
 		reserve.append(m + Vector2i(int(arr[0]), int(arr[1])))
-	var p := make(_seed, place, road_angles(place), services, place == str(GameData.world["start"]), is_city_home(place), reserve)
+	var ax := int(a["x"])
+	var az := int(a["z"])
+	var sd := _seed
+	var dry := func(t: Vector2i) -> bool: return not GameWorldGen.water_at(sd, ax + t.x, az + t.y)   # (a gate with no road opens on dry ground)
+	var p := make(_seed, place, road_angles(place), services, place == str(GameData.world["start"]), is_city_home(place), reserve, dry)
 	if not bool(p["ok"]):
 		p = {}   # no room for every service on any try (never seen; the tests try many seeds): the town keeps its authored layout
 	_home[place] = p
@@ -198,9 +202,10 @@ static func _weighted(seed_value: int, key: String, tag: String, table: Dictiona
 ## ([{kind, x, z, w, h, door}]: the `services` in their order, then the family house when `family`, then the plain houses), streets
 ## ([Vector2i]: streets, squares, lanes and doorsteps, and the way out of each gate to the town's ground's edge), rim ([Vector2i]: the
 ## ground inside the wall past the anchor's flat ground, kept clear of trees and rocks like the wall), squares ([Vector2i]: the
-## market square), mast? (a free tile by the square, for a far town's mooring mast)}. `roads` are the angles of the roads that leave the
-## town (a gate is cut where each meets the wall), `reserve` tiles that must stay open (a home town's mast). Pure.
-static func make(seed_value: int, key: String, roads: Array, services: Array, family: bool, city: bool, reserve: Array = []) -> Dictionary:
+## market square)}. `roads` are the angles of the roads that leave the town (a gate is cut where each meets the wall), `reserve` tiles that
+## must stay open (a mooring mast and the tile beside it), `dry` (a Callable on an offset, true where the ground is dry; none: all of it)
+## where a gate with no road may open. Pure, as long as `dry` is.
+static func make(seed_value: int, key: String, roads: Array, services: Array, family: bool, city: bool, reserve: Array = [], dry: Callable = Callable()) -> Dictionary:
 	var s: Dictionary = data()["settings"]
 	var cls := "city" if city else "town"
 	var span: Array = s["radius"][cls]
@@ -212,7 +217,7 @@ static func make(seed_value: int, key: String, roads: Array, services: Array, fa
 	var best := {}
 	var least := int(s["min_houses"][cls])
 	for attempt in int(s["tries"]):
-		out = _attempt(seed_value, key, roads, services, family, city, reserve, r, attempt)
+		out = _attempt(seed_value, key, roads, services, family, city, reserve, r, attempt, dry)
 		if bool(out["ok"]):
 			if _house_count(out) >= least:
 				return out
@@ -230,7 +235,7 @@ static func _house_count(p: Dictionary) -> int:
 	return n
 
 
-static func _attempt(seed_value: int, key: String, roads: Array, services: Array, family: bool, city: bool, reserve: Array, r: float, attempt: int) -> Dictionary:
+static func _attempt(seed_value: int, key: String, roads: Array, services: Array, family: bool, city: bool, reserve: Array, r: float, attempt: int, dry: Callable) -> Dictionary:
 	var g := Grid.new()
 	g.setup(int(setting("extent")))
 	var style := _weighted(seed_value, key, "style", data()["styles"])
@@ -246,7 +251,7 @@ static func _attempt(seed_value: int, key: String, roads: Array, services: Array
 		key = "%s#%d" % [key, attempt]   # a try that found no room: the same style and wall, its streets laid a little differently
 	var span: Array = setting("radius")["city" if city else "town"]
 	_lay_shape(g, seed_value, key, shape, r, main_axis, minf(float(span[1]), float(setting("max_radius"))))
-	var gates := _gate_specs(seed_value, key, roads, city, style, main_axis, g)
+	var gates := _gate_specs(seed_value, key, roads, city, style, main_axis, g, dry)
 	var wall := _cut_gates(g, gates)
 	_margin(g, _u(seed_value, key, "wall_lane") < float(setting("wall_lane")))
 	var flat := _flat()
@@ -330,9 +335,8 @@ static func _attempt(seed_value: int, key: String, roads: Array, services: Array
 		if g.cells[i] != OUT and Vector2(g.pos(i)).length() > flat:
 			rim.append(g.pos(i))
 	var approach := _approaches(g, gates)
-	var mast := _mast_spot(g, square)
 	return {"ok": ok, "style": style, "shape": shape, "city": city, "radius": g.reach, "rows": g.rows, "wall": wall, "gates": gates, "buildings": placed,
-		"streets": streets, "approach": approach, "rim": rim, "squares": square, "mast": mast, "key": base_key, "tries": attempt + 1, "cells": g.cells if debug else PackedByteArray(), "halo": g.halo if debug else PackedByteArray()}
+		"streets": streets, "approach": approach, "rim": rim, "squares": square, "key": base_key, "tries": attempt + 1, "cells": g.cells if debug else PackedByteArray(), "halo": g.halo if debug else PackedByteArray()}
 
 
 ## How far from the anchor a building may reach: the town's flat ground, cleared of trees and rocks (worldgen.json's anchor_radius, and
@@ -543,54 +547,95 @@ static func _lay_shape(g: Grid, seed_value: int, key: String, shape: String, r: 
 	g.rows = rows
 
 
-## Where the gates go: one where each road meets the wall (on the side the road leaves by, shifted along it to the crossing; two roads
-## that meet the wall close together share one), at least `min_gates`, a high street's both ends, and a keyed extra one. [{side, shift}].
-static func _gate_specs(seed_value: int, key: String, roads: Array, city: bool, style: String, axis: String, g: Grid) -> Array:
+## Where the gates go: [{side, shift, roads, cross}]. Each road's gate is cut where the road meets the wall: on the face of the wall the
+## crossing cell lies on (or the other face it is near), its middle as near the crossing as the wall lets a gate stand (`_gate_fit`: a
+## face no more than `gate_run` cells deep in every row of its passage and jambs, so it slides along a side up to the corner less its
+## towers). A road whose crossing is within `gate_share` tiles of a gate already cut, or that finds no room nearer than one, shares it,
+## and the shared gate moves to the middle of its roads' crossings where it fits there. Then, with no road, at least `min_gates`, a high
+## street's both ends and a keyed extra one: within `max_shift` of a side's middle, `gate_room` from another gate on the side, and only
+## where the ground outside is dry (`dry`, a Callable on an offset; none: everywhere). `shift` is the gate's middle row along its side.
+static func _gate_specs(seed_value: int, key: String, roads: Array, city: bool, style: String, axis: String, g: Grid, dry: Callable) -> Array:
 	var s: Dictionary = data()["settings"]
 	var room := int(s["gate_room"])
+	var wall := _wall_cells(g)
+	var taken := {}   # the wall cells a gate (its passage, jambs and towers) holds already
 	var specs: Array = []
 	for a in roads:
 		var ang := float(a)
-		var side := str(SIDE_ORDER[posmod(int(round(ang / 90.0)), 4)])
-		var cross := _crossing(g, ang)
-		var shift := cross.x if side in ["n", "s"] else cross.y
-		_add_gate(specs, side, shift, g, room, ang)
+		var w := _crossing(g, ang)
+		var near := -1
+		var near_d := INF
+		for i in specs.size():
+			if (specs[i]["roads"] as Array).is_empty():
+				continue
+			var dd := Vector2(specs[i]["centre"] - w).length()
+			if dd < near_d:
+				near_d = dd
+				near = i
+		var best := _best_gate(g, wall, _sides_of(w, ang), [w], taken, int(g.e))
+		if near >= 0 and (near_d <= float(s["gate_share"]) or best.is_empty() or near_d <= float(best["d"])):
+			var sp: Dictionary = specs[near]
+			(sp["roads"] as Array).append(ang)
+			(sp["cross"] as Array).append(w)
+			_recentre(g, wall, sp, taken)
+			continue
+		if best.is_empty():
+			continue   # (never seen: no face of the wall holds a gate)
+		var spec := {"side": best["side"], "shift": best["t"], "roads": [ang], "cross": [w], "centre": best["centre"], "cells": best["cells"]}
+		_claim(taken, spec, true)
+		specs.append(spec)
 	if style == "high_street":
 		for side in (["e", "w"] if axis == "ew" else ["n", "s"]):
-			_add_gate(specs, side, 0, g, room)
+			if not specs.any(func(sp: Dictionary) -> bool: return str(sp["side"]) == side and absi(int(sp["shift"])) < room):
+				_free_gate(g, wall, specs, taken, side, 0, room, dry)
 	var order: Array = SIDE_ORDER.duplicate()
 	var turn := int(_u(seed_value, key, "gate_turn") * 4.0)
-	while specs.size() < int(s["min_gates"]):
+	var tried := {}
+	while specs.size() < int(s["min_gates"]) and tried.size() < 4:
 		var used := {}
 		for sp in specs:
 			used[sp["side"]] = true
 		var side := ""
 		if not specs.is_empty():
 			side = _opposite(str(specs[0]["side"]))
-		if side == "" or used.has(side):
+		if side == "" or used.has(side) or tried.has(side):
 			for k in 4:
 				var c := str(order[(turn + k) % 4])
-				if not used.has(c):
+				if not used.has(c) and not tried.has(c):
 					side = c
 					break
-		_add_gate(specs, side, int(round((_u(seed_value, key, "gate_shift", specs.size()) - 0.5) * 8.0)), g, room)
+		if side == "" or tried.has(side):
+			break
+		tried[side] = true
+		_free_gate(g, wall, specs, taken, side, int(round((_u(seed_value, key, "gate_shift", specs.size()) - 0.5) * 8.0)), room, dry)
 	if _u(seed_value, key, "extra_gate") < float(s["extra_gate"]["city" if city else "town"]):
 		var used2 := {}
 		for sp in specs:
 			used2[sp["side"]] = true
 		for k in 4:
 			var c2 := str(order[(turn + 1 + k) % 4])
-			if not used2.has(c2):
-				_add_gate(specs, c2, int(round((_u(seed_value, key, "extra_shift") - 0.5) * 10.0)), g, room)
+			if not used2.has(c2) and _free_gate(g, wall, specs, taken, c2, int(round((_u(seed_value, key, "extra_shift") - 0.5) * 10.0)), room, dry):
 				break
+	for sp in specs:
+		sp.erase("cells")
+		sp.erase("centre")
 	return specs
+
+
+## The wall's cells {Vector2i: true} as the shape laid them (before any gate is cut).
+static func _wall_cells(g: Grid) -> Dictionary:
+	var out := {}
+	for i in g.cells.size():
+		if g.cells[i] == WALL:
+			out[g.pos(i)] = true
+	return out
 
 
 static func _opposite(side: String) -> String:
 	return {"n": "s", "s": "n", "e": "w", "w": "e"}.get(side, "")
 
 
-## The last inside cell along a ray from the anchor (degrees, 0 east, 90 south).
+## The outermost inside cell along a ray from the anchor (degrees, 0 east, 90 south): where a road leaving that way crosses the wall.
 static func _crossing(g: Grid, ang: float) -> Vector2i:
 	var dir := Vector2(cos(deg_to_rad(ang)), sin(deg_to_rad(ang)))
 	var last := Vector2i.ZERO
@@ -604,21 +649,139 @@ static func _crossing(g: Grid, ang: float) -> Vector2i:
 	return last
 
 
-static func _add_gate(specs: Array, side: String, shift: int, g: Grid, room: int, ang: float = NAN) -> void:
+## The faces of the wall a crossing cell can be cut from: the one it lies on (its larger offset from the anchor), then the other one it is
+## near (the road's own angle settles a cell on the diagonal).
+static func _sides_of(w: Vector2i, ang: float) -> Array:
+	var by_angle := str(SIDE_ORDER[posmod(int(round(ang / 90.0)), 4)])
+	var ew := ("e" if w.x > 0 else "w") if w.x != 0 else ("e" if cos(deg_to_rad(ang)) >= 0.0 else "w")
+	var ns := ("s" if w.y > 0 else "n") if w.y != 0 else ("s" if sin(deg_to_rad(ang)) >= 0.0 else "n")
+	if absi(w.x) > absi(w.y) or (absi(w.x) == absi(w.y) and by_angle in ["e", "w"]):
+		return [ew, ns]
+	return [ns, ew]
+
+
+## The cells of a face of the wall in one row of a side (n and s: the column x = t; e and w: the row z = t): the run of wall cells met
+## first coming in from outside along the side's way, outermost first ([] for none).
+static func _face(wall: Dictionary, e: int, side: String, t: int) -> Array:
+	var dir: Vector2i = SIDES[side]
+	var out: Array = []
+	for k in range(e, 0, -1):
+		var c := Vector2i(t, k * dir.y) if dir.x == 0 else Vector2i(k * dir.x, t)
+		if wall.has(c):
+			out.append(c)
+		elif not out.is_empty():
+			break
+	return out
+
+
+## Whether a gate fits on a side with its middle in row t: {centre, cells (every wall cell it takes: passage, jambs, towers)}, or {} where
+## a row of it has no face, a row of its passage or jambs is deeper than `gate_run` (the wall runs along the way in, past the corner), a
+## tower's is more than twice that, or a cell is another gate's.
+static func _gate_fit(wall: Dictionary, e: int, side: String, t: int, taken: Dictionary) -> Dictionary:
+	var half := int(setting("gate_width")) / 2
+	var span := half + int(setting("tower_len"))
+	var deep := int(setting("gate_run"))
+	var cells: Array = []
+	var mid: Array = []
+	for o in range(-span, span + 1):
+		var run := _face(wall, e, side, t + o)
+		if run.is_empty() or run.size() > (deep if absi(o) <= half + 1 else 2 * deep):
+			return {}
+		for c in run:
+			if taken.has(c):
+				return {}
+		cells.append_array(run)
+		if o == 0:
+			mid = run
+	return {"centre": mid[mid.size() / 2], "cells": cells}
+
+
+## The gate on one of `sides` whose middle is nearest the crossings `cross` (its furthest one), searched outward along each side from the
+## crossings' middle: {side, t, centre, cells, d (the furthest crossing's distance)}, or {} when no row within `reach` holds one.
+static func _best_gate(g: Grid, wall: Dictionary, sides: Array, cross: Array, taken: Dictionary, reach: int) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	var mean := Vector2.ZERO
+	for c in cross:
+		mean += Vector2(c as Vector2i)
+	mean /= float(cross.size())
+	for side in sides:
+		var dir: Vector2i = SIDES[str(side)]
+		var t0 := int(round(mean.x if dir.x == 0 else mean.y))
+		for k in reach + 1:
+			if float(k) > best_d + 1.0:
+				break   # (further along the side the middle only gets further from the crossings)
+			for sgn in ([0] if k == 0 else [-1, 1]):
+				var t: int = t0 + k * int(sgn)
+				var fit := _gate_fit(wall, g.e, str(side), t, taken)
+				if fit.is_empty():
+					continue
+				var dd := 0.0
+				for c in cross:
+					dd = maxf(dd, Vector2(fit["centre"] - (c as Vector2i)).length())
+				if dd < best_d - 0.001:
+					best_d = dd
+					best = {"side": str(side), "t": t, "centre": fit["centre"], "cells": fit["cells"], "d": dd}
+	return best
+
+
+## Marks (or frees) the cells a gate holds.
+static func _claim(taken: Dictionary, spec: Dictionary, on: bool) -> void:
+	for c in spec["cells"]:
+		if on:
+			taken[c] = true
+		else:
+			taken.erase(c)
+
+
+## Moves a gate two or more roads share to the middle of their crossings, on its own side, where a gate fits there and every crossing is
+## nearer the furthest than now.
+static func _recentre(g: Grid, wall: Dictionary, spec: Dictionary, taken: Dictionary) -> void:
+	var now := 0.0
+	for c in spec["cross"]:
+		now = maxf(now, Vector2(spec["centre"] - (c as Vector2i)).length())
+	_claim(taken, spec, false)
+	var moved := _best_gate(g, wall, [spec["side"]], spec["cross"], taken, int(g.e))
+	if not moved.is_empty() and float(moved["d"]) < now:
+		spec["shift"] = moved["t"]
+		spec["centre"] = moved["centre"]
+		spec["cells"] = moved["cells"]
+	_claim(taken, spec, true)
+
+
+## Adds a gate with no road on a side, as near row `want` as one fits within `max_shift` of the side's middle, `room` from the side's other
+## gates and with dry ground outside it for `dry_reach` tiles. Whether one was cut.
+static func _free_gate(g: Grid, wall: Dictionary, specs: Array, taken: Dictionary, side: String, want: int, room: int, dry: Callable) -> bool:
 	var lim := int(floor(float(_side_half(g, side)) * float(setting("max_shift"))))
-	var sh := clampi(shift, -lim, lim)
-	for sp in specs:
-		if str(sp["side"]) == side and absi(int(sp["shift"]) - sh) < room:
-			if not is_nan(ang):
-				(sp["roads"] as Array).append(ang)
-			return   # a gate on this side close enough already: the road shares it
-	var on_side := specs.filter(func(sp): return str(sp["side"]) == side)
-	if on_side.size() >= 2:   # two gates on a side at most: a third road takes the nearer
-		if not is_nan(ang):
-			var near: Dictionary = on_side[0] if absi(int(on_side[0]["shift"]) - sh) <= absi(int(on_side[1]["shift"]) - sh) else on_side[1]
-			(near["roads"] as Array).append(ang)
-		return
-	specs.append({"side": side, "shift": sh, "roads": [] if is_nan(ang) else [ang]})
+	var dir: Vector2i = SIDES[side]
+	var tang := Vector2i(1, 0) if dir.x == 0 else Vector2i(0, 1)
+	var half := int(setting("gate_width")) / 2
+	var start := clampi(want, -lim, lim)
+	for k in 2 * lim + 1:
+		for sgn in ([0] if k == 0 else [-1, 1]):
+			var t: int = start + k * int(sgn)
+			if absi(t) > lim or specs.any(func(sp: Dictionary) -> bool: return str(sp["side"]) == side and absi(int(sp["shift"]) - t) < room):
+				continue
+			var fit := _gate_fit(wall, g.e, side, t, taken)
+			if fit.is_empty():
+				continue
+			if dry.is_valid():
+				var mid := _face(wall, g.e, side, t)
+				var out: Vector2i = (mid[0] as Vector2i) + dir
+				var wet := false
+				for i in int(setting("dry_reach")) + 1:
+					for o in range(-half, half + 1):
+						if not bool(dry.call(out + dir * i + tang * o)):
+							wet = true
+					if wet:
+						break
+				if wet:
+					continue
+			var spec := {"side": side, "shift": t, "roads": [], "cross": [], "centre": fit["centre"], "cells": fit["cells"]}
+			_claim(taken, spec, true)
+			specs.append(spec)
+			return true
+	return false
 
 
 ## How far the wall reaches along a side's tangent (half its span, in cells).
@@ -628,37 +791,31 @@ static func _side_half(g: Grid, side: String) -> int:
 	return maxi(int(g.side_max["n"]), int(g.side_max["s"]))
 
 
-## Cuts each gate through the wall: a passage `gate_width` wide, a jamb and towers either side (as GameWalls does for the authored towns),
-## and fills in each gate's centre, inner and outer tiles and its guards' posts. Returns the wall's tiles {Vector2i: {k, s, i, a?}}.
+## Cuts each gate through the wall: a passage `gate_width` rows wide of the face where the gate stands, a jamb and towers either side (as
+## GameWalls does for the authored towns), and fills in each gate's centre, inner and outer tiles and its guards' posts. Returns the wall's
+## tiles {Vector2i: {k, s, i, a?}}.
 static func _cut_gates(g: Grid, specs: Array) -> Dictionary:
 	var wall := {}
+	var cells := {}
 	for i in g.cells.size():
 		if g.cells[i] == WALL:
 			wall[g.pos(i)] = {"k": "wall", "s": 0, "i": 0}
+			cells[g.pos(i)] = true
 	var half := int(setting("gate_width")) / 2
-	var towers := int(setting("tower_len"))
+	var span := half + int(setting("tower_len"))
 	var count := {}
 	for sp in specs:
 		var side := str(sp["side"])
 		var dir: Vector2i = SIDES[side]
 		var along_x := dir.x == 0
 		var c := int(sp["shift"])
-		var depth_min := float(_side_half_depth(g, side)) * 0.5
-		var cols := {}
-		for t in wall:
-			var tile: Vector2i = t
-			if float(tile.x * dir.x + tile.y * dir.y) < depth_min:
-				continue
-			var tc := tile.x if along_x else tile.y
-			if absi(tc - c) > half + towers:
-				continue
-			if not cols.has(tc):
-				cols[tc] = []
-			cols[tc].append(tile)
 		var passage: Array = []
-		for tc in cols:
-			var off: int = int(tc) - c
-			for tile in cols[tc]:
+		var jambs := {}
+		for off in range(-span, span + 1):
+			var run := _face(cells, g.e, side, c + off)
+			if off == half + 1 or off == -(half + 1):
+				jambs[off] = run
+			for tile in run:
 				var rec: Dictionary = wall[tile]
 				if absi(off) <= half:
 					rec["k"] = "gate"
@@ -674,8 +831,8 @@ static func _cut_gates(g: Grid, specs: Array) -> Dictionary:
 		sp["axis"] = "ns" if along_x else "ew"
 		sp["tiles"] = passage
 		sp["n"] = n
-		var mid: Array = passage.filter(func(t: Vector2i) -> bool: return (t.x if along_x else t.y) == c)
-		mid.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return p.x * dir.x + p.y * dir.y < q.x * dir.x + q.y * dir.y)
+		var mid := _face(cells, g.e, side, c)
+		mid.reverse()   # (innermost first)
 		if mid.is_empty():
 			sp["centre"] = Vector2i.ZERO
 			sp["inner"] = Vector2i.ZERO
@@ -687,25 +844,15 @@ static func _cut_gates(g: Grid, specs: Array) -> Dictionary:
 		sp["outer"] = (mid[mid.size() - 1] as Vector2i) + dir
 		var posts: Array = []
 		for sgn in [-1, 1]:
-			var t2: int = c + int(sgn) * (half + 1)
-			var best := Vector2i.ZERO
-			var best_depth := 1 << 30
-			for t in cols.get(t2, []):
-				var tile2: Vector2i = t
-				var dep := tile2.x * dir.x + tile2.y * dir.y
-				if dep < best_depth:
-					best_depth = dep
-					best = tile2
-			posts.append(best - dir if best_depth < (1 << 30) else (sp["inner"] as Vector2i) + (Vector2i(1, 0) if along_x else Vector2i(0, 1)) * (int(sgn) * (half + 1)))
+			var run2: Array = jambs.get(int(sgn) * (half + 1), [])
+			if run2.is_empty():
+				posts.append((sp["inner"] as Vector2i) + (Vector2i(1, 0) if along_x else Vector2i(0, 1)) * (int(sgn) * (half + 1)))
+			else:
+				posts.append((run2.back() as Vector2i) - dir)   # inside, by the jamb's innermost cell
 		sp["posts"] = posts
 		for tile in passage:
 			g.put(tile.x, tile.y, STREET)
-	# corner towers: where the wall turns most sharply between gates (a tower every so often along a long run)
 	return wall
-
-
-static func _side_half_depth(g: Grid, side: String) -> int:
-	return int(g.side_max[side])
 
 
 ## The wall's inner lane: the open cells within `wall_margin` of the wall are kept free of buildings (a walk all round inside the wall).
@@ -1372,28 +1519,26 @@ static func _approaches(g: Grid, gates: Array) -> Array:
 	return out
 
 
-## A free tile next to the market square for a far town's mooring mast (and the tile south of it where the heir is set down), or the
-## anchor's east when none is free.
-static func _mast_spot(g: Grid, square: Array) -> Vector2i:
-	var best := Vector2i(3, 0)
-	var best_d := 1e9
-	for t in square:
-		var c: Vector2i = t
-		for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
-			var m: Vector2i = c + d
-			if g.at(m.x, m.y) == STREET and g.at(m.x, m.y + 1) == STREET and m != Vector2i.ZERO and m + Vector2i(0, 1) != Vector2i.ZERO:
-				var dd := Vector2(m).length()
-				if dd > 3.0 and dd < best_d and _edge_of_square(g, m):
-					best_d = dd
-					best = m
-	return best
+## A far town's mooring mast (an offset from its anchor): one of `mast_spots`, keyed on the seed and the town. Every spot and the tile
+## `arrive` beside it lie on the smallest market square of every street pattern, and the plan keeps both open (`reserve`), so the mast is
+## known without laying the town out (the airship's panel and the beacons ask it of many towns at once).
+static func far_mast(seed_value: int, key: String) -> Vector2i:
+	var spots: Array = setting("mast_spots")
+	var m: Array = spots[mini(int(_u(seed_value, key, "mast") * float(spots.size())), spots.size() - 1)]
+	return Vector2i(int(m[0]), int(m[1]))
 
 
-static func _edge_of_square(g: Grid, m: Vector2i) -> bool:
-	for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
-		if g.at(m.x + d.x, m.y + d.y) != STREET:
-			return true
-	return false
+## The tiles a far town keeps clear for its mast: the mast and the tile beside it where the airship sets its crew down.
+static func far_mast_tiles(seed_value: int, key: String) -> Array:
+	var m := far_mast(seed_value, key)
+	var arr: Array = GameAirship.setting("arrive")
+	return [m, m + Vector2i(int(arr[0]), int(arr[1]))]
+
+
+## Loads the data a plan made on a worker reads (never on a worker).
+static func warm() -> void:
+	data()
+	GameAirship.data()
 
 
 # ---------------------------------------------------------------- checks
@@ -1465,6 +1610,42 @@ static func problems(p: Dictionary) -> Array:
 	return bad
 
 
+## What each street pattern and wall shape reads from its row: 1 a number, n a list of n numbers.
+const STYLE_KEYS := {
+	"grid": {"rows": 2, "cols": 2, "city_cols": 2, "drop": 1, "plaza": 4},
+	"radial": {"plaza": 2, "city_plaza": 2, "spokes": 2, "ring": 2},
+	"high_street": {"width": 1, "lanes": 2, "cross": 2, "city_cross": 2, "plaza": 4, "bend": 1},
+	"hill_ring": {"plaza": 2, "ring1": 2, "ring_gap": 2, "spokes": 2},
+}
+const SHAPE_KEYS := {
+	"round": {"wobble": 1},
+	"square": {"power": 2, "stretch": 2},
+	"octagon": {"cut": 2},
+	"oval": {"ratio": 2},
+}
+
+
+static func _is_span(v: Variant) -> bool:
+	return typeof(v) == TYPE_ARRAY and (v as Array).size() == 2 and typeof(v[0]) in [TYPE_INT, TYPE_FLOAT] and typeof(v[1]) in [TYPE_INT, TYPE_FLOAT]
+
+
+## Whether an offset lies on the smallest market square every street pattern of the data lays at the anchor.
+static func _on_every_square(t: Vector2i) -> bool:
+	for st in data()["styles"]:
+		var pl: Array = data()["styles"][st]["plaza"]
+		match str(st):
+			"grid":
+				if absi(t.x) > int(pl[0]) or absi(t.y) > int(pl[2]):
+					return false
+			"high_street":   # (either way round: along a road east and west, or north and south)
+				if absi(t.x) > mini(int(pl[0]), int(pl[2])) or absi(t.y) > mini(int(pl[0]), int(pl[2])):
+					return false
+			_:
+				if Vector2(t).length() > float(pl[0]):
+					return false
+	return true
+
+
 static func validate() -> Array:
 	var bad: Array = []
 	var d := data()
@@ -1472,9 +1653,60 @@ static func validate() -> Array:
 		if not d.has(k):
 			return ["town_plans.json: %s is missing" % k]
 	var s: Dictionary = d["settings"]
-	for k in ["version", "extent", "radius", "grow", "tries", "max_radius", "cities", "city_share", "gate_width", "tower_len", "gate_room", "min_gates", "extra_gate", "max_shift", "inside", "wall_margin", "lane_max", "gap", "house_gap", "side_street", "houses", "min_houses", "round_after", "roomiest", "house_w", "house_h", "big_houses", "reserve_pad", "check_seeds"]:
+	for k in ["version", "extent", "radius", "grow", "tries", "max_radius", "cities", "city_share", "gate_width", "tower_len", "gate_room", "min_gates", "extra_gate", "max_shift", "inside", "wall_margin", "lane_max", "gap", "house_gap", "side_street", "houses", "min_houses", "round_after", "roomiest", "house_w", "house_h", "big_houses", "reserve_pad", "check_seeds", "wall_lane", "alley", "gate_run", "gate_share", "dry_reach", "mast_spots"]:
 		if not s.has(k):
 			return ["town_plans.json: settings.%s is missing" % k]
+	for k in ["version", "extent", "grow", "tries", "max_radius", "city_share", "gate_width", "tower_len", "gate_room", "min_gates", "max_shift", "inside", "wall_margin", "lane_max", "gap", "house_gap", "side_street", "round_after", "reserve_pad", "check_seeds", "wall_lane", "alley", "gate_run", "gate_share", "dry_reach"]:
+		if typeof(s[k]) not in [TYPE_INT, TYPE_FLOAT]:
+			return ["town_plans.json: settings.%s must be a number" % k]
+	for k in ["radius", "extra_gate", "houses", "min_houses", "big_houses"]:
+		if typeof(s[k]) != TYPE_DICTIONARY:
+			return ["town_plans.json: settings.%s must be a table" % k]
+	for k in ["house_w", "house_h"]:
+		if not _is_span(s[k]):
+			return ["town_plans.json: settings.%s must be [min, max]" % k]
+	for cls in ["town", "city"]:
+		if not _is_span(s["houses"].get(cls)) or typeof(s["min_houses"].get(cls)) not in [TYPE_INT, TYPE_FLOAT] or typeof(s["extra_gate"].get(cls)) not in [TYPE_INT, TYPE_FLOAT]:
+			return ["town_plans.json: settings.houses, min_houses and extra_gate each need a town and a city"]
+	if float(s["wall_lane"]) < 0.0 or float(s["wall_lane"]) > 1.0 or int(s["alley"]) < 2 or int(s["gate_run"]) < 1 or float(s["gate_share"]) < 0.0 or int(s["dry_reach"]) < 0:
+		bad.append("town_plans.json: wall_lane is 0 to 1, alley at least 2, gate_run at least 1, gate_share and dry_reach at least 0")
+	for k in ["cities", "first"]:
+		if typeof(s.get(k) if k == "cities" else d.get(k)) != TYPE_ARRAY:
+			return ["town_plans.json: %s must be a list" % k]
+	for t in ["plaza", "gate", "quiet"]:
+		if typeof(d["kinds"].get(t)) != TYPE_ARRAY:
+			return ["town_plans.json: kinds.%s must be a list" % t]
+	# every street pattern and wall shape the code knows, with the numbers it reads (a mod that drops one fails here, not in a new game)
+	if typeof(d["styles"]) != TYPE_DICTIONARY or typeof(d["shapes"]) != TYPE_DICTIONARY or (d["styles"] as Dictionary).is_empty() or (d["shapes"] as Dictionary).is_empty():
+		return ["town_plans.json: styles and shapes must be tables, not empty"]
+	for kind in ["styles", "shapes"]:
+		var known: Dictionary = STYLE_KEYS if kind == "styles" else SHAPE_KEYS
+		for st in d[kind]:
+			if not known.has(str(st)):
+				bad.append("town_plans.json: %s.%s is not one the code knows (%s)" % [kind, st, ", ".join(known.keys())])
+				continue
+			var row: Variant = d[kind][st]
+			if typeof(row) != TYPE_DICTIONARY or typeof(row.get("weight")) not in [TYPE_INT, TYPE_FLOAT]:
+				bad.append("town_plans.json: %s.%s needs a weight" % [kind, st])
+				continue
+			for f in known[st]:
+				var want: int = known[st][f]
+				var v: Variant = row.get(f)
+				if (want == 1 and typeof(v) not in [TYPE_INT, TYPE_FLOAT]) or (want >= 2 and not (typeof(v) == TYPE_ARRAY and (v as Array).size() == want and (v as Array).all(func(n): return typeof(n) in [TYPE_INT, TYPE_FLOAT]))):
+					bad.append("town_plans.json: %s.%s.%s must be %s" % [kind, st, f, "a number" if want == 1 else "a list of %d numbers" % want])
+	var spots: Variant = s["mast_spots"]
+	if typeof(spots) != TYPE_ARRAY or (spots as Array).is_empty():
+		return ["town_plans.json: settings.mast_spots must be a list of [x, z]"]
+	for m in spots:
+		if typeof(m) != TYPE_ARRAY or (m as Array).size() != 2:
+			return ["town_plans.json: settings.mast_spots must be a list of [x, z]"]
+	if not bad.is_empty():
+		return bad
+	var arr: Array = GameAirship.setting("arrive")
+	for m in spots:
+		var t := Vector2i(int(m[0]), int(m[1]))
+		if t == Vector2i.ZERO or t + Vector2i(int(arr[0]), int(arr[1])) == Vector2i.ZERO or not _on_every_square(t) or not _on_every_square(t + Vector2i(int(arr[0]), int(arr[1]))):
+			bad.append("town_plans.json: settings.mast_spots: the spot %s and the tile beside it must lie on the smallest square of every street pattern, off the anchor" % str(m))
 	if int(s["version"]) != CURRENT:
 		bad.append("town_plans.json: settings.version must be %d" % CURRENT)
 	var ground := float(GameWorldGen.data()["settings"]["anchor_radius"]["town"]) + float(GameWorldGen.data()["settings"]["water"]["clear_inner"])
