@@ -22,7 +22,7 @@ func _init() -> void:
 
 func _run() -> void:
 	GameData.load_all()
-	for t in ["test_data", "test_deterministic", "test_order", "test_density", "test_land", "test_roads", "test_follow_memory", "test_town", "test_dungeon_and_wilds", "test_home_and_saves", "test_names", "test_timing"]:
+	for t in ["test_data", "test_deterministic", "test_order", "test_density", "test_land", "test_roads", "test_follow_memory", "test_town", "test_dungeon_and_wilds", "test_home_and_saves", "test_names", "test_name_pools", "test_timing"]:
 		var t0 := Time.get_ticks_msec()
 		GameFarPlaces.reset()
 		GameWorldGen.clear_surface()
@@ -45,6 +45,31 @@ func _find(seed_value: int, kind: String, bx: int = -20, bz: int = -20) -> Dicti
 			if str(p["type"]) == kind:
 				return p
 	return {}
+
+
+## The name pools are built on the main thread before any worker starts (GameFarPlaces._warm): a block made on a worker only reads them, for
+## every kind and any biome (one the wilds' table lacks takes the plains'), so no two workers fill the shared table at once; names are as before.
+func test_name_pools() -> void:
+	var before := GameFarPlaces.name_for(5, Vector2i(2, 1), "wilds", 0, "nowhere", {})
+	GameFarPlaces._pools = {}
+	GameFarPlaces._warm()
+	var n := GameFarPlaces._pools.size()
+	var biomes: Array = (GameFarPlaces.data()["names"]["wilds_last"] as Dictionary).keys() + ["ocean", "nowhere"]
+	ok(n == 2 + (GameFarPlaces.data()["names"]["wilds_last"] as Dictionary).size(), "warming builds every kind's names, the wilds' for each biome (%d)" % n)
+	var asks: Array = []
+	for i in 64:
+		asks.append([str(GameFarPlaces.KINDS[i % 3]), str(biomes[i % biomes.size()]), Vector2i(i % 7 - 3, i / 7 - 4)])
+	var got: Array = []
+	got.resize(asks.size())
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: got[i] = GameFarPlaces.name_for(5, asks[i][2], asks[i][0], 0, asks[i][1], {}), asks.size(), -1, true, "names")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	ok(GameFarPlaces._pools.size() == n, "names asked on many workers at once read the pools and add none (%d)" % GameFarPlaces._pools.size())
+	var same := 0
+	for i in asks.size():
+		if got[i] == GameFarPlaces.name_for(5, asks[i][2], asks[i][0], 0, asks[i][1], {}):
+			same += 1
+	ok(same == asks.size(), "and give the names the main thread does (%d of %d)" % [same, asks.size()])
+	ok(GameFarPlaces.name_for(5, Vector2i(2, 1), "wilds", 0, "nowhere", {}) == before and before == GameFarPlaces.name_for(5, Vector2i(2, 1), "wilds", 0, "plains", {}), "a biome the table lacks names as the plains do, as before (%s)" % before)
 
 
 ## Names: no town name comes twice among blocks nearer than `name_spread.town` (so a window of the map never shows two Oakwoods), no

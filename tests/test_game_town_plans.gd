@@ -40,6 +40,8 @@ func _run() -> void:
 	test_far_loaded()
 	test_far_lazy()
 	test_dry_gates()
+	test_min_gates_by_water()
+	test_no_plan_mast()
 	print("town plans tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -64,6 +66,20 @@ func _digest() -> String:
 		for g in GameWalls.gates(str(place)):
 			parts.append("%s|%s|%s|%s" % [g["id"], g["centre"], g["inner"], g["outer"]])
 	return "\n".join(parts).md5_text()
+
+
+## Up to `most` planned far towns of a seed, from the blocks round home.
+func _far_towns(seed_value: int, most: int) -> Array:
+	var out: Array = []
+	for bz in range(-4, 5):
+		for bx in range(-4, 5):
+			var b := Vector2i(bx, bz)
+			if out.size() >= most or not GameFarPlaces.exists(b):
+				continue
+			for p in GameFarPlaces.places_of(seed_value, b):
+				if str(p["type"]) == "town" and bool(p.get("planned", false)) and out.size() < most:
+					out.append(p)
+	return out
 
 
 func test_data() -> void:
@@ -538,3 +554,56 @@ func test_dry_gates() -> void:
 					wet += 1
 		ok(wet == 0, "seed 8: far:1:-4:town:5 has no gate opening on its lake (%d wet tiles)" % wet)
 	GameFarPlaces.follow(8, 0, 0)
+
+
+## A town by water keeps `min_gates`: with the land wet but for a ring just past the widest wall (so no side's middle has dry ground
+## `dry_reach` out), the home towns and far towns, with their roads, one road or none, still get their gates, and each gate with no road
+## has dry ground right outside it.
+func test_min_gates_by_water() -> void:
+	var want := int(GameTownPlan.setting("min_gates"))
+	var ring := float(GameTownPlan.setting("max_radius")) + 3.0
+	var dry := func(t: Vector2i) -> bool: return Vector2(t).length() < ring
+	var towns: Array = []   # [key, roads, services, family, city]
+	_dyn(3)
+	for place in GameTown.towns():
+		towns.append([str(place), GameTownPlan.road_angles(str(place)), GameWorld.place(str(place)).get("services", []), str(place) == str(GameData.world["start"]), GameTownPlan.is_city_home(str(place))])
+	var homes := towns.size()
+	for p in _far_towns(3, 6):
+		towns.append([str(p["id"]), p["road_angles"], p["services"], false, bool(p["city"])])
+	ok(homes >= 4 and towns.size() - homes >= 4, "home towns and far towns to try (%d and %d)" % [homes, towns.size() - homes])
+	var n := 0
+	var short: Array = []
+	var wet: Array = []
+	for sd in [3, 17, 40]:
+		for tw in towns:
+			for roads in [tw[1], (tw[1] as Array).slice(0, 1), []]:
+				var plan := GameTownPlan.make(sd, str(tw[0]), roads, tw[2], bool(tw[3]), bool(tw[4]), [], dry)
+				if not bool(plan["ok"]):
+					continue
+				n += 1
+				if (plan["gates"] as Array).size() < want:
+					short.append("%s s%d %d roads: %d gates" % [tw[0], sd, (roads as Array).size(), (plan["gates"] as Array).size()])
+				for gt in plan["gates"]:
+					if (gt["roads"] as Array).is_empty() and not bool(dry.call(gt["outer"])):
+						wet.append("%s s%d %s" % [tw[0], sd, gt["outer"]])
+	ok(n >= 30 and short.is_empty(), "every town by water has at least %d gates (%d plans): %s" % [want, n, str(short)])
+	ok(wet.is_empty(), "and no gate with no road opens onto the water: %s" % str(wet))
+
+
+## A far town no plan fits (never seen) keeps its archetype's layout; its mast, worked out alone (GameTownPlan.far_mast), and the tile the
+## heir is set down on stand clear of that layout's buildings.
+func test_no_plan_mast() -> void:
+	_dyn(9)
+	var arr: Array = GameAirship.setting("arrive")
+	var n := 0
+	var bad: Array = []
+	for p in _far_towns(9, 12):
+		GameFarPlaces._raise_town(p, {})
+		var m := GameFarTravel.mast_at(9, str(p["id"]), int(p["x"]), int(p["z"]))
+		for t: Vector2i in [m, m + Vector2i(int(arr[0]), int(arr[1]))]:
+			n += 1
+			if GameTown.blocks(t.x, t.y) or not GameTown.at(t.x, t.y).is_empty():
+				bad.append("%s %s" % [p["id"], t])
+		GameTown.remove_far(str(p["id"]))
+	ok(n >= 16 and bad.is_empty(), "a far town with no plan has its mast and landing clear (%d tiles): %s" % [n, str(bad)])
+	GameFarPlaces.reset()
