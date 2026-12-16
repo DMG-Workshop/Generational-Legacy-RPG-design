@@ -23,6 +23,7 @@ const ShopPanel := preload("res://ui/play/shop_panel.gd")
 const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
 const HousePanel := preload("res://ui/play/house_panel.gd")
 const TrialsPanel := preload("res://ui/play/trials_panel.gd")
+const RealmsPanel := preload("res://ui/play/realms_panel.gd")
 const LooksPanel := preload("res://ui/play/looks_panel.gd")
 const CraftPanel := preload("res://ui/play/craft_panel.gd")
 const HeirloomPanel := preload("res://ui/play/heirloom_panel.gd")
@@ -160,6 +161,8 @@ const LOOK_SHOTS := [
 	["life_25d_forest", DESKTOP, false, "screens25d:life:whisperwood:fog"],
 	["life_25d_swamp", DESKTOP, false, "screens25d:life:mirefen:night"],
 	["life_25d_dungeon", DESKTOP, false, "screens25d:life:hollow_barrow"],
+	["realms", DESKTOP, false, "realms"],
+	["realms_phone", PHONE, true, "realms"],
 ]
 
 ## The pictures for a store page: the same screens, bigger. Nothing compares them; they are made on demand.
@@ -574,6 +577,27 @@ func _screen(what: String) -> void:
 			await _frames(3)
 			for tc in cp.get_children():
 				_select_tab(tc, "Creatures")
+		"realms":   # (look-only) the Realms screen: two gates open, a wolf a year into settling in the Verdant Court, a drake just sent to the Void
+			d.heir.gold = 1000
+			d.house[GameHouse.RANCH] = maxi(2, int(d.house.get(GameHouse.RANCH, 0)))
+			for pair in [["wolf", "Ash"], ["drake", "Ember"], ["thornhound", "Bramble"]]:
+				var ke := GameRoster.add(d, str(pair[0]), str(pair[1]))
+				ke["stage"] = "adult"
+				ke["age"] = GameRanch.adult_at(ke)
+			GameRoster.add(d, "drake", "Shell")   # still an egg: it cannot cross
+			for r in ["verdant", "void"]:
+				d.set_flag(GameRealms.gate_flag(r))
+			GameRealms.move(d, int(d.roster[0]["id"]), "verdant")
+			GameRanch.on_years(d, 2.0, [])
+			var rp: Control = RealmsPanel.new()
+			rp.dynasty = d
+			rp.on_change = func(): pass
+			if _arg("pane", "") == "1":
+				rp.set_meta("pane", "realms_panel")
+			app.current.add_child(rp)
+			await _frames(2)
+			rp._send(int(d.roster[1]["id"]), "void")
+			await _frames(3)
 		"farm":
 			d.heir.gold = 1000
 			for pair in [["sheep", "Dolly"], ["cattle", "Bluebell"], ["chicken", "Hen"]]:

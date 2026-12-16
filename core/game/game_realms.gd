@@ -306,6 +306,79 @@ static func describe(e: Dictionary) -> String:
 	return text("of_realm", {"realm": name_of(str(rs[0]))})
 
 
+# ---------------------------------------------------------------- what the Realms screen reads (ui/play/realms_panel.gd)
+
+## The keys of `text` the Realms screen and the Chronicle's Creatures tab draw, each with the blanks it must fill (every one must be
+## in realms.json, with those blanks, or a screen would say less than it means).
+const SCREEN_TEXT := {"panel_title": ["house"], "panel_button": [], "panel_about": [], "realms_head": [], "realm_kept": ["n"],
+	"realm_settle": ["span"], "flow_same": [], "flow_slow": ["years"], "flow_fast": ["years"], "shut_one": [], "shut_many": ["n"],
+	"no_way": [], "kept_head": [], "none_kept": [], "lives_in": ["realm"], "lives_pace": ["realm", "years"], "of_line": ["of"],
+	"unsettled": ["span"], "settled_away": [], "loses": ["span"], "send": ["realm"],
+	"span_one": ["n"], "span_many": ["n"]}
+
+
+## The realms a kept creature can be sent to now: home first, then each realm whose gate is open, in id order. Only home while
+## the worlds are not linked.
+static func open_realms(d: GameDynasty) -> Array:
+	var out: Array = [home()]
+	if not linked():
+		return out
+	for r in ids():
+		if r != home() and gate_open(d, str(r)):
+			out.append(r)
+	return out
+
+
+## How many realms' gates are still shut to the house.
+static func shut_count(d: GameDynasty) -> int:
+	var n := 0
+	for r in ids():
+		if gateable(str(r)) and not gate_open(d, str(r)):
+			n += 1
+	return n
+
+
+## Whether the worlds mean anything to a house yet: a gate to another realm is open, or a kept creature lives in one. Until
+## then every creature is at home at home's pace, and the Creatures tab offers no Realms screen.
+static func in_play(d: GameDynasty) -> bool:
+	if open_realms(d).size() > 1:
+		return true
+	for e in d.roster:
+		if where(e) != home():
+			return true
+	return false
+
+
+## A number of years as a screen writes it: "0.5", "1.25", "2".
+static func years_text(y: float) -> String:
+	var v := snappedf(y, 0.01)
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else String.num(v, 2)
+
+
+## A span of years as a screen writes it: "1 year", "0.5 years", "2 years".
+static func span(y: float) -> String:
+	var n := years_text(y)
+	return text("span_one" if n == "1" else "span_many", {"n": n})
+
+
+## What a screen says of a realm's time against home's.
+static func flow_line(realm_id: String) -> String:
+	var f := float(realm(realm_id).get("flow", 1.0))
+	if is_equal_approx(f, 1.0):
+		return text("flow_same")
+	return text("flow_slow" if f < 1.0 else "flow_fast", {"years": years_text(f)})
+
+
+## Where a kept creature lives, and at what pace when that is not home's: "Lives in the Verdant Court, where 0.5 years pass
+## for each year at home."
+static func where_line(e: Dictionary) -> String:
+	var r := where(e)
+	var f := flow(e)
+	if is_equal_approx(f, 1.0):
+		return text("lives_in", {"realm": name_of(r)})
+	return text("lives_pace", {"realm": name_of(r), "years": years_text(f)})
+
+
 ## Copies what a saved roster entry says of its worlds into the cleaned entry: only known realms and marks, only
 ## real numbers, and nothing that says nothing.
 static func load_entry(saved: Dictionary, entry: Dictionary) -> void:
@@ -372,9 +445,13 @@ static func validate() -> Array:
 		bad.append("settings.linked is not yes or no")
 	if str(setting("gate_prefix")) == "":
 		bad.append("settings.gate_prefix is empty: a gate would have no flag name")
-	for k in ["gate_open", "gate_shut"]:
-		if not dat["text"].has(k):
+	for k in ["gate_open", "gate_shut"] + SCREEN_TEXT.keys():
+		if str(dat["text"].get(k, "")).strip_edges() == "":
 			bad.append("realms.json has no text '%s'" % k)
+			continue
+		for blank in SCREEN_TEXT.get(k, []):
+			if not str(dat["text"][k]).contains("{%s}" % blank):
+				bad.append("realms.json text '%s' leaves out {%s}" % [k, blank])
 	if float(setting("foreign_value_mult")) < 1.0:
 		bad.append("a creature of another realm is worth less than one of home")
 	if int(setting("max_marks")) < 2:
