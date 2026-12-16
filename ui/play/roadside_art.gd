@@ -82,25 +82,43 @@ static func glow_sources(sb: GameSandbox) -> Array:
 
 ## The tags of the signposts within `tag_range` tiles of the heir: the places they name and how far, over the post, fading in as the heir comes near.
 static func paint_tags(c: Control, d: GameDynasty, heir: Vector2, origin: Vector2, area: Vector2, centre: Vector2, cell: float, zoom: float) -> void:
+	var fs := tag_font_size(zoom)
+	for t in tags_near(d, heir):
+		paint_tag(c, t["post"], _at(origin, area, centre, cell, t["pos"]) + Vector2(0, -cell * 0.55), float(t["alpha"]), fs)
+
+
+## The signposts whose tags show (the view from above and the 2.5D view alike): those within `tag_range` tiles of the heir, each
+## {post (GameRoads.posts' entry), pos (the post's middle, in tiles), alpha (fading in as the heir comes near)}.
+static func tags_near(d: GameDynasty, heir: Vector2) -> Array:
 	var reach := GameRoads.setting("tag_range")
 	var view := Rect2i(floori(heir.x - reach), floori(heir.y - reach), ceili(reach * 2.0) + 1, ceili(reach * 2.0) + 1)
-	var font := ThemeDB.fallback_font
-	var fs := clampi(int(round(12.0 * maxf(zoom, 0.8))), 10, 16)
+	var out: Array = []
 	for p in GameRoads.posts_in(d, view):
 		var pos := Vector2(float(p["x"]) + 0.5, float(p["z"]) + 0.5)
 		var dist := pos.distance_to(heir)
 		if dist > reach:
 			continue
-		var alpha := clampf((reach - dist) / (reach * 0.35), 0.0, 1.0)
-		var lines := GameRoads.line_texts(p, true)
-		var title := str(p["here"]) if str(p["kind"]) != "cross" else GameRoads.text("sign_name")
-		var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var h := font.get_string_size("Ag", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).y
-		for l in lines:
-			width = maxf(width, font.get_string_size(str(l), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-		var top := _at(origin, area, centre, cell, pos) + Vector2(0, -cell * 0.55)
-		var box := Rect2(top + Vector2(-width * 0.5 - 5.0, -h * float(lines.size() + 1) - 6.0), Vector2(width + 10.0, h * float(lines.size() + 1) + 4.0))
-		c.draw_rect(box, Color(0.05, 0.04, 0.08, 0.78 * alpha))
-		c.draw_string(font, box.position + Vector2(5.0, h - 1.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Kit.ACCENT.r, Kit.ACCENT.g, Kit.ACCENT.b, alpha))
-		for i in lines.size():
-			c.draw_string(font, box.position + Vector2(5.0, h * float(i + 2) - 1.0), str(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.92, 0.9, 0.96, alpha))
+		out.append({"post": p, "pos": pos, "alpha": clampf((reach - dist) / (reach * 0.35), 0.0, 1.0)})
+	return out
+
+
+## The tags' font size at a zoom.
+static func tag_font_size(zoom: float) -> int:
+	return clampi(int(round(12.0 * maxf(zoom, 0.8))), 10, 16)
+
+
+## One signpost's tag (the place it stands at, or "Signpost" at a crossing, over the places it names and how far) with its bottom
+## middle at `top`, a screen point over the post.
+static func paint_tag(c: Control, p: Dictionary, top: Vector2, alpha: float, fs: int) -> void:
+	var font := ThemeDB.fallback_font
+	var lines := GameRoads.line_texts(p, true)
+	var title := str(p["here"]) if str(p["kind"]) != "cross" else GameRoads.text("sign_name")
+	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var h := font.get_string_size("Ag", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).y
+	for l in lines:
+		width = maxf(width, font.get_string_size(str(l), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var box := Rect2(top + Vector2(-width * 0.5 - 5.0, -h * float(lines.size() + 1) - 6.0), Vector2(width + 10.0, h * float(lines.size() + 1) + 4.0))
+	c.draw_rect(box, Color(0.05, 0.04, 0.08, 0.78 * alpha))
+	c.draw_string(font, box.position + Vector2(5.0, h - 1.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Kit.ACCENT.r, Kit.ACCENT.g, Kit.ACCENT.b, alpha))
+	for i in lines.size():
+		c.draw_string(font, box.position + Vector2(5.0, h * float(i + 2) - 1.0), str(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.92, 0.9, 0.96, alpha))
