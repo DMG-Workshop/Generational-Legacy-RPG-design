@@ -34,6 +34,7 @@ func _run() -> void:
 	test_limits()
 	test_world()
 	test_router()
+	test_crossing()
 	print("path tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -516,3 +517,79 @@ func test_router() -> void:
 	for t in 30:
 		once_more = GameBehaviour.step_all(once_more, {"targets": target, "night": true, "walkable": walk, "router": Callable()}, 7, t)
 	ok(again == once_more, "an empty router changes nothing")
+
+
+# ---------------------------------------------------------------- a way over a river
+
+## A 60 x 30 ground with a river down x 30..32; `fords` are tiles of it (or beside it) that are shallows (`ford`), walked; the far bank
+## (x 33 on) is 4 lower than the near one, a drop a walker takes but could not climb back.
+func _river_ground(fords: Dictionary, built: Dictionary = {}, walls: Dictionary = {}) -> Dictionary:
+	var surface := func(x: int, z: int) -> Dictionary:
+		if x < 0 or z < 0 or x >= 60 or z >= 30:
+			return {}
+		var k := Vector2i(x, z)
+		var river := x >= 30 and x <= 32
+		return {"h": 6 if x >= 33 else 10, "water": river and not fords.has(k), "ford": fords.has(k), "biome": "plains", "block": walls.has(k)}
+	return {"surface": surface, "dug": func(_x: int, _y: int, _z: int) -> bool: return false, "built": built, "max_depth": 0}
+
+
+## Whether every step of a way is one the walker may take forward (GamePath.neighbours), and no cell of it is water.
+func _walkable_way(ground: Dictionary, path: Array) -> bool:
+	var walker: Dictionary = GamePath.data()["movers"]["walker"]
+	for i in range(1, path.size()):
+		var ok_step := false
+		for nb in GamePath.neighbours(ground, path[i - 1], walker):
+			ok_step = ok_step or nb[0] == path[i]
+		if not ok_step or not GamePath.passable(ground, path[i], walker):
+			return false
+	return true
+
+
+func test_crossing() -> void:
+	var walker: Dictionary = GamePath.data()["movers"]["walker"]
+	var ford := {}
+	for z in range(20, 23):
+		for x in range(30, 33):
+			ford[Vector2i(x, z)] = true
+	var g := _river_ground(ford)
+	var a := _s(27, 4)
+	var b := _s(35, 4)
+	ok(not bool(GamePath.find(g, a, b, "walker", 60)["found"]), "(a small search does not find the ford 16 tiles down the river)")
+	ok(GamePath.near_water(g, a, 3) and not GamePath.near_water(g, _s(20, 4), 3), "near_water: the bank is, open land 10 tiles off is not")
+	ok(GamePath.crossing_cell(g, _s(31, 21), walker) and not GamePath.crossing_cell(g, _s(31, 4), walker) and not GamePath.crossing_cell(g, _s(27, 4), walker), "a ford is a crossing; open water and dry land are not")
+	var x := GamePath.find_across(g, a, b, "walker", 500, 40, 3, 500, 2, 8)
+	var path: Array = x["path"]
+	ok(bool(x["found"]) and path.front() == a and path.back() == b, "along the bank to the ford and over it to the goal: found %s, crossing %s" % [x["found"], x["crossing"]])
+	ok(x["crossing"] is Vector3i and ford.has(Vector2i((x["crossing"] as Vector3i).x, (x["crossing"] as Vector3i).z)), "the crossing taken is the ford: %s" % [x["crossing"]])
+	ok(_walkable_way(g, path), "every step of the way is one a walker takes forward, down the far bank's drop included (%d cells)" % path.size())
+	var again := GamePath.find_across(g, a, b, "walker", 500, 40, 3, 500, 2, 8)
+	ok(again["path"] == path, "the same way every time (no dice)")
+	ok(not bool(GamePath.find_across(g, a, b, "walker", 500, 10, 3, 500, 2, 8)["found"]), "a ford beyond `reach` along the bank is not looked for")
+	ok(not bool(GamePath.find_across(g, a, b, "walker", 500, 40, 3, 500, 2, 8, 12.0)["found"]), "nor one whose way strays further than `keep` from the goal")
+	# shallows along the near bank only (not across) come first: passed over for the real ford
+	var half := ford.duplicate()
+	for z in range(9, 12):
+		half[Vector2i(29, z)] = true
+	var gh := _river_ground(half)
+	var xh := GamePath.find_across(gh, a, b, "walker", 500, 40, 3, 500, 2, 8)
+	ok(bool(xh["found"]) and ford.has(Vector2i((xh["crossing"] as Vector3i).x, (xh["crossing"] as Vector3i).z)), "shallows that do not cross are not taken for the crossing: the ford is (%s)" % [xh["crossing"]])
+	var by_shallows := false
+	for c: Vector3i in xh["path"]:
+		by_shallows = by_shallows or half.has(Vector2i(c.x, c.z)) and not ford.has(Vector2i(c.x, c.z))
+	ok(not by_shallows and _walkable_way(gh, xh["path"]) and (xh["path"] as Array).size() <= (path as Array).size(), "nor walked to on the way (%d cells, %d without them)" % [(xh["path"] as Array).size(), path.size()])
+	# a bridge: a floor built over the water, no ford
+	var bridge := {}
+	for xx in range(30, 33):
+		bridge[GamePath.key(_s(xx, 12))] = "floor"
+	var gb := _river_ground({}, bridge)
+	ok(GamePath.crossing_cell(gb, _s(31, 12), walker), "a floor built over water is a crossing (a bridge)")
+	var xb := GamePath.find_across(gb, a, b, "walker", 500, 40, 3, 500, 2, 8)
+	ok(bool(xb["found"]) and (xb["crossing"] as Vector3i).z == 12 and _walkable_way(gb, xb["path"]), "and the way goes over it: %s" % [xb["crossing"]])
+	ok(not bool(GamePath.find_across(_river_ground({}), a, b, "walker", 2000, 40, 3, 500, 2, 8)["found"]), "no ford and no bridge: none")
+	# what parts two cells: water, or something else
+	ok(GamePath.water_between(g, a, b, walker), "water_between: a river parts the banks")
+	var walls := {}
+	for z in 30:
+		walls[Vector2i(28, z)] = true
+	ok(not GamePath.water_between(_river_ground(ford, {}, walls), a, b, walker), "a wall before the river: not water first")
+	ok(not GamePath.water_between(g, a, _s(20, 4), walker), "nothing between: false")

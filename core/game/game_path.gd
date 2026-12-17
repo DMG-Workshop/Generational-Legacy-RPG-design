@@ -49,9 +49,10 @@ static func world_ground(d: GameDynasty, built: Variant = null, site: String = G
 		if GameWorldGen.in_world(x, z):
 			var biome := GameWorldGen.biome_at(d.seed_value, x, z)
 			var h := GameWorldGen.height_at(d.seed_value, x, z)
-			var water := GameWorldGen.water_at(d.seed_value, x, z)   # sea, lake or river; a ford is shallow and walked
+			var body := GameWorldGen.body_at(d.seed_value, x, z)
+			var water := GameWorldGen.is_water(body)   # sea, lake or river; a ford is shallow and walked
 			var node := GameWorldGen.node_at(d, x, z, biome, water)
-			info = {"h": h, "water": water, "biome": biome, "block": (not node.is_empty() and bool(data()["node_blocks"].get(str(node["kind"]), false)) and not GameWoods.is_down(d, x, z)) or GameTown.blocks(x, z) or GameWalls.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z) or (shut and GameWalls.kind_at(x, z) == "gate")}
+			info = {"h": h, "water": water, "ford": body == "ford", "biome": biome,"block": (not node.is_empty() and bool(data()["node_blocks"].get(str(node["kind"]), false)) and not GameWoods.is_down(d, x, z)) or GameTown.blocks(x, z) or GameWalls.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z) or (shut and GameWalls.kind_at(x, z) == "gate")}
 		memo[k] = info
 		return info
 	return {"surface": surface, "dug": func(x: int, y: int, z: int) -> bool: return GameMine.is_dug(d, site, x, y, z), "built": d.built if built == null else built, "max_depth": int(GameMine.setting("max_depth"))}
@@ -239,7 +240,11 @@ static func _less(a: Array, b: Array) -> bool:
 ## When the goal cannot be reached (or the search runs out of `max_nodes`), `found` is false and `path` is the way to the
 ## cell the search got nearest to it (`partial`). The start is always allowed, wherever it is.
 static func find(ground: Dictionary, start: Vector3i, goal: Vector3i, mover_name: String = "walker", max_nodes: int = -1) -> Dictionary:
-	var mover: Dictionary = data()["movers"][mover_name]
+	return _search(ground, start, goal, data()["movers"][mover_name], max_nodes)
+
+
+## `find` for a mover given as its rules ({max_climb, max_drop, water, ignore_blocks, fly}).
+static func _search(ground: Dictionary, start: Vector3i, goal: Vector3i, mover: Dictionary, max_nodes: int = -1) -> Dictionary:
 	var limit := int(setting("max_nodes")) if max_nodes < 0 else max_nodes
 	var best: Dictionary = {start: 0.0}
 	var came := {}
@@ -281,6 +286,120 @@ static func find(ground: Dictionary, start: Vector3i, goal: Vector3i, mover_name
 	while came.has(path[0]):
 		path.push_front(came[path[0]])
 	return {"found": found, "path": path, "cost": float(best.get(nearest, 0.0)), "expanded": expanded, "partial": not found}
+
+
+## Whether there is water a walker keeps off (the surface's `water`) within `r` tiles of a surface cell, the cell itself included.
+static func near_water(ground: Dictionary, c: Vector3i, r: int) -> bool:
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if bool((ground["surface"].call(c.x + dx, c.z + dz) as Dictionary).get("water", false)):
+				return true
+	return false
+
+
+## Whether the first cell a mover cannot stand on along the straight line from one surface cell to another is water it keeps off (the
+## surface's `water`, nothing built there): what parts them is a river or a lake, not a wall, a shut gate, a tree or a cliff. False when
+## nothing on the line stops it.
+static func water_between(ground: Dictionary, from: Vector3i, to: Vector3i, mover: Dictionary) -> bool:
+	var a := Vector2(from.x + 0.5, from.z + 0.5)
+	var b := Vector2(to.x + 0.5, to.z + 0.5)
+	var n := maxi(1, ceili(a.distance_to(b) / 0.5))
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / float(n))
+		var c := Vector3i(floori(p.x), SURFACE, floori(p.y))
+		if not passable(ground, c, mover):
+			return _built_kind(ground, c).is_empty() and bool((ground["surface"].call(c.x, c.z) as Dictionary).get("water", false))
+	return false
+
+
+## Whether a surface cell is a way over water for a mover that keeps off it: a ford it can stand on (the surface's `ford`, shallows; a road
+## crossing a river is one) or a built floor, road or door over water (a bridge).
+static func crossing_cell(ground: Dictionary, c: Vector3i, mover: Dictionary) -> bool:
+	if c.y != SURFACE or not passable(ground, c, mover):
+		return false
+	var info: Dictionary = ground["surface"].call(c.x, c.z)
+	if bool(info.get("ford", false)):
+		return true
+	var b := _built_kind(ground, c)
+	return not b.is_empty() and bool(info.get("water", false))
+
+
+## A way over water to a goal `find` could not reach from a bank (a river between them, its crossing beyond the search's budget): from
+## `start` (a cell within `bank` tiles of water: where `find` got nearest) along the bank (cells within `bank` tiles of water, at most
+## `reach` tiles from the start, at most `max_nodes` of them, nearest first: a breadth-first walk by the mover's own steps) to the nearest
+## crossing (`crossing_cell`), then on from it to the goal: that way is looked for from the goal back to the crossing (at most `goal_nodes`
+## cells, by the mover's rules turned round: its climb is the drop and its drop the climb, so the way walked forward keeps to them), so
+## the search spreads over the goal's own side of the water and not back over the bank it came along. When that way comes back over
+## another crossing first (the one tried was shallows along this bank that do not cross), the way to that one is looked for from the start
+## (`goal_nodes` cells) so the shallows are not walked to; failing that the longer way is kept. A crossing whose far side does not
+## lead to the goal is passed over for the next one at least `apart` tiles from those tried, `tries` in all. Returns {found, path (cells,
+## start first, ending at the goal; [] when none is found), crossing (the crossing cell taken), expanded (cells looked at, both searches)}.
+## With `keep` at 0 or more, the way never goes further than `keep` tiles from the goal (the bank beyond is not walked, and a way over
+## that strays further is not taken). Pure: no dice, nothing saved.
+static func find_across(ground: Dictionary, start: Vector3i, goal: Vector3i, mover_name: String, max_nodes: int, reach: int, bank: int, goal_nodes: int, tries: int, apart: int, keep: float = -1.0) -> Dictionary:
+	var mover: Dictionary = data()["movers"][mover_name]
+	var back := mover.duplicate()
+	back["max_climb"] = mover["max_drop"]
+	back["max_drop"] = mover["max_climb"]
+	var came := {start: start}
+	var band := {}
+	var queue: Array = [start]
+	var head := 0
+	var tried: Array = []
+	var expanded := 0
+	while head < queue.size() and head < max_nodes and tried.size() < tries:
+		var c: Vector3i = queue[head]
+		head += 1
+		expanded += 1
+		if c != start and crossing_cell(ground, c, mover):
+			var near := false
+			for t: Vector3i in tried:
+				near = near or maxi(absi(t.x - c.x), absi(t.z - c.z)) < apart
+			if not near:
+				tried.append(c)
+				var r := _search(ground, goal, c, back, goal_nodes)
+				expanded += int(r["expanded"])
+				if bool(r["found"]):
+					var back_way: Array = r["path"]   # goal first, this crossing last
+					var way: Array = [c]
+					while came[way[0]] != way[0]:
+						way.push_front(came[way[0]])
+					var on: Array = back_way.duplicate()
+					on.reverse()
+					var all: Array = way + on.slice(1)
+					var over: Vector3i = c
+					var j := 0
+					while j < back_way.size() - 1 and not crossing_cell(ground, back_way[j], mover):
+						j += 1   # the crossing the way from the goal goes over first: shallows along this bank that do not cross come back to it
+					var far_one: Vector3i = back_way[j]
+					if j < back_way.size() - 1 and maxi(absi(far_one.x - c.x), absi(far_one.z - c.z)) >= apart:   # (not the far edge of this same ford)
+						var to_it := _search(ground, start, back_way[j], mover, goal_nodes)
+						expanded += int(to_it["expanded"])
+						if bool(to_it["found"]):
+							var rest: Array = back_way.slice(0, j + 1)
+							rest.reverse()
+							all = (to_it["path"] as Array) + rest.slice(1)
+							over = back_way[j]
+					var strays := false
+					if keep >= 0.0:
+						for p: Vector3i in all:
+							strays = strays or Vector2(p.x - goal.x, p.z - goal.z).length() > keep
+					if not strays:
+						return {"found": true, "path": all, "crossing": over, "expanded": expanded}
+			continue   # (not on from a crossing: its far side was the search's to look at)
+		for nb in neighbours(ground, c, mover):
+			var n: Vector3i = nb[0]
+			if n.y != SURFACE or came.has(n) or maxi(absi(n.x - start.x), absi(n.z - start.z)) > reach:
+				continue
+			if keep >= 0.0 and Vector2(n.x - goal.x, n.z - goal.z).length() > keep:
+				continue
+			if not band.has(n):
+				band[n] = crossing_cell(ground, n, mover) or near_water(ground, n, bank)
+			if not bool(band[n]):
+				continue
+			came[n] = c
+			queue.append(n)
+	return {"found": false, "path": [], "crossing": null, "expanded": expanded}
 
 
 ## The mover kind a creature uses: fliers fly, everything else walks (item 48's `flier` tag).
