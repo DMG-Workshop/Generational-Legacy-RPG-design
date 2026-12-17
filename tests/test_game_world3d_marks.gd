@@ -1,6 +1,7 @@
 ## The 2.5D view's marks on the open world (ui/play/world3d_view.gd's drops, the sandbox screen's 2.5D overlay; data/art/world3d.json
 ## `drops`): loot on the ground is a small model by its shape (a chest-like bundle, coins, a gem, an egg) in its rarity's colour, with a
-## beam over the rare, standing at its place on the ground; each drop's rarity word, the signposts' name tags and the goal's arrow are
+## beam over the rare, standing at its place on the ground, bobbing and blinking in its last seconds by the view from above's rule and
+## clock (drop_art.gd; none with reduced motion); each drop's rarity word, the signposts' name tags and the goal's arrow are
 ## drawn over the view where the view from above draws them, projected (a tag over its post on the ground floor near the heir only, the
 ## goal's marker over its tile in view or an arrow at the edge pointing the way, none with a map pin or off the open world); nothing
 ## touches the dynasty. The headless renderer builds nodes and meshes, so this checks structure and places, not pixels (the screenshot
@@ -44,6 +45,7 @@ func _run() -> void:
 	GraphicsSettings.set_preset("high")
 	test_validator()
 	await test_drop_models()
+	await test_drop_motion()
 	await test_screen()
 	DirAccess.remove_absolute(UiSettings.path)
 	DirAccess.remove_absolute(GameDynasty.save_path)
@@ -142,7 +144,11 @@ func test_drop_models() -> void:
 		list.append({"kind": "drop", "x": float(dp["x"]), "z": float(dp["z"]), "shape": shape, "color": DropArt.color_of(dp), "beam": GameDrops.beams(dp)})
 	ok(want.size() == 4 and lit > 0 and lit < drops.size(), "(drops of every shape, some beaming: %s, %d)" % [str(want), lit])
 	v.set_markers(list)
-	ok(v.markers.mesh != null and v.markers.get_meta("shapes") == want, "every drop is a model of its shape: %s" % str(v.markers.get_meta("shapes")))
+	var shown := v.drop_count == list.size()
+	for i in v.drop_count:
+		shown = shown and v.drop_nodes[i].visible and v.drop_nodes[i].mesh != null and v.drop_nodes[i].get_parent() == v.markers
+	ok(shown and v.markers.get_meta("shapes") == want, "every drop is a model of its shape, a node of its own: %s, %d" % [str(v.markers.get_meta("shapes")), v.drop_count])
+	ok(v.markers.mesh == null, "(and no placeholder box among them)")
 	var spots: Array = v.markers.get_meta("spots")
 	var placed := spots.size() == list.size()
 	for i in mini(spots.size(), list.size()):
@@ -151,33 +157,143 @@ func test_drop_models() -> void:
 		var lp := v.lv(x, z)
 		placed = placed and (spots[i] as Vector3).is_equal_approx(Vector3(lp.x, v.stand_y(x, z), lp.y))
 	ok(placed, "each stands where it lies, on the ground: %s" % str(spots))
-	var aabb := v.markers.mesh.get_aabb()
 	var inside := true
-	for s in spots:
-		inside = inside and aabb.grow(0.01).has_point(s)
-	ok(inside, "the markers' mesh holds them all")
+	for i in mini(spots.size(), v.drop_count):
+		var n := v.drop_nodes[i]
+		var aabb := n.mesh.get_aabb()
+		inside = inside and n.position.is_equal_approx(spots[i]) and aabb.position.y >= -0.001 and aabb.size.x < 0.9 and aabb.size.z < 0.9 and aabb.grow(0.01).has_point(Vector3(0, aabb.position.y, 0))
+	ok(inside, "each drop's node stands at its foot, its model round it")
 	ok(v.beams.get_parent() == v.markers and v.beams.mesh != null and int(v.markers.get_meta("beams")) == lit, "the rare ones throw a beam: %d of %d" % [int(v.markers.get_meta("beams")), lit])
 	var bb := v.beams.mesh.get_aabb()
 	ok(bb.size.y >= float(GameDrops.setting("beam_tiles")) - 0.001, "as tall as drops.json's beam: %.2f" % bb.size.y)
 	var mat := v.beams.material_override as StandardMaterial3D
 	ok(mat != null and mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "a beam is light: unshaded and see-through")
-	var colors := v.markers.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray
 	var rare := DropArt.color_of({"kind": "essence"})
 	var has_rare := false
-	for c in colors:
-		has_rare = has_rare or c.is_equal_approx(rare)
+	for i in v.drop_count:
+		for c in v.drop_nodes[i].mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
+			has_rare = has_rare or c.is_equal_approx(rare)
 	ok(has_rare, "a drop wears its rarity's colour")
+	var meshes := {}
+	for i in v.drop_count:
+		meshes[v.drop_nodes[i].mesh] = true
+	var looks := {}
+	for m in list:
+		looks["%s|%s" % [m["shape"], (m["color"] as Color).to_html()]] = true
+	ok(meshes.size() == looks.size() and meshes.size() < v.drop_count, "drops that look alike share one model: %d models for %d drops" % [meshes.size(), v.drop_count])
 	# a list without beams, the same list again, and an empty one
 	var plain: Array = list.filter(func(m): return not bool(m["beam"]))
 	v.set_markers(plain)
 	ok(v.beams.mesh == null and int(v.markers.get_meta("beams")) == 0, "no beam when none is rare enough")
-	var before := v.markers.mesh
+	var kept := v.drop_nodes.size()
+	ok(v.drop_count == plain.size() and kept == list.size() and not v.drop_nodes[kept - 1].visible, "fewer drops: the nodes are kept, those not wanted hidden (%d shown of %d)" % [v.drop_count, kept])
+	var before := v.drop_nodes[0].mesh
+	var before_key: String = v._marker_key
 	v.set_markers(plain.duplicate(true))
-	ok(v.markers.mesh == before, "the same list builds nothing again")
+	ok(v.drop_nodes[0].mesh == before and v._marker_key == before_key and v.drop_nodes.size() == kept, "the same list builds nothing again")
 	v.set_markers([{"kind": "drop", "x": p.x, "z": p.y}])
-	ok(v.markers.mesh != null and (v.markers.get_meta("shapes") as Dictionary).is_empty(), "a marker with no shape is still its placeholder box")
+	ok(v.markers.mesh != null and (v.markers.get_meta("shapes") as Dictionary).is_empty() and v.drop_count == 0, "a marker with no shape is still its placeholder box")
 	v.set_markers([])
-	ok(v.markers.mesh == null and v.beams.mesh == null, "nothing lying, nothing drawn")
+	var hidden := true
+	for n in v.drop_nodes:
+		hidden = hidden and not n.visible
+	ok(v.markers.mesh == null and v.beams.mesh == null and v.drop_count == 0 and hidden, "nothing lying, nothing drawn")
+	v.queue_free()
+	await _frames(1)
+
+
+## The bob of the view from above (drop_art.gd's paint): a drop `uid` is drawn sin((seconds * bob_hz + (uid % 7) * 0.37) * TAU) *
+## bob_tiles of a tile down the screen, so up by the negative of it; written out here, not taken from DropArt, so the check is the rule.
+func _bob_2d(uid: int, seconds: float) -> float:
+	return -sin((seconds * float(GameDrops.setting("bob_hz")) + float(uid % 7) * 0.37) * TAU) * float(GameDrops.setting("bob_tiles"))
+
+
+## And its blink: in the last fade_seconds, at 0.45 for the even quarter seconds.
+func _blink_2d(left: float, seconds: float) -> float:
+	return 0.45 if left < float(GameDrops.setting("fade_seconds")) and int(seconds * 4.0) % 2 == 0 else 1.0
+
+
+## Each drop's model bobs and, in its last seconds, blinks, by the view from above's rule and clock, in proportion to the models; with
+## reduced motion neither; moving them makes nothing.
+func test_drop_motion() -> void:
+	var d := _house()
+	var p := _wild_point(d)
+	var v: World3DView = World3DView.new()
+	v.setup(d)
+	root.add_child(v)
+	v.sync(p, 16.0, Vector2(1280, 664), 0.0, GameDay.look(d))
+	var k := float(World3DView.setting("drops")["scale"])
+	var fade := float(GameDrops.setting("fade_seconds"))
+	var now := 1000.0
+	var list: Array = []
+	for i in 7:   # every step of the bob; the last two near their end
+		var x := p.x - 3.5 + float(i)
+		list.append({"kind": "drop", "x": x, "z": p.y + 1.0, "shape": ["bundle", "coins", "gem", "egg"][i % 4], "color": Color(0.3, 0.6, 1.0), "beam": i == 2,
+			"uid": 10 + i, "until": now + (fade * 0.5 if i == 5 else 2.0 if i == 6 else 600.0)})
+	v.set_markers(list)
+	ok(v.drop_count == 7, "(seven drops: %d)" % v.drop_count)
+	var base: Array = []
+	for i in v.drop_count:
+		base.append(v.drop_nodes[i].position)
+	var beam_before := v.beams.mesh
+	UiSettings.set_access("reduced_motion", false)
+	v.sync(p, 16.0, Vector2(1280, 664), 0.0, GameDay.look(d))   # (the setting is read once a frame, at the sync)
+	var bob_ok := true
+	var blink_ok := true
+	var top := 0.0
+	var low := 1.0
+	var steps := {}
+	var kids := v.markers.get_child_count()
+	for step in 60:
+		var t := 3.0 + float(step) * 0.05
+		v.animate_drops(t, now)
+		for i in v.drop_count:
+			var n := v.drop_nodes[i]
+			var want := (_bob_2d(int(list[i]["uid"]), t) + float(GameDrops.setting("bob_tiles"))) * k
+			bob_ok = bob_ok and is_equal_approx(n.position.y - float(base[i].y), want) and n.position.x == base[i].x and n.position.z == base[i].z
+			top = maxf(top, n.position.y - float(base[i].y))
+			low = minf(low, n.position.y - float(base[i].y))
+			steps[snappedf(n.position.y - float(base[i].y), 0.0001)] = true
+			var mat := n.material_override as StandardMaterial3D
+			var a := _blink_2d(float(list[i]["until"]) - now, t)
+			blink_ok = blink_ok and mat != null and is_equal_approx(mat.albedo_color.a, a) and (mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED) == (a < 1.0)
+	ok(bob_ok, "each drop bobs as from above: up by the view from above's bob (in tiles) over a rest of bob_tiles, times drops.scale, at its place")
+	ok(absf(top - 2.0 * float(GameDrops.setting("bob_tiles")) * k) < 0.002 and low > -0.0001 and low < 0.002, "from the ground (never into it) to twice drops.json's bob_tiles, times the models' scale: %.4f to %.4f" % [low, top])
+	ok(steps.size() > 20, "each out of step with the next: %d heights seen" % steps.size())
+	ok(blink_ok, "in its last fade_seconds a drop blinks as from above (DropArt.BLINK_ALPHA on the even quarter seconds), the rest never")
+	ok(v.markers.get_child_count() == kids and v.beams.mesh == beam_before, "moving them makes nothing and leaves the beams still")
+	# at chosen times: the half-way drop dims at 3.0 s, is whole at 3.3 s; one with plenty of time is whole at both
+	v.animate_drops(3.0, now)
+	ok((v.drop_nodes[5].material_override as StandardMaterial3D).albedo_color.a < 1.0 and (v.drop_nodes[0].material_override as StandardMaterial3D).albedo_color.a == 1.0, "at 3.0 s the going drop is dim, the others whole")
+	v.animate_drops(3.3, now)
+	ok((v.drop_nodes[5].material_override as StandardMaterial3D).albedo_color.a == 1.0, "at 3.3 s it is whole again")
+	v.animate_drops(3.0, now - fade)   # earlier on the world clock, it was not yet going
+	ok((v.drop_nodes[5].material_override as StandardMaterial3D).albedo_color.a == 1.0, "before its last fade_seconds it never blinks")
+	# the bob's high and low (a half beat apart), as the screenshots show
+	var hz := float(GameDrops.setting("bob_hz"))
+	var t_hi := (0.75 - float(10 % 7) * 0.37) / hz + 10.0 / hz   # the first drop at the top of its bob
+	v.animate_drops(t_hi, now)
+	var hi := v.drop_nodes[0].position.y - float(base[0].y)
+	v.animate_drops(t_hi + 0.5 / hz, now)
+	var lo := v.drop_nodes[0].position.y - float(base[0].y)
+	ok(absf(hi - 2.0 * float(GameDrops.setting("bob_tiles")) * k) < 0.0001 and absf(lo) < 0.0001, "half a beat apart, high and low (on the ground): %.4f, %.4f" % [hi, lo])
+	# reduced motion: still and whole, as from above
+	UiSettings.set_access("reduced_motion", true)
+	v.sync(p, 16.0, Vector2(1280, 664), 0.0, GameDay.look(d))
+	v.animate_drops(3.0, now)
+	var still := true
+	for i in v.drop_count:
+		still = still and v.drop_nodes[i].position == base[i] and (v.drop_nodes[i].material_override as StandardMaterial3D).albedo_color.a == 1.0
+	ok(still and not v.motion and DropArt.lift(10, 3.1, DropArt.motion_on()) == 0.0, "with reduced motion nothing bobs or blinks")
+	UiSettings.set_access("reduced_motion", false)
+	v.sync(p, 16.0, Vector2(1280, 664), 0.0, GameDay.look(d))
+	# the same list again keeps the nodes where they are; a new list puts them back at their feet
+	v.animate_drops(3.1, now)
+	v.set_markers(list.duplicate(true))
+	ok(v.drop_nodes[0].position != base[0], "the same list again leaves them as they move")
+	list.pop_back()
+	v.set_markers(list)
+	ok(v.drop_count == 6 and v.drop_nodes[0].position == base[0] and v.drop_nodes[0].material_override == v._mat_plain, "a new list stands them at their feet, whole")
 	v.queue_free()
 	await _frames(1)
 
@@ -211,7 +327,12 @@ func test_screen() -> void:
 	var state := d.rng.state
 	# drops
 	d.drops = _drops(d, sb.heir_point())
+	d.drops[1]["until"] = d.world_seconds + float(GameDrops.setting("fade_seconds")) * 0.5   # one about to go
 	map._process(0.016)
+	var handed := v.drop_count == d.drops.size()
+	for dp in d.drops:
+		handed = handed and v._drop_until.has(float(dp["until"])) and v._drop_uid.has(int(dp["uid"]))
+	ok(handed, "and each one's uid and when it goes, for its bob and blink")
 	var want := {}
 	for dp in d.drops:
 		want[GameDrops.shape_of(dp)] = int(want.get(GameDrops.shape_of(dp), 0)) + 1
@@ -227,13 +348,26 @@ func test_screen() -> void:
 		var foot: Vector2 = origin + v.project(x, z, v.stand_y(x, z))
 		tag_ok = tag_ok and (t["at"] as Vector2).x == foot.x and (t["at"] as Vector2).y > foot.y
 	ok(tag_ok, "zoomed in, each drop's rarity word is under it: %d" % tags.size())
+	UiSettings.set_access("reduced_motion", false)
+	map._process(0.016)
+	var blinks := true
+	for t in [3.0, 3.3]:
+		for tg in map.drop_tags_3d(t):
+			blinks = blinks and is_equal_approx(float(tg["alpha"]), _blink_2d(float(tg["drop"]["until"]) - d.world_seconds, t))
+	var dims: Array = map.drop_tags_3d(3.0).filter(func(tg): return float(tg["alpha"]) < 1.0)
+	ok(blinks and dims.size() == 1 and int(dims[0]["drop"]["uid"]) == int(d.drops[1]["uid"]), "the word of one about to go blinks with it, as from above")
+	UiSettings.set_access("reduced_motion", true)
+	map._process(0.016)
+	ok(map.drop_tags_3d(3.0).all(func(tg): return float(tg["alpha"]) == 1.0), "with reduced motion it does not")
+	UiSettings.set_access("reduced_motion", false)
+	map._process(0.016)
 	map.zoom = 0.5
 	map._process(0.016)
 	ok(map.drop_tags_3d().is_empty(), "zoomed out, no words, as from above")
 	map.zoom = 1.0
 	d.drops = []
 	map._process(0.016)
-	ok(v.markers.mesh == null, "taken up, gone")
+	ok(v.markers.mesh == null and v.drop_count == 0, "taken up, gone")
 	# signposts
 	var post: Dictionary = {}
 	for pp in GameRoads.posts(d):

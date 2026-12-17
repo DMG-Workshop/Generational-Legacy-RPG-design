@@ -567,7 +567,8 @@ func _build_foes(from: int) -> void:
 func _build_ally(a: GameHeir) -> Dictionary:
 	var root := Control.new()
 	root.size = Vector2(110, 172)
-	var tex := SpriteArt.figure(a)
+	var beast := a.has_meta("creature")   # a kept creature beside the party (GameCreatureAllies): its own sprite, turned to the foes
+	var tex := SpriteArt.creature_ally(str(a.get_meta("species", ""))) if beast else SpriteArt.figure(a)
 	var pose: Control = null
 	var body := ColorRect.new()
 	var by := ally_nodes.size()   # this companion's index: the figures are built in party order
@@ -610,6 +611,7 @@ func _build_ally(a: GameHeir) -> Dictionary:
 	root.add_child(hp)
 	var mp := _thin_bar(Kit.MP_BLUE, maxf(1.0, a.max_mp()), a.mp, Vector2(110, 5), "mp")
 	mp.position = Vector2(0, 149)
+	mp.visible = not beast   # a creature casts nothing
 	root.add_child(mp)
 	var chips := _chips()
 	chips.position = Vector2(0, 156)
@@ -1305,7 +1307,7 @@ func _build_confirm() -> void:
 	var v := cmd_round.view()
 	var fleeing: bool = v["flee"]
 	hint.text = "The party flees." if fleeing else ("Everyone is ready." if int(v["manual_count"]) > 0 else "Everyone fights on their own.")
-	var autos: Array = (v["members"] as Array).filter(func(m): return m["decision"] == "auto").map(func(m): return str(m["name"]))
+	var autos: Array = (v["members"] as Array).filter(func(m): return m["decision"] == "auto" and not bool(m.get("beast", false))).map(func(m): return str(m["name"]))
 	if not autos.is_empty() and not fleeing:   # Auto is turned off from the chip: say so
 		var cue := "%s is Auto: %s the name to take over." % [GameParty.names_text(autos), Kit.click()]
 		if autos.size() > 1:
@@ -2610,7 +2612,7 @@ func _fx(action: String, element: String, from_body: Control, at_body: Control, 
 ## The style of a plain blow by `by` (the heir below 0, else a companion): the weapon kind in their hand, or no weapon.
 func _blow_style(by: int) -> String:
 	var u: Variant = d.heir if by < 0 else (b.allies[by] if by < b.allies.size() else null)
-	if not (u is GameHeir):
+	if not (u is GameHeir) or (u as GameHeir).has_meta("creature"):   # (a kept creature lunges as a foe does, no weapon)
 		return ""
 	return BattleMoves.weapon_style(GameFeats.weapon_kind(GameFeats.held_weapon(u)))
 

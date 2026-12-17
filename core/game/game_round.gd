@@ -48,6 +48,7 @@
 ## ROUND
 ##   func begin_round() -> void          # fresh round: clears entries and flee, Held members filled, cursor set
 ##   func members() -> Array             # [-1, 0, 2]: the heir and the conscious companions, in initiative order
+##   func beast(by: int) -> bool         # a kept creature (GameCreatureAllies): always Auto, takes no command (check refuses)
 ##   func state_of(by: int) -> String    # "ready" | "held" | "ko"
 ##   func needs_input(by: int) -> bool   # ready, not Auto, no entry yet
 ##   func manual_count() -> int          # members who take input this round (ready and not Auto)
@@ -109,7 +110,7 @@
 ##       "state": "ready"|"held"|"ko", "auto": bool,
 ##       "decision": "queued"|"empty"|"auto"|"held"|"cover"|"fallback"|"ko",
 ##       "chip": {"full", "short", "tiny"}, "kind": "attack"|"skill"|"spell"|"feat"|"item"|"defend"|"flee"|"auto"|"held"|"ko"|"empty",
-##       "statuses": [String], "tip": String, "cover": String ("" none, else the ref covered)}]}
+##       "statuses": [String], "tip": String, "cover": String ("" none, else the ref covered), "beast": bool (a kept creature: see beast())}]}
 ##       # every companion of the battle, fallen ones included, in index order
 ##
 ## EVENTS (in battle.events during resolve(); everything else is the existing vocabulary):
@@ -238,6 +239,12 @@ static func open(p_b: GameBattle, prefs: Dictionary = {}, party: GameParty = nul
 	return r
 
 
+## Whether member `by` is a kept creature fighting beside the party (GameCreatureAllies): it is always on Auto and takes
+## no command, since it fights by its own nature.
+func beast(by: int) -> bool:
+	return by >= 0 and by < b.allies.size() and (b.allies[by] as GameHeir).has_meta("creature")
+
+
 func _member_of(by: int) -> Dictionary:
 	if by < 0 or _party == null or by >= b.allies.size():
 		return {}
@@ -248,6 +255,8 @@ func _stored_auto(by: int) -> bool:
 	var defaults: Dictionary = setting("default_auto")
 	if by < 0:
 		return bool(_prefs.get("heir", defaults["heir"]))
+	if beast(by):
+		return true
 	var m := _member_of(by)
 	if m.has("auto"):
 		return bool(m["auto"])
@@ -463,6 +472,8 @@ func check(by: int, cmd: Dictionary) -> String:
 		return GameMessages.text("life", "out_of_fight")
 	if state_of(by) == "held":
 		return GameMessages.text("life", "held_fast")
+	if beast(by):
+		return GameCreatureAllies.text("own_mind", {"name": b.allies[by].name})
 	if str(cmd.get("act", "")) == "pass":   # GameRound's own, for the covered; never a choice
 		return GameMessages.text("life", "unknown_command")
 	return _why_not(b, by, cmd, _reserved(by))
@@ -544,7 +555,7 @@ func focus(by: int) -> bool:
 
 
 func set_auto(by: int, on: bool) -> void:
-	if by not in auto:
+	if by not in auto or beast(by):   # (a kept creature stays on Auto)
 		return
 	auto[by] = on
 	unqueue(by)
@@ -866,11 +877,13 @@ func view() -> Dictionary:
 			tip += "\n" + ", ".join(statuses)
 		if decision == "queued":
 			tip += "\n" + str(chip["full"])
+		elif beast(by):   # a kept creature fights by its own nature, never by a class's style
+			tip += "\n" + GameCreatureAllies.text("own_mind", {"name": u.name})
 		elif decision in ["auto", "fallback"]:
 			tip += "\n" + GameSkills.style_text(u)
 		list.append({"by": by, "ref": GameBattle.ref_of(by), "name": u.name, "hp": u.hp, "max_hp": int(b.unit_numbers(by)["max_hp"]),
 			"mp": u.mp, "max_mp": int(b.unit_numbers(by)["max_mp"]), "state": state, "auto": bool(auto.get(by, false)),
-			"decision": decision, "chip": chip, "kind": kind, "statuses": statuses, "tip": tip, "cover": str(covers.get(by, ""))})
+			"decision": decision, "chip": chip, "kind": kind, "statuses": statuses, "tip": tip, "cover": str(covers.get(by, "")), "beast": beast(by)})
 	return {"number": number, "cursor": cursor, "ready": ready(), "can_back": not _order.is_empty(), "can_repeat": can_repeat(),
 		"flee": flee_by != -2, "auto_commit": auto_commits(), "manual_count": manual_count(), "over": b.is_over(), "members": list,
 		"asking": asking(), "pin": pin_ref()}
