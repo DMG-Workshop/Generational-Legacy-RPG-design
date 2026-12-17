@@ -16,6 +16,10 @@ extends RefCounted
 const PATH := "res://data/world/far_places.json"
 const TAG := 600   # the noise tags used here (GameWorldGen._lat) run from this up
 const KINDS := ["town", "dungeon", "wilds"]
+## The town_gen (GameTownPlan) from which a block's roads are made to be walked: no tree or outcrop on them (GameRoads.far_way), a valley
+## they cross widened and made shallow under them (settings.water `road_ramp`, GameFarLand._water) and a dungeon's calm reaching
+## `clear_outer` past its radius (its `calm`, GameFarLand._near_place), so no bank cuts a road off. An older game's far land is as it was.
+const ROADS_GEN := 2
 
 static var _cache: Dictionary = {}
 static var _seed := -1
@@ -81,6 +85,12 @@ static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)
 	return _cache
+
+
+## Whether the far roads loaded now are walkable ones (their blocks made for town_gen ROADS_GEN or later): GameRoads.far_way clears them
+## and GameFarLand._water brings them down into a valley gently. Read by the land's workers: it changes only inside a change of the places.
+static func clear_roads() -> bool:
+	return _gen >= ROADS_GEN
 
 
 ## The seed the far world was last made for (-1 for none yet): what a berth's mast is worked out from when no dynasty is at hand.
@@ -282,6 +292,10 @@ static func _make(seed_value: int, b: Vector2i, gen: int = 0) -> Dictionary:
 					places.append(p)
 					break
 	var roads := _roads(seed_value, places)
+	if gen >= ROADS_GEN:
+		for p in places:
+			if str(p["type"]) == "dungeon":
+				p["calm"] = float(p["radius"]) + float(GameWorldGen.setting("water")["clear_outer"])
 	if gen >= 1:
 		for p in places:
 			if str(p["type"]) == "town":
@@ -626,8 +640,8 @@ static func reset() -> void:
 
 static func _reset(seed_value: int) -> void:
 	wait_prefetch()
-	_gen = GameTownPlan.gen_now()
 	GameWorldGen.begin_places_change()
+	_gen = GameTownPlan.gen_now()   # (in the change: the land's workers read it, clear_roads, and are held now)
 	for c in loaded_blocks():
 		_unload(c)
 	GameWorldGen.end_places_change()

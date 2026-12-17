@@ -8,7 +8,7 @@ const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows t
 
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
-var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 planned per seed; saved only when above 0
+var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 planned per seed, 2 and the far roads walkable (GameFarPlaces.ROADS_GEN); saved only when above 0
 var rng := RandomNumberGenerator.new()
 var dynasty_name: String = ""
 var gen: int = 1

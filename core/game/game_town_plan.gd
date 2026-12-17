@@ -13,7 +13,7 @@ class_name GameTownPlan
 extends RefCounted
 
 const PATH := "res://data/world/town_plans.json"
-const CURRENT := 1
+const CURRENT := 2   # 1: planned towns; 2: and far roads that can be walked (GameFarPlaces.ROADS_GEN; the towns are as in 1)
 
 # what a cell of the plan's grid holds
 const OUT := 0       # outside the wall

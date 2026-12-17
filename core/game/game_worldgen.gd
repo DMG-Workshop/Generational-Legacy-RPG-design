@@ -627,7 +627,8 @@ static func _everywhere() -> Rect2i:
 
 
 ## The tiles whose surface a runtime place (one that does not blend the land) can change, as Rect2i: [] for none. Past the moat
-## (GameFarLand.surface) a place with a `ground` and a radius levels and dries the land within twice its radius; on the home map and its moat
+## (GameFarLand.surface) a place with a `ground` and a radius levels and dries the land within twice its radius (or its own `calm`, when
+## further: GameFarLand._near_place); on the home map and its moat
 ## (`_compute_surface`) the nearest zone of all levels and calms the land within the larger of twice its radius and the water's `clear_outer`
 ## plus its radius, so a place that becomes the nearest can change what an anchor of any radius did: the reach there is that of the widest zone.
 static func place_footprint(place: Dictionary) -> Array:
@@ -637,7 +638,7 @@ static func place_footprint(place: Dictionary) -> Array:
 	var r := int(place.get("radius", 0))
 	var outer := int(ceil(float(setting("water")["clear_outer"])))
 	if r > 0 and place.has("ground"):
-		var h := 2 * r + 2
+		var h := maxi(2 * r, int(ceil(float(place.get("calm", 0.0))))) + 2
 		out.append(Rect2i(x - h, z - h, 2 * h + 1, 2 * h + 1))
 	var wide := maxi(maxi(r, _extra_radius), _zone_radius())
 	var hh := maxi(2 * wide, outer + wide) + 2
@@ -1097,11 +1098,11 @@ static func in_authored_ground(x: int, z: int) -> bool:
 
 
 ## The node on a tile: {kind, name, material, amount} or {}. Placed from the biome's table and a clumping noise; never on
-## water, and never on a town's or dungeon's cleared ground. An outcrop is shown only where the mining ground has ore
-## within a few cells of the surface, and its material is that ore.
+## water, never on a town's or dungeon's cleared ground, and never on the way of a far road (GameRoads.far_way). An outcrop is
+## shown only where the mining ground has ore within a few cells of the surface, and its material is that ore.
 static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) -> Dictionary:
-	if water or biome == "ocean" or in_anchor_ground(x, z) or GameWalls.cleared(x, z):
-		return {}   # (a town's wall and the way through each of its gates are free of trees too)
+	if water or biome == "ocean" or in_anchor_ground(x, z) or GameWalls.cleared(x, z) or GameRoads.far_way(x, z):
+		return {}   # (a town's wall and the way through each of its gates are free of trees too, and so is a far road: GameRoads.far_way)
 	var seed_value := d.seed_value
 	var table: Dictionary = data()["biomes"][biome]["nodes"]
 	var total := 0.0
@@ -1208,7 +1209,7 @@ static func _water_problems(s: Dictionary) -> Array:
 	if not s.has("water") or typeof(s["water"]) != TYPE_DICTIONARY:
 		return ["worldgen.json: settings.water is missing"]
 	var w: Dictionary = s["water"]
-	for k in ["clear_inner", "clear_outer", "wet_scale", "wet_from", "wet_to", "river_scale", "river_octaves", "river_width", "river_fade_from", "river_fade_to", "valley_width", "valley_depth", "lake_scale", "lake_octaves", "lake_threshold", "lake_band", "lake_depth", "lake_land_max", "lake_water_at", "ford_scale", "ford_threshold", "road_width"]:
+	for k in ["clear_inner", "clear_outer", "wet_scale", "wet_from", "wet_to", "river_scale", "river_octaves", "river_width", "river_fade_from", "river_fade_to", "valley_width", "valley_depth", "lake_scale", "lake_octaves", "lake_threshold", "lake_band", "lake_depth", "lake_land_max", "lake_water_at", "ford_scale", "ford_threshold", "road_width", "road_ramp"]:
 		if not w.has(k):
 			bad.append("worldgen.json: settings.water.%s is missing" % k)
 	if not bad.is_empty():
@@ -1239,6 +1240,8 @@ static func _water_problems(s: Dictionary) -> Array:
 		bad.append("worldgen.json: water lake_land_max must be above the sea level")
 	if float(w["road_width"]) < 1.0 or float(w["road_width"]) > 6.0:
 		bad.append("worldgen.json: water road_width must be 1 to 6 (a road's causeway must be wide enough to walk, with room for a diagonal)")
+	if float(w["road_ramp"]) < 1.5 * float(w["valley_depth"]) or float(w["road_ramp"]) > 24.0:
+		bad.append("worldgen.json: water road_ramp must be 1.5 times valley_depth (a height a tile at the steepest, down a far road into a valley) to 24")
 	if float(w["ford_threshold"]) <= 0.0 or float(w["ford_threshold"]) >= 1.0:
 		bad.append("worldgen.json: water ford_threshold must be within 0 and 1 (a river with no fords cuts the land in two)")
 	return bad
