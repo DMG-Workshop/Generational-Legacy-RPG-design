@@ -15,6 +15,12 @@ const HOME_TOWNS := {5: 1192554735, 1234: 1377740125, 77: 250036674}
 # And over a new game's home map, laid out from the seed (world generation 1: the places, the land and the water) with its towns laid out
 # by the seed too. Regenerate (only for a change to how the home map is laid out) from this suite's FAIL lines.
 const SEEDED := {5: 1484814768, 1234: 1577101847, 77: 1642749357}
+# Over the far land itself (500 tiles scattered over the world, three small windows of it and the far places of five blocks: `_far_digest`).
+# FAR_OLD is an old save's (far generation 0, settings.far): taken before far generations came in and never regenerated, so a save made
+# before them sees exactly the far land it had. FAR is a new game's (GameFarLand.CURRENT: broader continents and land bridges); regenerate
+# it (only for a change to that generation's land) from this suite's FAIL lines.
+const FAR_OLD := {5: 237721719, 1234: 1412454821, 77: 1443826636}
+const FAR := {5: 1222023048, 1234: 1075112469, 77: 2068705267}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
@@ -34,7 +40,7 @@ func _init() -> void:
 
 func _run() -> void:
 	GameData.load_all()
-	for t in ["test_home_unchanged", "test_bounds", "test_deterministic", "test_order", "test_sensible", "test_island", "test_extremes", "test_memory", "test_walk", "test_timing", "test_data"]:
+	for t in ["test_home_unchanged", "test_far_unchanged", "test_bounds", "test_deterministic", "test_order", "test_sensible", "test_island", "test_extremes", "test_memory", "test_walk", "test_timing", "test_data"]:
 		var t0 := Time.get_ticks_msec()
 		call(t)
 		print("  (%s: %.1f s)" % [t, float(Time.get_ticks_msec() - t0) / 1000.0])
@@ -80,6 +86,54 @@ func test_home_unchanged() -> void:
 	var d := dyn(5)
 	var t := GameWorldGen.tile(d, -200, 300)
 	ok(t["biome"] == "ocean" and t["height"] == 22 and t["body"] == "sea" and t["depth"] == 8 and t["node"].is_empty() and t["place"] == "", "the moat is the old ocean tile: %s" % str(t))
+
+
+func _far_digest(seed_value: int, far_gen: int) -> int:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.far_gen = far_gen
+	GameWorldGen.sync(d)
+	GameWorldGen.clear_surface()
+	var h := 0
+	var rng := RandomNumberGenerator.new()   # (the test's own scatter of tiles, not the game's)
+	rng.seed = 29
+	var r := GameWorldGen.bounds()
+	for i in 500:
+		var x := rng.randi_range(r.position.x, r.end.x - 1)
+		var z := rng.randi_range(r.position.y, r.end.y - 1)
+		h = (h * 31 + str(GameWorldGen.tile(d, x, z)).hash()) & 0x7fffffff
+	for w in [Vector2i(-30000, -20000), Vector2i(21000, 7000), Vector2i(-2400, 900)]:
+		for z in range(w.y, w.y + 48, 3):
+			for x in range(w.x, w.x + 48, 3):
+				h = (h * 31 + str(GameWorldGen.tile(d, x, z)).hash()) & 0x7fffffff
+	for b in [Vector2i(-40, 3), Vector2i(12, -30), Vector2i(25, 25), Vector2i(-3, -2), Vector2i(60, -70)]:
+		for p in GameFarPlaces.places_of(d.seed_value, b):
+			h = (h * 31 + ("%s|%s|%d|%d|%s" % [p["id"], p["type"], int(p["x"]), int(p["z"]), p["name"]]).hash()) & 0x7fffffff
+	# The crossings (bridges and straits) of the middle of the world, and the tiles along and across the first bridge: none in generation 0.
+	var walked := false
+	for l in GameFarLand.links_in(d.seed_value, GameFarLand.settings(), Rect2i(-32000, -32000, 64000, 64000)):
+		h = (h * 31 + ("%s|%s|%s|%.1f" % [l["kind"], l["a"], l["b"], l["half"]]).hash()) & 0x7fffffff
+		if l["kind"] == "bridge" and not walked:
+			walked = true
+			var a: Vector2 = l["a"]
+			var q: Vector2 = l["b"]
+			var across := (q - a).normalized().orthogonal()
+			for i in 33:
+				for j in range(-40, 41, 8):
+					var t := a.lerp(q, float(i) / 32.0) + across * float(j)
+					h = (h * 31 + str(GameWorldGen.tile(d, int(t.x), int(t.y))).hash()) & 0x7fffffff
+	return h
+
+
+## The far land of an old save (far generation 0) is exactly what it was before far generations came in; a new game's is its own.
+func test_far_unchanged() -> void:
+	for sd in FAR_OLD:
+		var got := _far_digest(sd, 0)
+		ok(got == int(FAR_OLD[sd]), "seed %d, an old save's far land (far generation 0) and its places are what they were before far generations (%d)" % [sd, got])
+	for sd in FAR:
+		var got2 := _far_digest(sd, GameFarLand.CURRENT)
+		ok(got2 == int(FAR[sd]), "seed %d, a new game's far land (far generation %d) and its places are what they were when it was made (%d)" % [sd, GameFarLand.CURRENT, got2])
+		ok(got2 != int(FAR_OLD[sd]), "seed %d, a new game's far land is not an old save's" % sd)
+	dyn(5)   # (back to a new game's far land for the tests after)
 
 
 func test_bounds() -> void:
@@ -258,13 +312,28 @@ func test_island() -> void:
 			if not GameWorldGen.tile(d, p.x, p.y)["water"]:
 				rim_dry += 1
 	ok(rim_dry == 0, "the rim of the world is sea (%d dry tiles)" % rim_dry)
-	# Land is found out there, though: some tile within a few thousand tiles of home is dry.
+	# Land is found out there, though. In an old save's far land (generation 0: a maze of land over half the world) some tile within a few
+	# thousand tiles west of home is dry; a new game's broader continents leave wider seas, so there it is looked for every way round home,
+	# out to a fifth of the world (the widest sea round home on the seeds measured is under 9,000 tiles).
+	d.far_gen = 0
+	GameWorldGen.sync(d)
 	var found := false
 	for k in 40:
 		var p := Vector2i(-1500 - k * 180, 320)
 		if not GameWorldGen.tile(d, p.x, p.y)["water"]:
 			found = true
-	ok(found, "there is land within a few thousand tiles of home")
+	ok(found, "there is land within a few thousand tiles of home (an old save's far land)")
+	for sd in [5, 11]:
+		var dn := dyn(sd)
+		var ways := 0
+		for k in 16:
+			var a := TAU * float(k) / 16.0
+			for s in 80:
+				var out := 1000.0 + float(s) * 300.0
+				if not GameWorldGen.tile(dn, 320 + int(cos(a) * out), 320 + int(sin(a) * out))["water"]:
+					ways += 1
+					break
+		ok(ways >= 8, "seed %d, a new game's broader continents: land is found out there on most ways out from home (%d of 16)" % [sd, ways])
 
 
 func test_extremes() -> void:
@@ -398,4 +467,26 @@ func test_data() -> void:
 		s[c[0]] = c[1]
 		ok(not GameWorldGen.validate().is_empty(), "%s of %d is refused" % [c[0], c[1]])
 		s[c[0]] = was
+	# The far land generations (settings.far_gens, laid over settings.far) and their land bridges.
+	var gens: Array = s["far_gens"]
+	s.erase("far_gens")
+	ok(not GameWorldGen.validate().is_empty(), "a missing settings.far_gens is refused (a new game's far land needs its generation)")
+	s["far_gens"] = gens
+	var g0: Dictionary = gens[0]
+	g0["coast_wobble"] = 1.0
+	ok(not GameWorldGen.validate().is_empty(), "a far generation's key that is no far land setting is refused")
+	g0.erase("coast_wobble")
+	g0["continent_octaves"] = 8
+	ok(not GameWorldGen.validate().is_empty(), "a far generation is checked as settings.far is (continent_octaves 8 refused)")
+	g0["continent_octaves"] = 5
+	var br: Dictionary = g0["bridges"]
+	for c in [["cell", 100.0], ["max_gap", 10000.0], ["apart", 5000.0], ["deep", 0.1], ["step", 2.0], ["side", 0.0], ["share", 1.5], ["half_min", 1.0], ["half_max", 200.0], ["edge", 0.0],
+			["land", 0.5], ["land_top", 0.01], ["lift", -1.0], ["tries", 0], ["share", "half"]]:
+		var was: Variant = br[c[0]]
+		br[c[0]] = c[1]
+		ok(not GameWorldGen.validate().is_empty(), "far_gens[0].bridges.%s of %s is refused" % [c[0], str(c[1])])
+		br[c[0]] = was
+	br.erase("wiggle")
+	ok(not GameWorldGen.validate().is_empty(), "a missing bridges.wiggle is refused")
+	br["wiggle"] = 36.0
 	ok(GameWorldGen.validate().is_empty(), "and the data is sound again")

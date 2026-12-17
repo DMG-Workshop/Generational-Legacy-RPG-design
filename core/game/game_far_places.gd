@@ -20,6 +20,7 @@ const KINDS := ["town", "dungeon", "wilds"]
 static var _cache: Dictionary = {}
 static var _seed := -1
 static var _gen := 0                    # the town plans' generation the blocks were made for (GameTownPlan.gen_now: 0 copies the authored towns)
+static var _far_gen := 0                # and the far land's (GameFarLand.gen_now: the land the places were chosen on)
 static var _blocks: Dictionary = {}     # tile_key of a block -> {places, roads}, the least recently used let go (settings.block_keep)
 static var _stamp: Dictionary = {}
 static var _tick := 0
@@ -152,7 +153,7 @@ static func counts(seed_value: int, b: Vector2i) -> Dictionary:
 ## The places of a block, worked out (or taken from the small cache) from the seed and the block alone: [{id, type, name, biome, x, z, radius,
 ## ground, group, bx, bz, ...}] in the order town, dungeon, wilds, each as it was drawn; and `roads` ([ax, az, bx, bz]) between them.
 static func block_data(seed_value: int, b: Vector2i) -> Dictionary:
-	if seed_value != _seed or GameTownPlan.gen_now() != _gen:
+	if seed_value != _seed or GameTownPlan.gen_now() != _gen or GameFarLand.gen_now() != _far_gen:
 		_reset(seed_value)
 	var key := GameWorldGen.tile_key(b.x, b.y)
 	_tick += 1
@@ -191,7 +192,7 @@ static func threaded() -> bool:
 static func prefetch(seed_value: int, list: Array) -> int:
 	if not threaded():
 		return 0
-	if seed_value != _seed or GameTownPlan.gen_now() != _gen:
+	if seed_value != _seed or GameTownPlan.gen_now() != _gen or GameFarLand.gen_now() != _far_gen:
 		_reset(seed_value)
 	data()
 	_warm()
@@ -320,7 +321,8 @@ static func make_plan(seed_value: int, p: Dictionary) -> Dictionary:
 	var x := int(p["x"])
 	var z := int(p["z"])
 	var town := {"x": float(p["x"]), "z": float(p["z"]), "radius": int(p["radius"]), "ground": float(p["ground"])}
-	var dry := func(t: Vector2i) -> bool: return not GameFarLand.wet_by(seed_value, x + t.x, z + t.y, town)
+	var memo := {}   # (the far land's crossings near the town, judged once for the whole plan)
+	var dry := func(t: Vector2i) -> bool: return not GameFarLand.wet_by(seed_value, x + t.x, z + t.y, town, memo)
 	var plan := GameTownPlan.make(seed_value, id, p["road_angles"], p["services"], false, bool(p["city"]), GameTownPlan.far_mast_tiles(seed_value, id), dry)
 	if not bool(plan["ok"]):
 		return {}
@@ -451,15 +453,15 @@ static func _fits(seed_value: int, kind: String, x: int, z: int, placed: Array) 
 		var gap := minf(float(k["gap"]), float(kind_def(str(p["type"]))["gap"]))
 		if Vector2(float(x) - float(p["x"]), float(z) - float(p["z"])).length() < gap:
 			return false
-	var f: Dictionary = GameWorldGen.setting("far")
-	if GameFarLand.elevation(seed_value, float(x), float(z), f) < float(setting("land_min")):
+	var f: Dictionary = GameFarLand.settings()
+	if not GameFarLand.land_over(seed_value, float(x), float(z), f, float(setting("land_min"))):
 		return false
 	var ring := float(k["ring"])
 	if ring > 0.0:
 		var n := int(setting("ring_samples"))
 		for i in n:
 			var a := TAU * float(i) / float(n)
-			if GameFarLand.elevation(seed_value, float(x) + cos(a) * ring, float(z) + sin(a) * ring, f) < float(setting("ring_min")):
+			if not GameFarLand.land_over(seed_value, float(x) + cos(a) * ring, float(z) + sin(a) * ring, f, float(setting("ring_min"))):
 				return false
 	if GameFarLand.biome_at(seed_value, x, z) in (k["avoid"] as Array):
 		return false
@@ -607,12 +609,12 @@ static func _find(root: Array, i: int) -> int:
 
 
 static func _dry_line(seed_value: int, ax: float, az: float, bx: float, bz: float) -> bool:
-	var f: Dictionary = GameWorldGen.setting("far")
+	var f: Dictionary = GameFarLand.settings()
 	var len := Vector2(bx - ax, bz - az).length()
 	var steps := maxi(1, int(ceil(len / float(setting("link_step")))))
 	for i in range(1, steps):
 		var t := float(i) / float(steps)
-		if GameFarLand.elevation(seed_value, lerpf(ax, bx, t), lerpf(az, bz, t), f) < float(setting("ring_min")):
+		if not GameFarLand.land_over(seed_value, lerpf(ax, bx, t), lerpf(az, bz, t), f, float(setting("ring_min"))):
 			return false
 	return true
 
@@ -627,6 +629,7 @@ static func reset() -> void:
 static func _reset(seed_value: int) -> void:
 	wait_prefetch()
 	_gen = GameTownPlan.gen_now()
+	_far_gen = GameFarLand.gen_now()
 	GameWorldGen.begin_places_change()
 	for c in loaded_blocks():
 		_unload(c)
@@ -657,7 +660,7 @@ static func _reset(seed_value: int) -> void:
 ## a whole block away) a few at a time on the next frames (`pump`, from GameChunkStream), and with threads the blocks are worked out on workers,
 ## side by side and the next ring ahead of time. Headless (a test, a seeded run) every block comes at once. The blocks are the same either way.
 static func follow(seed_value: int, tx: int, tz: int) -> void:
-	if seed_value != _seed or GameTownPlan.gen_now() != _gen:
+	if seed_value != _seed or GameTownPlan.gen_now() != _gen or GameFarLand.gen_now() != _far_gen:
 		_reset(seed_value)
 	if not _ahead.is_empty():
 		_collect()

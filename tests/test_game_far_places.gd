@@ -258,7 +258,7 @@ func test_density() -> void:
 			other += 1
 	ok(other > 150, "the numbers of places of a block change with the seed (%d of 200 blocks differ)" % other)
 	# What land allows: in blocks that are mostly land nearly every place drawn is placed.
-	var f: Dictionary = GameWorldGen.setting("far")
+	var f: Dictionary = GameFarLand.settings()
 	var rolled := {"town": 0, "dungeon": 0, "wilds": 0}
 	var placed := {"town": 0, "dungeon": 0, "wilds": 0}
 	var rich := 0
@@ -299,7 +299,7 @@ func test_land() -> void:
 	var towns := 0
 	var bad_land := 0
 	var bad_ring := 0
-	var f: Dictionary = GameWorldGen.setting("far")
+	var f: Dictionary = GameFarLand.settings()
 	var s: Dictionary = GameFarPlaces.data()["settings"]
 	for i in 120:
 		var b := Vector2i(-30 + (i * 7) % 61, -30 + (i * 11) % 61)

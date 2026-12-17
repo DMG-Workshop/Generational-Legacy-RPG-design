@@ -480,6 +480,7 @@ static func masts_on(dat: Dictionary, sd: int) -> Array:
 	var d := GameDynasty.new()
 	d.seed_value = sd
 	d.world_gen = GameWorldGen.world_gen()
+	d.far_gen = GameFarLand.gen_now()   # (the far land in force: asking with another would switch it)
 	var a: Array = dat["settings"]["arrive"]
 	var spots := {}
 	for town in GameTown.towns():
