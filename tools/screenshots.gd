@@ -111,6 +111,8 @@ const LOOK_SHOTS := [
 	["menu_options_phone", PHONE, true, "options:sound"],
 	["battle_boss", DESKTOP, false, "boss:hollow_king"],
 	["battle_elite", DESKTOP, false, "elite:wolf"],
+	["battle_beasts", DESKTOP, false, "beasts:kingshold"],
+	["battle_beasts_phone", PHONE, true, "beasts:kingshold"],
 	["battle_boss_phone", PHONE, true, "boss:vaerthax"],
 	["death_summary", DESKTOP, false, "death"],
 	["death_summary_phone", PHONE, true, "death"],
@@ -697,6 +699,17 @@ func _screen(what: String) -> void:
 				GameVariety._give(d, pack.enemies[0], "swift")
 				GameVariety.add_pattern(d, pack.enemies[1], "heavy", GameVariety.keyed(1, "shot", 0))
 				pack.enemies[1]["v"]["pt"]["heavy"]["wind_t"] = 0
+				d.auto_battle = false
+				app.show_state()
+			elif what.begins_with("beasts:"):   # (look-only) a hunt with two kept creatures fighting beside the heir and the party (GameCreatureAllies)
+				d.world.visit(what.get_slice(":", 1))
+				d.world.location = what.get_slice(":", 1)
+				for pair in [["wolf", "Ash"], ["drake", "Ember"]]:
+					var ke := GameRoster.add(d, str(pair[0]), str(pair[1]))
+					ke["age"] = GameRanch.egg_years(ke) + float(GameRanch.size_of(str(pair[0]))["young"]) + 0.5
+					ke["stage"] = GameRanch.stage_at(ke, float(ke["age"]))
+					GameCreatureAllies.set_follow(d, int(ke["id"]), true)
+				d.start_hunt("hunt")
 				d.auto_battle = false
 				app.show_state()
 			elif what.begins_with("battle:"):

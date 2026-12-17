@@ -10,7 +10,7 @@
 ##   static func skill_row(r: GameRound, by: int) -> Dictionary   # that skill's menu row, {} when none can be used now
 ##   static func give(r: GameRound, by: int, kind: String, foe_ref: String = "") -> String   # "" done, else why not (nothing changed); an order
 ##       # for a member on Auto takes them off Auto first, "auto" puts them on it
-##   static func rows(r: GameRound) -> Array                      # what the buttons and figures show, one entry per member (see below)
+##   static func rows(r: GameRound) -> Array                      # what the buttons and figures show, one entry per member but kept creatures (see below)
 ##   static func all_auto(r: GameRound) -> bool                   # every companion who can still fight is on Auto (false with no companions)
 ##   static func set_all_auto(r: GameRound, on: bool) -> void     # the Auto switch of every companion (the heir keeps their own)
 class_name GamePartyOrders
@@ -84,7 +84,7 @@ static func give(r: GameRound, by: int, kind: String, foe_ref: String = "") -> S
 static func all_auto(r: GameRound) -> bool:
 	var any := false
 	for by in r.members():
-		if by < 0:
+		if by < 0 or r.beast(by):
 			continue
 		any = true
 		if not bool(r.auto.get(by, false)):
@@ -94,7 +94,7 @@ static func all_auto(r: GameRound) -> bool:
 
 static func set_all_auto(r: GameRound, on: bool) -> void:
 	for by in r.members():
-		if by >= 0 and bool(r.auto.get(by, false)) != on:
+		if by >= 0 and not r.beast(by) and bool(r.auto.get(by, false)) != on:
 			r.set_auto(by, on)
 
 
@@ -102,11 +102,14 @@ static func set_all_auto(r: GameRound, on: bool) -> void:
 ## {"by", "name", "state" ("ready"|"held"|"ko"), "decision" (GameRound.view's), "active": which of attack | defend | skill | auto the
 ## member's decision is ("" for a spell, a feat, an item, a flee or no decision yet), "mark": what to show on their figure
 ## ("attack"|"defend"|"skill"|"auto"|"held"|"" for nothing), "word": the chip's short wording, "skill": the name of the skill the
-## Skill button would use ("" when none can be used now)}. The heir is included, with no skill (their own panel has them all).
+## Skill button would use ("" when none can be used now)}. The heir is included, with no skill (their own panel has them all). A kept
+## creature beside the party (GameRound.beast) has no row: it takes no orders.
 static func rows(r: GameRound) -> Array:
 	var out: Array = []
 	for m in r.view()["members"]:
 		var by := int(m["by"])
+		if r.beast(by):
+			continue   # a kept creature takes no orders (GameCreatureAllies)
 		var decision := str(m["decision"])
 		var kind := str(m["kind"])
 		var active := ""
