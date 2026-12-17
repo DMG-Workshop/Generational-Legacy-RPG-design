@@ -51,7 +51,7 @@
       "river_scale": 130.0, "river_octaves": 3, "river_width": 0.042, "river_fade_from": 62, "river_fade_to": 88,
       "valley_width": 0.2, "valley_depth": 4,
       "lake_scale": 55.0, "lake_octaves": 2, "lake_threshold": 0.66, "lake_band": 0.24, "lake_depth": 9, "lake_land_max": 58, "lake_water_at": 0.3,
-      "ford_scale": 9.0, "ford_threshold": 0.68, "road_width": 1.8
+      "ford_scale": 9.0, "ford_threshold": 0.68, "road_width": 1.8, "road_ramp": 6.0
     }
   },
   "surface_of": {
