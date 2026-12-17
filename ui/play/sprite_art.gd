@@ -138,6 +138,20 @@ static func creature(id: String) -> Texture2D:
 	return _cache[key]
 
 
+## A creature turned to face right, as the party does: a kept creature fighting beside the heir (GameCreatureAllies). Null
+## when the creature has no sprite.
+static func creature_ally(id: String) -> Texture2D:
+	_load()
+	if not _creatures.has(id):
+		return null
+	var key := "creature_ally:" + id
+	if not _cache.has(key):
+		var img := _paint(_creatures[id], {})
+		img.flip_x()
+		_cache[key] = _texture(img)
+	return _cache[key]
+
+
 ## A hero's or companion's figure: the class figure in the race's colours with the race's layers, or null
 ## when the class has no figure. A race with no entry is drawn with the class figure's own colours. `gear`
 ## ({"weapon": item id, "armor": item id}) dresses it in the looks data/art/gear.json gives those items.
