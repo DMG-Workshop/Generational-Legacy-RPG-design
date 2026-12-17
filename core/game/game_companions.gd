@@ -332,6 +332,7 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 			a["work"] = 0
 			a["alerted"] = false
 			a["scanned"] = -1000000
+			a.erase("unreached")
 			a["post_x"] = a["x"]
 			a["post_z"] = a["z"]
 		var before := events.size()
@@ -439,25 +440,26 @@ static func _step(a: Dictionary, aim: Vector2, view: Dictionary) -> void:
 	a["z"] = next.y
 
 
-## A step toward a point: straight when the way is clear, else by the view's router, else (open ground in the view) along a way
-## kept on the agent (`_walk_to`).
-static func _go(a: Dictionary, aim: Vector2, view: Dictionary) -> void:
+## A step toward a point: straight when the way is clear, else (open ground in the view, on foot or a ground mount) along a way kept on
+## the agent (`_walk_to`, which finds a river's crossing), else by the view's router. True when the way is cut by water with no crossing
+## within reach (`_walk_to`): the caller decides what they do then.
+static func _go(a: Dictionary, aim: Vector2, view: Dictionary) -> bool:
 	var pos := _pos(a)
 	if _clear(view, pos, aim):
 		_step(a, aim, view)
-		return
-	if not view.has("router") and _routes(a, view):
-		_walk_to(a, aim, Vector2i(floori(aim.x), floori(aim.y)), view)
-		return
+		return false
+	if _routes(a, view):
+		return _walk_to(a, aim, Vector2i(floori(aim.x), floori(aim.y)), view)
 	var wp: Vector2 = GameBehaviour._route(view, pos, aim)
 	var to := wp - pos
 	var dist := to.length()
 	if dist < 0.0001:
-		return
+		return false
 	var step := minf(float(setting("speed")) * float((a.get("steed", {}) as Dictionary).get("speed", 1.0)), dist)
 	var next: Vector2 = GameBehaviour._move(pos, to / dist, step, false, view.get("walkable", null))
 	a["x"] = next.x
 	a["z"] = next.y
+	return false
 
 
 static func _follow(a: Dictionary, view: Dictionary, index: int, events: Array) -> void:
@@ -466,22 +468,28 @@ static func _follow(a: Dictionary, view: Dictionary, index: int, events: Array) 
 	var ring := _ring(heir, index)
 	var dist := pos.distance_to(heir)
 	if dist > float(setting("follow_catchup")):
-		var at := ring
-		if view.get("walkable", null) is Callable:
-			at = free_spot(view["walkable"], heir, ring, heir)   # never into a building, a wall, a tree or water
-		a["x"] = at.x
-		a["z"] = at.y
-		a["mode"] = "hold"
-		a["route"] = []
-		events.append({"type": "regrouped", "id": a["id"]})
+		_regroup(a, view, heir, ring, events)
 	elif dist > float(setting("follow_max")) or (a["mode"] == "trail" and dist > float(setting("follow_min"))):
 		a["mode"] = "trail"
-		_trail(a, ring, heir, view)
+		if _trail(a, ring, heir, view):
+			_regroup(a, view, heir, ring, events)   # water between them and no crossing within reach: as one left far behind
 	else:
 		a["mode"] = "hold"
 		a.erase("route")
 	a["post_x"] = a["x"]
 	a["post_z"] = a["z"]
+
+
+## A companion catching up: put beside the heir at `ring` (on ground they can stand on, `free_spot`), with a `regrouped` event.
+static func _regroup(a: Dictionary, view: Dictionary, heir: Vector2, ring: Vector2, events: Array) -> void:
+	var at := ring
+	if view.get("walkable", null) is Callable:
+		at = free_spot(view["walkable"], heir, ring, heir)   # never into a building, a wall, a tree or water
+	a["x"] = at.x
+	a["z"] = at.y
+	a["mode"] = "hold"
+	a["route"] = []
+	events.append({"type": "regrouped", "id": a["id"]})
 
 
 ## Whether a companion finds their own way over the view's ground: on open ground, on foot or a ground mount (not indoors, not flying).
@@ -490,22 +498,30 @@ static func _routes(a: Dictionary, view: Dictionary) -> bool:
 
 
 ## A follower catching up: straight at their spot by the heir when the way is clear, else along a way to the heir's tile (`_walk_to`).
-## The router is not asked: the heir moves every tick, so a step found for one (from, to) is never asked for again.
-static func _trail(a: Dictionary, aim: Vector2, heir: Vector2, view: Dictionary) -> void:
+## The router is not asked: the heir moves every tick, so a step found for one (from, to) is never asked for again. True when water cuts
+## them off from the heir with no crossing within reach (`_walk_to`).
+static func _trail(a: Dictionary, aim: Vector2, heir: Vector2, view: Dictionary) -> bool:
 	if not _routes(a, view):
-		_go(a, aim, view)
-		return
+		return _go(a, aim, view)
 	if _clear(view, _pos(a), aim):
 		_step(a, aim, view)
-		return
-	_walk_to(a, aim, Vector2i(floori(heir.x), floori(heir.y)), view)
+		return false
+	return _walk_to(a, aim, Vector2i(floori(heir.x), floori(heir.y)), view, float(setting("follow_catchup")) - 1.0)   # (a way over that strays further is a catch-up)
 
 
 ## A step along a way to `goal` kept on the agent (`route`, tiles, runtime only): found once (GamePath.find for a walker, at most
 ## `follow_nodes` cells; a goal it cannot reach gives the way to the nearest cell) and walked while the goal stays within `follow_repath`
-## tiles of where it ends; found again only when the goal has gone further, the next tile is blocked or they are off the way. A later
-## tile in a straight line is cut across to; at the end of the way it is straight at `aim`. `view.stats` counts ways found and reused.
-static func _walk_to(a: Dictionary, aim: Vector2, goal: Vector2i, view: Dictionary) -> void:
+## tiles of where it ends; found again only when the goal has gone further, the next tile is blocked or they are off the way (not beside
+## it, nor on a clear straight line to it, as when cutting across). A later tile in a straight line is cut across to; at the end of the
+## way it is straight at `aim`. `view.stats` counts ways found and reused.
+## **Water:** when the search does not reach the goal and stops on a bank (within `cross_bank` tiles of water) with water the first thing
+## in the way on the straight line on to the goal (GamePath.water_between: not a wall or a shut gate), the way goes along the
+## bank to the nearest crossing, a ford or a bridge, and over it (GamePath.find_across: `cross_reach` tiles along the bank, `cross_nodes`
+## cells, `cross_tries` crossings, each `cross_apart` tiles from the last; `view.stats.cross_found`). With none that leads to the goal,
+## and the goal itself ground they can stand on (not a heir flying over a lake), it returns true: the way is cut, the caller decides
+## (`cross_none`). It is false otherwise. With `keep` (a follower's: within `follow_catchup` of the heir) the way over never goes further
+## than that from the goal: one that would is no crossing within reach.
+static func _walk_to(a: Dictionary, aim: Vector2, goal: Vector2i, view: Dictionary, keep: float = -1.0) -> bool:
 	var pos := _pos(a)
 	var ground: Dictionary = view["ground"]
 	var stats: Dictionary = view.get("stats", {})
@@ -519,15 +535,47 @@ static func _walk_to(a: Dictionary, aim: Vector2, goal: Vector2i, view: Dictiona
 	if not stale:
 		var end: Vector2i = a.get("route_goal", Vector2i(-1000000, -1000000))
 		var nx: Vector2i = route[0]
-		stale = maxi(absi(end.x - goal.x), absi(end.y - goal.y)) > int(setting("follow_repath")) or maxi(absi(nx.x - here.x), absi(nx.y - here.y)) > 1 or not w.call(float(nx.x) + 0.5, float(nx.y) + 0.5)
+		stale = maxi(absi(end.x - goal.x), absi(end.y - goal.y)) > int(setting("follow_repath")) or (maxi(absi(nx.x - here.x), absi(nx.y - here.y)) > 1 and not _clear(view, pos, _mid(nx))) or not w.call(float(nx.x) + 0.5, float(nx.y) + 0.5)
 	if stale:
-		var r := GamePath.find(ground, Vector3i(here.x, GamePath.SURFACE, here.y), Vector3i(goal.x, GamePath.SURFACE, goal.y), "walker", int(setting("follow_nodes")))
-		route = []
-		for c in (r["path"] as Array).slice(1):
-			route.append(Vector2i((c as Vector3i).x, (c as Vector3i).z))
-		a["route_goal"] = goal
+		var cut: Variant = a.get("cut", null)   # [from, goal, ticks] of the last way found cut: not looked for again while neither has moved, for `rescan_ticks`
+		if cut is Array and cut[0] == here and maxi(absi((cut[1] as Vector2i).x - goal.x), absi((cut[1] as Vector2i).y - goal.y)) <= int(setting("follow_repath")) and int(cut[2]) > 0:
+			cut[2] = int(cut[2]) - 1
+			a["route"] = []
+			return true
+		a.erase("cut")
+		var g3 := Vector3i(goal.x, GamePath.SURFACE, goal.y)
+		var r := GamePath.find(ground, Vector3i(here.x, GamePath.SURFACE, here.y), g3, "walker", int(setting("follow_nodes")))
 		if not stats.is_empty():
 			stats["follow_found"] = int(stats.get("follow_found", 0)) + 1
+		var path: Array = r["path"]
+		if not bool(r["found"]):
+			var bank := int(setting("cross_bank"))
+			var from: Vector3i = path[0]   # along the bank from where they stand when it is on the bank, else from where the search stopped
+			if not GamePath.near_water(ground, from, bank):
+				from = path.back()
+			if GamePath.near_water(ground, from, bank) and GamePath.water_between(ground, path.back(), g3, GamePath.data()["movers"]["walker"]):
+				var x := GamePath.find_across(ground, from, g3, "walker", int(setting("cross_nodes")), int(setting("cross_reach")), bank, int(setting("follow_nodes")), int(setting("cross_tries")), int(setting("cross_apart")), keep)
+				var over: Array = []
+				if bool(x["found"]):
+					over = _no_loops((path.slice(0, path.find(from)) + (x["path"] as Array)) if from != path[0] else (x["path"] as Array))
+					for c: Vector3i in over:
+						if keep >= 0.0 and Vector2(c.x - goal.x, c.z - goal.y).length() > keep:
+							over = []   # (the way to where the bank was taken from strays too far)
+							break
+				if not over.is_empty():
+					path = over
+					if not stats.is_empty():
+						stats["cross_found"] = int(stats.get("cross_found", 0)) + 1
+				elif w.call(float(goal.x) + 0.5, float(goal.y) + 0.5):
+					a["route"] = []
+					a["cut"] = [here, goal, int(setting("rescan_ticks"))]
+					if not stats.is_empty():
+						stats["cross_none"] = int(stats.get("cross_none", 0)) + 1
+					return true   # water between them and the goal, and no crossing within reach
+		route = []
+		for c in path.slice(1):
+			route.append(Vector2i((c as Vector3i).x, (c as Vector3i).z))
+		a["route_goal"] = goal
 	elif not stats.is_empty():
 		stats["follow_reused"] = int(stats.get("follow_reused", 0)) + 1
 	while route.size() > 1 and _clear(view, pos, _mid(route[1])):
@@ -535,8 +583,25 @@ static func _walk_to(a: Dictionary, aim: Vector2, goal: Vector2i, view: Dictiona
 	a["route"] = route
 	if route.is_empty() or (route.size() == 1 and _clear(view, pos, aim)):
 		_step(a, aim, view)
-		return
+		return false
 	_step(a, _mid(route[0]), view)
+	return false
+
+
+## A way with any loop in it cut out (a cell met again goes back to where it was first met), so each cell is on it once.
+static func _no_loops(path: Array) -> Array:
+	var at := {}
+	var out: Array = []
+	for c in path:
+		if at.has(c):
+			var k: int = at[c]
+			for j in range(k + 1, out.size()):
+				at.erase(out[j])
+			out.resize(k + 1)
+		else:
+			at[c] = out.size()
+			out.append(c)
+	return out
 
 
 static func _mid(t: Vector2i) -> Vector2:
@@ -645,7 +710,12 @@ static func _gather(d: GameDynasty, a: Dictionary, view: Dictionary, tick: int, 
 			var side := _side_of(view, Vector2i(tx, tz), pos)   # a tree or a rock is worked from beside it, not stood in
 			if int(a["work"]) <= 0 and pos.distance_to(aim) > float(setting("gather_reach")) and pos.distance_to(side) > 0.05:
 				a["mode"] = "walk"
-				_go(a, side, view)
+				if _go(a, side, view):   # across water with no crossing within reach: left for the next (and not planned again)
+					var cut: Dictionary = a.get("unreached", {})
+					cut[node_key(tx, tz)] = true
+					a["unreached"] = cut
+					claimed.erase(node_key(tx, tz))
+					a["target"] = {}
 				return
 			if int(a["work"]) <= 0:
 				a["work"] = int(setting("gather_ticks"))
@@ -668,7 +738,7 @@ static func _gather(d: GameDynasty, a: Dictionary, view: Dictionary, tick: int, 
 	while not plan.is_empty():
 		var nxt: Dictionary = plan.pop_front()
 		var k := node_key(int(nxt["x"]), int(nxt["z"]))
-		if not depleted(d, int(nxt["x"]), int(nxt["z"])) and not claimed.has(k):
+		if not depleted(d, int(nxt["x"]), int(nxt["z"])) and not claimed.has(k) and not (a.get("unreached", {}) as Dictionary).has(k):
 			a["target"] = nxt
 			claimed[k] = true
 			a["work"] = 0
@@ -679,6 +749,8 @@ static func _gather(d: GameDynasty, a: Dictionary, view: Dictionary, tick: int, 
 	if tick - int(a["scanned"]) >= int(setting("rescan_ticks")):
 		a["scanned"] = tick
 		var found := scan(d, post, claimed)
+		var cut: Dictionary = a.get("unreached", {})
+		found = found.filter(func(n: Dictionary) -> bool: return not cut.has(node_key(int(n["x"]), int(n["z"]))))
 		a["plan"] = found.slice(0, int(setting("plan_size"))).map(func(n: Dictionary) -> Dictionary: return {"x": n["x"], "z": n["z"], "material": n["material"], "amount": n["amount"]})
 		if (a["plan"] as Array).is_empty():
 			if a["mode"] != "idle":
@@ -734,7 +806,8 @@ static func _deposit(d: GameDynasty, a: Dictionary, events: Array) -> void:
 
 
 ## Takes the load to the heir (the stores go where the heir is): walks to them and hands it over within `deliver_reach`, then
-## goes back to work. With no heir in the view it is handed over where they stand.
+## goes back to work. With no heir in the view it is handed over where they stand. Cut off from the heir by water with no crossing
+## within reach (`_go`), they catch up beside the heir as a follower does (`_regroup`) and hand it over there.
 static func _haul(d: GameDynasty, a: Dictionary, view: Dictionary, events: Array) -> void:
 	var heir: Dictionary = view.get("heir", {})
 	if heir.is_empty() or _pos(a).distance_to(Vector2(float(heir["x"]), float(heir["z"]))) <= float(setting("deliver_reach")):
@@ -745,7 +818,10 @@ static func _haul(d: GameDynasty, a: Dictionary, view: Dictionary, events: Array
 		a["scanned"] = -1000000   # look again for the next thing to gather
 		return
 	a["mode"] = "haul"
-	_go(a, Vector2(float(heir["x"]), float(heir["z"])), view)
+	var hp := Vector2(float(heir["x"]), float(heir["z"]))
+	if _go(a, hp, view):
+		_regroup(a, view, hp, _ring(hp, int(a.get("uid", 0))), events)
+		a["mode"] = "haul"
 
 
 # ---------------------------------------------------------------- the data
@@ -759,7 +835,7 @@ static func validate() -> Array:
 	if not bad.is_empty():
 		return bad
 	var s: Dictionary = dat["settings"]
-	for k in ["speed", "follow_min", "follow_max", "follow_catchup", "stay_radius", "gather_radius", "gather_reach", "gather_ticks", "rescan_ticks", "plan_size", "regrow_years", "guard_radius", "guard_engage", "guard_foe_level_mult", "guard_gold_share", "guard_rest_ticks", "guard_min_hp_frac", "carry_capacity", "deliver_reach", "watch_reach_mult", "place_radius", "follow_nodes", "follow_repath"]:
+	for k in ["speed", "follow_min", "follow_max", "follow_catchup", "stay_radius", "gather_radius", "gather_reach", "gather_ticks", "rescan_ticks", "plan_size", "regrow_years", "guard_radius", "guard_engage", "guard_foe_level_mult", "guard_gold_share", "guard_rest_ticks", "guard_min_hp_frac", "carry_capacity", "deliver_reach", "watch_reach_mult", "place_radius", "follow_nodes", "follow_repath", "cross_reach", "cross_nodes", "cross_bank", "cross_tries", "cross_apart"]:
 		if not s.has(k):
 			bad.append("companions/world.json: settings.%s is missing" % k)
 	if not bad.is_empty():
@@ -779,6 +855,8 @@ static func validate() -> Array:
 		bad.append("companions/world.json: gather_ticks, plan_size and rescan_ticks must be at least 1")
 	if int(s["place_radius"]) < 1 or int(s["follow_nodes"]) < 10 or int(s["follow_repath"]) < 1:
 		bad.append("companions/world.json: place_radius and follow_repath must be at least 1 and follow_nodes at least 10")
+	if int(s["cross_reach"]) < 1 or int(s["cross_nodes"]) < 10 or int(s["cross_bank"]) < 1 or int(s["cross_tries"]) < 1 or int(s["cross_apart"]) < 1:
+		bad.append("companions/world.json: cross_reach, cross_bank, cross_tries and cross_apart must be at least 1 and cross_nodes at least 10")
 	for o in ORDERS:
 		if not dat["orders"].has(o):
 			bad.append("companions/world.json: order '%s' has no name" % o)
