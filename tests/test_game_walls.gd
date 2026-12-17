@@ -43,6 +43,7 @@ func _run() -> void:
 	test_art()
 	test_screen_draws_them()
 	test_seeded()
+	test_planned()
 	print("walls tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -675,3 +676,250 @@ func test_screen_draws_them() -> void:
 	var re := RegEx.new()
 	re.compile('"wall":\\s*\\n\\s*_paint_wall\\(c, it\\[2\\]')
 	ok(re.search(src) != null, "and draws each one with _paint_wall (the match has a wall case)")
+
+
+# ---------------------------------------------------------------- planned towns
+
+## A game whose towns are laid out by its seed (GameTownPlan): town_gen `gen` on the home map of world generation `world` (a new game:
+## GameTownPlan.CURRENT on a map laid out from the seed; a save founded with the first plans: 1 on the authored map).
+func _planned(seed_value: int, gen: int, world: int) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	d.world_gen = world
+	GameWorldGen.sync(d)
+	d.town_gen = gen
+	GameTownPlan.use(seed_value, gen)
+	_at(d, false)
+	return d
+
+
+## The first planned town of the far blocks round home, raised round the heir (GameFarPlaces.follow), and its plan: [] when none.
+func _far_planned(seed_value: int) -> Array:
+	for bz in range(-4, 5):
+		for bx in range(-4, 5):
+			var b := Vector2i(bx, bz)
+			if not GameFarPlaces.exists(b):
+				continue
+			for p in GameFarPlaces.places_of(seed_value, b):
+				if str(p["type"]) == "town" and bool(p.get("planned", false)):
+					GameFarPlaces.follow(seed_value, int(p["x"]), int(p["z"]))
+					var plan := GameFarPlaces.plan_of(p)
+					if GameFarPlaces.raised(str(p["id"])) and not plan.is_empty():
+						return [p, plan]
+	return []
+
+
+## The checks of test_ring, test_gates, test_ground, test_trees, test_routes, test_creatures_and_heir, test_guards and test_night_gates for
+## planned towns (each town's own wall, gates and guards, laid out by its seed): on several seeds of a new game, a save with the first plans
+## and a far town of each. Where the authored rules differ the plan's own hold instead: a planned wall follows its own shape (not a ring of
+## one radius), a side may have two gates, and a gate with no road (the `min_gates`, a high street's ends, a keyed extra one) has no road
+## to name.
+func test_planned() -> void:
+	var cases := [["new game, seed 77", 77, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["new game, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN],
+		["new game, seed 24", 24, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["first plans, seed 77", 77, 1, 0]]
+	for c in cases:
+		var sd := int(c[1])
+		var d := _planned(sd, int(c[2]), int(c[3]))
+		ok(GameWalls.walled().size() == 4 and GameWalls.validate().is_empty(), "%s: all four towns are walled and the walls check out: %s" % [c[0], str(GameWalls.validate())])
+		for place in GameWalls.walled():
+			var a := GameWorldGen.anchor(str(place))
+			_planned_walls(d, "%s: %s" % [c[0], place], str(place), Vector2i(int(a["x"]), int(a["z"])), GameTownPlan.home(str(place)), GameTownPlan.road_angles(str(place)), str(place))
+		# the homestead plot is reached from the heart of the home town through a gate
+		var home := str(GameData.world["start"])
+		var ha := GameWorldGen.anchor(home)
+		var plot := GameWorldGen.plot(home)
+		var pf := GamePath.find(GamePath.world_ground(d, {}), Vector3i(int(ha["x"]), -1, int(ha["z"])), Vector3i(int(plot["x"]), -1, int(plot["z"])), "walker", 12000)
+		var via := false
+		for p in pf.get("path", []):
+			if GameWalls.kind_at(p.x, p.z) == "gate":
+				via = true
+		ok(bool(pf.get("found", false)) and via, "%s: the homestead plot is reached from the middle of %s, through a gate" % [c[0], home])
+		# farmers walk to their fields through a gate, over no wall
+		var checked := 0
+		var bad_trips: Array = []
+		for b in GameTown.all():
+			if str(b["kind"]) != "house" or checked >= 8:
+				continue
+			for i in GameVillagers.residents(b).size():
+				var trip := GameVillagers.trip_of(d, b, i)
+				if trip.is_empty() or str(trip["work"]) != "field":
+					continue
+				checked += 1
+				var gate := false
+				var hit := 0
+				for pt in trip["path"]:
+					var tx := int(floor((pt as Vector2).x))
+					var tz := int(floor((pt as Vector2).y))
+					if GameWalls.kind_at(tx, tz) == "gate":
+						gate = true
+					if GameWalls.blocks(tx, tz):
+						hit += 1
+				if not gate or hit > 0:
+					bad_trips.append("%s %d" % [b["id"], i])
+				break
+		ok(checked >= 4 and bad_trips.is_empty(), "%s: farmers walk to the fields through a gate, over no wall (%d trips): %s" % [c[0], checked, str(bad_trips)])
+		# an old position inside the wall puts the heir at the place's door, not in the stone
+		var wall := Vector2i(-1, -1)
+		for key in GameWalls.tiles(home):
+			var p2 := (key as String).split(",")
+			if GameWalls.blocks(int(p2[0]), int(p2[1])):
+				wall = Vector2i(int(p2[0]), int(p2[1]))
+				break
+		d.sandbox_at = {"x": wall.x, "z": wall.y, "gen": d.gen, "place": str(d.world.location)}
+		var sb2 := GameSandbox.start(d)
+		ok(not GameWalls.blocks(sb2.heir.x, sb2.heir.y), "%s: a saved position inside the wall is not used (the heir is at %s)" % [c[0], str(sb2.heir)])
+		d.sandbox_at = {}
+		# a far town of the same game
+		var far := _far_planned(sd)
+		ok(not far.is_empty(), "%s: a planned far town near home" % c[0])
+		if not far.is_empty():
+			var fp: Dictionary = far[0]
+			var id := str(fp["id"])
+			ok(GameWalls.far_walled().has(id), "%s: %s is walled once raised" % [c[0], id])
+			_planned_walls(d, "%s: %s" % [c[0], id], id, Vector2i(int(fp["x"]), int(fp["z"])), far[1], fp["road_angles"], GameWalls.banner_of(id))
+		GameFarPlaces.follow(sd, 0, 0)
+	_dyn()
+
+
+## One planned town's wall, gates and guards. `plan` is its plan (offsets from `anchor`), `roads` the angles of the roads that leave it,
+## `banner` the town whose colours its guards wear.
+func _planned_walls(d: GameDynasty, what: String, place: String, anchor: Vector2i, plan: Dictionary, roads: Array, banner: String) -> void:
+	var ground := GamePath.world_ground(d)
+	var walker: Dictionary = GamePath.data()["movers"]["walker"]
+	var sd := d.seed_value
+	# the ring: solid, on dry flat ground with no tree or rock, round every building and door, sealed with the gates shut
+	var tiles := GameWalls.tiles(place)
+	var solid := 0
+	var bad: Array = []
+	var h0 := GameWorldGen.height_at(GameWorldGen.world_seed() if d.world_gen >= 1 else sd, anchor.x, anchor.y)
+	for key in tiles:
+		var p := (key as String).split(",")
+		var x := int(p[0])
+		var z := int(p[1])
+		if GameWalls.blocks(x, z):
+			solid += 1
+			if GamePath.passable(ground, Vector3i(x, -1, z), walker):
+				bad.append("%d,%d passable" % [x, z])
+		if GameTown.blocks(x, z):
+			bad.append("%d,%d under a building" % [x, z])
+		if GameWorldGen.water_at(sd, x, z) or absi(GameWorldGen.height_at(sd, x, z) - h0) > int(GameWalls.setting("max_step")):
+			bad.append("%d,%d wet or uneven" % [x, z])
+		if not GameWorldGen.node_at(d, x, z, GameWorldGen.biome_at(sd, x, z), false).is_empty():
+			bad.append("%d,%d a tree or rock" % [x, z])
+	ok(solid > 100 and bad.is_empty(), "%s: the wall (%d solid tiles) stops a walker, stands on no building, on dry flat ground with no tree or rock: %s" % [what, solid, str(bad.slice(0, 4))])
+	var outside: Array = []
+	for b in GameTown.buildings(place):
+		for dz in int(b["h"]):
+			for dx in int(b["w"]):
+				if not GameWalls.inside(place, Vector2i(int(b["x"]) + dx, int(b["z"]) + dz)):
+					outside.append(str(b["id"]))
+		if not GameWalls.inside(place, b["door"]):
+			outside.append("%s's door" % b["id"])
+	ok(outside.is_empty() and GameWalls.inside(place, anchor) and not GameWalls.blocks(anchor.x, anchor.y), "%s: the anchor, every building and every door are inside the wall: %s" % [what, str(outside.slice(0, 4))])
+	var r := int(GameWalls.radius(place))
+	var far_out := anchor + Vector2i(r + 3, r + 3)
+	ok(not GameWalls.reaches(place, anchor, far_out, false), "%s: with the gates shut nobody walks out" % what)
+	# the gates: at least min_gates, a cart-wide open passage with a jamb and towers either side, found by gate_at and gate_near; every road
+	# comes in by its own gate, whose way out is a road; a road's gate names where it goes
+	var list := GameWalls.gates(place)
+	ok(list.size() >= int(GameTownPlan.setting("min_gates")), "%s has at least %d gates (%d)" % [what, int(GameTownPlan.setting("min_gates")), list.size()])
+	var per_shift := int(GameVillagers.data()["guards"]["per_shift"])
+	var gd: Dictionary = GameVillagers.data()["guards"]
+	var view := GameBehaviour.world_view(d, [], false)
+	var w: Callable = view["walkable"]
+	var sb := GameSandbox.start(d)
+	if place.begins_with("far:"):
+		GameFarPlaces.follow(sd, anchor.x, anchor.y)   # (the sandbox started at home: the far town round the heir again)
+	for g in list:
+		var gid := str(g["id"])
+		var cols := {}
+		var shut_tiles := 0
+		for t in g["tiles"]:
+			cols[t.x if str(g["axis"]) == "ns" else t.y] = true
+			if GameWalls.blocks(t.x, t.y) or GameWalls.kind_at(t.x, t.y) != "gate":
+				shut_tiles += 1
+		ok(shut_tiles == 0 and cols.size() == int(GameWalls.setting("gate_width")) and cols.size() >= 3, "%s: %s is an open passage %d tiles wide, a cart passes" % [what, gid, cols.size()])
+		var c: Vector2i = g["centre"]
+		var tang := Vector2i(1, 0) if str(g["axis"]) == "ns" else Vector2i(0, 1)
+		var sides_with := {}
+		for key in tiles:
+			var rec: Dictionary = tiles[key]
+			if str(rec["k"]) not in ["tower", "jamb"]:
+				continue
+			var pp := (key as String).split(",")
+			var t := Vector2i(int(pp[0]), int(pp[1]))
+			var off: int = (t - c).x * tang.x + (t - c).y * tang.y
+			if absi(off) >= 2 and absi(off) < 2 + int(GameWalls.setting("tower_len")) and absi((t - c).x * (1 - tang.x) + (t - c).y * (1 - tang.y)) <= int(GameTownPlan.setting("gate_run")) + 1:
+				sides_with[signi(off)] = true
+		ok(sides_with.size() == 2, "%s: %s has a jamb and towers on each side" % [what, gid])
+		ok(not GameWalls.blocks(g["inner"].x, g["inner"].y) and not GameWalls.blocks(g["outer"].x, g["outer"].y), "%s: the tiles before and behind %s are open" % [what, gid])
+		ok(str(GameWalls.gate_at(c.x, c.y).get("id", "")) == gid and str(GameWalls.gate_near(float(c.x) + 0.5, float(c.y) + 0.5, 2.0).get("id", "")) == gid, "%s: gate_at and gate_near find %s" % [what, gid])
+		ok(not GameWorldGen.water_at(sd, g["outer"].x, g["outer"].y) and not GameWorldGen.water_at(sd, g["inner"].x, g["inner"].y), "%s: %s opens onto dry ground" % [what, gid])
+		var trees := 0
+		var dir: Vector2i = g["dir"]
+		for i in int(GameWalls.setting("approach")):
+			var t2: Vector2i = g["outer"] + dir * i
+			if not GameWorldGen.node_at(d, t2.x, t2.y, GameWorldGen.biome_at(sd, t2.x, t2.y), false).is_empty():
+				trees += 1
+		ok(trees == 0, "%s: no tree or rock in the way of %s (%d)" % [what, gid, trees])
+		ok(GameWalls.reaches(place, anchor, g["outer"], true), "%s: the middle of town reaches outside by %s" % [what, gid])
+		var f := GamePath.find(ground, Vector3i(anchor.x, -1, anchor.y), Vector3i(g["outer"].x, -1, g["outer"].y), "walker", 6000)
+		var through := false
+		var over := 0
+		for p in f.get("path", []):
+			if GameWalls.kind_at(p.x, p.z) == "gate":
+				through = true
+			if GameWalls.blocks(p.x, p.z):
+				over += 1
+		ok(bool(f.get("found", false)) and through and over == 0, "%s: a walker finds the way out by %s, through its passage and over no wall" % [what, gid])
+		# creatures and the heir: through the passage, never the wall
+		ok(bool(w.call(float(c.x) + 0.5, float(c.y) + 0.5)), "%s: a creature may walk through %s's passage" % [what, gid])
+		sb.heir = g["inner"]
+		ok(sb.can_step(dir.x, dir.y)["ok"], "%s: the heir steps from inside %s into its passage" % [what, gid])
+		sb.heir = g["outer"]
+		ok(sb.can_step(-dir.x, -dir.y)["ok"], "%s: and back in from outside it" % what)
+		# guards: per_shift at every hour, warriors on open ground by the passage, in the town's colours, others by night (within a few
+		# tiles of the passage: a planned wall may run deep, its guards standing inside the jambs' innermost cells, so of its nearest tile)
+		var thin := 0
+		var astray := 0
+		for k in 24:
+			var on := GameVillagers.guards_on(g, float(k))
+			if on.size() < per_shift:
+				thin += 1
+			for o in on:
+				var near := 1e9
+				for t in g["tiles"]:
+					near = minf(near, Vector2(float(o["x"]), float(o["z"])).distance_to(Vector2(float(t.x) + 0.5, float(t.y) + 0.5)))
+				if str(o["job"]) != "Gate guard" or str(o["class"]) != "warrior" or GameWalls.blocks(floori(o["x"]), floori(o["z"])) or near >= 4.5:
+					astray += 1
+		ok(thin == 0 and astray == 0, "%s: %s is guarded every hour by warriors on open ground by its passage (%d hours short, %d astray)" % [what, gid, thin, astray])
+		var colours := {}
+		for o in GameVillagers.guards(g):
+			colours[str(o["color"])] = true
+		ok(colours.size() == 1 and colours.keys()[0] == str(gd["colors"].get(banner, "")), "%s: %s's guards wear %s's colour" % [what, gid, banner])
+		var day_ids := GameVillagers.guards_on(g, 12.0).map(func(o): return str(o["id"]))
+		var night_ids := GameVillagers.guards_on(g, 0.0).map(func(o): return str(o["id"]))
+		ok(not day_ids.any(func(i): return night_ids.has(i)), "%s: different guards at %s by day and by night" % [what, gid])
+		var drawn := GameVillagers.walkers_near(d, float(c.x), float(c.y), 6.0, 12.0).filter(func(x): return str(x.get("gate", "")) == gid)
+		ok(drawn.size() == per_shift, "%s: %d guards of %s are about at noon" % [what, drawn.size(), gid])
+	# every road comes in by a gate cut for it, its way out on a road, the gate naming where it goes
+	for ang in roads:
+		var spec: Dictionary = {}
+		for pg in plan["gates"]:
+			if (pg.get("roads", []) as Array).has(ang):
+				spec = pg
+		var gate: Dictionary = {}
+		for g in list:
+			if not spec.is_empty() and g["centre"] == (spec["centre"] as Vector2i) + anchor:
+				gate = g
+		ok(not gate.is_empty(), "%s: the road at %.0f degrees comes in by a gate" % [what, float(ang)])
+		if gate.is_empty():
+			continue
+		ok(GameRoads.on_road(d, gate["outer"].x, gate["outer"].y), "%s: %s, the road's gate, opens onto a road" % [what, gate["id"]])
+		ok(GameWalls.road_of(gate) != "", "%s: %s knows where its road goes (%s)" % [what, gate["id"], GameWalls.road_of(gate)])
+	# the gates shut by night: a passage stops a walker like the wall
+	if not list.is_empty():
+		var g0: Dictionary = list[0]
+		_at(d, true)
+		ok(GameWalls.shut_now(d) and not GamePath.passable(GamePath.world_ground(d), Vector3i(g0["centre"].x, -1, g0["centre"].y), walker), "%s: by night %s is shut" % [what, g0["id"]])
+		_at(d, false)
