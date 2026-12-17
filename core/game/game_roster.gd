@@ -90,6 +90,7 @@ static func load_list(v: Variant) -> Array:
 			if typeof(e.get("young")) == TYPE_STRING and str(e["young"]) != "":
 				entry["young"] = str(e["young"])
 		GameRealms.load_entry(e, entry)
+		GameCreatureAllies.load_entry(e, entry)   # sent into fights, or resting from one (only when set)
 		entry["stage"] = GameRanch.stage_at(entry, entry["age"])   # the stage follows the age, whatever was saved
 		out.append(entry)
 		seen[id] = true

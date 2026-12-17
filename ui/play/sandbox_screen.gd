@@ -1887,6 +1887,7 @@ func _sync_3d(area: Vector2) -> bool:
 	_last_figures = _figures_3d(look)
 	view3d.set_figures(_last_figures)
 	view3d.set_markers(_markers_3d())
+	view3d.animate_drops(DropArt.clock(), d.world_seconds)   # they bob and blink as from above
 	sky.set_props(_props_3d(look) if sb.storey() == 0 else [])
 	return true
 
@@ -2238,7 +2239,8 @@ func _warm_trips(centre: Vector2, radius: float) -> void:
 func _markers_3d() -> Array:
 	var out: Array = []
 	for p in _drops_3d():
-		out.append({"kind": "drop", "x": float(p["x"]), "z": float(p["z"]), "shape": GameDrops.shape_of(p), "color": DropArt.color_of(p), "beam": GameDrops.beams(p)})
+		out.append({"kind": "drop", "x": float(p["x"]), "z": float(p["z"]), "shape": GameDrops.shape_of(p), "color": DropArt.color_of(p), "beam": GameDrops.beams(p),
+			"uid": int(p["uid"]), "until": float(p["until"])})
 	return out
 
 
@@ -2248,17 +2250,22 @@ func _drops_3d() -> Array:
 	return GameDrops.lying(app.dynasty).filter(func(p): return view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))))
 
 
-## Where each drop's rarity word goes over the 2.5D view, as from above (only once a tile is `label_min_cell` pixels wide): [{drop, at
-## (in the screen's map, so with `origin`)}].
-func drop_tags_3d() -> Array:
+## Where each drop's rarity word goes over the 2.5D view, as from above (only once a tile is `label_min_cell` pixels wide), and how much
+## of it shows (blinking with its drop, DropArt.blink_alpha, at `seconds` of DropArt.clock, below 0 now, with the view's `motion`):
+## [{drop, at (in the screen's map, so with `origin`), alpha}]. The word stays still while its drop bobs, as from above.
+func drop_tags_3d(seconds: float = -1.0) -> Array:
 	var v := view3d
 	var out: Array = []
 	if v == null or sb.space != "world" or v.px_per_unit < float(GameDrops.setting("label_min_cell")):
 		return out
+	var t := DropArt.clock() if seconds < 0.0 else seconds
+	var live := v.motion
+	var now: float = app.dynasty.world_seconds
 	for p in _drops_3d():
 		var x := float(p["x"])
 		var z := float(p["z"])
-		out.append({"drop": p, "at": Vector2(0, BAR) + v.project(x, z, v.stand_y(x, z)) + Vector2(0, v.px_per_unit * 0.43)})
+		out.append({"drop": p, "at": Vector2(0, BAR) + v.project(x, z, v.stand_y(x, z)) + Vector2(0, v.px_per_unit * 0.43),
+			"alpha": DropArt.blink_alpha(float(p["until"]) - now, t, live)})
 	return out
 
 
@@ -2313,7 +2320,7 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
 	_paint_bubbles(c)
 	for t in drop_tags_3d():   # the drops' rarity words, the signposts' tags and the goal's arrow, as from above
-		DropArt.paint_tag(c, t["drop"], t["at"])
+		DropArt.paint_tag(c, t["drop"], t["at"], float(t["alpha"]))
 	for t in signpost_tags_3d():
 		RoadsideArt.paint_tag(c, t["post"], t["at"], float(t["alpha"]), RoadsideArt.tag_font_size(zoom))
 	var gm := goal_mark_3d()
@@ -2527,7 +2534,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			"drop":
 				var dp: Dictionary = it[2]
 				var dat := origin + (Vector2(float(dp["x"]), float(dp["z"])) - centre) * cell + area * 0.5
-				DropArt.paint(c, dp, dat, cell, dim, Time.get_ticks_msec() / 1000.0, float(dp["until"]) - d.world_seconds)
+				DropArt.paint(c, dp, dat, cell, dim, DropArt.clock(), float(dp["until"]) - d.world_seconds)
 			"glow":
 				SkyLife.paint_glowcap(c, it[2], origin, area, centre, cell)
 			"stall":
