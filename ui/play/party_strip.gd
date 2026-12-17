@@ -41,7 +41,9 @@ func refresh(view: Dictionary, active: int) -> void:
 		btn.tooltip_text = "%s\n%s" % [m["tip"], _tap_hint(m)]
 		c["name"] = str(m["name"])
 		c["lines"] = [str(m["chip"]["full"]), str(m["chip"]["short"]), str(m["chip"]["tiny"])]
-		if decision == "auto":   # the way back to hand control is on the chip itself
+		if bool(m.get("beast", false)) and decision == "auto":   # a kept creature fights by its own nature: there is no taking over
+			c["lines"] = [GameCreatureAllies.text("chip_full"), GameCreatureAllies.text("chip_short"), GameCreatureAllies.text("chip_tiny")]
+		elif decision == "auto":   # the way back to hand control is on the chip itself
 			c["lines"] = ["Auto - %s to take over" % Kit.click(), "Auto (%s)" % Kit.click(), "Auto"]
 		var hp: ProgressBar = c["hp"]
 		hp.max_value = maxf(1.0, float(m["max_hp"]))
@@ -130,6 +132,8 @@ func _look(btn: Button, decision: String, active: bool) -> void:
 ## What a tap on the chip does, for the tooltip.
 func _tap_hint(m: Dictionary) -> String:
 	var tap := Kit.click().capitalize()
+	if bool(m.get("beast", false)) and str(m["decision"]) == "auto":
+		return GameCreatureAllies.text("chip_tip")
 	match str(m["decision"]):
 		"ko":
 			return "Down for this fight."

@@ -545,6 +545,10 @@ func _fill_creatures() -> void:
 			var wl := Kit.label(" ".join(parts), 14, Kit.good())
 			wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			box.add_child(wl)
+		if dynasty.roster.any(func(k): return _can_go(k)):   # creatures that may fight beside the party (GameCreatureAllies)
+			var gl := Kit.label(GameCreatureAllies.text("going", {"n": GameCreatureAllies.following(dynasty).size(), "cap": GameCreatureAllies.cap(dynasty)}), 14, Kit.TEXT)
+			gl.name = "Going"
+			box.add_child(gl)
 	if alive and GameRealms.in_play(dynasty):   # once a gate is open or a creature lives away (before that, a house's tab is as it was)
 		var rb := PanelSkin.button(self, GameRealms.text("panel_button"), func(): _realms(), Vector2(0, 44))
 		rb.name = "Realms"
@@ -578,6 +582,20 @@ func _fill_creatures() -> void:
 		btns.add_theme_constant_override("separation", 6)
 		btns.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(btns)
+		if _can_go(e):   # into fights beside the party, or back home (GameCreatureAllies)
+			var goes: bool = bool(e.get("follows", false))
+			var gline := GameCreatureAllies.status_line(dynasty, e)
+			if gline != "":
+				var sl := Kit.label(gline, 13, Kit.good() if GameCreatureAllies.why_not(dynasty, e) == "" and not GameCreatureAllies.resting(dynasty, e) else Kit.dim())
+				sl.name = "Fights_%d" % id
+				sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				text.add_child(sl)
+			var gwhy := GameCreatureAllies.follow_why(dynasty, id, not goes)
+			var gb := PanelSkin.button(self, GameCreatureAllies.text("follow_off" if goes else "follow_on"), func(): _follow(id, not goes), Vector2(190, 0))
+			gb.name = "Follow_%d" % id
+			gb.disabled = not alive or gwhy != ""
+			gb.tooltip_text = gwhy
+			btns.add_child(gb)
 		if GameBreeding.can_set(e) or e.get("breeding", false):
 			var on: bool = e.get("breeding", false)
 			var bb := PanelSkin.button(self, GameBreeding.text("breed_on" if on else "breed_off", {}), func(): _breed(id, not on), Vector2(190, 0))
@@ -736,6 +754,19 @@ func _fill_market(box: VBoxContainer, alive: bool) -> void:
 
 func _buy(species: String) -> void:
 	if GameFarm.buy(dynasty, species) != "" and on_change.is_valid():
+		on_change.call()
+	_fill_creatures()
+
+
+## Whether the Creatures tab offers a kept creature to go into fights: one that can fight, or one already sent along.
+func _can_go(e: Dictionary) -> bool:
+	return bool(e.get("follows", false)) or GameCreatureAllies.why_not(dynasty, e) == ""
+
+
+## Sends the creature into fights beside the party (or, with `on` false, keeps it at home), tells the screen behind, and redraws the tab.
+func _follow(id: int, on: bool) -> void:
+	var line := GameCreatureAllies.set_follow(dynasty, id, on)
+	if line != "" and on_change.is_valid():
 		on_change.call()
 	_fill_creatures()
 

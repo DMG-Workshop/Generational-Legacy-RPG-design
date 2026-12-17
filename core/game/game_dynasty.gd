@@ -752,7 +752,7 @@ func _begin_battle(foes: Array, kind: String) -> GameBattle:
 	battle.slayer_bonus = slayer_map()
 	battle.weather = world.weather().get("combat", {})
 	battle.biomes = world.here().get("biomes", [])
-	battle.add_allies(party.battle_allies(self))
+	battle.add_allies(party.battle_allies(self) + GameCreatureAllies.battle_units(self))   # kept creatures sent along come after the companions (none: as before)
 	battle.open_with_breath()
 	GameCasting.on_battle(self, battle)   # a blessing a shop laid on the party is applied (none: nothing happens)
 	GameMartial.on_battle(self, battle, kind)   # a formation, an ambush on a scouted hunt (only for a house that chose them)
@@ -890,6 +890,10 @@ func finish_battle() -> Array:
 			msgs.append_array(party_msgs)
 			for m in msgs:
 				_say(m)
+	if not b.allies.is_empty():   # a kept creature that fell rests from now, once the fight's own years have passed (nothing with none)
+		for m in GameCreatureAllies.after_battle(self, b):
+			_say(m)
+			msgs.append(m)
 	msgs.append_array(GameTrials.settle_master(self))   # a win over the master of a trial under way wins the trial (nothing at all with none)
 	if b.result == "victory" or b.result == "defeat":   # a mod's rules on a won or lost fight, while the heir lives (nothing at all with none)
 		GameRules.fire(self, "battle_won" if b.result == "victory" else "battle_lost", msgs)
@@ -1435,6 +1439,12 @@ func _restore_battle(text: String) -> void:
 	var saved: Dictionary = v["battle"]
 	var allies: Array = []
 	for a in GameLoad.arr(saved.get("allies", [])):
+		if typeof(a) == TYPE_DICTIONARY and typeof(a.get("creature")) == TYPE_INT:   # a kept creature fighting beside the party
+			var ke := GameRanch.find(self, int(a["creature"]))
+			if ke.is_empty():
+				return
+			allies.append(GameCreatureAllies.unit(self, ke))
+			continue
 		var m := party.member(str(a.get("id", ""))) if typeof(a) == TYPE_DICTIONARY else {}
 		if m.is_empty():
 			return
