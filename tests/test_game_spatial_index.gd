@@ -8,10 +8,13 @@ extends SceneTree
 # _home_digest over the home square and its surroundings, taken with the scans over all the places this index replaced.
 # Taken over an old save's home map (town_gen 0: the authored towns), as it was when the index came in.
 const LOCKED := {5: 2031769175, 1234: 792095869, 77: 778980313}
-# The same over a new game's home map, whose towns are laid out by the seed (GameTownPlan, town_gen 1): taken when town plans came in, with
-# the places scanned, and checked below against the grid searched with several bucket sizes. Regenerate (only for a change to town plans or
-# to what a home map holds) by running this suite and copying its "DIGEST PLANNED" lines.
-const PLANNED := {5: 347119879, 1234: 1321495668, 77: 956877390}   # (retaken when each gate came to stand where its road crosses the wall)
+# The same over the authored home map with its towns laid out by the seed (GameTownPlan, town_gen 2: each gate where its road crosses the
+# wall), with the places scanned, and checked below against the grid searched with several bucket sizes. Regenerate (only for a change to
+# what a home map holds, or a new town_gen: a change to how the towns are laid out always is one) from its "DIGEST PLANNED" lines.
+const PLANNED := {5: 347119879, 1234: 1321495668, 77: 956877390}
+# The same with the first town plans (town_gen 1, the saves founded from #292 to #294, on the authored home map): taken when town plans came
+# in, and never regenerated: those saves keep those towns.
+const FIRST_PLANS := {5: 1554432082, 1234: 1955961087, 77: 1641745562}
 # And over a new game's home map, the places, land and water laid out from the seed (world generation 1) and the towns too: taken when it was
 # made. Regenerate (only for a change to how the home map is laid out) from this suite's "SEEDED DIGEST" lines.
 const SEEDED := {5: 1626242179, 1234: 254420955, 77: 877889192}
@@ -103,6 +106,9 @@ func test_locked() -> void:
 		GameWorldGen.data()["settings"]["index_cell"] = cell
 	GameSpatial.grid_from = was
 	GameWorldGen._invalidate_index()
+	for sd in FIRST_PLANS:
+		var first := _home_digest(sd, 9, 1)
+		ok(first == int(FIRST_PLANS[sd]), "seed %d, the first town plans (town_gen 1): every answer of the places is what it was when town plans came in (%d)" % [sd, first])
 	GameTownPlan.use(5, 0)
 	for sd in SEEDED:
 		var seeded := _home_digest(sd, 9, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)

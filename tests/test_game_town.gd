@@ -41,6 +41,7 @@ func _run() -> void:
 	test_plot()
 	test_art()
 	test_data()
+	test_planned()
 	await test_screen()
 	print("town tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -371,3 +372,159 @@ func test_data() -> void:
 	kinds["tavern"] = {"roof": ["#7a5a34", "#563d20"], "wall": ["#cfb48a", "#a58d63"], "features": ["chimney", "sign"], "furniture": ["bar", "tables"]}
 	kinds["forge"] = forge
 	ok(BuildingArt.validate().is_empty(), "and the art is back as it was")
+
+
+# ---------------------------------------------------------------- planned towns
+
+## A game whose towns are laid out by its seed (GameTownPlan): town_gen `gen` on the home map of world generation `world` (a new game:
+## GameTownPlan.CURRENT on a map laid out from the seed; a save founded with the first plans: 1 on the authored map).
+func _planned(seed_value: int, gen: int = GameTownPlan.CURRENT, world: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	d.world_gen = world
+	GameWorldGen.sync(d)
+	d.town_gen = gen
+	GameTownPlan.use(seed_value, gen)
+	return d
+
+
+## The first planned town of the far blocks round home, raised round the heir (GameFarPlaces.follow): {} when none.
+func _far_planned(seed_value: int) -> Dictionary:
+	for bz in range(-4, 5):
+		for bx in range(-4, 5):
+			var b := Vector2i(bx, bz)
+			if not GameFarPlaces.exists(b):
+				continue
+			for p in GameFarPlaces.places_of(seed_value, b):
+				if str(p["type"]) == "town" and bool(p.get("planned", false)):
+					GameFarPlaces.follow(seed_value, int(p["x"]), int(p["z"]))
+					if GameFarPlaces.raised(str(p["id"])) and not GameFarPlaces.plan_of(p).is_empty():
+						return p
+	return {}
+
+
+## The towns this suite checks for planned towns: [label, place id, anchor, services, home?] for each town of `d`'s home map.
+func _home_towns(label: String) -> Array:
+	var out: Array = []
+	for place in GameTown.towns():
+		var a := GameWorldGen.anchor(str(place))
+		out.append([label + ": " + str(place), str(place), Vector2i(int(a["x"]), int(a["z"])), GameWorld.place(str(place)).get("services", []), str(place) == str(GameData.world["start"])])
+	return out
+
+
+## The checks of test_layout, test_blocking, test_ground and test_walking for planned towns: on several seeds of a new game, a save with
+## the first plans and a far town of each: every service has its building and nothing else stands but the family house (at home) and plain
+## houses; each service's interior is behind its building's door and the family house's behind its; a building blocks a walker and nothing
+## is built in it; every building is on dry, flat, clear ground off the wall, the streets and the roads; every door is reached from the
+## middle of the town; the heir at a door cannot walk into the building; the homestead plot is clear of the town.
+func test_planned() -> void:
+	var cases := [["new game, seed 77", 77, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["new game, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN],
+		["new game, seed 12", 12, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["first plans, seed 77", 77, 1, 0]]
+	for c in cases:
+		var sd := int(c[1])
+		var d := _planned(sd, int(c[2]), int(c[3]))
+		ok(GameTownPlan.active() and GameTownPlan.gen_now() == int(c[2]) and GameTown.towns().size() == 4, "%s: four planned towns" % c[0])
+		for t in _home_towns(str(c[0])):
+			_planned_town(d, t[0], t[1], t[2], t[3], t[4], GameTown.buildings(str(t[1])))
+		var home := str(GameData.world["start"])
+		var plot := GameWorldGen.plot(home)
+		var r := int(plot["radius"])
+		var bad := 0
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var x := int(plot["x"]) + dx
+				var z := int(plot["z"]) + dz
+				if Vector2(dx, dz).length() <= float(r) and (GameTown.blocks(x, z) or GameWalls.kind_at(x, z) != "" or GameTown.street_at(x, z)):
+					bad += 1
+		ok(bad == 0, "%s: the homestead plot is clear of the town's buildings, walls and streets (%d tiles are not)" % [c[0], bad])
+		# one building: it blocks, the tiles beside it do not, nothing is built in it, the heir at its door cannot walk in
+		var b: Dictionary = GameTown.buildings(home)[0]
+		ok(GameTown.blocks(int(b["x"]), int(b["z"])) and GameTown.blocks(int(b["x"]) + int(b["w"]) - 1, int(b["z"]) + int(b["h"]) - 1), "%s: the corners of %s block" % [c[0], b["id"]])
+		ok(not GameTown.blocks(b["door"].x, b["door"].y) and GameTown.at(int(b["x"]), int(b["z"]))["id"] == b["id"], "%s: its door does not, and at() finds it" % c[0])
+		GameCraft.add_material(d, "oak", 50)
+		d.heir.gold = 500
+		ok(GameBuild.check(d, "floor", int(b["x"]), GameBuild.SURFACE, int(b["z"])) != "", "%s: nothing can be built inside %s" % [c[0], b["id"]])
+		var s := GameSandbox.start(d)
+		s.heir = b["door"]
+		var into := _into(b)
+		ok(not s.can_step(into.x, into.y)["ok"], "%s: the heir at the door of %s cannot walk into it" % [c[0], b["id"]])
+		ok(s.can_step(-into.x, -into.y)["ok"], "%s: and can walk away from it" % c[0])
+		var service := str(b["kind"])
+		if service != "house":
+			ok(s.door_here() == (GameSpaces.house() if service == "family" else GameSpaces.root_id() + "/" + home + "/" + service), "%s: the heir at the door of the %s is at its door (%s)" % [c[0], service, s.door_here()])
+		# a far town of the same game, raised round the heir
+		var far := _far_planned(sd)
+		ok(not far.is_empty(), "%s: a planned far town near home" % c[0])
+		if not far.is_empty():
+			var id := str(far["id"])
+			_planned_town(d, "%s: %s" % [c[0], id], id, Vector2i(int(far["x"]), int(far["z"])), far["services"], false, GameTown.buildings(id))
+		GameFarPlaces.follow(sd, 0, 0)
+	_dyn()
+
+
+## The way from a door into its building (the side of the door a body tile is on).
+func _into(b: Dictionary) -> Vector2i:
+	var dd: Vector2i = b["door"]
+	for dv in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+		var t: Vector2i = dd + dv
+		if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).has_point(t):
+			return dv
+	return Vector2i.ZERO
+
+
+func _planned_town(d: GameDynasty, what: String, place: String, anchor: Vector2i, services: Array, home: bool, list: Array) -> void:
+	var kinds := {}
+	for b in list:
+		kinds[str(b["kind"])] = int(kinds.get(str(b["kind"]), 0)) + 1
+	for sv in services:
+		ok(int(kinds.get(str(sv), 0)) == 1, "%s has one %s building (%d)" % [what, sv, int(kinds.get(str(sv), 0))])
+	ok(int(kinds.get("family", 0)) == (1 if home else 0), "%s: the family house is in the home town and only there" % what)
+	ok(int(kinds.get("house", 0)) >= 1, "%s has its plain houses (%d)" % [what, int(kinds.get("house", 0))])
+	ok(kinds.size() == services.size() + (1 if home else 0) + 1, "%s has nothing else (a building for each service, the house, plain houses): %s" % [what, str(kinds.keys())])
+	var bad_doors: Array = []
+	var lost_rooms: Array = []
+	for b in list:
+		var kind := str(b["kind"])
+		if _into(b) == Vector2i.ZERO or Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).has_point(b["door"]):
+			bad_doors.append(str(b["id"]))
+		if kind == "house":
+			continue
+		var space := GameSpaces.house() if kind == "family" else GameSpaces.root_id() + "/" + place + "/" + kind
+		var sp := GameSpaces.space(space)
+		var door: Dictionary = sp.get("door", {})
+		if door.is_empty() or Vector2i(int(door["x"]), int(door["z"])) != b["door"] or GameSpaces.interior_at(b["door"].x, b["door"].y) != space:
+			lost_rooms.append(str(b["id"]))
+	ok(bad_doors.is_empty(), "%s: every building has its door right beside it, outside it (%s)" % [what, str(bad_doors)])
+	ok(lost_rooms.is_empty(), "%s: every service's interior (and the family house's) is behind its building's door (%s)" % [what, str(lost_rooms)])
+	for b in list:
+		ok(int(b["style"]) >= 0 and int(b["style"]) < int(GameTown.setting("styles")), "%s: %s has a style in range" % [what, b["id"]])
+		break
+	# the ground: dry, no tree or rock, one height in the town, off the wall, the streets and the roads
+	var bad: Array = []
+	var heights := {}
+	for b in list:
+		for dz in int(b["h"]):
+			for dx in int(b["w"]):
+				var x := int(b["x"]) + dx
+				var z := int(b["z"]) + dz
+				var t := GameWorldGen.tile(d, x, z)
+				heights[int(t["height"])] = true
+				if t["water"] or t["body"] != "" or not t["node"].is_empty() or GameWalls.kind_at(x, z) != "" or GameTown.street_at(x, z) or GameRoads.on_road(d, x, z):
+					bad.append("%s at %d,%d" % [b["id"], x, z])
+	ok(bad.is_empty(), "%s: every building stands on dry ground with no tree or rock, off the wall, the streets and the roads: %s" % [what, str(bad.slice(0, 4))])
+	ok(heights.size() == 1, "%s: and on flat ground, one height (%s)" % [what, str(heights.keys())])
+	var mid := GameWorldGen.tile(d, anchor.x, anchor.y)
+	ok(not GameTown.blocks(anchor.x, anchor.y) and not mid["water"] and GameWalls.kind_at(anchor.x, anchor.y) == "", "%s: the middle of the town is free" % what)
+	# from the middle a walker reaches every door, and stands at each
+	var ground := GamePath.world_ground(d)
+	var walker: Dictionary = GamePath.data()["movers"]["walker"]
+	var lost: Array = []
+	for b in list:
+		var dd: Vector2i = b["door"]
+		if not GamePath.passable(ground, Vector3i(dd.x, GamePath.SURFACE, dd.y), walker) or GamePath.passable(ground, Vector3i(int(b["x"]), GamePath.SURFACE, int(b["z"])), walker):
+			lost.append("%s (stand)" % b["id"])
+			continue
+		var r := GamePath.find(ground, Vector3i(anchor.x, GamePath.SURFACE, anchor.y), Vector3i(dd.x, GamePath.SURFACE, dd.y), "walker", 6000)
+		if not bool(r["found"]):
+			lost.append(str(b["id"]))
+	ok(lost.is_empty(), "%s: a walker stands at every door, never in a building, and reaches every door from the middle (cannot: %s)" % [what, str(lost)])
