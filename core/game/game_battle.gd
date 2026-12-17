@@ -64,7 +64,7 @@ func _init(p_heir: GameHeir, p_enemies: Array, p_rng: RandomNumberGenerator) -> 
 func to_dict() -> Dictionary:
 	var out := {
 		"enemies": enemies, "damage_bonus": damage_bonus, "slayer_bonus": slayer_bonus, "weather": weather,
-		"biomes": biomes, "allies": allies.map(func(a): return {"id": str(a.get_meta("companion", "")), "hp": a.hp, "mp": a.mp}),
+		"biomes": biomes, "allies": allies.map(func(a): return _saved_ally(a)),
 		"foe_hp_mult": foe_hp_mult, "result": result, "defending": defending, "turn": turn, "focus": focus,
 		"log": log, "events": events, "statuses": statuses, "immune": immune, "heir_skip": heir_skip, "casts": casts,
 		"uses": uses, "struck": struck, "feat_ready": feat_ready, "fields": fields, "coating": coating,
@@ -77,6 +77,14 @@ func to_dict() -> Dictionary:
 		out["pin"] = pin
 	if not formation.is_empty():   # likewise only with a formation (GameMartial)
 		out["formation"] = formation
+	return out
+
+
+## A fighter beside the heir as a save keeps it: a companion by id, a kept creature (GameCreatureAllies) by its roster id too.
+static func _saved_ally(a: GameHeir) -> Dictionary:
+	var out := {"id": str(a.get_meta("companion", "")), "hp": a.hp, "mp": a.mp}
+	if a.has_meta("creature"):
+		out["creature"] = int(a.get_meta("creature"))
 	return out
 
 
@@ -110,8 +118,11 @@ static func restore(v: Dictionary, p_heir: GameHeir, p_rng: RandomNumberGenerato
 		var s = saved[i]
 		if typeof(s) != TYPE_DICTIONARY or str(s.get("id", "")) != str(a.get_meta("companion", "")):
 			return null
-		a.learn_spells()
-		GameFeats.ready_companion(a, b.biomes, 1 + p_allies.size())
+		if int(s.get("creature", -1)) != int(a.get_meta("creature", -1)):
+			return null
+		if not a.has_meta("creature"):   # a kept creature knows no spells and readies no feats
+			a.learn_spells()
+			GameFeats.ready_companion(a, b.biomes, 1 + p_allies.size())
 		a.hp = int(s.get("hp", a.hp))
 		a.mp = int(s.get("mp", a.mp))
 	b.damage_bonus = v["damage_bonus"]
@@ -177,17 +188,26 @@ func first_target() -> int:
 func add_allies(units: Array) -> void:
 	allies = units
 	for a in allies:
+		if a.has_meta("creature"):
+			continue   # a kept creature fighting beside the party (GameCreatureAllies) knows no spells and readies no feats
 		a.learn_spells()
 		GameFeats.ready_companion(a, biomes, 1 + allies.size())
 	_scale_foes_to_party()
 
 
-## Foes are tougher by companion_foe_hp for each companion still standing. When one falls, the
-## foes lose that share at once (keeping the fraction of HP they had), so a party that is knocked
-## out never leaves the heir facing a tougher foe than they would have met alone. Legends are
-## never scaled: hirelings barely scratch one, and a band is how a house brings one down.
+## Foes are tougher by companion_foe_hp for each companion still standing (and by allies.json foe_hp for
+## each kept creature). When one falls, the foes lose that share at once (keeping the fraction of HP they
+## had), so a party that is knocked out never leaves the heir facing a tougher foe than they would have
+## met alone. Legends are never scaled: hirelings barely scratch one, and a band is how a house brings one down.
 func _scale_foes_to_party() -> float:
-	var mult := 1.0 + float(GameData.bal("companion_foe_hp")) * float(conscious_allies().size())
+	var up := conscious_allies()
+	var beasts := 0
+	for ai in up:
+		if allies[ai].has_meta("creature"):
+			beasts += 1
+	var mult := 1.0 + float(GameData.bal("companion_foe_hp")) * float(up.size() - beasts)
+	if beasts > 0:   # (with none the sum is exactly what it always was)
+		mult += float(GameCreatureAllies.setting("foe_hp")) * float(beasts)
 	var f := mult / foe_hp_mult
 	foe_hp_mult = mult
 	for e in enemies:
@@ -1567,8 +1587,8 @@ func _ally_act(ai: int) -> void:
 			_say(GameMessages.line("improvises", {"name": allies[ai].name}))
 			if round_marks:
 				events.append({"type": "act", "by": ai, "manual": false, "fallback": true})
-	if plan.is_empty():
-		plan = GameTactics.choose(self, ai)
+	if plan.is_empty():   # a kept creature fights by its own nature (GameCreatureAllies), a companion by its class
+		plan = GameCreatureAllies.choose(self, ai) if allies[ai].has_meta("creature") else GameTactics.choose(self, ai)
 	_ally_do(ai, plan)
 
 
@@ -1594,7 +1614,7 @@ func _ally_do(ai: int, plan: Dictionary) -> void:
 		"pass":
 			_say(str(plan.get("text", GameMessages.line("hold_back", {"name": a.name}))))
 		_:
-			_hit_enemy(_valid_target(int(plan.get("target", focus))), float(unit_numbers(ai)["str"]), 1.0, 0.0, 0.0, ai)
+			_hit_enemy(_valid_target(int(plan.get("target", focus))), float(unit_numbers(ai)["str"]), 1.0, 0.0, 0.0, ai, str(plan.get("element", "")))
 
 
 ## Who an enemy goes for: whoever is taunting, else the heir or (less often) a companion still
