@@ -51,6 +51,8 @@ var killer_id: String = ""
 var killer_info: Dictionary = {}   # the foe that struck the last heir down: {id, name, level, con}; not saved (the death summary reads it when it is there)
 var total_hunts: int = 0
 var roster: Array = []          # eggs and young the family keeps (see GameRoster); saved only when not empty
+var undead: Array = []          # the dead a necromancer raised to serve the house, [{id, species, name, until, auto?}] (see GameRaiseDead); saved only when not empty
+var raise_offer: Array = []     # the slain foes of the last won fight a necromancer heir may raise (runtime only; see GameRaiseDead.offer)
 var mine: Dictionary = {}       # the ground dug at each site, its strain and its gateways (see GameMine); saved only when not empty
 var damage: Dictionary = {}     # damaged built pieces, {"x,y,z": level} (see GameRepair); saved only when not empty
 var built: Dictionary = {}      # the pieces the family has built, {"x,y,z": kind} (see GameBuild); saved only when not empty
@@ -743,6 +745,7 @@ var sandbox_escape: Dictionary = {}
 
 func _begin_battle(foes: Array, kind: String) -> GameBattle:
 	loot = {}
+	raise_offer = []
 	GameCreative.sync(self)   # an unkillable heir of a creative house (nothing for any other house)
 	if kind != "legend":
 		GamePlague.mark_infected(self, foes)
@@ -750,7 +753,7 @@ func _begin_battle(foes: Array, kind: String) -> GameBattle:
 	battle.slayer_bonus = slayer_map()
 	battle.weather = world.weather().get("combat", {})
 	battle.biomes = world.here().get("biomes", [])
-	battle.add_allies(party.battle_allies(self) + GameCreatureAllies.battle_units(self))   # kept creatures sent along come after the companions (none: as before)
+	battle.add_allies(party.battle_allies(self) + GameCreatureAllies.battle_units(self) + GameRaiseDead.battle_units(self))   # kept creatures sent along come after the companions, raised dead after them (none: as before)
 	battle.open_with_breath()
 	GameCasting.on_battle(self, battle)   # a blessing a shop laid on the party is applied (none: nothing happens)
 	GameMartial.on_battle(self, battle, kind)   # a formation, an ambush on a scouted hunt (only for a house that chose them)
@@ -843,6 +846,7 @@ func finish_battle() -> Array:
 			msgs.append_array(_finish_time(_fight_time_kind(), []))
 			if state == "life":
 				loot = GamePlague.offer(self, b)
+				raise_offer = GameRaiseDead.offer(self, b)   # a necromancer heir may raise one of the slain (nothing for any other heir; no dice)
 		"fled":
 			heir.clean_streak = 0
 			msgs.append(GameMessages.text("life", "flees", {"name": heir.name}))
@@ -892,6 +896,9 @@ func finish_battle() -> Array:
 		for m in GameCreatureAllies.after_battle(self, b):
 			_say(m)
 			msgs.append(m)
+		for m in GameRaiseDead.after_battle(self, b):   # a raised servant knocked down is destroyed for good
+			_say(m)
+			msgs.append(m)
 	msgs.append_array(GameTrials.settle_master(self))   # a win over the master of a trial under way wins the trial (nothing at all with none)
 	if b.result == "victory" or b.result == "defeat":   # a mod's rules on a won or lost fight, while the heir lives (nothing at all with none)
 		GameRules.fire(self, "battle_won" if b.result == "victory" else "battle_lost", msgs)
@@ -929,6 +936,7 @@ static func _sane_years(years: float) -> float:
 ## Time passes for the heir and the world: ageing, milestones, weather, death of old age.
 func _pass_years(years: float, msgs: Array) -> Array:
 	loot = {}   # moving on leaves the dead unsearched
+	raise_offer = []   # and unraised
 	for m in msgs:
 		_say(m)
 	if state != "life":
@@ -949,6 +957,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	if not ageless:
 		party.on_years(self, years, msgs)
 	GameRanch.on_years(self, years, msgs)
+	GameRaiseDead.on_years(self, years, msgs)   # a raised body whose years are up crumbles (nothing with none)
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided
 	GameMount.sync(self)   # a horse grown old, unhappy or lost to a raid carries as it now is
 	GameGrudges.on_years(self, years, msgs)   # a passed-over heir may make trouble (only once the player has passed one over)
@@ -1203,6 +1212,8 @@ func to_dict() -> Dictionary:
 		out["town_gen"] = town_gen
 	if not roster.is_empty():   # only once something is found: older saves and fresh ones stay alike
 		out["roster"] = roster
+	if not undead.is_empty():   # only once a necromancer has raised one
+		out["undead"] = undead
 	if not stores.is_empty():   # likewise: only once something is gathered
 		out["stores"] = stores
 	if not mine.is_empty():   # and only once something is dug
@@ -1353,6 +1364,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.trials = GameTrials.load_state(d.get("trials", {}))
 	GameTrials.clean_with(g)   # a companion who has left the party is not in the trial under way
 	g.roster = GameRoster.load_list(d.get("roster", []))
+	g.undead = GameRaiseDead.load_list(d.get("undead", []))
 	GameMount.sync(g)
 	g.stores = GameCraft.load_stores(d.get("stores", {}))
 	g.mine = GameMine.load_state(d.get("mine", {}))
@@ -1450,6 +1462,12 @@ func _restore_battle(text: String) -> void:
 			if ke.is_empty():
 				return
 			allies.append(GameCreatureAllies.unit(self, ke))
+			continue
+		if typeof(a) == TYPE_DICTIONARY and typeof(a.get("undead")) == TYPE_INT:   # a raised servant (GameRaiseDead)
+			var ue := GameRaiseDead.find(self, int(a["undead"]))
+			if ue.is_empty():
+				return
+			allies.append(GameRaiseDead.unit(self, ue))
 			continue
 		var m := party.member(str(a.get("id", ""))) if typeof(a) == TYPE_DICTIONARY else {}
 		if m.is_empty():

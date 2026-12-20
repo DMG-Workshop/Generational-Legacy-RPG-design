@@ -1,0 +1,61 @@
+{
+  "note": "Necromancers raise the dead (GameRaiseDead, core/game/game_raise_dead.gd). After a won fight a heir of one of `classes` may raise one of that fight's slain foes as an undead servant, while fewer than their cap stand: the class's base, plus `add` for each of `cap_nodes` the heir has taken to at least `rank` in their skill tree, at most `cap_max`. Raised dead count apart from the kept creatures sent into fights (allies.json max_following): they are the necromancer's own art, not the ranch's. A legend (a creature with `boss`) never answers, nor a foe of `no_body` (its kind names why: nothing of a spirit, an elemental, a construct or an ooze is left to raise), nor a foe that is not a creature. A servant follows the party into every fight after the companions and the kept creatures, built as a kept creature is (GameCreatureAllies.body: `power` of an untrained `class`/`race` body at the heir's level, shaped by the foe's own creature data), and foes are tougher by `foe_hp` for each one standing. Unlike a kept creature it takes orders like a companion (attack, defend, its body's class skills, Auto); on Auto it fights by its kind's style. It knows no spells and readies no feats. A body lasts from years_min to years_max of the world's years (a keyed value from the dynasty seed and its id, no die), then crumbles; one knocked down in a fight is destroyed for good. `look` is how the battle screen tints its sprite (grey: how far toward grey, then tint).",
+  "settings": {
+    "power": 0.45,
+    "foe_hp": 0.4,
+    "class": "warrior",
+    "race": "human",
+    "years_min": 3.0,
+    "years_max": 5.0,
+    "cap_max": 3
+  },
+  "classes": {"necromancer": 1, "dread_knight": 1, "warlock": 1},
+  "cap_nodes": [
+    {"node": "n_grave", "rank": 3, "add": 1},
+    {"node": "n_master", "rank": 1, "add": 1}
+  ],
+  "no_body": {
+    "wraith": "spirit",
+    "rift_shade": "spirit",
+    "time_wraith": "spirit",
+    "void_stalker": "spirit",
+    "fire_imp": "elemental",
+    "star_eater": "elemental",
+    "stone_golem": "construct",
+    "shard_crawler": "construct",
+    "slime": "ooze"
+  },
+  "look": {"grey": 0.6, "tint": "#a8c4a0"},
+  "text": {
+    "head": "Raised dead: {n} of {cap}.",
+    "head_none": "Raised dead",
+    "note": "A necromancer can raise one foe slain in a won fight. The dead take orders like companions, wear out in a few years and are gone for good if struck down.",
+    "none": "No dead serve the house.",
+    "row": "A risen {kind}: {years} more years before it crumbles.",
+    "row_one": "A risen {kind}: 1 more year before it crumbles.",
+    "row_soon": "A risen {kind}: it will crumble within the year.",
+    "release": "Release",
+    "sure_release": "Sure? Release",
+    "released": "{name} is released and falls still.",
+    "risen_name": "Risen {foe}",
+    "raised": "{h} raises the {foe} from the dead: {name} will serve for about {years} years.",
+    "crumbles": "{name} has worn out and crumbles to dust.",
+    "destroyed": "{name} is struck down and will not rise again.",
+    "offer_head": "{h} can raise one of the slain ({n} of {cap} raised).",
+    "offer_full": "{h} already holds {cap} of the dead: no more can be raised.",
+    "raise_button": "Raise the {foe}",
+    "raise_tip": "It will fight beside the party, take orders and last a few years.",
+    "no_body_spirit": "The {foe} was a spirit: there is no body to raise.",
+    "no_body_elemental": "The {foe} was an elemental: nothing is left to raise.",
+    "no_body_construct": "The {foe} was a made thing: it never lived to be raised.",
+    "no_body_ooze": "The {foe} has no bones to raise.",
+    "legend": "A legend's remains will not answer.",
+    "not_a_creature": "Nothing of the {foe} can be raised.",
+    "not_slain": "The {foe} was not slain.",
+    "not_necromancer": "Only a necromancer can raise the dead.",
+    "full": "Only {cap} dead can serve at once.",
+    "not_now": "Nobody can raise the dead now.",
+    "in_fight": "Not in the middle of a fight.",
+    "no_dead": "There are no fresh dead to raise."
+  }
+}

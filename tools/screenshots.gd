@@ -113,6 +113,10 @@ const LOOK_SHOTS := [
 	["battle_elite", DESKTOP, false, "elite:wolf"],
 	["battle_beasts", DESKTOP, false, "beasts:kingshold"],
 	["battle_beasts_phone", PHONE, true, "beasts:kingshold"],
+	["battle_undead", DESKTOP, false, "undead:kingshold"],
+	["battle_undead_phone", PHONE, true, "undead:kingshold"],
+	["raise_dead", DESKTOP, false, "raise:kingshold"],
+	["raise_dead_phone", PHONE, true, "raise:kingshold"],
 	["battle_boss_phone", PHONE, true, "boss:vaerthax"],
 	["death_summary", DESKTOP, false, "death"],
 	["death_summary_phone", PHONE, true, "death"],
@@ -712,6 +716,26 @@ func _screen(what: String) -> void:
 				d.start_hunt("hunt")
 				d.auto_battle = false
 				app.show_state()
+			elif what.begins_with("undead:"):   # (look-only) a hunt with two raised dead fighting beside the heir and the party (GameRaiseDead)
+				d.world.visit(what.get_slice(":", 1))
+				d.world.location = what.get_slice(":", 1)
+				for sp in ["skeleton", "ogre"]:
+					d.undead.append({"id": d._take_id(), "species": sp, "name": GameRaiseDead.text("risen_name", {"foe": str(GameCombat.creature_def(sp)["name"])}), "until": d.world.year + 4.0})
+				d.start_hunt("hunt")
+				d.auto_battle = false
+				app.show_state()
+			elif what.begins_with("raise:"):   # (look-only) a necromancer's won fight: the result screen with the Raise choice (GameRaiseDead)
+				d.world.visit(what.get_slice(":", 1))
+				d.world.location = what.get_slice(":", 1)
+				d.heir.class_id = "necromancer"
+				d.auto_battle = false
+				var won := d.start_encounter(["wolf", "skeleton", "wraith"], "", 1.0, [18, 18, 18])
+				app.show_state()
+				await _frames(3)
+				for e in won.enemies:
+					e["hp"] = 0
+				won.result = "victory"
+				app.current._show_result()
 			elif what.begins_with("battle:"):
 				d.world.visit(what.get_slice(":", 1))
 				d.world.location = what.get_slice(":", 1)
