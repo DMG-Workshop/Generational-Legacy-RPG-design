@@ -1,5 +1,5 @@
 {
-  "note": "Companions in the open world (roadmap item 52; core/game/game_companions.gd, checked by tools/check_data.gd). A hired companion (the party rules, GameParty) is given an order: follow (keep close to the heir), stay (hold where they stand), gather (work the nodes within `gather_radius` of where they stand: trees, herbs, bones and ore outcrops, one after another, into the family's stores) or guard (hold a post and go out to meet a threat that comes within `guard_radius` of it). The order is saved on the party member, only once it is not follow; where they stand is not saved (a sandbox puts them beside the heir). `step_all` is one state machine over the companions' agents and moves them `speed` tiles a tick by the same router and ground rules as creatures (GameBehaviour, GamePath). A gathered node gives its material, with the companion's class share (`classes`, 1 when not listed), once per `regrow_years` of the world's calendar. A class's guard share widens the reach of its post. Nothing here draws the dynasty's dice: a guard meets a threat and tells the caller (an `alert` event), and at the threat it fights it (an `engage` event; `duel` settles it on dice of its own: `guard_foe_level_mult` times the guard's level for the foe, `guard_gold_share` of its gold on a win, `guard_rest_ticks` resting after a loss, and a guard hurt below `guard_min_hp_frac` of their health will not fight).",
+  "note": "Companions in the open world (roadmap item 52; core/game/game_companions.gd, checked by tools/check_data.gd). A hired companion (the party rules, GameParty) is given an order: follow (keep close to the heir), stay (hold where they stand), gather (work the nodes within `gather_radius` of where they stand: trees, herbs, bones and ore outcrops, one after another, into the family's stores) or guard (hold a post and go out to meet a threat that comes within `guard_radius` of it). The order is saved on the party member, only once it is not follow; where they stand is not saved (a sandbox puts them beside the heir). `step_all` is one state machine over the companions' agents and moves them `speed` tiles a tick by the same router and ground rules as creatures (GameBehaviour, GamePath). A gathered node gives its material, with the companion's class share (`classes`, 1 when not listed), once per `regrow_years` of the world's calendar. A class's guard share widens the reach of its post. A river between a companion and where they are going: they go along the bank (`cross_bank` tiles of water, `cross_reach` tiles, `cross_nodes` cells) to the nearest ford or bridge and over it (`cross_tries` crossings, `cross_apart` tiles apart), and with none in reach a follower or a hauler catches up beside the heir. Nothing here draws the dynasty's dice: a guard meets a threat and tells the caller (an `alert` event), and at the threat it fights it (an `engage` event; `duel` settles it on dice of its own: `guard_foe_level_mult` times the guard's level for the foe, `guard_gold_share` of its gold on a win, `guard_rest_ticks` resting after a loss, and a guard hurt below `guard_min_hp_frac` of their health will not fight).",
   "settings": {
     "speed": 1.1,
     "follow_min": 2.5,
@@ -23,7 +23,12 @@
     "watch_reach_mult": 1.5,
     "place_radius": 4,
     "follow_nodes": 1500,
-    "follow_repath": 3
+    "follow_repath": 3,
+    "cross_reach": 40,
+    "cross_nodes": 2000,
+    "cross_bank": 3,
+    "cross_tries": 2,
+    "cross_apart": 8
   },
   "classes": {
     "default": {"gather": 1.0, "guard": 1.0},

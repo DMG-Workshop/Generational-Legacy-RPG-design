@@ -3,10 +3,10 @@
 ## every other place its block's roads join it to, keeping to the roads (a few tiles either side of each road's line) and the places' own
 ## ground, with every step one it could also take back (no climb past the walker's `max_climb` either way), the gates open. Seed 2's block
 ## 4,-2 is in the sweep: its town:0 was cut off, by trees standing on its roads and in a road's ford, and its dungeon:2 by the bank its dry
-## ground ended in above a river, twice its radius out; other blocks by a road dropping into a valley's narrow ditch. From town_gen 2
+## ground ended in above a river, twice its radius out; other blocks by a road dropping into a valley's narrow ditch. From town_gen 3
 ## (GameFarPlaces.ROADS_GEN) no tree or outcrop stands within roads.json `far_clear` of a far road (GameRoads.far_way), a valley is widened
 ## and made shallow under a road (worldgen.json `water.road_ramp`, GameFarLand._water) and a dungeon's calm reaches `clear_outer` past its
-## radius (GameFarLand._near_place). An old save's far land (town_gen 1 or 0) is the same as before, tile for tile.
+## radius (GameFarLand._near_place). An old save's far land (town_gen 2, 1 or 0) is the same as before, tile for tile.
 ## Run: godot --headless --path . -s res://tests/test_game_far_town_roads.gd
 ## (FAR_ROADS_SEEDS=n sweeps seeds 1 to n instead of the usual few; slow: 40 seeds, 266 towns, pass in about ten minutes.)
 extends SceneTree
@@ -130,27 +130,32 @@ func test_seed_two() -> void:
 	ok(worst <= int(walker["max_climb"]), "the dungeon's road comes down to the river by steps a walker can climb (the steepest %d: %s)" % [worst, prof])
 
 
-## An old save's far land (town_gen 1, from before walkable far roads) is as it was, tile for tile: the land, the water and what stands on
-## it along seed 2's block 4,-2's roads and round its dungeons (OLD_DIGEST was taken on the code before the change); the new game's differs.
-const OLD_DIGEST := 583889371
+## An old save's far land (town_gen 2, 1 or 0, from before walkable far roads) is as it was, tile for tile: the land, the water and what
+## stands on it along seed 2's block 4,-2's roads and round its dungeons (OLD_DIGESTS were taken on the code before the change, #304's:
+## 2 is also what main gave its new games before #304, 1 the first plans, 0 the authored towns); a new game's (town_gen 3) is NEW_DIGEST.
+const OLD_DIGESTS := {2: 583889371, 1: 1721743031, 0: 3681616056}
+const NEW_DIGEST := 906555249
 
 
 func test_old_save() -> void:
 	var d := GameDynasty.new_game(2, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
 	var new_digest := far_digest(d)
-	d.town_gen = 1
-	GameTownPlan.use(2, 1)
-	var old := far_digest(d)
-	print("  (far land digest: town_gen 1 %d, new %d)" % [old, new_digest])
-	ok(not GameFarPlaces.clear_roads(), "an old save's far roads are as they were (not cleared)")
-	var calm := 0
-	for p in GameFarPlaces.places_of(2, Vector2i(4, -2)):
-		if p.has("calm"):
-			calm += 1
-	ok(calm == 0, "and its dungeons' calm reaches twice their radius, as it did (%d with more)" % calm)
-	ok(old == OLD_DIGEST, "an old save's far land along the roads and round the dungeons is the same, tile for tile (%d)" % old)
-	ok(new_digest != old, "a new game's is not")
+	ok(d.town_gen == GameTownPlan.CURRENT and GameTownPlan.CURRENT >= GameFarPlaces.ROADS_GEN and GameFarPlaces.clear_roads(), "a new game's far roads are walkable (town_gen %d)" % d.town_gen)
+	ok(new_digest == NEW_DIGEST, "a new game's far land along those roads is as when walkable far roads came in (%d)" % new_digest)
+	for gen in OLD_DIGESTS:
+		d.town_gen = int(gen)
+		GameTownPlan.use(2, int(gen))
+		var old := far_digest(d)
+		print("  (far land digest: town_gen %d %d, new %d)" % [gen, old, new_digest])
+		ok(not GameFarPlaces.clear_roads(), "a town_gen %d save's far roads are as they were (not cleared)" % gen)
+		var calm := 0
+		for p in GameFarPlaces.places_of(2, Vector2i(4, -2)):
+			if p.has("calm"):
+				calm += 1
+		ok(calm == 0, "and its dungeons' calm reaches twice their radius, as it did (%d with more)" % calm)
+		ok(old == int(OLD_DIGESTS[gen]), "a town_gen %d save's far land along the roads and round the dungeons is as it was, tile for tile (%d)" % [gen, old])
+		ok(new_digest != old, "a new game's is not")
 	GameTownPlan.use(2, GameTownPlan.CURRENT)
 
 

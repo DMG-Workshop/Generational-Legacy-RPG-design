@@ -19,7 +19,7 @@ const KINDS := ["town", "dungeon", "wilds"]
 ## The town_gen (GameTownPlan) from which a block's roads are made to be walked: no tree or outcrop on them (GameRoads.far_way), a valley
 ## they cross widened and made shallow under them (settings.water `road_ramp`, GameFarLand._water) and a dungeon's calm reaching
 ## `clear_outer` past its radius (its `calm`, GameFarLand._near_place), so no bank cuts a road off. An older game's far land is as it was.
-const ROADS_GEN := 2
+const ROADS_GEN := 3
 
 static var _cache: Dictionary = {}
 static var _seed := -1
@@ -73,7 +73,7 @@ class PlanJob extends RefCounted:
 	var out: Dictionary = {}
 
 	func run() -> void:
-		out = GameFarPlaces.make_plan(seed_value, town)
+		out = GameFarPlaces.make_plan(seed_value, town, gen)
 
 	func wait() -> void:
 		if not waited:
@@ -328,14 +328,15 @@ static func _note_town(seed_value: int, b: Vector2i, p: Dictionary, roads: Array
 ## A far town's plan (GameTownPlan.make) keyed on the seed and the town, with a gate where each of the block's roads meets its wall (each
 ## gate knows the place its road leads to), its mooring mast where GameTownPlan.far_mast says, no gate with no road opening on water, and a
 ## building for every service it keeps; {} when no try found room for every service (never seen: the town keeps the archetype's layout).
-## Pure: on a worker it reads only the data and the fields of the land.
-static func make_plan(seed_value: int, p: Dictionary) -> Dictionary:
+## `gen` is the town plans' generation (GameTownPlan.CURRENT): the first (1) kept nothing open for a mast (its plan has a `mast` of its own,
+## by the square) and asked nothing of the water. Pure: on a worker it reads only the data and the fields of the land.
+static func make_plan(seed_value: int, p: Dictionary, gen: int = GameTownPlan.CURRENT) -> Dictionary:
 	var id := str(p["id"])
 	var x := int(p["x"])
 	var z := int(p["z"])
 	var town := {"x": float(p["x"]), "z": float(p["z"]), "radius": int(p["radius"]), "ground": float(p["ground"])}
 	var dry := func(t: Vector2i) -> bool: return not GameFarLand.wet_by(seed_value, x + t.x, z + t.y, town)
-	var plan := GameTownPlan.make(seed_value, id, p["road_angles"], p["services"], false, bool(p["city"]), GameTownPlan.far_mast_tiles(seed_value, id), dry)
+	var plan := GameTownPlan.make(seed_value, id, p["road_angles"], p["services"], false, bool(p["city"]), GameTownPlan.far_mast_tiles(seed_value, id) if gen >= 2 else [], dry, gen)
 	if not bool(plan["ok"]):
 		return {}
 	for g in plan["gates"]:   # where its road leads: the road the gate was cut for, else the nearest in angle that leaves by its side
@@ -367,7 +368,7 @@ static func plan_of(p: Dictionary) -> Dictionary:
 		_plan_jobs.erase(id)
 		plan = job.out
 	else:
-		plan = make_plan(_seed, p)
+		plan = make_plan(_seed, p, _gen)
 	plans_made += 1
 	_keep_plan(id, plan)
 	return plan

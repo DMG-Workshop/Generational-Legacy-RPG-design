@@ -137,7 +137,7 @@ static func on_road(d: GameDynasty, x: int, z: int) -> bool:
 
 
 ## Whether a tile lies on the cleared way of a road of the far world (GameFarPlaces' runtime roads) in a game with walkable far roads
-## (GameFarPlaces.clear_roads: town_gen 2 on): off the home map, within `far_clear` tiles of a road's line. Nothing stands there
+## (GameFarPlaces.clear_roads: town_gen 3 on): off the home map, within `far_clear` tiles of a road's line. Nothing stands there
 ## (GameWorldGen.node_at: no tree or outcrop), so a walker can follow the road from end to end, through a forest and over a ford. The home
 ## map's roads are left as they are (its land is locked), and so are an older game's far roads (its far land is as it was).
 static func far_way(x: int, z: int) -> bool:
