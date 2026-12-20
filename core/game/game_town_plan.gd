@@ -17,8 +17,9 @@ const PATH := "res://data/world/town_plans.json"
 ## laid out (where its wall, gates, streets, buildings or mast stand) is a new generation, the old one kept as it was for the saves that
 ## have it (tests/test_game_town_plans.gd pins a digest of each). 1: the first plans (gates on the side a road leaves by, a far town's mast
 ## by its square), as games founded from #292 to #297 have them; 2: gates where the roads cross the wall, no gate with no road on water,
-## a far town's mast at one of `mast_spots`.
-const CURRENT := 2
+## a far town's mast at one of `mast_spots`; 3: the towns as 2 lays them, and far roads that can be walked (GameFarPlaces.ROADS_GEN: the
+## far land along a new game's roads, not its towns, differs from a generation 2 save's).
+const CURRENT := 3
 
 # what a cell of the plan's grid holds
 const OUT := 0       # outside the wall

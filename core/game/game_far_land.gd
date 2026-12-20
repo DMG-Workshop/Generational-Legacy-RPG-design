@@ -125,14 +125,16 @@ static func kind_at(seed_value: int, x: int, z: int) -> String:
 
 
 ## The nearest far place whose ground reaches a point ({anchor, dist}), or the "no anchor" answer: a place of the far world (it has a `ground`
-## height) with a radius, within twice its radius (the same reach the home map's towns have).
+## height) with a radius, within twice its radius (the same reach the home map's towns have), or its own `calm` when it has one and that is
+## further (GameFarPlaces gives it to a dungeon of a game with walkable far roads: the water round it comes back by degrees, where cut off at
+## twice its radius its dry levelled ground ended in a bank too steep for a walker coming by its road; older games' places have none).
 static func _near_place(fx: float, fz: float) -> Dictionary:
 	var best := NO_ANCHOR
 	for a in GameWorldGen.zones_near(fx, fz, 34.0):
 		if not a.has("ground") or int(a["radius"]) <= 0:
 			continue
 		var dist := Vector2(fx - float(a["x"]), fz - float(a["z"])).length()
-		if dist < float(a["radius"]) * 2.0 and dist < float(best["dist"]):
+		if dist < maxf(float(a["radius"]) * 2.0, float(a.get("calm", 0.0))) and dist < float(best["dist"]):
 			best = {"anchor": a, "dist": dist}
 	return best
 
@@ -180,6 +182,9 @@ static func _work(seed_value: int, x: int, z: int, places: bool, town: Dictionar
 
 ## Lakes, rivers and fords on far land of height `h` (before any water): [height, body, lake depth]. GameWorldGen._water with its rivers
 ## made over: the lakes, the fords, the causeways where a road crosses and the calm round a place are the same, with the same settings.water.
+## On a road of a game whose far roads are walkable (GameFarPlaces.clear_roads) a valley is `road_ramp` tiles wider than its river at
+## least (settings.water) and only as deep as its reach (no deeper where the river is thin, none where a place's calm ends it), so the
+## road goes down to the ford, or through a dry valley's narrow ditch, on a slope a walker can climb.
 ## Rivers thin out up the heights by `lift`, the lie of the land (`_lift`), not by the bumpy height, so a river ends where the land rises
 ## and not on and off over every bump of a hillside.
 ## A river follows the middle line (0.5) of a river field whose point is pushed about by two slow fields and each octave of which is turned
@@ -223,9 +228,13 @@ static func _water(seed_value: int, x: int, z: int, h: float, lift: float, near:
 			if reach >= end:
 				half = lerpf(float(f["river_min_half"]), float(f["river_max_half"]), clampf((reach - end) / maxf(1.0 - end, 0.001), 0.0, 1.0))
 			var valley := half + float(f["river_valley"]) * reach
+			var depth := float(w["valley_depth"])
+			if use_roads and dist < maxf(valley, half + float(w["road_ramp"])) and GameFarPlaces.clear_roads() and GameWorldGen.road_distance(fx, fz) <= float(w["road_width"]):
+				valley = maxf(valley, half + float(w["road_ramp"]))   # (a walkable road comes down into a valley gently: never off a narrow one's
+				depth *= reach                                        # bank, nor off the edge of a place's calm, where a valley starts at once)
 			if dist < valley:
 				var t := 1.0 - dist / valley
-				var carved := h - float(w["valley_depth"]) * t * t * (3.0 - 2.0 * t)
+				var carved := h - depth * t * t * (3.0 - 2.0 * t)
 				out = minf(out, maxf(carved, minf(h, sea)))
 				if body == "" and dist < half:
 					body = "ford" if GameWorldGen._fbm(seed_value, 67, fx, fz, float(w["ford_scale"]), 1) >= float(w["ford_threshold"]) else "river"

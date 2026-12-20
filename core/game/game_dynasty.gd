@@ -8,7 +8,7 @@ const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows t
 
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
-var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 the first plans per seed, 2 (GameTownPlan.CURRENT) the plans of new games; saved only when above 0
+var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 the first plans per seed, 2 the plans of new games since, 3 (GameTownPlan.CURRENT) those plans and walkable far roads (GameFarPlaces.ROADS_GEN); saved only when above 0
 var rng := RandomNumberGenerator.new()
 var dynasty_name: String = ""
 var gen: int = 1
@@ -1298,7 +1298,7 @@ static func load_world_gen(v: Variant) -> int:
 ## The saved town plans' generation, checked: none (an old save) or anything corrupt is 0, the authored towns; a number is held from 0 to
 ## GameTownPlan.CURRENT. A town_gen 1 save with a seeded home map (world_gen 1) was founded since #294, when the towns were laid out as
 ## generation 2 lays them (gates where the roads cross the wall): it is a generation 2 save. One with the authored home map was founded
-## from #292 on, and keeps the first plans.
+## from #292 on, and keeps the first plans. A generation 2 save stays 2 (its far roads as they were); new games are 3 (GameFarPlaces.ROADS_GEN).
 static func load_town_gen(v: Variant, world_gen_saved: int) -> int:
 	var g := GameLoad.whole(v, 0, 0, GameTownPlan.CURRENT)
 	if g == 1 and world_gen_saved >= 1:

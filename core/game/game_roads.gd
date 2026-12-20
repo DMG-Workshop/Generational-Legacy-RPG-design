@@ -136,6 +136,16 @@ static func on_road(d: GameDynasty, x: int, z: int) -> bool:
 	return true
 
 
+## Whether a tile lies on the cleared way of a road of the far world (GameFarPlaces' runtime roads) in a game with walkable far roads
+## (GameFarPlaces.clear_roads: town_gen 3 on): off the home map, within `far_clear` tiles of a road's line. Nothing stands there
+## (GameWorldGen.node_at: no tree or outcrop), so a walker can follow the road from end to end, through a forest and over a ford. The home
+## map's roads are left as they are (its land is locked), and so are an older game's far roads (its far land is as it was).
+static func far_way(x: int, z: int) -> bool:
+	if not GameFarPlaces.clear_roads() or GameWorldGen.runtime_roads().is_empty() or GameWorldGen.in_home(x, z):
+		return false
+	return GameWorldGen.road_distance(float(x), float(z)) <= setting("far_clear")
+
+
 ## Whether the ground a tile is on is a far dungeon's (GameFarPlaces: a runtime place of the kind "dungeon").
 static func _far_dungeon_ground(x: int, z: int) -> bool:
 	var a: Dictionary = GameWorldGen.nearest_anchor(float(x), float(z))["anchor"]
@@ -406,7 +416,7 @@ static func validate() -> Array:
 		if not dat.has(k):
 			return ["roads.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["half_width", "wobble", "pace", "gap", "side", "search", "tag_range", "read_reach", "cross_min_gap", "lines_max"]:
+	for k in ["half_width", "wobble", "pace", "gap", "side", "search", "tag_range", "read_reach", "cross_min_gap", "lines_max", "far_clear"]:
 		if not s.has(k) or typeof(s[k]) not in [TYPE_INT, TYPE_FLOAT]:
 			bad.append("roads.json: settings.%s must be a number" % k)
 	if not bad.is_empty():
@@ -417,6 +427,8 @@ static func validate() -> Array:
 		bad.append("roads.json: pace must be 0.5 to 1 (1 is no faster than the open ground)")
 	if int(s["gap"]) < 1 or int(s["side"]) < 1 or int(s["search"]) < 1 or int(s["lines_max"]) < 2:
 		bad.append("roads.json: gap, side and search must be at least 1 and lines_max at least 2")
+	if float(s["far_clear"]) < float(s["half_width"]) + float(s["wobble"]) * 0.5 or float(s["far_clear"]) > float(GameWorldGen.setting("water")["road_width"]) + 1.0:
+		bad.append("roads.json: far_clear must cover the road (half_width and half the wobble) and keep within a tile of a ford's road_width")
 	if float(s["tag_range"]) < 1.0 or float(s["read_reach"]) < 1.0:
 		bad.append("roads.json: tag_range and read_reach must be at least 1")
 	var t: Dictionary = dat["trail"]
