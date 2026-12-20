@@ -85,7 +85,15 @@ static func _saved_ally(a: GameHeir) -> Dictionary:
 	var out := {"id": str(a.get_meta("companion", "")), "hp": a.hp, "mp": a.mp}
 	if a.has_meta("creature"):
 		out["creature"] = int(a.get_meta("creature"))
+	if a.has_meta("undead"):
+		out["undead"] = int(a.get_meta("undead"))
 	return out
+
+
+## Whether a fighter beside the heir is a creature's body (a kept creature, GameCreatureAllies, or a raised servant,
+## GameRaiseDead): it knows no spells and readies no feats.
+static func beastly(a: GameHeir) -> bool:
+	return a.has_meta("creature") or a.has_meta("undead")
 
 
 ## The fight a to_dict() saved, given back its heir, its dice and its companions (rebuilt from the party in
@@ -118,9 +126,9 @@ static func restore(v: Dictionary, p_heir: GameHeir, p_rng: RandomNumberGenerato
 		var s = saved[i]
 		if typeof(s) != TYPE_DICTIONARY or str(s.get("id", "")) != str(a.get_meta("companion", "")):
 			return null
-		if int(s.get("creature", -1)) != int(a.get_meta("creature", -1)):
+		if int(s.get("creature", -1)) != int(a.get_meta("creature", -1)) or int(s.get("undead", -1)) != int(a.get_meta("undead", -1)):
 			return null
-		if not a.has_meta("creature"):   # a kept creature knows no spells and readies no feats
+		if not beastly(a):   # a kept creature or a raised servant knows no spells and readies no feats
 			a.learn_spells()
 			GameFeats.ready_companion(a, b.biomes, 1 + p_allies.size())
 		a.hp = int(s.get("hp", a.hp))
@@ -188,8 +196,8 @@ func first_target() -> int:
 func add_allies(units: Array) -> void:
 	allies = units
 	for a in allies:
-		if a.has_meta("creature"):
-			continue   # a kept creature fighting beside the party (GameCreatureAllies) knows no spells and readies no feats
+		if beastly(a):
+			continue   # a kept creature (GameCreatureAllies) or a raised servant (GameRaiseDead) knows no spells and readies no feats
 		a.learn_spells()
 		GameFeats.ready_companion(a, biomes, 1 + allies.size())
 	_scale_foes_to_party()
@@ -202,12 +210,17 @@ func add_allies(units: Array) -> void:
 func _scale_foes_to_party() -> float:
 	var up := conscious_allies()
 	var beasts := 0
+	var dead := 0
 	for ai in up:
 		if allies[ai].has_meta("creature"):
 			beasts += 1
-	var mult := 1.0 + float(GameData.bal("companion_foe_hp")) * float(up.size() - beasts)
+		elif allies[ai].has_meta("undead"):
+			dead += 1
+	var mult := 1.0 + float(GameData.bal("companion_foe_hp")) * float(up.size() - beasts - dead)
 	if beasts > 0:   # (with none the sum is exactly what it always was)
 		mult += float(GameCreatureAllies.setting("foe_hp")) * float(beasts)
+	if dead > 0:   # raised dead (GameRaiseDead), likewise
+		mult += float(GameRaiseDead.setting("foe_hp")) * float(dead)
 	var f := mult / foe_hp_mult
 	foe_hp_mult = mult
 	for e in enemies:
@@ -1588,7 +1601,7 @@ func _ally_act(ai: int) -> void:
 			if round_marks:
 				events.append({"type": "act", "by": ai, "manual": false, "fallback": true})
 	if plan.is_empty():   # a kept creature fights by its own nature (GameCreatureAllies), a companion by its class
-		plan = GameCreatureAllies.choose(self, ai) if allies[ai].has_meta("creature") else GameTactics.choose(self, ai)
+		plan = GameCreatureAllies.choose(self, ai) if beastly(allies[ai]) else GameTactics.choose(self, ai)   # (a raised servant on Auto too)
 	_ally_do(ai, plan)
 
 

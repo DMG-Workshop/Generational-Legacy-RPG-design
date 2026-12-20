@@ -246,7 +246,11 @@ func beast(by: int) -> bool:
 
 
 func _member_of(by: int) -> Dictionary:
-	if by < 0 or _party == null or by >= b.allies.size():
+	if by < 0 or by >= b.allies.size():
+		return {}
+	if b.allies[by].has_meta("undead_entry"):   # a raised servant (GameRaiseDead) keeps its Auto switch on its own entry
+		return b.allies[by].get_meta("undead_entry")
+	if _party == null:
 		return {}
 	return _party.member(str(b.allies[by].get_meta("companion", "")))
 

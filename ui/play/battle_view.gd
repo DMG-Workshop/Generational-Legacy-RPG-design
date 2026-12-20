@@ -568,7 +568,8 @@ func _build_ally(a: GameHeir) -> Dictionary:
 	var root := Control.new()
 	root.size = Vector2(110, 172)
 	var beast := a.has_meta("creature")   # a kept creature beside the party (GameCreatureAllies): its own sprite, turned to the foes
-	var tex := SpriteArt.creature_ally(str(a.get_meta("species", ""))) if beast else SpriteArt.figure(a)
+	var risen := a.has_meta("undead")   # a raised servant (GameRaiseDead): the foe's own sprite, turned and pale
+	var tex := SpriteArt.creature_ally(str(a.get_meta("species", ""))) if beast else (SpriteArt.undead_ally(str(a.get_meta("species", ""))) if risen else SpriteArt.figure(a))
 	var pose: Control = null
 	var body := ColorRect.new()
 	var by := ally_nodes.size()   # this companion's index: the figures are built in party order
@@ -2612,7 +2613,7 @@ func _fx(action: String, element: String, from_body: Control, at_body: Control, 
 ## The style of a plain blow by `by` (the heir below 0, else a companion): the weapon kind in their hand, or no weapon.
 func _blow_style(by: int) -> String:
 	var u: Variant = d.heir if by < 0 else (b.allies[by] if by < b.allies.size() else null)
-	if not (u is GameHeir) or (u as GameHeir).has_meta("creature"):   # (a kept creature lunges as a foe does, no weapon)
+	if not (u is GameHeir) or GameBattle.beastly(u as GameHeir):   # (a kept creature or a raised servant lunges as a foe does, no weapon)
 		return ""
 	return BattleMoves.weapon_style(GameFeats.weapon_kind(GameFeats.held_weapon(u)))
 
@@ -2900,6 +2901,7 @@ func _show_result() -> void:
 		v.add_child(l)
 	_pop_loot(LootPop.gained(pack_before, d.heir.inventory), foot)   # what a slain legend left, straight into the pack
 	_loot_pack = d.heir.inventory.duplicate()
+	_raise_choice(v, foot)   # a necromancer heir may raise one of the slain (nothing for any other heir)
 	if d.loot.is_empty():
 		_end_foot(foot)
 	elif "ground_loot" in app and app.ground_loot:   # a fight on the open world: the spoils are left on the ground, not searched here
@@ -2911,6 +2913,56 @@ func _show_result() -> void:
 		_loot_done(v, foot, null, GamePlague.bot_loot(d), "Auto-battle: ")
 	else:
 		_loot_choice(v, foot)
+	_fit_result.call_deferred()
+
+
+## A necromancer heir's choice after a won fight (GameRaiseDead): a Raise button for each kind of slain foe that can be raised
+## while there is room, and a word on those that cannot. One raised, the choice is gone (one a fight). Nothing is drawn for a
+## heir who is no necromancer.
+func _raise_choice(v: VBoxContainer, foot: VBoxContainer) -> void:
+	if d.raise_offer.is_empty():
+		return
+	var box := VBoxContainer.new()
+	box.name = "RaiseDead"
+	box.add_theme_constant_override("separation", 6)
+	foot.add_child(box)
+	var can := GameRaiseDead.choices(d)
+	var room := d.undead.size() < GameRaiseDead.cap(d)
+	var head := Kit.label(GameRaiseDead.text("offer_head" if room else "offer_full", {"h": d.heir.name, "n": d.undead.size(), "cap": GameRaiseDead.cap(d)}), 15, Kit.ACCENT if room else Kit.dim())
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(head)
+	if not room:
+		return
+	var why_lines: Array = []
+	for row in d.raise_offer:
+		if str(row["why"]) != "" and str(row["why"]) not in why_lines:
+			why_lines.append(str(row["why"]))
+	for w in why_lines:
+		var wl := Kit.label(str(w), 13, Kit.dim())
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(wl)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 6)
+	box.add_child(flow)
+	for row in can:
+		var foe := int(row["foe"])
+		var rb := Kit.button(GameRaiseDead.text("raise_button", {"foe": str(row["name"])}), func(): _raise(v, foot, box, foe), Vector2(0, 40))
+		rb.name = "Raise_%d" % foe
+		rb.tooltip_text = GameRaiseDead.text("raise_tip")
+		flow.add_child(rb)
+
+
+func _raise(v: VBoxContainer, foot: VBoxContainer, box: Control, foe: int) -> void:
+	var line := GameRaiseDead.raise(d, foe)
+	if line == "":
+		return
+	foot.remove_child(box)
+	box.queue_free()
+	var l := Kit.label(line, 16, Kit.good())
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(l)
+	app.autosave()
 	_fit_result.call_deferred()
 
 

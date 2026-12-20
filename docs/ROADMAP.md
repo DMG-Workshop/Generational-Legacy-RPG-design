@@ -34,6 +34,7 @@ Every open note in this file and the other docs was checked against the code on 
 
 **Combat and creatures**
 - Kept creatures following the heir and fighting beside the party, a familiar that fights (48, 55, 56, 118). L
+- Raised dead follow-ups: town reactions (guards, people) to a heir with undead; the dead walking behind the heir in the open world; replay ops for the post-battle choices (search, leave, raise). S to M each
 - Cross-realm pairs outside the breeding families (58). S
 - Breeding: choosing pairs and naming lines (S); shipped hybrids with art (M) (57).
 - Ranged attacks, areas, sight and shoves wired into play (`GameReach`, docs/REACH.md). L
