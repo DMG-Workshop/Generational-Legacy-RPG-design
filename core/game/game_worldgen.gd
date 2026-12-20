@@ -822,13 +822,25 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 	var packed: int = chunk.tiles[slot]
 	if packed != 0:
 		return [_names[(packed >> 32) & 0xFF], ((packed >> 16) & 0xFFFF) - SURF_OFFSET, _names[(packed >> 40) & 0xFF], (packed & 0xFFFF) - SURF_OFFSET]
+	var out := _compute_surface(seed_value, x, z, _links(seed_value))
+	_remember(chunk, slot, out)
+	return out
+
+
+## The main thread's memo of the far land's crossings (`_link_memo`) for a seed and the far generation in force: let go when either changes
+## or it grows past LINK_MEMO_KEEP (it holds nothing the seed does not give). Main thread only.
+static func _links(seed_value: int) -> Dictionary:
 	if _link_memo.size() > LINK_MEMO_KEEP or _link_memo_seed != seed_value or _link_memo_gen != GameFarLand.gen_now():
 		_link_memo = {}
 		_link_memo_seed = seed_value
 		_link_memo_gen = GameFarLand.gen_now()
-	var out := _compute_surface(seed_value, x, z, _link_memo)
-	_remember(chunk, slot, out)
-	return out
+	return _link_memo
+
+
+## What a worker working out a chunk (`surface_chunk_values`) is handed for the far land's crossings: every one its tiles can ask, judged
+## here on the main thread once for all the chunks near them (GameFarLand.memo_for), so no worker judges a cell. Main thread only.
+static func chunk_memo(seed_value: int, cx: int, cz: int) -> Dictionary:
+	return GameFarLand.memo_for(seed_value, GameFarLand.settings(), Rect2i(cx << SURF_SHIFT, cz << SURF_SHIFT, SURF_SIDE, SURF_SIDE), _links(seed_value))
 
 
 ## One tile's surface worked out from the seed alone, kept nowhere: [biome, height, body, lake depth]. Pure (it reads the data and the spatial
@@ -928,13 +940,15 @@ static func prepare_threads() -> void:
 
 ## The surface of every tile of one 16 x 16 chunk (row by row, `SURF_SIDE` squared entries, each [biome, height, body, depth]), worked out from
 ## the seed alone and touching no static it writes: the same as asking `_surface` tile by tile, whoever calls it and whenever. Safe on a
-## worker thread after `prepare_threads`. `going` (optional, asked before each row) says whether to go on: [] when it said no.
-static func surface_chunk_values(seed_value: int, cx: int, cz: int, going: Callable = Callable()) -> Array:
+## worker thread after `prepare_threads`. `going` (optional, asked before each row) says whether to go on: [] when it said no. `memo`
+## (optional: `chunk_memo`, made on the main thread for this chunk alone) holds the far land's crossings near it; it only saves time.
+static func surface_chunk_values(seed_value: int, cx: int, cz: int, going: Callable = Callable(), memo: Variant = null) -> Array:
 	var out: Array = []
 	out.resize(SURF_SIDE * SURF_SIDE)
 	var x0 := cx << SURF_SHIFT
 	var z0 := cz << SURF_SHIFT
-	var memo := {}   # (the far land's crossings near the chunk, judged once for its tiles: this call's own, never a static)
+	if memo == null:
+		memo = {}   # (the far land's crossings near the chunk, judged once for its tiles: this call's own, never a static)
 	for dz in SURF_SIDE:
 		if going.is_valid() and not bool(going.call()):
 			return []

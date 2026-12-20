@@ -20,7 +20,7 @@ const SEEDED := {5: 1484814768, 1234: 1577101847, 77: 1642749357}
 # before them sees exactly the far land it had. FAR is a new game's (GameFarLand.CURRENT: broader continents and land bridges); regenerate
 # it (only for a change to that generation's land) from this suite's FAIL lines.
 const FAR_OLD := {5: 237721719, 1234: 1412454821, 77: 1443826636}
-const FAR := {5: 1222023048, 1234: 1075112469, 77: 2068705267}
+const FAR := {5: 579551816, 1234: 1435529469, 77: 1770665154}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
@@ -481,7 +481,7 @@ func test_data() -> void:
 	g0["continent_octaves"] = 5
 	var br: Dictionary = g0["bridges"]
 	for c in [["cell", 100.0], ["max_gap", 10000.0], ["apart", 5000.0], ["deep", 0.1], ["step", 2.0], ["side", 0.0], ["share", 1.5], ["half_min", 1.0], ["half_max", 200.0], ["edge", 0.0],
-			["land", 0.5], ["land_top", 0.01], ["lift", -1.0], ["tries", 0], ["share", "half"]]:
+			["land", 0.5], ["land_top", 0.01], ["lift", -1.0], ["tries", 0], ["share", "half"], ["shoal", 0.05], ["shoal", 0.9]]:
 		var was: Variant = br[c[0]]
 		br[c[0]] = c[1]
 		ok(not GameWorldGen.validate().is_empty(), "far_gens[0].bridges.%s of %s is refused" % [c[0], str(c[1])])

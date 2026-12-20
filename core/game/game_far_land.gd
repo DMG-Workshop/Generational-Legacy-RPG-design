@@ -12,19 +12,20 @@
 ## breaking into one-tile ponds (the home map keeps its own rivers, straight runs and all: its land is locked). The nodes on the land are its
 ## biome tables. The places of the far world (GameFarPlaces, stage 7) are runtime places of GameWorldGen: `surface` levels a town's ground to its own height.
 ## GENERATIONS: the far land a dynasty sees is the one of its `GameDynasty.far_gen` (GameWorldGen.use_far puts it in force, `_gen` here): 0 is
-## `settings.far` exactly, as every save from before it has it; generation n is that with the keys of `settings.far_gens[0..n-1]` laid over it
-## in turn (`settings()`). Generation 1 (CURRENT, every new game) has broader continents (a larger, finer-octaved continent field cut higher:
-## fewer landmasses, wider, more sea between them) and LAND BRIDGES (`bridges`). The world is cut into square cells (`cell` tiles a side);
-## each cell tries a few keyed points in shallow sea and runs a line through each along the slope of the continent field, shore to shore
-## (`_crossing`): a CROSSING when the sea it crosses is at most `max_gap` tiles, both ends run on to firm land (`land_top`), there is sea
-## either side of it (a channel, not the head of a bay), its middle lies in the cell (so it is the cell's own) and it keeps clear of the home
-## map's sea and of the rim's. A cell keeps its first crossing unless a cell before it already has the same one (`apart`). A keyed roll
-## (`share`) makes a crossing a bridge (a band `half_min` to `half_max` tiles either side of the line, wandering up to `wiggle` tiles, raised
-## to land `land` over its sea and blended to the sea over `edge` tiles: a beach) or leaves it a STRAIT (sea: a boat or, for now, the
-## airship). Far-apart continents have no crossing: open sea. Bridges are low and flat (the rugged and hot fields are gated off below
-## land_gate_from), lifted `lift` so no hole of sea is left in them and kept free of lakes and rivers. A tile asks only the few cells whose
-## crossing could reach it and judges them from the continent field alone, so this too is a pure function of the seed and the tile, with
-## nothing kept but an optional per-batch memo (`bridge_at`; `links_in` lists the crossings of a rectangle for the tests).
+## `settings.far` exactly, as every save from before it has it; generation n is that with the keys of `settings.far_gens[0..n-1]` laid over it in
+## turn (`settings()`). Generation 1 (CURRENT, every new game) has broader continents (a larger, finer-octaved continent field cut higher: fewer
+## landmasses, wider, more sea between them) and LAND BRIDGES (`bridges`). The world is cut into square cells (`cell` tiles a side); each cell
+## tries a few keyed points in shallow sea and runs a line through each along the slope of the continent field, shore to shore (`_crossing`): a
+## CROSSING when the sea it crosses is at most `max_gap` tiles, both ends run on to firm land (`land_top`), there is sea either side of it (a
+## channel, not the head of a bay), its middle lies in the cell (so it is the cell's own) and it keeps clear of the home map's sea and of the
+## rim's. A cell keeps its first crossing unless a cell before it already has the same one (`apart`). A crossing of shallow sea (no deeper than
+## `shoal`, where the land's bumps may stand dry) is a bridge; a keyed roll (`share`) makes a deeper one a bridge (a band `half_min` to
+## `half_max` tiles either side of the line, wandering up to `wiggle` tiles, raised to land `land` over its sea and blended to the sea over
+## `edge` tiles: a beach) or leaves it a STRAIT (sea, for sure where it is deepest: a boat or, for now, the airship). Far-apart continents have
+## no crossing: open sea. Bridges are low and flat (the rugged and hot fields are gated off below land_gate_from), lifted `lift` so no hole of
+## sea is left in them and kept free of lakes and rivers. A tile asks only the few cells whose crossing could reach it and judges them from the
+## continent field alone, so this too is a pure function of the seed and the tile, with nothing kept but an optional per-batch memo (`bridge_at`;
+## `links_in` lists the crossings of a rectangle for the tests).
 class_name GameFarLand
 extends RefCounted
 
@@ -71,10 +72,15 @@ static func use(gen: int) -> void:
 
 ## The settings of the far land in force: settings.far for generation 0, else that with settings.far_gens laid over it.
 static func settings() -> Dictionary:
-	if _gen <= 0:
+	return settings_of(_gen)
+
+
+## The settings of far land generation `gen` (whichever is in force): settings.far for 0, else that with settings.far_gens laid over it.
+static func settings_of(gen: int) -> Dictionary:
+	if gen <= 0:
 		return GameWorldGen.setting("far")
 	GameWorldGen.data()   # (which builds _sets with the data)
-	return _sets[clampi(_gen, 0, _sets.size() - 1)]
+	return _sets[clampi(gen, 0, _sets.size() - 1)]
 
 
 ## Works the settings of every generation out from the data's settings (GameWorldGen.data calls it as the data loads).
@@ -111,9 +117,9 @@ static func ground_at(seed_value: int, x: int, z: int, memo: Variant = null) -> 
 	var fx := float(x)
 	var fz := float(z)
 	var land := _land(seed_value, fx, fz, f, memo)
-	var e := land.x
+	var e: float = land[0]
 	var fields := _fields(seed_value, fx, fz, f, e)
-	return _height(seed_value, fx, fz, f, e, float(fields[0]), float(fields[1]), land.y)
+	return _height(seed_value, fx, fz, f, e, float(fields[0]), float(fields[1]), float(land[1]))
 
 
 ## [rugged, hot]: the relief and the hot-spot fields at a point, both gated to the land.
@@ -170,9 +176,9 @@ static func biome_at(seed_value: int, x: int, z: int, memo: Variant = null) -> S
 	var fx := float(x)
 	var fz := float(z)
 	var land := _land(seed_value, fx, fz, f, memo)
-	var e := land.x
+	var e: float = land[0]
 	var fields := _fields(seed_value, fx, fz, f, e)
-	var h := _height(seed_value, fx, fz, f, e, float(fields[0]), float(fields[1]), land.y)
+	var h := _height(seed_value, fx, fz, f, e, float(fields[0]), float(fields[1]), float(land[1]))
 	return biome_of(seed_value, fx, fz, e, float(fields[0]), float(fields[1]), f, h, memo)
 
 
@@ -183,11 +189,11 @@ static func kind_at(seed_value: int, x: int, z: int, memo: Variant = null) -> St
 	var fx := float(x)
 	var fz := float(z)
 	var land := _land(seed_value, fx, fz, f, memo)
-	var e := land.x
+	var e: float = land[0]
 	if e < 0.0:
 		return "water"
 	var fields := _fields(seed_value, fx, fz, f, e)
-	var h := _height(seed_value, fx, fz, f, e, float(fields[0]), float(fields[1]), land.y)
+	var h := _height(seed_value, fx, fz, f, e, float(fields[0]), float(fields[1]), float(land[1]))
 	return biome_of(seed_value, fx, fz, e, float(fields[0]), float(fields[1]), f, h, memo)
 
 
@@ -217,11 +223,11 @@ static func _work(seed_value: int, x: int, z: int, places: bool, town: Dictionar
 	var fz := float(z)
 	var sea := float(GameWorldGen.setting("sea_level"))
 	var land := _land(seed_value, fx, fz, f, memo)
-	var e := land.x
+	var e: float = land[0]
 	var fields := _fields(seed_value, fx, fz, f, e)
 	var rug: float = fields[0]
 	var hot: float = fields[1]
-	var h := _height(seed_value, fx, fz, f, e, rug, hot, land.y)
+	var h := _height(seed_value, fx, fz, f, e, rug, hot, float(land[1]))
 	var biome := biome_of(seed_value, fx, fz, e, rug, hot, f, h, memo)
 	var near := NO_ANCHOR
 	if not town.is_empty():   # (one town alone, as _near_place would find it: its ground reaches twice its radius)
@@ -237,7 +243,7 @@ static func _work(seed_value: int, x: int, z: int, places: bool, town: Dictionar
 			var k := clampf((float(near["dist"]) - r) / r, 0.0, 1.0)
 			k = k * k * (3.0 - 2.0 * k)
 			h = lerpf(float(a["ground"]), h, k)
-	var wet := _water(seed_value, x, z, h, _lift(f, e, rug, hot), near, places, land.y)
+	var wet := _water(seed_value, x, z, h, _lift(f, e, rug, hot), near, places, float(land[1]))
 	h = float(wet[0])
 	var body := str(wet[1])
 	var final := clampi(int(round(h)), 0, int(GameWorldGen.setting("max_height")))
@@ -342,7 +348,7 @@ static func _river_field(seed_value: int, x: float, z: float, scale: float, octa
 ## level, with the sea forced in round the home map and along the rim of the world, and the land bridges of the generation raised over it.
 ## `f` is settings() (or a copy of it); in generation 0 this is `continent` alone.
 static func elevation(seed_value: int, fx: float, fz: float, f: Dictionary, memo: Variant = null) -> float:
-	return _land(seed_value, fx, fz, f, memo).x
+	return float(_land(seed_value, fx, fz, f, memo)[0])
 
 
 ## Whether the land at a point stands at `level` or more (elevation >= level). A bridge raises the sea to `land` and no higher, so over that
@@ -354,21 +360,23 @@ static func land_over(seed_value: int, fx: float, fz: float, f: Dictionary, leve
 
 
 ## [elevation, bridge]: the land at a point (as `elevation`) and how much of a land bridge's lift and calm it has (0 to 1: the bridge's
-## strength, faded out as the land under it rises from `land` to `land_top`, so the ground it meets on a shore is the shore's own).
-static func _land(seed_value: int, fx: float, fz: float, f: Dictionary, memo: Variant = null) -> Vector2:
+## strength, faded out as the land under it rises from `land` to `land_top`, so the ground it meets on a shore is the shore's own). Two
+## floats in an Array, not a Vector2, whose 32-bit numbers would round the continent field: off the bridges, and in generation 0, the
+## elevation is the continent field to the last bit.
+static func _land(seed_value: int, fx: float, fz: float, f: Dictionary, memo: Variant = null) -> Array:
 	var e := continent(seed_value, fx, fz, f)
 	if not f.has("bridges"):
-		return Vector2(e, 0.0)
+		return [e, 0.0]
 	var b: Dictionary = f["bridges"]
 	var top := float(b["land_top"])
 	if e >= top:
-		return Vector2(e, 0.0)
+		return [e, 0.0]
 	var s := bridge_at(seed_value, fx, fz, f, 0.0, memo)
 	if s <= 0.0:
-		return Vector2(e, 0.0)
+		return [e, 0.0]
 	var low := float(b["land"])
 	var out := lerpf(e, low, s) if e < low else e
-	return Vector2(out, s * (1.0 - smoothstep(low, top, e)))
+	return [out, s * (1.0 - smoothstep(low, top, e))]
 
 
 ## The continent field alone (no bridge): cut at a level, with the sea forced in round the home map and along the rim of the world.
@@ -398,7 +406,7 @@ static func bridge_at(seed_value: int, fx: float, fz: float, f: Dictionary, wide
 	var b: Dictionary = f["bridges"]
 	var g := float(b["cell"])
 	var reach := float(b["half_max"]) + float(b["edge"]) + float(b["wiggle"]) + widen
-	var room := float(b["max_gap"]) * 0.5 + float(b["land_run"]) + reach   # (a crossing runs no further than this from its middle, in its own cell)
+	var room := _room(b, widen)
 	var m: Dictionary = memo if memo != null else {}
 	var a0 := floori((fx - room) / g)
 	var a1 := floori((fx + room) / g)
@@ -417,7 +425,7 @@ static func bridge_at(seed_value: int, fx: float, fz: float, f: Dictionary, wide
 				if m.has(key):
 					l = m[key]
 				else:
-					l = link(seed_value, f, a, c)
+					l = link(seed_value, f, a, c, m)
 					m[key] = l
 				if str(l.get("kind", "")) == "bridge":
 					near.append(l)
@@ -434,6 +442,34 @@ static func bridge_at(seed_value: int, fx: float, fz: float, f: Dictionary, wide
 		if off < half + float(b["edge"]):
 			s = maxf(s, 1.0 - smoothstep(half, half + float(b["edge"]), off))
 	return s
+
+
+## How far from a point a cell's crossing can reach it (tiles): it runs no further than this from its middle, which lies in its own cell.
+static func _room(b: Dictionary, widen: float = 0.0) -> float:
+	return float(b["max_gap"]) * 0.5 + float(b["land_run"]) + float(b["half_max"]) + float(b["edge"]) + float(b["wiggle"]) + widen
+
+
+## A memo for `bridge_at` over the tiles of `rect` (and the beach's look round them) holding the crossing (`link`) of every cell they can
+## ask, each taken from `from` (a memo kept longer: the main thread's) or worked out into it. GameChunkStream hands one to each chunk it puts
+## on a worker, so the worker judges no cell itself; the crossings in it are never changed, only read. Main thread only (it writes `from`).
+static func memo_for(seed_value: int, f: Dictionary, rect: Rect2i, from: Dictionary) -> Dictionary:
+	var out := {}
+	if not f.has("bridges"):
+		return out
+	var b: Dictionary = f["bridges"]
+	var g := float(b["cell"])
+	var room := _room(b) + float(f["beach_width"]) + 2.0
+	for c in range(floori((float(rect.position.y) - room) / g), floori((float(rect.end.y - 1) + room) / g) + 1):
+		for a in range(floori((float(rect.position.x) - room) / g), floori((float(rect.end.x - 1) + room) / g) + 1):
+			var key := GameWorldGen.tile_key(a, c)
+			var l: Dictionary
+			if from.has(key):
+				l = from[key]
+			else:
+				l = link(seed_value, f, a, c, from)
+				from[key] = l
+			out[key] = l
+	return out
 
 
 ## A cell's `k`th point: somewhere in the middle of the cell (`spread` of a cell in from each side), by keyed numbers.
@@ -461,23 +497,55 @@ static func _offset(seed_value: int, b: Dictionary, a: int, c: int, p: Vector2, 
 ## `land_top` or more), gap (tiles of sea crossed), at (where it was found, in the sea), mid, half (a bridge's half width), cell ([a, c])}.
 ## A cell's crossing (`_find`) is dropped when one of the four cells before it (the row above and the one to its left) found a crossing
 ## whose middle lies within `apart` tiles of its own: the same strait found twice, kept once (so a strait is never also a bridge, and no
-## two bridges run side by side). A keyed roll (`share`) makes it a bridge, else a strait. A pure function of the seed and the cell,
+## two bridges run side by side). A crossing of sea no deeper than `shoal` is a bridge; a deeper one a bridge by a keyed roll (`share`),
+## else a strait (sea for sure where it is deepest: `deepest`, `depth`). A pure function of the seed and the cell,
 ## judged from the continent field alone (no bridge raises another's ends).
-static func link(seed_value: int, f: Dictionary, a: int, c: int) -> Dictionary:
+## `memo` (optional, as bridge_at's) keeps each cell's `_find`, which its neighbours ask again: it changes nothing but the time.
+static func link(seed_value: int, f: Dictionary, a: int, c: int, memo: Variant = null) -> Dictionary:
 	if not f.has("bridges"):
 		return {}
 	var b: Dictionary = f["bridges"]
-	var l := _find(seed_value, f, b, a, c)
+	var l := _found(seed_value, f, b, a, c, memo)
 	if l.is_empty():
 		return {}
+	l = l.duplicate()   # (the memo's copy stays as `_find` gave it)
 	var mid: Vector2 = l["mid"]
 	for o in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0)]:
-		var other := _find(seed_value, f, b, a + o.x, c + o.y)
+		var other := _found(seed_value, f, b, a + o.x, c + o.y, memo)
 		if not other.is_empty() and mid.distance_to(other["mid"]) < float(b["apart"]):
 			return {}
-	l["kind"] = "bridge" if GameWorldGen._lat(seed_value, T_BRIDGE + 2, a, c) < float(b["share"]) else "strait"
+	# How deep the sea between the shores goes (sampled every `step`): sea no deeper than `shoal` is shallow enough for the far land's bumps
+	# to stand dry in it here and there (a shoal, not open water), so it is always a bridge; a deeper crossing is a bridge or a strait by
+	# the keyed roll, and a strait is sea for sure where it is deepest.
+	var sa: Vector2 = l["shore_a"]
+	var sb: Vector2 = l["shore_b"]
+	var n := maxi(2, ceili(sa.distance_to(sb) / float(b["step"])))
+	var low := 0.0
+	var deepest: Vector2 = l["at"]
+	for i in range(1, n):
+		var at := sa.lerp(sb, float(i) / float(n))
+		var e := continent(seed_value, at.x, at.y, f)
+		if e < low:
+			low = e
+			deepest = at
+	l["deepest"] = deepest
+	l["depth"] = -low
+	l["kind"] = "bridge" if -low < float(b["shoal"]) or GameWorldGen._lat(seed_value, T_BRIDGE + 2, a, c) < float(b["share"]) else "strait"
 	l["half"] = lerpf(float(b["half_min"]), float(b["half_max"]), GameWorldGen._lat(seed_value, T_BRIDGE + 3, a, c))
 	l["cell"] = [a, c]
+	return l
+
+
+## `_find` for a cell, kept in `memo` (a Dictionary, or null for none) under the cell as a Vector2i (bridge_at keeps `link`s under an int).
+static func _found(seed_value: int, f: Dictionary, b: Dictionary, a: int, c: int, memo: Variant) -> Dictionary:
+	if memo == null:
+		return _find(seed_value, f, b, a, c)
+	var m: Dictionary = memo
+	var key := Vector2i(a, c)
+	if m.has(key):
+		return m[key]
+	var l := _find(seed_value, f, b, a, c)
+	m[key] = l
 	return l
 
 
@@ -537,7 +605,7 @@ static func _crossing(seed_value: int, f: Dictionary, b: Dictionary, p: Vector2,
 	var across := Vector2(-dir.y, dir.x) * maxf(float(b["side"]) * (up + down), float(b["step"]))
 	if continent(seed_value, p.x + across.x, p.y + across.y, f) >= 0.0 or continent(seed_value, p.x - across.x, p.y - across.y, f) >= 0.0:
 		return {}   # land beside the crossing: a bay or an inlet, not a channel between two shores
-	return {"a": end_a, "b": end_b, "gap": up + down, "at": p, "mid": mid}
+	return {"a": end_a, "b": end_b, "gap": up + down, "at": p, "mid": mid, "shore_a": p + dir * up, "shore_b": p - dir * down}
 
 
 ## How far a point lies from the rim of the world (tiles).
@@ -601,9 +669,10 @@ static func links_in(seed_value: int, f: Dictionary, rect: Rect2i) -> Array:
 	if not f.has("bridges"):
 		return out
 	var g := float(f["bridges"]["cell"])
+	var memo := {}
 	for c in range(floori(float(rect.position.y) / g), floori(float(rect.end.y - 1) / g) + 1):
 		for a in range(floori(float(rect.position.x) / g), floori(float(rect.end.x - 1) / g) + 1):
-			var l := link(seed_value, f, a, c)
+			var l := link(seed_value, f, a, c, memo)
 			if not l.is_empty():
 				out.append(l)
 	return out
@@ -636,7 +705,7 @@ const KEYS := ["continent_scale", "continent_octaves", "continent_cut", "contine
 		"climate_scale", "climate_octaves", "relief_scale", "relief_octaves", "hot_scale", "hot_octaves", "rugged_from", "rugged_to", "rugged_lift", "rugged_amp", "flat_amp",
 		"hot_from", "hot_to", "hot_lift", "land_gate_from", "land_gate_to", "volcanic_at", "mountains_at", "hills_at", "coast_band", "tundra_below", "swamp_above", "swamp_warmer", "forest_above",
 		"beach_rise", "beach_width", "river_warp", "river_warp_scale", "river_min_half", "river_max_half", "river_end", "river_valley"]
-const BRIDGE_KEYS := ["cell", "spread", "tries", "apart", "deep", "step", "max_gap", "land_run", "side", "share", "half_min", "half_max", "edge", "wiggle", "wiggle_scale", "land", "land_top", "lift"]
+const BRIDGE_KEYS := ["cell", "spread", "tries", "apart", "deep", "step", "max_gap", "land_run", "side", "share", "half_min", "half_max", "edge", "wiggle", "wiggle_scale", "land", "land_top", "lift", "shoal"]
 
 
 static func validate(s: Dictionary) -> Array:
@@ -722,4 +791,6 @@ static func _check_bridges(f: Dictionary, what: String) -> Array:
 		bad.append("worldgen.json: %s.land must be above 0 and no more than land_gate_from (a bridge is low and flat), land_top above land" % what)
 	if float(b["lift"]) < 0.0 or float(b["lift"]) + float(f["coast_lift"]) * smoothstep(0.0, float(f["coast_rise"]), float(b["land"])) + 2.5 < float(f["flat_amp"]):
 		bad.append("worldgen.json: %s.lift must be 0 or more and keep a bridge's bumps (flat_amp) over the sea" % what)
+	if float(b["shoal"]) <= 0.0 or float(b["shoal"]) * float(f["sea_floor"]) < 3.0 + float(f["flat_amp"]) or -float(b["shoal"]) <= float(b["deep"]):
+		bad.append("worldgen.json: %s.shoal must be deep enough that no bump of the far land (flat_amp) stands dry over it (shoal x sea_floor at least 3 + flat_amp), and above deep" % what)
 	return bad
