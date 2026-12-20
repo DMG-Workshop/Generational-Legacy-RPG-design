@@ -61,3 +61,35 @@ static func uses_an(word: String) -> bool:
 ## "the Keeper of the Blood" stays "The Keeper of the Blood", unlike String.capitalize).
 static func cap_first(s: String) -> String:
 	return s if s == "" else s.substr(0, 1).to_upper() + s.substr(1)
+
+
+static var _key_ref: RegEx
+## The player's own keys for the open world's actions, {action: [key names]}, set by the input side when it installs
+## them (WorldInput.install); empty, an action's keys are the data's (data/ui/input.json).
+static var player_keys: Dictionary = {}
+static var _data_keys: Dictionary = {}   # the data's actions, read once
+
+
+## The key an open-world action is on now, for a line of help ("E"), or "" when it has none.
+static func key_of(action: String) -> String:
+	var keys: Variant = player_keys.get(action, null)
+	if typeof(keys) != TYPE_ARRAY:
+		if _data_keys.is_empty():
+			_data_keys = GameData.load_json("res://data/ui/input.json").get("actions", {})
+		keys = (_data_keys.get(action, {}) as Dictionary).get("keys", [])
+	return str(keys[0]) if not (keys as Array).is_empty() else ""
+
+
+## Fills each {key_<action>} in a line of help with the key that action is on now, so a hint names the key the player
+## presses even after they change it: "press Use ({key_world_interact})" -> "press Use (E)". An unknown action is left.
+static func fill_keys(line: String) -> String:
+	if not "{key_" in line:
+		return line
+	if _key_ref == null:
+		_key_ref = RegEx.create_from_string("\\{key_(world_\\w+)\\}")
+	var out := line
+	for m in _key_ref.search_all(line):
+		var k := key_of(m.get_string(1))
+		if k != "":
+			out = out.replace(m.get_string(0), k)
+	return out

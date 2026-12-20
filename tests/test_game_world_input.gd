@@ -100,6 +100,29 @@ func test_reach() -> void:
 		if a["keys"].size() >= 2 and not a["pad_buttons"].is_empty() and not a["pad_axes"].is_empty():
 			moves += 1
 	ok(moves == 4, "moving is on WASD, the arrows, the d-pad and the left stick")
+	var acts: Dictionary = WorldInput.data()["actions"]
+	ok(acts["world_interact"]["keys"] == ["E"] and acts["world_interact"]["pad_buttons"] == ["a"], "Use is on E and the pad's A")
+	ok(acts["world_dig"]["keys"] == ["F"] and acts["world_dig"]["pad_buttons"] == ["x"], "Dig is on F and the pad's X")
+	var owner := {}
+	var shared: Array = []
+	for action in WorldInput.actions():
+		for k in acts[action].get("keys", []):
+			if owner.has(str(k)):
+				shared.append("%s: %s and %s" % [k, owner[k], action])
+			owner[str(k)] = action
+	ok(shared.is_empty(), "no two open-world actions share a key: %s" % str(shared))
+	ok(owner.get("E", "") == "world_interact" and owner.get("F", "") == "world_dig", "E does Use and nothing else, F digs and nothing else")
+	var was: Dictionary = GameText.player_keys
+	GameText.player_keys = {}
+	ok(GameText.fill_keys("Use ({key_world_interact}), Dig ({key_world_dig})") == "Use (E), Dig (F)", "a line of help names the keys from the data")
+	GameText.player_keys = {"world_interact": ["Kp 5"]}
+	ok(GameText.fill_keys("Use ({key_world_interact})") == "Use (Kp 5)", "and the player's own key once the input side has told it")
+	GameText.player_keys = was
+	ok(GameText.fill_keys("({key_world_nothing})") == "({key_world_nothing})", "and leaves an action that is not one, so the hole is seen")
+	var bad := WorldInput.data().duplicate(true)
+	WorldInput.data()["actions"]["world_dig"]["was_keys"] = ["F"]
+	ok(str(WorldInput.validate()).contains("was_key"), "a was_key that is still the action's own is found")
+	WorldInput._cache = bad
 
 
 func test_install() -> void:
@@ -185,8 +208,11 @@ func test_events() -> void:
 	await _mouse(MOUSE_BUTTON_RIGHT, true)
 	ok(not Input.is_action_pressed("world_build"), "the right mouse button no longer builds (it walks and opens a thing's menu)")
 	await _mouse(MOUSE_BUTTON_RIGHT, false)
+	await _key(KEY_F, true)
+	ok(Input.is_action_pressed("world_dig") and not Input.is_action_pressed("world_interact"), "F digs too, and does not use")
+	await _key(KEY_F, false)
 	await _key(KEY_E, true)
-	ok(Input.is_action_pressed("world_dig"), "E digs too")
+	ok(Input.is_action_pressed("world_interact") and not Input.is_action_pressed("world_dig"), "E uses, and does not dig")
 	await _key(KEY_E, false)
 
 

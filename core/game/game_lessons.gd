@@ -90,7 +90,7 @@ static func validate() -> Array:
 			bad.append("lessons.json: %s needs pages" % id)
 			continue
 		for p in pages:
-			if str(p) == "" or str(p).length() > page_max:
+			if str(p) == "" or GameText.fill_keys(str(p)).length() > page_max:   # as read, its {key_<action>} a key
 				bad.append("lessons.json: a page of %s must be 1 to %d characters" % [id, page_max])
 	for t in TRIGGERS:
 		if t != "intro" and not used.has(t):

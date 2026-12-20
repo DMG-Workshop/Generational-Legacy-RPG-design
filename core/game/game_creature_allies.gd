@@ -151,12 +151,33 @@ static func shape_of(species: String) -> Dictionary:
 	return out
 
 
-static func _plain(gen: int, level: int) -> GameHeir:
+## An untrained body of `cls` and `race` (allies.json's class and race when "") at `level`.
+static func _plain(gen: int, level: int, cls: String = "", race: String = "") -> GameHeir:
 	var u := GameHeir.new()
-	u.class_id = str(setting("class"))
-	u.race_id = str(setting("race"))
+	u.class_id = cls if cls != "" else str(setting("class"))
+	u.race_id = race if race != "" else str(setting("race"))
 	u.gen = gen
 	u.level = maxi(1, level)
+	return u
+
+
+## A creature's fighting body at the heir's level, unhurt: `power` of an untrained `cls`/`race` body's stats (allies.json's
+## when ""), each of str, vit, agi and hp shaped by the creature's own data (shape_of). A kept creature's (unit) and a raised
+## dead foe's (GameRaiseDead.unit) are both built here; neither carries any meta yet.
+static func body(d: GameDynasty, sp: String, nm: String, power: float, cls: String = "", race: String = "") -> GameHeir:
+	var level := maxi(1, d.heir.level if d.heir != null else 1)
+	var u := _plain(d.gen, level, cls, race)
+	var shape := shape_of(sp)
+	var bonus := {"all_stats": power - 1.0, "str": float(shape["str"]) - 1.0, "vit": float(shape["vit"]) - 1.0,
+		"agi": float(shape["agi"]) - 1.0, "hp": 0.0}
+	u.archetype_bonus = bonus
+	# As a hireling's: VIT feeds health too, so set the health bonus that gives exactly the share wanted at any level.
+	var plain_hp := float(_plain(d.gen, level, cls, race).max_hp())
+	var mult := 1.0 + u.trait_total("max_hp")
+	bonus["hp"] = mult * (power * float(shape["hp"]) * plain_hp / float(u.max_hp()) - 1.0)
+	u.name = nm if nm != "" else str(GameCombat.creature_def(sp).get("name", sp))
+	u.lifespan = u.compute_lifespan()
+	u.full_heal()
 	return u
 
 
@@ -164,21 +185,7 @@ static func _plain(gen: int, level: int) -> GameHeir:
 ## end of one is whole for the next). Meta `creature` is its roster id and `species` its kind.
 static func unit(d: GameDynasty, e: Dictionary) -> GameHeir:
 	var sp := str(e.get("species", ""))
-	var level := maxi(1, d.heir.level if d.heir != null else 1)
-	var u := _plain(d.gen, level)
-	var shape := shape_of(sp)
-	var power := float(setting("power")) * stage_share(e)
-	var bonus := {"all_stats": power - 1.0, "str": float(shape["str"]) - 1.0, "vit": float(shape["vit"]) - 1.0,
-		"agi": float(shape["agi"]) - 1.0, "hp": 0.0}
-	u.archetype_bonus = bonus
-	# As a hireling's: VIT feeds health too, so set the health bonus that gives exactly the share wanted at any level.
-	var plain_hp := float(_plain(d.gen, level).max_hp())
-	var mult := 1.0 + u.trait_total("max_hp")
-	bonus["hp"] = mult * (power * float(shape["hp"]) * plain_hp / float(u.max_hp()) - 1.0)
-	var nm := str(e.get("name", ""))
-	u.name = nm if nm != "" else str(GameCombat.creature_def(sp).get("name", sp))
-	u.lifespan = u.compute_lifespan()
-	u.full_heal()
+	var u := body(d, sp, str(e.get("name", "")), float(setting("power")) * stage_share(e))
 	u.set_meta("creature", int(e.get("id", 0)))
 	u.set_meta("species", sp)
 	return u

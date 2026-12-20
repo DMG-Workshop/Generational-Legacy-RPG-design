@@ -714,6 +714,8 @@ func _far_layouts(gen: int, blocks: Array) -> String:
 const PLAN_DIGESTS := {
 	1: {"make": "23d1004101c005a22aa9f99b4661de1e", "home_w0": "24eea2a47101f72ef11ddff60f946f1a", "far": "f602a22435ebc779e411bd30b22b9d3b"},
 	2: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940"},
+	# 3 lays the towns out as 2 does (only the far land along the far roads differs, GameFarPlaces.ROADS_GEN): the same digests
+	3: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940"},
 }
 
 
@@ -731,15 +733,23 @@ func test_generations_pinned() -> void:
 	_dyn(5)
 
 
-## The saves: a new game is town_gen 2; a save founded with the first plans (town_gen 1, the authored home map: #292 to #294) keeps them,
+## The saves: a new game is town_gen 3 (the towns as 2 lays them, and walkable far roads); a save founded with the first plans (town_gen 1, the authored home map: #292 to #294) keeps them,
 ## its home towns and its far towns' masts exactly as #292 laid them out (taken from that code), and saves town_gen 1 again; a town_gen 1
 ## save with a home map laid out from the seed (founded since #294, when the towns were laid out as generation 2 lays them) is generation 2.
 func test_generations_saved() -> void:
-	ok(GameTownPlan.CURRENT == 2 and int(GameTownPlan.setting("version")) == GameTownPlan.CURRENT, "new games lay their towns out by the second plans")
+	ok(GameTownPlan.CURRENT == 3 and int(GameTownPlan.setting("version")) == GameTownPlan.CURRENT, "new games lay their towns out by the second plans, with walkable far roads (town_gen 3)")
 	var d := _dyn(77)
 	var now := _digest()
 	var dict := d.to_dict()
-	ok(int(dict.get("town_gen", 0)) == 2, "a new game saves town_gen 2")
+	ok(int(dict.get("town_gen", 0)) == 3, "a new game saves town_gen 3")
+	var loads := []   # [saved town_gen, saved world_gen, the generation it loads as]: every generation is kept as it was saved
+	for c in [[null, 0, 0], [0, 1, 0], [1, 0, 1], [1, 1, 2], [2, 0, 2], [2, 1, 2], [3, 0, 3], [3, 1, 3], [4, 1, 3], ["x", 1, 0]]:
+		if GameDynasty.load_town_gen(c[0], int(c[1])) != int(c[2]):
+			loads.append(c)
+	ok(loads.is_empty(), "each town_gen loads as itself (0 to 3; a town_gen 1 save with a seeded home map as 2; one from the future as 3): %s" % str(loads))
+	dict["town_gen"] = 2
+	var second := GameDynasty.from_dict(dict)
+	ok(second.town_gen == 2 and GameTownPlan.gen_now() == 2 and _digest() == now and int(second.to_dict().get("town_gen", 0)) == 2, "a town_gen 2 save keeps town_gen 2, its towns laid out as a new game's")
 	dict["town_gen"] = 1
 	var seeded := GameDynasty.from_dict(dict)
 	ok(seeded.town_gen == 2 and GameTownPlan.gen_now() == 2 and _digest() == now, "a town_gen 1 save on a home map laid out from the seed has the towns it was made with (town_gen %d)" % seeded.town_gen)
@@ -775,7 +785,7 @@ func test_generations_saved() -> void:
 	ok(bad.is_empty(), "seed 77, first plans: every far town's mast and the tile below it are on its streets: %s" % str(bad))
 	_dyn(77)
 	GameFarPlaces.follow(77, 0, 0)
-	ok(GameTownPlan.gen_now() == 2 and _digest() == now, "a new game again: the second plans")
+	ok(GameTownPlan.gen_now() == GameTownPlan.CURRENT and _digest() == now, "a new game again: the second plans (town_gen %d)" % GameTownPlan.gen_now())
 	p = GameFarTravel.place_of(77, "far:3:0:town:0")
 	ok(GameFarTravel.mast("far:3:0:town:0") == Vector2i(int(p["x"]), int(p["z"])) + GameTownPlan.far_mast(77, "far:3:0:town:0"), "and its far masts at their mast_spots")
 	ok(_digest() != towns, "(the first plans and the second lay seed 77's towns out differently)")

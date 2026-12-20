@@ -55,7 +55,7 @@ func _build_lesson(l: Dictionary) -> void:
 	title.name = "LessonTitle"
 	col.add_child(title)
 	col.add_child(_wrap(Kit.label(GameLessons.text("offer_head", {"name": a.get("name", ""), "title": a.get("title", "")}), 14, colour.lightened(0.4))))
-	var text := _wrap(Kit.label(str(pages[page]), 17, Kit.TEXT))
+	var text := _wrap(Kit.label(GameText.fill_keys(str(pages[page])), 17, Kit.TEXT))   # {key_<action>}: the key it is on now
 	text.name = "PageText"
 	text.custom_minimum_size.y = 96
 	col.add_child(text)

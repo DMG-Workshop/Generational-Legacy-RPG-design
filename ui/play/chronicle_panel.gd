@@ -645,7 +645,63 @@ func _fill_creatures() -> void:
 			box.add_child(slot)
 		else:
 			box.add_child(row)
+	_fill_undead(box, alive)
 	_fill_market(box, alive)
+
+
+## The dead a necromancer raised (GameRaiseDead), below the kept creatures: each with the years it has left and Release (a
+## second tap to be sure). Shown once there is one, or while the heir is a necromancer (for any other house, nothing).
+func _fill_undead(box: VBoxContainer, alive: bool) -> void:
+	if dynasty.undead.is_empty() and not GameRaiseDead.is_necromancer(dynasty.heir):
+		return
+	var cap := GameRaiseDead.cap(dynasty)
+	var head := Kit.label(GameRaiseDead.text("head", {"n": dynasty.undead.size(), "cap": cap}) if cap > 0 else GameRaiseDead.text("head_none"), 18, Kit.ACCENT)
+	head.name = "RaisedHead"
+	box.add_child(head)
+	var note := Kit.label(GameRaiseDead.text("note"), 14, Kit.dim())
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(note)
+	if dynasty.undead.is_empty():
+		box.add_child(Kit.label(GameRaiseDead.text("none"), 15, Kit.TEXT))
+	for e in dynasty.undead:
+		var id := int(e["id"])
+		var row := HBoxContainer.new()
+		row.name = "Undead_%d" % id
+		row.add_theme_constant_override("separation", 10)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		text.add_child(Kit.label(str(e.get("name", "")), 16, Kit.ACCENT))
+		var l := Kit.label(GameRaiseDead.row_line(dynasty, e), 14, Kit.TEXT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(l)
+		var key := "undead_%d" % id
+		var sure: bool = _sure.get(key, "") == "release"
+		var b := PanelSkin.button(self, GameRaiseDead.text("sure_release" if sure else "release"), func(): _release_undead(id), Vector2(190, 0))
+		b.name = "Release_%d" % id
+		b.disabled = not alive or dynasty.battle != null
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(b)
+		if PanelSkin.on(self):
+			var slot := PanelSkin.row(self)
+			slot.add_child(row)
+			box.add_child(slot)
+		else:
+			box.add_child(row)
+
+
+## First tap asks again; the second lets the servant fall still for good.
+func _release_undead(id: int) -> void:
+	var key := "undead_%d" % id
+	if _sure.get(key, "") != "release":
+		_sure[key] = "release"
+		_fill_creatures()
+		return
+	_sure.erase(key)
+	if GameRaiseDead.release(dynasty, id) != "" and on_change.is_valid():
+		on_change.call()
+	_fill_creatures()
 
 
 ## The Fishing tab: the Angler level and every species in the book with how many were caught and the biggest of each (GameFishing.book).

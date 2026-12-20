@@ -22,6 +22,7 @@ const FACINGS := [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1
 
 static var _cache: Dictionary = {}
 static var _over: Variant = null   # the player's own keys, {action: [key names]}; null until read from the settings file
+static var _rest: Variant = null   # the keys of every action the player has not changed (`_untouched`); null until worked out
 
 
 static func data() -> Dictionary:
@@ -45,15 +46,19 @@ static func text(key: String, vals: Dictionary = {}) -> String:
 # ---------------------------------------------------------------- the player's own keys
 
 ## The saved overrides, cleaned: only known actions, keys the engine knows and that are not reserved, no key on two actions
-## (the first action in the data's order keeps it), no more than `max_keys` to an action and never none. Anything else is dropped,
-## so a damaged settings file cannot break the controls. Pure: takes what was read, gives what is safe.
+## (the first action in the data's order keeps it), no more than `max_keys` to an action and never none, and not a key an
+## action the player never changed keeps by default. The one exception is an action with `was_keys` (its keys before the
+## data changed them: Use and Dig swapped E and F): a saved key may hold its new key, so an old settings file keeps the
+## player's own keys, and the untouched action gets its `was_keys` back instead (`_untouched`); with none of those free the
+## saved key is dropped after all. Anything else is dropped, so a damaged settings file cannot break the controls. Pure:
+## takes what was read, gives what is safe.
 static func clean_overrides(raw: Variant) -> Dictionary:
 	var out := {}
 	if typeof(raw) != TYPE_DICTIONARY:
 		return out
 	var taken := {}
-	for action in actions():   # what an action keeps by default is not up for grabs
-		if not ((raw as Dictionary).has(action) and typeof(raw[action]) == TYPE_ARRAY):
+	for action in actions():   # what an action keeps by default is not up for grabs (but see was_keys)
+		if not ((raw as Dictionary).has(action) and typeof(raw[action]) == TYPE_ARRAY) and (data()["actions"][action].get("was_keys", []) as Array).is_empty():
 			for k in data()["actions"][action].get("keys", []):
 				taken[str(k)] = action
 	for action in actions():
@@ -71,6 +76,48 @@ static func clean_overrides(raw: Variant) -> Dictionary:
 		for k in keys:
 			taken[k] = action
 		out[str(action)] = keys
+	# a saved key may not leave an untouched action with nothing: with no `was_keys` free either, it keeps its own
+	var fell := true
+	while fell:
+		fell = false
+		var left := _untouched(out)
+		for action in left:
+			if not (left[action] as Array).is_empty() or (data()["actions"][action].get("keys", []) as Array).is_empty():
+				continue
+			for k in data()["actions"][action].get("keys", []):
+				for other in out.keys():
+					(out[other] as Array).erase(str(k))
+					if (out[other] as Array).is_empty():
+						out.erase(other)
+						fell = true   # that action is untouched now and has its own keys back: look again
+	return out
+
+
+## The keys of each action the player has not changed, given their own keys `over`: the data's keys that no saved key
+## took; an action left with none gets those of its `was_keys` that nothing else has (an old settings file whose own
+## keys took this action's new ones plays as it did). Pure.
+static func _untouched(over: Dictionary) -> Dictionary:
+	var held := {}
+	for action in over:
+		for k in over[action]:
+			held[str(k)] = action
+	var out := {}
+	for action in actions():
+		if over.has(action):
+			continue
+		var keys: Array = []
+		for k in data()["actions"][action].get("keys", []):
+			if not held.has(str(k)):
+				keys.append(str(k))
+				held[str(k)] = action
+		out[action] = keys
+	for action in out:
+		if not (out[action] as Array).is_empty():
+			continue
+		for k in data()["actions"][action].get("was_keys", []):
+			if not held.has(str(k)) and OS.find_keycode_from_string(str(k)) != KEY_NONE:
+				(out[action] as Array).append(str(k))
+				held[str(k)] = action
 	return out
 
 
@@ -88,13 +135,17 @@ static func overrides() -> Dictionary:
 ## Forgets what was read, so the next ask reads the settings file again (tests; a new settings file).
 static func forget_overrides() -> void:
 	_over = null
+	_rest = null
 
 
-## The keys an action answers to: the player's own if they set any, else the data's.
+## The keys an action answers to: the player's own if they set any, else the data's (less any a saved key of the player's
+## holds, or its `was_keys` if that took them all: see `clean_overrides`).
 static func keys_of(action: String) -> Array:
 	if overrides().has(action):
 		return overrides()[action]
-	return data()["actions"].get(action, {}).get("keys", [])
+	if _rest == null:
+		_rest = _untouched(overrides())
+	return (_rest as Dictionary).get(action, [])
 
 
 ## The action a key is bound to (its keys now, the player's or the data's), or "" when none; `except` is left out.
@@ -155,6 +206,7 @@ static func reset_all() -> void:
 
 static func _save_overrides(now: Dictionary) -> void:
 	_over = clean_overrides(now)
+	_rest = null
 	UiSettings.store("keys", _over)
 	install()
 
@@ -284,8 +336,10 @@ static func events_for(action: String) -> Array:
 	return out
 
 
-## Puts every action and its bindings into the engine's input map. Calling it again changes nothing.
+## Puts every action and its bindings into the engine's input map, and tells the lines of help which keys they are on
+## (`GameText.fill_keys`). Calling it again changes nothing.
 static func install() -> void:
+	var named := {}
 	for action in actions():
 		if InputMap.has_action(action):
 			InputMap.action_erase_events(action)
@@ -293,6 +347,8 @@ static func install() -> void:
 			InputMap.add_action(action, setting("stick_deadzone"))
 		for ev in events_for(action):
 			InputMap.action_add_event(action, ev)
+		named[action] = (keys_of(action) as Array).duplicate()
+	GameText.player_keys = named
 
 
 static func installed() -> bool:
@@ -440,6 +496,9 @@ static func validate() -> Array:
 			if OS.find_keycode_from_string(str(k)) == KEY_NONE:
 				bad.append("input.json: action '%s' names a key '%s' the engine does not know" % [action, k])
 			bindings.append("key " + str(k))
+		for k in a.get("was_keys", []):
+			if OS.find_keycode_from_string(str(k)) == KEY_NONE or str(k) in a.get("keys", []):
+				bad.append("input.json: action '%s' has a was_key '%s' the engine does not know, or that is still its own" % [action, k])
 		for m in a.get("mouse", []):
 			if not MOUSE.has(str(m)):
 				bad.append("input.json: action '%s' names a mouse button '%s' that is not one" % [action, m])

@@ -56,7 +56,7 @@
       "pages": [
         "Walk with WASD or the arrow keys. Hold Shift to run. On a phone, drag a thumb anywhere on the map to walk that way.",
         "Click the ground to walk there by yourself. Hold the right mouse button and the heir walks toward the cursor for as long as you hold it.",
-        "Click a thing once to name it. Double-click it to use it: a door, a person, a chest. Beside a thing, the Use key (F) does the same.",
+        "Click a thing once to name it. Double-click it to use it: a door, a person, a chest. Beside a thing, the Use key ({key_world_interact}) does the same.",
         "The Nearby map in the corner shows the ground around you. M opens the world map: click a town to pin it, walk there or book a coach.",
         "The goal line and its arrow point at what to do next. Roads are quicker than open ground, and at night the town gates are shut."
       ]
@@ -124,7 +124,7 @@
       "ask": "Notices pay well. Shall I show you how jobs work?",
       "pages": [
         "Every town's notice board posts jobs: pests to clear, things to fetch, places to reach. Take a notice to start a job.",
-        "The journal (J) keeps the notices you have taken. The goal arrow points to the nearest thing a job wants.",
+        "The journal ({key_world_panel_journal}) keeps the notices you have taken. The goal arrow points to the nearest thing a job wants.",
         "When the work is done, go back to the board and use it again to be paid in gold and favour with the town."
       ]
     },
@@ -136,7 +136,7 @@
       "ask": "A good mount carries more and runs faster. Shall I explain?",
       "pages": [
         "Buy a horse at the stables or a wolf at the hunter's lodge. Or tame a wild beast: use it with meat in the stores, and it may follow you home.",
-        "A mount lives at the family's ranch. To ride it you need a saddle in the pack. Then choose Ride in the chronicle's Creatures tab (L).",
+        "A mount lives at the family's ranch. To ride it you need a saddle in the pack. Then choose Ride in the chronicle's Creatures tab ({key_world_panel_chronicle}).",
         "A ridden mount carries more and walks quicker, and it trains as you ride. A drake flies over water, trees and slopes.",
         "Give a mount to a companion from the same tab. Every rider, the heir included, needs a saddle of their own."
       ]
@@ -163,7 +163,7 @@
       "ask": "Digging for ore? Shall I show you how a mine works?",
       "pages": [
         "Dig (2) opens a mine where you stand: anywhere on the family's ground, in the hills, or beside an outcrop of ore. It costs some oak and gold.",
-        "Dig or Use on the mine to go down. Below, Dig cuts the rock you face. Climb down (Z) sinks a shaft and Climb up (Q) climbs, and out at the top.",
+        "Dig or Use on the mine to go down. Below, Dig cuts the rock you face. Climb down ({key_world_climb_down}) sinks a shaft and Climb up ({key_world_climb_up}) climbs, and out at the top.",
         "Ore and gems ride in the cart and reach the stores when you climb out. The deeper you go, the richer and older the rock.",
         "Digging can break into caves and old vaults, with chests and creatures of their own. Keep your health up: the roof can come down."
       ]

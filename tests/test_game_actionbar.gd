@@ -64,7 +64,7 @@ func test_data() -> void:
 				if img.get_pixel(x, y).a > 0.5:
 					lit += 1
 		ok(lit >= 10 and lit <= 50, "%s has a picture (%d pixels lit)" % [str(def["id"]), lit])
-	ok(ActionSlot.tip_for({"label": "Dig", "action": "world_dig"}, "2") == "Dig  (2, E)", "a tooltip names the number then the key: %s" % ActionSlot.tip_for({"label": "Dig", "action": "world_dig"}, "2"))
+	ok(ActionSlot.tip_for({"label": "Dig", "action": "world_dig"}, "2") == "Dig  (2, F)" and ActionSlot.tip_for({"label": "Use", "action": "world_interact"}, "1") == "Use  (1, E)", "a tooltip names the number then the key (Dig on F, Use on E): %s" % ActionSlot.tip_for({"label": "Dig", "action": "world_dig"}, "2"))
 	ok(ActionSlot.tip_for({"label": "Forage"}, "3") == "Forage  (3)", "and just the number with no key action")
 	ok(ActionSlot.tip_for({"label": "Menu", "action": "world_cancel"}, "") == "Menu  (Escape)", "a small button names only its key")
 	var saved: Variant = ActionSlot._bar.duplicate(true)
@@ -101,7 +101,7 @@ func test_bar() -> void:
 	ok(map.cast_button == null, "no text Cast button on this bar")
 	var order := ["use", "dig", "forage", "build", "cast", "orders", "up", "down", "smoke"]
 	ok(map.slot_ids == order, "in the data's order: %s" % str(map.slot_ids))
-	ok(map.slots["dig"].badge == "2" and map.slots["dig"].tooltip_text == "Dig  (2, E)", "a slot shows its number and names its keys: %s" % map.slots["dig"].tooltip_text)
+	ok(map.slots["dig"].badge == "2" and map.slots["dig"].tooltip_text == "Dig  (2, F)" and map.slots["use"].tooltip_text == "Use  (1, E)", "a slot shows its number and names its keys: %s" % map.slots["dig"].tooltip_text)
 	ok(map.slots["cast"].dim, "Cast is dimmed with no spell to cast")
 	# the ninth slot is the smoke pot: dimmed with none, its tooltip counts them, the 9 key and a click light a cloud
 	ok(map.slots["smoke"].badge == "9" and map.slots["smoke"].dim, "Smoke is dimmed when the heir has no pot")

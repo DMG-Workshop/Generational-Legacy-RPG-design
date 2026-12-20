@@ -61,7 +61,7 @@ func test_data() -> void:
 	for l2 in GameLessons.lessons():
 		ok(not GameLessons.teller(l2).is_empty(), "%s has a teller" % l2["id"])
 		for p in l2["pages"]:
-			ok(not str(p).contains("{") and not str(p).contains("1 tiles"), "a page of %s has no hole or bad plural" % l2["id"])
+			ok(not GameText.fill_keys(str(p)).contains("{") and not str(p).contains("1 tiles"), "a page of %s has no hole or bad plural (its {key_<action>} filled)" % l2["id"])
 
 
 func test_validator() -> void:
@@ -137,16 +137,16 @@ func test_panel() -> void:
 	root.add_child(p)
 	await process_frame
 	var pages: Array = GameLessons.lesson("fighting")["pages"]
-	ok((_find(p, "PageText") as Label).text == str(pages[0]), "the lesson opens on its first page")
+	ok((_find(p, "PageText") as Label).text == GameText.fill_keys(str(pages[0])), "the lesson opens on its first page")
 	ok((_find(p, "Back") as Button).disabled, "with Back shut on the first page")
 	for i in pages.size() - 1:
 		(_find(p, "Next") as Button).pressed.emit()
 		await process_frame
-	ok((_find(p, "PageText") as Label).text == str(pages[pages.size() - 1]), "Next walks to the last page")
+	ok((_find(p, "PageText") as Label).text == GameText.fill_keys(str(pages[pages.size() - 1])), "Next walks to the last page")
 	ok(_find(p, "Done") != null and _find(p, "Next") == null, "where Next is Done")
 	(_find(p, "Back") as Button).pressed.emit()
 	await process_frame
-	ok((_find(p, "PageText") as Label).text == str(pages[pages.size() - 2]), "Back goes back a page")
+	ok((_find(p, "PageText") as Label).text == GameText.fill_keys(str(pages[pages.size() - 2])), "Back goes back a page")
 	(_find(p, "AllLessons") as Button).pressed.emit()
 	await process_frame
 	for l in GameLessons.lessons():
