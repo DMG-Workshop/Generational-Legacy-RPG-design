@@ -100,7 +100,7 @@
       "done": ["store_seen", "errand_taken"],
       "highlight": [],
       "goal": "store_sell",
-      "text": "Back in town, sell what you found at the store. Walk to its door and press Use (F), or double-click it."
+      "text": "Back in town, sell what you found at the store. Walk to its door and press Use ({key_world_interact}), or double-click it."
     },
     {
       "id": "guide_rest",
@@ -127,7 +127,7 @@
       "done": ["errand_ready", "errand_paid"],
       "highlight": [],
       "goal": "quest",
-      "text": "Slay three pests near town: the arrow points to one. The Journal key (J) keeps your notices. Then return to the board."
+      "text": "Slay three pests near town: the arrow points to one. The Journal key ({key_world_panel_journal}) keeps your notices. Then return to the board."
     },
     {
       "id": "guide_pay",

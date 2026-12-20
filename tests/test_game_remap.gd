@@ -42,6 +42,7 @@ func _run() -> void:
 	test_refusals()
 	test_saved()
 	test_clean()
+	test_swapped()
 	await test_panel()
 	DirAccess.remove_absolute(UiSettings.path)
 	WorldInput.forget_overrides()
@@ -160,6 +161,58 @@ func test_clean() -> void:
 	ok(_key_events("world_dig").has("F5") and not _key_events("world_dig").has("Escape"), "the installed map has the good keys only")
 	for action in WorldInput.actions():
 		ok(not _key_events(action).is_empty() or (WorldInput.data()["actions"][action].get("keys", []) as Array).is_empty(), "%s still has a key" % action)
+
+
+## Use moved from F to E and Dig from E to F. A settings file saved before keeps the player's own keys, an action they
+## never changed takes its new key (or, if their own keys hold it, the one it had), and E or F never does two things.
+func _file(keys: Dictionary) -> void:
+	_fresh()
+	var cf := ConfigFile.new()
+	cf.set_value("ui", "keys", keys)
+	cf.save(UiSettings.path)
+	WorldInput.forget_overrides()
+	WorldInput.install()
+
+
+func _one_owner() -> bool:
+	var seen := {}
+	for action in WorldInput.actions():
+		for k in WorldInput.keys_of(action):
+			if seen.has(k):
+				return false
+			seen[k] = action
+		if _key_events(action) != WorldInput.keys_of(action).map(func(k): return OS.get_keycode_string(OS.find_keycode_from_string(str(k)))):
+			return false
+	return true
+
+
+func test_swapped() -> void:
+	_fresh()
+	ok(WorldInput.keys_of("world_interact") == ["E"] and WorldInput.keys_of("world_dig") == ["F"], "a player who never changed a key has Use on E and Dig on F")
+	ok(_key_events("world_interact") == ["E"] and _key_events("world_dig") == ["F"] and _one_owner(), "in the input map too, each key once")
+	_file({"world_build": ["T"]})
+	ok(WorldInput.keys_of("world_interact") == ["E"] and WorldInput.keys_of("world_dig") == ["F"], "changing another action's key leaves them the new ones")
+	_file({"world_dig": ["E", "F6"]})   # an old file: Dig kept E and got a second key
+	ok(WorldInput.keys_of("world_dig") == ["E", "F6"], "a saved Dig on E is kept: %s" % str(WorldInput.keys_of("world_dig")))
+	ok(WorldInput.keys_of("world_interact") == ["F"] and _key_events("world_interact") == ["F"], "and Use, never changed, keeps F, the key it had, not E: %s" % str(WorldInput.keys_of("world_interact")))
+	ok(WorldInput.key_owner("E") == "world_dig" and WorldInput.key_owner("F") == "world_interact" and _one_owner(), "E only digs and F only uses")
+	ok(GameText.fill_keys("{key_world_interact}/{key_world_dig}") == "F/E", "and the lines of help say so")
+	_file({"world_interact": ["F", "Kp 5"]})   # an old file: Use kept F and got a second key
+	ok(WorldInput.keys_of("world_interact") == ["F", "Kp 5"] and WorldInput.keys_of("world_dig") == ["E"] and _one_owner(), "a saved Use on F is kept, and Dig keeps E: %s %s" % [WorldInput.keys_of("world_interact"), WorldInput.keys_of("world_dig")])
+	_file({"world_interact": ["Kp 5"], "world_build": ["F"]})   # Use moved off F and Build took it
+	ok(WorldInput.keys_of("world_build") == ["F"] and WorldInput.keys_of("world_dig") == ["E"] and WorldInput.keys_of("world_interact") == ["Kp 5"] and _one_owner(), "a key the player gave another action stays, and Dig gets E back: %s" % str(WorldInput.keys_of("world_dig")))
+	_file({"world_interact": ["Kp 5"]})
+	ok(WorldInput.keys_of("world_interact") == ["Kp 5"] and WorldInput.keys_of("world_dig") == ["F"] and WorldInput.key_owner("E") == "", "Use moved elsewhere: Dig has its new F and E is free")
+	_file({"world_dig": ["E"], "world_build": ["F"]})   # (only by hand) nothing left for Use to fall back on
+	ok(not WorldInput.keys_of("world_interact").is_empty() and _one_owner(), "an untouched Use is never left without a key: Use %s, Dig %s, Build %s" % [WorldInput.keys_of("world_interact"), WorldInput.keys_of("world_dig"), WorldInput.keys_of("world_build")])
+	for action in WorldInput.actions():
+		ok(not WorldInput.keys_of(action).is_empty() or (WorldInput.data()["actions"][action].get("keys", []) as Array).is_empty(), "%s still has a key" % action)
+	_file({"world_dig": ["E", "F6"]})
+	WorldInput.reset("world_dig")
+	ok(WorldInput.keys_of("world_dig") == ["F"] and WorldInput.keys_of("world_interact") == ["E"] and _one_owner(), "resetting Dig gives both their new keys")
+	var r := WorldInput.remap("world_build", 0, "E")
+	ok(not r["ok"] and str(r["text"]).contains("use"), "and E is Use's to give, named: %s" % r["text"])
+	_fresh()
 
 
 func test_panel() -> void:

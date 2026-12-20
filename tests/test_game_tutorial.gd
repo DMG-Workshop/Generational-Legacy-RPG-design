@@ -44,7 +44,8 @@ func test_data() -> void:
 		# It is a first-heir tutorial: a later generation, or a house played long, is taught nothing.
 		ok((s.get("when", []) as Array).has("first_generation"), "%s only applies in the first generation" % id)
 		ok(str(s.get("screen", "life")) in GameTutorial.SCREENS, "%s is for a known screen" % id)
-		ok(str(s["text"]).length() > 20 and str(s["text"]).length() <= 125, "%s has a short tip, about two lines on a phone (%d characters)" % [id, str(s["text"]).length()])
+		var shown := GameText.fill_keys(str(s["text"]))   # as read: a {key_<action>} is a key
+		ok(shown.length() > 20 and shown.length() <= 125, "%s has a short tip, about two lines on a phone (%d characters)" % [id, shown.length()])
 		for key in ["when", "done"]:
 			for p in s.get(key, []):
 				ok(GameTutorial.PREDICATES.has(str(p)), "%s: '%s' in %s is a question the tutorial can answer" % [id, str(p), key])
