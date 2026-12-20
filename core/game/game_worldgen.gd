@@ -45,6 +45,10 @@ const SURF_SHIFT := 4                   # a surface chunk is 16 x 16 tiles (its 
 const SURF_SIDE := 16
 const SURF_FILLED := 1 << 62            # set in a stored tile: the slot holds one (an empty slot is 0)
 const SURF_OFFSET := 32768              # height and depth are stored as 16-bit numbers plus this
+static var _link_memo: Dictionary = {}  # the far land's crossings (GameFarLand.link) judged by the main thread's `_surface`, for the seed and generation below; never read by a worker
+static var _link_memo_seed := -1
+static var _link_memo_gen := -1
+const LINK_MEMO_KEEP := 8192
 ## The world generation a new game gets (GameDynasty.world_gen): 0 is the authored home map (old saves), 1 the home map made from the seed
 ## (GameHomeLand: places, coast, rivers and lakes laid out per seed).
 const WORLD_GEN := 1
@@ -67,6 +71,7 @@ class SurfaceChunk extends RefCounted:
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)
+		GameFarLand.build_sets(_cache.get("settings", {}))   # (the far land's settings of each generation, with the data: a worker only reads them)
 		_anchors = []
 		_roads = []
 		_zones = []
@@ -105,10 +110,31 @@ static func use_world(seed_value: int, gen: int) -> void:
 		_land_log.pop_front()
 
 
-## Puts the world of a dynasty in force (its seed and its `world_gen`).
+## Puts the world of a dynasty in force (its seed, its `world_gen` and its `far_gen`).
 static func sync(d: GameDynasty) -> void:
 	if d != null:
 		use_world(d.seed_value, d.world_gen)
+		use_far(d.far_gen)
+
+
+## Puts a far land generation in force (GameFarLand; GameDynasty.far_gen: 0 the far land of every save from before it, 1 broader continents
+## and land bridges). The home map and its moat do not change; the far land kept, the far world's places (GameFarPlaces notices the change and
+## starts again) and the map windows are let go. Nothing runs on a worker meanwhile: the stream and the far blocks are waited for first.
+static func use_far(gen: int) -> void:
+	gen = clampi(gen, 0, GameFarLand.CURRENT)
+	if gen == GameFarLand.gen_now():
+		return
+	GameChunkStream.drain()
+	GameFarPlaces.wait_prefetch()
+	GameFarLand.use(gen)
+	GameFarPlaces.reset()   # (the far places stood on the other land: they are taken out, and made again on the new one when asked)
+	clear_surface()
+	GameMapWindow.forget()
+	GameFarTravel.forget_spots()
+	_land_rev += 1   # (a view draws everything it holds again)
+	_land_log.append([_land_rev, _everywhere()])
+	while _land_log.size() > LAND_LOG:
+		_land_log.pop_front()
 
 
 ## The world generation in force (see use_world).
@@ -797,18 +823,36 @@ static func _surface(seed_value: int, x: int, z: int) -> Array:
 	var packed: int = chunk.tiles[slot]
 	if packed != 0:
 		return [_names[(packed >> 32) & 0xFF], ((packed >> 16) & 0xFFFF) - SURF_OFFSET, _names[(packed >> 40) & 0xFF], (packed & 0xFFFF) - SURF_OFFSET]
-	var out := _compute_surface(seed_value, x, z)
+	var out := _compute_surface(seed_value, x, z, link_memo(seed_value))
 	_remember(chunk, slot, out)
 	return out
 
 
+## The main thread's memo of the far land's crossings (`_link_memo`) for a seed and the far generation in force: let go when either changes
+## or it grows past LINK_MEMO_KEEP (it holds nothing the seed does not give). Main thread only: `_surface`, `chunk_memo` and the world map's
+## windows (GameMapWindow) share it.
+static func link_memo(seed_value: int) -> Dictionary:
+	if _link_memo.size() > LINK_MEMO_KEEP or _link_memo_seed != seed_value or _link_memo_gen != GameFarLand.gen_now():
+		_link_memo = {}
+		_link_memo_seed = seed_value
+		_link_memo_gen = GameFarLand.gen_now()
+	return _link_memo
+
+
+## What a worker working out a chunk (`surface_chunk_values`) is handed for the far land's crossings: every one its tiles can ask, judged
+## here on the main thread once for all the chunks near them (GameFarLand.memo_for), so no worker judges a cell. Main thread only.
+static func chunk_memo(seed_value: int, cx: int, cz: int) -> Dictionary:
+	return GameFarLand.memo_for(seed_value, GameFarLand.settings(), Rect2i(cx << SURF_SHIFT, cz << SURF_SHIFT, SURF_SIDE, SURF_SIDE), link_memo(seed_value))
+
+
 ## One tile's surface worked out from the seed alone, kept nowhere: [biome, height, body, lake depth]. Pure (it reads the data and the spatial
 ## indexes, writes no static), so a worker thread may call it once `prepare_threads` has built what it reads (see GameChunkStream).
-static func _compute_surface(seed_value: int, x: int, z: int) -> Array:
+## `memo` (optional) is what GameFarLand.bridge_at keeps for a batch of tiles: a worker's own for its chunk, `_link_memo` on the main thread.
+static func _compute_surface(seed_value: int, x: int, z: int, memo: Variant = null) -> Array:
 	var home := home_size()
 	var moat := int(setting("moat"))
 	if x < -moat or z < -moat or x >= home + moat or z >= home + moat:
-		return GameFarLand.surface(seed_value, x, z)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
+		return GameFarLand.surface(seed_value, x, z, memo)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
 	if _gen >= 1:
 		return GameHomeLand.surface(seed_value, x, z)   # the home map laid out from the seed (its own coast, rivers and lakes)
 	var fx := float(x)
@@ -898,17 +942,20 @@ static func prepare_threads() -> void:
 
 ## The surface of every tile of one 16 x 16 chunk (row by row, `SURF_SIDE` squared entries, each [biome, height, body, depth]), worked out from
 ## the seed alone and touching no static it writes: the same as asking `_surface` tile by tile, whoever calls it and whenever. Safe on a
-## worker thread after `prepare_threads`. `going` (optional, asked before each row) says whether to go on: [] when it said no.
-static func surface_chunk_values(seed_value: int, cx: int, cz: int, going: Callable = Callable()) -> Array:
+## worker thread after `prepare_threads`. `going` (optional, asked before each row) says whether to go on: [] when it said no. `memo`
+## (optional: `chunk_memo`, made on the main thread for this chunk alone) holds the far land's crossings near it; it only saves time.
+static func surface_chunk_values(seed_value: int, cx: int, cz: int, going: Callable = Callable(), memo: Variant = null) -> Array:
 	var out: Array = []
 	out.resize(SURF_SIDE * SURF_SIDE)
 	var x0 := cx << SURF_SHIFT
 	var z0 := cz << SURF_SHIFT
+	if memo == null:
+		memo = {}   # (the far land's crossings near the chunk, judged once for its tiles: this call's own, never a static)
 	for dz in SURF_SIDE:
 		if going.is_valid() and not bool(going.call()):
 			return []
 		for dx in SURF_SIDE:
-			out[(dz << SURF_SHIFT) | dx] = _compute_surface(seed_value, x0 + dx, z0 + dz)
+			out[(dz << SURF_SHIFT) | dx] = _compute_surface(seed_value, x0 + dx, z0 + dz, memo)
 	return out
 
 
@@ -1138,7 +1185,7 @@ static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) 
 
 ## One tile of the world: {x, z, biome, height, water, node, place}. Outside the world is ocean.
 static func tile(d: GameDynasty, x: int, z: int) -> Dictionary:
-	if d.world_gen != _gen or (_gen >= 1 and d.seed_value != _gen_seed):
+	if d.world_gen != _gen or (_gen >= 1 and d.seed_value != _gen_seed) or d.far_gen != GameFarLand.gen_now():
 		sync(d)
 	if is_open_sea(x, z):
 		return {"x": x, "z": z, "biome": "ocean", "height": int(setting("sea_level")) - 8, "water": true, "body": "sea", "depth": 8, "node": {}, "place": ""}

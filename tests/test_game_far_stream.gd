@@ -3,15 +3,18 @@
 ## SCRIPT ERROR, "Out of bounds get index" in GameSpatial, and land worked out from half-changed places) and leaves the kept land exactly what a
 ## cold ask gives; a change lets go of the kept land only inside the footprints of the places and roads it adds or takes away, and the land
 ## outside them is truly the same; blocks far from the heir come in over the next frames and end the same as all at once; and the drawn
-## chunks (the 2D view, the 2.5D view and its kept tiles) are drawn again where a block's places came after they were drawn.
+## chunks (the 2D view, the 2.5D view and its kept tiles) are drawn again where a block's places came after they were drawn. All of it on an
+## old save's far land (far generation 0) and on a new game's (GameFarLand.CURRENT: broader continents, land bridges).
 ## Run: godot --headless --path . -s res://tests/test_game_far_stream.gd
 extends SceneTree
 
 const World3DView := preload("res://ui/play/world3d_view.gd")
 const SEED := 5
+const INSIDE := [Vector2i(3, 0), Vector2i(0, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3), Vector2i(3, 3), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3)]
 
 var fails := 0
 var checks := 0
+var far_gen := 0   # (the far land generation the tests run on: each runs on 0 and on GameFarLand.CURRENT)
 
 
 func ok(cond: bool, what: String) -> void:
@@ -25,17 +28,28 @@ func _init() -> void:
 	_run.call_deferred()
 
 
+## A new game on `far_gen`'s far land, put in force.
+func _game() -> GameDynasty:
+	var d := GameDynasty.new_game(SEED, "Tess", "warrior", "faetouched", "human")
+	d.far_gen = far_gen
+	GameWorldGen.sync(d)
+	return d
+
+
 func _run() -> void:
 	GameData.load_all()
-	for t in ["test_jumps_with_threads", "test_footprints", "test_follow_keeps_ground", "test_spread", "test_tile_view_redraws", "test_3d_view_redraws"]:
-		var t0 := Time.get_ticks_msec()
-		GameChunkStream.mode = GameChunkStream.Mode.AUTO
-		GameChunkStream.reset()
-		GameFarPlaces.reset()
-		GameWorldGen.clear_runtime_places()
-		GameWorldGen.clear_surface()
-		await call(t)
-		print("  (%s: %.1f s)" % [t, float(Time.get_ticks_msec() - t0) / 1000.0])
+	for g in [0, GameFarLand.CURRENT]:
+		far_gen = g
+		for t in ["test_jumps_with_threads", "test_footprints", "test_follow_keeps_ground", "test_spread", "test_tile_view_redraws", "test_3d_view_redraws"]:
+			var t0 := Time.get_ticks_msec()
+			GameChunkStream.mode = GameChunkStream.Mode.AUTO
+			GameChunkStream.reset()
+			GameFarPlaces.reset()
+			GameWorldGen.clear_runtime_places()
+			GameWorldGen.clear_surface()
+			_game()   # (puts the far generation in force)
+			await call(t)
+			print("  (%s, far generation %d: %.1f s)" % [t, g, float(Time.get_ticks_msec() - t0) / 1000.0])
 	GameChunkStream.mode = GameChunkStream.Mode.THREADED
 	GameChunkStream.reset()
 	GameFarPlaces.wait_prefetch()
@@ -46,9 +60,15 @@ func _run() -> void:
 
 
 ## A far town of the seed (the first, searching blocks from (bx, bz)).
-func _town(bx: int, bz: int) -> Dictionary:
-	for i in 100:
-		for p in GameFarPlaces.places_of(SEED, Vector2i(bx + i % 10, bz + i / 10)):
+## The first town in the blocks at or after (bx, bz), rows of 40 blocks east: a new game's broader continents (far generation 1) leave the
+## sea round home wide, so the first land of a seed can be ten blocks out.
+## `with_roads`: only a town whose block has roads (so the ground beside it is in a road's footprint).
+func _town(bx: int, bz: int, with_roads: bool = false) -> Dictionary:
+	for i in 1600:
+		var b := Vector2i(bx + i % 40, bz + i / 40)
+		if with_roads and (GameFarPlaces.block_data(SEED, b)["roads"] as Array).is_empty():
+			continue
+		for p in GameFarPlaces.places_of(SEED, b):
 			if str(p["type"]) == "town":
 				return p
 	return {}
@@ -121,7 +141,7 @@ func test_jumps_with_threads() -> void:
 ## wide round it) are the same with and without the block, for a block beside the home map (whose moat blends over the nearest zone) and far ones.
 func test_footprints() -> void:
 	var cases: Array = []
-	for i in 200:
+	for i in 800:   # (rows of 20 blocks from (-6, 4): forty rows, as a new game's broader continents leave a wide sea round home)
 		var b := Vector2i(-6 + i % 20, 4 + i / 20)
 		var blk0 := GameFarPlaces.block_data(SEED, b)
 		if not (blk0["places"] as Array).is_empty() and not (blk0["roads"] as Array).is_empty():
@@ -159,9 +179,10 @@ func test_footprints() -> void:
 					return false
 			return true)
 		var before: Array = outside.map(func(t: Vector2i) -> Array: return GameWorldGen._compute_surface(SEED, t.x, t.y))
-		var inside_before := []
+		var inside_before := []   # (nine tiles round each place's middle: a place on ground already flat and dry may leave one tile as it was)
 		for p in blk["places"]:
-			inside_before.append(GameWorldGen._compute_surface(SEED, int(p["x"]) + 3, int(p["z"])))
+			for o in INSIDE:
+				inside_before.append(GameWorldGen._compute_surface(SEED, int(p["x"]) + o.x, int(p["z"]) + o.y))
 		GameWorldGen.add_runtime_places(blk["places"], blk["roads"], false, cs[2])
 		var same := 0
 		for i in outside.size():
@@ -169,10 +190,12 @@ func test_footprints() -> void:
 				same += 1
 		ok(not outside.is_empty() and same == outside.size(), "block %s: the land just outside its footprints is the same with its places (%d of %d)" % [b, same, outside.size()])
 		var changed := 0
-		for i in (blk["places"] as Array).size():
-			var p: Dictionary = blk["places"][i]
-			if GameWorldGen._compute_surface(SEED, int(p["x"]) + 3, int(p["z"])) != inside_before[i]:
-				changed += 1
+		var k := 0
+		for p in blk["places"]:
+			for o in INSIDE:
+				if GameWorldGen._compute_surface(SEED, int(p["x"]) + o.x, int(p["z"]) + o.y) != inside_before[k]:
+					changed += 1
+				k += 1
 		ok(changed > 0 or b == "moat", "block %s: (and the places do change the land inside them: %d)" % [b, changed])
 		GameWorldGen.clear_runtime_places()
 
@@ -180,7 +203,7 @@ func test_footprints() -> void:
 ## A jump lets go of the kept land only where the loaded places can change it: the chunks round the heir outside every footprint stay kept,
 ## and every kept one is the land as it is.
 func test_follow_keeps_ground() -> void:
-	var town := _town(-6, 4)
+	var town := _town(-6, 4, true)
 	var t := Vector2i(int(town["x"]) + 200, int(town["z"]))   # (beside a town, on the ground the town's block is)
 	for dz in range(-6, 7):
 		for dx in range(-6, 7):
@@ -245,9 +268,9 @@ func test_spread() -> void:
 
 ## The 2D view: chunks drawn before a block's places came are drawn again where the places reach; the others are kept as they were.
 func test_tile_view_redraws() -> void:
+	var d := _game()   # (first: its far land is the one the town is looked for on)
 	var town := _town(-6, 4)
 	var t := Vector2i(int(town["x"]), int(town["z"]))
-	var d := GameDynasty.new_game(SEED, "Tess", "warrior", "faetouched", "human")
 	var tv := TileView.new()
 	tv.setup(d)
 	root.add_child(tv)
@@ -282,9 +305,9 @@ func test_tile_view_redraws() -> void:
 
 ## The 2.5D view: a built chunk the places reach is built again at the next sync, and the tiles it keeps across views are read again.
 func test_3d_view_redraws() -> void:
+	var d := _game()
 	var town := _town(-6, 4)
 	var t := Vector2i(int(town["x"]), int(town["z"]))
-	var d := GameDynasty.new_game(SEED, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
 	var v: World3DView = World3DView.new()
 	v.setup(d)

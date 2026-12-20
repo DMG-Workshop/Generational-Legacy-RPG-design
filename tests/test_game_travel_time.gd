@@ -167,13 +167,28 @@ func test_flight_ages() -> void:
 	ok(bool(r["ok"]), "the flight is made: %s" % str(r["text"]))
 	ok(absf((d.world_seconds - ws) - GameTravelTime.seconds_of(days)) < 0.0001, "the world clock runs the flight's %.1f days" % days)
 	ok(absf(d.clock_carry - _years(days)) < 0.0001 and d.world.year == year and d.heir.age == age, "a hop of days is held on the clock until it makes a year, as any time is")
-	# a far flight: the airship pays years of the heir's life, through the clock's spans and pass_time
+	# a far flight: the airship pays years of the heir's life, through the clock's spans and pass_time; on an old save's far land (generation
+	# 0: 40,000 tiles east of Hearthmere's mast, as ever) and on a new game's (its broader continents leave seas: the first spot east,
+	# 40,000 tiles on and then every 1,000, that the world map shows as land)
+	for g in [0, GameFarLand.CURRENT]:
+		_far_flight(g)
+
+
+func _far_flight(far_gen: int) -> void:
 	var e := _fresh()
+	e.far_gen = far_gen
+	GameWorldGen.sync(e)
 	var t := _home_sandbox(e, "hearthmere")
 	e.clock_carry = 0.0
 	var aim := GameAirship.mast("hearthmere") + Vector2i(40000, 0)
+	if far_gen > 0:
+		for k in 24:
+			var c := GameAirship.mast("hearthmere") + Vector2i(40000 + k * 1000, 0)
+			if GameMapWindow.kind_of_tile(e.seed_value, c.x, c.y) != "water":
+				aim = c
+				break
 	var land := GameFarTravel.find_land(e, aim)
-	ok(land != GameFarTravel.NONE, "dry ground far east to land on (%s)" % str(land))
+	ok(land != GameFarTravel.NONE, "far land generation %d: dry ground far east to land on (%s)" % [far_gen, str(land)])
 	if land == GameFarTravel.NONE:
 		return
 	var n := GameTravel.tiles(GameAirship.mast("hearthmere"), land)
@@ -181,7 +196,7 @@ func test_flight_ages() -> void:
 	var a0 := e.heir.age
 	var want := _years(GameTravelTime.days("airship", n))
 	var go := GameFarTravel.fly_spot(t, aim)
-	ok(bool(go["ok"]), "the flight far east is made: %s" % str(go["text"]))
+	ok(bool(go["ok"]), "far land generation %d: the flight far east is made: %s" % [far_gen, str(go["text"])])
 	var lived := (e.world.year - y0) + e.clock_carry
 	ok(absf(lived - want) < 0.001, "%d tiles by skiff live through %.2f years (%.2f)" % [n, want, lived])
 	if e.state == "life":

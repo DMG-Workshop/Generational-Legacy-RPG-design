@@ -20,6 +20,14 @@
       "volcanic_at": 0.55, "mountains_at": 0.75, "hills_at": 0.35, "coast_band": 0.07, "tundra_below": 0.32, "swamp_above": 0.64, "swamp_warmer": 0.42, "forest_above": 0.5,
       "beach_rise": 3.0, "beach_width": 12.0, "river_warp": 90.0, "river_warp_scale": 420.0, "river_min_half": 0.8, "river_max_half": 3.2, "river_end": 0.2, "river_valley": 14.0
     },
+    "far_gens": [
+      {
+        "note": "Far land generation 1 (GameDynasty.far_gen 1: every new game; saves without it keep settings.far as it is, generation 0). Laid over settings.far: broader continents (a continent field three times the size with five octaves, cut higher, so about 40% of the far world is land in fewer, broader landmasses instead of 57% in one maze; the gain keeps the climb from the shore as it was in tiles) and land bridges (core/game/game_far_land.gd, `bridge_at`/`link`). The world is cut into cells `cell` tiles a side; each tries `tries` keyed points (`spread` of a cell in from its sides) in shallow sea (under 0, not under `deep`) and runs a line along the slope of the continent field to the shore each way (looked for in steps down to `step` tiles): a crossing when the sea is at most `max_gap` tiles, both ends run on to land of `land_top` within `land_run` tiles, there is sea `side` of the gap either side (a channel, not a bay), its middle lies in the cell and it keeps off the home map's sea (home_sea_to) and the rim (rim_sea). A crossing whose middle lies within `apart` tiles of one an earlier neighbouring cell found is the same one and dropped. A crossing of sea no deeper than `shoal` (where the land's bumps may stand dry: a shoal, not open water) is always a bridge; of the deeper ones `share` are bridges, the rest straits (open water, for sure where it is deepest: a boat or the airship). A bridge is `half_min` to `half_max` tiles either side of its line (which wanders up to `wiggle` tiles every `wiggle_scale`), blended to the sea over `edge` tiles (a beach), its sea raised to land of `land` (low and flat: no rugged or hot ground), lifted `lift` and kept free of lakes and rivers, the lift and calm fading out as the land under it rises from `land` to `land_top`.",
+        "continent_scale": 16000.0, "continent_octaves": 5, "continent_cut": 0.53, "continent_gain": 5.6,
+        "bridges": {"cell": 2000.0, "spread": 0.0, "tries": 12, "apart": 2000.0, "deep": -0.6, "step": 150.0, "max_gap": 4000.0, "land_run": 900.0, "side": 0.75, "share": 0.35,
+          "half_min": 12.0, "half_max": 24.0, "edge": 10.0, "wiggle": 36.0, "wiggle_scale": 500.0, "land": 0.02, "land_top": 0.08, "lift": 4.0, "shoal": 0.14}
+      }
+    ],
     "sea_level": 30,
     "max_height": 160,
     "height_octaves": 4,

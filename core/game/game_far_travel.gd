@@ -105,6 +105,12 @@ static func place_of(seed_value: int, id: String) -> Dictionary:
 	return {}
 
 
+## Lets go of what is known of the far places (`_spots`): another far land generation is in force, whose places lie elsewhere.
+static func forget_spots() -> void:
+	_spots = {}
+	_spots_seed = -1
+
+
 ## Keeps what is known of a far place for `place_of` (a seed's: another seed's are let go; at most SPOTS_KEEP).
 static func _spot(seed_value: int, id: String, type: String, name: String, x: int, z: int) -> void:
 	if seed_value != _spots_seed or _spots.size() >= SPOTS_KEEP:

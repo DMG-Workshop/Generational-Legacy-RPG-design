@@ -8,6 +8,7 @@ const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows t
 
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
+var far_gen: int = 0                # how the far land is made (GameFarLand, GameWorldGen.use_far): 0 as in every save before it; new games get GameFarLand.CURRENT (broader continents, land bridges); saved only when above 0
 var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 the first plans per seed, 2 the plans of new games since, 3 (GameTownPlan.CURRENT) those plans and walkable far roads (GameFarPlaces.ROADS_GEN); saved only when above 0
 var rng := RandomNumberGenerator.new()
 var dynasty_name: String = ""
@@ -91,6 +92,7 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	d.seed_value = p_seed
 	d.rng.seed = p_seed
 	d.world_gen = GameWorldGen.WORLD_GEN   # (a new game's home map is laid out from its seed; old saves keep the authored one)
+	d.far_gen = GameFarLand.CURRENT   # (and its far land has broader continents and land bridges; old saves keep theirs)
 	GameWorldGen.sync(d)
 	d.town_gen = GameTownPlan.CURRENT   # a new game lays its towns out from its seed
 	GameTownPlan.use(p_seed, d.town_gen)
@@ -1286,6 +1288,8 @@ func to_dict() -> Dictionary:
 		out["hard"] = hard
 	if world_gen > 0:
 		out["world_gen"] = world_gen
+	if far_gen > 0:   # a game whose far land is of a later generation (every new one): saves without it keep the far land they had
+		out["far_gen"] = far_gen
 	if not creative.is_empty():   # only for a house founded in creative mode
 		out["creative"] = creative
 	if not rivals.is_empty():   # only once an heir has been passed over on the succession screen
@@ -1326,6 +1330,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.town_gen = load_town_gen(d.get("town_gen"), g.world_gen)
 	GameTownPlan.use(g.seed_value, g.town_gen)
 	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
+	g.far_gen = GameFarLand.load_gen(d.get("far_gen"))
 	GameWorldGen.sync(g)   # (before anything reads where the places are)
 	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))
 	g.gen = GameLoad.whole(d.get("gen"), 1, 1, GameAges.max_generations())

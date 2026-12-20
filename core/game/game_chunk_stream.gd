@@ -39,6 +39,7 @@ class Job extends RefCounted:
 	var task := -1
 	var waited := false   # the task was waited for (a task id is waited for once: after that the pool has forgotten it)
 	var values: Array = []   # the chunk's tiles once worked out ([] when it was stopped part way)
+	var memo: Dictionary = {}   # the far land's crossings near the chunk, judged on the main thread (GameWorldGen.chunk_memo): the job's own
 	var _stop := false       # asked to stop (read by the worker between rows, under the lock)
 	var _lock := Mutex.new()
 
@@ -100,7 +101,7 @@ static func effective() -> int:
 static func fill_now(seed_value: int, cx: int, cz: int) -> bool:
 	if GameWorldGen.has_surface_chunk(seed_value, cx, cz):
 		return false
-	GameWorldGen.install_surface_chunk(seed_value, cx, cz, GameWorldGen.surface_chunk_values(seed_value, cx, cz))
+	GameWorldGen.install_surface_chunk(seed_value, cx, cz, GameWorldGen.surface_chunk_values(seed_value, cx, cz, Callable(), GameWorldGen.chunk_memo(seed_value, cx, cz)))
 	installed += 1
 	return true
 
@@ -118,13 +119,14 @@ static func request(seed_value: int, cx: int, cz: int) -> bool:
 	job.seed_value = seed_value
 	job.cx = cx
 	job.cz = cz
+	job.memo = GameWorldGen.chunk_memo(seed_value, cx, cz)
 	job.task = WorkerThreadPool.add_task(_work.bind(job), false, "land chunk")
 	_jobs[key] = job
 	return true
 
 
 static func _work(job: Job) -> void:
-	job.values = GameWorldGen.surface_chunk_values(job.seed_value, job.cx, job.cz, job.going)
+	job.values = GameWorldGen.surface_chunk_values(job.seed_value, job.cx, job.cz, job.going, job.memo)
 
 
 ## Takes the finished jobs into the store (a result for another seed is dropped). Returns how many were kept. Never blocks.

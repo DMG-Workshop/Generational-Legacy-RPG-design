@@ -18,7 +18,7 @@ var cells := 80
 var visible := 80         # the cells that show at zoom 1 (a window has a margin to pan in)
 var origin := Vector2i.ZERO   # the tile at the top left of the first cell
 
-static var _cache: Dictionary = {}   # "seed|level|ox|oz" -> the rows of kinds
+static var _cache: Dictionary = {}   # "seed|far generation|level|ox|oz" -> the rows of kinds
 static var _order: Array = []
 static var made := 0                 # windows worked out (tests)
 static var sampled := 0              # points of the far land sampled for windows (tests)
@@ -134,7 +134,7 @@ static func kind_of_tile(seed_value: int, x: int, z: int) -> String:
 		return GameWorldGen.biome_at(seed_value, x, z)
 	if GameWorldGen.is_open_sea(x, z):
 		return "water"
-	return GameFarLand.kind_at(seed_value, x, z)
+	return GameFarLand.kind_at(seed_value, x, z, GameWorldGen.link_memo(seed_value))   # (main thread: its crossings judged once, kept)
 
 
 ## The kind a cell of this window is drawn in: the home map's own on the home level; on a far window the land as seen from `step` tiles up
@@ -165,6 +165,8 @@ class Lowpass:
 	var gate_from := 0.0
 	var gate_to := 0.0
 	var coast := true
+	var bridges := false   # whether the far land's bridges are drawn (they are thinner than a cell: a cell their line crosses is land)
+	var bridge_land := 0.0
 	var step := 1
 	var samples := 1
 
@@ -178,7 +180,9 @@ class Lowpass:
 		world = GameWorldGen.bounds()
 		home = GameWorldGen.home_size()
 		moat = int(GameWorldGen.setting("moat"))
-		f = GameWorldGen.setting("far")
+		f = GameFarLand.settings()
+		bridges = f.has("bridges") and step <= int(GameFarTravel.setting("map_bridge_step"))
+		bridge_land = float(f["bridges"]["land"]) if bridges else 0.0
 		cont_scale = float(f["continent_scale"])
 		cont_oct = int(f["continent_octaves"])
 		cont_cut = float(f["continent_cut"])
@@ -194,7 +198,8 @@ class Lowpass:
 ## The kind of the land round a tile as a map of `step` tiles a cell draws it. The fields of GameFarLand with every octave finer than the
 ## cell faded to its mean (an octave whose wavelength is `map_lowpass[1]` cells or more is kept whole, one of `map_lowpass[0]` cells or less
 ## is gone), so a field that wobbles inside a cell no longer flips the cell from one kind to the next: a picture of continents, seas and
-## climates, not the noise of single samples. The thin band of coast is drawn only at a step of `map_coast_step` tiles or less. At a step of a
+## climates, not the noise of single samples. The thin band of coast is drawn only at a step of `map_coast_step` tiles or less, and the far
+## land's bridges (GameFarLand.bridge_at, a few dozen tiles wide) only at `map_bridge_step` or less, each a line of land a cell wide. At a step of a
 ## few dozen tiles every octave is kept and the answer is the tile's own (kind_of_tile). On the home map, in its moat and off the world it is
 ## kind_of_tile. A pure function of the seed, the tile and the step.
 static func map_kind(seed_value: int, x: int, z: int, step: int) -> String:
@@ -239,6 +244,9 @@ static func _kind(seed_value: int, x: int, z: int, c: Lowpass) -> String:
 	e = lerpf(c.open_sea, e, smoothstep(c.home_from, c.home_to, sqrt(dx * dx + dz * dz)))
 	var rim := minf(minf(fx - float(w.position.x), float(w.end.x - 1) - fx), minf(fz - float(w.position.y), float(w.end.y - 1) - fz))
 	e = lerpf(c.open_sea, e, smoothstep(0.0, c.rim_sea, rim))   # (GameFarLand.elevation, from the faded continent field)
+	var memo := GameWorldGen.link_memo(seed_value)   # (main thread: the far land's crossings, judged once and kept)
+	if c.bridges and e < c.bridge_land and GameFarLand.bridge_at(seed_value, fx, fz, f, float(c.step) * 0.5, memo) > 0.0:
+		e = c.bridge_land   # a land bridge crosses the cell: drawn as land, as wide as a cell
 	if e < 0.0:
 		return "water"
 	var gate := smoothstep(c.gate_from, c.gate_to, e)
@@ -250,7 +258,7 @@ static func _kind(seed_value: int, x: int, z: int, c: Lowpass) -> String:
 		return "mountains"
 	if rug >= float(f["hills_at"]):
 		return "hills"
-	if c.coast and e < float(f["coast_band"]) and GameFarLand._beach(seed_value, fx, fz, f, e, GameFarLand._height(seed_value, fx, fz, f, e, rug, hot)):
+	if c.coast and e < float(f["coast_band"]) and GameFarLand._beach(seed_value, fx, fz, f, e, GameFarLand._height(seed_value, fx, fz, f, e, rug, hot), memo):
 		return "coast"   # (the beach by the sea, as GameFarLand.biome_of says)
 	var t := _fbm_lp(seed_value, GameFarLand.T_TEMPERATURE, fx, fz, float(f["climate_scale"]), int(f["climate_octaves"]), c.lo, c.hi)
 	if t < float(f["tundra_below"]):
@@ -289,7 +297,7 @@ static func _fbm_lp(seed_value: int, tag: int, x: float, z: float, scale: float,
 func grid(d: GameDynasty) -> Array:
 	if is_home():
 		return GameWorldMap.grid(d)
-	var key := "%d|%s|%d|%d" % [d.seed_value, level, origin.x, origin.y]
+	var key := "%d|%d|%s|%d|%d" % [d.seed_value, GameFarLand.gen_now(), level, origin.x, origin.y]
 	if _cache.has(key):
 		return _cache[key]
 	var l := def(level)
@@ -393,6 +401,8 @@ static func validate() -> Array:
 		bad.append_array(_sampling_problems("settings", {"lowpass": GameFarTravel.data()["settings"].get("map_lowpass"), "smooth": GameFarTravel.data()["settings"].get("map_smooth")}))
 		if typeof(GameFarTravel.data()["settings"].get("map_coast_step")) not in [TYPE_INT, TYPE_FLOAT]:
 			bad.append("far_travel.json: settings.map_coast_step must be a number of tiles")
+		if typeof(GameFarTravel.data()["settings"].get("map_bridge_step")) not in [TYPE_INT, TYPE_FLOAT] or float(GameFarTravel.data()["settings"]["map_bridge_step"]) < 0.0:
+			bad.append("far_travel.json: settings.map_bridge_step must be a number of tiles, 0 or more")
 	return bad
 
 
