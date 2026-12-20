@@ -378,28 +378,40 @@ func test_data() -> void:
 
 ## A game whose towns are laid out by its seed (GameTownPlan): town_gen `gen` on the home map of world generation `world` (a new game:
 ## GameTownPlan.CURRENT on a map laid out from the seed; a save founded with the first plans: 1 on the authored map).
-func _planned(seed_value: int, gen: int = GameTownPlan.CURRENT, world: int = GameWorldGen.WORLD_GEN) -> GameDynasty:
+## `far`: the far land generation (GameDynasty.far_gen): a new game's by default; 0 for a save from before far generations (every save with
+## the first plans is one).
+func _planned(seed_value: int, gen: int = GameTownPlan.CURRENT, world: int = GameWorldGen.WORLD_GEN, far: int = GameFarLand.CURRENT) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
 	d.world_gen = world
+	d.far_gen = far
 	GameWorldGen.sync(d)
 	d.town_gen = gen
 	GameTownPlan.use(seed_value, gen)
 	return d
 
 
-## The first planned town of the far blocks round home, raised round the heir (GameFarPlaces.follow): {} when none.
+## The first planned town of the far blocks round home, raised round the heir (GameFarPlaces.follow): {} when none. The blocks within 4 of
+## home first, row by row as ever; then ring by ring out to 20 blocks, the nearest first (a new game's broader continents can leave the
+## sea round home wider than 4 blocks).
 func _far_planned(seed_value: int) -> Dictionary:
+	var blocks: Array = []
 	for bz in range(-4, 5):
 		for bx in range(-4, 5):
-			var b := Vector2i(bx, bz)
-			if not GameFarPlaces.exists(b):
-				continue
-			for p in GameFarPlaces.places_of(seed_value, b):
-				if str(p["type"]) == "town" and bool(p.get("planned", false)):
-					GameFarPlaces.follow(seed_value, int(p["x"]), int(p["z"]))
-					if GameFarPlaces.raised(str(p["id"])) and not GameFarPlaces.plan_of(p).is_empty():
-						return p
+			blocks.append(Vector2i(bx, bz))
+	for r in range(5, 21):
+		for bz in range(-r, r + 1):
+			for bx in range(-r, r + 1):
+				if maxi(absi(bx), absi(bz)) == r:
+					blocks.append(Vector2i(bx, bz))
+	for b in blocks:
+		if not GameFarPlaces.exists(b):
+			continue
+		for p in GameFarPlaces.places_of(seed_value, b):
+			if str(p["type"]) == "town" and bool(p.get("planned", false)):
+				GameFarPlaces.follow(seed_value, int(p["x"]), int(p["z"]))
+				if GameFarPlaces.raised(str(p["id"])) and not GameFarPlaces.plan_of(p).is_empty():
+					return p
 	return {}
 
 
@@ -418,11 +430,15 @@ func _home_towns(label: String) -> Array:
 ## is built in it; every building is on dry, flat, clear ground off the wall, the streets and the roads; every door is reached from the
 ## middle of the town; the heir at a door cannot walk into the building; the homestead plot is clear of the town.
 func test_planned() -> void:
-	var cases := [["new game, seed 77", 77, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["new game, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN],
-		["new game, seed 12", 12, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["first plans, seed 77", 77, 1, 0]]
+	# [label, seed, town_gen, world_gen, far_gen]: new games (a new game's far land), the same seeds on an old save's far land (generation 0,
+	# where these checks came in) and a save with the first plans (from before far generations: generation 0 too).
+	var cases := [["new game, seed 77", 77, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, GameFarLand.CURRENT], ["new game, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, GameFarLand.CURRENT],
+		["new game, seed 12", 12, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, GameFarLand.CURRENT],
+		["far land 0, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, 0], ["far land 0, seed 12", 12, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, 0],
+		["first plans, seed 77", 77, 1, 0, 0]]
 	for c in cases:
 		var sd := int(c[1])
-		var d := _planned(sd, int(c[2]), int(c[3]))
+		var d := _planned(sd, int(c[2]), int(c[3]), int(c[4]))
 		ok(GameTownPlan.active() and GameTownPlan.gen_now() == int(c[2]) and GameTown.towns().size() == 4, "%s: four planned towns" % c[0])
 		for t in _home_towns(str(c[0])):
 			_planned_town(d, t[0], t[1], t[2], t[3], t[4], GameTown.buildings(str(t[1])))

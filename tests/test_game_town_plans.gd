@@ -14,6 +14,10 @@ const FAR_BLOCKS := [Vector2i(3, 0), Vector2i(-2, 3), Vector2i(1, -4)]   # (bloc
 
 var fails := 0
 var checks := 0
+# The far land generation the games here are made on (GameDynasty.far_gen). 0, an old save's far land, for everything pinned: the far
+# blocks and towns named here and the PLAN_DIGESTS were taken on it (and every town_gen 1 save has it). The far-town checks run again on a
+# new game's (GameFarLand.CURRENT: broader continents, so the blocks round home are mostly sea: `_town_blocks` finds blocks with towns).
+var far_gen := 0
 
 
 func ok(cond: bool, what: String) -> bool:
@@ -44,6 +48,13 @@ func _run() -> void:
 	test_no_plan_mast()
 	test_generations_saved()
 	test_generations_pinned()
+	# The far towns again on a new game's far land (broader continents, land bridges).
+	far_gen = GameFarLand.CURRENT
+	_dyn(5)
+	test_far_towns()
+	test_far_loaded()
+	far_gen = 0
+	_dyn(5)
 	print("town plans tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -51,7 +62,24 @@ func _run() -> void:
 func _dyn(seed_value: int) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.far_gen = far_gen
+	GameWorldGen.sync(d)
 	return d
+
+
+## The far blocks the far-town checks look in for a seed: FAR_BLOCKS on an old save's far land; on a new game's, the first three blocks
+## holding a town, rows of 40 blocks east from (-20, -20).
+func _town_blocks(seed_value: int) -> Array:
+	if far_gen == 0:
+		return FAR_BLOCKS
+	var out: Array = []
+	for i in 1600:
+		var b := Vector2i(-20 + i % 40, -20 + i / 40)
+		if GameFarPlaces.exists(b) and GameFarPlaces.places_of(seed_value, b).any(func(p): return str(p["type"]) == "town"):
+			out.append(b)
+			if out.size() >= 3:
+				break
+	return out
 
 
 ## The home map's towns as they stand now: every building, every wall tile and every gate.
@@ -312,7 +340,7 @@ func test_home_towns() -> void:
 
 ## The first town of the blocks round the home map, made for a seed and town generation: {} when none.
 func _far_town(sd: int, gen: int) -> Dictionary:
-	for b in FAR_BLOCKS + [Vector2i(2, 2), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(4, -2)]:
+	for b in (FAR_BLOCKS + [Vector2i(2, 2), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(4, -2)] if far_gen == 0 else _town_blocks(sd)):
 		if not GameFarPlaces.exists(b):
 			continue
 		for p in GameFarPlaces._make(sd, b, gen)["places"]:
@@ -329,7 +357,7 @@ func test_far_towns() -> void:
 	var keys := {}
 	var t0 := Time.get_ticks_msec()
 	for sd in range(1, SEEDS + 1):
-		for b in FAR_BLOCKS:
+		for b in _town_blocks(sd):
 			if not GameFarPlaces.exists(b):
 				continue
 			var made := GameFarPlaces._make(sd, b, GameTownPlan.CURRENT)
@@ -365,7 +393,7 @@ func test_far_towns() -> void:
 				if bool(p["city"]):
 					cities += 1
 					ok(float(plan["radius"]) >= float(GameTownPlan.setting("radius")["city"][0]) - 1.0, "seed %d: the city %s is big" % [sd, p["id"]])
-	print("  %d far towns in %d ms" % [n, Time.get_ticks_msec() - t0])
+	print("  %d far towns in %d ms (far land generation %d)" % [n, Time.get_ticks_msec() - t0, far_gen])
 	ok(n >= SEEDS, "many far towns were tried (%d)" % n)
 	ok(keys.size() == n, "every far town has its own layout (%d of %d)" % [keys.size(), n])
 	ok(styles.size() == (GameTownPlan.data()["styles"] as Dictionary).size(), "far towns take every street pattern (%s)" % str(styles.keys()))
@@ -652,15 +680,29 @@ func _layouts(gen: int) -> Dictionary:
 			for place in GameTown.towns():
 				parts.append(str(place) + ":" + _canon(GameTownPlan.home(str(place))))
 		out["home_w%d" % world] = "\n".join(parts).md5_text()
-	parts = []
-	for b in FAR_BLOCKS:
+	# The far towns on an old save's far land (far generation 0, as every save before far generations has it, and the land "far" was
+	# pinned on) and, from town_gen 2, on a new game's (`far_f1`: GameFarLand.CURRENT, the first blocks there with towns).
+	GameWorldGen.use_far(0)
+	out["far"] = _far_layouts(gen, FAR_BLOCKS)
+	if gen >= 2:
+		GameWorldGen.use_far(GameFarLand.CURRENT)
+		var was := far_gen
+		far_gen = GameFarLand.CURRENT
+		out["far_f1"] = _far_layouts(gen, _town_blocks(77))
+		far_gen = was
+	GameWorldGen.use_far(far_gen)
+	return out
+
+
+func _far_layouts(gen: int, blocks: Array) -> String:
+	var parts: Array = []
+	for b in blocks:
 		if not GameFarPlaces.exists(b):
 			continue
 		for p in GameFarPlaces._make(77, b, gen)["places"]:
 			if str(p["type"]) == "town":
 				parts.append(str(p["id"]) + ":" + _canon(GameFarPlaces.make_plan(77, p, gen)))
-	out["far"] = "\n".join(parts).md5_text()
-	return out
+	return "\n".join(parts).md5_text()
 
 
 ## Each town plans' generation lays the towns out exactly as it did when it came in: a save keeps the towns it was founded with (houses the
@@ -671,7 +713,7 @@ func _layouts(gen: int) -> Dictionary:
 ## old generation.
 const PLAN_DIGESTS := {
 	1: {"make": "23d1004101c005a22aa9f99b4661de1e", "home_w0": "24eea2a47101f72ef11ddff60f946f1a", "far": "f602a22435ebc779e411bd30b22b9d3b"},
-	2: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1"},
+	2: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940"},
 }
 
 
@@ -684,7 +726,7 @@ func test_generations_pinned() -> void:
 		var want: Dictionary = PLAN_DIGESTS[gen]
 		for k in got:
 			print("PLAN DIGEST gen %d %s: %s" % [gen, k, got[k]])
-			ok(want.get(k, "") == got[k], "town_gen %d: %s laid out as when it came in (%s); a change to how towns are laid out is a new town_gen" % [gen, {"make": "a plan made from fixed roads", "home_w0": "the home towns on the authored map", "home_w1": "the home towns on a map laid out from the seed", "far": "the far towns"}[k], got[k]])
+			ok(want.get(k, "") == got[k], "town_gen %d: %s laid out as when it came in (%s); a change to how towns are laid out is a new town_gen" % [gen, {"make": "a plan made from fixed roads", "home_w0": "the home towns on the authored map", "home_w1": "the home towns on a map laid out from the seed", "far": "the far towns", "far_f1": "the far towns on a new game's far land"}[k], got[k]])
 	ok(not PLAN_DIGESTS.has(GameTownPlan.CURRENT + 1), "no generation past GameTownPlan.CURRENT is pinned")
 	_dyn(5)
 

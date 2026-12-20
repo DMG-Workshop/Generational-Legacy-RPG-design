@@ -325,11 +325,28 @@ func test_long_walk_runs_the_years() -> void:
 
 func test_far_walk() -> void:
 	# The home map is ringed by open sea: the far world is reached by air, and walked once there.
+	for g in [0, GameFarLand.CURRENT]:
+		_far_walk(g)
+
+
+## The far walk on far land generation `far_gen`: from dry land 3,000 tiles east of the home map on an old save's land (generation 0, as
+## ever); on a new game's, whose broader continents leave a wider sea round home, from the first spot east of that (every 1,000 tiles)
+## that the world map shows as land.
+func _far_walk(far_gen: int) -> void:
 	var d := _fresh()
+	d.far_gen = far_gen
+	GameWorldGen.sync(d)
 	var s := _sandbox(d, "brinehaven")
 	var edge := GameWorldGen.home_size()
-	var start := GameFarTravel.find_land(d, Vector2i(edge + 3000, edge / 2))
-	ok(start != GameTravel.NONE, "dry land in the far world")
+	var from := Vector2i(edge + 3000, edge / 2)
+	if far_gen > 0:
+		for k in 40:
+			var c := Vector2i(edge + 3000 + k * 1000, edge / 2)
+			if GameMapWindow.kind_of_tile(d.seed_value, c.x, c.y) != "water":
+				from = c
+				break
+	var start := GameFarTravel.find_land(d, from)
+	ok(start != GameTravel.NONE, "far land generation %d: dry land in the far world" % far_gen)
 	if start == GameTravel.NONE:
 		return
 	s.heir = start

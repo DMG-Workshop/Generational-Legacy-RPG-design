@@ -134,7 +134,7 @@ static func kind_of_tile(seed_value: int, x: int, z: int) -> String:
 		return GameWorldGen.biome_at(seed_value, x, z)
 	if GameWorldGen.is_open_sea(x, z):
 		return "water"
-	return GameFarLand.kind_at(seed_value, x, z)
+	return GameFarLand.kind_at(seed_value, x, z, GameWorldGen.link_memo(seed_value))   # (main thread: its crossings judged once, kept)
 
 
 ## The kind a cell of this window is drawn in: the home map's own on the home level; on a far window the land as seen from `step` tiles up
@@ -167,7 +167,6 @@ class Lowpass:
 	var coast := true
 	var bridges := false   # whether the far land's bridges are drawn (they are thinner than a cell: a cell their line crosses is land)
 	var bridge_land := 0.0
-	var memo := {}         # the crossings judged for this window (GameFarLand.bridge_at)
 	var step := 1
 	var samples := 1
 
@@ -245,7 +244,8 @@ static func _kind(seed_value: int, x: int, z: int, c: Lowpass) -> String:
 	e = lerpf(c.open_sea, e, smoothstep(c.home_from, c.home_to, sqrt(dx * dx + dz * dz)))
 	var rim := minf(minf(fx - float(w.position.x), float(w.end.x - 1) - fx), minf(fz - float(w.position.y), float(w.end.y - 1) - fz))
 	e = lerpf(c.open_sea, e, smoothstep(0.0, c.rim_sea, rim))   # (GameFarLand.elevation, from the faded continent field)
-	if c.bridges and e < c.bridge_land and GameFarLand.bridge_at(seed_value, fx, fz, f, float(c.step) * 0.5, c.memo) > 0.0:
+	var memo := GameWorldGen.link_memo(seed_value)   # (main thread: the far land's crossings, judged once and kept)
+	if c.bridges and e < c.bridge_land and GameFarLand.bridge_at(seed_value, fx, fz, f, float(c.step) * 0.5, memo) > 0.0:
 		e = c.bridge_land   # a land bridge crosses the cell: drawn as land, as wide as a cell
 	if e < 0.0:
 		return "water"
@@ -258,7 +258,7 @@ static func _kind(seed_value: int, x: int, z: int, c: Lowpass) -> String:
 		return "mountains"
 	if rug >= float(f["hills_at"]):
 		return "hills"
-	if c.coast and e < float(f["coast_band"]) and GameFarLand._beach(seed_value, fx, fz, f, e, GameFarLand._height(seed_value, fx, fz, f, e, rug, hot)):
+	if c.coast and e < float(f["coast_band"]) and GameFarLand._beach(seed_value, fx, fz, f, e, GameFarLand._height(seed_value, fx, fz, f, e, rug, hot), memo):
 		return "coast"   # (the beach by the sea, as GameFarLand.biome_of says)
 	var t := _fbm_lp(seed_value, GameFarLand.T_TEMPERATURE, fx, fz, float(f["climate_scale"]), int(f["climate_octaves"]), c.lo, c.hi)
 	if t < float(f["tundra_below"]):

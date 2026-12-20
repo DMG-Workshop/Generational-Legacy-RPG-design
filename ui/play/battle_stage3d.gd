@@ -113,7 +113,7 @@ static func land_at(dyn: GameDynasty, x: int, z: int, space: String) -> String:
 	var p := GameFarPlaces.place_at(x, z)
 	if str(p.get("type", "")) == "town":
 		return SceneryArt.far_key(str(p.get("biome", "plains")), str(p.get("archetype", "")))
-	return SceneryArt.far_key(GameFarLand.biome_at(dyn.seed_value, x, z))
+	return SceneryArt.far_key(GameFarLand.biome_at(dyn.seed_value, x, z, GameWorldGen.link_memo(dyn.seed_value)))
 
 
 ## The stage of a place: its scenery scene (SceneryArt.scene_id), else the first stage in the data.

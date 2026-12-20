@@ -682,10 +682,13 @@ func test_screen_draws_them() -> void:
 
 ## A game whose towns are laid out by its seed (GameTownPlan): town_gen `gen` on the home map of world generation `world` (a new game:
 ## GameTownPlan.CURRENT on a map laid out from the seed; a save founded with the first plans: 1 on the authored map).
-func _planned(seed_value: int, gen: int, world: int) -> GameDynasty:
+## `far`: the far land generation (GameDynasty.far_gen): a new game's by default; 0 for a save from before far generations (every save with
+## the first plans is one).
+func _planned(seed_value: int, gen: int, world: int, far: int = GameFarLand.CURRENT) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
 	d.world_gen = world
+	d.far_gen = far
 	GameWorldGen.sync(d)
 	d.town_gen = gen
 	GameTownPlan.use(seed_value, gen)
@@ -693,19 +696,28 @@ func _planned(seed_value: int, gen: int, world: int) -> GameDynasty:
 	return d
 
 
-## The first planned town of the far blocks round home, raised round the heir (GameFarPlaces.follow), and its plan: [] when none.
+## The first planned town of the far blocks round home, raised round the heir (GameFarPlaces.follow), and its plan: [] when none. The
+## blocks within 4 of home first, row by row as ever; then ring by ring out to 20 blocks, the nearest first (a new game's broader continents
+## can leave the sea round home wider than 4 blocks).
 func _far_planned(seed_value: int) -> Array:
+	var blocks: Array = []
 	for bz in range(-4, 5):
 		for bx in range(-4, 5):
-			var b := Vector2i(bx, bz)
-			if not GameFarPlaces.exists(b):
-				continue
-			for p in GameFarPlaces.places_of(seed_value, b):
-				if str(p["type"]) == "town" and bool(p.get("planned", false)):
-					GameFarPlaces.follow(seed_value, int(p["x"]), int(p["z"]))
-					var plan := GameFarPlaces.plan_of(p)
-					if GameFarPlaces.raised(str(p["id"])) and not plan.is_empty():
-						return [p, plan]
+			blocks.append(Vector2i(bx, bz))
+	for r in range(5, 21):
+		for bz in range(-r, r + 1):
+			for bx in range(-r, r + 1):
+				if maxi(absi(bx), absi(bz)) == r:
+					blocks.append(Vector2i(bx, bz))
+	for b in blocks:
+		if not GameFarPlaces.exists(b):
+			continue
+		for p in GameFarPlaces.places_of(seed_value, b):
+			if str(p["type"]) == "town" and bool(p.get("planned", false)):
+				GameFarPlaces.follow(seed_value, int(p["x"]), int(p["z"]))
+				var plan := GameFarPlaces.plan_of(p)
+				if GameFarPlaces.raised(str(p["id"])) and not plan.is_empty():
+					return [p, plan]
 	return []
 
 
@@ -715,11 +727,14 @@ func _far_planned(seed_value: int) -> Array:
 ## one radius), a side may have two gates, and a gate with no road (the `min_gates`, a high street's ends, a keyed extra one) has no road
 ## to name.
 func test_planned() -> void:
-	var cases := [["new game, seed 77", 77, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["new game, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN],
-		["new game, seed 24", 24, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN], ["first plans, seed 77", 77, 1, 0]]
+	# [label, seed, town_gen, world_gen, far_gen]: new games (a new game's far land), seed 5 on an old save's far land too (generation 0,
+	# where these checks came in) and a save with the first plans (from before far generations: generation 0 too).
+	var cases := [["new game, seed 77", 77, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, GameFarLand.CURRENT], ["new game, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, GameFarLand.CURRENT],
+		["new game, seed 24", 24, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, GameFarLand.CURRENT], ["far land 0, seed 5", 5, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN, 0],
+		["first plans, seed 77", 77, 1, 0, 0]]
 	for c in cases:
 		var sd := int(c[1])
-		var d := _planned(sd, int(c[2]), int(c[3]))
+		var d := _planned(sd, int(c[2]), int(c[3]), int(c[4]))
 		ok(GameWalls.walled().size() == 4 and GameWalls.validate().is_empty(), "%s: all four towns are walled and the walls check out: %s" % [c[0], str(GameWalls.validate())])
 		for place in GameWalls.walled():
 			var a := GameWorldGen.anchor(str(place))

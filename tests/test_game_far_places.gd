@@ -85,8 +85,11 @@ func test_names() -> void:
 		var near_twice := []
 		var in_block_twice := 0
 		var authored_hit := 0
-		for bx in range(-8, 9):
-			for bz in range(-8, 9):
+		# 17 x 17 blocks round the first block with a town (on a new game's broader continents the blocks round home can all be sea).
+		var town := _find(sd, "town")
+		var mid := GameFarPlaces.block_of(int(town["x"]), int(town["z"]))
+		for bx in range(mid.x - 8, mid.x + 9):
+			for bz in range(mid.y - 8, mid.y + 9):
 				var b := Vector2i(bx, bz)
 				var mine := {}
 				for p in GameFarPlaces.places_of(sd, b):
@@ -364,8 +367,22 @@ func test_land() -> void:
 	ok(seen >= 100 and wet_middle == 0, "loaded places have a dry middle (%d of %d are not)" % [wet_middle, seen])
 
 
+## The first town at or after block (-20, -20), rows of 40 east, whose block holds at least `least` places: a block whose places stand on
+## one landmass, so a road can join them (a new game's continents are broad, but a block on a coast can hold a lone town).
+func _town_among(seed_value: int, least: int) -> Dictionary:
+	for i in 1600:
+		var b := Vector2i(-20 + i % 40, -20 + i / 40)
+		var places := GameFarPlaces.places_of(seed_value, b)
+		if places.size() < least:
+			continue
+		for p in places:
+			if str(p["type"]) == "town":
+				return p
+	return {}
+
+
 func test_roads() -> void:
-	var town := _find(5, "town")
+	var town := _town_among(5, 4)
 	var b := GameFarPlaces.block_of(int(town["x"]), int(town["z"]))
 	var blk := GameFarPlaces.block_data(5, b)
 	var places: Array = blk["places"]
