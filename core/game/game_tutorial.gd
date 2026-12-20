@@ -98,9 +98,9 @@ static func holds(d: GameDynasty, predicate: String, ctx: Dictionary = {}) -> bo
 
 
 ## {name} is the heir, {min_age} the age a family may be founded, {home} the town the family builds round and {claim}
-## how many tiles from it the family's ground reaches (GameBuild).
+## how many tiles from it the family's ground reaches (GameBuild), and {key_<action>} the key that action is on (GameText.fill_keys).
 static func fill(text: String, d: GameDynasty) -> String:
-	var out := text.replace("{name}", d.heir.name).replace("{min_age}", str(int(ceil(d.heir.family_min_age()))))
+	var out := GameText.fill_keys(text).replace("{name}", d.heir.name).replace("{min_age}", str(int(ceil(d.heir.family_min_age()))))
 	if "{home}" in out or "{claim}" in out:
 		out = out.replace("{home}", str(GameBuild.base().get("name", ""))).replace("{claim}", str(int(GameBuild.claim_radius(d))))
 	return out

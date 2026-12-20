@@ -1,5 +1,5 @@
 {
-  "note": "Input for a world (roadmap item 39; ui/play/world_input.gd, checked by tools/check_data.gd). The open world's actions and what is bound to each: keys (Godot's key names), mouse buttons (left, right, middle, wheel_up, wheel_down), gamepad buttons and gamepad axes (an axis and the direction that counts, -1 or 1). `install` puts them in the engine's input map under these names, so a sandbox screen asks for `world_move_up` and never for a key. Every action must be reachable from the keyboard or mouse and from a gamepad (`pointer_only` marks the few a gamepad does without), and no key or button may do two things. Touch has no bindings: a finger moves with a stick drawn where it lands (`touch_stick_*`), taps the ground to act there (`tap_*`) and pinches to zoom (`pinch_*`); the numbers are here and the arithmetic in world_input.gd. A gamepad or the keyboard acts on the tile in front of the heir. `camera_follow_seconds` is how long the camera takes to catch the heir up, and is nothing with reduced motion on.",
+  "note": "Input for a world (roadmap item 39; ui/play/world_input.gd, checked by tools/check_data.gd). The open world's actions and what is bound to each: keys (Godot's key names), mouse buttons (left, right, middle, wheel_up, wheel_down), gamepad buttons and gamepad axes (an axis and the direction that counts, -1 or 1). `install` puts them in the engine's input map under these names, so a sandbox screen asks for `world_move_up` and never for a key. Every action must be reachable from the keyboard or mouse and from a gamepad (`pointer_only` marks the few a gamepad does without), and no key or button may do two things. `was_keys` are the keys an action had before its keys were changed here (Use was F and Dig E until they swapped): a player whose own saved keys took all of an untouched action's new keys gets these back if they are free, so an old settings file plays as it did. Touch has no bindings: a finger moves with a stick drawn where it lands (`touch_stick_*`), taps the ground to act there (`tap_*`) and pinches to zoom (`pinch_*`); the numbers are here and the arithmetic in world_input.gd. A gamepad or the keyboard acts on the tile in front of the heir. `camera_follow_seconds` is how long the camera takes to catch the heir up, and is nothing with reduced motion on.",
   "settings": {
     "max_keys": 3,
     "reserved_keys": ["Escape"],
@@ -49,9 +49,9 @@
     "world_zoom_in": {"name": "Zoom in", "keys": ["Equal", "KP Add"], "mouse": ["wheel_up"], "pad_buttons": ["right_shoulder"]},
     "world_zoom_out": {"name": "Zoom out", "keys": ["Minus", "KP Subtract"], "mouse": ["wheel_down"], "pad_buttons": ["left_shoulder"]},
     "world_run": {"name": "Run (hold)", "keys": ["Shift"], "pad_axes": [["trigger_right", 1]]},
-    "world_dig": {"name": "Dig", "keys": ["E"], "pad_buttons": ["x"]},
+    "world_dig": {"name": "Dig", "keys": ["F"], "was_keys": ["E"], "pad_buttons": ["x"]},
     "world_build": {"name": "Build", "keys": ["R"], "pad_buttons": ["y"]},
-    "world_interact": {"name": "Use", "keys": ["F"], "pad_buttons": ["a"]},
+    "world_interact": {"name": "Use", "keys": ["E"], "was_keys": ["F"], "pad_buttons": ["a"]},
     "world_climb_up": {"name": "Climb up", "keys": ["Q"], "pad_buttons": ["right_stick"]},
     "world_climb_down": {"name": "Climb down", "keys": ["Z"], "pad_buttons": ["left_stick"]},
     "world_cancel": {"name": "Back", "keys": ["Escape"], "pad_buttons": ["b"]},
