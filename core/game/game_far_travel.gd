@@ -22,6 +22,7 @@ static var _last_owner := 0    # ...and the dynasty it was noted for (its instan
 static var _spots: Dictionary = {}   # far place id -> {id, type, name, x, z}: what is known of it for the seed `_spots_seed` (`place_of`)
 static var _spots_seed := -1
 const SPOTS_KEEP := 4096
+static var _first_masts: Dictionary = {}   # "seed|far town id" -> its mast with the first town plans (`_first_mast`)
 
 
 static func data() -> Dictionary:
@@ -344,12 +345,39 @@ static func mast(id: String) -> Vector2i:
 
 ## The mast of the far town `id` whose anchor is (x, z), worked out from them alone (no block is made: the beacons ask it of every town the
 ## family has visited): in a game with town plans by its market square (GameTownPlan.far_mast, which the town's plan keeps open), else
-## `mast_offset` from the anchor.
+## `mast_offset` from the anchor. The first town plans (town_gen 1) put it by the square where the town's own plan found room
+## (`_first_mast`).
 static func mast_at(seed_value: int, id: String, x: int, z: int) -> Vector2i:
-	if GameTownPlan.gen_now() >= 1:
+	if GameTownPlan.gen_now() >= 2:
 		return Vector2i(x, z) + GameTownPlan.far_mast(seed_value, id)
+	if GameTownPlan.gen_now() == 1:
+		var m := _first_mast(seed_value, id)
+		if m != NONE:
+			return Vector2i(x, z) + m
 	var off: Array = setting("mast_offset")
 	return Vector2i(x + int(off[0]), z + int(off[1]))
+
+
+## A far town's mast in a game with the first town plans (town_gen 1): the `mast` its plan found by the market square (an offset from the
+## anchor), NONE for a town with no plan (the archetype's layout: `mast_offset`). That takes the town's block and plan, so each is kept.
+static func _first_mast(seed_value: int, id: String) -> Vector2i:
+	var key := "%d|%s" % [seed_value, id]
+	if _first_masts.has(key):
+		return _first_masts[key]
+	var m := NONE
+	var q := parse(id)
+	var b := Vector2i(int(q.get("bx", 0)), int(q.get("bz", 0)))
+	if not q.is_empty() and GameFarPlaces.exists(b):
+		var here := seed_value == GameFarPlaces.seed_now()   # (the far world in play: its blocks and plans kept; another seed's made aside, pure)
+		for p in (GameFarPlaces.places_of(seed_value, b) if here else GameFarPlaces._make(seed_value, b, 1)["places"]):
+			if str(p["id"]) == id:
+				var plan := GameFarPlaces.plan_of(p) if here else GameFarPlaces.make_plan(seed_value, p, 1)
+				if plan.has("mast"):
+					m = plan["mast"]
+	if _first_masts.size() >= SPOTS_KEEP:
+		_first_masts = {}
+	_first_masts[key] = m
+	return m
 
 
 ## The berth whose mast is within `reach` tiles of a tile: a far town loaded round it, or the landing field the ship rides at. "" for none.

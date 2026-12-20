@@ -2,6 +2,8 @@
 ## a town building, a wall, a shut gate, a tree, a rock or a built solid piece), whether hired, caught up, set down by a trip or a gate,
 ## or shut out by the night; one found on such a tile (a gate shut on them, a piece built where they stand) is moved to the nearest free
 ## one; a step never takes them onto one; and following costs little (a way found once and walked, not a search a tick).
+## A river between a companion and the heir on a seeded home map: they go along the bank to the nearest crossing and over it, or, with none
+## near, catch up as one left far behind does (never left standing on the bank).
 ## Run: godot --headless --path . -s res://tests/test_game_companion_ground.gd
 extends SceneTree
 
@@ -31,6 +33,8 @@ func _run() -> void:
 	test_built_on()
 	test_trailing()
 	test_follow_cost()
+	test_river()
+	test_river_haul()
 	print("companion ground tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -224,3 +228,147 @@ func test_follow_cost() -> void:
 	ok(int(sb.path_cache["misses"]) == 0, "following never asks the step router (whose (from, to) would never come again): %d asked" % int(sb.path_cache["misses"]))
 	ok(int(sb.path_cache["follow_reused"]) > 0 and int(sb.path_cache["follow_found"]) < n, "a way found is walked on and reused (%d found, %d reused, in %d ticks)" % [int(sb.path_cache["follow_found"]), int(sb.path_cache["follow_reused"]), n])
 	ok(far <= float(GameCompanions.setting("follow_catchup")), "and they kept up (at most %.1f behind)" % far)
+
+
+# ---------------------------------------------------------------- rivers
+
+## A seeded home map (world_gen 1) with one companion hired.
+func _river_house(seed: int) -> GameDynasty:
+	var d := GameDynasty.new_game(seed, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	GameWorldGen.sync(d)
+	d.party.members.append({"id": "maddy_thorn", "name": GameParty.def("maddy_thorn")["name"], "hp": 10, "mp": 0, "level": 10, "gen": 1, "due": 0.0, "battles": 0, "hired_gen": 1, "diseases": []})
+	return d
+
+
+## The fords a walker reaches from a bank tile over standable ground within `r` tiles of the heir's tile `far` (a flood four ways, kept
+## apart from the code under test), and whether the flood got to `far` (the other bank) at all.
+func _flood(d: GameDynasty, from: Vector2i, far: Vector2i, r: float) -> Dictionary:
+	var seen := {from: true}
+	var queue: Array = [from]
+	var head := 0
+	var fords := 0
+	var across := false
+	while head < queue.size():
+		var t: Vector2i = queue[head]
+		head += 1
+		if GameWorldGen.body_at(d.seed_value, t.x, t.y) == "ford":
+			fords += 1
+		if t == far:
+			across = true
+		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + dir
+			if seen.has(n) or Vector2(n - far).length() > r or not _stands(d, float(n.x) + 0.5, float(n.y) + 0.5):
+				continue
+			seen[n] = true
+			queue.append(n)
+	return {"fords": fords, "across": across}
+
+
+## A bank tile and the tile across a river from it (rows near Hearthmere, the river 2 to 11 tiles wide, both banks standable) where the
+## companions' own search (`follow_nodes`) does not find the way over: with a way over (a ford) that stays within `within` tiles of the far
+## tile when `ford`, or with no way over or round at all within `within` tiles of it when not. [] if there is none. (Not every ford tile
+## is a way over: on a seeded map some line one bank only.)
+func _river_spot(d: GameDynasty, ford: bool, within: float) -> Array:
+	var home := GameWorldGen.anchor("hearthmere")
+	var g := GamePath.world_ground(d)
+	for z in range(int(home["z"]) - 160, int(home["z"]) + 160, 7):
+		var x := int(home["x"]) - 160
+		while x < int(home["x"]) + 160:
+			x += 1
+			if GameWorldGen.body_at(d.seed_value, x, z) != "river":
+				continue
+			var e := x
+			while e < x + 12 and GameWorldGen.body_at(d.seed_value, e, z) == "river":
+				e += 1
+			var a := Vector2i(x - 2, z)
+			var b := Vector2i(e + 2, z)
+			if e - x < 2 or e >= x + 12 or not _stands(d, x - 1, z) or not _stands(d, a.x, a.y) or not _stands(d, b.x, b.y) or not _stands(d, e, z):
+				x = e
+				continue
+			x = e
+			var f := _flood(d, a, b, within)
+			if bool(f["across"]) != ford or (ford and int(f["fords"]) == 0):
+				continue
+			if bool(GamePath.find(g, Vector3i(a.x, GamePath.SURFACE, a.y), Vector3i(b.x, GamePath.SURFACE, b.y), "walker", int(GameCompanions.setting("follow_nodes")))["found"]):
+				continue   # (the plain search sees the way over: not the case)
+			return [a, b]
+	return []
+
+
+## Steps one companion at `bank` following a heir standing at `heir` for up to `ticks` ticks, with the sandbox's own router and step cache.
+## {reached: the tick they were within follow_max of the heir and on the heir's side of the water (-1 never; across a narrow river from
+## the heir is not), forded: whether they stood on a ford, regrouped, delivered, found: ways looked for, standing: off open ground}.
+func _follow_over(d: GameDynasty, bank: Vector2i, heir: Vector2i, ticks: int, haul: bool = false) -> Dictionary:
+	var g := GamePath.world_ground(d)
+	var cache := GamePath.new_cache()
+	var hp := Vector2(float(heir.x) + 0.5, float(heir.y) + 0.5)
+	var view := GameCompanions.view(d, hp.x, hp.y, [], GamePath.cached_router(g, cache), g, cache)
+	var agents := [GameCompanions.new_agent(0, "maddy_thorn", float(bank.x) + 0.5, float(bank.y) + 0.5)]
+	if haul:
+		GameCompanions.set_order(d, "maddy_thorn", "gather")
+		agents[0]["order"] = "gather"
+		agents[0]["load"] = {"oak": 8}
+		agents[0]["haul"] = true
+	var out := {"reached": -1, "forded": false, "regrouped": 0, "delivered": -1, "standing": ""}
+	for t in ticks:
+		var r := GameCompanions.step_all(d, agents, view, t)
+		agents = r["agents"]
+		var p := Vector2(float(agents[0]["x"]), float(agents[0]["z"]))
+		if GameWorldGen.body_at(d.seed_value, floori(p.x), floori(p.y)) == "ford":
+			out["forded"] = true
+		if str(out["standing"]) == "" and not _stands(d, p.x, p.y):
+			out["standing"] = "(%.1f, %.1f) on tick %d" % [p.x, p.y, t]
+		for ev in r["events"]:
+			if str(ev["type"]) == "regrouped":
+				out["regrouped"] = int(out["regrouped"]) + 1
+			if str(ev["type"]) == "delivered" and int(out["delivered"]) < 0:
+				out["delivered"] = t
+		if int(out["reached"]) < 0 and p.distance_to(hp) <= float(GameCompanions.setting("follow_max")) and bool(_flood(d, Vector2i(floori(p.x), floori(p.y)), heir, 9.0)["across"]):
+			out["reached"] = t
+			if not haul:
+				break
+		if haul and int(out["delivered"]) >= 0:
+			break
+	out["found"] = int(cache["follow_found"])
+	return out
+
+
+## Seed 4: a companion on one bank and the heir straight across a river, with a ford some way along it: the companions' search ran out
+## (`follow_nodes`) before it found the ford, so they stood on the bank for good, a search a tick. They go along the bank and over the ford.
+## Seed 1: the river runs on for a long way with no ford near: they stood on the bank too. They catch up as one left far behind does.
+func test_river() -> void:
+	var d := _river_house(4)
+	ok(d.world_gen == GameWorldGen.WORLD_GEN, "(a new game's home map is laid out from its seed)")
+	var spot := _river_spot(d, true, 18.0)
+	ok(not spot.is_empty(), "(a river with a ford some way along it, its far bank out of the plain search's reach: %s)" % [spot])
+	if not spot.is_empty():
+		var r := _follow_over(d, spot[0], spot[1], 200)
+		ok(int(r["reached"]) >= 0, "a companion across a river from the heir at %s gets to the heir's side at %s: on tick %d" % [spot[0], spot[1], int(r["reached"])])
+		ok(bool(r["forded"]) and int(r["regrouped"]) == 0, "over the ford, on foot (forded %s, caught up %d times)" % [r["forded"], int(r["regrouped"])])
+		ok(str(r["standing"]) == "", "and on open ground every tick (%s)" % r["standing"])
+		ok(int(r["found"]) <= 6, "with a way found a few times, not a search a tick: %d" % int(r["found"]))
+	var e := _river_house(1)
+	var far := _river_spot(e, false, 30.0)
+	ok(not far.is_empty(), "(a river with no ford and no way round within reach: %s)" % [far])
+	if not far.is_empty():
+		var r := _follow_over(e, far[0], far[1], 200)
+		ok(int(r["reached"]) >= 0 and int(r["regrouped"]) == 1, "with no crossing near, they catch up as one left behind does (on tick %d, caught up %d times)" % [int(r["reached"]), int(r["regrouped"])])
+		ok(str(r["standing"]) == "", "on open ground (%s)" % r["standing"])
+		ok(int(r["found"]) <= 6, "after a few searches, not one a tick: %d" % int(r["found"]))
+
+
+## A gathering companion taking a load to the heir across a river (the follow-up of #294: a companion walking to its work stood on the bank).
+## A hauler is not held to `follow_catchup`: seed 1's ford is further along the bank than a follower would go.
+func test_river_haul() -> void:
+	var d := _river_house(1)
+	var spot := _river_spot(d, true, 40.0)
+	if spot.is_empty():
+		ok(false, "(a river with a ford some way along it)")
+		return
+	var r := _follow_over(d, spot[0], spot[1], 200, true)
+	ok(int(r["delivered"]) >= 0 and bool(r["forded"]), "a load is carried over the ford to the heir: delivered on tick %d, forded %s" % [int(r["delivered"]), r["forded"]])
+	var far := _river_spot(d, false, 30.0)
+	if not far.is_empty():
+		var f := _follow_over(d, far[0], far[1], 200, true)
+		ok(int(f["delivered"]) >= 0, "and with no crossing near it still reaches them: delivered on tick %d" % int(f["delivered"]))
