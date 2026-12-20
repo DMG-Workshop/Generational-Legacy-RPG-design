@@ -87,6 +87,17 @@ func _far_place(seed_value: int, kind: String, bx: int = -20, bz: int = -20) -> 
 
 
 ## A sandbox with the heir standing on dry ground at a far tile, the ship (if `kind`) moored at the home town of the dynasty's place.
+## A tile beside a far town (40 tiles out, east first) that is in no far place: past the town's ground and off its neighbours' (on a new
+## game's broader continents a block's places can stand closer together, a wilds within 40 tiles east of a town).
+func _beside(seed_value: int, town: Dictionary) -> Vector2i:
+	var at := Vector2i(int(town["x"]), int(town["z"]))
+	GameFarPlaces.follow(seed_value, at.x, at.y)
+	for o in [Vector2i(40, 0), Vector2i(0, 40), Vector2i(-40, 0), Vector2i(0, -40), Vector2i(48, 48), Vector2i(-48, 48), Vector2i(48, -48), Vector2i(-48, -48)]:
+		if GameFarPlaces.place_at(at.x + o.x, at.y + o.y).is_empty():
+			return at + o
+	return at + Vector2i(40, 0)
+
+
 func _sandbox(d: GameDynasty, at: Vector2i) -> GameSandbox:
 	var s := GameSandbox.start(d)
 	s.creatures.clear()
@@ -392,7 +403,7 @@ func test_marks_and_record() -> void:
 	var d := _fresh(7)
 	var town := _far_town(7)
 	var at := Vector2i(int(town["x"]), int(town["z"]))
-	var s := _sandbox(d, at + Vector2i(40, 0))
+	var s := _sandbox(d, _beside(7, town))
 	var rect := Rect2i(at - Vector2i(700, 700), Vector2i(1400, 1400))
 	var m := GameFarTravel.marks(d, rect)
 	ok(m.size() >= 1, "the places of the streamed blocks are marks on the map (%d)" % m.size())
@@ -466,7 +477,7 @@ func test_chart() -> void:
 	var town := _far_town(7)
 	var at := Vector2i(int(town["x"]), int(town["z"]))
 	var b := GameFarPlaces.block_of(at.x, at.y)
-	var s := _sandbox(d, at + Vector2i(40, 0))
+	var s := _sandbox(d, _beside(7, town))
 	var gold := d.heir.gold
 	ok(GameFarTravel.chart_why(d, b, s.heir) == "", "a block the heir stands in can be charted: %s" % GameFarTravel.chart_why(d, b, s.heir))
 	var r := GameFarTravel.chart(d, b, s.heir)
@@ -481,7 +492,7 @@ func test_chart() -> void:
 	ok(GameFarTravel.chart_why(d, far_block, s.heir) != "" and not bool(GameFarTravel.chart(d, far_block, s.heir)["ok"]), "a block far from the heir cannot be charted")
 	ok(GameFarTravel.chart_why(d, Vector2i.ZERO, s.heir) != "", "nor the home map's own block")
 	var poor := _fresh(7, 5)
-	var sp := _sandbox(poor, at + Vector2i(40, 0))
+	var sp := _sandbox(poor, _beside(7, town))
 	ok(GameFarTravel.chart_why(poor, b, sp.heir).contains("gold"), "without the gold: %s" % GameFarTravel.chart_why(poor, b, sp.heir))
 	ok(poor.far_known.is_empty() and poor.heir.gold == 5, "and nothing is paid or noted")
 
@@ -849,7 +860,7 @@ func test_panel_far() -> void:
 	var d := _fresh(7)
 	var town := _far_town(7, -10, -10)
 	var at := Vector2i(int(town["x"]), int(town["z"]))
-	var s := _sandbox(d, at + Vector2i(40, 0))
+	var s := _sandbox(d, _beside(7, town))
 	GameFarTravel.note(d, town, true)
 	var p := _panel(d, s)
 	await _frames()
