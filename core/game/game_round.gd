@@ -240,7 +240,7 @@ static func open(p_b: GameBattle, prefs: Dictionary = {}, party: GameParty = nul
 
 
 ## Whether member `by` is a kept creature fighting beside the party (GameCreatureAllies): it is always on Auto and takes
-## no command, since it fights by its own nature.
+## no command, since it fights by its own nature or the standing order it was given (GamePartyOrders.give_beast).
 func beast(by: int) -> bool:
 	return by >= 0 and by < b.allies.size() and (b.allies[by] as GameHeir).has_meta("creature")
 
@@ -881,13 +881,14 @@ func view() -> Dictionary:
 			tip += "\n" + ", ".join(statuses)
 		if decision == "queued":
 			tip += "\n" + str(chip["full"])
-		elif beast(by):   # a kept creature fights by its own nature, never by a class's style
-			tip += "\n" + GameCreatureAllies.text("own_mind", {"name": u.name})
+		elif beast(by):   # a kept creature fights by its own nature, or the order it was given, never by a class's style
+			tip += "\n" + (GameCreatureAllies.text("own_mind", {"name": u.name}) if str(u.get_meta("order", "")) == "" else GameCreatureAllies.text("order_line", {"order": GameCreatureAllies.order_name(str(u.get_meta("order", "")))}))
 		elif decision in ["auto", "fallback"]:
 			tip += "\n" + GameSkills.style_text(u)
 		list.append({"by": by, "ref": GameBattle.ref_of(by), "name": u.name, "hp": u.hp, "max_hp": int(b.unit_numbers(by)["max_hp"]),
 			"mp": u.mp, "max_mp": int(b.unit_numbers(by)["max_mp"]), "state": state, "auto": bool(auto.get(by, false)),
-			"decision": decision, "chip": chip, "kind": kind, "statuses": statuses, "tip": tip, "cover": str(covers.get(by, "")), "beast": beast(by)})
+			"decision": decision, "chip": chip, "kind": kind, "statuses": statuses, "tip": tip, "cover": str(covers.get(by, "")), "beast": beast(by),
+			"order": str(u.get_meta("order", "")) if beast(by) else ""})
 	return {"number": number, "cursor": cursor, "ready": ready(), "can_back": not _order.is_empty(), "can_repeat": can_repeat(),
 		"flee": flee_by != -2, "auto_commit": auto_commits(), "manual_count": manual_count(), "over": b.is_over(), "members": list,
 		"asking": asking(), "pin": pin_ref()}

@@ -43,6 +43,11 @@ static func kinds() -> Array:
 	return orders().get("kinds", [])
 
 
+## The buttons of a kept creature's cell: Attack, Defend (it guards) and Hold, never Skill or Auto.
+static func beast_kinds() -> Array:
+	return orders().get("beast_kinds", [])
+
+
 static func word(kind: String) -> String:
 	return str((orders().get("words", {}) as Dictionary).get(kind, kind))
 
@@ -79,7 +84,7 @@ static func mark_text(mark: String) -> String:
 
 ## The glyph for a mark ("" for none).
 static func mark_glyph(mark: String) -> String:
-	return mark if mark in kinds() else ""
+	return mark if mark in kinds() or mark in beast_kinds() else ""
 
 
 # ---------------------------------------------------------------- the row
@@ -94,7 +99,7 @@ func _init() -> void:
 ## Draws `rows` (GamePartyOrders.rows()). `ctx`: {"enabled": bool (orders can be given now), "pin_name": String ("" no focus),
 ## "target_name": String (the foe picked, "" none), "all_auto": bool}.
 func refresh(rows: Array, ctx: Dictionary) -> void:
-	var sig := "%d:%s" % [rows.size(), str(named)]
+	var sig := "%d:%s:%s" % [rows.size(), str(named), "".join(rows.map(func(r): return "b" if bool(r.get("beast", false)) else "c"))]
 	if sig != _signature:
 		_signature = sig
 		_rebuild(rows)
@@ -137,6 +142,8 @@ func refresh(rows: Array, ctx: Dictionary) -> void:
 
 func _tip(kind: String, row: Dictionary, at: String) -> String:
 	var who := str(row["name"])
+	if bool(row.get("beast", false)):   # a kept creature's standing order, not this round's
+		return tip("beast_" + kind if kind != "hold" else "hold", {"name": who})
 	match kind:
 		"skill":
 			return tip("skill", {"name": who, "skill": row["skill"], "at": at}) if str(row["skill"]) != "" else tip("skill_none", {"name": who})
@@ -174,7 +181,7 @@ func _rebuild(rows: Array) -> void:
 			cells[by] = {"box": cell, "buttons": {}}
 			continue
 		var buttons := {}
-		for kind in kinds():
+		for kind in (beast_kinds() if bool(row.get("beast", false)) else kinds()):
 			var k := str(kind)
 			var btn := _button(word(k), k, func(): ordered.emit(by, k))
 			btn.name = "Order_%s" % k
@@ -228,7 +235,19 @@ static func validate() -> Array:
 			any = any or line.contains("#")
 		if not any:
 			out.append("ally orders: glyph %s is empty" % k)
-	for k in ["attack", "defend", "skill", "skill_none", "auto"]:
+	var bk: Variant = o.get("beast_kinds")
+	if typeof(bk) != TYPE_ARRAY or (bk as Array).is_empty():
+		out.append("ally orders: beast_kinds must be a list")
+	else:
+		for k in bk as Array:
+			if k in ["skill", "auto"]:
+				out.append("ally orders: a kept creature has no %s button" % k)
+			if str((o.get("words", {}) as Dictionary).get(k, "")) == "" or str((o.get("words", {}) as Dictionary).get(k, "x")).length() > 8:
+				out.append("ally orders: words.%s is missing or too long for a button" % k)
+			var brows: Variant = glyphs.get(k)
+			if typeof(brows) != TYPE_ARRAY or (brows as Array).size() != 8 or (brows as Array).any(func(r): return str(r).length() != 8 or str(r).replace("#", "").replace(".", "") != ""):
+				out.append("ally orders: glyph %s must be 8 rows of 8 '#' and '.'" % k)
+	for k in ["attack", "defend", "skill", "skill_none", "auto", "hold", "beast_attack", "beast_defend"]:
 		if str((o.get("tips", {}) as Dictionary).get(k, "")) == "":
 			out.append("ally orders: tips.%s is missing" % k)
 	for k in ["all_auto", "all_auto_on", "all_auto_tip", "focus", "focus_on", "focus_tip", "focus_none", "at", "mark_focus"]:
