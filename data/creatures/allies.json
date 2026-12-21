@@ -3,7 +3,7 @@
   "settings": {
     "max_following": 2,
     "min_mood": 40,
-    "power": 0.7,
+    "power": 0.6,
     "foe_hp": 0.25,
     "rest_years": 2.0,
     "class": "warrior",

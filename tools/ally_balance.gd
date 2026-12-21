@@ -12,7 +12,7 @@
 ##   trials   fights per house, setup and hunt kind: each with its own dice, shared by every setup (default 12)
 ##   hunts    "hunt" (a plain hunt) and "hunt_hard" (double rewards, harder foes)
 ##   kept     species of the kept creatures, in order (the first is the one kept alone); dead  species of the raised dead
-##   setups   none; dc (the dead the class may hold, joined to others with +, e.g. k2+dc); k1 k2 (kept creatures sent along); d1 d2 d3 (raised dead standing). Raised dead are given to any class,
+##   setups   none; dc (the dead the class may hold, joined to others with +, e.g. k2+dc); k1 k2 (kept creatures sent along, level 1), g1 g2 (the same grown to the top level); d1 d2 d3 (raised dead standing). Raised dead are given to any class,
 ##            as `cap` only limits how many the necromancer can raise, so every class can be compared at the same strength
 ##            c1 c2 (hired companions, the yardstick: a hireling is built as a kept creature is, at companion_power)
 ##   set      try other numbers without touching the data: a comma list of file.key=value, file a (allies.json) or r
@@ -125,7 +125,7 @@ func _load(text: String) -> GameDynasty:
 	return d
 
 
-## Gives the house the allies of `setup`: parts joined with "+", each k<n> kept creatures, c<n> hired companions, d<n> raised
+## Gives the house the allies of `setup`: parts joined with "+", each k<n> kept creatures (g<n>: fully grown ones), c<n> hired companions, d<n> raised
 ## dead, or dc, as many dead as the heir's class may hold (none for any class but the necromancers).
 func _equip(d: GameDynasty, setup: String) -> void:
 	for part in setup.split("+", false):
@@ -134,7 +134,7 @@ func _equip(d: GameDynasty, setup: String) -> void:
 		if part == "dc":
 			kind = "d"
 		match kind:
-			"k":
+			"k", "g":   # kept creatures: g are fully grown (GameCreatureAllies.xp_cap), k have never fought
 				for i in n:
 					var sp := str(_kept[i % _kept.size()])
 					var e := GameRoster.add(d, sp, "Kept %d" % (i + 1))
@@ -144,6 +144,8 @@ func _equip(d: GameDynasty, setup: String) -> void:
 					e["stage"] = "adult"
 					e["mood"] = 100
 					e["follows"] = true
+					if kind == "g":
+						e["ally_xp"] = GameCreatureAllies.xp_cap()
 			"c":   # hired companions (the party tests' way: no tavern trip)
 				for id in ["bren_cask", "hulda_stonebrow"].slice(0, n):
 					if GameParty.def(id).is_empty():
