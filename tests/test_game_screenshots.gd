@@ -29,6 +29,8 @@ func _init() -> void:
 func _run() -> void:
 	test_compare()
 	test_stored_images()
+	test_old_save_screens()
+	test_aims()
 	print("%d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -116,3 +118,48 @@ func test_stored_images() -> void:
 			for x in range(0, img.get_width(), 7):
 				colors[img.get_pixel(x, y).to_html()] = true
 		ok(colors.size() > 12, "'%s' is a real screen, not a blank one (%d colours sampled)" % [n, colors.size()])
+
+
+## The screens of the stored set that are an old save's are named so (and only they are): a new game's world is what the rest show.
+func test_old_save_screens() -> void:
+	var script: Script = Tool
+	var shots: Array = script.get_script_constant_map()["SHOTS"]
+	var old := 0
+	for s in shots:
+		var is_old: bool = str(s[3]).begins_with("oldsave:")
+		ok(is_old == str(s[0]).begins_with("old_save_"), "'%s': a screen is written oldsave: exactly when it is named old_save_" % s[0])
+		old += 1 if is_old else 0
+	ok(old >= 1 and old <= 6, "a few old-save screens keep the authored map drawn (%d)" % old)
+
+
+## What a new game's screens are aimed at is found in the data of the world of the shots' seed, not by coordinates: a change to how the world is laid out
+## that leaves one of them nothing to aim at fails here (and says which), instead of drawing the wrong place for a reviewer to wonder at.
+func test_aims() -> void:
+	var d := GameDynasty.new_game(Tool.SEED, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	ok(d.world_gen == GameWorldGen.WORLD_GEN and d.town_gen == GameTownPlan.CURRENT and d.delve_gen == GameDungeonPlan.CURRENT and d.far_gen == GameFarLand.CURRENT, "the shots' game is a new game's, with every generation the newest")
+	var home := GameTravel.anchor_tile("hearthmere")
+	var gate: Dictionary = Tool.aim_gate("hearthmere")
+	ok(not gate.is_empty() and (gate["dir"] as Vector2i) == Vector2i(0, -1), "Hearthmere has a gate whose way out is north, for the gate shots")
+	var out: Vector2i = Tool.aim_outdoors(d)
+	ok(Vector2(out - home).length() > GameWalls.radius("hearthmere") and not GameWorldGen.tile(d, out.x, out.y)["water"], "open ground outside the wall is found for the shots with no place in particular %s" % str(out))
+	var river: Vector2i = Tool.aim_river(d)
+	ok(not GameWorldGen.is_nowhere(river) and Vector2(river - home).length() < 120.0, "a river is found near Hearthmere %s" % str(river))
+	if not GameWorldGen.is_nowhere(river):
+		ok(not GameWorldGen.tile(d, river.x, river.y)["water"], "and the heir stands on dry ground by it")
+		var wet := 0
+		for dz in range(-12, 13):
+			for dx in range(-12, 13):
+				if GameWorldGen.body_at(d.seed_value, river.x + dx, river.y + dz) == "river":
+					wet += 1
+		ok(wet >= 12, "with a good stretch of it in the picture (%d river tiles within 12)" % wet)
+	var mouth: Vector2i = Tool.aim_mouth(d)
+	ok(not GameWorldGen.is_nowhere(mouth) and not GameDelve.mouth_at(d, mouth.x, mouth.y).is_empty(), "a cave mouth is found near Hearthmere %s" % str(mouth))
+	var shots: Array = (Tool as Script).get_script_constant_map()["SHOTS"]
+	for s in shots:   # the rooms the dungeon shots stand in are rooms of the new floors
+		var parts := str(s[3]).split(":")
+		if parts[0] == "dungeon" and not parts[2].contains(","):
+			var found := false
+			for r in GameSpaces.rooms("world/" + parts[1]):
+				found = found or str(r["id"]) == parts[2] or (parts[2] == "boss" and str(r.get("role", "")) == "boss_lair")
+			ok(found, "'%s' stands in a room (%s) of %s's floor" % [s[0], parts[2], parts[1]])

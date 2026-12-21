@@ -32,11 +32,15 @@ const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const TavernPanel := preload("res://ui/play/tavern_panel.gd")
 const BoardPanel := preload("res://ui/play/board_panel.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const SEED := 77   # the house's seed (and so the world's): a warrior of seed 77 founds it
 const TMP := "user://screenshots_tmp/"
 const DESKTOP := Vector2i(1280, 720)
 const PHONE := Vector2i(844, 390)
 
-## name, size, touch (the phone layout), and the screen to show.
+## name, size, touch (the phone layout), and the screen to show. The screens are a NEW GAME's (the world, the towns, the dungeons and the far land
+## laid out from the seed, as GameDynasty.new_game makes them), aimed through the data (GameTravel, GameWalls, GameWorldGen, GameDelve, the dungeons' rooms),
+## so a change to the world moves the camera with it. The few `old_save_*` screens, whose screen is written `oldsave:<screen>`, are an OLD SAVE's
+## (world_gen, town_gen, delve_gen and far_gen 0: the authored home map, its round-walled towns and its authored dungeon floors) so that stays drawn too.
 const SHOTS := [
 	["title", DESKTOP, false, "title"],
 	["life", DESKTOP, false, "life"],
@@ -58,6 +62,12 @@ const SHOTS := [
 	["town", DESKTOP, false, "town"],
 	["river", DESKTOP, false, "river"],
 	["gate", DESKTOP, false, "gate"],
+	["cave_mouth", DESKTOP, false, "mouth"],
+	["town_25d", DESKTOP, false, "world25d"],
+	["gate_25d", DESKTOP, false, "world25d_gate"],
+	["old_save_town", DESKTOP, false, "oldsave:town"],
+	["old_save_gate", DESKTOP, false, "oldsave:gate"],
+	["old_save_river", DESKTOP, false, "oldsave:river"],
 	["homestead", DESKTOP, false, "homestead"],
 	["dollhouse", DESKTOP, false, "dollhouse"],
 	["trial_site", DESKTOP, false, "trial_site"],
@@ -67,9 +77,10 @@ const SHOTS := [
 	["wilds_fae", DESKTOP, false, "wilds_fae"],
 	["wilds_tundra", DESKTOP, false, "wilds_tundra"],
 	["wilds_farm", DESKTOP, false, "wilds_farm"],
-	["dungeon_barrow", DESKTOP, false, "dungeon:hollow_barrow:0,3"],
-	["dungeon_ember", DESKTOP, false, "dungeon:emberpeak:4,0"],
-	["dungeon_warren", DESKTOP, false, "dungeon:goblin_warrens:5,-1"],
+	["dungeon_barrow", DESKTOP, false, "dungeon:hollow_barrow:ossuary"],
+	["dungeon_ember", DESKTOP, false, "dungeon:emberpeak:smelter"],
+	["dungeon_warren", DESKTOP, false, "dungeon:goblin_warrens:barracks"],
+	["old_save_dungeon_barrow", DESKTOP, false, "oldsave:dungeon:hollow_barrow:0,3"],
 	["dungeon_entrance", DESKTOP, false, "entrance:the_rift"],
 	["forge_inside", DESKTOP, false, "interior:hearthmere/forge"],
 	["phone_life", PHONE, true, "life"],
@@ -145,13 +156,13 @@ const LOOK_SHOTS := [
 	["world_25d_ride_drake", DESKTOP, false, "world25d_ride:drake"],
 	["world_25d_ride_party", DESKTOP, false, "world25d_ride:party"],
 	["world_ride_party", DESKTOP, false, "world_ride:party"],
-	["world_25d_dungeon", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,3:all,open"],
-	["world_25d_dungeon_boss", DESKTOP, false, "world25d_dungeon:hollow_barrow:0,8:all"],
-	["world_25d_dungeon_dark", DESKTOP, false, "world25d_dungeon:the_rift:0,3"],
-	["world_25d_dungeon_ember", DESKTOP, false, "world25d_dungeon:emberpeak:5,7:all,open"],
-	["world_25d_dungeon_temple", DESKTOP, false, "world25d_dungeon:sunken_temple:-5,-1:all"],
-	["world_25d_dungeon_warren", DESKTOP, false, "world25d_dungeon:goblin_warrens:-4,-1:all,open"],
-	["world_25d_dungeon_halls", DESKTOP, false, "world25d_dungeon:deepstone_halls:11,-1:all,open"],
+	["world_25d_dungeon", DESKTOP, false, "oldsave:world25d_dungeon:hollow_barrow:0,3:all,open"],
+	["world_25d_dungeon_boss", DESKTOP, false, "oldsave:world25d_dungeon:hollow_barrow:0,8:all"],
+	["world_25d_dungeon_dark", DESKTOP, false, "oldsave:world25d_dungeon:the_rift:0,3"],
+	["world_25d_dungeon_ember", DESKTOP, false, "oldsave:world25d_dungeon:emberpeak:5,7:all,open"],
+	["world_25d_dungeon_temple", DESKTOP, false, "oldsave:world25d_dungeon:sunken_temple:-5,-1:all"],
+	["world_25d_dungeon_warren", DESKTOP, false, "oldsave:world25d_dungeon:goblin_warrens:-4,-1:all,open"],
+	["world_25d_dungeon_halls", DESKTOP, false, "oldsave:world25d_dungeon:deepstone_halls:11,-1:all,open"],
 	["world_25d_mine", DESKTOP, false, "world25d_mine:0"],
 	["world_25d_mine_deep", DESKTOP, false, "world25d_mine:2"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
@@ -197,6 +208,7 @@ const WILDS_SPOTS := {
 
 var app: Node
 var d: GameDynasty
+var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
 
 func _init() -> void:
@@ -303,6 +315,9 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
+	old_save = what.begins_with("oldsave:")
+	if old_save:
+		what = what.trim_prefix("oldsave:")
 	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
@@ -350,13 +365,21 @@ func _screens25d(what: String) -> void:
 	await _screen("life")
 
 
-## A founded house with a party, always the same: a warrior of seed 77 in the king's town.
+## A founded house with a party, always the same: a warrior of seed 77 in the king's town. A new game, as a player founds one (the home map, towns, dungeons
+## and far land laid out from the seed), unless the shot is an old save's (`oldsave:`, or the look-only option world=0): then the generations an old save has,
+## all 0, so the authored map, towns and dungeon floors. (Look-only: seed=N draws another world, towns=authored keeps the authored towns in a new world.)
 func _game() -> void:
-	app.new_game("Tess", "warrior", "faetouched", int(_arg("seed", "77")), "human")   # (look-only) seed=N draws another world
+	app.new_game("Tess", "warrior", "faetouched", int(_arg("seed", str(SEED))), "human")
 	d = app.dynasty
-	d.world_gen = int(_arg("world", "0"))   # the stored shots show the authored home map (world_gen 0); (look-only) world=1 draws the seed's own
-	GameWorldGen.sync(d)
-	if _arg("towns", "") != "planned":   # the stored pictures keep the authored towns (an old save's); (look-only) towns=planned lays them out from the seed
+	if old_save or _arg("world", "") == "0":
+		d.world_gen = 0
+		d.far_gen = 0
+		GameWorldGen.sync(d)
+		d.town_gen = 0
+		GameTownPlan.use(d.seed_value, 0)
+		d.delve_gen = 0
+		GameDungeonPlan.use_world(d)
+	elif _arg("towns", "") == "authored":
 		d.town_gen = 0
 		GameTownPlan.use(d.seed_value, 0)
 	d.pending_event = {}
@@ -410,27 +433,8 @@ func _screen(what: String) -> void:
 				await _frames(2)
 		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
 			await _open_world("river")
-		"mouth", "mouth_mine":   # (look-only: `show=mouth`, with only=world_25d for 2.5D) the heir a few tiles from the home map's first cave mouth (GameDelve's), or with an adit and a shaft opened beside it
-			await _open_world("river")
-			var n := int(GameDelve.cfg("mouths")["cell"])
-			var at := Vector2i(-1, -1)
-			for i in 196:
-				var m := GameDelve.mouth_in_cell(d, i % 14, i / 14)
-				if not m.is_empty() and GameWorldGen.in_home(int(m["x"]), int(m["z"])) and at.x < 0:
-					at = Vector2i(int(m["x"]), int(m["z"]))
-			if _arg("mouth_at", "") != "":
-				at = Vector2i(int(_arg("mouth_at", "").get_slice(",", 0)), int(_arg("mouth_at", "").get_slice(",", 1)))
-			if what == "mouth_mine":
-				GameDelve._st_w(d)["mines"] = [{"x": at.x + 5, "z": at.y + 1, "kind": "adit", "gen": 1}, {"x": at.x + 2, "z": at.y + 4, "kind": "shaft", "gen": 1}]
-			print("cave mouth at %d,%d (cell %d)" % [at.x, at.y, n])
-			app.current.sb.heir = at + Vector2i(1, 3)
-			app.current.zoom = float(_arg("zoom", "1.8"))
-			app.current.cam = Vector2.ZERO
-			app.current._process(0.0)
-			for pane in app.current.find_children("*", "Control", true, false):   # the minimap round the heir's new tile (the screen is not processing)
-				if pane.get_script() != null and str(pane.get_script().resource_path).ends_with("minimap_pane.gd"):
-					pane.refresh()
-			await _frames(4)
+		"mouth", "mouth_mine":   # the heir a few tiles from the nearest cave mouth to Hearthmere (GameDelve's), or (look-only: `show=mouth_mine`) with an adit and a shaft opened beside it
+			await _open_world(what)
 		"world25d_forest", "world25d_snow", "world25d_rain":   # (look-only, batch 3) the 2.5D view in a forest, the tundra in snow, the swamp in rain
 			var wild: String = {"world25d_forest": "wilds_forest", "world25d_snow": "wilds_tundra", "world25d_rain": "wilds_swamp"}[what]
 			d.world.weather_id = {"world25d_forest": "clear", "world25d_snow": "snow", "world25d_rain": "rain"}[what]
@@ -769,9 +773,64 @@ func _select_tab(n: Node, name: String) -> void:
 		_select_tab(c, name)
 
 
+## The aims of a new game's shots, found from the world's data (the places, the plans of the towns, the water, the cave mouths) and not from authored
+## coordinates, so a change to how the world is laid out moves the camera with it. Static and pure, so tests/test_game_screenshots.gd holds each to
+## finding something for the shots' seed (a change to the world that leaves one nothing fails there, saying which).
+
+## A gate of a town for the gate shots: the one whose way out is north (its arch faces the viewer, the heir standing south of it inside the wall), else the first.
+static func aim_gate(place: String) -> Dictionary:
+	var gates := GameWalls.gates(place)
+	for g in gates:
+		if (g["dir"] as Vector2i) == Vector2i(0, -1):
+			return g
+	return gates[0] if not gates.is_empty() else {}
+
+
+## Open ground outside the north gate of Hearthmere (a dozen tiles out on its road): where the heir stands when a shot wants no place in particular.
+static func aim_outdoors(d: GameDynasty) -> Vector2i:
+	var g := aim_gate("hearthmere")
+	if g.is_empty():
+		return GameTravel.anchor_tile("hearthmere") + Vector2i(0, 40)
+	return clear_spot(d, (g["outer"] as Vector2i) + (g["dir"] as Vector2i) * 12)
+
+
+## A tile of dry ground by the nearest river to Hearthmere that is not in its wall (NOWHERE if there is no river within `reach` tiles).
+static func aim_river(d: GameDynasty, reach: int = 120) -> Vector2i:
+	var home := GameTravel.anchor_tile("hearthmere")
+	var best := GameWorldGen.NOWHERE
+	var best_d := 1.0e18
+	for dz in range(-reach, reach + 1, 2):
+		for dx in range(-reach, reach + 1, 2):
+			var dist := Vector2(dx, dz).length()
+			if dist < best_d and dist > GameWalls.radius("hearthmere") + 8.0 and GameWorldGen.body_at(d.seed_value, home.x + dx, home.y + dz) == "river":
+				best = Vector2i(home.x + dx, home.y + dz)
+				best_d = dist
+	if GameWorldGen.is_nowhere(best):
+		return best
+	for r in range(2, 9):   # the nearest dry tile, a few tiles from the water
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) == r and not GameWorldGen.tile(d, best.x + dx, best.y + dz)["water"]:
+					return best + Vector2i(dx, dz)
+	return best
+
+
+## The cave mouth nearest Hearthmere (NOWHERE if there is none within `reach` tiles).
+static func aim_mouth(d: GameDynasty, reach: float = 400.0) -> Vector2i:
+	var home := GameTravel.anchor_tile("hearthmere")
+	var best := GameWorldGen.NOWHERE
+	var best_d := 1.0e18
+	for m in GameDelve.mouths_near(d, home.x, home.y, reach):
+		var dist := Vector2(int(m["x"]) - home.x, int(m["z"]) - home.y).length()
+		if dist < best_d:
+			best_d = dist
+			best = Vector2i(int(m["x"]), int(m["z"]))
+	return best
+
+
 ## (look-only) The nearest tile to `from` with flat, dry open ground round it (no tree, rock or town) where the drops' row lies, so
 ## nothing stands in front of them in 2.5D.
-func _clear_spot(from: Vector2i) -> Vector2i:
+static func clear_spot(d: GameDynasty, from: Vector2i) -> Vector2i:
 	for r in 40:
 		for dz in range(-r, r + 1):
 			for dx in range(-r, r + 1):
@@ -793,7 +852,12 @@ func _clear_spot(from: Vector2i) -> Vector2i:
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
 	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
-	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)
+	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)   # (an old save's authored map: the market square, and open ground by the river)
+	if d.world_gen > 0:   # a new game's world: aimed through the data, not by authored coordinates
+		spot = aim_outdoors(d)
+		if what == "river":
+			spot = aim_river(d)
+
 	if WILDS_SPOTS.has(what):
 		var wa := GameWorldGen.anchor(str(WILDS_SPOTS[what][0]))
 		spot = Vector2i(int(wa["x"]) + int(WILDS_SPOTS[what][1]), int(wa["z"]) + int(WILDS_SPOTS[what][2]))   # the town: the street between the store and the tavern
@@ -811,15 +875,26 @@ func _open_world(what: String) -> void:
 	if what == "airship" or what == "airship25d":   # (look-only) the family's airship at the mooring mast of Hearthmere (a skiff from above, a galleon in 2.5D)
 		d.airship = {"kind": "skiff" if what == "airship" else "galleon", "name": "Lark", "moored": "hearthmere"}
 		spot = GameAirship.arrival("hearthmere") + Vector2i(-3, 3)
+	if what == "mouth" or what == "mouth_mine":   # the heir a few tiles from the nearest cave mouth, or (look-only) with an adit and a shaft opened beside it
+		var at := aim_mouth(d)
+		if _arg("mouth_at", "") != "":
+			at = Vector2i(int(_arg("mouth_at", "").get_slice(",", 0)), int(_arg("mouth_at", "").get_slice(",", 1)))
+		if what == "mouth_mine":
+			GameDelve._st_w(d)["mines"] = [{"x": at.x + 5, "z": at.y + 1, "kind": "adit", "gen": 1}, {"x": at.x + 2, "z": at.y + 4, "kind": "shaft", "gen": 1}]
+		print("cave mouth at %d,%d" % [at.x, at.y])
+		spot = at + Vector2i(1, 3)
 	if what == "gate":
-		var gate: Dictionary = GameWalls.gates("hearthmere")[0]   # the north gate, seen from inside the wall, its two guards at their posts
+		var gate: Dictionary = GameWalls.gates("hearthmere")[0] if d.town_gen == 0 else aim_gate("hearthmere")   # the north gate, seen from inside the wall, its two guards at their posts
 		spot = (gate["inner"] as Vector2i) - (gate["dir"] as Vector2i) * 5 if d.town_gen > 0 else (gate["inner"] as Vector2i) + Vector2i(0, 5)
-	if town and d.town_gen > 0:   # (look-only, towns=planned) the market square of Hearthmere as the seed lays it out
+	if town and d.town_gen > 0:   # the market square of Hearthmere as the seed lays it out
 		spot = GameTravel.anchor_tile("hearthmere") + Vector2i(0, 1)
 	if what == "homestead" or what == "dollhouse":
 		var plot := GameBuild.base()
 		spot = Vector2i(int(plot["x"]), int(plot["z"])) + (Vector2i.ZERO if what == "homestead" else Vector2i(0, 4))   # inside the house, or at its door with the roof half lifted
 		_build_house()
+	if what == "turned" and d.world_gen > 0:   # on the family's plot (ground the town and the wilds leave alone), a few tiles from where the house stands
+		var tp := GameBuild.base()
+		spot = Vector2i(int(tp["x"]), int(tp["z"])) + Vector2i(7, 5)
 	if what == "trial_site":   # a trial the family has found: its master stands at its ring of stones
 		d.trials["steps"] = {str(GameTrials.placed(d.seed_value, "material")[0]["id"]): 1}
 		var site: Dictionary = GameTrials.sites(d)[0]
@@ -861,8 +936,7 @@ func _open_world(what: String) -> void:
 	scr.sb.companions = GameCompanions.agents_for(d, float(spot.x) + 0.5, float(spot.y) + 0.5)
 	scr._warm_figures()
 	if town:
-		scr.sb.creatures.append(GameBehaviour.new_agent(900, "wolf", float(spot.x) - 5.5, float(spot.y) + 2.5))
-		scr.sb.creatures.append(GameBehaviour.new_agent(901, "slime", float(spot.x) + 7.5, float(spot.y) - 3.5))
+		_town_creatures(scr, spot)
 	if WILDS_SPOTS.has(what):
 		scr.sb.refresh()
 		scr.sb.creatures.clear()
@@ -895,7 +969,7 @@ func _open_world(what: String) -> void:
 		scr.sb.creatures.clear()
 	if what == "drops" or what == "world25d_drops":   # (look-only) loot of every kind and rarity lying on the ground by the heir, one with its time nearly out (in 2.5D on open ground by a road)
 		if what == "world25d_drops":
-			scr.sb.heir = _clear_spot(scr.sb.heir)
+			scr.sb.heir = clear_spot(d, scr.sb.heir)
 		var at2: Vector2 = scr.sb.heir_point()
 		scr.sb.creatures.clear()
 		var seen := {}
@@ -920,11 +994,13 @@ func _open_world(what: String) -> void:
 		d.world_seconds = 5.0
 	if what == "turned":   # the heir faces left (the art faces right): a turned figure must stand on its shadow, as an unturned one does
 		scr.facing_dir = Vector2i(-1, 0)
-	scr.zoom = 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else (1.5 if what == "gate" else 0.75)))
+	scr.zoom = 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else 2.4 if what == "mouth" or what == "mouth_mine" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else ((1.0 if GraphicsSettings.world_view() == "25d" else 1.5) if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
-	if what.begins_with("far_") or what == "river":   # (the river is far from where the screen opened: its tiles are filled a few a frame)
+	if what.begins_with("far_") or what == "river" or d.world_gen > 0:   # (the river is far from where the screen opened: its tiles are filled a few a frame; so is every place of a new game's world)
 		await _settle(scr)
+		if town:
+			_town_creatures(scr, spot)   # (the settling lets none stay)
 	scr.queue_redraw()
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()
@@ -986,6 +1062,22 @@ func _open_world(what: String) -> void:
 					c.view.zoom = float(_arg("zoom", "1"))
 					c._find_heir()
 		await _frames(3)
+	_hush_saved()
+
+
+## A new game's world shots take a different time to draw (the land streams in) on a slow machine and a fast one, and the "Saved" icon fades after
+## 1.6 seconds of real time: it would be in the picture on one and not on the other. They are drawn without it. (An old save's shots, and the screens
+## that are not of the world, are drawn in few frames and keep the icon they have always had.)
+func _hush_saved() -> void:
+	if d.world_gen > 0 and app.save_icon != null:
+		app.save_icon._left = 0.0
+		app.save_icon.visible = false
+
+
+## The wolf and the slime that stand in the market square shots.
+func _town_creatures(scr: Control, spot: Vector2i) -> void:
+	scr.sb.creatures.append(GameBehaviour.new_agent(900, "wolf", float(spot.x) - 5.5, float(spot.y) + 2.5))
+	scr.sb.creatures.append(GameBehaviour.new_agent(901, "slime", float(spot.x) + 7.5, float(spot.y) - 3.5))
 
 
 ## A waygate seen from in front (the heir two tiles from the arch): `waygate_lit` (Hearthmere's, which starts awake), `waygate_ruined` (Highcrag's, cracked and
@@ -1056,18 +1148,17 @@ func _interior(what: String) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+	_hush_saved()
 
 
 ## A dungeon seen from inside (`dungeon:<place>:<x>,<z>`: the heir at that cell of its floor, in the dark of its theme, creatures
-## standing still) or its entrance seen from the open world (`entrance:<place>`). The stored shots show the authored floor (the house's
-## `delve_gen` set to 0); (look-only) the option `plan` keeps the world's own (GameDungeonPlan, try seed=N), and the cell may be a room's
-## id or `boss` (the middle of that room, or of the lair).
+## standing still) or its entrance seen from the open world (`entrance:<place>`). The floor is the world's (GameDungeonPlan: a new game's, an old
+## save's authored one, see _game), so the cell is best a room's id or `boss` (the middle of that room, or of the lair): the authored cells
+## (the `oldsave:` shots) are coordinates of the authored floor.
 func _dungeon(what: String) -> void:
 	var parts := what.split(":")
 	var place := parts[1]
 	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
-	if "plan" not in opts:
-		d.delve_gen = 0
 	GameDungeonPlan.use_world(d)
 	d.gen = 60
 	d.world.visit("hearthmere")
@@ -1104,6 +1195,7 @@ func _dungeon(what: String) -> void:
 					GameDungeons.mark(d, "o", place, str(c["id"]))
 			for t in lay["traps"]:
 				GameDungeons.mark(d, "t", place, str(t["id"]))
+	scr.camera.snap_to(Vector2(scr.sb.heir) + Vector2(0.5, 0.5))   # (the view on the heir at once, not gliding from the door)
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
@@ -1111,6 +1203,7 @@ func _dungeon(what: String) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+	_hush_saved()
 
 
 ## The floor cell nearest the middle of a dungeon's room (`boss`: its lair) that the heir can stand on.
@@ -1177,8 +1270,9 @@ func _mine(levels: int) -> void:
 	d.world_seconds = 0.0
 	d.clock_carry = 0.0
 	var hill := GameWorldGen.NOWHERE
-	for x in range(200, 330):
-		for z in range(200, 300):
+	var from := Vector2i(200, 200) if d.world_gen == 0 else GameTravel.anchor_tile("hearthmere") - Vector2i(65, 50)   # (the hills of the authored map, or the ones round Hearthmere in a new world)
+	for x in range(from.x, from.x + 130):
+		for z in range(from.y, from.y + 100):
 			if GameWorldGen.is_nowhere(hill) and str(GameWorldGen.tile(d, x, z)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, x, z) == "":
 				hill = Vector2i(x, z)
 	scr.sb.creatures.clear()
