@@ -244,6 +244,7 @@ func _arrive() -> void:
 		log.append({"kind": "arrive", "text": GameMessages.text("life", "no_one_walked", {"house": d.dynasty_name, "dest": dest["name"], "description": dest.get("description", "")})})
 	var msgs: Array = []
 	d.quests.on_arrive(d, place, msgs)
+	GameUndeadWelcome.on_arrive(d, place, msgs)   # a town's guards turn the dead away or ask a toll (nothing for a house with none)
 	GameRules.fire(d, "arrive", msgs)   # a mod's rules on arriving (nothing at all with none)
 	for m in msgs:
 		log.append({"kind": "arrive", "text": str(m)})
