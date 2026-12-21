@@ -590,6 +590,25 @@ func _fill_creatures() -> void:
 				sl.name = "Fights_%d" % id
 				sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				text.add_child(sl)
+			if goes or GameCreatureAllies.xp_of(e) > 0:   # how far it has grown from the fights it joined
+				var ll := Kit.label(GameCreatureAllies.level_text(e), 13, Kit.TEXT)
+				ll.name = "Level_%d" % id
+				ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				text.add_child(ll)
+			if goes:   # its standing order: its own way, or attack, guard, hold back (never an Auto switch)
+				var ob := HFlowContainer.new()
+				ob.name = "Orders_%d" % id
+				ob.add_theme_constant_override("h_separation", 6)
+				ob.add_theme_constant_override("v_separation", 4)
+				var cur := GameCreatureAllies.order_of(e)
+				for oid in [""] + GameCreatureAllies.ORDER_IDS:
+					var o := str(oid)
+					var obtn := PanelSkin.button(self, GameCreatureAllies.order_name(o), func(): _order(id, o), Vector2(0, 40))
+					obtn.name = "Order_%d_%s" % [id, o if o != "" else "own"]
+					obtn.disabled = not alive or o == cur
+					obtn.tooltip_text = GameCreatureAllies.order_tip(e, o)
+					ob.add_child(obtn)
+				text.add_child(ob)
 			var gwhy := GameCreatureAllies.follow_why(dynasty, id, not goes)
 			var gb := PanelSkin.button(self, GameCreatureAllies.text("follow_off" if goes else "follow_on"), func(): _follow(id, not goes), Vector2(190, 0))
 			gb.name = "Follow_%d" % id
@@ -860,6 +879,14 @@ func _can_go(e: Dictionary) -> bool:
 ## Sends the creature into fights beside the party (or, with `on` false, keeps it at home), tells the screen behind, and redraws the tab.
 func _follow(id: int, on: bool) -> void:
 	var line := GameCreatureAllies.set_follow(dynasty, id, on)
+	if line != "" and on_change.is_valid():
+		on_change.call()
+	_fill_creatures()
+
+
+## Gives the creature its standing order ("" its own way), tells the screen behind, and redraws the tab.
+func _order(id: int, order: String) -> void:
+	var line := GameCreatureAllies.set_order(dynasty, id, order)
 	if line != "" and on_change.is_valid():
 		on_change.call()
 	_fill_creatures()

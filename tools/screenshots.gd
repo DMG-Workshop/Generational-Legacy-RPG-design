@@ -157,6 +157,8 @@ const LOOK_SHOTS := [
 	["world_25d_ride_drake", DESKTOP, false, "world25d_ride:drake"],
 	["world_25d_ride_party", DESKTOP, false, "world25d_ride:party"],
 	["world_ride_party", DESKTOP, false, "world_ride:party"],
+	["world_beasts", DESKTOP, false, "world_beasts"],
+	["world_25d_beasts", DESKTOP, false, "world25d_beasts"],
 	["world_25d_dungeon", DESKTOP, false, "oldsave:world25d_dungeon:hollow_barrow:0,3:all,open"],
 	["world_25d_dungeon_boss", DESKTOP, false, "oldsave:world25d_dungeon:hollow_barrow:0,8:all"],
 	["world_25d_dungeon_dark", DESKTOP, false, "oldsave:world25d_dungeon:the_rift:0,3"],
@@ -468,6 +470,25 @@ func _screen(what: String) -> void:
 			await _open_world("wilds_forest" if sp in ["drake", "party"] and not what.begins_with("world25d") else ("wilds_forest" if sp == "drake" else "town"))   # a flier over the trees, a walker in the street
 			app.current._process(0.0)
 			await _frames(4)
+		"world_beasts", "world25d_beasts":   # (look-only) two kept creatures sent along, walking behind the heir and the party (GameCreatureAllies), from above or in 2.5D
+			for pair in [["wolf", "Ash"], ["ogre", "Brakk"]]:
+				var ke := GameRoster.add(d, str(pair[0]), str(pair[1]))
+				ke["age"] = GameRanch.egg_years(ke) + float(GameRanch.size_of(str(pair[0]))["young"]) + 0.5
+				ke["stage"] = GameRanch.stage_at(ke, float(ke["age"]))
+				GameCreatureAllies.set_follow(d, int(ke["id"]), true)
+			await _open_world("town")
+			var bscr: Control = app.current
+			var bat: Vector2 = bscr.sb.heir_point()
+			bscr.sb.kept_walkers = GameCreatureAllies.reconcile_walkers(d, [], bat.x, bat.y)
+			for k in bscr.sb.kept_walkers.size():   # a little way behind, one each side
+				bscr.sb.kept_walkers[k]["x"] = bat.x - 1.6 - float(k) * 0.4
+				bscr.sb.kept_walkers[k]["z"] = bat.y + 1.1 - float(k) * 2.0
+			bscr._warm_figures()
+			bscr._process(0.0)
+			bscr.queue_redraw()
+			await _frames(3)
+			bscr.overlay.queue_redraw()
+			await _frames(2)
 		"world25d_airship":   # (look-only) the family's sky galleon at the mooring mast of Hearthmere, in 2.5D
 			await _open_world("airship25d")
 		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D
