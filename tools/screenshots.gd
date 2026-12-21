@@ -109,6 +109,8 @@ const LOOK_SHOTS := [
 	["far_wilds", DESKTOP, false, "far_wilds"],
 	["world_airship", DESKTOP, false, "airship"],
 	["world_25d_airship", DESKTOP, false, "world25d_airship"],
+	["world_boat", DESKTOP, false, "boat"],
+	["world_25d_boat", DESKTOP, false, "world25d_boat"],
 	["roadside", DESKTOP, false, "roadside"],
 	["roadside_night", DESKTOP, false, "roadside_night"],
 	["fishing_panel", DESKTOP, false, "fishing"],
@@ -469,6 +471,8 @@ func _screen(what: String) -> void:
 			await _frames(4)
 		"world25d_airship":   # (look-only) the family's sky galleon at the mooring mast of Hearthmere, in 2.5D
 			await _open_world("airship25d")
+		"world25d_boat":   # (look-only) the family's cutter under the heir on a lake, in 2.5D
+			await _open_world("boat25d")
 		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D
 			await _interior("hearthmere/forge")
 		"world25d_camp":   # (look-only, batch 3) a camp by the road at night, its tent and fire lit, and a smoke pot's cloud beside it
@@ -502,7 +506,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -899,8 +903,11 @@ func _open_world(what: String) -> void:
 		d.trials["steps"] = {str(GameTrials.placed(d.seed_value, "material")[0]["id"]): 1}
 		var site: Dictionary = GameTrials.sites(d)[0]
 		spot = Vector2i(int(site["x"]) + 2, int(site["z"]) + 2)
-	if what == "fishing" or what == "fishbook":   # (look-only) the heir at the bank of a lake with a rod, a few worms and some fish in the book
-		d.heir.inventory.append_array(["fishing_rod", "worm_bait", "worm_bait"])
+	if what == "fishing" or what == "fishbook" or what == "boat" or what == "boat25d":   # (look-only) the heir at the bank of a lake with a rod, a few worms and some fish in the book (or, `boat`, aboard the family's boat on it)
+		if what.begins_with("boat"):
+			d.boat = {"kind": "rowboat" if what == "boat" else "cutter", "name": "Petrel", "aboard": false}
+		else:
+			d.heir.inventory.append_array(["fishing_rod", "worm_bait", "worm_bait"])
 		var size := GameWorldGen.home_size()
 		for z in range(2, size - 2, 2):
 			for x in range(2, size - 2, 2):
@@ -909,7 +916,7 @@ func _open_world(what: String) -> void:
 					break
 			if GameFishing.spot(d, spot.x, spot.y).get("body", "") == "lake":
 				break
-		for r in [["fish_perch", 22.0, "fair"], ["fish_perch", 31.5, "fine"], ["fish_trout", 40.0, "fine"], ["fish_carp", 62.0, "fair"], ["fish_eel", 70.0, "fair"], ["fish_minnow", 6.0, "fair"]]:
+		for r in ([] if what.begins_with("boat") else [["fish_perch", 22.0, "fair"], ["fish_perch", 31.5, "fine"], ["fish_trout", 40.0, "fine"], ["fish_carp", 62.0, "fair"], ["fish_eel", 70.0, "fair"], ["fish_minnow", 6.0, "fair"]]):
 			GameFishing.land(d, {"item": r[0], "cm": r[1], "size": r[2]})
 	if what.begins_with("far_"):   # (look-only) a town of the far world (the first of seed's blocks), or its wilds: the heir in the street, 8,000 tiles from home
 		var kind := "town" if what.begins_with("far_town") else "wilds"
@@ -994,13 +1001,24 @@ func _open_world(what: String) -> void:
 		d.world_seconds = 5.0
 	if what == "turned":   # the heir faces left (the art faces right): a turned figure must stand on its shadow, as an unturned one does
 		scr.facing_dir = Vector2i(-1, 0)
-	scr.zoom = 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else 2.4 if what == "mouth" or what == "mouth_mine" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else ((1.0 if GraphicsSettings.world_view() == "25d" else 1.5) if what == "gate" else 0.75)))
+	scr.zoom = 2.6 if what.begins_with("boat") else 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else 2.4 if what == "mouth" or what == "mouth_mine" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else ((1.0 if GraphicsSettings.world_view() == "25d" else 1.5) if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
 	if what.begins_with("far_") or what == "river" or d.world_gen > 0:   # (the river is far from where the screen opened: its tiles are filled a few a frame; so is every place of a new game's world)
 		await _settle(scr)
 		if town:
 			_town_creatures(scr, spot)   # (the settling lets none stay)
+	if what.begins_with("boat"):   # aboard: launched into the lake from the bank, the camera on the water
+		scr.sb.creatures.clear()
+		var shore: Vector2i = scr.sb.heir
+		scr.sb.board_boat()
+		var out: Vector2i = scr.sb.heir - shore
+		for i in 3:   # a few tiles out from the bank, by hand
+			scr.sb.move(out.x, out.y)
+		scr.sb.foot_hold = 0.0
+		scr.cam = Vector2.ZERO
+		scr._process(0.0)
+		await _frames(2)
 	scr.queue_redraw()
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()

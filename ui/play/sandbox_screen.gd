@@ -24,6 +24,8 @@ const TrialsPanel := preload("res://ui/play/trials_panel.gd")
 const MerchantPanel := preload("res://ui/play/merchant_panel.gd")
 const GatePanel := preload("res://ui/play/gate_panel.gd")
 const AirshipPanel := preload("res://ui/play/airship_panel.gd")
+const BoatPanel := preload("res://ui/play/boat_panel.gd")
+const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
 const TalkPanel := preload("res://ui/play/talk_panel.gd")
 const PaneKit := preload("res://ui/play/pane_kit.gd")
@@ -426,6 +428,9 @@ func _gpos(key: String, kind: String, x: float, z: float) -> Vector2:
 func _riding() -> Dictionary:
 	if sb == null or sb.space != "world" or sb.storey() > 0:
 		return {}
+	var boat := BoatArt.under_heir(app.dynasty)   # aboard the family's boat: she is drawn under the heir, as a mount is
+	if not boat.is_empty():
+		return boat
 	return _ride_look(GameMount.mounted(app.dynasty))
 
 
@@ -1155,6 +1160,25 @@ func _open_airship(town: String) -> void:
 	_add_pane(panel)
 
 
+## The family's boat panel (GameBoat): board or step ashore, fish from here, sail a strait. The world waits while it is open; a move puts the
+## heir somewhere else, so the view is centred on them again afterwards.
+func _open_boat() -> void:
+	var panel: Control = BoatPanel.new()
+	panel.dynasty = app.dynasty
+	panel.sandbox = sb
+	panel.on_change = func():
+		cam = Vector2.ZERO
+		_refresh_status()
+		_save()
+		queue_redraw()
+	panel.on_fish = func():
+		var fr := sb.fish()
+		if bool(fr["ok"]):
+			_open_fishing(fr["spot"])
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
 ## A wilds trader's panel over the map (GameWildsTrade): the world waits while it is open.
 func _open_merchant(lm: Dictionary) -> void:
 	var panel: Control = MerchantPanel.new()
@@ -1430,6 +1454,8 @@ func _use() -> void:
 		_open_gate(str(r["gate"]))
 	elif str(r.get("open", "")) == "airship":
 		_open_airship(str(r["town"]))
+	elif str(r.get("open", "")) == "boat":
+		_open_boat()
 	elif str(r.get("open", "")) == "fishing":
 		_open_fishing(r["spot"])
 	elif r.has("who") and not (r["who"] as Dictionary).is_empty():
