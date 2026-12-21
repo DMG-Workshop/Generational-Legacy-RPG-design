@@ -1,5 +1,5 @@
 {
-  "note": "Loot on the open world's ground (core/game/game_drops.gd, drawn by ui/play/drop_art.gd). When a fight begun in the open world is won, what the dead carried (the search of the bodies, played exactly as GameLoot.search_dead plays it, on a copy of the dynasty so every die is the same) is left where they fell as small objects the heir picks up by walking within `reach` tiles of them. `ttl_seconds` is how long one lies, on the world clock (GameDynasty.world_seconds); in its last `fade_seconds` it blinks. `spread` is how many tiles round a fallen foe a drop may land. `max_drops` caps what lies about (the oldest go first). `kinds` give each kind of drop its rarity (an item has its own) and its look (`shape`: coins, bundle, gem or egg); an item of `gem_from` rarity or better is drawn as a gem. `beam_from` (a rarity) and up throw a light beam of `beam_tiles` height. `bob_tiles` and `bob_hz` are the soft bob. Searching the dead may sicken the one who does it (their sickness is picked up with the first thing taken from that fight). Text is here so the screen, the log and the toasts say the same thing.",
+  "note": "Loot on the open world's ground (core/game/game_drops.gd, drawn by ui/play/drop_art.gd). When a fight begun in the open world is won, what the dead carried (the search of the bodies, played exactly as GameLoot.search_dead plays it, on a copy of the dynasty so every die is the same) is left where they fell as small objects the heir picks up by walking within `reach` tiles of them. `ttl_seconds` is how long one lies, on the world clock (GameDynasty.world_seconds); in its last `fade_seconds` it blinks. `spread` is how many tiles round a fallen foe a drop may land. `max_drops` caps what lies about (the oldest go first). `kinds` give each kind of drop its rarity (an item has its own) and its look (`shape`: coins, bundle, gem or egg); an item of `gem_from` rarity or better is drawn as a gem. `beam_from` (a rarity) and up throw a light beam of `beam_tiles` height. `bob_tiles` and `bob_hz` are the soft bob. A beam pulses: its alpha is `beam_alpha` plus or minus `beam_swing`, `beam_rate` radians a second; a gem's glint turns at `glint_rate` radians a second (both views, ui/play/drop_art.gd; still with reduced motion). Searching the dead may sicken the one who does it (their sickness is picked up with the first thing taken from that fight). Text is here so the screen, the log and the toasts say the same thing.",
   "settings": {
     "reach": 0.9,
     "ttl_seconds": 300.0,
@@ -11,6 +11,10 @@
     "beam_tiles": 1.6,
     "bob_tiles": 0.07,
     "bob_hz": 0.7,
+    "beam_alpha": 0.5,
+    "beam_swing": 0.18,
+    "beam_rate": 2.4,
+    "glint_rate": 3.0,
     "label_min_cell": 22
   },
   "kinds": {

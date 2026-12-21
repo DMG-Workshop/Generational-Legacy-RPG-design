@@ -161,6 +161,11 @@ static func agents_for(d: GameDynasty, hx: float, hz: float, walkable: Variant =
 	return out
 
 
+## A new agent for something that is not a party member, beside the heir at ring place `index` on ground `walkable` allows.
+static func seat(index: int, id: String, hx: float, hz: float, walkable: Callable) -> Dictionary:
+	return _beside(index, id, hx, hz, walkable)
+
+
 static func _beside(index: int, id: String, hx: float, hz: float, walkable: Callable) -> Dictionary:
 	var at := free_spot(walkable, Vector2(hx, hz), _ring(Vector2(hx, hz), index))
 	return new_agent(index, id, at.x, at.y)
@@ -362,6 +367,20 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 			events[j]["name"] = str(d.party.member(str(a["id"])).get("name", a["id"]))
 		out.append(a)
 	return {"agents": out, "events": events}
+
+
+## Followers that are not party members (kept creatures walking behind the heir, GameCreatureAllies.step_walkers): each agent keeps
+## close as a companion on `follow` does (the same ring, catch-up, routes and river crossings), `first_index` the ring place of the first
+## so they do not stack on the companions. Returns the new agents (the old ones are not changed); nothing is said, nothing saved.
+static func walk_behind(agents: Array, view: Dictionary, first_index: int) -> Array:
+	var out: Array = []
+	var ignored: Array = []
+	for i in agents.size():
+		var a: Dictionary = (agents[i] as Dictionary).duplicate(true)
+		_unstick(a, view)
+		_follow(a, view, first_index + i, ignored)
+		out.append(a)
+	return out
 
 
 ## Sets what a companion's mount gives them this tick on the agent (`steed`, only while they ride: GameMount.steed_of) and returns the

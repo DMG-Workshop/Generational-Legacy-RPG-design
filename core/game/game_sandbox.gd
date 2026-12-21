@@ -14,6 +14,7 @@ var d: GameDynasty
 var heir := Vector2i.ZERO          # the heir's tile on the open world
 var creatures: Array = []          # GameBehaviour agents
 var companions: Array = []         # GameCompanions agents
+var kept_walkers: Array = []       # kept creatures that follow, walking behind the heir (GameCreatureAllies.step_walkers; runtime only, never saved)
 var tick := 0
 var next_uid := 1
 var log: Array = []                # {kind, text} lines for the screen, oldest first
@@ -58,6 +59,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 		t = Vector2i(int(dyn.sandbox_escape["x"]), int(dyn.sandbox_escape["z"]))
 		dyn.sandbox_escape = {}
 		got_away = true
+	GameBoat.settle(dyn, t)   # (a heir aboard on load is on open water, or ashore)
 	s.heir = t
 	s.companions = GameCompanions.agents_for(dyn, float(t.x) + 0.5, float(t.y) + 0.5)
 	s.refresh()
@@ -91,6 +93,8 @@ func _remembered() -> Vector2i:
 		return GameWorldGen.NOWHERE
 	var t := Vector2i(int(at["x"]), int(at["z"]))
 	GameFarPlaces.follow(d.seed_value, t.x, t.y)   # (the places of the far world there are in the ground before it is walked on)
+	if GameBoat.aboard(d) and GameBoat.sail_ok(d, t.x, t.y):   # (aboard the family's boat: on open water)
+		return t
 	if not GamePath.passable(GamePath.world_ground(d), Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
 		return GameWorldGen.NOWHERE
 	return t
@@ -191,6 +195,8 @@ func can_step(dx: int, dz: int) -> Dictionary:
 			if nb[0] == Vector3i(to.x, heir_y, to.y):
 				return {"ok": true, "why": ""}
 		return {"ok": false, "why": _text("blocked")}
+	if GameBoat.aboard(d):   # aboard the family's boat: open water only (the shore is stepped onto with the boat's panel)
+		return {"ok": true, "why": ""} if GameBoat.sail_ok(d, to.x, to.y) else {"ok": false, "why": GameBoat.text("blocked", {"ship": GameBoat.ship_name(d)})}
 	if GameMount.flying(self):   # on a flying mount: over water, trees and rocks, never a building, a wall or a shut gate
 		return {"ok": true, "why": ""} if GameMount.fly_ok(d, to.x, to.y) else {"ok": false, "why": _text("blocked")}
 	if not GamePath.passable(ground, Vector3i(to.x, -1, to.y), {"water": false, "ignore_blocks": false}):
@@ -401,6 +407,10 @@ var _foot_lines: Array = []   # what the years a step paid brought (a birthday, 
 ## Indoors, underground and upstairs the real-time clock goes on as ever. Draws no dice (whole years pass through pass_time as ever).
 func _pay_step() -> void:
 	if space != "world" or storey() > 0 or not GameClock.running(d):
+		return
+	if GameBoat.aboard(d):   # under sail: the boat's days a tile, at the hull's pace
+		GameClock.feed(d, GameTravelTime.seconds_of(GameBoat.step_days(d)), _foot_lines, false)
+		foot_hold = float(setting("walk_seconds")) * GameBoat.pace(GameBoat.kind_of(d)) * GameWeatherFx.walk_mult(d)
 		return
 	var pace := GameMount.pace(self)
 	GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(pace)), _foot_lines, false)   # (the day keeps real time: feed_clock moves it)
@@ -803,6 +813,10 @@ func use() -> Dictionary:
 				route = []
 				refresh()
 			return r
+		if GameBoat.owned(d) and storey() == 0 and (GameBoat.aboard(d) or GameBoat.launch_tile(self) != GameBoat.NONE):   # the water's edge, or the water itself: the screen opens the boat's panel
+			var bl := GameBoat.text("panel_aboard" if GameBoat.aboard(d) else "panel_ashore", {"heir": d.heir.name, "ship": GameBoat.ship_name(d), "hull": GameBoat.hull_name(GameBoat.kind_of(d))})
+			log.append({"kind": "site", "text": bl})
+			return {"ok": true, "text": bl, "open": "boat"}
 		if not GameFishing.spot(d, heir.x, heir.y).is_empty():   # the bank of a sea, lake or river: the screen opens the fishing panel
 			return fish()
 		return {"ok": false, "text": GameBuild.text("nothing_to_use")}
@@ -1002,7 +1016,7 @@ func check_footing() -> void:
 ## A heir left over water or on a tree (a flying mount ridden there and then given up, or gone) is set down on the nearest
 ## ground a walker can stand on.
 func check_landing() -> void:
-	if space != "world" or storey() > 0 or GameMount.flying(self):
+	if space != "world" or storey() > 0 or GameMount.flying(self) or GameBoat.aboard(d):
 		return
 	var ground := GamePath.world_ground(d)
 	var walk := {"water": false, "ignore_blocks": false}
@@ -1070,8 +1084,11 @@ func step(ticks: int = 1) -> void:
 		GamePath.sync(path_cache, d)
 		var ground := GamePath.world_ground(d)
 		var router := GamePath.cached_router(ground, path_cache)
-		var out := GameCompanions.step_all(d, companions, GameCompanions.view(d, heir_point().x, heir_point().y, threats, router, ground, path_cache), tick)
+		var follow_view := GameCompanions.view(d, heir_point().x, heir_point().y, threats, router, ground, path_cache)
+		var out := GameCompanions.step_all(d, companions, follow_view, tick)
 		companions = out["agents"]
+		kept_walkers = GameCreatureAllies.reconcile_walkers(d, kept_walkers, heir_point().x, heir_point().y)   # the kept creatures sent along walk behind too
+		kept_walkers = GameCreatureAllies.step_walkers(d, kept_walkers, follow_view)
 		for e in out["events"]:
 			if str(e["type"]) == "engage":
 				_guard_fights(e)
@@ -1223,6 +1240,21 @@ func walk_there(place_id: String) -> Dictionary:
 ## Books a coach to a town for gold (GameTravel.book): {ok, text}. Draws no dice.
 func book_travel(place_id: String) -> Dictionary:
 	return GameTravel.book(self, place_id)
+
+
+## Boards the family's boat from the water's edge (GameBoat.board): {ok, text}.
+func board_boat() -> Dictionary:
+	return GameBoat.board(self)
+
+
+## Steps ashore from the family's boat (GameBoat.disembark): {ok, text}.
+func disembark_boat() -> Dictionary:
+	return GameBoat.disembark(self)
+
+
+## Sails a voyage across a strait (GameBoat.sail; `which` is a row of GameBoat.voyages or its id): {ok, text}.
+func sail_boat(which: Variant) -> Dictionary:
+	return GameBoat.sail(self, which)
 
 
 ## Flies the family's airship from this town's mast to another town's (GameAirship.fly): {ok, text}.

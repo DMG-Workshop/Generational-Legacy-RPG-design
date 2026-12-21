@@ -1528,6 +1528,10 @@ func _sync_orders() -> void:
 	orders.ink = _ink(Kit.TEXT)
 	orders.lit = _ink(Kit.good())
 	var rows := GamePartyOrders.rows(cmd_round)
+	var beasts := GamePartyOrders.beast_rows(cmd_round)   # the kept creatures' standing orders (attack, guard, hold: never Skill or Auto)
+	if not beasts.is_empty():
+		rows.append_array(beasts)
+		rows.sort_custom(func(p, q): return int(p["by"]) < int(q["by"]))
 	var pin := cmd_round.pin_ref()
 	var at := "" if target < 0 or target >= b.enemies.size() or b.enemies[target]["hp"] <= 0 else str(b.enemies[target]["name"])
 	orders.refresh(rows, {"enabled": not busy and not cmd_round.asking(),
@@ -1585,6 +1589,12 @@ func _flag(glyph: String, words: String, color: Color) -> Dictionary:
 ## A button of the row: one order for one companion. It queues the same command the long way round would.
 func _order(by: int, kind: String) -> void:
 	if busy or cmd_round == null or auto or result_shown or cmd_round.asking() or _guarded():
+		return
+	if cmd_round.beast(by):   # a kept creature: its standing order, not a command of this round
+		var bwhy := GamePartyOrders.give_beast(d, cmd_round, by, kind)
+		if bwhy != "":
+			hint.text = bwhy
+		_sync_strip()
 		return
 	if kind == "auto":
 		_set_member_auto(by)
@@ -2532,7 +2542,8 @@ func _step_ally_hp(i: int, delta: int) -> void:
 ## smaller so it stays clear of the next companion.
 func _ally_info(i: int, hp: int) -> void:
 	var l: Label = ally_nodes[i]["info"]
-	l.text = "Lv%s  HP %s" % [GameText.num(b.allies[i].level), GameText.num(hp)]
+	var shown_level: int = int(b.allies[i].get_meta("ally_level", 1)) if b.allies[i].has_meta("creature") else b.allies[i].level   # a kept creature shows how far it has grown, not the heir's level
+	l.text = "Lv%s  HP %s" % [GameText.num(shown_level), GameText.num(hp)]
 	var wide := get_theme_font("font", "Label").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 140.0
 	l.add_theme_font_size_override("font_size", 10 if wide else 12)
 

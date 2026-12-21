@@ -7,6 +7,10 @@
 ## `choose` picks its blow by the style its behaviour tags give it (`style_of`), and GameRound keeps it on Auto. One that falls
 ## is not killed: `after_battle` marks it hurt (`rest_until`, a world year, saved only once set) and it sits out every fight until
 ## that year. Nothing here draws a die: in a fight its blows and the blows it takes use the fight's own dice, as a companion's do.
+## Beyond the fights: a creature that follows also walks behind the heir in the open world (`reconcile_walkers`/`step_walkers`, runtime
+## only, GameCompanions' own follow rules so they cross rivers as companions do; the screens draw them); it earns experience from the
+## fights it joins and grows in level (`level_of`, `ally_xp` saved only when above 0); and it may be given a standing order (`order_of`,
+## `set_order`: attack, guard or hold back, saved only when set), never an Auto switch: with no order it fights by its own nature.
 ## With no creature following (every house until the player sends one, and every autopilot) nothing joins, so every fight,
 ## the golden digests and the autopilot's results are exactly as before.
 class_name GameCreatureAllies
@@ -14,6 +18,7 @@ extends RefCounted
 
 const PATH := "res://data/creatures/allies.json"
 const TARGETS := ["focus", "weakest", "strongest", "threat"]
+const ORDER_IDS := ["attack", "guard", "hold"]
 const SHAPE := {"str": "atk", "vit": "defense", "agi": "agi", "hp": "hp"}
 ## The keys of `text` and the blanks each must fill (validate checks them).
 const TEXT := {
@@ -21,6 +26,9 @@ const TEXT := {
 	"stays": ["why"], "joined": ["name"], "left": ["name"], "falls": ["name", "years"], "falls_one": ["name"],
 	"too_young": ["name"], "farm": ["name"], "unhappy": ["name"], "ridden": ["name"], "lent": ["name", "c"], "away": ["name"],
 	"full": ["cap"], "not_in_life": [], "in_fight": [], "own_mind": ["name"], "chip_full": [], "chip_short": [], "chip_tiny": [], "chip_tip": [],
+	"level": ["n"], "level_top": ["n"], "level_xp": ["n", "xp", "next"], "grows": ["name", "n"], "order_own": [], "order_attack": [], "order_guard": [],
+	"order_hold": [], "order_set": ["name", "order"], "order_line": ["order"], "order_tip_own": ["style"], "order_tip_attack": [], "order_tip_guard": [],
+	"order_tip_hold": [], "order_not_creature": [], "orders": [],
 }
 
 static var _cache: Dictionary = {}
@@ -105,6 +113,145 @@ static func set_follow(d: GameDynasty, id: int, on: bool) -> String:
 	return line
 
 
+## ---------------------------------------------------------------- levels
+
+## A kept creature's experience: the fights it has joined, in points (0 for one that never fought).
+static func xp_of(e: Dictionary) -> int:
+	return maxi(0, int(e.get("ally_xp", 0)))
+
+
+static func max_level() -> int:
+	return maxi(1, int(setting("max_level")))
+
+
+## Its level: 1 until it has `xp_per_level` points, then one more for each that many, up to `max_level`.
+static func level_of(e: Dictionary) -> int:
+	return clampi(1 + xp_of(e) / maxi(1, int(setting("xp_per_level"))), 1, max_level())
+
+
+## The points that make the top level (experience stops there).
+static func xp_cap() -> int:
+	return (max_level() - 1) * maxi(1, int(setting("xp_per_level")))
+
+
+## What level `level` adds to its power: 1 at level 1, `growth` more for each level above.
+static func growth_mult(level: int) -> float:
+	return 1.0 + float(setting("growth")) * float(maxi(1, level) - 1)
+
+
+## "Lv 3" for the chronicle and the battle: what it has grown to, and for one still growing what the next level takes.
+static func level_text(e: Dictionary) -> String:
+	var lv := level_of(e)
+	if lv >= max_level():
+		return text("level_top", {"n": lv})
+	var step := maxi(1, int(setting("xp_per_level")))
+	return text("level_xp", {"n": lv, "xp": xp_of(e) % step, "next": step})
+
+
+## Adds the experience of one fight to every kept creature that joined it (`b.allies`) and tells of each that rose a level. A creature
+## that fell still earned it (it fought). Draws no dice.
+static func earn(d: GameDynasty, b: GameBattle) -> Array:
+	var msgs: Array = []
+	var gain := int(setting("xp_win")) if b.result == "victory" else int(setting("xp_other"))
+	if gain <= 0:
+		return msgs
+	for u in b.allies:
+		if not is_creature(u):
+			continue
+		var e := GameRanch.find(d, int(u.get_meta("creature")))
+		if e.is_empty():
+			continue
+		var before := level_of(e)
+		e["ally_xp"] = mini(xp_of(e) + gain, xp_cap())
+		if level_of(e) > before:
+			msgs.append(text("grows", {"name": str(e.get("name", "")), "n": level_of(e)}))
+	return msgs
+
+
+## ---------------------------------------------------------------- orders
+
+## The standing order of a kept creature: attack, guard or hold, or "" for its own nature (the default, nothing saved).
+static func order_of(e: Dictionary) -> String:
+	var o := str(e.get("order", ""))
+	return o if o in ORDER_IDS and (data()["orders"] as Dictionary).has(o) else ""
+
+
+## The words for an order ("" is its own way).
+static func order_name(order: String) -> String:
+	return text("order_" + (order if order != "" else "own"))
+
+
+## The tooltip for an order.
+static func order_tip(e: Dictionary, order: String) -> String:
+	if order == "":
+		return text("order_tip_own", {"style": text("style_" + style_of(str(e.get("species", ""))))})
+	return text("order_tip_" + order)
+
+
+## Gives kept creature `id` an order ("" for its own way), live in a fight that is going on too. Returns the line told, "" when refused
+## (not a creature that follows, or not a known order) or nothing changed. Never an Auto switch: there is none. No dice.
+static func set_order(d: GameDynasty, id: int, order: String) -> String:
+	var e := GameRanch.find(d, id)
+	if e.is_empty() or not bool(e.get("follows", false)) or (order != "" and order not in ORDER_IDS):
+		return ""
+	if order_of(e) == order:
+		return ""
+	if order == "":
+		e.erase("order")
+	else:
+		e["order"] = order
+	if d.battle != null:
+		for u in d.battle.allies:
+			if is_creature(u) and int(u.get_meta("creature")) == id:
+				u.set_meta("order", order)
+	var line := text("order_set", {"name": str(e.get("name", "")), "order": order_name(order)})
+	d._say(line)
+	return line
+
+
+## ---------------------------------------------------------------- walking behind the heir
+
+## The creatures that walk behind the heir: those that would join a fight now (`fighters`), at most `cap`.
+static func walkers(d: GameDynasty) -> Array:
+	return fighters(d)
+
+
+## The walkers' agents (GameCompanions' shape, plus `cid`, the roster id, and `species`): the ones in `agents` still walking are kept
+## as they are, the others dropped, and new ones are put beside the heir on ground `walkable` allows (the open world's when not given).
+## Runtime only; with nobody following it is [] and costs nothing.
+static func reconcile_walkers(d: GameDynasty, agents: Array, hx: float, hz: float, walkable: Variant = null) -> Array:
+	var want := walkers(d)
+	if want.is_empty():
+		return []
+	var have := {}
+	for a in agents:
+		have[int(a["cid"])] = a
+	var w: Variant = walkable
+	var first := d.party.members.size()
+	var out: Array = []
+	for e in want:
+		var cid := int(e.get("id", 0))
+		if have.has(cid):
+			out.append(have[cid])
+			continue
+		if not (w is Callable):
+			w = GameCompanions.walker_ok(GamePath.world_ground(d))
+		var a := GameCompanions.seat(first + out.size(), "kept:%d" % cid, hx, hz, w)
+		a["uid"] = 1000000 + cid
+		a["cid"] = cid
+		a["species"] = str(e.get("species", ""))
+		out.append(a)
+	return out
+
+
+## One tick for the walkers: each keeps close to the heir as a companion on `follow` does, by `view` (GameCompanions.view). Returns
+## the new agents.
+static func step_walkers(d: GameDynasty, agents: Array, view: Dictionary) -> Array:
+	if agents.is_empty():
+		return agents
+	return GameCompanions.walk_behind(agents, view, d.party.members.size())
+
+
 ## Years still to rest before a creature hurt in a fight can fight again (0 when it can).
 static func rest_left(d: GameDynasty, e: Dictionary) -> float:
 	return maxf(0.0, float(e.get("rest_until", 0.0)) - float(d.world.year))
@@ -185,9 +332,11 @@ static func body(d: GameDynasty, sp: String, nm: String, power: float, cls: Stri
 ## end of one is whole for the next). Meta `creature` is its roster id and `species` its kind.
 static func unit(d: GameDynasty, e: Dictionary) -> GameHeir:
 	var sp := str(e.get("species", ""))
-	var u := body(d, sp, str(e.get("name", "")), float(setting("power")) * stage_share(e))
+	var u := body(d, sp, str(e.get("name", "")), float(setting("power")) * stage_share(e) * growth_mult(level_of(e)))
 	u.set_meta("creature", int(e.get("id", 0)))
 	u.set_meta("species", sp)
+	u.set_meta("ally_level", level_of(e))
+	u.set_meta("order", order_of(e))
 	return u
 
 
@@ -210,7 +359,8 @@ static func style_of(species: String) -> String:
 static func choose(b: GameBattle, ai: int) -> Dictionary:
 	var u := b.unit(ai)
 	var sp := str(u.get_meta("species", ""))
-	var st: Dictionary = data()["styles"].get(style_of(sp), {})
+	var oid := str(u.get_meta("order", ""))
+	var st: Dictionary = data()["orders"][oid] if oid != "" and (data()["orders"] as Dictionary).has(oid) else data()["styles"].get(style_of(sp), {})
 	var share := float(u.hp) / maxf(1.0, float(b.unit_numbers(ai)["max_hp"]))
 	if share < float(st.get("defend_below", 0.0)):
 		return {"act": "defend"}
@@ -242,7 +392,7 @@ static func _target(b: GameBattle, how: String) -> int:
 ## After a fight (the end of GameDynasty.finish_battle, once the fight's own years have passed): a creature that fell is hurt
 ## and rests `rest_years` from now, so it sits out at least the next fight. Returns the lines to tell. No dice.
 static func after_battle(d: GameDynasty, b: GameBattle) -> Array:
-	var msgs: Array = []
+	var msgs: Array = earn(d, b)
 	for u in b.allies:
 		if not is_creature(u) or u.hp > 0:
 			continue
@@ -266,7 +416,8 @@ static func status_line(d: GameDynasty, e: Dictionary) -> String:
 	if resting(d, e):
 		var shown := GameRanch.years_text(rest_left(d, e))
 		return text("resting_one") if shown == "1" else text("resting", {"years": shown})
-	return text("follows", {"style": text("style_" + style_of(str(e.get("species", ""))))})
+	var how := text("style_" + style_of(str(e.get("species", "")))) if order_of(e) == "" else order_name(order_of(e)).to_lower()
+	return text("follows", {"style": how})
 
 
 ## A saved roster entry's `follows` and `rest_until` kept on the cleaned entry (GameRoster.load_list), only when set and sound.
@@ -276,16 +427,21 @@ static func load_entry(src: Dictionary, entry: Dictionary) -> void:
 	var r: Variant = src.get("rest_until")
 	if typeof(r) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(r)) and float(r) > 0.0:
 		entry["rest_until"] = minf(float(r), 1.0e7)
+	var xp: Variant = src.get("ally_xp")
+	if typeof(xp) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(xp)) and float(xp) >= 1.0:
+		entry["ally_xp"] = mini(int(minf(float(xp), 1.0e6)), xp_cap())
+	if typeof(src.get("order")) == TYPE_STRING and str(src["order"]) in ORDER_IDS and (data()["orders"] as Dictionary).has(str(src["order"])):
+		entry["order"] = str(src["order"])
 
 
 static func validate() -> Array:
 	var bad: Array = []
 	var dat := data()
-	for k in ["settings", "stages", "styles", "style_tags", "text"]:
+	for k in ["settings", "stages", "styles", "style_tags", "text", "orders"]:
 		if not dat.has(k):
 			return ["allies.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["max_following", "min_mood", "power", "foe_hp", "rest_years", "class", "race", "reference", "shape_weight", "shape_min", "shape_max", "default_style"]:
+	for k in ["max_following", "min_mood", "power", "foe_hp", "rest_years", "class", "race", "reference", "shape_weight", "shape_min", "shape_max", "default_style", "xp_win", "xp_other", "xp_per_level", "max_level", "growth"]:
 		if not s.has(k):
 			return ["allies.json: settings.%s is missing" % k]
 	if int(s["max_following"]) < 1:
@@ -309,6 +465,28 @@ static func validate() -> Array:
 		bad.append("allies.json: shape_weight is from 0 to 1")
 	if float(s["shape_min"]) <= 0.0 or float(s["shape_min"]) > 1.0 or float(s["shape_max"]) < 1.0:
 		bad.append("allies.json: shape_min must be above 0 and at most 1, shape_max at least 1")
+	if int(s["xp_win"]) < 0 or int(s["xp_other"]) < 0 or int(s["xp_win"]) < int(s["xp_other"]):
+		bad.append("allies.json: xp_win and xp_other must not be negative, and a win earns at least as much as any other end")
+	if int(s["xp_per_level"]) < 1:
+		bad.append("allies.json: xp_per_level must be at least 1")
+	if int(s["max_level"]) < 1 or int(s["max_level"]) > 50:
+		bad.append("allies.json: max_level is from 1 to 50")
+	if float(s["growth"]) < 0.0 or float(s["power"]) * (1.0 + float(s["growth"]) * float(maxi(1, int(s["max_level"])) - 1)) > 2.0:
+		bad.append("allies.json: growth must not be negative, and power grown to max_level must stay at most 2")
+	if int(s["xp_win"]) > 0 and int(s["xp_per_level"]) > 0 and int(s["xp_per_level"]) > 100 * int(s["xp_win"]):
+		bad.append("allies.json: a level should not take over a hundred won fights")
+	for id in dat["orders"]:
+		var orow: Dictionary = dat["orders"][id]
+		if str(id) not in ORDER_IDS:
+			bad.append("allies.json: order '%s' is not one the game knows (%s)" % [id, ", ".join(ORDER_IDS)])
+		if str(orow.get("target", "")) not in TARGETS:
+			bad.append("allies.json: order %s's target must be one of %s" % [id, ", ".join(TARGETS)])
+		var odb := float(orow.get("defend_below", -1.0))
+		if odb < 0.0 or odb >= 1.0:
+			bad.append("allies.json: order %s's defend_below is from 0 to under 1" % id)
+	for id in ORDER_IDS:
+		if not dat["orders"].has(id):
+			bad.append("allies.json: order %s is missing" % id)
 	for st in dat["stages"]:
 		if st not in GameRanch.STAGES:
 			bad.append("allies.json: stage '%s' is not a stage" % st)

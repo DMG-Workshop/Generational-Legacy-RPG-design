@@ -24,6 +24,8 @@ const TrialsPanel := preload("res://ui/play/trials_panel.gd")
 const MerchantPanel := preload("res://ui/play/merchant_panel.gd")
 const GatePanel := preload("res://ui/play/gate_panel.gd")
 const AirshipPanel := preload("res://ui/play/airship_panel.gd")
+const BoatPanel := preload("res://ui/play/boat_panel.gd")
+const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
 const TalkPanel := preload("res://ui/play/talk_panel.gd")
 const PaneKit := preload("res://ui/play/pane_kit.gd")
@@ -426,6 +428,9 @@ func _gpos(key: String, kind: String, x: float, z: float) -> Vector2:
 func _riding() -> Dictionary:
 	if sb == null or sb.space != "world" or sb.storey() > 0:
 		return {}
+	var boat := BoatArt.under_heir(app.dynasty)   # aboard the family's boat: she is drawn under the heir, as a mount is
+	if not boat.is_empty():
+		return boat
 	return _ride_look(GameMount.mounted(app.dynasty))
 
 
@@ -1155,6 +1160,25 @@ func _open_airship(town: String) -> void:
 	_add_pane(panel)
 
 
+## The family's boat panel (GameBoat): board or step ashore, fish from here, sail a strait. The world waits while it is open; a move puts the
+## heir somewhere else, so the view is centred on them again afterwards.
+func _open_boat() -> void:
+	var panel: Control = BoatPanel.new()
+	panel.dynasty = app.dynasty
+	panel.sandbox = sb
+	panel.on_change = func():
+		cam = Vector2.ZERO
+		_refresh_status()
+		_save()
+		queue_redraw()
+	panel.on_fish = func():
+		var fr := sb.fish()
+		if bool(fr["ok"]):
+			_open_fishing(fr["spot"])
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
 ## A wilds trader's panel over the map (GameWildsTrade): the world waits while it is open.
 func _open_merchant(lm: Dictionary) -> void:
 	var panel: Control = MerchantPanel.new()
@@ -1430,6 +1454,8 @@ func _use() -> void:
 		_open_gate(str(r["gate"]))
 	elif str(r.get("open", "")) == "airship":
 		_open_airship(str(r["town"]))
+	elif str(r.get("open", "")) == "boat":
+		_open_boat()
 	elif str(r.get("open", "")) == "fishing":
 		_open_fishing(r["spot"])
 	elif r.has("who") and not (r["who"] as Dictionary).is_empty():
@@ -2140,6 +2166,15 @@ func _figures_3d(look: Dictionary) -> Array:
 				"lift": _lift(key, 1.0) + float(pride["fly"]), "xray": true})
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0) + pup, "xray": true})
+	for a in sb.kept_walkers:   # the kept creatures sent along, walking behind the heir (the same art and frames as a wild one)
+		var ktex: Texture2D = SpriteArt.creature(str(a["species"]))
+		if ktex == null:
+			continue
+		var kk := "k%s" % a["cid"]
+		var kg := _gpos(kk, "creature", float(a["x"]), float(a["z"]))
+		var kw := minf(ktex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
+		out.append({"key": kk, "tex": _shown(SpriteArt.creature_frames(str(a["species"])), ktex, kk, Vector2(float(a["x"]), float(a["z"]))), "x": kg.x, "z": kg.y,
+			"h": kw * float(ktex.get_height()) / float(ktex.get_width()), "flip": _faces_right(kk, float(a["x"])), "tint": tint, "lift": _lift(kk, 1.0)})
 	for a in sb.creatures + sb.landmark_dwellers():
 		if not GameWeatherFx.seen_by_heir(d, sb.heir_point(), float(a["x"]), float(a["z"])):
 			continue   # out in the fog past the heir's sight
@@ -2514,6 +2549,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		items.append([float(a["z"]) + 0.5, "creature", a])
 	for a in sb.companions:
 		items.append([float(a["z"]) + 0.5, "companion", a])
+	for a in sb.kept_walkers:   # the kept creatures sent along, walking behind the heir
+		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
 	for it in items:
@@ -2607,6 +2644,20 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), dim, cell, _lift("c%s" % a["uid"], cell))   # the art faces left
 				if GameSandbox.level_of(a) > 0:
 					tags.append([p, a])
+			"kept":
+				var a: Dictionary = it[2]
+				if tile_view.covered(floori(float(a["x"])), floori(float(a["z"]))):
+					continue
+				var tex: Texture2D = SpriteArt.creature(str(a["species"]))
+				var kk := "k%s" % a["cid"]
+				var p := origin + (_gpos(kk, "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+				if tex == null:
+					c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
+				else:
+					var s := cell / 16.0 * float(setting("creature_pixel"))
+					var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
+					var h := w * float(tex.get_height()) / float(tex.get_width())
+					_stand(c, _shown(SpriteArt.creature_frames(str(a["species"])), tex, kk, Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right(kk, float(a["x"])), dim, cell, _lift(kk, cell))   # the art faces left
 			"companion":
 				var a: Dictionary = it[2]
 				if tile_view.covered(floori(float(a["x"])), floori(float(a["z"]))):
@@ -2994,6 +3045,9 @@ func _warm_frames() -> void:
 		SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
 	for a in sb.creatures:
 		SpriteArt.creature_frames(str(a["id"]))
+	for a in sb.kept_walkers:
+		SpriteArt.creature(str(a["species"]))
+		SpriteArt.creature_frames(str(a["species"]))
 	for a in sb.denizens:
 		SpriteArt.creature_frames(str(a["id"]))
 	for a in sb.landmark_dwellers():
