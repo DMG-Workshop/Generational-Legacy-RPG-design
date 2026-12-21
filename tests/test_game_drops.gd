@@ -105,6 +105,18 @@ func test_data() -> void:
 	(bad["text"] as Dictionary).erase("heavy")
 	GameDrops._cache = bad
 	ok(not GameDrops.validate().is_empty(), "a missing text is refused")
+	bad = saved.duplicate(true)
+	bad["settings"]["beam_swing"] = float(bad["settings"]["beam_alpha"]) + 0.1
+	GameDrops._cache = bad
+	ok(str(GameDrops.validate()).contains("beam_swing"), "a beam that pulses below nothing is refused")
+	bad = saved.duplicate(true)
+	bad["settings"]["glint_rate"] = -1.0
+	GameDrops._cache = bad
+	ok(str(GameDrops.validate()).contains("glint_rate"), "a glint that turns backwards in time is refused")
+	bad = saved.duplicate(true)
+	(bad["settings"] as Dictionary).erase("beam_rate")
+	GameDrops._cache = bad
+	ok(str(GameDrops.validate()).contains("beam_rate is missing"), "a missing pulse rate is refused")
 	GameDrops._cache = saved
 	ok(GameDrops.validate().is_empty(), "and the data is back")
 
