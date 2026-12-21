@@ -1,5 +1,5 @@
 {
-  "note": "Kept creatures that fight beside the party (GameCreatureAllies, core/game/game_creature_allies.gd). A grown creature of the ranch the player sends along (`follows` on its roster entry, saved only when true) joins every fight the party fights as one more ally, built at the heir's level: `power` of an untrained heir's stats (as a hireling is built with balance companion_power), times its stage's share, shaped by its own creature data against `reference` (each of str, vit, agi and hp moves `shape_weight` of the way toward the creature's own ratio, held between shape_min and shape_max). Foes are tougher by `foe_hp` for each creature still standing, as they are by companion_foe_hp for each companion. A creature acts on its own, by the `style` its behaviour tags give it (style_tags, first match wins; `pack` is a creature that swarms): whom it strikes (focus: the party's focus or the heir's target; weakest, strongest, threat) and below what share of its health it braces instead. One that falls is not killed: it is hurt and sits out every fight until `rest_years` of the world's years have passed. No dice are drawn here; in a fight a creature's blows and the blows it takes use the fight's own dice, as a companion's do.",
+  "note": "Kept creatures that fight beside the party (GameCreatureAllies, core/game/game_creature_allies.gd). A grown creature of the ranch the player sends along (`follows` on its roster entry, saved only when true) joins every fight the party fights as one more ally, built at the heir's level: `power` of an untrained heir's stats (as a hireling is built with balance companion_power), times its stage's share, shaped by its own creature data against `reference` (each of str, vit, agi and hp moves `shape_weight` of the way toward the creature's own ratio, held between shape_min and shape_max). A creature that joins a fight earns `xp_win` for a won one and `xp_other` otherwise; every `xp_per_level` makes a level, up to `max_level`, and each level above the first adds `growth` of its power (a creature with no fights is at level 1 and exactly as before; `ally_xp` is saved only when above 0). A creature may be given a standing order (`orders`, `order` on its roster entry, saved only when set; none is its own nature by `style`): attack (the party's focus, never braces), guard (the most dangerous foe, braces below half health) or hold back (the weakest foe, braces below three quarters). There is no Auto for a creature: it acts on its own at its turn either way. Foes are tougher by `foe_hp` for each creature still standing, as they are by companion_foe_hp for each companion. A creature acts on its own, by the `style` its behaviour tags give it (style_tags, first match wins; `pack` is a creature that swarms): whom it strikes (focus: the party's focus or the heir's target; weakest, strongest, threat) and below what share of its health it braces instead. One that falls is not killed: it is hurt and sits out every fight until `rest_years` of the world's years have passed. No dice are drawn here; in a fight a creature's blows and the blows it takes use the fight's own dice, as a companion's do.",
   "settings": {
     "max_following": 2,
     "min_mood": 40,
@@ -12,7 +12,17 @@
     "shape_weight": 0.5,
     "shape_min": 0.6,
     "shape_max": 1.6,
-    "default_style": "hunter"
+    "default_style": "hunter",
+    "xp_win": 2,
+    "xp_other": 1,
+    "xp_per_level": 6,
+    "max_level": 8,
+    "growth": 0.08
+  },
+  "orders": {
+    "attack": {"target": "focus", "defend_below": 0.0},
+    "guard": {"target": "threat", "defend_below": 0.5},
+    "hold": {"target": "weakest", "defend_below": 0.75}
   },
   "stages": {"adult": 1.0, "elder": 0.8},
   "styles": {
@@ -58,7 +68,23 @@
     "chip_full": "Fights by its nature",
     "chip_short": "Own way",
     "chip_tiny": "Own",
-    "chip_tip": "Takes no orders.",
+    "chip_tip": "Fights by its nature until given an order.",
+    "level": "Lv {n}",
+    "level_top": "Lv {n} (the most it can grow)",
+    "level_xp": "Lv {n}, {xp} of {next} fights' worth to the next",
+    "grows": "{name} has grown: level {n}.",
+    "order_own": "Own way",
+    "order_attack": "Attack",
+    "order_guard": "Guard",
+    "order_hold": "Hold back",
+    "order_set": "{name}: {order}.",
+    "order_line": "Order: {order}",
+    "order_tip_own": "Fights by its own nature ({style}).",
+    "order_tip_attack": "Strikes the party's focus, and never holds back.",
+    "order_tip_guard": "Goes for the most dangerous foe and braces when below half health.",
+    "order_tip_hold": "Picks off the weakest foe and braces when below three quarters health.",
+    "order_not_creature": "That is not a creature that goes into fights.",
+    "orders": "Orders",
     "style_pack": "hunts with the party",
     "style_hunter": "goes for the weakest",
     "style_guard": "goes for the most dangerous",

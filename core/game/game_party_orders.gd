@@ -13,10 +13,15 @@
 ##   static func rows(r: GameRound) -> Array                      # what the buttons and figures show, one entry per member but kept creatures (see below)
 ##   static func all_auto(r: GameRound) -> bool                   # every companion who can still fight is on Auto (false with no companions)
 ##   static func set_all_auto(r: GameRound, on: bool) -> void     # the Auto switch of every companion (the heir keeps their own)
+##   static func beast_rows(r: GameRound) -> Array                # one row for each kept creature beside the party: Attack / Defend (guard) / Hold, no Skill, no Auto
+##   static func give_beast(d: GameDynasty, r: GameRound, by: int, kind: String) -> String   # a kept creature's standing order from a button ("" done, else why not)
 class_name GamePartyOrders
 extends RefCounted
 
 const KINDS := ["attack", "defend", "skill", "auto"]
+## The buttons a kept creature has and the standing order each gives (GameCreatureAllies.ORDER_IDS): never Skill, never Auto.
+const BEAST_KINDS := ["attack", "defend", "hold"]
+const BEAST_ORDER := {"attack": "attack", "defend": "guard", "hold": "hold"}
 
 
 static func skill_row(r: GameRound, by: int) -> Dictionary:
@@ -103,7 +108,7 @@ static func set_all_auto(r: GameRound, on: bool) -> void:
 ## member's decision is ("" for a spell, a feat, an item, a flee or no decision yet), "mark": what to show on their figure
 ## ("attack"|"defend"|"skill"|"auto"|"held"|"" for nothing), "word": the chip's short wording, "skill": the name of the skill the
 ## Skill button would use ("" when none can be used now)}. The heir is included, with no skill (their own panel has them all). A kept
-## creature beside the party (GameRound.beast) has no row: it takes no orders.
+## creature beside the party (GameRound.beast) has no row here: its orders are standing ones (`beast_rows`, `give_beast`).
 static func rows(r: GameRound) -> Array:
 	var out: Array = []
 	for m in r.view()["members"]:
@@ -128,3 +133,35 @@ static func rows(r: GameRound) -> Array:
 		out.append({"by": by, "name": str(m["name"]), "state": str(m["state"]), "decision": decision, "active": active, "mark": mark,
 			"word": str((m["chip"] as Dictionary).get("short", "")), "skill": skill})
 	return out
+
+
+## The row of each kept creature beside the party, in index order: {by, name, state, decision "auto", active (the button its standing
+## order lit: attack | defend | hold, "" for its own way), mark (the same, for the words on its figure), word, skill "", beast true, kinds}.
+## A creature fights by its own nature until given an order, and an order stands for every fight after (saved on its roster entry).
+static func beast_rows(r: GameRound) -> Array:
+	var out: Array = []
+	for by in range(r.b.allies.size()):
+		if not r.beast(by):
+			continue
+		var u: GameHeir = r.b.allies[by]
+		var order := str(u.get_meta("order", ""))
+		var active := ""
+		for k in BEAST_ORDER:
+			if str(BEAST_ORDER[k]) == order:
+				active = str(k)
+		out.append({"by": by, "name": u.name, "state": r.state_of(by), "decision": "auto", "active": active, "mark": active,
+			"word": "", "skill": "", "beast": true, "kinds": BEAST_KINDS})
+	return out
+
+
+## A tap on a kept creature's button: its standing order becomes the button's (a tap on the lit one gives it back to its own nature).
+## Nothing is queued and no Auto switch is touched. "" when done, else why not.
+static func give_beast(d: GameDynasty, r: GameRound, by: int, kind: String) -> String:
+	if not r.beast(by) or not BEAST_ORDER.has(kind):
+		return GameCreatureAllies.text("order_not_creature")
+	var u: GameHeir = r.b.allies[by]
+	var order: String = BEAST_ORDER[kind]
+	if str(u.get_meta("order", "")) == order:
+		order = ""
+	var line := GameCreatureAllies.set_order(d, int(u.get_meta("creature")), order)
+	return "" if line != "" else GameCreatureAllies.text("order_not_creature")

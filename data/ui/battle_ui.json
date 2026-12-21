@@ -21,13 +21,17 @@
 	},
 	"orders": {
 		"kinds": ["attack", "defend", "skill", "auto"],
-		"words": {"attack": "Attack", "defend": "Defend", "skill": "Skill", "auto": "Auto"},
+		"beast_kinds": ["attack", "defend", "hold"],
+		"words": {"attack": "Attack", "defend": "Defend", "skill": "Skill", "auto": "Auto", "hold": "Hold"},
 		"tips": {
 			"attack": "{name} attacks{at}.",
 			"defend": "{name} defends this round.",
 			"skill": "{name} uses {skill}{at}.",
 			"skill_none": "{name} has no skill to use now.",
-			"auto": "{name} fights on their own, choosing as the autopilot would."
+			"auto": "{name} fights on their own, choosing as the autopilot would.",
+			"hold": "{name} holds back: picks off the weakest foe and braces when hurt. Press again for its own way.",
+			"beast_attack": "{name} strikes the party's focus and never holds back. Press again for its own way.",
+			"beast_defend": "{name} guards: goes for the most dangerous foe and braces below half health. Press again for its own way."
 		},
 		"text": {
 			"title": "Orders",
@@ -47,6 +51,7 @@
 			"defend": [".######.", "########", "########", "########", ".######.", "..####..", "...##...", "........"],
 			"skill": ["...##...", "...##...", "##.##.##", ".######.", "..####..", ".######.", "##.##.##", "#..##..#"],
 			"auto": ["..####..", ".#....#.", "#...####", "#....##.", "#.......", "#......#", ".#....#.", "..####.."],
+			"hold": [".##..##.", ".##..##.", ".##..##.", ".##..##.", ".##..##.", ".##..##.", ".##..##.", "........"],
 			"focus": ["...##...", "...##...", "..#..#..", "###..###", "###..###", "..#..#..", "...##...", "...##..."]
 		}
 	}

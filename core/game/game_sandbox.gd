@@ -14,6 +14,7 @@ var d: GameDynasty
 var heir := Vector2i.ZERO          # the heir's tile on the open world
 var creatures: Array = []          # GameBehaviour agents
 var companions: Array = []         # GameCompanions agents
+var kept_walkers: Array = []       # kept creatures that follow, walking behind the heir (GameCreatureAllies.step_walkers; runtime only, never saved)
 var tick := 0
 var next_uid := 1
 var log: Array = []                # {kind, text} lines for the screen, oldest first
@@ -1083,8 +1084,11 @@ func step(ticks: int = 1) -> void:
 		GamePath.sync(path_cache, d)
 		var ground := GamePath.world_ground(d)
 		var router := GamePath.cached_router(ground, path_cache)
-		var out := GameCompanions.step_all(d, companions, GameCompanions.view(d, heir_point().x, heir_point().y, threats, router, ground, path_cache), tick)
+		var follow_view := GameCompanions.view(d, heir_point().x, heir_point().y, threats, router, ground, path_cache)
+		var out := GameCompanions.step_all(d, companions, follow_view, tick)
 		companions = out["agents"]
+		kept_walkers = GameCreatureAllies.reconcile_walkers(d, kept_walkers, heir_point().x, heir_point().y)   # the kept creatures sent along walk behind too
+		kept_walkers = GameCreatureAllies.step_walkers(d, kept_walkers, follow_view)
 		for e in out["events"]:
 			if str(e["type"]) == "engage":
 				_guard_fights(e)
