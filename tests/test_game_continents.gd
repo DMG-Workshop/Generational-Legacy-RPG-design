@@ -12,6 +12,7 @@ const SMALL := 4    # (a landmass of fewer samples than this is an islet, not co
 
 var fails := 0
 var checks := 0
+var gen := GameFarLand.CURRENT   # (the far land generation the tile-level tests run on: each runs on 1 and on 2, see `_run`)
 
 
 func ok(cond: bool, what: String) -> void:
@@ -27,18 +28,25 @@ func _init() -> void:
 
 func _run() -> void:
 	GameData.load_all()
-	for t in ["test_save", "test_old_land", "test_bigger", "test_crossings", "test_walk_bridge", "test_order", "test_memo"]:
+	for t in ["test_save", "test_old_land", "test_bigger", "test_crossings", "test_walk_bridge", "test_order", "test_memo", "test_coasts"]:
 		var t0 := Time.get_ticks_msec()
-		call(t)
+		if t in ["test_crossings", "test_walk_bridge", "test_order"]:
+			for g in range(1, GameFarLand.CURRENT + 1):   # (the guarantees of the bridges and straits hold on every generation that has them)
+				gen = g
+				print("  (far land generation %d)" % g)
+				call(t)
+			gen = GameFarLand.CURRENT
+		else:
+			call(t)
 		print("  (%s: %.1f s)" % [t, float(Time.get_ticks_msec() - t0) / 1000.0])
 	GameChunkStream.reset()
 	print("continents tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
 
-func dyn(seed_value: int, far_gen: int = GameFarLand.CURRENT) -> GameDynasty:
+func dyn(seed_value: int, far_gen: int = -1) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
-	d.far_gen = far_gen
+	d.far_gen = gen if far_gen < 0 else far_gen
 	GameWorldGen.sync(d)
 	return d
 
@@ -64,6 +72,11 @@ func test_save() -> void:
 	var later := saved.duplicate(true)
 	later["far_gen"] = GameFarLand.CURRENT + 5
 	ok(GameDynasty.from_dict(later).far_gen == GameFarLand.CURRENT, "a far_gen from a later build is held at the newest this build knows")
+	for g in range(1, GameFarLand.CURRENT + 1):   # (every generation is saved as it is and loads back as it was: a game keeps its far land)
+		var gd := GameDynasty.new_game(5, "Tess", "warrior", "faetouched", "human")
+		gd.far_gen = g
+		var gs := gd.to_dict()
+		ok(int(gs.get("far_gen", -1)) == g and GameDynasty.from_dict(gs).far_gen == g and GameFarLand.gen_now() == g, "far land generation %d is saved and loads back as it was" % g)
 	var a := GameDynasty.from_dict(saved)
 	var b := GameDynasty.from_dict(old)
 	ok(GameReplay.fingerprint(a) == GameReplay.fingerprint(b), "the replay fingerprint leaves far_gen out (how the land is made, not what happened)")
@@ -201,7 +214,7 @@ func _near_home(p: Vector2, q: Vector2) -> float:
 ## Crossings: at least one bridge and one strait on every seed; each crosses at most max_gap of sea between two shores of firm land, keeps
 ## off the home map's sea and the rim; a bridge's middle is dry ground and a strait's is sea; open sea far from the coasts is never raised.
 func test_crossings() -> void:
-	var f := GameFarLand.settings_of(GameFarLand.CURRENT)
+	var f := GameFarLand.settings_of(gen)
 	var b: Dictionary = f["bridges"]
 	var r := GameWorldGen.bounds()
 	for sd in SEEDS:
@@ -305,7 +318,7 @@ func _stand(ground: Dictionary, sd: int, f: Dictionary, a: Vector2, q: Vector2, 
 ## A bridge walked end to end: from the land before its sea to the land past it, a walker (GamePath, the world's own ground) finds its way
 ## from stand to stand along it without a boat, on two seeds, the shortest bridge of each.
 func test_walk_bridge() -> void:
-	var f := GameFarLand.settings_of(GameFarLand.CURRENT)
+	var f := GameFarLand.settings_of(gen)
 	for sd in [5, 77]:
 		var d := dyn(sd)
 		var best := {}
@@ -362,7 +375,7 @@ func test_walk_bridge() -> void:
 func test_order() -> void:
 	var sd := 5
 	var d := dyn(sd)
-	var f := GameFarLand.settings_of(GameFarLand.CURRENT)
+	var f := GameFarLand.settings_of(gen)
 	var bridge := {}
 	for l in _links(sd):
 		if l["kind"] == "bridge":
@@ -436,7 +449,7 @@ func test_order() -> void:
 			threaded += 1
 	ok(threaded == chunks.size(), "the chunks streamed on worker threads are the same (%d of %d)" % [threaded, chunks.size()])
 	GameChunkStream.reset()
-	ok(d.far_gen == GameFarLand.CURRENT and GameFarLand.gen_now() == GameFarLand.CURRENT, "and it was a new game's far land throughout")
+	ok(d.far_gen == gen and GameFarLand.gen_now() == gen, "and it was far land generation %d throughout" % gen)
 
 
 ## A memo only saves work: bridge_at with one kept over many tiles, a fresh one each time, and none at all agree.
@@ -461,3 +474,92 @@ func test_memo() -> void:
 				on += 1
 	ok(on > 0, "some of the tiles asked are on a bridge (%d)" % on)
 	ok(differ == 0, "a memo never changes what bridge_at says (%d differ)" % differ)
+
+
+## The size of the sea's ponds and islets in a square of tiles (a pond of sea or a piece of land of under SPECK tiles that does not touch the
+## square's edge) and the coast's biome tiles in it: [ponds, islets, coast tiles].
+const SPECK := 300
+func _specks(sd: int, x0: int, z0: int, side: int) -> Array:
+	var sea := PackedByteArray()
+	sea.resize(side * side)
+	var memo := {}
+	var coast := 0
+	for z in side:
+		for x in side:
+			var v := GameFarLand.surface(sd, x0 + x, z0 + z, memo)
+			sea[z * side + x] = 1 if str(v[2]) == "sea" else 0
+			if str(v[0]) == "coast":
+				coast += 1
+	var seen := PackedByteArray()
+	seen.resize(side * side)
+	var ponds := 0
+	var islets := 0
+	for i in side * side:
+		if seen[i] != 0:
+			continue
+		var stack := [i]
+		seen[i] = 1
+		var n := 0
+		var touches := false
+		while not stack.is_empty():
+			var j: int = stack.pop_back()
+			n += 1
+			var jx := j % side
+			var jz := j / side
+			if jx == 0 or jz == 0 or jx == side - 1 or jz == side - 1:
+				touches = true
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx: int = jx + o.x
+				var nz: int = jz + o.y
+				if nx < 0 or nz < 0 or nx >= side or nz >= side:
+					continue
+				var k := nz * side + nx
+				if seen[k] == 0 and sea[k] == sea[i]:
+					seen[k] = 1
+					stack.append(k)
+		if not touches and n < SPECK:
+			if sea[i] == 1:
+				ponds += 1
+			else:
+				islets += 1
+	return [ponds, islets, coast]
+
+
+## Clean coasts (far land generation 2): where a land bridge's shallow sea shelves into the shore the bumps of the land used to cut a scatter
+## of tiny ponds of sea and islets (generation 1, whose land is kept as it was); generation 2 leaves the shore as the smooth contour of the lie
+## of the land. Counted in squares of tiles over the shelves at the ends of seed 5's bridges; the same land is read with a memo kept over the
+## square and with none (the beach's looks are kept in it).
+func test_coasts() -> void:
+	var sd := 5
+	var spots: Array = []
+	for l in _links(sd):
+		if l["kind"] == "bridge" and spots.size() < 4:
+			var sa: Vector2 = l["shore_a"]
+			var sb: Vector2 = l["shore_b"]
+			spots.append(sa + (sb - sa).normalized() * 120.0)
+	ok(spots.size() == 4, "seed %d has bridges to look at the coasts of" % sd)
+	var found := {}
+	for g in [1, 2]:
+		dyn(sd, g)
+		var tot := [0, 0, 0]
+		for c in spots:
+			var r := _specks(sd, int(c.x) - 100, int(c.y) - 100, 200)
+			for i in 3:
+				tot[i] += r[i]
+		found[g] = tot
+		print("    seed %d, far land generation %d: %d tiny ponds of sea, %d islets, %d tiles of coast in 4 squares over the bridge ends" % [sd, g, tot[0], tot[1], tot[2]])
+	ok(int(found[1][0]) + int(found[1][1]) >= 8, "generation 1's shelves are ragged: ponds and islets of sea there (%d)" % [int(found[1][0]) + int(found[1][1])])
+	ok(int(found[2][0]) + int(found[2][1]) <= 1, "generation 2's coasts are clean: no tiny ponds or islets of sea on the same shelves (%d)" % [int(found[2][0]) + int(found[2][1])])
+	# A memo kept over a window and none at all give the same tiles on the new coasts too.
+	dyn(sd, 2)
+	var c0: Vector2 = spots[0]
+	var memo := {}
+	var differ := 0
+	for z in range(0, 60, 3):
+		for x in range(0, 60, 3):
+			var tx := int(c0.x) - 30 + x
+			var tz := int(c0.y) - 30 + z
+			if GameFarLand.surface(sd, tx, tz, memo) != GameFarLand.surface(sd, tx, tz):
+				differ += 1
+	ok(differ == 0, "a memo never changes a tile of the coast (%d differ)" % differ)
+	dyn(sd)
