@@ -54,6 +54,8 @@ class Dots extends Control:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["creature"]), 2.0)
 		for a in sb.companions:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["companion"]), 2.0)
+		for a in sb.kept_walkers:
+			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["companion"]), 2.0)
 		_dot(centre, centre, cell, n, _rgb(c["heir"]), 3.0)
 		_pin(sb)
 		GoalView.paint_minimap(self, size, pane.radius, GoalView.bearing(pane.dynasty, sb.heir, pane.radius))   # the goal (a map pin wins over it)

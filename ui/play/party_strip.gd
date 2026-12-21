@@ -43,6 +43,9 @@ func refresh(view: Dictionary, active: int) -> void:
 		c["lines"] = [str(m["chip"]["full"]), str(m["chip"]["short"]), str(m["chip"]["tiny"])]
 		if bool(m.get("beast", false)) and decision == "auto":   # a kept creature fights by its own nature: there is no taking over
 			c["lines"] = [GameCreatureAllies.text("chip_full"), GameCreatureAllies.text("chip_short"), GameCreatureAllies.text("chip_tiny")]
+			if str(m.get("order", "")) != "":   # a standing order it was given
+				var oname := GameCreatureAllies.order_name(str(m["order"]))
+				c["lines"] = [GameCreatureAllies.text("order_line", {"order": oname}), oname, oname.left(4)]
 		elif decision == "auto":   # the way back to hand control is on the chip itself
 			c["lines"] = ["Auto - %s to take over" % Kit.click(), "Auto (%s)" % Kit.click(), "Auto"]
 		var hp: ProgressBar = c["hp"]
