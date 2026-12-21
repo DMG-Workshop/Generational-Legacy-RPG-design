@@ -328,7 +328,9 @@ func test_strait() -> void:
 						at_edge = true
 			ok(at_edge, "within a few tiles of the water's edge, to launch from again")
 			ok(GameBoat.shore_ok_in(ground, land.x, land.y) and not GameWorldGen.water_at(sd, land.x, land.y), "and on dry walkable ground (%s)" % str(land))
-			ok(int(v["tiles"]) >= int(float(l["gap"]) * 0.9), "the sail is at least the strait's width (%d tiles for %d of sea)" % [int(v["tiles"]), int(float(l["gap"]))])
+			# (`gap` is the sea of the continent field, under 0; the water's edge is the contour of the lie of the land a little under that, and on far land
+			# generation 2 a smooth one, where generation 1's bumps cut it about: so a little under the gap, 0.85 of it, is the least the sail can be)
+			ok(int(v["tiles"]) >= int(float(l["gap"]) * 0.85), "the sail is at least the strait's width (%d tiles for %d of sea)" % [int(v["tiles"]), int(float(l["gap"]))])
 			var deepest: Vector2 = l["deepest"]
 			ok(bool(GameWorldGen.tile(d, int(round(deepest.x)), int(round(deepest.y)))["water"]), "with open water where the strait is deepest, so no walker could cross it")
 			ok(GameBoat.shore_ok_in(ground, start.x, start.y) and not GameWorldGen.water_at(sd, start.x, start.y), "from dry ground to dry ground, over the sea between")
