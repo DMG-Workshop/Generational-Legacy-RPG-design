@@ -43,6 +43,9 @@ func _run() -> void:
 	test_old_saves()
 	test_no_followers_unchanged()
 	test_follower_deterministic()
+	test_levels()
+	test_orders()
+	test_level_saves()
 	await test_screens()
 	print("creature allies tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -393,6 +396,180 @@ func test_follower_deterministic() -> void:
 	ok(runs[0][0] == runs[1][0] and runs[0][1] == runs[1][1] and runs[0][2] == runs[1][2], "the same seed gives the same fight with a creature along")
 
 
+# ---------------------------------------------------------------- levels
+
+func test_levels() -> void:
+	var d := _dyn(61)
+	var wolf := _kept(d, "wolf", "Ash")
+	GameCreatureAllies.set_follow(d, int(wolf["id"]), true)
+	var step := int(GameCreatureAllies.setting("xp_per_level"))
+	ok(GameCreatureAllies.level_of(wolf) == 1 and not wolf.has("ally_xp"), "a creature that never fought is at level 1 and carries nothing")
+	var u1 := GameCreatureAllies.unit(d, wolf)
+	ok(int(u1.get_meta("ally_level")) == 1 and GameCreatureAllies.growth_mult(1) == 1.0, "its body at level 1 is exactly as before")
+	var before_atk := u1.attack_power()
+	# a won fight
+	var b := d.start_hunt("hunt")
+	for e in b.enemies:
+		e["hp"] = 0
+	b.result = "victory"
+	d.finish_battle()
+	ok(int(wolf["ally_xp"]) == int(GameCreatureAllies.setting("xp_win")), "a won fight earns xp_win")
+	# a fight that is not won earns xp_other (it joined, and fought)
+	var b2 := d.start_hunt("hunt")
+	b2.result = "fled"
+	d.finish_battle()
+	ok(int(wolf["ally_xp"]) == int(GameCreatureAllies.setting("xp_win")) + int(GameCreatureAllies.setting("xp_other")), "one not won earns xp_other")
+	# the level steps up and the power with it, told once
+	wolf["ally_xp"] = step - 1
+	var b3 := d.start_hunt("hunt")
+	for e in b3.enemies:
+		e["hp"] = 0
+	b3.result = "victory"
+	var msgs := d.finish_battle()
+	ok(GameCreatureAllies.level_of(wolf) == 2 and msgs.has(GameCreatureAllies.text("grows", {"name": "Ash", "n": 2})), "enough xp is the next level, and it is told")
+	var u2 := GameCreatureAllies.unit(d, wolf)
+	ok(int(u2.get_meta("ally_level")) == 2 and u2.attack_power() > before_atk and u2.max_hp() > u1.max_hp(), "a higher level is a stronger body")
+	ok(is_equal_approx(GameCreatureAllies.growth_mult(2), 1.0 + float(GameCreatureAllies.setting("growth"))), "by the data's growth")
+	# the cap
+	wolf["ally_xp"] = GameCreatureAllies.xp_cap() - 1
+	var b4 := d.start_hunt("hunt")
+	for e in b4.enemies:
+		e["hp"] = 0
+	b4.result = "victory"
+	d.finish_battle()
+	ok(GameCreatureAllies.level_of(wolf) == GameCreatureAllies.max_level() and int(wolf["ally_xp"]) == GameCreatureAllies.xp_cap(), "experience stops at the top level")
+	ok(GameCreatureAllies.level_text(wolf) == GameCreatureAllies.text("level_top", {"n": GameCreatureAllies.max_level()}), "and the chronicle says so")
+	# a creature at home earns nothing
+	var home := _kept(d, "drake", "Ember")
+	var b5 := d.start_hunt("hunt")
+	for e in b5.enemies:
+		e["hp"] = 0
+	b5.result = "victory"
+	d.finish_battle()
+	ok(not home.has("ally_xp"), "a creature left at home earns nothing")
+	# the data is held to sense
+	var keep := GameCreatureAllies._cache.duplicate(true)
+	GameCreatureAllies._cache["settings"]["growth"] = 5.0
+	ok(not GameCreatureAllies.validate().is_empty(), "a growth that makes the top level too strong is refused")
+	GameCreatureAllies._cache = keep.duplicate(true)
+	GameCreatureAllies._cache["settings"]["xp_per_level"] = 0
+	ok(not GameCreatureAllies.validate().is_empty(), "a level that costs nothing is refused")
+	GameCreatureAllies._cache = keep.duplicate(true)
+	GameCreatureAllies._cache["settings"]["xp_other"] = 9
+	ok(not GameCreatureAllies.validate().is_empty(), "a fight lost earning more than one won is refused")
+	GameCreatureAllies._cache = keep
+	ok(GameCreatureAllies.validate().is_empty(), "(the data is whole again)")
+
+
+func test_level_saves() -> void:
+	var d := _dyn(62)
+	var wolf := _kept(d, "wolf", "Ash")
+	var pup := _kept(d, "drake", "Ember")
+	GameCreatureAllies.set_follow(d, int(wolf["id"]), true)
+	ok(not (d.to_dict()["roster"][0] as Dictionary).has("ally_xp"), "a creature with no fights writes no ally_xp")
+	wolf["ally_xp"] = 9
+	GameCreatureAllies.set_order(d, int(wolf["id"]), "guard")
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	var w2 := GameRanch.find(back, int(wolf["id"]))
+	ok(int(w2.get("ally_xp", 0)) == 9 and GameCreatureAllies.level_of(w2) == GameCreatureAllies.level_of(wolf), "xp comes back, and the level with it")
+	ok(str(w2.get("order", "")) == "guard", "so does its order")
+	ok(not GameRanch.find(back, int(pup["id"])).has("ally_xp") and not GameRanch.find(back, int(pup["id"])).has("order"), "nothing is written for one that has none")
+	for bad in ["many", -4, 1.0e30, null, [3], {"a": 1}, true]:
+		var dict: Dictionary = JSON.parse_string(JSON.stringify(d.to_dict()))
+		dict["roster"][0]["ally_xp"] = bad
+		dict["roster"][0]["order"] = bad
+		var b2 := GameDynasty.from_dict(dict)
+		var e2 := GameRanch.find(b2, int(wolf["id"]))
+		ok(GameCreatureAllies.xp_of(e2) <= GameCreatureAllies.xp_cap() and GameCreatureAllies.order_of(e2) == "" and not e2.has("order"), "a bad saved value (%s) loads as none" % str(bad))
+	var big: Dictionary = JSON.parse_string(JSON.stringify(d.to_dict()))
+	big["roster"][0]["ally_xp"] = 99999
+	ok(GameCreatureAllies.xp_of(GameRanch.find(GameDynasty.from_dict(big), int(wolf["id"]))) == GameCreatureAllies.xp_cap(), "a huge value is held to the cap")
+	var unk: Dictionary = JSON.parse_string(JSON.stringify(d.to_dict()))
+	unk["roster"][0]["order"] = "auto"
+	ok(not GameRanch.find(GameDynasty.from_dict(unk), int(wolf["id"])).has("order"), "an Auto order is not an order: it loads as none")
+	# a fight saved in the middle keeps the creature's level and order
+	var b := d.start_encounter(["wolf", "wolf"], "", 1.0, [12, 12])
+	ok(int(b.allies[0].get_meta("ally_level")) == GameCreatureAllies.level_of(wolf) and str(b.allies[0].get_meta("order")) == "guard", "the fight's body carries level and order")
+	var ld := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_save())))
+	ok(ld.battle != null and int(ld.battle.allies[0].get_meta("ally_level")) == GameCreatureAllies.level_of(wolf) and str(ld.battle.allies[0].get_meta("order")) == "guard", "a saved fight loads it with the same")
+	ok(ld.battle.allies[0].max_hp() == b.allies[0].max_hp(), "and the same body")
+
+
+# ---------------------------------------------------------------- orders
+
+func test_orders() -> void:
+	var d := _dyn(63)
+	var wolf := _kept(d, "wolf", "Ash")
+	var home := _kept(d, "drake", "Ember")
+	ok(GameCreatureAllies.set_order(d, int(home["id"]), "attack") == "" and not home.has("order"), "a creature that is not sent along takes no order")
+	GameCreatureAllies.set_follow(d, int(wolf["id"]), true)
+	ok(GameCreatureAllies.set_order(d, int(wolf["id"]), "auto") == "" and not wolf.has("order"), "there is no Auto order")
+	ok(GameCreatureAllies.set_order(d, int(wolf["id"]), "hold") == GameCreatureAllies.text("order_set", {"name": "Ash", "order": "Hold back"}), "an order is given and told")
+	ok(GameCreatureAllies.set_order(d, int(wolf["id"]), "hold") == "", "the same order again changes nothing")
+	ok(GameCreatureAllies.set_order(d, int(wolf["id"]), "") != "" and not wolf.has("order"), "an empty order gives it back to its own nature, writing nothing")
+	ok(GameCreatureAllies.status_line(d, wolf).contains("hunts with the party"), "the tab says how it fights by its nature")
+	GameCreatureAllies.set_order(d, int(wolf["id"]), "guard")
+	ok(GameCreatureAllies.status_line(d, wolf).contains("guard"), "and by its order once it has one")
+	# how each order chooses
+	GameCreatureAllies.set_order(d, int(wolf["id"]), "attack")
+	var b := d.start_encounter(["wolf", "harpy", "ogre"], "", 1.0, [10, 10, 10])
+	ok(str(b.allies[0].get_meta("order")) == "attack", "the fight's body carries the order")
+	b.allies[0].hp = 1
+	var plan := GameCreatureAllies.choose(b, 0)
+	ok(str(plan["act"]) == "attack" and int(plan["target"]) == b.press_target("auto"), "attack: the party's focus, and never brace, however hurt")
+	GameCreatureAllies.set_order(d, int(wolf["id"]), "guard")   # live, in the fight that is going on
+	ok(str(b.allies[0].get_meta("order")) == "guard", "an order given mid-fight reaches the creature in it")
+	var threat := 0
+	for i in b.living_enemies():
+		if b.foe_threat(i) > b.foe_threat(threat):
+			threat = i
+	b.allies[0].hp = b.allies[0].max_hp()
+	ok(int(GameCreatureAllies.choose(b, 0)["target"]) == threat, "guard: the most dangerous foe")
+	b.allies[0].hp = int(float(b.allies[0].max_hp()) * 0.4)
+	ok(str(GameCreatureAllies.choose(b, 0)["act"]) == "defend", "guard braces under half health")
+	GameCreatureAllies.set_order(d, int(wolf["id"]), "hold")
+	b.enemies[1]["hp"] = 1
+	b.allies[0].hp = int(float(b.allies[0].max_hp()) * 0.7)
+	ok(str(GameCreatureAllies.choose(b, 0)["act"]) == "defend", "hold back braces under three quarters health")
+	b.allies[0].hp = b.allies[0].max_hp()
+	ok(int(GameCreatureAllies.choose(b, 0)["target"]) == 1, "and otherwise picks off the weakest")
+	GameCreatureAllies.set_order(d, int(wolf["id"]), "")
+	b.allies[0].set_meta("species", "harpy")
+	b.allies[0].hp = 1
+	ok(str(GameCreatureAllies.choose(b, 0)["act"]) == "defend", "with no order it is its kind's own nature again (a harpy is timid)")
+	# the round's own rules stand: no command, no Auto switch, and no row among the companions'
+	var e := _dyn(64)
+	_hire(e, "bren_cask")
+	var ew := _kept(e, "wolf", "Ash")
+	GameCreatureAllies.set_follow(e, int(ew["id"]), true)
+	e.start_hunt("hunt")
+	var r := e.battle_round()
+	var brows := GamePartyOrders.beast_rows(r)
+	ok(brows.size() == 1 and int(brows[0]["by"]) == 1 and brows[0]["kinds"] == ["attack", "defend", "hold"] and bool(brows[0]["beast"]), "a creature has one row: Attack, Defend and Hold")
+	ok(not GamePartyOrders.rows(r).any(func(x): return int(x["by"]) == 1) and GamePartyOrders.KINDS.has("auto") and not (brows[0]["kinds"] as Array).has("auto") and not (brows[0]["kinds"] as Array).has("skill"), "none of it an Auto or a Skill button, and no row among the companions'")
+	ok(GamePartyOrders.give_beast(e, r, 1, "defend") == "" and GameCreatureAllies.order_of(ew) == "guard", "Defend is the guard order")
+	ok(GamePartyOrders.beast_rows(r)[0]["active"] == "defend", "and is lit")
+	ok(GamePartyOrders.give_beast(e, r, 1, "defend") == "" and GameCreatureAllies.order_of(ew) == "", "a tap on the lit one is its own way again")
+	ok(GamePartyOrders.give_beast(e, r, 1, "auto") != "" and GamePartyOrders.give_beast(e, r, 1, "skill") != "" and GamePartyOrders.give_beast(e, r, 0, "attack") != "", "Auto and Skill are refused, and so is a companion")
+	ok(bool(r.auto[1]) and r.check(1, {"act": "attack", "target": "enemy:0"}) != "" and not r.entries.has(1), "it still takes no command and stays on Auto")
+	GamePartyOrders.give_beast(e, r, 1, "hold")
+	ok(str(r.view()["members"][2]["order"]) == "hold", "the round's view tells the order (the chip shows it)")
+	# an order is not a die: the same orders give the same fight
+	var logs: Array = []
+	for k in 2:
+		var f := _dyn(65)
+		var fw := _kept(f, "wolf", "Ash")
+		GameCreatureAllies.set_follow(f, int(fw["id"]), true)
+		GameCreatureAllies.set_order(f, int(fw["id"]), "attack")
+		f.start_hunt("hunt")
+		var n := 0
+		while not f.battle.is_over() and n < 60:
+			f.battle.attack(f.battle.first_target())
+			n += 1
+		logs.append([f.battle.log.duplicate(), f.rng.state])
+	ok(logs[0] == logs[1], "the same order gives the same fight")
+
+
 func test_screens() -> void:
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
@@ -434,6 +611,16 @@ func test_screens() -> void:
 	ok(bv.ally_nodes[1]["pose"] != null, "the creature with its own sprite")
 	ok(not bv.ally_nodes[1]["mp"].visible and bv.ally_nodes[0]["mp"].visible, "and no mana bar")
 	if bv.orders != null:
-		ok(not bv.orders.cells.has(1) and bv.orders.cells.has(0), "the order buttons are for the companion only")
+		ok(bv.orders.cells.has(0) and (bv.orders.cells[0]["buttons"] as Dictionary).keys() == ["attack", "defend", "skill", "auto"], "the companion's order buttons are as ever")
+		ok(bv.orders.cells.has(1) and (bv.orders.cells[1]["buttons"] as Dictionary).keys() == ["attack", "defend", "hold"], "the creature's are Attack, Defend and Hold: no Skill, no Auto")
+		bv.orders.cells[1]["buttons"]["attack"].pressed.emit()
+		await _frames(2)
+		ok(GameCreatureAllies.order_of(wolf) == "attack" and d.battle.allies[1].get_meta("order") == "attack", "a tap gives it a standing order, saved on its entry and live in the fight")
+		ok(bool(bv.orders.cells[1]["buttons"]["attack"].get_meta("lit")), "and the button shows it lit")
+		ok(not bv.cmd_round.entries.has(1) and bool(bv.cmd_round.auto[1]), "(nothing is queued for it, and it stays on Auto)")
+		bv.orders.cells[1]["buttons"]["attack"].pressed.emit()
+		await _frames(2)
+		ok(GameCreatureAllies.order_of(wolf) == "" and not wolf.has("order"), "a tap on the lit one gives it back to its own nature")
+		ok(str(bv.ally_nodes[1]["info"].text).begins_with("Lv1"), "the battle screen shows the creature's own level, not the heir's")
 	app.queue_free()
 	await _frames(2)
