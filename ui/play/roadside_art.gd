@@ -84,22 +84,59 @@ static func glow_sources(sb: GameSandbox) -> Array:
 static func paint_tags(c: Control, d: GameDynasty, heir: Vector2, origin: Vector2, area: Vector2, centre: Vector2, cell: float, zoom: float) -> void:
 	var fs := tag_font_size(zoom)
 	for t in tags_near(d, heir):
-		paint_tag(c, t["post"], _at(origin, area, centre, cell, t["pos"]) + Vector2(0, -cell * 0.55), float(t["alpha"]), fs)
+		paint_tag(c, t["view"], _at(origin, area, centre, cell, t["pos"]) + Vector2(0, -cell * 0.55), float(t["alpha"]), fs)
 
 
-## The signposts whose tags show (the view from above and the 2.5D view alike): those within `tag_range` tiles of the heir, each
-## {post (GameRoads.posts' entry), pos (the post's middle, in tiles), alpha (fading in as the heir comes near)}.
+## The signposts' tags that show (the view from above and the 2.5D view alike): the posts within `tag_range` tiles of the heir, with
+## the posts that stand within `tag_merge` tiles of a nearer one folded into that one's tag (a town with several roads has a post by
+## each, a few tiles apart, and a tag apiece drew them on top of one another). Each is {post (the nearest post of the group,
+## GameRoads.posts' entry), pos (that post's middle, in tiles), alpha (fading in as the heir comes near), view (the post as the tag
+## shows it: its own lines, or for a group the places of all its posts, the nearest `lines_max` of them, nearest first)}.
 static func tags_near(d: GameDynasty, heir: Vector2) -> Array:
 	var reach := GameRoads.setting("tag_range")
 	var view := Rect2i(floori(heir.x - reach), floori(heir.y - reach), ceili(reach * 2.0) + 1, ceili(reach * 2.0) + 1)
-	var out: Array = []
+	var found: Array = []
 	for p in GameRoads.posts_in(d, view):
 		var pos := Vector2(float(p["x"]) + 0.5, float(p["z"]) + 0.5)
 		var dist := pos.distance_to(heir)
-		if dist > reach:
+		if dist <= reach:
+			found.append({"post": p, "pos": pos, "dist": dist})
+	found.sort_custom(func(a, b): return float(a["dist"]) < float(b["dist"]) or (float(a["dist"]) == float(b["dist"]) and str(a["post"]["id"]) < str(b["post"]["id"])))
+	var merge := GameRoads.setting("tag_merge")
+	var out: Array = []
+	var members: Array = []   # per tag, the posts folded into it
+	for f in found:
+		var into := -1
+		for i in out.size():
+			if (f["pos"] as Vector2).distance_to(out[i]["pos"]) < merge:
+				into = i
+				break
+		if into >= 0:
+			members[into].append(f["post"])
 			continue
-		out.append({"post": p, "pos": pos, "alpha": clampf((reach - dist) / (reach * 0.35), 0.0, 1.0)})
+		out.append({"post": f["post"], "pos": f["pos"], "alpha": clampf((reach - float(f["dist"])) / (reach * 0.35), 0.0, 1.0)})
+		members.append([f["post"]])
+	for i in out.size():
+		out[i]["view"] = _folded(out[i]["post"], members[i])
 	return out
+
+
+## A post as its tag shows it: itself when it stands alone; else the same post with the places of every post folded into it, each place
+## once (the nearest to the main post's spot first) and no more than `lines_max`.
+static func _folded(post: Dictionary, group: Array) -> Dictionary:
+	if group.size() < 2:
+		return post
+	var seen := {}
+	var all: Array = []
+	for g in group:
+		for l in g["lines"]:
+			if not seen.has(str(l["id"])):
+				seen[str(l["id"])] = true
+				all.append(l)
+	all.sort_custom(func(a, b): return int(a["n"]) < int(b["n"]))
+	var shown: Dictionary = post.duplicate()
+	shown["lines"] = all.slice(0, int(GameRoads.setting("lines_max")))
+	return shown
 
 
 ## The tags' font size at a zoom.

@@ -416,7 +416,7 @@ static func validate() -> Array:
 		if not dat.has(k):
 			return ["roads.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["half_width", "wobble", "pace", "gap", "side", "search", "tag_range", "read_reach", "cross_min_gap", "lines_max", "far_clear"]:
+	for k in ["half_width", "wobble", "pace", "gap", "side", "search", "tag_range", "tag_merge", "read_reach", "cross_min_gap", "lines_max", "far_clear"]:
 		if not s.has(k) or typeof(s[k]) not in [TYPE_INT, TYPE_FLOAT]:
 			bad.append("roads.json: settings.%s must be a number" % k)
 	if not bad.is_empty():
@@ -429,6 +429,8 @@ static func validate() -> Array:
 		bad.append("roads.json: gap, side and search must be at least 1 and lines_max at least 2")
 	if float(s["far_clear"]) < float(s["half_width"]) + float(s["wobble"]) * 0.5 or float(s["far_clear"]) > float(GameWorldGen.setting("water")["road_width"]) + 1.0:
 		bad.append("roads.json: far_clear must cover the road (half_width and half the wobble) and keep within a tile of a ford's road_width")
+	if float(s["tag_merge"]) < 1.0 or float(s["tag_merge"]) > float(s["tag_range"]) * 2.0:
+		bad.append("roads.json: tag_merge must be at least 1 and at most twice tag_range")
 	if float(s["tag_range"]) < 1.0 or float(s["read_reach"]) < 1.0:
 		bad.append("roads.json: tag_range and read_reach must be at least 1")
 	var t: Dictionary = dat["trail"]
