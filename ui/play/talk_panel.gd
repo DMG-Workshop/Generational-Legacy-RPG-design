@@ -26,7 +26,7 @@ func _rebuild() -> void:
 		if c.has_meta("choice"):
 			body.remove_child(c)
 			c.queue_free()
-	for c in GameTalk.choices_of(who):
+	for c in GameTalk.choices_of(who) + GameUndeadWelcome.talk_choices(dynasty, who):   # a gate guard may take the toll for the dead
 		var id := str(c["id"])
 		if _asked.has(id):
 			continue
@@ -40,7 +40,7 @@ func _rebuild() -> void:
 
 func _ask(id: String) -> void:
 	_asked[id] = true
-	var r := GameTalk.reply(dynasty, who, id, GameDay.hour(dynasty))
+	var r := GameUndeadWelcome.talk_reply(dynasty, who) if id == "undead_pay" else GameTalk.reply(dynasty, who, id, GameDay.hour(dynasty))
 	if r["ok"]:
 		_said.text = str(r["bare"])
 		if on_say.is_valid():

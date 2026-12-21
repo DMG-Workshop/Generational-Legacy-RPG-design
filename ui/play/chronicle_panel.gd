@@ -695,6 +695,11 @@ func _fill_undead(box: VBoxContainer, alive: bool) -> void:
 		var l := Kit.label(GameRaiseDead.row_line(dynasty, e), 14, Kit.TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(l)
+		if GameUndeadWelcome.here(dynasty) != "":   # a town's gate: where this one stands (GameUndeadWelcome)
+			var town := str(GameWorld.place(str(dynasty.world.location)).get("name", ""))
+			var gl := Kit.label(GameUndeadWelcome.text("waiting" if bool(e.get("waiting", false)) else "inside", {"town": town}), 14, Kit.dim())
+			gl.name = "Gate_%d" % id
+			text.add_child(gl)
 		var key := "undead_%d" % id
 		var sure: bool = _sure.get(key, "") == "release"
 		var b := PanelSkin.button(self, GameRaiseDead.text("sure_release" if sure else "release"), func(): _release_undead(id), Vector2(190, 0))
@@ -708,6 +713,39 @@ func _fill_undead(box: VBoxContainer, alive: bool) -> void:
 			box.add_child(slot)
 		else:
 			box.add_child(row)
+	_fill_gate(box, alive)
+
+
+## The town gate's say on the dead (GameUndeadWelcome): Pay the fee while some wait outside a toll gate, Send the dead out while some are in.
+func _fill_gate(box: VBoxContainer, alive: bool) -> void:
+	if dynasty.undead.is_empty() or GameUndeadWelcome.here(dynasty) == "":
+		return
+	var row := HBoxContainer.new()
+	row.name = "UndeadGate"
+	row.add_theme_constant_override("separation", 10)
+	if GameUndeadWelcome.here(dynasty) == "toll" and not GameUndeadWelcome.waiting(dynasty).is_empty():
+		var pay := PanelSkin.button(self, GameUndeadWelcome.text("pay_button", {"fee": GameUndeadWelcome.fee(dynasty)}), func(): _gate_do(true), Vector2(0, 0))
+		pay.name = "PayGate"
+		pay.tooltip_text = GameUndeadWelcome.text("pay_tip")
+		pay.disabled = not alive or GameUndeadWelcome.pay_why(dynasty) != ""
+		row.add_child(pay)
+	if GameUndeadWelcome.wait_why(dynasty) == "":
+		var out := PanelSkin.button(self, GameUndeadWelcome.text("wait_button"), func(): _gate_do(false), Vector2(0, 0))
+		out.name = "SendOut"
+		out.tooltip_text = GameUndeadWelcome.text("wait_tip")
+		out.disabled = not alive
+		row.add_child(out)
+	if row.get_child_count() > 0:
+		box.add_child(row)
+	else:
+		row.free()
+
+
+func _gate_do(pay: bool) -> void:
+	var line := GameUndeadWelcome.pay(dynasty) if pay else GameUndeadWelcome.leave_outside(dynasty)
+	if line != "" and on_change.is_valid():
+		on_change.call()
+	_fill_creatures()
 
 
 ## First tap asks again; the second lets the servant fall still for good.

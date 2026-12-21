@@ -37,8 +37,10 @@ const MAX_COMMANDS := 200000
 ##   finish                                                           settle a won, lost or fled fight
 ##   choose_heir {index}                                              pick the next heir
 ##   bot_step, bot_fight, choose_best                                 the autopilot's own decision, whole
+##   raise {foe}, release {id}                                        a necromancer raises one of a won fight's slain (the foe's index in the fight, as GameRaiseDead.offer lays them out) or lets a servant go
+##   undead_toll, undead_wait                                         pay a town gate's fee for the dead waiting outside, or send them out again (GameUndeadWelcome)
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -387,6 +389,27 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 		"legend":
 			if d.start_legend() == null:
 				return _no(GameMessages.text("life", "no_legend"))
+		"raise":
+			if not _int(cmd.get("foe")):
+				return _no(GameMessages.text("life", "not_a_choice"))
+			var why_raise := GameRaiseDead.raise_why(d, int(cmd["foe"]))
+			if why_raise != "":
+				return _no(why_raise)
+			GameRaiseDead.raise(d, int(cmd["foe"]))
+		"release":
+			if not _int(cmd.get("id")) or GameRaiseDead.find(d, int(cmd["id"])).is_empty():
+				return _no(GameMessages.text("life", "not_a_choice"))
+			GameRaiseDead.release(d, int(cmd["id"]))
+		"undead_toll":
+			var why_pay := GameUndeadWelcome.pay_why(d)
+			if why_pay != "":
+				return _no(why_pay)
+			GameUndeadWelcome.pay(d)
+		"undead_wait":
+			var why_wait := GameUndeadWelcome.wait_why(d)
+			if why_wait != "":
+				return _no(why_wait)
+			GameUndeadWelcome.leave_outside(d)
 		"clock":
 			if (typeof(cmd.get("seconds")) != TYPE_FLOAT and typeof(cmd.get("seconds")) != TYPE_INT) or not is_finite(float(cmd["seconds"])) or float(cmd["seconds"]) <= 0.0:
 				return _no(GameMessages.text("life", "not_a_time"))

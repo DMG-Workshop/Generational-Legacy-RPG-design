@@ -8,6 +8,7 @@
 ## with one difference: it takes orders like a companion (GameRound and GamePartyOrders treat it as one; its Auto switch is
 ## kept on its entry). It knows no spells and readies no feats. Knocked down in a fight it is destroyed for good
 ## (`after_battle`); otherwise it crumbles once the world's year reaches `until` (`on_years`, from GameDynasty._pass_years).
+## The towns' guards may turn the dead away (GameUndeadWelcome: an entry with `waiting` fights in no fight until it comes in or the heir leaves).
 ## No die is drawn: how long a body lasts is a keyed value from the dynasty seed and its id. A house with no undead (every
 ## house until a necromancer raises one, and every autopilot, which never does) fights, saves and replays exactly as before.
 class_name GameRaiseDead
@@ -193,6 +194,8 @@ static func row_line(d: GameDynasty, e: Dictionary) -> String:
 static func battle_units(d: GameDynasty) -> Array:
 	var out: Array = []
 	for e in d.undead:
+		if bool(e.get("waiting", false)):
+			continue   # turned away at a town's gate: it waits outside the walls (GameUndeadWelcome)
 		out.append(unit(d, e))
 	return out
 
@@ -256,6 +259,8 @@ static func load_list(v: Variant) -> Array:
 		var entry := {"id": id, "species": sp, "name": GameLoad.text(e.get("name"), sp), "until": GameLoad.num(e.get("until"), 0.0, 0.0, 1.0e7)}
 		if typeof(e.get("auto")) == TYPE_BOOL:
 			entry["auto"] = bool(e["auto"])
+		if typeof(e.get("waiting")) == TYPE_BOOL and bool(e["waiting"]):   # turned away at a town's gate (GameUndeadWelcome)
+			entry["waiting"] = true
 		out.append(entry)
 		seen[id] = true
 	return out

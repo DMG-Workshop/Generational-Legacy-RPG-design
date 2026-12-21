@@ -54,6 +54,7 @@ const SHOTS := [
 	["chronicle_titles", DESKTOP, false, "titles"],
 	["chronicle_creatures", DESKTOP, false, "creatures"],
 	["chronicle_farm", DESKTOP, false, "farm"],
+	["chronicle_undead_gate", DESKTOP, false, "undead_gate"],
 	["menu", DESKTOP, false, "menu"],
 	["report", DESKTOP, false, "report"],
 	["event", DESKTOP, false, "event"],
@@ -615,6 +616,20 @@ func _screen(what: String) -> void:
 			app.current.add_child(cp)
 			await _frames(3)
 			for tc in cp.get_children():
+				_select_tab(tc, "Creatures")
+		"undead_gate":   # (look-only) the Chronicle's Creatures tab for a necromancer at Ironford's toll gate, a raised skeleton waiting outside the walls (GameUndeadWelcome)
+			d.heir.class_id = "necromancer"
+			d.heir.gold = 1000
+			d.world.visit("ironford")
+			d.world.location = "ironford"
+			d.undead.append({"id": d._take_id(), "species": "skeleton", "name": GameRaiseDead.text("risen_name", {"foe": str(GameCombat.creature_def("skeleton")["name"])}), "until": d.world.year + 4.0})
+			GameUndeadWelcome.on_arrive(d, "ironford", [])
+			var ug := ChroniclePanel.new()
+			ug.dynasty = d
+			ug.on_change = func(): pass
+			app.current.add_child(ug)
+			await _frames(3)
+			for tc in ug.get_children():
 				_select_tab(tc, "Creatures")
 		"realms":   # (look-only) the Realms screen: two gates open, a wolf a year into settling in the Verdant Court, a drake just sent to the Void
 			d.heir.gold = 1000

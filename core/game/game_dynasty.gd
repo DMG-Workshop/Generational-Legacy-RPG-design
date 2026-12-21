@@ -418,6 +418,7 @@ func travel(to: String) -> Array:
 	quests.on_arrive(self, to, msgs)
 	msgs = _pass_years(years, msgs)
 	if state == "life":
+		GameUndeadWelcome.on_arrive(self, to, msgs)   # a town's guards turn the dead away or ask a toll (nothing for a house with none)
 		msgs.append_array(GameEvents.on_arrive(self, to))
 	GameRules.fire(self, "arrive", msgs)   # a mod's rules on arriving (nothing at all with none)
 	return msgs

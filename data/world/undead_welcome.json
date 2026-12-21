@@ -1,0 +1,67 @@
+{
+  "note": "How the towns of the open world take a party with raised dead in it (GameUndeadWelcome, core/game/game_undead_welcome.gd; the dead themselves are GameRaiseDead, data/creatures/raised.json). Each town in `towns` has a stance: `refuse` (the gate guards turn the dead away for good: they wait outside the walls while the heir is in that town and fight in no fight there), `toll` (the guards let the dead through for `fee` gold each, scaled by the generation as shops are; until it is paid they wait outside; once inside, the shopkeepers are warier: buying costs `price` more for each dead one inside, at most `price_cap` more in all) or `welcome` (nobody minds; `price` may still be set). A place with no row has no gate guards and no shopkeepers to mind: the dead always come along. Arriving in a town (a journey, or walking in on the open world) puts the dead outside under refuse and toll; arriving anywhere else lets them rejoin. Under toll the heir may pay (the Chronicle, or the gate guard's talk in the open world, or the replay op undead_toll) and may send them out again (undead_wait). Townsfolk and gate guards speak of the dead in `talk` (variants picked by a hash of the seed, the person and the day; no die drawn). A house with no raised dead is never touched by any of this: every price, line and fight is as before.",
+  "settings": {"price_cap": 0.3, "folk_percent": 55},
+  "towns": {
+    "hearthmere": {"stance": "toll", "fee": 10, "price": 0.06},
+    "kingshold": {"stance": "refuse"},
+    "ironford": {"stance": "toll", "fee": 15, "price": 0.03},
+    "brinehaven": {"stance": "welcome", "price": 0.0}
+  },
+  "text": {
+    "arrive_refuse": "The guards at {town}'s gate will not let the dead through. {names} wait outside the walls.",
+    "arrive_toll": "The guards at {town}'s gate want {fee} gold to let the dead through. {names} wait outside the walls until it is paid.",
+    "arrive_welcome": "The guards at {town}'s gate look the dead over and shrug them through.",
+    "rejoin": "The dead who waited outside the walls fall in behind {h} again.",
+    "paid": "{h} pays the gate guards {fee} gold and the dead are let through.",
+    "pay_short": "The guards want {fee} gold to let the dead through.",
+    "pay_none": "No dead wait outside the walls.",
+    "pay_refused": "The guards of {town} will not take any fee for the dead.",
+    "pay_not_town": "There is no gate here to pay.",
+    "waiting": "Waits outside the walls of {town}.",
+    "inside": "Has been let through the gate of {town}.",
+    "pay_button": "Pay the gate fee ({fee}g)",
+    "pay_tip": "The guards want a fee to let the dead into town; until it is paid they wait outside and fight no fight.",
+    "wait_button": "Send the dead out",
+    "wait_tip": "The dead wait outside the walls again (they fight no fight in this town).",
+    "wait_done": "The dead are sent out to wait outside the walls.",
+    "wait_not": "No dead are inside the gate to send out.",
+    "talk_pay": "Pay the fee for the dead",
+    "talk_paid": "The guard takes the coin, jerks a thumb at the gate, and the dead shuffle through behind you.",
+    "talk_none": "The guard looks past you. \"Nothing owing, then.\""
+  },
+  "talk": {
+    "gate_refuse": [
+      "Dead things at {town}'s gate? Not while I stand here. Leave them in the road.",
+      "No dead pass this gate, {heir}. Not for gold, not for love.",
+      "Whatever you have walking behind you stays outside the walls."
+    ],
+    "gate_toll_out": [
+      "Those dead cost {fee} gold a head to bring into {town}. Pay it or leave them in the road.",
+      "Your dead may wait out there, {heir}. If they want in, the toll is {fee} a head."
+    ],
+    "gate_toll_in": [
+      "Keep your dead on a short leash in {town}, {heir}. The toll bought you the gate, not the street.",
+      "I took your coin, so they may stand. Do not let them frighten the market."
+    ],
+    "gate_welcome": [
+      "Dead or living, a customer is a customer in {town}. Mind the dockside.",
+      "We have seen worse come ashore, {heir}. Pass."
+    ],
+    "folk_refuse": [
+      "They say the guards sent your dead away at the gate. Good.",
+      "I will not sleep easier knowing there are dead things outside the wall."
+    ],
+    "folk_toll_out": [
+      "I hear the dead are kept at the gate until you pay. Pay quickly.",
+      "Everyone in {town} knows you have dead waiting by the gate. We would sooner not."
+    ],
+    "folk_toll_in": [
+      "Is it true there are dead walking beside you? Do not bring them near the stalls.",
+      "Prices are what they are, and with the dead about, they are a little more."
+    ],
+    "folk_welcome": [
+      "Nobody here cares who walks beside you, {heir}, so long as the coin is good.",
+      "Dead servants? In {town}? There is a tavern keeper who will want to hear about it."
+    ]
+  }
+}
