@@ -17,10 +17,12 @@ const HOME_TOWNS := {5: 1192554735, 1234: 1377740125, 77: 250036674}
 const SEEDED := {5: 1484814768, 1234: 1577101847, 77: 1642749357}
 # Over the far land itself (500 tiles scattered over the world, three small windows of it and the far places of five blocks: `_far_digest`).
 # FAR_OLD is an old save's (far generation 0, settings.far): taken before far generations came in and never regenerated, so a save made
-# before them sees exactly the far land it had. FAR is a new game's (GameFarLand.CURRENT: broader continents and land bridges); regenerate
-# it (only for a change to that generation's land) from this suite's FAIL lines.
+# before them sees exactly the far land it had. FAR_1 is far generation 1's (broader continents and land bridges), taken before generation 2
+# came in and never regenerated, so a save made on it keeps its land. FAR is a new game's (GameFarLand.CURRENT, generation 2: clean coasts);
+# regenerate it (only for a change to that generation's land) from this suite's FAIL lines.
 const FAR_OLD := {5: 237721719, 1234: 1412454821, 77: 1443826636}
-const FAR := {5: 579551816, 1234: 1435529469, 77: 1770665154}
+const FAR_1 := {5: 579551816, 1234: 1435529469, 77: 1770665154}
+const FAR := {5: 88648504, 1234: 1321040176, 77: 928667256}
 const BIOMES := ["plains", "forest", "hills", "mountains", "swamp", "tundra", "coast", "volcanic"]
 
 var fails := 0
@@ -129,6 +131,10 @@ func test_far_unchanged() -> void:
 	for sd in FAR_OLD:
 		var got := _far_digest(sd, 0)
 		ok(got == int(FAR_OLD[sd]), "seed %d, an old save's far land (far generation 0) and its places are what they were before far generations (%d)" % [sd, got])
+	for sd in FAR_1:
+		var got1 := _far_digest(sd, 1)
+		ok(got1 == int(FAR_1[sd]), "seed %d, far land generation 1 and its places are what they were when it was made (%d)" % [sd, got1])
+		ok(got1 != int(FAR_OLD[sd]) and got1 != int(FAR[sd]), "seed %d, generation 1's far land is neither an old save's nor a new game's" % sd)
 	for sd in FAR:
 		var got2 := _far_digest(sd, GameFarLand.CURRENT)
 		ok(got2 == int(FAR[sd]), "seed %d, a new game's far land (far generation %d) and its places are what they were when it was made (%d)" % [sd, GameFarLand.CURRENT, got2])
@@ -489,4 +495,13 @@ func test_data() -> void:
 	br.erase("wiggle")
 	ok(not GameWorldGen.validate().is_empty(), "a missing bridges.wiggle is refused")
 	br["wiggle"] = 36.0
+	var co: Dictionary = gens[1]["coast"]
+	for c in [["calm", -0.1], ["calm", 1.5], ["band", 0.0], ["band", -2.0], ["calm", "none"]]:
+		var was: Variant = co[c[0]]
+		co[c[0]] = c[1]
+		ok(not GameWorldGen.validate().is_empty(), "far_gens[1].coast.%s of %s is refused" % [c[0], str(c[1])])
+		co[c[0]] = was
+	co.erase("band")
+	ok(not GameWorldGen.validate().is_empty(), "a missing coast.band is refused")
+	co["band"] = 7.0
 	ok(GameWorldGen.validate().is_empty(), "and the data is sound again")

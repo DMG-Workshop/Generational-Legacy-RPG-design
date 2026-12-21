@@ -26,6 +26,10 @@
         "continent_scale": 16000.0, "continent_octaves": 5, "continent_cut": 0.53, "continent_gain": 5.6,
         "bridges": {"cell": 2000.0, "spread": 0.0, "tries": 12, "apart": 2000.0, "deep": -0.6, "step": 150.0, "max_gap": 4000.0, "land_run": 900.0, "side": 0.75, "share": 0.35,
           "half_min": 12.0, "half_max": 24.0, "edge": 10.0, "wiggle": 36.0, "wiggle_scale": 500.0, "land": 0.02, "land_top": 0.08, "lift": 4.0, "shoal": 0.14}
+      },
+      {
+        "note": "Far land generation 2 (GameDynasty.far_gen 2: every new game; generations 0 and 1 are untouched). Laid over generation 1: clean coasts. On the shallow shelves (and round the land bridges, which are found where the sea is shallow) the land's lie is within the height of its small bumps (flat_amp) of the sea level over hundreds of tiles, so the bumps cut a scatter of tiny ponds and islets and a ragged shore there. `coast` calms them: the bumps are scaled from `calm` (of their height) at the shoreline up to the whole of them `band` height away from it, so the shore is the smooth contour of the lie of the land and the beach is looked for from that lie alone (cheaper too: the looks are shared by neighbouring tiles).",
+        "coast": {"calm": 0.1, "band": 7.0}
       }
     ],
     "sea_level": 30,

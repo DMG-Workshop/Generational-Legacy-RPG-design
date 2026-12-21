@@ -41,7 +41,8 @@ const T_RIVER_WARP_Z := 441
 const T_BRIDGE := 461   # (the rolls, the widths and the wander, and the cells' points: 461 to 465, and 8 apart for each try)
 ## The far land a new game gets (GameDynasty.far_gen): 0 is `settings.far` (saves from before), 1 adds settings.far_gens[0] (broader
 ## continents and land bridges).
-const CURRENT := 1
+const CURRENT := 2
+const SEA_KEEP := 20000   # (how many looks of `_sea_near` a memo keeps before it lets them go)
 static var _gen := 0          # the generation in force (GameWorldGen.use_far; read by workers, changed only while none runs)
 static var _sets: Array = []  # the settings of each generation, built with GameWorldGen's data (`build_sets`): [0] is settings.far itself
 ## How far out `_reach` looks (of its most), nearest first.
@@ -142,12 +143,55 @@ static func _beach(seed_value: int, fx: float, fz: float, f: Dictionary, e: floa
 	if h >= shore + float(f["beach_rise"]):
 		return false
 	var width := float(f["beach_width"])
+	if f.has("coast"):
+		return _sea_near(seed_value, fx, fz, f, width, memo)
 	for r in 3:   # a third, two thirds and all of the width out, eight ways
 		for way in BEACH_WAYS:
 			var at: Vector2 = way * width * float(r + 1) / 3.0
 			if ground_at(seed_value, int(fx + roundf(at.x)), int(fz + roundf(at.y)), memo) < shore:
 				return true
 	return false
+
+
+## Generation 2's beach: whether the sea (the smooth lie of the land under the shore, `_dry_base`) lies within `width` tiles of a point, looked for
+## as `_beach` does. The tile's own neighbours ask the same points (the looks fall on a few lattices), so each is judged once per memo batch
+## (`memo`'s "sea" Dictionary, which only ever saves time: let go of when it grows past SEA_KEEP).
+static func _sea_near(seed_value: int, fx: float, fz: float, f: Dictionary, width: float, memo: Variant) -> bool:
+	var seen: Dictionary = {}
+	if memo != null:
+		var m: Dictionary = memo
+		if m.has("sea"):
+			seen = m["sea"]
+			if seen.size() > SEA_KEEP:
+				seen.clear()
+		else:
+			m["sea"] = seen
+	var shore := float(GameWorldGen.setting("sea_level")) - 0.5
+	for r in 3:   # a third, two thirds and all of the width out, eight ways
+		for way in BEACH_WAYS:
+			var at: Vector2 = way * width * float(r + 1) / 3.0
+			var px := int(fx + roundf(at.x))
+			var pz := int(fz + roundf(at.y))
+			var key := GameWorldGen.tile_key(px, pz)
+			var sea: Variant = seen.get(key)
+			if sea == null:
+				sea = _dry_base(seed_value, float(px), float(pz), f, memo) < shore
+				seen[key] = sea
+			if sea:
+				return true
+	return false
+
+
+## The height of the land at a point from its lie alone (no bumps of the height noise): the continent field's `_lift` and a bridge's lift.
+## Only the sea is asked of it (under the shore), and where the continent field is 0 or more the land is over the shore whatever the bumps
+## (and the rugged and hot fields, which rise from `land_gate_from`, only add to it), so those are left out.
+static func _dry_base(seed_value: int, fx: float, fz: float, f: Dictionary, memo: Variant) -> float:
+	var land := _land(seed_value, fx, fz, f, memo)
+	var e: float = land[0]
+	var base := _lift(f, e, 0.0, 0.0)
+	if float(land[1]) > 0.0:
+		base += float(f["bridges"]["lift"]) * float(land[1])
+	return base
 
 
 ## The lie of the land at a point: its height with none of the small bumps of the height noise (smooth over hundreds of tiles).
@@ -166,6 +210,10 @@ static func _height(seed_value: int, fx: float, fz: float, f: Dictionary, e: flo
 	if bridge > 0.0:
 		base += float(f["bridges"]["lift"]) * bridge
 	var amp := lerpf(float(f["flat_amp"]), float(f["rugged_amp"]), maxf(rug, hot))
+	if f.has("coast"):   # (generation 2: the bumps die away towards the shoreline, so the shore is the smooth contour of the lie of the land,
+		var c: Dictionary = f["coast"]   # not a scatter of ponds and islets over the shallow shelves where the bumps are as tall as the sea is deep)
+		var shore := float(GameWorldGen.setting("sea_level")) - 0.5
+		amp *= lerpf(float(c["calm"]), 1.0, smoothstep(0.0, float(c["band"]), absf(base - shore)))
 	var n := GameWorldGen._fbm(seed_value, 21, fx, fz, float(GameWorldGen.setting("height_scale")), int(GameWorldGen.setting("height_octaves")))
 	return base + (n - 0.5) * 2.0 * amp
 
@@ -734,7 +782,7 @@ static func validate(s: Dictionary) -> Array:
 			bad.append("worldgen.json: %s is not an object" % what)
 			continue
 		for k in g:
-			if not (str(k) in KEYS) and str(k) != "bridges" and str(k) != "note":
+			if not (str(k) in KEYS) and str(k) != "bridges" and str(k) != "coast" and str(k) != "note":
 				bad.append("worldgen.json: %s.%s is not a far land setting" % [what, str(k)])
 			elif str(k) != "note":
 				m[k] = g[k]
@@ -770,7 +818,23 @@ static func _check(s: Dictionary, f: Dictionary, what: String) -> Array:
 		bad.append("worldgen.json: %s can make land far above max_height or far below 0" % what)
 	if f.has("bridges"):
 		bad.append_array(_check_bridges(f, what + ".bridges"))
+	if f.has("coast"):
+		bad.append_array(_check_coast(f, what + ".coast"))
 	return bad
+
+
+## What is wrong with a generation's `coast`: `calm` (the share of the height bumps left at the shoreline) 0 to 1, `band` (the height over which
+## they return) above 0.
+static func _check_coast(f: Dictionary, what: String) -> Array:
+	var c: Variant = f["coast"]
+	if typeof(c) != TYPE_DICTIONARY:
+		return ["worldgen.json: %s is not an object" % what]
+	for k in ["calm", "band"]:
+		if not (c as Dictionary).has(k) or not (typeof(c[k]) in [TYPE_INT, TYPE_FLOAT]):
+			return ["worldgen.json: %s.%s is missing or not a number" % [what, k]]
+	if float(c["calm"]) < 0.0 or float(c["calm"]) > 1.0 or float(c["band"]) <= 0.0:
+		return ["worldgen.json: %s.calm must be 0 to 1 and band above 0" % what]
+	return []
 
 
 ## What is wrong with a generation's `bridges`: every key a number; the cell's point in its middle; the sea of a crossing at most a cell and
