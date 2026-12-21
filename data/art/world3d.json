@@ -120,7 +120,7 @@
     "high": {"keep": 1, "lights": true, "light_cap": 8, "weather": true, "decor": 1.0}
   },
   "drops": {
-    "note": "Loot lying on the ground (GameDrops.lying, drawn by World3DView.set_markers from the screen's _markers_3d): each drop is a small model of boxes and turned rings by its GameDrops.shape_of (`shapes`: a chest-like bundle with its clasp, a few piles of coins, a gem hovering over the ground, an egg with a band), all sizes in tiles times `scale`, each turned ring `sides` sided; its rarity's colour (DropArt.color_of) is on the clasp, the gem, the egg's band and the coin piles' top, and a drop that beams (GameDrops.beams) throws a column of light `beam.width` wide at its foot, `beam.back` tiles behind it from the camera, as tall as drops.json's beam_tiles, fading from `beam.alpha` to nothing. The colours are the view from above's (ui/play/drop_art.gd), and so are the soft bob and the blink in a drop's last seconds (drops.json's bob_tiles, bob_hz and fade_seconds, by DropArt.lift and DropArt.blink_alpha on the same clock; the bob raised by bob_tiles so its low touches the ground, as a drop from above hovers over its shadow, and times `scale`, as the models are; none with reduced motion): each model is a node of its own that World3DView.animate_drops moves every frame, the beam stays still.",
+    "note": "Loot lying on the ground (GameDrops.lying, drawn by World3DView.set_markers from the screen's _markers_3d): each drop is a small model of boxes and turned rings by its GameDrops.shape_of (`shapes`: a chest-like bundle with its clasp, a few piles of coins, a gem hovering over the ground, an egg with a band), all sizes in tiles times `scale`, each turned ring `sides` sided; its rarity's colour (DropArt.color_of) is on the clasp, the gem, the egg's band and the coin piles' top, and a drop that beams (GameDrops.beams) throws a column of light `beam.width` wide at its foot, `beam.back` tiles behind it from the camera, as tall as drops.json's beam_tiles, fading from `beam.alpha` to nothing. The colours are the view from above's (ui/play/drop_art.gd), and so are the soft bob and the blink in a drop's last seconds (drops.json's bob_tiles, bob_hz and fade_seconds, by DropArt.lift and DropArt.blink_alpha on the same clock; the bob raised by bob_tiles so its low touches the ground, as a drop from above hovers over its shadow, and times `scale`, as the models are; none with reduced motion): each model is a node of its own that World3DView.animate_drops moves every frame, the beam stays where it is and pulses in its brightness (DropArt.beam_pulse, as from above), and a gem wears a glint (`glint`: a white cross `size` tiles each way from its centre, `width` thick, `at` of the gem's height up its middle and `toward` the camera so it is never inside the gem, `alpha` of white; times `scale`) that opens and closes (DropArt.glint, as from above; whole with reduced motion).",
     "scale": 1.15,
     "sides": 8,
     "wood": [0.48, 0.33, 0.19],
@@ -135,7 +135,8 @@
       "gem": {"r": 0.14, "h": 0.34, "hover": 0.1},
       "egg": {"r": 0.14, "h": 0.38}
     },
-    "beam": {"width": 0.14, "alpha": 0.4, "back": 0.25}
+    "beam": {"width": 0.14, "alpha": 0.4, "back": 0.25},
+    "glint": {"size": 0.12, "width": 0.03, "at": 0.55, "toward": 0.16, "alpha": 0.8}
   },
   "placeholders": {
     "node_tiles": 1.6,

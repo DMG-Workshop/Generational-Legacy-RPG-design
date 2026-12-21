@@ -11,7 +11,7 @@
 ## houses, with the inside and its people under it); the town walls, towers and gates from WallArt's pictures, stippled away where they
 ## stand between the camera and the heir, the leaves across a shut gate; the family's built pieces as blocks of their glyphs on the
 ## ground and every storey, their storeys and roofs lifting as the town's do, and a storey shown with the ground dimmed (`set_level`);
-## loot on the ground as small models by its shape (`set_markers`) that bob and blink as from above (`animate_drops`); and, still as stand-ins, nodes as upright cards of their glyphs. The light and its tint follow
+## loot on the ground as small models by its shape (`set_markers`) that bob, blink, pulse (the beams) and glint (the gems) as from above (`animate_drops`); and, still as stand-ins, nodes as upright cards of their glyphs. The light and its tint follow
 ## GameDay.look, and windows glow at night. All numbers are data/art/world3d.json.
 ##
 ## A rendering node: it reads the dynasty and draws, never changes it, draws no die. `project` and `pick` are the maths the screen's
@@ -92,6 +92,10 @@ var _drop_uid := PackedInt32Array()
 var _drop_until := PackedFloat64Array()
 var motion := true                       # things move: no reduced motion (read at each sync; the camera's ease, the drops' bob and blink)
 var _drop_meshes := {}                   # "shape|colour" -> a drop's model standing at (0, 0, 0), shared by every drop that looks so
+var _drop_glint: Array = []              # each shown drop's glint node (a child of its model's node; null for all but a gem), shared mesh
+var _glint_mesh: ArrayMesh               # a gem's glint: a cross standing across the camera's view, made once
+var _mat_glint: StandardMaterial3D
+var _mat_beam: StandardMaterial3D        # the beams' material, its brightness pulsing (DropArt.beam_pulse)
 var _mat_blink: StandardMaterial3D       # a drop's model in the dim half of its blink (DropArt.BLINK_ALPHA of it shows)
 var beams: MeshInstance3D       # the columns of light over the drops that beam (a child of `markers`)
 var chunks := {}                # Vector2i chunk -> Node3D (children: ground, water, nodes, props)
@@ -441,6 +445,7 @@ func setup(dyn: GameDynasty) -> void:
 	mat_beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat_beam.cull_mode = BaseMaterial3D.CULL_DISABLED
 	beams.material_override = mat_beam
+	_mat_beam = mat_beam
 	if _cut_shader == null:
 		_cut_shader = Shader.new()
 		_cut_shader.code = CUT_SHADER
@@ -2556,6 +2561,7 @@ func set_markers(list: Array) -> void:
 	_drop_base.resize(0)
 	_drop_uid.resize(0)
 	_drop_until.resize(0)
+	_drop_glint.clear()
 	for m in list:
 		var x := float(m["x"])
 		var z := float(m["z"])
@@ -2615,14 +2621,65 @@ func _drop_node(foot: Vector3, shape: String, col: Color, uid: int, until: float
 	_drop_base.append(foot.y)
 	_drop_uid.append(uid)
 	_drop_until.append(until)
+	var glint: MeshInstance3D = _glint_of(node, shape == "gem")
+	_drop_glint.append(glint)
 	drop_count += 1
+
+
+## A gem node's glint (made when it first needs one, then kept with the node) set where the gem's middle is; `want` false hides any it has.
+func _glint_of(node: MeshInstance3D, want: bool) -> MeshInstance3D:
+	var g := node.get_node_or_null("Glint") as MeshInstance3D
+	if not want:
+		if g != null:
+			g.visible = false
+		return null
+	if _glint_mesh == null:
+		_glint_mesh = _glint_made()
+		_mat_glint = StandardMaterial3D.new()
+		_mat_glint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_glint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_glint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mat_glint.albedo_color = Color(1, 1, 1, float(setting("drops")["glint"]["alpha"]))
+	if g == null:
+		g = MeshInstance3D.new()
+		g.name = "Glint"
+		g.mesh = _glint_mesh
+		g.material_override = _mat_glint
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(g)
+	var dd: Dictionary = setting("drops")
+	var gd: Dictionary = dd["glint"]
+	var gem: Dictionary = dd["shapes"]["gem"]
+	var k := float(dd["scale"])
+	g.position = Vector3(0.0, (float(gem["hover"]) + float(gem["h"]) * float(gd["at"])) * k, 0.0) + view_basis.z * float(gd["toward"]) * k
+	g.visible = true
+	return g
+
+
+## The glint's mesh: two bars crossed in the camera's view plane, each as long as 2 (a half of 1 from the middle) and as thick as the
+## glint's `width` over its `size`, so the node's scale (`size` times `drops.scale` times how open it is) sizes it.
+func _glint_made() -> ArrayMesh:
+	var gd: Dictionary = setting("drops")["glint"]
+	var right := view_basis.x
+	var up := view_basis.y
+	var t := float(gd["width"]) / float(gd["size"]) * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(view_basis.z)
+	for sign_ in [1.0, -1.0]:
+		var along: Vector3 = (right + up * sign_).normalized()
+		var across: Vector3 = (up - right * sign_).normalized()
+		var v := [-along - across * t, along - across * t, along + across * t, -along + across * t]
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(v[i])
+	return st.commit()
 
 
 ## Moves the drops as the view from above does (DropArt.lift and DropArt.blink_alpha, on the same clock, DropArt.clock): each model
 ## lifted by its soft bob, raised by drops.json's `bob_tiles` so the bob's low just touches the ground (as from above, where a drop
 ## hovers over its shadow; tiles times `drops.scale`, as the models are) and, in its last `fade_seconds` before `until` (the world
 ## clock's `now`), blinking to DropArt.BLINK_ALPHA; with reduced motion (`motion`, as the last sync read it) neither. Called every
-## frame, after the sync; it makes nothing.
+## frame, after the sync; it makes nothing. The beams pulse in brightness and the gems' glints open and close too (DropArt.beam_pulse, DropArt.glint).
 func animate_drops(seconds: float, now: float) -> void:
 	if drop_count == 0:
 		return
@@ -2635,6 +2692,15 @@ func animate_drops(seconds: float, now: float) -> void:
 		var mat := _mat_plain if DropArt.blink_alpha(_drop_until[i] - now, seconds, live) >= 1.0 else _mat_blink
 		if n.material_override != mat:
 			n.material_override = mat
+	var open := DropArt.glint(seconds, live)   # the gems' glints open and close together, as from above; the beams pulse
+	var size := float(setting("drops")["glint"]["size"]) * k * open
+	for g in _drop_glint:
+		if g != null:
+			(g as MeshInstance3D).scale = Vector3(size, size, size)
+	if beams.mesh != null:
+		var pulse := DropArt.beam_pulse(seconds, live)
+		if _mat_beam.albedo_color.a != pulse:
+			_mat_beam.albedo_color = Color(1, 1, 1, pulse)
 
 
 ## A drop's model standing at `foot` (drawn numbers, on the ground): a chest-like bundle (wood, a lighter lid, a dark band at the lid
@@ -2882,6 +2948,15 @@ static func _validate_drops(dat: Dictionary) -> Array:
 	var bd: Variant = dd.get("beam")
 	if typeof(bd) != TYPE_DICTIONARY or float(bd.get("width", 0.0)) <= 0.0 or float(bd.get("alpha", 0.0)) <= 0.0 or float(bd.get("alpha", 0.0)) > 1.0 or float(bd.get("back", -1.0)) < 0.0:
 		bad.append("world3d.json: drops.beam needs width above 0, alpha above 0 and at most 1 and back 0 or more")
+	var gl: Variant = dd.get("glint")
+	if typeof(gl) != TYPE_DICTIONARY:
+		bad.append("world3d.json: drops.glint is missing")
+	else:
+		for k in ["size", "width", "toward"]:
+			if float(gl.get(k, 0.0)) <= 0.0:
+				bad.append("world3d.json: drops.glint.%s must be above 0" % k)
+		if float(gl.get("width", 0.0)) > float(gl.get("size", 0.0)) or float(gl.get("alpha", 0.0)) <= 0.0 or float(gl.get("alpha", 0.0)) > 1.0 or float(gl.get("at", -1.0)) < 0.0 or float(gl.get("at", 2.0)) > 1.0:
+			bad.append("world3d.json: drops.glint needs width at most size, alpha above 0 and at most 1 and at from 0 to 1")
 	return bad
 
 

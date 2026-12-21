@@ -305,6 +305,8 @@ func _build_shop(shop: String) -> void:
 		_build_saw()
 	if not GameAirship.row(shop).is_empty():
 		_build_airship()
+	if not GameBoat.row(shop).is_empty():
+		_build_boat()
 	for sv in sdef.get("services", []):
 		if str(sv.get("kind", "")) != "":
 			continue   # casting and enchanting have their own sections above
@@ -353,6 +355,35 @@ func _build_airship() -> void:
 		var why_build := GameAirship.refusal(dynasty, kind, true)
 		bd.disabled = why_build != ""
 		rows.add_child(_service_row(GameAirship.hull_name(kind).capitalize(), GameAirship.text("row_build", {"hull": GameAirship.hull_name(kind), "need": GameAirship.need_text(kind), "gold": GameText.num(fee)}), "", "%sg" % GameText.num(fee), Kit.TEXT, "", bd, _afford(fee)))
+		if why_build != "":
+			rows.add_child(_wrap(Kit.label(why_build, 13, Kit.dim())))
+
+
+## The shipwright's boats (GameBoat): each hull to buy for gold or to build from the stores and a fee, each key shut with the reason as text
+## under it; once the family owns one, her name.
+func _build_boat() -> void:
+	rows.add_child(_section(GameBoat.text("shop_title")))
+	rows.add_child(_wrap(Kit.label(GameBoat.text("shop_note"), 14, Kit.dim())))
+	if GameBoat.owned(dynasty):
+		var kind := GameBoat.kind_of(dynasty)
+		rows.add_child(_wrap(Kit.label(GameBoat.text("owned_line", {"hull": GameBoat.hull_name(kind), "ship": GameBoat.ship_name(dynasty)}), 15, Kit.good())))
+		return
+	for hl in GameBoat.hulls():
+		var kind := str(hl["id"])
+		var cost := GameBoat.price(dynasty, kind)
+		var bb := Kit.button(GameBoat.text("btn_buy"), func(): _act(str(GameBoat.buy(dynasty, kind)["text"])), Vector2(96, 34))
+		bb.name = "BuyBoat_" + kind
+		var why_buy := GameBoat.refusal(dynasty, kind, false)
+		bb.disabled = why_buy != ""
+		rows.add_child(_service_row(GameBoat.hull_name(kind).capitalize(), GameBoat.text("row_buy", {"hull": GameBoat.hull_name(kind), "about": str(hl["about"]), "gold": GameText.num(cost), "speed": GameText.num(GameBoat.tiles_per_day(kind))}), "", "%sg" % GameText.num(cost), Kit.TEXT, "", bb, _afford(cost)))
+		if why_buy != "":
+			rows.add_child(_wrap(Kit.label(why_buy, 13, Kit.dim())))
+		var fee := GameBoat.build_fee(dynasty, kind)
+		var bd := Kit.button(GameBoat.text("btn_build"), func(): _act(str(GameBoat.build(dynasty, kind)["text"])), Vector2(96, 34))
+		bd.name = "BuildBoat_" + kind
+		var why_build := GameBoat.refusal(dynasty, kind, true)
+		bd.disabled = why_build != ""
+		rows.add_child(_service_row(GameBoat.hull_name(kind).capitalize(), GameBoat.text("row_build", {"hull": GameBoat.hull_name(kind), "need": GameBoat.need_text(kind), "gold": GameText.num(fee)}), "", "%sg" % GameText.num(fee), Kit.TEXT, "", bd, _afford(fee)))
 		if why_build != "":
 			rows.add_child(_wrap(Kit.label(why_build, 13, Kit.dim())))
 

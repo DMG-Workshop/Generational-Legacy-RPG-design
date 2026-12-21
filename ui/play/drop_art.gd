@@ -51,6 +51,23 @@ static func blink_alpha(left: float, seconds: float, live: bool) -> float:
 	return 1.0
 
 
+## The beam's alpha at `seconds` of `clock`: `beam_alpha` pulsing by `beam_swing` (at `beam_rate`), steady at `beam_alpha` when not `live`.
+static func beam_alpha(seconds: float, live: bool) -> float:
+	var a := float(GameDrops.setting("beam_alpha"))
+	return a + (float(GameDrops.setting("beam_swing")) * sin(seconds * float(GameDrops.setting("beam_rate"))) if live else 0.0)
+
+
+## How much brighter or dimmer than at rest the beam is (`beam_alpha` over its steady value, 1.0 when not `live`): what the 2.5D view
+## multiplies its beam's own alpha by.
+static func beam_pulse(seconds: float, live: bool) -> float:
+	return beam_alpha(seconds, live) / float(GameDrops.setting("beam_alpha"))
+
+
+## How far open a gem's glint is at `seconds` of `clock`, 0 to 1 (it turns at `glint_rate`); whole when not `live`.
+static func glint(seconds: float, live: bool) -> float:
+	return 0.5 + (0.5 * sin(seconds * float(GameDrops.setting("glint_rate"))) if live else 0.5)
+
+
 ## Draws one drop with its feet at `at` (a screen point), on a tile `cell` pixels wide, tinted by `dim` (the night), at `seconds` of
 ## the real clock (the bob), with `left` seconds of the world clock before it is gone.
 static func paint(c: CanvasItem, p: Dictionary, at: Vector2, cell: float, dim: Color, seconds: float, left: float) -> void:
@@ -93,7 +110,7 @@ static func _shadow(c: CanvasItem, at: Vector2, r: float) -> void:
 static func _beam(c: CanvasItem, base: Vector2, cell: float, col: Color, seconds: float, live: bool) -> void:
 	var h := float(GameDrops.setting("beam_tiles")) * cell
 	var w := cell * 0.22
-	var a := 0.5 + (0.18 * sin(seconds * 2.4) if live else 0.0)
+	var a := beam_alpha(seconds, live)
 	var pts := PackedVector2Array([base + Vector2(-w, 0), base + Vector2(w, 0), base + Vector2(w * 0.4, -h), base + Vector2(-w * 0.4, -h)])
 	var cols := PackedColorArray([Color(col, a), Color(col, a), Color(col, 0.0), Color(col, 0.0)])
 	c.draw_polygon(pts, cols)
@@ -130,7 +147,7 @@ static func _gem(c: CanvasItem, at: Vector2, cell: float, col: Color, dim: Color
 	c.draw_colored_polygon(pts, col * dim)
 	c.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(0, 0, 0, 0.6), maxf(1.0, cell * 0.04))
 	c.draw_line(pts[3], pts[1], Color(1, 1, 1, 0.5), 1.0)
-	var g := 0.5 + (0.5 * sin(seconds * 3.0) if live else 0.5)
+	var g := glint(seconds, live)
 	var s := cell * 0.12 * g
 	c.draw_line(mid + Vector2(-s, -r * 0.4 - s), mid + Vector2(s, -r * 0.4 + s), Color(1, 1, 1, 0.8), 1.5)
 	c.draw_line(mid + Vector2(s, -r * 0.4 - s), mid + Vector2(-s, -r * 0.4 + s), Color(1, 1, 1, 0.8), 1.5)

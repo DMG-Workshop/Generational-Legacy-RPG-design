@@ -370,7 +370,7 @@ static func validate() -> Array:
 		if not dat.has(k):
 			return ["drops.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["reach", "ttl_seconds", "fade_seconds", "spread", "max_drops", "gem_from", "beam_from", "beam_tiles", "bob_tiles", "bob_hz", "label_min_cell"]:
+	for k in ["reach", "ttl_seconds", "fade_seconds", "spread", "max_drops", "gem_from", "beam_from", "beam_tiles", "bob_tiles", "bob_hz", "beam_alpha", "beam_swing", "beam_rate", "glint_rate", "label_min_cell"]:
 		if not s.has(k):
 			bad.append("drops.json: settings.%s is missing" % k)
 	if not bad.is_empty():
@@ -381,6 +381,10 @@ static func validate() -> Array:
 		bad.append("drops.json: ttl_seconds must be longer than fade_seconds, which is not negative")
 	if int(s["spread"]) < 0 or int(s["spread"]) > 3 or int(s["max_drops"]) < 1:
 		bad.append("drops.json: spread is 0 to 3 and max_drops at least 1")
+	if float(s["beam_alpha"]) <= 0.0 or float(s["beam_swing"]) < 0.0 or float(s["beam_swing"]) > float(s["beam_alpha"]) or float(s["beam_alpha"]) + float(s["beam_swing"]) > 1.0:
+		bad.append("drops.json: beam_alpha must be above 0, beam_swing from 0 to beam_alpha, and the two together at most 1")
+	if float(s["beam_rate"]) < 0.0 or float(s["glint_rate"]) < 0.0:
+		bad.append("drops.json: beam_rate and glint_rate must not be negative")
 	for k in ["gem_from", "beam_from"]:
 		if _rank(str(s[k])) < 0:
 			bad.append("drops.json: %s is not a rarity of the loot data" % k)
