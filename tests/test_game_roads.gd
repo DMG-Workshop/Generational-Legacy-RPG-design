@@ -34,6 +34,7 @@ func _run() -> void:
 	test_caravans()
 	test_caravan_trade()
 	test_view()
+	test_tags()
 	print("roads tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -384,3 +385,38 @@ func test_view() -> void:
 	ok(RoadsideArt.glyph_texture("wagon") != null and RoadsideArt.glyph_texture("tent_green") != null and RoadsideArt.glyph_texture("campfire") != null, "the wagon, the tent and the fire have textures")
 	ok(RoadsideArt.glyph_texture("nothing") == null, "and an unknown glyph none")
 	v.queue_free()
+
+
+## A town with several roads has a post by each, a few tiles apart; their name tags must not be drawn on top of one another: standing by
+## any post, the tags that show are far enough apart to read, each place appears once in a tag, and a tag holds at most `lines_max` lines.
+func test_tags() -> void:
+	var clusters := 0
+	var worst := 1e9
+	var dup := false
+	var long := false
+	var lost := false
+	for seed_value in [7, 11, 23]:
+		var d := _fresh(seed_value)
+		for p in GameRoads.posts(d):
+			var heir := Vector2(float(p["x"]) + 1.0, float(p["z"]) + 1.5)
+			var tags := RoadsideArt.tags_near(d, heir)
+			var near := 0
+			for post in GameRoads.posts(d):
+				if Vector2(float(post["x"]) + 0.5, float(post["z"]) + 0.5).distance_to(heir) <= GameRoads.setting("tag_range"):
+					near += 1
+			if near > tags.size():
+				clusters += 1
+			for i in tags.size():
+				var seen := {}
+				var shown: Dictionary = tags[i].get("view", tags[i]["post"])   # (the post itself where a tag has no folded view)
+				for l in shown["lines"]:
+					dup = dup or seen.has(str(l["id"]))
+					seen[str(l["id"])] = true
+				long = long or (shown["lines"] as Array).size() > int(GameRoads.setting("lines_max"))
+				lost = lost or (shown["lines"] as Array).is_empty()
+				for j in range(i + 1, tags.size()):
+					worst = minf(worst, (tags[i]["pos"] as Vector2).distance_to(tags[j]["pos"]))
+	ok(worst >= 5.0, "no two signpost tags stand within 5 tiles of each other (nearest %.1f)" % worst)
+	ok(clusters > 0, "(some posts do stand close together: %d spots)" % clusters)
+	ok(not dup, "a place is named once in a tag")
+	ok(not long and not lost, "a tag holds between 1 and lines_max lines")

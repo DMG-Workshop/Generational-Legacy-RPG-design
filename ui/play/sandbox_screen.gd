@@ -2315,7 +2315,7 @@ func signpost_tags_3d() -> Array:
 	var post_h := float(World3DView.setting("decor")["standing"]["signpost"])
 	for t in RoadsideArt.tags_near(app.dynasty, sb.heir_point()):
 		var pos: Vector2 = t["pos"]
-		out.append({"post": t["post"], "alpha": t["alpha"], "at": Vector2(0, BAR) + v.project(pos.x, pos.y, v.stand_y(pos.x, pos.y) + post_h) - Vector2(0, 2.0)})
+		out.append({"post": t["post"], "view": t["view"], "alpha": t["alpha"], "at": Vector2(0, BAR) + v.project(pos.x, pos.y, v.stand_y(pos.x, pos.y) + post_h) - Vector2(0, 2.0)})
 	return out
 
 
@@ -2357,7 +2357,7 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	for t in drop_tags_3d():   # the drops' rarity words, the signposts' tags and the goal's arrow, as from above
 		DropArt.paint_tag(c, t["drop"], t["at"], float(t["alpha"]))
 	for t in signpost_tags_3d():
-		RoadsideArt.paint_tag(c, t["post"], t["at"], float(t["alpha"]), RoadsideArt.tag_font_size(zoom))
+		RoadsideArt.paint_tag(c, t["view"], t["at"], float(t["alpha"]), RoadsideArt.tag_font_size(zoom))
 	var gm := goal_mark_3d()
 	if not gm.is_empty():
 		GoalView.paint_world_at(c, gm["p"], sb.heir, Vector2(0, BAR), Vector2(size.x, size.y - BAR), cell)
