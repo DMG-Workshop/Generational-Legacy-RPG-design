@@ -2561,7 +2561,8 @@
     }
    ],
    "services": [
-    {"id": "airship", "kind": "airship", "name": "Airships", "desc": "Hulls that fly, bought or built here (data/world/airships.json).", "price": 0}
+    {"id": "airship", "kind": "airship", "name": "Airships", "desc": "Hulls that fly, bought or built here (data/world/airships.json).", "price": 0},
+    {"id": "boat", "kind": "boat", "name": "Boats", "desc": "Boats that sail the water and the straits, bought or built here (data/world/boats.json).", "price": 0}
    ]
   },
   {

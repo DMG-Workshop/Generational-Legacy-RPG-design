@@ -8,7 +8,7 @@ class_name GameTravelTime
 extends RefCounted
 
 const PATH := "res://data/world/travel_time.json"
-const MODES := ["walk", "coach", "airship", "beacon", "waygate", "realm_gate"]
+const MODES := ["walk", "coach", "airship", "boat", "beacon", "waygate", "realm_gate"]
 const WORDS := ["under_day", "day", "days", "weeks", "months", "year", "years"]
 
 static var _cache: Dictionary = {}
@@ -114,7 +114,7 @@ static func validate() -> Array:
 			bad.append("travel_time.json: '%s' is no mode of travel (%s)" % [id, ", ".join(PackedStringArray(MODES))])
 	if not bad.is_empty():
 		return bad
-	for id in ["walk", "coach", "airship", "beacon", "waygate"]:
+	for id in ["walk", "coach", "airship", "boat", "beacon", "waygate"]:
 		if days_per_tile(id) <= 0.0:
 			bad.append("travel_time.json: the mode '%s' must take some time a tile" % id)
 	# the order of the ways to travel: on foot slowest, then the coach, the airship, the beacon
@@ -131,6 +131,8 @@ static func validate() -> Array:
 	var on_foot := days("walk", 128000) / dpy
 	if on_foot < 10.0 or on_foot > 30.0:
 		bad.append("travel_time.json: walking across the 128,000-tile world should take 10 to 30 years, not %.1f" % on_foot)
+	if not (days_per_tile("airship") < days_per_tile("boat") and days_per_tile("boat") < days_per_tile("walk")):
+		bad.append("travel_time.json: a boat must be slower a tile than an airship and quicker than walking")
 	if days_per_tile("beacon") > days_per_tile("airship"):
 		bad.append("travel_time.json: a beacon must be no slower a tile than an airship")
 	var cross := days("airship", 128000) / dpy

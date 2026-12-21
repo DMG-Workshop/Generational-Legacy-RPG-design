@@ -13,7 +13,7 @@ Every open note in this file and the other docs was checked against the code on 
 - Bases other than the home town (50). L
 - World events that change the creatures met, events in one place, events the player or the factions cause (19). M
 - Dungeons: trap disarming (S) and second floors (L) (65).
-- Boats on the open world's water (the far land's straits between near continents need the airship until then), rivers, islands to stay on, the catch as real fish (120). L
+- Boats on the open world's water are in (`GameBoat`: by hand over water, and across the far land's straits); still to do: rivers, islands to stay on, a ferry or charter for a boat-less heir, sea creatures, the catch as real fish (120). L
 - The family's caravans and roads seen in the open world, with upkeep and tolls; disasters that change the land; a drawn chart made by walking (109, 122, 123, 124). M each
 - Migrating herds seen walking the open world (119). M
 - Landmark dwellers that walk, traders that keep hours or sell animals, a scholar selling waygate rubbings, hidden trials, a scar as a trial setback (docs/WILDS_ENCOUNTERS.md, GATES.md, TRIALS.md). S each
