@@ -386,6 +386,13 @@ static func walk_behind(agents: Array, view: Dictionary, first_index: int) -> Ar
 	return out
 
 
+## One tick's walk to the middle of `tile` by the view's ground (a follower stepping aside, GameCreatureAllies.step_floor).
+static func step_to(a: Dictionary, tile: Vector2i, view: Dictionary) -> void:
+	_go(a, _mid(tile), view)
+	a["post_x"] = a["x"]
+	a["post_z"] = a["z"]
+
+
 ## Sets what a companion's mount gives them this tick on the agent (`steed`, only while they ride: GameMount.steed_of) and returns the
 ## view they move by: a flier's crosses water and trees (GameMount.fly_ok) with no router. One who was flying and is on foot again
 ## over ground they cannot stand on is set down beside the heir (a `regrouped` event). Indoors no one rides.
@@ -514,9 +521,10 @@ static func _regroup(a: Dictionary, view: Dictionary, heir: Vector2, ring: Vecto
 	events.append({"type": "regrouped", "id": a["id"]})
 
 
-## Whether a companion finds their own way over the view's ground: on open ground, on foot or a ground mount (not indoors, not flying).
+## Whether a companion finds their own way over the view's ground: on foot or a ground mount, on open ground or on the floor of an
+## interior (`view.ground` is then the floor's: GameSandbox.floor_ground), not flying.
 static func _routes(a: Dictionary, view: Dictionary) -> bool:
-	return view.get("ground", null) is Dictionary and not bool(view.get("indoors", false)) and not bool((a.get("steed", {}) as Dictionary).get("fly", false)) and view.get("walkable", null) is Callable
+	return view.get("ground", null) is Dictionary and not bool((a.get("steed", {}) as Dictionary).get("fly", false)) and view.get("walkable", null) is Callable
 
 
 ## A follower catching up: straight at their spot by the heir when the way is clear, else along a way to the heir's tile (`_walk_to`).
