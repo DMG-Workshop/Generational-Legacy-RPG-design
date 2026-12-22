@@ -19,7 +19,8 @@
     },
     "trait_pass_chance": 0.5,
     "mutation_chance": 0.12,
-    "max_traits": 3
+    "max_traits": 3,
+    "line_name_max": 24
   },
   "families": {
     "canine": [
@@ -119,6 +120,12 @@
     "mutates": "{name} is born {trait}, which neither parent was.",
     "breed_on": "Breeding: on",
     "breed_off": "Breeding: off",
+    "mate_any": "Mate: any",
+    "mate_with": "Mate: {name}",
+    "name_line": "Name line",
+    "name_save": "Save name",
+    "name_cancel": "Cancel",
+    "name_hint": "Name of the bloodline (empty for none)",
     "pairs": "Pairs breeding this year: {n}.",
     "line": "Of the {line} line.",
     "cross": "A cross of the {a} and the {b}.",

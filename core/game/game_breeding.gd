@@ -77,11 +77,106 @@ static func set_breeding(d: GameDynasty, id: int, on: bool) -> bool:
 	if e.is_empty() or d.state != "life" or (on and not can_set(e)):
 		return false
 	e["breeding"] = on
+	if not on:
+		_unpair(d, e)   # setting one to rest ends the pairing the player chose for it
+	return true
+
+
+## Whether the player may pair these two: both may be set to breed, opposite sexes, and compatible.
+static func can_mate(a: Dictionary, b: Dictionary) -> bool:
+	return int(a["id"]) != int(b["id"]) and can_set(a) and can_set(b) and str(a["sex"]) != str(b["sex"]) \
+			and compatible(str(a["species"]), str(b["species"]))
+
+
+## The creatures the player may choose as `e`'s mate, in roster order.
+static func mates(d: GameDynasty, e: Dictionary) -> Array:
+	return d.roster.filter(func(o): return can_mate(e, o))
+
+
+## The mate the player chose for `e`, or {} when none holds. A choice holds while each names the other and both may still
+## breed: one sold, lost, grown old or barren frees the other to pair as the ranch likes. (Both must name each other, so a
+## newcomer given a gone creature's id is not taken for it.)
+static func mate_of(d: GameDynasty, e: Dictionary) -> Dictionary:
+	if int(e.get("mate", 0)) <= 0:
+		return {}
+	var o := GameRanch.find(d, int(e["mate"]))
+	return o if not o.is_empty() and int(o.get("mate", 0)) == int(e["id"]) and can_mate(e, o) else {}
+
+
+## Chooses the two that breed together (both are set to breed), or with `mate_id` 0 ends `id`'s pairing and leaves the
+## choice to the ranch. Returns whether anything changed (not outside a life, not for two who cannot pair).
+static func set_mate(d: GameDynasty, id: int, mate_id: int) -> bool:
+	var e := GameRanch.find(d, id)
+	if e.is_empty() or d.state != "life":
+		return false
+	if mate_id == 0:
+		return _unpair(d, e)
+	var o := GameRanch.find(d, mate_id)
+	if o.is_empty() or not can_mate(e, o):
+		return false
+	for c in [e, o]:
+		_unpair(d, c)
+	e["mate"] = mate_id
+	o["mate"] = id
+	e["breeding"] = true
+	o["breeding"] = true
+	return true
+
+
+static func _unpair(d: GameDynasty, e: Dictionary) -> bool:
+	if not e.has("mate"):
+		return false
+	var o := GameRanch.find(d, int(e["mate"]))
+	if not o.is_empty() and int(o.get("mate", 0)) == int(e["id"]):
+		o.erase("mate")
+	e.erase("mate")
+	return true
+
+
+## The name the player gave this creature's bloodline, else the line's own (the bred line, else the creature's name).
+static func line_label(e: Dictionary) -> String:
+	var chosen := str(e.get("line_name", ""))
+	return chosen if chosen != "" else GameBeasts.line_of(e)
+
+
+## Whether this creature has a bloodline to name: it was bred into one, or it can found one (the line follows the mother).
+static func can_name_line(e: Dictionary) -> bool:
+	return str(e.get("line", "")) != "" or str(e.get("line_name", "")) != "" \
+			or (str(e.get("sex")) == GameSex.FEMALE and can_set(e))
+
+
+## A chosen name made safe: one line, no brackets (the screens' text fills and markup use them), no longer than the limit.
+static func clean_line_name(v: Variant) -> String:
+	if typeof(v) != TYPE_STRING:
+		return ""
+	var out := ""
+	for c in (v as String):
+		if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 and not "{}[]".contains(c):
+			out += c
+	return out.strip_edges().left(int(setting("line_name_max"))).strip_edges()
+
+
+## Names the bloodline of creature `id` ("" takes the name off), on every creature kept of that line. The line itself
+## (and the fame it earned) is as it was. Returns whether it was done.
+static func set_line_name(d: GameDynasty, id: int, name: String) -> bool:
+	var e := GameRanch.find(d, id)
+	if e.is_empty() or d.state != "life" or not can_name_line(e):
+		return false
+	var chosen := clean_line_name(name)
+	var line := GameBeasts.line_of(e)
+	for o in d.roster:
+		if GameBeasts.line_of(o) != line:
+			continue
+		if chosen == "":
+			o.erase("line_name")
+		else:
+			o["line_name"] = chosen
 	return true
 
 
 ## The pairs the roster makes now: [[mother, father], ...] in id order, each creature in at most one pair. A creature
-## pairs with the first able creature of the opposite sex it is compatible with.
+## pairs with the first able creature of the opposite sex it is compatible with, except that two the player chose for each
+## other (set_mate) pair only with each other.
 static func pairs(d: GameDynasty) -> Array:
 	var out: Array = []
 	var used := {}
@@ -90,8 +185,11 @@ static func pairs(d: GameDynasty) -> Array:
 	for e in list:
 		if used.has(int(e["id"])) or not able(e):
 			continue
+		var chosen := mate_of(d, e)
 		for o in list:
 			if int(o["id"]) == int(e["id"]) or used.has(int(o["id"])) or not able(o):
+				continue
+			if (int(o["id"]) != int(chosen["id"])) if not chosen.is_empty() else not mate_of(d, o).is_empty():
 				continue
 			if str(o["sex"]) == str(e["sex"]) or not compatible(str(e["species"]), str(o["species"])):
 				continue
@@ -174,6 +272,8 @@ static func _birth(d: GameDynasty, mother: Dictionary, father: Dictionary, r: Ra
 	e["line"] = str(mother.get("line", "")) if str(mother.get("line", "")) != "" else str(mother["name"])
 	if k == "cross":
 		e["lines"] = [ms, fs]
+	if str(mother.get("line_name", "")) != "":
+		e["line_name"] = mother["line_name"]
 	var traits: Array = []
 	for parent in [mother, father]:
 		for t in parent.get("traits", []):
@@ -211,7 +311,7 @@ static func validate() -> Array:
 	if not bad.is_empty():
 		return bad
 	var s: Dictionary = dat["settings"]
-	for k in ["min_stage", "min_mood", "fertility", "sterile_chance", "cooldown", "trait_pass_chance", "mutation_chance", "max_traits"]:
+	for k in ["min_stage", "min_mood", "fertility", "sterile_chance", "cooldown", "trait_pass_chance", "mutation_chance", "max_traits", "line_name_max"]:
 		if not s.has(k):
 			bad.append("breeding_rules.json: settings.%s is missing" % k)
 	if not bad.is_empty():
@@ -231,6 +331,8 @@ static func validate() -> Array:
 			bad.append("breeding_rules.json: %s must be between 0 and 1" % k)
 	if int(s["max_traits"]) < 1:
 		bad.append("breeding_rules.json: max_traits must be at least 1")
+	if int(s["line_name_max"]) < 1:
+		bad.append("breeding_rules.json: line_name_max must be at least 1")
 	var seen := {}
 	for f in dat["families"]:
 		for sp in dat["families"][f]:
@@ -252,7 +354,7 @@ static func validate() -> Array:
 		var sp := str(r.get("species", ""))
 		if sp != "" and GameBirth.born(sp) == "none":
 			bad.append("breeding.json: recipe '%s' makes '%s', which is not a born creature" % [r.get("id", "?"), sp])
-	for k in ["born_egg", "born_live", "sterile", "mutates", "breed_on", "breed_off", "pairs", "line", "cross", "sterile_note", "traits", "bred", "bred_grown", "pen_full"]:
+	for k in ["born_egg", "born_live", "sterile", "mutates", "breed_on", "breed_off", "pairs", "line", "cross", "sterile_note", "traits", "bred", "bred_grown", "pen_full", "mate_any", "mate_with", "name_line", "name_save", "name_cancel", "name_hint"]:
 		if not dat["text"].has(k):
 			bad.append("breeding_rules.json: text.%s is missing" % k)
 	return bad

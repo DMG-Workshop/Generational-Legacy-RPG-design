@@ -35,6 +35,9 @@ func _run() -> void:
 	test_saving()
 	test_effects()
 	test_set()
+	test_choose()
+	test_line_name()
+	await test_screen()
 	print("%d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -514,3 +517,93 @@ func test_set() -> void:
 	ok(not GameBreeding.set_breeding(d, 999, true), "an unknown creature is refused")
 	d.state = "succession"
 	ok(not GameBreeding.set_breeding(d, int(e["id"]), true), "and nothing changes outside a life")
+
+
+func test_choose() -> void:
+	var d := dyn()
+	var a := _adult(d, "wolf", "female", "A")
+	var b := _adult(d, "wolf", "female", "B")
+	var c := _adult(d, "wolf", "male", "C")
+	var e := _adult(d, "wolf", "male", "D")
+	var names := func(): return GameBreeding.pairs(d).map(func(x): return str(x[0]["name"]) + str(x[1]["name"]))
+	ok(names.call() == ["AC", "BD"] and d.roster.all(func(x): return not x.has("mate")), "with no choice the ranch pairs as before, and nothing new is kept")
+	ok(GameBreeding.mates(d, a).map(func(x): return x["name"]) == ["C", "D"], "the mates offered are the other sex")
+	ok(GameBreeding.set_mate(d, int(a["id"]), int(e["id"])) and names.call() == ["AD", "BC"], "a chosen pair breeds, the rest pair among themselves: %s" % str(names.call()))
+	e["cooldown"] = 1.0
+	ok(names.call() == ["BC"], "while one of the chosen rests, the other waits for it: %s" % str(names.call()))
+	a["cooldown"] = 1.0
+	e["cooldown"] = 0.0
+	ok(names.call() == ["BC"], "either way round")
+	a["cooldown"] = 0.0
+	ok(GameBreeding.set_mate(d, int(b["id"]), int(e["id"])) and not a.has("mate") and names.call() == ["AC", "BD"], "choosing a taken mate frees the one it had")
+	ok(GameBreeding.set_mate(d, int(b["id"]), 0) and not b.has("mate") and not e.has("mate"), "and the choice can be given back to the ranch")
+	GameBreeding.set_mate(d, int(a["id"]), int(e["id"]))
+	GameBreeding.set_breeding(d, int(a["id"]), false)
+	ok(not a.has("mate") and not e.has("mate"), "setting one to rest ends the pairing")
+	ok(not GameBreeding.set_mate(d, int(a["id"]), int(b["id"])) and not GameBreeding.set_mate(d, int(a["id"]), int(a["id"])) and not GameBreeding.set_mate(d, int(a["id"]), 999), "two of one sex, itself, or a stranger are refused")
+	ok(not GameBreeding.set_mate(d, int(a["id"]), int(_adult(d, "drake", "male")["id"])), "and two that cannot have young")
+	GameBreeding.set_mate(d, int(a["id"]), int(e["id"]))
+	ok(a["breeding"] and e["breeding"], "choosing sets both to breed")
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(back.roster == d.roster, "the choice survives a save")
+	e["stage"] = "elder"
+	ok(GameBreeding.mate_of(d, a).is_empty() and names.call().has("AC"), "a mate grown old frees the other: %s" % str(names.call()))
+	e["stage"] = "adult"
+	d.roster.erase(e)
+	var fresh := _adult(d, "wolf", "male", "E")
+	ok(int(fresh["id"]) != 0 and GameBreeding.mate_of(d, a).is_empty(), "a newcomer is not taken for a mate that left, whatever its id")
+	d.state = "succession"
+	ok(not GameBreeding.set_mate(d, int(a["id"]), int(fresh["id"])), "nothing changes outside a life")
+	# as a replay command
+	var r := dyn()
+	var f := _adult(r, "wolf", "female", "F")
+	var m := _adult(r, "wolf", "male", "M")
+	ok(GameReplay.apply(r, {"op": "pair", "id": f["id"], "mate": m["id"]})["ok"] and f["mate"] == m["id"], "a replay can choose a pair")
+	ok(GameReplay.apply(r, {"op": "name_line", "id": f["id"], "name": "Ashen"})["ok"] and f["line_name"] == "Ashen", "and name a line")
+	ok(not GameReplay.apply(r, {"op": "pair", "id": f["id"], "mate": 999})["ok"] and not GameReplay.apply(r, {"op": "name_line", "id": 999, "name": "x"})["ok"], "and refuses what the game would")
+
+
+func test_line_name() -> void:
+	_with(_sure, func():
+		var d := dyn()
+		var f := _adult(d, "wolf", "female", "Mother")
+		var m := _adult(d, "wolf", "male", "Father")
+		ok(GameBreeding.can_name_line(f) and not GameBreeding.can_name_line(m), "a female can found a line; a male with none has none to name")
+		ok(GameBreeding.set_line_name(d, int(f["id"]), "  Ash{b}[b]\n Hollow  ") and f["line_name"] == "Ashbb Hollow", "a name is cleaned: '%s'" % f.get("line_name"))
+		ok("Of the Ashbb Hollow line." in str(GameRoster.describe(f)["line"]), "and shown on the founder")
+		GameBreeding.on_years(d, 1.0, [], 1.0)
+		var y: Dictionary = d.roster[2]
+		ok(y["line"] == "Mother" and y["line_name"] == "Ashbb Hollow" and "Of the Ashbb Hollow line." in str(GameRoster.describe(y)["line"]), "the young are born into it")
+		ok(GameBreeding.set_line_name(d, int(y["id"]), "x".repeat(60)) and f["line_name"].length() == 24 and y["line_name"] == f["line_name"], "renaming one renames the line, at most 24 long")
+		var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+		ok(back.roster == d.roster, "the name survives a save")
+		ok(GameBreeding.set_line_name(d, int(f["id"]), "") and not f.has("line_name") and not y.has("line_name"), "an empty name takes it off")
+		ok("Of the Mother line." in str(GameRoster.describe(y)["line"]), "and the line reads as before"))
+
+
+func test_screen() -> void:
+	var d := dyn()
+	var f := _adult(d, "wolf", "female", "Mother")
+	var m := _adult(d, "wolf", "male", "Father")
+	f["breeding"] = false
+	var panel: Control = load("res://ui/play/chronicle_panel.gd").new()
+	panel.dynasty = d
+	root.add_child(panel)
+	await process_frame
+	var tab: Node = panel.call("_creatures_tab")
+	root.add_child(tab)
+	var pick: OptionButton = tab.find_child("Mate_%d" % f["id"], true, false)
+	ok(pick != null and pick.item_count == 2 and pick.selected == 0, "the tab offers the mate, any by default")
+	pick.item_selected.emit(1)
+	await process_frame
+	ok(int(f.get("mate", 0)) == int(m["id"]) and f["breeding"], "picking pairs them")
+	(tab.find_child("NameLine_%d" % f["id"], true, false) as Button).pressed.emit()
+	await process_frame
+	var box: LineEdit = tab.find_child("LineName_%d" % f["id"], true, false)
+	ok(box != null and box.max_length == 24, "a box to name the line, with the limit")
+	box.text = "Ashen"
+	(tab.find_child("SaveLineName_%d" % f["id"], true, false) as Button).pressed.emit()
+	await process_frame
+	ok(f.get("line_name", "") == "Ashen", "saving names it")
+	tab.queue_free()
+	panel.queue_free()
