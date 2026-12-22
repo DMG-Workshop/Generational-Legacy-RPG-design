@@ -4,7 +4,8 @@ class_name GamePadHints
 extends RefCounted
 
 const PATH := "res://data/ui/pad_hints.json"
-const CONTEXTS := ["world", "ring", "panel", "pack"]
+const CONTEXTS := ["world", "ring", "panel", "pack", "battle", "battle_party", "battle_ally"]
+const BATTLE_TEXT := {"target": ["{name}", "{prev}", "{next}"], "aim": ["{ability}", "{prev}", "{next}", "{ok}", "{verb}"], "ally": ["{ability}", "{prev}", "{next}", "{ok}"]}   # the fight's lines and what each must name
 
 static var _cache: Dictionary = {}
 
@@ -49,6 +50,11 @@ static func hints(context: String, style: String) -> Array:
 	return out
 
 
+## A fight's line over its commands ("target", "aim" or "ally"), filled in.
+static func battle_text(key: String, vals: Dictionary) -> String:
+	return str(data()["battle_text"][key]).format(vals)
+
+
 ## The hints as one line of text: "A Press   B Back   Menu Menu".
 static func line(context: String, style: String) -> String:
 	var parts: Array = []
@@ -72,6 +78,13 @@ static func validate() -> Array:
 	for c in CONTEXTS:
 		if not dat["contexts"].has(c) or (dat["contexts"][c] as Array).is_empty():
 			bad.append("pad_hints.json: context '%s' is missing or empty" % c)
+	for k in ["fight_room_px", "fight_outline_px"]:
+		if float(dat["settings"].get(k, 0)) <= 0.0:
+			bad.append("pad_hints.json: settings.%s must be above 0" % k)
+	for k in BATTLE_TEXT:
+		for hole in BATTLE_TEXT[k]:
+			if not str((dat.get("battle_text", {}) as Dictionary).get(k, "")).contains(hole):
+				bad.append("pad_hints.json: battle_text.%s is missing or does not say %s" % [k, hole])
 	var actions: Dictionary = GameData.load_json("res://data/ui/input.json")["actions"]
 	for c in dat["contexts"]:
 		if c not in CONTEXTS:

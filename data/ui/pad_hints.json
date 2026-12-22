@@ -1,9 +1,11 @@
 {
-  "note": "Button hints for a gamepad (core/game/game_pad_hints.gd draws on this, ui/play/pad_hint_bar.gd shows it, checked by tools/check_data.gd). A context is what the pad is doing now: the open world with nothing over it, the panel ring, a panel (the menu, a pane, a popup) and the pack. Each hint is a button and what it does; a hint that names an `action` of input.json must name a button that action is bound to, so the bar cannot tell the player a button that does nothing. `move` is the d-pad or the left stick. Glyph names come from the pad that is plugged in: a controller whose name has a word of a style's `words` shows that style's names (a PlayStation pad says Cross, not A).",
+  "note": "Button hints for a gamepad (core/game/game_pad_hints.gd draws on this, ui/play/pad_hint_bar.gd shows it, checked by tools/check_data.gd). A context is what the pad is doing now: the open world with nothing over it, the panel ring, a panel (the menu, a pane, a popup), the pack, and a fight (`battle` alone, `battle_party` with companions, `battle_ally` while a heal asks whom). `fight_room_px` is the row the fight screen keeps free under its commands for the strip, and `fight_outline_px` how thick the target's outline is while a pad or the arrow keys are in use. `battle_text` is the fight's own line over its commands, for a pad or the keyboard ({name} the foe picked, {prev}, {next} and {ok} the buttons or keys, {ability}, {verb}). Each hint is a button and what it does; a hint that names an `action` of input.json must name a button that action is bound to, so the bar cannot tell the player a button that does nothing. `move` is the d-pad or the left stick. Glyph names come from the pad that is plugged in: a controller whose name has a word of a style's `words` shows that style's names (a PlayStation pad says Cross, not A).",
   "settings": {
     "default_style": "xbox",
     "gap": 14,
-    "font_size": 14
+    "font_size": 14,
+    "fight_room_px": 24,
+    "fight_outline_px": 4
   },
   "styles": {
     "xbox": {
@@ -46,6 +48,34 @@
       {"button": "x", "label": "Sort"},
       {"button": "y", "label": "Sell junk"},
       {"button": "b", "label": "Back", "action": "world_cancel"}
+    ],
+    "battle": [
+      {"button": "left_shoulder", "label": "Previous foe", "action": "battle_target_prev"},
+      {"button": "right_shoulder", "label": "Next foe", "action": "battle_target_next"},
+      {"button": "move", "label": "Move"},
+      {"button": "a", "label": "Press"},
+      {"button": "b", "label": "Back", "action": "world_cancel"},
+      {"button": "start", "label": "Menu", "action": "world_menu"}
+    ],
+    "battle_party": [
+      {"button": "left_shoulder", "label": "Previous foe", "action": "battle_target_prev"},
+      {"button": "right_shoulder", "label": "Next foe", "action": "battle_target_next"},
+      {"button": "y", "label": "Party focus", "action": "battle_focus"},
+      {"button": "move", "label": "Move"},
+      {"button": "a", "label": "Press"},
+      {"button": "b", "label": "Back", "action": "world_cancel"},
+      {"button": "start", "label": "Menu", "action": "world_menu"}
+    ],
+    "battle_ally": [
+      {"button": "left_shoulder", "label": "Previous ally", "action": "battle_target_prev"},
+      {"button": "right_shoulder", "label": "Next ally", "action": "battle_target_next"},
+      {"button": "a", "label": "Choose"},
+      {"button": "b", "label": "Cancel", "action": "world_cancel"}
     ]
+  },
+  "battle_text": {
+    "target": "(Target: {name}. {prev} / {next}: change)",
+    "aim": "{ability}: {prev} / {next} to aim, {ok} to {verb}.",
+    "ally": "{ability}: heal whom? {prev} / {next}, then {ok}."
   }
 }

@@ -487,8 +487,9 @@ static func validate() -> Array:
 	var used := {}   # binding -> action
 	for action in dat["actions"]:
 		var a: Dictionary = dat["actions"][action]
-		if not str(action).begins_with("world_"):
-			bad.append("input.json: action '%s' should begin with world_ (the engine's own are ui_)" % action)
+		var fight := str(action).begins_with("battle_")   # the fight screen's: the world does not read the pad then, so a pad button may serve one of each
+		if not str(action).begins_with("world_") and not fight:
+			bad.append("input.json: action '%s' should begin with world_ or battle_ (the engine's own are ui_)" % action)
 		if str(a.get("name", "")) == "":
 			bad.append("input.json: action '%s' has no name" % action)
 		var bindings: Array = []
@@ -506,12 +507,12 @@ static func validate() -> Array:
 		for b in a.get("pad_buttons", []):
 			if not PAD_BUTTONS.has(str(b)):
 				bad.append("input.json: action '%s' names a gamepad button '%s' that is not one" % [action, b])
-			bindings.append("pad " + str(b))
+			bindings.append(("fight pad " if fight else "pad ") + str(b))
 		for ax in a.get("pad_axes", []):
 			if typeof(ax) != TYPE_ARRAY or (ax as Array).size() != 2 or not PAD_AXES.has(str(ax[0])) or absf(float(ax[1])) != 1.0:
 				bad.append("input.json: action '%s' has a gamepad axis that is not [axis, -1 or 1]: %s" % [action, str(ax)])
 			else:
-				bindings.append("axis %s %d" % [ax[0], int(ax[1])])
+				bindings.append(("fight " if fight else "") + "axis %s %d" % [ax[0], int(ax[1])])
 		for b in bindings:
 			if used.has(b):
 				bad.append("input.json: '%s' is bound to both %s and %s" % [b, used[b], action])
@@ -523,7 +524,7 @@ static func validate() -> Array:
 		if not pad and not bool(a.get("pointer_only", false)):
 			bad.append("input.json: action '%s' cannot be reached from a gamepad (mark it pointer_only if that is meant)" % action)
 	for need in ["world_move_up", "world_move_down", "world_move_left", "world_move_right", "world_cam_up", "world_cam_down", "world_cam_left", "world_cam_right",
-			"world_zoom_in", "world_zoom_out", "world_dig", "world_build", "world_interact", "world_climb_up", "world_climb_down", "world_cancel", "world_menu", "world_run"]:
+			"world_zoom_in", "world_zoom_out", "world_dig", "world_build", "world_interact", "world_climb_up", "world_climb_down", "world_cancel", "world_menu", "world_run", "battle_target_prev", "battle_target_next", "battle_focus"]:
 		if not dat["actions"].has(need):
-			bad.append("input.json: the action '%s' is needed (world_input.gd reads it)" % need)
+			bad.append("input.json: the action '%s' is needed (world_input.gd or the fight screen reads it)" % need)
 	return bad
