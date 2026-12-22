@@ -20,6 +20,7 @@ var on_fish := Callable()       # func() -> String: take the rod to the water (o
 var on_chart := Callable()      # func() -> String: read a surveyor's chart where the heir stands, and say what came of it (the open world's screen)
 var _grid: GridContainer
 var _head: Label
+var _slow: Label   # why the walk is slow, "" and hidden while it is not
 var _line: Label
 var _picked := ""
 var _actions: HBoxContainer
@@ -33,8 +34,11 @@ func _ready() -> void:
 	var v := Kit.overlay(self, "Pack" if bag == "" else GameItems.item_name(bag))
 	v.add_theme_constant_override("separation", 6)
 	_head = Kit.label("", 14)
-	_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_head)
+	_slow = Kit.label("", 14, Kit.bad())   # (a line of its own, so the pane's skin colours it once and it stays readable on parchment)
+	_slow.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_slow.visible = false
+	v.add_child(_slow)
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", 4)
@@ -102,10 +106,9 @@ func _build() -> void:
 		_picked = ""
 	var total := MIN_SLOTS if bag == "" else GameBags.slots(bag)
 	_head.text = GameCarry.summary(h) if bag == "" else "%d of %d things    %s" % [items.size(), total, GameCarry.summary(h)]
-	var slow := GameCarry.pace_note(h)   # a heavy pack says what it does to the walk, here where things are put down
-	if slow != "":
-		_head.text = slow if bag == "" else "%s\n%s" % [_head.text, slow]
-	_head.add_theme_color_override("font_color", Kit.bad() if slow != "" else Kit.TEXT)
+	_slow.text = GameCarry.pace_note(h)   # a heavy pack says what it does to the walk, here where things are put down
+	_slow.visible = _slow.text != ""
+	_head.visible = bag != "" or not _slow.visible   # (it says the load too)
 	var squares := maxi(total, items.size())
 	if bag == "":
 		squares = int(ceil(float(squares) / float(COLUMNS))) * COLUMNS
