@@ -29,6 +29,7 @@ func _run() -> void:
 	test_marks()
 	test_use()
 	test_traps()
+	test_disarm()
 	test_save()
 	test_no_dice()
 	test_breaks()
@@ -237,6 +238,102 @@ func test_traps() -> void:
 		for tt in GameDungeons.layout("world/" + str(p))["traps"]:
 			all_hurt += int(GameDungeons.step_on(dd, "world/" + str(p), int(tt["x"]), int(tt["z"]))["damage"])
 	ok(all_hurt > 0, "traps hurt")
+
+
+## A noticed trap: who sees it and how likely the hands are comes from the data (agility, class, trap feats), one try marks it, a
+## slip springs it (never the last health; a ward turns it), the sandbox and a replay's `disarm` run the same rule, and no die of
+## the dynasty's is drawn.
+func test_disarm() -> void:
+	var id := "world/emberpeak"
+	var traps: Array = GameDungeons.layout(id)["traps"]
+	var warrior := _dyn()
+	var rogue := GameDynasty.new_game(7, "Tess", "rogue", "faetouched", "human")
+	var kind := str(traps[0]["kind"])
+	ok(GameDungeons.disarm_chance(rogue, kind) > GameDungeons.disarm_chance(warrior, kind), "a rogue's hands are better: %.2f > %.2f" % [GameDungeons.disarm_chance(rogue, kind), GameDungeons.disarm_chance(warrior, kind)])
+	ok(GameDungeons.notice_chance(rogue) > GameDungeons.notice_chance(warrior), "and their eye")
+	ok(GameDungeons.disarm_chance(warrior, "rune") < GameDungeons.disarm_chance(warrior, "tripwire"), "a rune is harder than a tripwire")
+	var before := GameDungeons.disarm_chance(warrior, kind)
+	warrior.heir.known_feats.append("snare_trap")
+	ok(GameDungeons.disarm_chance(warrior, kind) > before, "knowing snares helps")
+	warrior.heir.known_feats.erase("snare_trap")
+	var done := 0
+	var slipped := 0
+	var seen_hidden := 0
+	for seed_ in range(1, 60):
+		var d := GameDynasty.new_game(seed_, "Tess", "rogue", "faetouched", "human")
+		d.pending_event = {}
+		var space := "world/emberpeak"
+		for t in GameDungeons.layout(space)["traps"]:
+			var tid := str(t["id"])
+			var state: int = d.rng.state
+			if not GameDungeons.would_notice(d, space, tid):
+				seen_hidden += 1
+				var no := GameDungeons.disarm(d, space, tid)
+				ok(not no["ok"] and not GameDungeons.trap_sprung(d, space, tid), "a trap not noticed cannot be tried")
+				continue
+			var hp := d.heir.hp
+			var res := GameDungeons.disarm(d, space, tid)
+			ok(res["ok"] and GameDungeons.trap_sprung(d, space, tid) and d.rng.state == state, "one try marks it and draws no die")
+			if res["done"]:
+				done += 1
+				ok(d.heir.hp == hp and int(res["damage"]) == 0, "a disarmed trap does nothing")
+			else:
+				slipped += 1
+				ok(int(res["damage"]) > 0 and d.heir.hp == hp - int(res["damage"]) and d.heir.hp >= 1, "a slip springs it: %s" % res["text"])
+			ok(not GameDungeons.disarm(d, space, tid)["ok"], "and there is no second try")
+			ok(not GameDungeons.step_on(d, space, int(t["x"]), int(t["z"]))["hit"], "nor does it go off again")
+	ok(done > 0 and slipped > 0 and seen_hidden > 0, "some are disarmed (%d), some slip (%d), some are never seen (%d)" % [done, slipped, seen_hidden])
+
+	# on the floor: the heir sees a trap when close, Use beside it tries it, and a ward takes a slip
+	var found := false
+	for seed_ in range(1, 80):
+		var d := GameDynasty.new_game(seed_, "Tess", "rogue", "faetouched", "human")
+		d.pending_event = {}
+		var sb := GameSandbox.start(d)
+		sb.space = id
+		sb.interior = GameDungeons.walk_cells(id, d)
+		for t in GameDungeons.layout(id)["traps"]:
+			var at := Vector2i(int(t["x"]), int(t["z"]))
+			for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var beside: Vector2i = at + dir
+				if found or str(sb.interior.get("%d,%d" % [beside.x, beside.y], "")) != "floor" or beside == GameInterior.entry():
+					continue
+				sb.heir = beside
+				d.noticed_traps = {}
+				ok(sb.d.noticed_traps.is_empty() and not GameDungeons.trap_shown(d, id, str(t["id"])), "hidden before the heir looks")
+				sb._notice_traps()
+				if GameDungeons.disarm_target(d, id, sb.heir.x, sb.heir.y).get("id", "") != t["id"]:
+					continue
+				found = true
+				ok(GameDungeons.trap_shown(d, id, str(t["id"])) and at in sb.dirty, "a noticed trap is drawn")
+				ok(sb.place_line().contains("disarm"), "the place line offers it: %s" % sb.place_line())
+				ok(not d.to_dict().has("dungeon_marks") and not JSON.stringify(d.to_dict()).contains("noticed"), "noticing saves nothing")
+				var res := sb.use()
+				ok(res["ok"] and GameDungeons.trap_sprung(d, id, str(t["id"])) and sb.space == id, "Use tries it: %s" % res["text"])
+		if found:
+			break
+	ok(found, "some heir notices a trap beside them")
+
+	# the replay's command
+	var rep := GameReplay.begin(7, "Tess", "rogue", "faetouched")
+	ok(not GameReplay.apply(rep.dynasty, {"op": "disarm", "place": "nowhere", "trap": "x"})["ok"], "a replay cannot disarm nothing")
+	ok(not GameReplay.apply(rep.dynasty, {"op": "disarm"})["ok"], "nor a command with nothing in it")
+	rep.dynasty.pending_event = {}
+	var tried := false
+	for p in GameDungeons.dungeon_ids():
+		GameDungeonPlan.use_world(rep.dynasty)
+		for t in GameDungeons.layout("world/" + str(p))["traps"]:
+			if not tried and GameDungeons.would_notice(rep.dynasty, "world/" + str(p), str(t["id"])):
+				var cmd := {"op": "disarm", "place": str(p), "trap": str(t["id"])}
+				var a := GameReplay.found(rep.start)
+				var b := GameReplay.found(rep.start)
+				a.pending_event = {}
+				b.pending_event = {}
+				tried = GameReplay.apply(a, cmd)["ok"] and GameReplay.apply(b, JSON.parse_string(JSON.stringify(cmd)))["ok"]
+				ok(tried and GameReplay.fingerprint(a) == GameReplay.fingerprint(b) and GameDungeons.trap_sprung(a, "world/" + str(p), str(t["id"])), "a replayed disarm runs the same")
+				ok(not GameReplay.apply(a, cmd)["ok"], "once")
+	ok(tried, "a replay disarms a trap")
+	GameDungeonPlan.use(0, 0)
 
 
 func test_save() -> void:

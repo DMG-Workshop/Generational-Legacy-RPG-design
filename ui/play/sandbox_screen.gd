@@ -2407,6 +2407,8 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
 	_paint_bubbles(c)
+	if GameDungeons.is_dungeon(sb.space):
+		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
 	for t in drop_tags_3d():   # the drops' rarity words, the signposts' tags and the goal's arrow, as from above
 		DropArt.paint_tag(c, t["drop"], t["at"], float(t["alpha"]))
 	for t in signpost_tags_3d():
@@ -2901,6 +2903,21 @@ func _stand_kept(c: Control, a: Dictionary, origin: Vector2, area: Vector2, cent
 
 ## A dungeon's floor seen by the heir: its creatures and the heir as sprites (a circle where there is none), then the dark over
 ## it all: each tile as dark as GameDungeonArt.darkness says (the heir's own light, torches, braziers and lava lighten it).
+## A warning sign over each noticed trap still set, at the screen points `at` gives for its tile's middle.
+func _paint_trap_signs(c: Control, cell: float, at: Callable) -> void:
+	var font := c.get_theme_default_font()
+	var r := maxf(7.0, cell * 0.28)
+	for t in GameDungeons.layout(sb.space).get("traps", []):
+		if not GameDungeons.trap_noticed(app.dynasty, sb.space, str(t["id"])):
+			continue
+		var p: Vector2 = at.call(float(t["x"]) + 0.5, float(t["z"]) + 0.5)
+		var tri := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, r * 0.8), p + Vector2(-r, r * 0.8)])
+		c.draw_colored_polygon(tri, Color(1.0, 0.82, 0.15))
+		c.draw_polyline(tri + PackedVector2Array([tri[0]]), Color.BLACK, 2.0)
+		var fs := maxi(8, int(r * 1.3))
+		c.draw_string(font, p + Vector2(-r, r * 0.65), "!", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color.BLACK)
+
+
 func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary) -> void:
 	var d: GameDynasty = app.dynasty
 	var items: Array = []
@@ -2964,6 +2981,7 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 		var dark := GameDungeonArt.darkness(sb.space, t.x, t.y, sb.heir.x, sb.heir.y, lights)
 		if dark > 0.01:
 			c.draw_rect(Rect2(at, Vector2(cell, cell)).grow(0.5), Color(float(tint[0]), float(tint[1]), float(tint[2]), dark))
+	_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + (Vector2(x, z) - centre) * cell + area * 0.5)
 
 
 ## The inside of a town building or the family's house: the person who works there and the heir, each as their figure, the one further
