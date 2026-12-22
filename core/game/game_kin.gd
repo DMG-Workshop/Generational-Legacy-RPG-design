@@ -15,6 +15,14 @@ extends RefCounted
 
 const ROLES := ["helper", "twin", "wanderer", "returned"]
 
+## The newest of the family's rules (GameDynasty.family_gen), which every new house gets.
+const FAMILY_GEN := 1
+
+
+## A saved family_gen made safe: anything else is 0, the rules the save was made with.
+static func load_family_gen(v: Variant) -> int:
+	return clampi(int(v), 0, FAMILY_GEN) if GameLoad.is_num(v) else 0
+
 
 # ---------------------------------------------------------------- twins (74)
 
@@ -25,10 +33,20 @@ static func is_fostered(c: GameHeir) -> bool:
 
 ## The twin pairs among `parent`'s children, in birth order: [[i, j]] of indices into parent.children. Pure.
 static func twins(d: GameDynasty, parent: GameHeir) -> Array:
+	return _pairs(d, parent.children) if parent != null else []
+
+
+## The elder twin of `c`, a child about to be added to `parent`'s, or null when `c` is no one's younger twin.
+static func born_twin_of(d: GameDynasty, parent: GameHeir, c: GameHeir) -> GameHeir:
+	var kids: Array = parent.children + [c]
+	for p in _pairs(d, kids):
+		if p[1] == kids.size() - 1:
+			return kids[p[0]]
+	return null
+
+
+static func _pairs(d: GameDynasty, kids: Array) -> Array:
 	var out: Array = []
-	if parent == null:
-		return out
-	var kids: Array = parent.children
 	var i := 0
 	while i < kids.size() - 1:
 		var a: GameHeir = kids[i]

@@ -38,6 +38,7 @@ static func portraits(d: GameDynasty) -> Dictionary:
 			var p := {"gen": int(g["gen"]), "name": str(n["name"]), "race_id": str(n["race_id"]), "class_id": str(n["class_id"]),
 				"level": int(n["level"]), "living": bool(n["living"]), "cause": str(n["cause"]), "color": str(cls.get("color", "#cccccc"))}
 			p.merge(GameBloodline.portrait_extras(d, {"gen": p["gen"], "living": p["living"], "cause": p["cause"], "kills": _kills_of(d, p["gen"], p["living"])}))
+			p["carried"] = [] if p["living"] else carried_lines(_gear_of(d, p["gen"]))
 			out.append(p)
 	return {"folded": int(tree["folded"]), "heirs": out}
 
@@ -50,6 +51,80 @@ static func _kills_of(d: GameDynasty, gen: int, living: bool) -> Dictionary:
 		if int(r.get("gen", -1)) == gen and typeof(r.get("kills")) == TYPE_DICTIONARY:
 			return r["kills"]
 	return {}
+
+
+static func _gear_of(d: GameDynasty, gen: int) -> Dictionary:
+	for r in d.history:
+		if int(r.get("gen", -1)) == gen and typeof(r.get("gear")) == TYPE_DICTIONARY:
+			return r["gear"]
+	return {}
+
+
+## What an heir has on them, for their record: {worn: [ids], pack: {id: how many}, potions: n}, empty parts left out. Bags
+## are counted with what is in them.
+static func carried(h: GameHeir) -> Dictionary:
+	var worn: Array = []
+	for slot in h.equipment:
+		if str(h.equipment[slot]) != "":
+			worn.append(str(h.equipment[slot]))
+	var pack := {}
+	var held: Array = h.inventory.duplicate()
+	for bag in h.bags:
+		if GameBags.reachable(h, str(bag)):
+			held.append_array(h.bags[bag])
+	for id in held:
+		var base := GameBags.base_id(str(id))
+		pack[base] = int(pack.get(base, 0)) + 1
+	var out := {}
+	if not worn.is_empty():
+		out["worn"] = worn
+	if not pack.is_empty():
+		out["pack"] = pack
+	if h.potions > 0:
+		out["potions"] = h.potions
+	return out
+
+
+## A saved record of gear made safe.
+static func clean_carried(v: Variant) -> Dictionary:
+	var raw := GameLoad.dict(v)
+	var out := {}
+	var worn := GameLoad.strs(raw.get("worn", []))
+	if not worn.is_empty():
+		out["worn"] = worn
+	var pack := {}
+	var held := GameLoad.dict(raw.get("pack"))
+	for id in held:
+		if GameLoad.is_num(held[id]) and int(held[id]) > 0:
+			pack[id] = GameLoad.whole(held[id], 1, 1)
+	if not pack.is_empty():
+		out["pack"] = pack
+	if GameLoad.is_num(raw.get("potions")) and int(raw["potions"]) > 0:
+		out["potions"] = GameLoad.whole(raw["potions"], 1, 1)
+	return out
+
+
+## The lines a portrait shows for a record of gear: what was worn, then the pack (its first few kinds, then a count of the rest).
+static func carried_lines(gear: Dictionary) -> Array:
+	var out: Array = []
+	var worn: Array = gear.get("worn", []).map(func(id): return GameItems.item_name(str(id)))
+	if not worn.is_empty():
+		out.append(text("carried_worn", {"items": ", ".join(worn)}))
+	var bits: Array = []
+	var pack: Dictionary = gear.get("pack", {})
+	var ids := pack.keys()
+	ids.sort()
+	var shown := int(setting("carried_pack_shown"))
+	for id in ids.slice(0, shown):
+		var n := int(pack[id])
+		bits.append(GameItems.item_name(str(id)) if n == 1 else text("carried_many", {"n": GameText.num(n), "item": GameItems.item_name(str(id))}))
+	if ids.size() > shown:
+		bits.append(text("carried_more", {"n": GameText.num(ids.size() - shown)}))
+	if int(gear.get("potions", 0)) > 0:
+		bits.append(text("carried_potions", {"n": GameText.num(int(gear["potions"]))}))
+	if not bits.is_empty():
+		out.append(text("carried_pack", {"items": ", ".join(bits)}))
+	return out
 
 
 ## The heirlooms on the wall, in the order the house took them: GameHeirlooms.describe for each, without its upgrade price.
@@ -186,7 +261,7 @@ static func validate() -> Array:
 		return bad
 	var s: Dictionary = dat["settings"]
 	for k in ["feast_cost_share", "feast_cost_min", "shrine_cost_share", "shrine_cost_min", "rival_max", "rival_gens", "grudge_base", "grudge_gap_scale",
-			"grudge_max", "trouble_cap_per_call", "peace_cost_share", "peace_cost_min", "timeline_max"]:
+			"grudge_max", "trouble_cap_per_call", "peace_cost_share", "peace_cost_min", "timeline_max", "carried_pack_shown"]:
 		if not s.has(k) or typeof(s[k]) not in [TYPE_INT, TYPE_FLOAT] or float(s[k]) < 0.0:
 			bad.append("family_hall: setting '%s' must be a number, 0 or more" % k)
 	if not bad.is_empty():

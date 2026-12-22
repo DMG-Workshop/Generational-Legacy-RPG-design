@@ -56,7 +56,29 @@ static func stat_mult(h: GameHeir, s: String) -> float:
 		m *= float(setting("broken_mult"))
 	elif strain >= float(setting("strain_shaken")):
 		m *= float(setting("shaken_mult"))
+	if float(h.life.get("grief", 0.0)) > 0.0:
+		m *= float(setting("grief_mult"))
 	return m
+
+
+# ---------------------------------------------------------------- grief
+
+## The heir `h` mourns `name`, dead: every stat is a little lower for a few years. The line told is added to `msgs`.
+static func begin_grief(h: GameHeir, name: String, msgs: Array) -> void:
+	h.life["grief"] = float(setting("grief_years"))
+	msgs.append(text("grief_begins", {"heir": h.name, "name": name, "share": GameText.num(_grief_share()), "years": GameText.num(int(setting("grief_years")))}))
+
+
+## The state of the heir's grief, or "" with none.
+static func grief_line(h: GameHeir) -> String:
+	var n := float(h.life.get("grief", 0.0))
+	if n <= 0.0:
+		return ""
+	return text("grief_line", {"share": GameText.num(_grief_share()), "years": GameText.num(int(ceil(n)))})
+
+
+static func _grief_share() -> int:
+	return int(round((1.0 - float(setting("grief_mult"))) * 100.0))
 
 
 # ---------------------------------------------------------------- after a fight (the battle screen asks)
@@ -363,6 +385,13 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 		return
 	if not h.life.is_empty():
 		_ease(h, float(setting("strain_decay")) * years)
+		if h.life.has("grief"):
+			h.life["grief"] = float(h.life["grief"]) - years
+			if float(h.life["grief"]) <= 0.0:
+				h.life.erase("grief")
+				var line := text("grief_ends", {"heir": h.name})
+				msgs.append(line)
+				d._say(line)
 		_check_ambition(d, msgs)
 	var a: Dictionary = d.saga.get("advisor", {})
 	if not a.is_empty():
@@ -422,6 +451,8 @@ static func load_life(v: Variant) -> Dictionary:
 		out["injuries"] = inj.slice(0, int(setting("injury_max")))
 	if typeof(v.get("strain")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v["strain"])) and float(v["strain"]) > 0.0:
 		out["strain"] = clampf(float(v["strain"]), 0.0, 100.0)
+	if typeof(v.get("grief")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v["grief"])) and float(v["grief"]) > 0.0:
+		out["grief"] = minf(float(v["grief"]), float(setting("grief_years")))
 	var a: Variant = v.get("ambition")
 	if typeof(a) == TYPE_DICTIONARY and not _find("ambitions", str(a.get("id", ""))).is_empty() and typeof(a.get("words")) == TYPE_STRING:
 		out["ambition"] = {"id": str(a["id"]), "words": str(a["words"]), "base": int(a.get("base", 0)) if typeof(a.get("base")) in [TYPE_INT, TYPE_FLOAT] else 0}
@@ -468,4 +499,6 @@ static func validate() -> Array:
 			out.append("last words %s: unknown" % str(w["id"]))
 	if float(d["settings"]["strain_shaken"]) >= float(d["settings"]["strain_broken"]):
 		out.append("strain_shaken must be below strain_broken")
+	if int(d["settings"].get("grief_years", 0)) < 1 or float(d["settings"].get("grief_mult", 0.0)) <= 0.5 or float(d["settings"].get("grief_mult", 0.0)) >= 1.0:
+		out.append("grief_years must be 1 or more and grief_mult between 0.5 and 1")
 	return out
