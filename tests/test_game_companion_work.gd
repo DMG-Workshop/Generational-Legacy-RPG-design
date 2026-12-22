@@ -2,7 +2,7 @@
 ## until it holds `carry_capacity` units or has nothing left to gather, then walks it to the heir and hands it over, and
 ## goes back to work; a new order hands over what is carried; with no heir in view it is handed over at once; the `watch`
 ## order rests at its post by day and by night guards with a longer reach (`watch_reach_mult`) than a plain guard; the
-## orders turn through all five; the data checks; and nothing here draws the dynasty's dice.
+## orders turn through them all; the data checks; and nothing here draws the dynasty's dice.
 ## Run: godot --headless --path . -s res://tests/test_game_companion_work.gd
 extends SceneTree
 
@@ -212,7 +212,7 @@ func test_watch() -> void:
 	for i in GameCompanions.ORDERS.size():
 		s.cycle_order("bren_cask")
 		seen.append(GameCompanions.order_of(d, "bren_cask"))
-	ok(seen.has("watch") and seen.size() == 5, "the sandbox's order button turns through the watch: %s" % ", ".join(seen))
+	ok(seen.has("watch") and seen.has("tend") and GameCompanions.ORDERS.all(func(o: String) -> bool: return seen.has(o)), "the sandbox's order button turns through the watch: %s" % ", ".join(seen))
 
 
 ## A dry tile with open, dry, nearly level land `span` tiles east of it (and 5 south), out from the start town; (-1, -1) if none.

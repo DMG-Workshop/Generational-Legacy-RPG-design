@@ -1351,7 +1351,7 @@ func order(id: String, which: String) -> Dictionary:
 	return GameCompanions.set_order(d, id, which)
 
 
-## Gives a companion the next order in turn (follow, stay, gather, guard, then follow again): {ok, text}.
+## Gives a companion the next order in turn (GameCompanions.ORDERS, then follow again): {ok, text}.
 func cycle_order(id: String) -> Dictionary:
 	if not d.party.has_member(id):
 		return GameCompanions.set_order(d, id, GameCompanions.FOLLOW)   # not in the party: the same refusal
