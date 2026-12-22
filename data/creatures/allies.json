@@ -1,5 +1,5 @@
 {
-  "note": "Kept creatures that fight beside the party (GameCreatureAllies, core/game/game_creature_allies.gd). A grown creature of the ranch the player sends along (`follows` on its roster entry, saved only when true) joins every fight the party fights as one more ally, built at the heir's level: `power` of an untrained heir's stats (as a hireling is built with balance companion_power), times its stage's share, shaped by its own creature data against `reference` (each of str, vit, agi and hp moves `shape_weight` of the way toward the creature's own ratio, held between shape_min and shape_max). A creature that joins a fight earns `xp_win` for a won one and `xp_other` otherwise; every `xp_per_level` makes a level, up to `max_level`, and each level above the first adds `growth` of its power (a creature with no fights is at level 1 and exactly as before; `ally_xp` is saved only when above 0). A creature may be given a standing order (`orders`, `order` on its roster entry, saved only when set; none is its own nature by `style`): attack (the party's focus, never braces), guard (the most dangerous foe, braces below half health) or hold back (the weakest foe, braces below three quarters). There is no Auto for a creature: it acts on its own at its turn either way. Foes are tougher by `foe_hp` for each creature still standing, as they are by companion_foe_hp for each companion. A creature acts on its own, by the `style` its behaviour tags give it (style_tags, first match wins; `pack` is a creature that swarms): whom it strikes (focus: the party's focus or the heir's target; weakest, strongest, threat) and below what share of its health it braces instead. One that falls is not killed: it is hurt and sits out every fight until `rest_years` of the world's years have passed. No dice are drawn here; in a fight a creature's blows and the blows it takes use the fight's own dice, as a companion's do.",
+  "note": "Kept creatures that fight beside the party (GameCreatureAllies, core/game/game_creature_allies.gd). A grown creature of the ranch the player sends along (`follows` on its roster entry, saved only when true) joins every fight the party fights as one more ally, built at the heir's level: `power` of an untrained heir's stats (as a hireling is built with balance companion_power), times its stage's share, shaped by its own creature data against `reference` (each of str, vit, agi and hp moves `shape_weight` of the way toward the creature's own ratio, held between shape_min and shape_max). A creature that joins a fight earns `xp_win` for a won one and `xp_other` otherwise; every `xp_per_level` makes a level, up to `max_level`, and each level above the first adds `growth` of its power (a creature with no fights is at level 1 and exactly as before; `ally_xp` is saved only when above 0). A creature may be given a standing order (`orders`, `order` on its roster entry, saved only when set; none is its own nature by `style`): attack (the party's focus, never braces), guard (the most dangerous foe, braces below half health) or hold back (the weakest foe, braces below three quarters). There is no Auto for a creature: it acts on its own at its turn either way. Foes are tougher by `foe_hp` for each creature still standing, as they are by companion_foe_hp for each companion. A creature acts on its own, by the `style` its behaviour tags give it (style_tags, first match wins; `pack` is a creature that swarms): whom it strikes (focus: the party's focus or the heir's target; weakest, strongest, threat) and below what share of its health it braces instead. One that falls is not killed: it is hurt and sits out every fight until `rest_years` of the world's years have passed. A creature that would join a fight also walks behind the heir, outdoors and in: one whose size (ranch.json `size_of`) is in `too_big_indoors` does not come into a town building or the family's house but waits by the door (dungeons, caves, mines and realms take every kind). No dice are drawn here; in a fight a creature's blows and the blows it takes use the fight's own dice, as a companion's do.",
   "settings": {
     "max_following": 2,
     "min_mood": 40,
@@ -17,7 +17,8 @@
     "xp_other": 1,
     "xp_per_level": 6,
     "max_level": 8,
-    "growth": 0.08
+    "growth": 0.08,
+    "too_big_indoors": ["large", "huge"]
   },
   "orders": {
     "attack": {"target": "focus", "defend_below": 0.0},
@@ -64,6 +65,7 @@
     "full": "Only {cap} creatures can go into fights.",
     "not_in_life": "Nobody leads the house into fights now.",
     "in_fight": "Not in the middle of a fight.",
+    "waits_outside": "{name} is too big to come in and waits by the door.",
     "own_mind": "{name} fights by its own nature.",
     "chip_full": "Fights by its nature",
     "chip_short": "Own way",
