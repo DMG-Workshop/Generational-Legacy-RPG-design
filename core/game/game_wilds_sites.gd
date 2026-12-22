@@ -475,7 +475,7 @@ static func load_state(v: Variant) -> Dictionary:
 	if typeof(v.get("found")) == TYPE_ARRAY:
 		var list: Array = []
 		for id in v["found"]:
-			if typeof(id) == TYPE_STRING and parse_id(id).x >= 0 and id not in list and list.size() < cap:
+			if typeof(id) == TYPE_STRING and not GameWorldGen.is_nowhere(parse_id(id)) and id not in list and list.size() < cap:
 				list.append(id)
 		if not list.is_empty():
 			out["found"] = list
@@ -483,7 +483,7 @@ static func load_state(v: Variant) -> Dictionary:
 		var used := {}
 		for id in v["used"]:
 			var u: Variant = v["used"][id]
-			if typeof(id) == TYPE_STRING and parse_id(id).x >= 0 and typeof(u) == TYPE_DICTIONARY and typeof(u.get("gen")) in [TYPE_INT, TYPE_FLOAT] and typeof(u.get("n")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(u["gen"])) and is_finite(float(u["n"])) and used.size() < cap:
+			if typeof(id) == TYPE_STRING and not GameWorldGen.is_nowhere(parse_id(id)) and typeof(u) == TYPE_DICTIONARY and typeof(u.get("gen")) in [TYPE_INT, TYPE_FLOAT] and typeof(u.get("n")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(u["gen"])) and is_finite(float(u["n"])) and used.size() < cap:
 				used[id] = {"gen": int(u["gen"]), "n": maxi(1, int(u["n"]))}
 		if not used.is_empty():
 			out["used"] = used
