@@ -84,7 +84,7 @@ func _guards(d: GameDynasty, n: int) -> void:
 
 func test_data() -> void:
 	ok(GameRaids.validate().is_empty(), "raids.json is sound: %s" % str(GameRaids.validate()))
-	ok(GameRaids.kinds() == ["beasts", "burglars", "rustlers", "thieves", "vandals"], "five kinds of raid")
+	ok(GameRaids.kinds() == ["beasts", "burglars", "rivals", "rustlers", "thieves", "vandals"], "five kinds of raid, and a rival house's (tests/test_game_home_defence.gd)")
 	_with(func(x): x["settings"]["max_chance"] = 0.01, func(): ok(not GameRaids.validate().is_empty(), "a ceiling below the base is found"))
 	_with(func(x): x["settings"]["beat_off_max"] = 2.0, func(): ok(not GameRaids.validate().is_empty(), "a chance above 1 is found"))
 	_with(func(x): x["kinds"]["thieves"]["event"] = "tavern_brawl", func(): ok(not GameRaids.validate().is_empty(), "a raid kind whose event is not marked raid is found"))

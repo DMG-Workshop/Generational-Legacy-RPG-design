@@ -8,6 +8,8 @@
 ## finger never sees a focus ring. Rendering only.
 extends Node
 
+signal changed   # pad mode, the pad in use or its style changed: the fight screen words its line again
+
 const MenuPanel := preload("res://ui/play/menu_panel.gd")
 const HintBar := preload("res://ui/play/pad_hint_bar.gd")
 
@@ -19,6 +21,7 @@ var on := false
 var used := false        # a pad was the last thing touched (a click or a touch puts it away): the button hints are shown
 var style := ""          # the glyph style of that pad (GamePadHints)
 var bar: Control
+var _last: Variant = null   # the last thing that had the focus where it belongs
 var _free_for := 0       # frames the world has had the pad while pad mode was still on
 
 
@@ -51,7 +54,18 @@ func layer() -> Control:
 	if rep != null and is_instance_valid(rep) and not (rep as Control).is_queued_for_deletion():
 		return rep as Control   # the report panel sits on the app itself, over every screen and panel
 	var top: Control = app._top_closable(app.current)
-	return top if top != null else app.current
+	if top != null:
+		return top
+	var fight := _fight()
+	return fight.pad_layer() if fight != null else app.current
+
+
+## The battle screen that is up (the app's screen, or over the open world's map), or null.
+func _fight() -> Control:
+	var cur: Control = app.current
+	if cur != null and cur.has_method("pad_fight"):
+		cur = cur.pad_fight()
+	return cur if cur != null and cur.has_method("pad_layer") else null
 
 
 ## The first thing in `n` the focus can rest on: a visible, enabled button or drop-down (a text box only when there
@@ -77,8 +91,8 @@ func _first(n: Node, text_boxes: bool) -> Control:
 	return null
 
 
-func _inside(c: Control, top: Control) -> bool:
-	return c != null and top != null and is_instance_valid(c) and c.is_visible_in_tree() and (c == top or top.is_ancestor_of(c))
+func _inside(c: Variant, top: Control) -> bool:
+	return c != null and top != null and is_instance_valid(c) and not c.is_queued_for_deletion() and c.is_visible_in_tree() and (c == top or top.is_ancestor_of(c))
 
 
 ## Puts the focus on the first button of the top layer (and lets its scroll areas follow the focus).
@@ -86,8 +100,16 @@ func refocus() -> void:
 	var top := layer()
 	if top == null:
 		return
+	var fight := _fight()
+	var from: Control = fight.pad_start() if fight != null and top == fight.pad_layer() else top   # a fight starts on its commands or its list's rows, not the buttons over them
+	if from == null:
+		return   # a round is playing: the focus waits for the next commands
+	var first := first_in(from)
+	if first == null and from != top:
+		if top == fight:
+			return
+		first = first_in(top)
 	_follow(top)
-	var first := first_in(top)
 	if first != null:
 		first.grab_focus()
 
@@ -111,6 +133,7 @@ func set_on(value: bool) -> void:
 		var owner := get_viewport().gui_get_focus_owner()
 		if owner != null and not (owner is LineEdit):   # a text box being typed in keeps its caret
 			owner.release_focus()
+	changed.emit()
 
 
 func _process(_delta: float) -> void:
@@ -142,11 +165,20 @@ func context() -> String:
 	var top := layer()
 	if top != null and top.has_meta("pad_context"):
 		return str(top.get_meta("pad_context"))
+	var fight := _fight()
+	if fight != null:
+		return fight.pad_context()
 	return "world" if _world_free() else "panel"
 
 
 func _focus_changed(c: Control) -> void:
-	if on and not _inside(c, layer()):
+	if not on:
+		return
+	if _inside(c, layer()):
+		_last = c
+	elif _inside(_last, layer()):
+		_last.grab_focus.call_deferred()   # a move that found nothing in the open panel stays where it was
+	else:
 		refocus.call_deferred()
 
 
@@ -162,12 +194,25 @@ func _is_move(ev: InputEvent) -> bool:
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton or ev is InputEventScreenTouch:
 		if ev.is_pressed():
-			set_on(false)
+			var was_used := used
 			used = false
+			if on:
+				set_on(false)
+			elif was_used:
+				changed.emit()
 		return
 	if (ev is InputEventJoypadButton and ev.is_pressed()) or (ev is InputEventJoypadMotion and absf((ev as InputEventJoypadMotion).axis_value) >= STICK_DEADZONE):
+		var was_style := style if used else ""
 		used = true
 		style = GamePadHints.style_of(Input.get_joy_name(ev.device))
+		if style != was_style:
+			changed.emit()
+	if on and get_viewport().gui_get_focus_owner() == null and _is_move(ev) and _fight() != null:   # mid-round: a move still reaches the speed buttons
+		var first := first_in(layer())
+		if first != null:
+			first.grab_focus()
+			get_viewport().set_input_as_handled()
+		return
 	if ev is InputEventJoypadButton and ev.is_pressed():
 		if _world_free():
 			if (ev as InputEventJoypadButton).button_index == JOY_BUTTON_START:

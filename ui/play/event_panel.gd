@@ -63,6 +63,11 @@ func _build() -> void:
 
 
 func _build_choices() -> void:
+	var stand := GameRaids.raid_line(dynasty)   # a raid on the home: who stands in its way, and how often they hold ("" for any other event)
+	if stand != "":
+		var l := _wrapped(stand, 15, Kit.dim())
+		l.name = "Defence"
+		body.add_child(l)
 	body.add_child(Kit.label("What do you do?", 16, Kit.ACCENT))
 	var choices: Array = GameEvents.current(dynasty)["choices"]
 	for i in choices.size():

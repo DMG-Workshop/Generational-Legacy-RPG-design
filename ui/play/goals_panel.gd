@@ -159,7 +159,37 @@ func _rival(id: String) -> Control:
 	box.add_child(_wrapped(GameRivals.text("met", {"count": GameText.num(met)}) if met > 0 else GameRivals.text("none_met"), 13, Kit.dim()))
 	for line in GameRivals.doings(d, id):
 		box.add_child(_wrapped("They " + str(line) + ".", 13, Kit.TEXT))
+	if GameRaids.new_rules(d):
+		_feelings(box, id)
 	return _framed(box)
+
+
+## How a rival house feels about the family, whether it is on its way to raid the home, and a gift to mend things.
+func _feelings(box: VBoxContainer, id: String) -> void:
+	var d := dynasty
+	var n := GameRivals.relation(d, id)
+	var line := _wrapped(GameRivals.text("feel_line", {"word": GameRivals.relation_word(d, id), "n": GameText.signed(n) if n != 0 else "0", "reason": GameRivals.reason(d, id) if n < 0 else ""}).strip_edges(), 13,
+		Kit.bad() if n <= int(GameRivals.setting("raid_below")) else Kit.TEXT)
+	line.name = "Feeling"
+	box.add_child(line)
+	if str(GameRivals.threat(d).get("rival", "")) == id:
+		var warn := _wrapped(GameRivals.text("threat_line"), 14, Kit.bad())
+		warn.name = "Threat"
+		box.add_child(warn)
+	if n >= int(GameRivals.setting("gift_top")):
+		return
+	var why := GameRivals.gift_error(d, id)
+	var b := PanelSkin.button(self, GameRivals.text("gift_button", {"gold": GameText.num(GameRivals.gift_cost(d))}), func(): _gift(id), Vector2(0, 48))
+	b.name = "Gift_%s" % id
+	b.disabled = why != ""
+	box.add_child(b)
+	if why != "":
+		box.add_child(_wrapped(why, 13, Kit.dim()))
+
+
+func _gift(id: String) -> void:
+	_line = str(GameRivals.give_gift(dynasty, id)["text"])
+	_changed()
 
 
 func _pick(id: String) -> void:
