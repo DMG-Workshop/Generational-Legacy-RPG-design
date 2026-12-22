@@ -1631,13 +1631,19 @@ func _ally_do(ai: int, plan: Dictionary) -> void:
 
 
 ## Who an enemy goes for: whoever is taunting, else the heir or (less often) a companion still
-## standing. -1 = the heir.
+## standing (oftener for a heir whose class has its kept creatures stand before it, GameCreatureAllies.draws). -1 = the heir.
 func _enemy_target() -> int:
 	var drawn := _taunting()
 	if drawn > -2:
 		return drawn
 	var up := conscious_allies()
-	if up.is_empty() or rng.randf() < float(GameData.bal("companion_heir_target_chance")):
+	if up.is_empty():
+		return -1
+	var at_heir := float(GameData.bal("companion_heir_target_chance"))
+	var drawn_off := GameCreatureAllies.draws(heir.class_id)
+	if drawn_off > 0.0:   # some classes' creatures stand before their heir (the mage's); a class with none is exactly as it was
+		at_heir -= drawn_off * float(up.filter(func(ai): return allies[ai].has_meta("creature")).size())
+	if rng.randf() < at_heir:
 		return -1
 	return up[rng.randi() % up.size()]
 

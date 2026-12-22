@@ -12,16 +12,22 @@
 ##   trials   fights per house, setup and hunt kind: each with its own dice, shared by every setup (default 12)
 ##   hunts    "hunt" (a plain hunt) and "hunt_hard" (double rewards, harder foes)
 ##   kept     species of the kept creatures, in order (the first is the one kept alone); dead  species of the raised dead
-##   setups   none; dc (the dead the class may hold, joined to others with +, e.g. k2+dc); k1 k2 (kept creatures sent along, level 1), g1 g2 (the same grown to the top level); d1 d2 d3 (raised dead standing). Raised dead are given to any class,
+##   setups   none: the heir alone. The autopilot hires companions, so the house's own are sent home in every setup but own (e.g.
+##            own alone, or own+k2: the creatures beside the hirelings the house really has); dc (the dead the class may hold, joined to others with +, e.g. k2+dc); k1 k2 (kept creatures sent along, level 1), g1 g2 (the same grown to the top level); d1 d2 d3 (raised dead standing). Raised dead are given to any class,
 ##            as `cap` only limits how many the necromancer can raise, so every class can be compared at the same strength
 ##            c1 c2 (hired companions, the yardstick: a hireling is built as a kept creature is, at companion_power)
 ##   set      try other numbers without touching the data: a comma list of file.key=value, file a (allies.json) or r
-##            (raised.json), e.g. set=a.power=0.8,a.foe_hp=0.3,r.power=0.6
+##            (raised.json), e.g. set=a.power=0.8,a.foe_hp=0.3,r.power=0.6; a.draws.mage=0.1 sets a class's own number
+##   houses   a directory to keep the played houses in and take them from again: the lives are most of the time, and a change to
+##            allies or fights is best compared on the very same houses. Delete it when the lives themselves should be played anew
+##   csv      a file to write one line per house, setup and hunt kind to (class, level, seed, hunt, setup, fights, wins, health lost,
+##            allies down, allies, rounds), to join the runs of several processes or work out other figures
 ##   necro    "own" (default): d1 d2 d3 are run for the necromancer classes only, since only they can have the dead; "all": every class
 ##
 ## It prints, for each setup, the win share (a fight ends "victory"), the share of the heir's health lost in a won fight
 ## (damage taken, which shows help well before wins do), how many of the allies were knocked down per fight, and the
-## change against "none" on the very same fights. Compare before and after a change on the same arguments: the figures follow
+## change against "none" on the very same fights with its standard error, worked out over the houses (the fights of one house are
+## alike, so the houses are the sample, not the fights: more seeds narrow it, more trials hardly do). Compare before and after a change on the same arguments: the figures follow
 ## from the seeds. Slow: about 2 s per house and a few seconds per 100 fights; split classes over several processes.
 extends SceneTree
 
@@ -36,6 +42,9 @@ var _kept: Array = ["wolf", "ogre"]
 var _dead: Array = ["goblin", "ogre", "drake"]
 var _setups: Array = ["none", "k1", "k2", "d1", "d2", "d3"]
 var _necro_all := false
+var _csv := ""
+var _houses := ""
+var _by_house := {}   # "class|level|hunt|setup" -> {seed: [fights, wins, hp lost]}
 var _sets: Array = []   # [["a"|"r", key, value]]
 
 
@@ -80,6 +89,10 @@ func _read_args() -> bool:
 						print("bad set: ", item)
 						return false
 					_sets.append([fk[0], fk[1], float(p[1])])
+			"houses":
+				_houses = v
+			"csv":
+				_csv = v
 			"necro":
 				_necro_all = v == "all"
 			_:
@@ -87,6 +100,10 @@ func _read_args() -> bool:
 				return false
 	for row in _sets:
 		var tbl: Dictionary = GameCreatureAllies.data() if row[0] == "a" else GameRaiseDead.data()
+		var deep: PackedStringArray = str(row[1]).split(".")
+		if deep.size() == 2 and tbl["settings"].get(deep[0]) is Dictionary:
+			tbl["settings"][deep[0]][deep[1]] = row[2]
+			continue
 		if not (tbl["settings"] as Dictionary).has(row[1]):
 			print("no such setting: ", row)
 			return false
@@ -119,6 +136,21 @@ func _house(cls: String, seed: int, level: int) -> String:
 	return ""
 
 
+## `_house`, kept in the `houses` directory when one was given (an empty file: no heir got there).
+func _kept_house(cls: String, seed: int, level: int) -> String:
+	if _houses == "":
+		return _house(cls, seed, level)
+	var path := "%s/%s_%d_%d.json" % [_houses, cls, level, seed]
+	if FileAccess.file_exists(path):
+		return FileAccess.get_file_as_string(path)
+	var text := _house(cls, seed, level)
+	DirAccess.make_dir_recursive_absolute(_houses)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(text)
+	return text
+
+
 func _load(text: String) -> GameDynasty:
 	var d := GameDynasty.from_dict(JSON.parse_string(text))
 	d.pending_event = {}
@@ -126,9 +158,15 @@ func _load(text: String) -> GameDynasty:
 
 
 ## Gives the house the allies of `setup`: parts joined with "+", each k<n> kept creatures (g<n>: fully grown ones), c<n> hired companions, d<n> raised
-## dead, or dc, as many dead as the heir's class may hold (none for any class but the necromancers).
+## dead, or dc, as many dead as the heir's class may hold (none for any class but the necromancers). The companions the house
+## hired itself stay only when "own" is among the parts.
 func _equip(d: GameDynasty, setup: String) -> void:
-	for part in setup.split("+", false):
+	var parts := setup.split("+", false)
+	if not "own" in parts:
+		d.party.members = []
+	for part in parts:
+		if part in ["none", "own"]:
+			continue
 		var kind := part.substr(0, 1)
 		var n := GameRaiseDead.cap(d) if part == "dc" else (int(part.substr(1)) if part.length() > 1 else 0)
 		if part == "dc":
@@ -190,13 +228,14 @@ func _run() -> void:
 	var started := Time.get_ticks_msec()
 	# rows[class][level][hunt][setup] = [fights, wins, hp lost, allies down, allies, rounds] summed over houses and trials
 	var rows := {}
+	var lines: PackedStringArray = ["class,level,seed,hunt,setup,fights,wins,hp_lost,down,allies,rounds"]
 	print("Allies balance: classes %s, levels %s, seeds %s, %d fights per house/setup/hunt, kept %s, dead %s" % [
 		",".join(_classes.map(func(c): return str(c))), str(_levels), str(_seeds), _trials, ",".join(_kept.map(func(c): return str(c))), ",".join(_dead.map(func(c): return str(c)))])
 	for cls in _classes:
 		var necro: bool = (GameRaiseDead.data()["classes"] as Dictionary).has(cls)
 		for level in _levels:
 			for seed in _seeds:
-				var text := _house(str(cls), int(seed), int(level))
+				var text := _kept_house(str(cls), int(seed), int(level))
 				if text == "":
 					print("  (no %s house at level %d on seed %d)" % [cls, level, seed])
 					continue
@@ -209,6 +248,7 @@ func _run() -> void:
 							continue
 						var key := "%s|%d|%s|%s" % [cls, level, kind, setup]
 						var r: Array = rows.get(key, [0, 0, 0.0, 0, 0, 0])
+						var own := [0, 0, 0.0, 0, 0, 0]   # this house's share of the row
 						for t in _trials:
 							var f := _fight(text, str(setup), str(kind), 1000003 * int(seed) + 7919 * t + int(level))
 							r[0] += 1
@@ -217,9 +257,44 @@ func _run() -> void:
 							r[3] += int(f[2])
 							r[4] += int(f[3])
 							r[5] += int(f[4])
+							for i in 6:
+								own[i] += f[i - 1] if i > 0 else 1
 						rows[key] = r
+						if not _by_house.has(key):
+							_by_house[key] = {}
+						_by_house[key][int(seed)] = own
+						lines.append("%s,%d,%d,%s,%s,%d,%d,%.4f,%d,%d,%d" % ([cls, level, seed, kind, setup] + own))
+	if _csv != "":
+		var file := FileAccess.open(_csv, FileAccess.WRITE)
+		if file == null:
+			print("cannot write ", _csv)
+		else:
+			file.store_string("\n".join(lines) + "\n")
 	_report(rows)
 	print("Took %.0f s." % ((Time.get_ticks_msec() - started) / 1000.0))
+
+
+## The change of a setup against "none" in points, with the standard error over the houses (each house's own change on its own
+## fights is one reading): "win +12.3 (se 2.1) pts, hp lost -8.0 (se 1.2) pts". `keys` are [setup key, none key] pairs.
+func _change(keys: Array) -> String:
+	var parts: PackedStringArray = []
+	for col in [1, 2]:
+		var diffs: Array = []
+		for pair in keys:
+			var a: Dictionary = _by_house.get(pair[0], {})
+			var b: Dictionary = _by_house.get(pair[1], {})
+			for seed in a:
+				if b.has(seed):
+					diffs.append(100.0 * (float(a[seed][col]) - float(b[seed][col])) / float(a[seed][0]))
+		var n := diffs.size()
+		var mean := 0.0
+		for x in diffs:
+			mean += float(x) / n
+		var sq := 0.0
+		for x in diffs:
+			sq += (float(x) - mean) * (float(x) - mean)
+		parts.append("%s %+5.1f (se %.1f) pts" % ["win" if col == 1 else "hp lost", mean, sqrt(sq / (n - 1) / n) if n > 1 else 0.0])
+	return "  vs none: " + ", ".join(parts)
 
 
 func _cell(r: Array) -> String:
@@ -251,27 +326,27 @@ func _report(rows: Dictionary) -> void:
 						continue
 					var d := ""
 					if s != "none" and not base.is_empty():
-						d = "  vs none: win %+5.1f pts, hp lost %+5.1f pts" % [100.0 * (float(r[1]) - float(base[1])) / float(r[0]), 100.0 * (float(r[2]) - float(base[2])) / float(r[0])]
+						d = _change([["%s|%d|%s|%s" % [cls, level, kind, s], "%s|%d|%s|none" % [cls, level, kind]]])
 					print("   %-5s %s%s" % [s, _cell(r), d])
 		# all classes together, per setup and level, and the necromancer against the rest
 		print("-- all classes, by level --")
 		for level in _levels:
 			for s in _setups:
 				var sum := [0, 0, 0.0, 0, 0, 0]
-				var none := [0, 0, 0.0, 0, 0, 0]
+				var keys: Array = []
 				for cls in _classes:
 					var r: Array = rows.get("%s|%d|%s|%s" % [cls, level, kind, s], [])
 					var b: Array = rows.get("%s|%d|%s|none" % [cls, level, kind], [])
 					if r.is_empty() or b.is_empty():
 						continue
+					keys.append(["%s|%d|%s|%s" % [cls, level, kind, s], "%s|%d|%s|none" % [cls, level, kind]])
 					for i in 6:
 						sum[i] += r[i]
-						none[i] += b[i]
 				if int(sum[0]) == 0:
 					continue
 				var d := ""
 				if s != "none":
-					d = "  vs none: win %+5.1f pts, hp lost %+5.1f pts" % [100.0 * (float(sum[1]) - float(none[1])) / float(sum[0]), 100.0 * (float(sum[2]) - float(none[2])) / float(sum[0])]
+					d = _change(keys)
 				print("level %-3d %-5s %s%s" % [level, s, _cell(sum), d])
 		print("-- every class: no allies -> 2 kept creatures (the necromancers: 2 kept + all the dead they may hold, k2+dc), win share / hp lost --")
 		for level in _levels:
