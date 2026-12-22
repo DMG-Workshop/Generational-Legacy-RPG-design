@@ -483,7 +483,7 @@ static func _house_name(d: GameDynasty, kind: String, id: String) -> String:
 
 
 static func offer_line(c: GameHeir, o: Dictionary) -> String:
-	return text("offer", {"house": o["name"], "terms": text("terms_" + str(o["terms"]), {"gold": GameText.num(int(o["gold"]))}), "heart": text("ask_" + str(o["heart"]), {"name": c.name})})
+	return text("offer", {"house": GameText.cap_first(str(o["name"])), "terms": text("terms_" + str(o["terms"]), {"gold": GameText.num(int(o["gold"]))}), "heart": text("ask_" + str(o["heart"]), {"name": c.name})})
 
 
 ## Promises `c` to a house that offers. Returns {ok, message}.

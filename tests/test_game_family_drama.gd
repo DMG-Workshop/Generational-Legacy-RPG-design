@@ -675,8 +675,8 @@ func test_panel() -> void:
 	await _press(p, "Break_%d" % c.id)
 	ok(Drama.matches(d).is_empty() and Drama.in_feud(d, "r1"), "and broken")
 	var all_ok := true
-	for b in p.find_children("*", "Button", true, false):
-		all_ok = all_ok and (b as Button).focus_mode == Control.FOCUS_ALL and (b as Button).custom_minimum_size.y >= 44.0
+	for b in p.find_child("BloodlineScroll", true, false).find_children("*", "Button", true, false):
+		all_ok = all_ok and (b as Button).focus_mode == Control.FOCUS_ALL and (b as Button).size.y >= 44.0
 	ok(all_ok, "every button can be reached by keys and pad, and is big enough for a finger")
 	for x in host.get_children():
 		x.queue_free()

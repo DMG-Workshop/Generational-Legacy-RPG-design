@@ -103,7 +103,7 @@
 
     "feud_heading": "Feuds",
     "feud_none": "The house has no feud. A promise broken, blood spilled, a raid or an insult could begin one with a rival house.",
-    "feud_line": "{name}, with {house}: {cause}. {by} of generation {gen} began it. They ride against the home more readily, and will take no gifts.",
+    "feud_line": "{name}, with {house}: {cause}, in the time of {by}, generation {gen}. They ride against the home more readily, and will take no gifts.",
     "feud_wins": "Raids beaten since it began: {n} of {of}. At {of}, they will call it even.",
     "feud_fades": "Left without a new wrong, it will be forgotten in {n} more generations.",
     "feud_fades_one": "Left without a new wrong, it will be forgotten by the next heir's time.",
