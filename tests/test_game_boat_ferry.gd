@@ -41,6 +41,7 @@ func _run() -> void:
 	test_crew()
 	test_crew_at_their_post()
 	test_crew_saved()
+	test_in_at_once()
 	for g in range(0, GameFarLand.CURRENT + 1):
 		for sd in SEEDS:
 			test_lanes(sd, g)
@@ -177,6 +178,50 @@ func test_crew_at_their_post() -> void:
 	GameCompanions.set_order(d, "bren_cask", "guard")
 	s.board_boat()
 	ok(not s.companions[0].has("aboard"), "a companion told to guard the shore stays at their post")
+
+
+## Straight from the boat (stepped ashore, sailed far, or off the ferry) through a door, with no tick between: nobody is still in the boat, the
+## party is on a dungeon's floor, a creature too big for a building waits by its door, and all are with the heir outside again.
+func test_in_at_once() -> void:
+	for way in ["ashore", "voyage", "ferry"]:
+		for space in ["world/goblin_warrens", "world/hearthmere/forge"]:
+			var what := "%s, %s" % [way, space]
+			var d := _fresh()
+			_companion(d, "bren_cask")
+			_kept(d, "wolf", "Ash")
+			var ogre := _kept(d, "ogre", "Brakk")
+			var s := _at_harbour(d, "brinehaven", "" if way == "ferry" else "cutter")
+			s.step(1)
+			if way != "ferry":
+				s.board_boat()
+				ok(s.kept_walkers.size() == 2 and s.kept_walkers.all(func(a): return a.has("aboard")), "%s: the creatures ride in her" % what)
+			if way == "ashore":
+				ok(bool(s.disembark_boat()["ok"]), "%s: they step ashore" % what)
+			elif way == "voyage":
+				ok(bool(s.sail_far(GameBoat.far_voyages(s)["rows"][0])["ok"]), "%s: they sail" % what)
+			else:
+				ok(bool(s.take_ferry(GameBoat.ferries(s)[0])["ok"]), "%s: the ferry goes" % what)
+			d.battle = null
+			var door: Dictionary = GameSpaces.space(space)["door"]
+			s.heir = Vector2i(int(door["x"]), int(door["z"]))
+			s.use()
+			ok(s.space == space, "%s: the heir goes in" % what)
+			if s.space != space:
+				continue
+			s.denizens.clear()
+			for i in 5:
+				var building := s.in_building()
+				ok(s.kept_walkers.size() == (1 if building else 2) and s.kept_waiting.size() == (1 if building else 0), "%s: the creatures come in, a big one not into a building" % what)
+				ok((s.companions + s.kept_walkers + s.kept_waiting).all(func(a): return not a.has("aboard")), "%s: nobody is still in the boat" % what)
+				ok(s.kept_walkers.all(func(a): return s.floor_ok(float(a["x"]), float(a["z"]))), "%s: each on the floor" % what)
+				if GameDungeons.is_dungeon(space):
+					ok(s.companions.size() == 1 and s.floor_ok(float(s.companions[0]["x"]), float(s.companions[0]["z"])), "%s: the companion too" % what)
+				s.step(1)
+			s.leave()
+			s.creatures.clear()
+			s.step(1)
+			ok(s.space == "world" and s.kept_walkers.size() == 2 and s.kept_walkers.any(func(a): return int(a["cid"]) == ogre), "%s: both walk with the heir again" % what)
+			ok((s.companions + s.kept_walkers).all(func(a): return not a.has("aboard")), "%s: on their own feet" % what)
 
 
 func test_crew_saved() -> void:
