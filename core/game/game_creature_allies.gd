@@ -53,6 +53,12 @@ static func cap(_d: GameDynasty = null) -> int:
 	return int(setting("max_following"))
 
 
+## The share of the foes' blows each standing creature draws off a heir of this class (`draws`), over what any ally draws
+## (balance companion_heir_target_chance); 0 for a class not named there.
+static func draws(class_id: String) -> float:
+	return float((setting("draws") as Dictionary).get(class_id, 0.0))
+
+
 ## The kept creatures the player has sent along, in roster order (whether or not they can fight just now).
 static func following(d: GameDynasty) -> Array:
 	return d.roster.filter(func(e): return bool(e.get("follows", false)))
@@ -441,7 +447,7 @@ static func validate() -> Array:
 		if not dat.has(k):
 			return ["allies.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["max_following", "min_mood", "power", "foe_hp", "rest_years", "class", "race", "reference", "shape_weight", "shape_min", "shape_max", "default_style", "xp_win", "xp_other", "xp_per_level", "max_level", "growth"]:
+	for k in ["max_following", "min_mood", "power", "foe_hp", "draws", "rest_years", "class", "race", "reference", "shape_weight", "shape_min", "shape_max", "default_style", "xp_win", "xp_other", "xp_per_level", "max_level", "growth"]:
 		if not s.has(k):
 			return ["allies.json: settings.%s is missing" % k]
 	if int(s["max_following"]) < 1:
@@ -452,6 +458,12 @@ static func validate() -> Array:
 		bad.append("allies.json: power must be above 0 and at most 2")
 	if float(s["foe_hp"]) < 0.0 or float(s["foe_hp"]) > 2.0:
 		bad.append("allies.json: foe_hp is from 0 to 2")
+	for cid in s["draws"]:
+		if not GameData.classes.has(str(cid)):
+			bad.append("allies.json: draws names '%s', which is not a class" % cid)
+		var off := float(s["draws"][cid])
+		if off <= 0.0 or off * float(s["max_following"]) >= float(GameData.bal("companion_heir_target_chance")):
+			bad.append("allies.json: draws.%s must be above 0, and max_following creatures must leave the heir some of the foes' blows" % cid)
 	if float(s["rest_years"]) <= 0.0:
 		bad.append("allies.json: rest_years must be above 0")
 	if not GameData.classes.has(str(s["class"])):

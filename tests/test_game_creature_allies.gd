@@ -37,6 +37,7 @@ func _run() -> void:
 	test_body()
 	test_joining()
 	test_acting()
+	test_draws()
 	test_round()
 	test_falling()
 	test_saving()
@@ -95,6 +96,10 @@ func test_data() -> void:
 	GameCreatureAllies._cache = keep.duplicate(true)
 	GameCreatureAllies._cache["style_tags"].append({"tag": "sleepy", "style": "pack"})
 	ok(not GameCreatureAllies.validate().is_empty(), "an unknown behaviour tag is refused")
+	for wrong in [{"wizzard": 0.1}, {"mage": -0.1}, {"mage": 0.0}, {"mage": 0.3}]:
+		GameCreatureAllies._cache = keep.duplicate(true)
+		GameCreatureAllies._cache["settings"]["draws"] = wrong
+		ok(not GameCreatureAllies.validate().is_empty(), "draws %s is refused" % str(wrong))
 	GameCreatureAllies._cache = keep
 	ok(GameCreatureAllies.style_of("wolf") == "pack", "a wolf hunts with the party (it swarms)")
 	ok(GameCreatureAllies.style_of("harpy") == "timid", "a harpy holds back when hurt (a coward)")
@@ -230,6 +235,42 @@ func test_acting() -> void:
 		turns += 1
 	ok(struck, "the wolf lands blows of its own")
 	ok(b.log.any(func(l): return str(l).contains("Ash")), "the log names it")
+
+
+## How often the foes of a heir of `cls`, with a hireling and `creatures` wolves standing, swing at the heir (of `n` picks),
+## and where the dice stand after.
+func _picks(cls: String, creatures: int, n: int, fallen: int = 0) -> Array:
+	var d := GameDynasty.new_game(7, "Tess", cls, "faetouched", "human")
+	_hire(d, "bren_cask")
+	for i in creatures:
+		GameCreatureAllies.set_follow(d, int(_kept(d, "wolf", "Wolf %d" % i)["id"]), true)
+	var b := d.start_encounter(["wolf", "wolf"], "", 1.0, [12, 12])
+	for i in fallen:
+		b.allies[1 + i].hp = 0
+	b.rng.seed = 99
+	var at := 0
+	for i in n:
+		if b._enemy_target() == -1:
+			at += 1
+	return [float(at) / n, b.rng.state]
+
+
+## `draws`: a mage's creatures stand before it, each standing one taking its share of the foes' blows off the heir. Nobody else's
+## fight changes, nor a mage's with hirelings only, nor once the creatures have fallen.
+func test_draws() -> void:
+	var plain := float(GameData.bal("companion_heir_target_chance"))
+	var off := GameCreatureAllies.draws("mage")
+	ok(off > 0.0 and GameCreatureAllies.draws("warrior") == 0.0, "a mage's creatures draw blows off it, a warrior's draw as any ally")
+	for row in [["mage", 0, 0, plain], ["mage", 1, 0, plain - off], ["mage", 2, 0, plain - 2.0 * off], ["mage", 2, 1, plain - off], ["mage", 2, 2, plain],
+			["warrior", 2, 0, plain], ["necromancer", 2, 0, plain]]:
+		var got: float = _picks(row[0], row[1], 4000, row[2])[0]
+		ok(absf(got - float(row[3])) < 0.03, "%s with %d creatures (%d fallen): %.3f of the blows are aimed at the heir, for %.3f" % [row[0], row[1], row[2], got, row[3]])
+	# with no creature standing the rule draws no die and moves no blow
+	var keep := GameCreatureAllies._cache.duplicate(true)
+	var with_rule := [_picks("mage", 0, 200), _picks("warrior", 2, 200)]
+	GameCreatureAllies._cache["settings"]["draws"] = {}
+	ok(with_rule == [_picks("mage", 0, 200), _picks("warrior", 2, 200)], "without it, a mage with hirelings and a warrior with creatures are struck just the same")
+	GameCreatureAllies._cache = keep
 
 
 func test_round() -> void:
