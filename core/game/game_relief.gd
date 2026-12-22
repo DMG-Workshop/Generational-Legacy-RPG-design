@@ -8,6 +8,12 @@ extends RefCounted
 const PATH := "res://data/world/relief.json"
 
 static var _cache: Dictionary = {}
+## What `drawn_biome` worked out ("" is the tile's own biome), by GameWorldGen.tile_key, for one seed: the minimap and the views ask for the
+## same tiles again and again. Read and written on the main thread only (a worker works it out afresh); GameWorldGen lets it go with its
+## indexes, when the places change (forget_drawn).
+static var _drawn: Dictionary = {}
+static var _drawn_seed := 0
+const DRAWN_KEEP := 65536
 
 
 static func data() -> Dictionary:
@@ -73,10 +79,31 @@ static func kind(tile: Dictionary) -> String:
 ## into tongues and outlying patches. Only the biomes of `ragged.biomes` trade places (never the sea or a beach), and a place's own ground
 ## is drawn as it is, the steps growing to full over `calm` tiles beyond it.
 static func drawn_biome(seed_value: int, x: int, z: int, biome: String) -> String:
+	if biome not in data()["ragged"]["biomes"] or not GameWorldGen.in_home(x, z):
+		return biome
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return _borrowed(seed_value, x, z, biome)
+	if _drawn_seed != seed_value or _drawn.size() >= DRAWN_KEEP:
+		_drawn.clear()
+		_drawn_seed = seed_value
+	var key := GameWorldGen.tile_key(x, z)
+	var known: Variant = _drawn.get(key)
+	if known == null:
+		var look := _borrowed(seed_value, x, z, biome)
+		known = "" if look == biome else look
+		_drawn[key] = known
+	return biome if known == "" else str(known)
+
+
+## Lets go of what `drawn_biome` remembers (the places of the world changed).
+static func forget_drawn() -> void:
+	_drawn.clear()
+
+
+## `drawn_biome` of an inland tile of the home map, worked out.
+static func _borrowed(seed_value: int, x: int, z: int, biome: String) -> String:
 	var r: Dictionary = data()["ragged"]
 	var list: Array = r["biomes"]
-	if not GameWorldGen.in_home(x, z) or biome not in list:
-		return biome
 	var near: Dictionary = GameWorldGen.nearest_anchor(float(x), float(z))
 	var fade := clampf((float(near["dist"]) - float(near["anchor"]["radius"])) / float(r["calm"]), 0.0, 1.0)
 	if fade <= 0.0:
