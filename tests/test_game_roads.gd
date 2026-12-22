@@ -26,6 +26,7 @@ func _run() -> void:
 	GameData.load_all()
 	test_data()
 	test_land_unchanged()
+	test_clear_ways()
 	test_roads()
 	test_pace()
 	test_trails()
@@ -107,6 +108,43 @@ func test_land_unchanged() -> void:
 	ok(snap.call() == before, "the land answers as it did after the roads were asked")
 	ok(d.rng.state == rng, "no die of the dynasty's is drawn")
 	ok(JSON.stringify(d.to_dict()).find("road") < 0 and JSON.stringify(d.to_dict()).find("caravan") < 0 and JSON.stringify(d.to_dict()).find("camp") < 0, "and nothing of it is saved")
+
+
+## Nothing stands on a road of the home map in a new game (world generation 2); an older game keeps what grew there.
+func test_clear_ways() -> void:
+	var seen := [Vector2i(299, 189), Vector2i(275, 197), Vector2i(270, 198)]   # (the oaks seen on the trails near Hearthmere, seed 77)
+	for sd in [77, 7, 12]:
+		var d := _fresh(sd)
+		ok(d.world_gen >= GameRoads.CLEAR_GEN, "a new game clears its roads")
+		var roads: Array = []
+		var grown: Array = []
+		var blocked := 0
+		var ground := GamePath.world_ground(d)
+		for z in GameWorldGen.home_size():
+			for x in GameWorldGen.home_size():
+				if not GameRoads.on_road(d, x, z):
+					continue
+				roads.append(Vector2i(x, z))
+				var t := GameWorldGen.tile(d, x, z)
+				if not (t["node"] as Dictionary).is_empty():
+					grown.append(Vector2i(x, z))
+				if not GameTown.street_at(x, z) and not GameGates.blocks(d, x, z) and bool(ground["surface"].call(x, z)["block"]):
+					blocked += 1
+		ok(roads.size() > 3000 and grown.is_empty() and blocked == 0, "seed %d: nothing grows on any of %d road tiles and none is blocked (%d grown, %d blocked: %s)" % [sd, roads.size(), grown.size(), blocked, str(grown.slice(0, 5))])
+		var built := roads.filter(func(t): return GameWildsSites.glyph_at(d, t.x, t.y) != "")
+		ok(built.is_empty(), "seed %d: nor is a cottage, a camp or a ruin of the wilds set across one (%s)" % [sd, str(built.slice(0, 5))])
+		if sd != 77:
+			continue
+		for t in seen:
+			ok(GameRoads.on_road(d, t.x, t.y) and (GameWorldGen.tile(d, t.x, t.y)["node"] as Dictionary).is_empty(), "no oak on the trail at %s" % str(t))
+		var old := _fresh(sd)
+		old.world_gen = 1   # (a save from before the roads were cleared: the same land, the same oaks)
+		GameWorldGen.sync(old)
+		for t in seen:
+			ok(str((GameWorldGen.tile(old, t.x, t.y)["node"] as Dictionary).get("kind", "")) == "oak_tree", "an older game keeps the oak at %s" % str(t))
+		var back := GameDynasty.from_dict(old.to_dict())
+		ok(back.world_gen == 1, "and loads as it was")
+		GameWorldGen.sync(d)
 
 
 func test_roads() -> void:

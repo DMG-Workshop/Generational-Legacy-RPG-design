@@ -67,6 +67,47 @@ static func kind(tile: Dictionary) -> String:
 	return biome
 
 
+## The biome the ground of a tile is drawn as (look only: GameWorldGen's biome, and all that follows it, is untouched). On the home map
+## the biomes meet where the nearest place changes, in long lines that are nearly straight; so near such a border a tile is drawn as the
+## land a keyed, wandering step away (`ragged`: up to `reach` tiles at `scale`, with a speckle of `speckle` tiles), which breaks the line
+## into tongues and outlying patches. Only the biomes of `ragged.biomes` trade places (never the sea or a beach), and a place's own ground
+## is drawn as it is, the steps growing to full over `calm` tiles beyond it.
+static func drawn_biome(seed_value: int, x: int, z: int, biome: String) -> String:
+	var r: Dictionary = data()["ragged"]
+	var list: Array = r["biomes"]
+	if not GameWorldGen.in_home(x, z) or biome not in list:
+		return biome
+	var near: Dictionary = GameWorldGen.nearest_anchor(float(x), float(z))
+	var fade := clampf((float(near["dist"]) - float(near["anchor"]["radius"])) / float(r["calm"]), 0.0, 1.0)
+	if fade <= 0.0:
+		return biome
+	var scale := float(r["scale"])
+	var reach := float(r["reach"])
+	var speckle := float(r["speckle"])
+	var dx := (GameWorldGen._fbm(seed_value, 131, x, z, scale, 3) - 0.5) * 2.0 * reach + (GameWorldGen._lat(seed_value, 181, x, z) - 0.5) * 2.0 * speckle
+	var dz := (GameWorldGen._fbm(seed_value, 157, x, z, scale, 3) - 0.5) * 2.0 * reach + (GameWorldGen._lat(seed_value, 183, x, z) - 0.5) * 2.0 * speckle
+	var ox := x + int(round(dx * fade))
+	var oz := z + int(round(dz * fade))
+	if (ox == x and oz == z) or not GameWorldGen.in_home(ox, oz):
+		return biome
+	var other := GameWorldGen.biome_at(seed_value, ox, oz)
+	return other if other in list else biome
+
+
+## `tile` (GameWorldGen.tile's, or {biome, height, water, body, depth}) as it is drawn at (x, z): the same, with `drawn_biome`'s biome on
+## dry ground. `kind` of it is the ground's look.
+static func drawn(seed_value: int, x: int, z: int, tile: Dictionary) -> Dictionary:
+	if bool(tile.get("water", false)):
+		return tile
+	var biome := str(tile.get("biome", "plains"))
+	var look := drawn_biome(seed_value, x, z, biome)
+	if look == biome:
+		return tile
+	var out := tile.duplicate()
+	out["biome"] = look
+	return out
+
+
 static func validate() -> Array:
 	var bad: Array = []
 	var dat: Dictionary = data()
@@ -76,8 +117,17 @@ static func validate() -> Array:
 	for k in ["steps", "step_gain", "slope_k", "alt_gain", "alt_span", "alt_mid", "deep_depth", "lake_deep", "snow_line", "snow_biomes"]:
 		if not s.has(k):
 			bad.append("relief.json: settings.%s is missing" % k)
+	var r: Dictionary = dat.get("ragged", {})
+	for k in ["biomes", "reach", "scale", "speckle", "calm"]:
+		if not r.has(k):
+			bad.append("relief.json: ragged.%s is missing" % k)
 	if not bad.is_empty():
 		return bad
+	if float(r["reach"]) < 0.0 or float(r["reach"]) > 64.0 or float(r["speckle"]) < 0.0 or float(r["speckle"]) > 8.0 or float(r["scale"]) < 1.0 or float(r["calm"]) < 1.0:
+		bad.append("relief.json: ragged needs a reach of 0 to 64, a speckle of 0 to 8 and a scale and calm of at least 1")
+	for b in r["biomes"]:
+		if not GameWorldGen.data()["biomes"].has(str(b)) or str(b) in ["ocean", "coast"]:
+			bad.append("relief.json: ragged.biomes names '%s', which is no inland biome" % b)
 	if int(s["steps"]) < 1 or int(s["steps"]) > 8:
 		bad.append("relief.json: steps must be 1 to 8")
 	if float(s["step_gain"]) <= 0.0 or float(s["step_gain"]) * float(s["steps"]) >= 1.0:

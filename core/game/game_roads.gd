@@ -146,6 +146,19 @@ static func far_way(x: int, z: int) -> bool:
 	return GameWorldGen.road_distance(float(x), float(z)) <= setting("far_clear")
 
 
+## The world generation (GameDynasty.world_gen) from which nothing stands on a road of the home map.
+const CLEAR_GEN := 2
+
+
+## Whether a tile of the home map is a road's cleared way in a game of world generation CLEAR_GEN on: within `home_clear` tiles of a
+## road's line (every tile drawn as a trail, and the gaps its ragged edge leaves), or a street of a planned town. Nothing stands there
+## (GameWorldGen.node_at). Older games keep what grew on their roads.
+static func home_way(d: GameDynasty, x: int, z: int) -> bool:
+	if d.world_gen < CLEAR_GEN or not GameWorldGen.in_home(x, z):
+		return false
+	return GameWorldGen.road_distance(float(x), float(z)) <= setting("home_clear") or GameTown.street_at(x, z)
+
+
 ## Whether the ground a tile is on is a far dungeon's (GameFarPlaces: a runtime place of the kind "dungeon").
 static func _far_dungeon_ground(x: int, z: int) -> bool:
 	var a: Dictionary = GameWorldGen.nearest_anchor(float(x), float(z))["anchor"]
@@ -416,7 +429,7 @@ static func validate() -> Array:
 		if not dat.has(k):
 			return ["roads.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["half_width", "wobble", "pace", "gap", "side", "search", "tag_range", "tag_merge", "read_reach", "cross_min_gap", "lines_max", "far_clear"]:
+	for k in ["half_width", "wobble", "pace", "gap", "side", "search", "tag_range", "tag_merge", "read_reach", "cross_min_gap", "lines_max", "far_clear", "home_clear"]:
 		if not s.has(k) or typeof(s[k]) not in [TYPE_INT, TYPE_FLOAT]:
 			bad.append("roads.json: settings.%s must be a number" % k)
 	if not bad.is_empty():
@@ -429,6 +442,8 @@ static func validate() -> Array:
 		bad.append("roads.json: gap, side and search must be at least 1 and lines_max at least 2")
 	if float(s["far_clear"]) < float(s["half_width"]) + float(s["wobble"]) * 0.5 or float(s["far_clear"]) > float(GameWorldGen.setting("water")["road_width"]) + 1.0:
 		bad.append("roads.json: far_clear must cover the road (half_width and half the wobble) and keep within a tile of a ford's road_width")
+	if float(s["home_clear"]) < float(s["half_width"]) + float(s["wobble"]) * 0.5 or float(s["home_clear"]) > float(s["far_clear"]):
+		bad.append("roads.json: home_clear must cover the road (half_width and half the wobble) and be no wider than far_clear")
 	if float(s["tag_merge"]) < 1.0 or float(s["tag_merge"]) > float(s["tag_range"]) * 2.0:
 		bad.append("roads.json: tag_merge must be at least 1 and at most twice tag_range")
 	if float(s["tag_range"]) < 1.0 or float(s["read_reach"]) < 1.0:

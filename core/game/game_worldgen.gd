@@ -50,8 +50,9 @@ static var _link_memo_seed := -1
 static var _link_memo_gen := -1
 const LINK_MEMO_KEEP := 8192
 ## The world generation a new game gets (GameDynasty.world_gen): 0 is the authored home map (old saves), 1 the home map made from the seed
-## (GameHomeLand: places, coast, rivers and lakes laid out per seed).
-const WORLD_GEN := 1
+## (GameHomeLand: places, coast, rivers and lakes laid out per seed), 2 the same land as 1 with nothing standing on the roads
+## (GameRoads.home_way).
+const WORLD_GEN := 2
 static var _gen := 0                    # the world generation in force (use_world): what anchors(), roads() and the land answer for
 static var _gen_seed := 0               # and the seed it is in force for (generation 1 lays the places out by it)
 
@@ -1145,11 +1146,14 @@ static func in_authored_ground(x: int, z: int) -> bool:
 
 
 ## The node on a tile: {kind, name, material, amount} or {}. Placed from the biome's table and a clumping noise; never on
-## water, never on a town's or dungeon's cleared ground, and never on the way of a far road (GameRoads.far_way). An outcrop is
+## water, never on a town's or dungeon's cleared ground, never on the way of a far road (GameRoads.far_way) and, from world generation 2,
+## never on a road of the home map (GameRoads.home_way). An outcrop is
 ## shown only where the mining ground has ore within a few cells of the surface, and its material is that ore.
 static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) -> Dictionary:
 	if water or biome == "ocean" or in_anchor_ground(x, z) or GameWalls.cleared(x, z) or GameRoads.far_way(x, z):
 		return {}   # (a town's wall and the way through each of its gates are free of trees too, and so is a far road: GameRoads.far_way)
+	if GameRoads.home_way(d, x, z):
+		return {}   # (nor on the home map's trails and town streets, in a game of world generation 2)
 	var seed_value := d.seed_value
 	var table: Dictionary = data()["biomes"][biome]["nodes"]
 	var total := 0.0

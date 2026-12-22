@@ -92,7 +92,7 @@ func test_old_save() -> void:
 	ok(s.heir == Vector2i(int(GameWorldGen.anchor(back.world.location)["x"]), int(GameWorldGen.anchor(back.world.location)["z"])) or not GameWorldGen.water_at(77, s.heir.x, s.heir.y), "the heir of an old save starts on dry land at home")
 	# going back to the new game's world puts its own places back
 	GameWorldGen.sync(d)
-	ok(GameWorldGen.world_gen() == 1 and Vector2i(int(GameWorldGen.anchor("hearthmere")["x"]), int(GameWorldGen.anchor("hearthmere")["z"])) != authored("hearthmere"), "going back to the new game puts its own places back")
+	ok(GameWorldGen.world_gen() == GameWorldGen.WORLD_GEN and Vector2i(int(GameWorldGen.anchor("hearthmere")["x"]), int(GameWorldGen.anchor("hearthmere")["z"])) != authored("hearthmere"), "going back to the new game puts its own places back")
 	# a real save from before (a fixture written by an old build): the authored world, tile for tile, and the save stays without the field
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/old_save_pr4_life.json"))
 	var fx := GameDynasty.from_dict(raw)

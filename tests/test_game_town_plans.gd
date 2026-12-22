@@ -672,7 +672,7 @@ func _layouts(gen: int) -> Dictionary:
 			var dry := Callable() if gen < 2 else func(t: Vector2i) -> bool: return t.x < 24
 			parts.append(_canon(GameTownPlan.make(sd, str(c[0]), c[1], services, bool(c[2]), bool(c[3]), reserve, dry, gen)))
 	out["make"] = "\n".join(parts).md5_text()
-	for world in ([0] if gen < 2 else [0, GameWorldGen.WORLD_GEN]):
+	for world in ([0] if gen < 2 else [0, 1, 2]):   # (2 is 1's land with the roads cleared: the same layouts)
 		parts = []
 		for sd in [5, 77, 1234]:
 			GameWorldGen.use_world(sd, world)
@@ -715,9 +715,9 @@ func _far_layouts(gen: int, blocks: Array) -> String:
 ## old generation.
 const PLAN_DIGESTS := {
 	1: {"make": "23d1004101c005a22aa9f99b4661de1e", "home_w0": "24eea2a47101f72ef11ddff60f946f1a", "far": "f602a22435ebc779e411bd30b22b9d3b"},
-	2: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940", "far_f2": "362c164df6add2817a8a70a573b00940"},
+	2: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "home_w2": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940", "far_f2": "362c164df6add2817a8a70a573b00940"},
 	# 3 lays the towns out as 2 does (only the far land along the far roads differs, GameFarPlaces.ROADS_GEN): the same digests
-	3: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940", "far_f2": "362c164df6add2817a8a70a573b00940"},
+	3: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "home_w2": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940", "far_f2": "362c164df6add2817a8a70a573b00940"},
 }
 
 
@@ -730,7 +730,7 @@ func test_generations_pinned() -> void:
 		var want: Dictionary = PLAN_DIGESTS[gen]
 		for k in got:
 			print("PLAN DIGEST gen %d %s: %s" % [gen, k, got[k]])
-			ok(want.get(k, "") == got[k], "town_gen %d: %s laid out as when it came in (%s); a change to how towns are laid out is a new town_gen" % [gen, {"make": "a plan made from fixed roads", "home_w0": "the home towns on the authored map", "home_w1": "the home towns on a map laid out from the seed", "far": "the far towns", "far_f1": "the far towns on far land generation 1", "far_f2": "the far towns on a new game's far land (generation 2)"}[k], got[k]])
+			ok(want.get(k, "") == got[k], "town_gen %d: %s laid out as when it came in (%s); a change to how towns are laid out is a new town_gen" % [gen, {"make": "a plan made from fixed roads", "home_w0": "the home towns on the authored map", "home_w1": "the home towns on a map laid out from the seed", "home_w2": "the home towns on a map with its roads cleared", "far": "the far towns", "far_f1": "the far towns on far land generation 1", "far_f2": "the far towns on a new game's far land (generation 2)"}[k], got[k]])
 	ok(not PLAN_DIGESTS.has(GameTownPlan.CURRENT + 1), "no generation past GameTownPlan.CURRENT is pinned")
 	_dyn(5)
 

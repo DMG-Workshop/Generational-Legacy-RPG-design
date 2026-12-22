@@ -18,6 +18,8 @@ const FIRST_PLANS := {5: 1554432082, 1234: 1955961087, 77: 1641745562}
 # And over a new game's home map, the places, land and water laid out from the seed (world generation 1) and the towns too: taken when it was
 # made. Regenerate (only for a change to how the home map is laid out) from this suite's "SEEDED DIGEST" lines.
 const SEEDED := {5: 1626242179, 1234: 254420955, 77: 877889192}
+# The same with world generation 2 (a new game's: nothing stands on the roads).
+const SEEDED_CLEAR := {5: 1249494892, 1234: 543941490, 77: 1604661378}
 
 var fails := 0
 var checks := 0
@@ -111,9 +113,13 @@ func test_locked() -> void:
 		ok(first == int(FIRST_PLANS[sd]), "seed %d, the first town plans (town_gen 1): every answer of the places is what it was when town plans came in (%d)" % [sd, first])
 	GameTownPlan.use(5, 0)
 	for sd in SEEDED:
-		var seeded := _home_digest(sd, 9, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		var seeded := _home_digest(sd, 9, GameTownPlan.CURRENT, 1)
 		print("SEEDED DIGEST ", sd, " ", seeded)
 		ok(seeded == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): every answer of the places is what the index gave when it was made (%d)" % [sd, seeded])
+	for sd in SEEDED_CLEAR:
+		var cleared := _home_digest(sd, 9, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		print("SEEDED_CLEAR DIGEST ", sd, " ", cleared)
+		ok(cleared == int(SEEDED_CLEAR[sd]), "seed %d, world generation 2 (nothing on the roads): every answer of the places is what it was when the roads were cleared (%d)" % [sd, cleared])
 	GameTownPlan.use(5, 0)
 
 
