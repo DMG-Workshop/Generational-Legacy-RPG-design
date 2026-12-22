@@ -40,8 +40,9 @@ const MAX_COMMANDS := 200000
 ##   raise {foe}, release {id}                                        a necromancer raises one of a won fight's slain (the foe's index in the fight, as GameRaiseDead.offer lays them out) or lets a servant go
 ##   disarm {place, trap}                                             try a dungeon trap the heir can notice (GameDungeons.disarm; where the heir stands is not replayed)
 ##   undead_toll, undead_wait                                         pay a town gate's fee for the dead waiting outside, or send them out again (GameUndeadWelcome)
+##   pair {id, mate}, name_line {id, name}                            choose the two kept creatures that breed (mate 0: the ranch's pick), or name a bloodline
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "disarm"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -424,6 +425,12 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 			if why_wait != "":
 				return _no(why_wait)
 			GameUndeadWelcome.leave_outside(d)
+		"pair":
+			if not _int(cmd.get("id")) or not _int(cmd.get("mate")) or not GameBreeding.set_mate(d, int(cmd["id"]), int(cmd["mate"])):
+				return _no(GameMessages.text("life", "not_a_choice"))
+		"name_line":
+			if not _int(cmd.get("id")) or typeof(cmd.get("name")) != TYPE_STRING or not GameBreeding.set_line_name(d, int(cmd["id"]), str(cmd["name"])):
+				return _no(GameMessages.text("life", "not_a_choice"))
 		"clock":
 			if (typeof(cmd.get("seconds")) != TYPE_FLOAT and typeof(cmd.get("seconds")) != TYPE_INT) or not is_finite(float(cmd["seconds"])) or float(cmd["seconds"]) <= 0.0:
 				return _no(GameMessages.text("life", "not_a_time"))
