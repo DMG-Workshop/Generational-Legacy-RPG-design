@@ -39,6 +39,7 @@ func _run() -> void:
 	test_cells()
 	test_place()
 	test_levels()
+	test_cleared_fill()
 	await test_screen()
 	print("tile view tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -201,6 +202,42 @@ func test_levels() -> void:
 	ok(not TileView.validate().is_empty(), "a shade of nothing is caught")
 	TileView.settings()["below_shade"] = keep
 	ok(TileView.validate().is_empty(), "and putting it back clears it")
+	v.free()
+
+
+## Going in or out of a building (or a cave) drops every chunk: the next view fills what the screen shows whole, whatever the budget,
+## so no part of it is drawn black while the world waits.
+func test_cleared_fill() -> void:
+	var d := _dyn()
+	var v := TileView.new()
+	v.setup(d)
+	root.add_child(v)
+	var half := Vector2(16, 9)
+	v.show_view(Vector2(64, 64), half)
+	v.fill_budget = 2
+	var forge := "world/hearthmere/forge"
+	var cells := GameInterior.cells(forge)
+	v.set_interior(forge, cells)
+	v.show_view(Vector2.ZERO, half)
+	var n := int(TileView.settings()["chunk"])
+	var blank: Array = []
+	var negative := 0
+	for k in cells:
+		var t := GameInterior._parse(k)
+		var c := TileView.chunk_of(t.x, t.y)
+		if t.x < 0 or t.y < 0:
+			negative += 1
+		if not v.layers.has(c) or (v.layers[c] as TileMapLayer).get_cell_source_id(t - c * n) == -1:
+			blank.append(k)
+	ok(negative > 0, "the forge reaches past (0, 0), into other chunks than the door's")
+	ok(blank.is_empty(), "every cell of the forge is drawn in the first view inside: %d blank" % blank.size())
+	v.set_interior("", {})
+	v.show_view(Vector2(64, 64), half)
+	var missing := 0
+	for c in TileView.wanted(Vector2(64, 64), half, 0):
+		if not v.layers.has(c):
+			missing += 1
+	ok(missing == 0, "and coming out the screen is whole at once: %d chunks missing" % missing)
 	v.free()
 
 

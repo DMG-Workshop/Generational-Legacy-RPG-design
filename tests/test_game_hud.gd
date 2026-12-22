@@ -6,6 +6,7 @@
 ## Run: godot --headless --path . -s res://tests/test_game_hud.gd
 extends SceneTree
 
+const Shots := preload("res://tools/screenshots.gd")
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PaneKit := preload("res://ui/play/pane_kit.gd")
@@ -46,6 +47,7 @@ func _run() -> void:
 	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	GameDynasty.save_path = "user://test_hud_save.json"
 	test_minimap()
+	test_ground_line()
 	test_icons()
 	await test_hud()
 	await test_figure_and_pack()
@@ -103,6 +105,62 @@ func test_icons() -> void:
 	ok(not ItemIcon.validate().is_empty(), "a glyph with the wrong rows is found")
 	ItemIcon.data()["glyphs"]["sword"] = broken
 	ok(ItemIcon.validate().is_empty(), "and the data is whole again after")
+
+
+## What the nearby map says under its picture where no place line stands: the town the heir is in (a home town's, an old save's
+## round-walled one, a far town's), and open ground only outside them.
+func test_ground_line() -> void:
+	var d := GameDynasty.new_game(7, "Tess", "warrior", "faetouched", "human")
+	var sb := GameSandbox.start(d)
+	for place in ["hearthmere", "kingshold", "ironford"]:
+		var a := GameWorldGen.anchor(place)
+		sb.heir = _plain_tile(sb, Vector2i(int(a["x"]), int(a["z"])))
+		var name := str(GameWorld.place(place)["name"])
+		ok(sb.ground_line() == "In %s." % name, "in %s the nearby map says so: '%s'" % [name, sb.ground_line()])
+	sb.heir = _plain_tile(sb, GameSpaces.map_tile("world/hearthmere") + Vector2i(150, 0))
+	ok(sb.town_here() == "" and sb.ground_line() == "Open ground.", "away from any town it is open ground: '%s'" % sb.ground_line())
+	var mini := MinimapPane.new()
+	mini.dynasty = d
+	mini.sb = sb
+	root.add_child(mini)
+	var home := GameWorldGen.anchor("hearthmere")
+	sb.heir = _plain_tile(sb, Vector2i(int(home["x"]), int(home["z"])))
+	mini.refresh()
+	ok(mini._note.text == "In Hearthmere.", "and the pane shows it: '%s'" % mini._note.text)
+	sb.space = "world/hearthmere/forge"
+	mini.refresh()
+	ok(mini._note.text == "Indoors." and mini._image.texture == null, "indoors it says so")
+	sb.space = "world"
+	mini.refresh()
+	ok(mini._note.text == "In Hearthmere." and mini._image.texture != null, "and out again on the same tile it shows the ground and the town: '%s'" % mini._note.text)
+	mini.free()
+	# a town of the far world
+	var far: Dictionary = Shots.aim_far(d, "town")
+	ok(not far.is_empty(), "a far town to stand in")
+	if not far.is_empty():
+		var p: Dictionary = far["place"]
+		GameFarPlaces.follow(d.seed_value, int(p["x"]), int(p["z"]))
+		sb.heir = _plain_tile(sb, Vector2i(int(p["x"]), int(p["z"])))
+		ok(sb.ground_line() == "In %s." % str(p["name"]), "in a far town too: '%s' for %s" % [sb.ground_line(), str(p["name"])])
+	# an old save's town, inside its round wall
+	d.town_gen = 0
+	GameTownPlan.use(d.seed_value, 0)
+	var k := GameWorldGen.anchor("kingshold")
+	sb.heir = _plain_tile(sb, Vector2i(int(k["x"]), int(k["z"])))
+	ok(sb.ground_line() == "In Kingshold.", "and in an old save's: '%s'" % sb.ground_line())
+	GameFarPlaces.reset()
+	GameWorldGen.clear_runtime_places()
+
+
+## A tile near `at` where nothing gives a place line of its own.
+func _plain_tile(sb: GameSandbox, at: Vector2i) -> Vector2i:
+	for r in 20:
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				sb.heir = at + Vector2i(dx, dz)
+				if sb.place_line() == "":
+					return sb.heir
+	return at
 
 
 func _app() -> Node:
