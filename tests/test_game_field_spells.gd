@@ -267,6 +267,13 @@ func test_ice() -> void:
 	ok(d.clock_carry + d.world.year > carry, "the walk over the ice takes its time")
 	ok(GameWorldGen.is_water(GameWorldGen.body_at(d.seed_value, (from.x + s.heir.x) / 2, (from.y + s.heir.y) / 2)), "(there was water between)")
 	var dry := _open(d)
+	var ship: Dictionary = d.boat
+	d.boat = {"aboard": true}
+	if dry.aboard():
+		ok(str(dry.cast("cone_of_frost", "freeze")["text"]).contains("aboard"), "aboard the boat it is refused")
+	else:
+		ok(false, "(the heir is aboard)")
+	d.boat = ship
 	var mp := d.heir.mp
 	r = dry.cast("cone_of_frost", "freeze", Vector2i(1, 0))
 	if GameFieldSpells.crossing(d, GameFieldSpells.spot(dry, Vector2i(1, 0)))["water"] == false:

@@ -167,13 +167,15 @@ static func spot(sb: GameSandbox, dir: Vector2i) -> Dictionary:
 	return {"space": sb.space, "x": sb.heir.x, "z": sb.heir.y, "dx": signi(dir.x), "dz": signi(dir.y), "depth": sb.delve_y}
 
 
-## Why a use cannot be cast where the heir stands, "" when it can: what only the sandbox knows (a storey, a camp), then the rules' own.
+## Why a use cannot be cast where the heir stands, "" when it can: what only the sandbox knows (a storey, a boat, a camp), then the rules' own.
 static func refusal(sb: GameSandbox, at: Dictionary, use: String) -> String:
 	var d := sb.d
 	if d.battle != null or d.state != "life":
 		return text("fight")
 	if sb.space == "world" and sb.storey() > 0:
 		return text("ground_only")
+	if use in ["kindle", "burn", "freeze", "break", "repel"] and sb.aboard():
+		return text("aboard")
 	if use == "kindle" and sb.space == "world":
 		if GameCamp.active(sb):
 			return text("fire_camp")
@@ -200,8 +202,6 @@ static func why_not(d: GameDynasty, at: Dictionary, use: String) -> String:
 	if use in ["kindle", "burn", "freeze", "repel"]:
 		if not out:
 			return text("outside_only")
-		if GameBoat.aboard(d):
-			return text("aboard")
 	match use:
 		"light":
 			if (out and not GameDay.is_night(d) and GameDay.sight_mult(d) >= 1.0) or not (out or _dungeon(at) or _mine(at)):
@@ -217,7 +217,7 @@ static func why_not(d: GameDynasty, at: Dictionary, use: String) -> String:
 				return text("no_tree")
 		"break":
 			if out:
-				return text("no_rock") if GameBoat.aboard(d) or _node_near(d, x, z, use, false) == GameWorldGen.NOWHERE else ""
+				return text("no_rock") if _node_near(d, x, z, use, false) == GameWorldGen.NOWHERE else ""
 			if _lock_near(d, at).is_empty():
 				return text("no_lock")
 		"freeze":

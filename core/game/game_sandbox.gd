@@ -799,6 +799,11 @@ func cast(id: String, use: String = "", dir: Vector2i = Vector2i.ZERO) -> Dictio
 	return r
 
 
+## Whether the heir is out on the boat (GameFieldSpells: no fire, ice or ward from her deck).
+func aboard() -> bool:
+	return GameBoat.aboard(d)
+
+
 ## The heir and those with them walk over the ice, each tile paid as a step on foot.
 func _cross_ice(to: Vector2i, tiles: int) -> void:
 	cancel_walk()
