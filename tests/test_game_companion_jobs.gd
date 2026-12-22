@@ -52,14 +52,14 @@ func _stores(d: GameDynasty) -> int:
 
 
 func test_data() -> void:
-	ok(GameCompanions.validate().is_empty(), "the shipped data passes: %s" % str(GameCompanions.validate()))
+	ok(GameCompanionJobs.validate().is_empty(), "the shipped data passes: %s" % str(GameCompanionJobs.validate()))
 	var j: Dictionary = GameCompanions.data()["jobs"]
 	for pair in [["ore_per_year", 0.0], ["save_max", 1.0], ["tend_neglect_cut", 0.5], ["mine_depth", 1.0], ["job_ticks", "x"]]:
 		var keep: Variant = j[pair[0]]
 		j[pair[0]] = pair[1]
-		ok(not GameCompanions.validate().is_empty(), "a bad %s is caught" % pair[0])
+		ok(not GameCompanionJobs.validate().is_empty(), "a bad %s is caught" % pair[0])
 		j[pair[0]] = keep
-	ok(GameCompanions.validate().is_empty(), "and putting them back clears it")
+	ok(GameCompanionJobs.validate().is_empty(), "and putting them back clears it")
 	for job in GameCompanionJobs.JOBS:
 		ok(GameCompanions.ORDERS.has(job) and GameRaids.data()["defence"]["order_mult"].has(job), "%s is an order, and the home's defence knows it" % job)
 

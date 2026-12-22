@@ -132,6 +132,11 @@ const LOOK_SHOTS := [
 	["battle_sea_phone", PHONE, true, "sea_fight"],
 	["roadside", DESKTOP, false, "roadside"],
 	["roadside_night", DESKTOP, false, "roadside_night"],
+	["gear_worn", DESKTOP, false, "gearworn"],
+	["gear_worn_phone", PHONE, true, "gearworn"],
+	["gear_mend", DESKTOP, false, "gearmend"],
+	["gear_mend_phone", PHONE, true, "gearmend"],
+	["gear_mend_home", DESKTOP, false, "gearmendhome"],
 	["fishing_panel", DESKTOP, false, "fishing"],
 	["fishing_book", DESKTOP, false, "fishbook"],
 	["menu_pause", DESKTOP, false, "pause"],
@@ -587,7 +592,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -1057,6 +1062,12 @@ func _dead_wait(town: String) -> void:
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 func _open_world(what: String) -> void:
+	if what.begins_with("gear"):   # (look-only) a heavy pack and worn gear: what the panes say of it, or the forge's keys to mend it
+		d.heir.equipment = {"weapon": "steel_sword", "armor": "plate_armor", "trinket": ""}
+		d.heir.inventory = ["sunblade", "iron_sword"]
+		while GameCarry.pace(d.heir) < 1.25:
+			d.heir.inventory.append("iron_mace")
+		d.heir.gear_wear = {"steel_sword": 50, "plate_armor": 20, "sunblade": 60}
 	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)   # (an old save's authored map: the market square, and open ground by the river)
 	if d.world_gen > 0:   # a new game's world: aimed through the data, not by authored coordinates
@@ -1235,6 +1246,23 @@ func _open_world(what: String) -> void:
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+	if what == "gearworn":
+		scr._refresh_panes()
+		scr._refresh_status()
+		if _arg("pane", "") == "pack":
+			scr._open_pack("")
+		elif not UiSettings.touch():   # (a phone: the status line says it)
+			scr._open_figure()
+		await _frames(3)
+	if what == "gearmend":
+		scr._open_service("shop", "forge")
+		await _frames(3)
+	if what == "gearmendhome":
+		scr._open_workshop("home")
+		await _frames(2)
+		for tc in scr.get_children():
+			_select_tab(tc, "Mend")
+		await _frames(3)
 	if what == "worldpin":   # (look-only) a pin on Kingshold: the arrow on the minimap, the line in the status pane
 		GameTravel.set_pin(d, "kingshold")
 		scr._refresh_panes()

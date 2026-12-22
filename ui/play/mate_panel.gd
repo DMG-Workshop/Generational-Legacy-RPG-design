@@ -54,6 +54,7 @@ func _candidate(m: GameHeir, index: int, column: float) -> Button:
 func _pick(index: int) -> void:
 	dynasty.found_family(index)
 	GameMatches.note_match(dynasty, index)   # marrying into a house binds the houses
+	GameFamilyDrama.begin(dynasty)   # the children's years are counted from here
 	if on_change.is_valid():
 		on_change.call()
 	var host := get_parent()

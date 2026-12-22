@@ -16,8 +16,9 @@ extends RefCounted
 const ROLES := ["helper", "twin", "wanderer", "returned"]
 
 ## The newest of the family's rules (GameDynasty.family_gen), which every new house gets: 1 twins share their blood, a death is grieved and
-## a dead heir's gear is recorded; 2 the whole house defends against raids and rival houses may raid (GameRaids.RULES_GEN).
-const FAMILY_GEN := 2
+## a dead heir's gear is recorded; 2 the whole house defends against raids and rival houses may raid (GameRaids.RULES_GEN);
+## 3 feuds, matches and what is between brothers and sisters (GameFamilyDrama.RULES_GEN).
+const FAMILY_GEN := 3
 
 
 ## A saved family_gen made safe: anything else is 0, the rules the save was made with.
@@ -83,6 +84,8 @@ static func candidate_note(d: GameDynasty, i: int) -> String:
 	var t := twin_of(d, d.heir, c)
 	if t != null:
 		bits.append(GameBloodline.text("twin_mark", {"name": t.name}))
+	if GameFamilyDrama.favoured(d) == c:
+		bits.append(GameFamilyDrama.text("named_mark", {"name": d.heir.name}))
 	if (not c.parent_names.is_empty() and str(c.parent_names[0]).begins_with("(claimant")) or is_fostered(c):
 		bits.append(str(c.parent_names[0]).trim_prefix("(").trim_suffix(")"))
 	var r := regency_for(d, c)
@@ -108,6 +111,10 @@ static func note_siblings(d: GameDynasty, chosen: int, bond: bool = true) -> Arr
 		if i == chosen or not GameGrudges.is_child(c) or is_fostered(c):
 			continue
 		var role := ""
+		var takes := GameFamilyDrama.takes_it(d, c, heir_c)   # what was between them (GameFamilyDrama; "" for a house without it)
+		if takes == "promised":
+			_drop_rival(d, c.full_name())
+			continue
 		if c == twin:
 			if bond:
 				role = "twin"
@@ -116,6 +123,13 @@ static func note_siblings(d: GameDynasty, chosen: int, bond: bool = true) -> Arr
 				_set_grudge(d, c.full_name(), GameHall.setting("grudge_max"))
 				out.append(GameBloodline.text("twin_parted", {"name": c.name}))
 				continue
+		elif takes == "against":
+			_set_grudge(d, c.full_name(), GameHall.setting("grudge_max"))
+			out.append(GameFamilyDrama.text("sibling_against", {"name": c.name, "heir": heir_c.name}))
+			continue
+		elif takes == "helper":
+			role = "helper"
+			out.append(GameFamilyDrama.text("sibling_stands", {"name": c.name, "heir": heir_c.name}))
 		else:
 			var r := GameBloodline.dice(d, ["sibling", c.id]).randf()
 			if r < float(GameBloodline.setting("helper_chance")):
@@ -268,6 +282,7 @@ static func foster(d: GameDynasty) -> Dictionary:
 	c.fate_value = GameFate.roll_fate_value(r, c.fate_modifier_total())
 	c.lifespan = c.compute_lifespan()
 	h.children.append(c)
+	GameFamilyDrama.note_children(d)
 	var line := GameBloodline.text("foster_done", {"heir": h.name, "name": c.name})
 	d._say(line)
 	return {"ok": true, "message": line}

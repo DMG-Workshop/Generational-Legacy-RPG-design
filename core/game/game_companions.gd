@@ -916,5 +916,4 @@ static func validate() -> Array:
 	for k in ["set", "not_in_party", "unknown_order", "gathered", "alert", "regrouped", "nothing", "summary_none", "line"]:
 		if not dat["text"].has(k):
 			bad.append("companions/world.json: text.%s is missing" % k)
-	bad.append_array(GameCompanionJobs.validate())
 	return bad
