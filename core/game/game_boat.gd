@@ -10,7 +10,7 @@
 ## inland of the far shore (GameFarTravel.find_land, GameTravel.set_down). No die is drawn (a landing is a pure function of the strait) and
 ## nothing in the rules of a life (the autopilot) asks for any of it. Saved only once owned; an unknown hull, an empty name or any wrong kind
 ## loads as no boat (old saves load).
-## ABOARD WITH THE HEIR: while they sail by hand the companions on `follow` and the kept creatures sent along ride in the boat (`muster`): the
+## ABOARD WITH THE HEIR: while they sail by hand the companions on `follow`, the kept creatures sent along and the raised dead with the heir ride in the boat (`muster`): the
 ## first few on the hull's `look.seats`, the rest out of sight below (their agents carry `aboard`, a seat's number or -1); one who holds a post
 ## stays at it. All of them step ashore round the heir (`unload`).
 ## LONGER VOYAGES (`far_voyages`, settings.voyage): from the water's edge an owned boat also sails to the known towns and places near a coast,
@@ -480,6 +480,7 @@ static func _pass(sb: GameSandbox, land: Vector2i, days: float, id: String) -> v
 	for m in msgs:
 		sb.log.append({"kind": "travel", "text": str(m.get("text", m)) if m is Dictionary else str(m)})
 	sb.kept_walkers = []   # (they are put beside the heir again on the next tick, as the companions are at once)
+	sb.dead_walkers = sb.dead_walkers.filter(func(a: Dictionary) -> bool: return str(a["state"]) == "wait" and not a.has("aboard"))   # (so are the raised dead who sailed)
 	GameTravel.set_down(sb, land, id)
 
 
@@ -926,7 +927,7 @@ static func load_trail(v: Variant) -> Array:
 
 # ---------------------------------------------------------------- who rides with the heir
 
-## Puts everyone who rides with the heir where they ride: while the heir is aboard, the companions on `follow` and the kept creatures sent along
+## Puts everyone who rides with the heir where they ride: while the heir is aboard, the companions on `follow`, the kept creatures sent along and the raised dead (but those who wait outside a town)
 ## go with the boat (`aboard` on the agent: the seat's number, -1 for one below, out of sight); a companion who came aboard stays aboard
 ## whatever they are told until they are ashore. When the heir is not aboard, any who were step ashore round them.
 static func muster(sb: GameSandbox) -> void:
@@ -936,11 +937,17 @@ static func muster(sb: GameSandbox) -> void:
 	var seats: Array = hull(kind_of(sb.d)).get("look", {}).get("seats", [])
 	var here := sb.heir_point()
 	var n := 0
-	for a in sb.companions + sb.kept_walkers:
-		var party: bool = not a.has("cid")
+	var ashore := {}   # the raised dead who wait outside a town stay there
+	if not sb.dead_walkers.is_empty():
+		for e in GameUndeadWelcome.waiting(sb.d):
+			ashore[int(e["id"])] = true
+	for a in sb.companions + sb.kept_walkers + sb.dead_walkers:
+		var party: bool = not a.has("species")
+		if a.has("did") and not a.has("aboard") and ashore.has(int(a["did"])):
+			continue
 		if party and not a.has("aboard") and GameCompanions.order_of(sb.d, str(a["id"])) != GameCompanions.FOLLOW:
 			continue   # (at their post on the shore)
-		if n < seats.size() and (party or str(GameRanch.data()["size_of"].get(str(a["species"]), "")) in (setting("seat_sizes") as Array)):   # (a big creature lies in the bottom of the boat, out of sight)
+		if n < seats.size() and (party or GameRanch.size_name(str(a["species"])) in (setting("seat_sizes") as Array)):   # (a big creature lies in the bottom of the boat, out of sight)
 			a["aboard"] = n
 			n += 1
 		else:
@@ -957,7 +964,7 @@ static func muster(sb: GameSandbox) -> void:
 static func _unload(sb: GameSandbox) -> void:
 	var walk: Variant = null
 	var i := 0
-	for a in sb.companions + sb.kept_walkers:
+	for a in sb.companions + sb.kept_walkers + sb.dead_walkers:
 		if a.has("aboard"):
 			if walk == null:
 				walk = GameCompanions.walker_ok(GamePath.world_ground(sb.d))

@@ -442,11 +442,11 @@ func _crew() -> Array:
 	if not GameBoat.aboard(app.dynasty):
 		return out
 	var way := -1.0 if facing_dir.x >= 0 else 1.0   # (her bow is drawn to the left)
-	for a in sb.kept_walkers + sb.companions:   # (the creatures behind the people)
+	for a in sb.followers() + sb.companions:   # (the creatures behind the people)
 		if int(a.get("aboard", -1)) < 0:
 			continue
-		var kept: bool = a.has("cid")
-		var tex: Texture2D = SpriteArt.creature(str(a["species"])) if kept else _party_figure(str(a["id"]))
+		var kept: bool = a.has("species")   # (a kept creature or a raised dead)
+		var tex: Texture2D = _kept_tex(a) if kept else _party_figure(str(a["id"]))
 		if tex == null:
 			continue
 		var w := minf(float(tex.get_width()) * float(setting("creature_pixel")) / 16.0, float(GameBoat.setting("seat_tiles")))   # (lying down between the seats)
@@ -454,7 +454,7 @@ func _crew() -> Array:
 		if not kept:
 			h = float(setting("figure_tiles")) * _party_scale(str(a["id"]))
 			w = h * float(tex.get_width()) / float(tex.get_height())
-		out.append({"key": ("k%s" % a["cid"]) if kept else ("p%s" % a["id"]), "tex": tex, "w": w, "h": h, "dx": (float(a["x"]) - sb.heir_point().x) * way,
+		out.append({"key": _kept_key(a) if kept else ("p%s" % a["id"]), "tex": tex, "w": w, "h": h, "dx": (float(a["x"]) - sb.heir_point().x) * way,
 			"flip": (facing_dir.x >= 0) == kept, "scale": "creature_scale" if kept else "person_scale"})
 	return out
 
@@ -1758,6 +1758,7 @@ func _save() -> void:
 func _exit_tree() -> void:
 	if sb != null:
 		sb.remember()   # leaving the screen (Back, a fight, a succession) keeps where the heir was
+		sb.d.undead_along = false   # (off the open world the heir is in the town of the text game; opening it again notes it anew)
 
 
 ## The news line (`last_line`) is told as a toast.
@@ -2160,18 +2161,18 @@ func _room_props_3d() -> Array:
 	return [{"key": "return_gate", "kind": "gate", "tex": arch, "x": 0.5, "z": 0.95, "h": w * float(arch.get_height()) / maxf(1.0, float(arch.get_width()))}]
 
 
-## The kept creatures sent along, walking behind the heir, as 2.5D figures (the same art and frames as a wild one): on the open world and
+## The kept creatures sent along and the raised dead (GameSandbox.followers), as 2.5D figures (the same art and frames as a wild one): on the open world and
 ## on the floor of any interior they are in, tinted by `tint_of` their tile. `xray` in a dungeon or a mine, whose walls would hide them.
 func _kept_figures(tint_of: Callable, xray: bool = false) -> Array:
 	var out: Array = []
-	for a in sb.kept_walkers:
-		var tex: Texture2D = SpriteArt.creature(str(a["species"]))
+	for a in sb.followers():
+		var tex := _kept_tex(a)
 		if tex == null or a.has("aboard"):
 			continue   # (one aboard the family's boat is drawn in her: _crew)
-		var key := "k%s" % a["cid"]
+		var key := _kept_key(a)
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
 		var w := minf(tex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
-		var f := {"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["species"])), tex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+		var f := {"key": key, "tex": _shown(_kept_frames(a), tex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": w * float(tex.get_height()) / float(tex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": tint_of.call(Vector2i(floori(float(a["x"])), floori(float(a["z"])))), "lift": _lift(key, 1.0)}
 		if xray:
 			f["xray"] = true
@@ -2601,7 +2602,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	for a in sb.companions:
 		if not a.has("aboard"):   # (those in the boat are drawn with the heir: `_crew`)
 			items.append([float(a["z"]) + 0.5, "companion", a])
-	for a in sb.kept_walkers:   # the kept creatures sent along, walking behind the heir
+	for a in sb.followers():   # the kept creatures sent along and the raised dead
 		if not a.has("aboard"):
 			items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
@@ -2882,17 +2883,17 @@ func _paint_bubbles(c: Control) -> void:
 		c.draw_multiline_string(font, box.position + Vector2(6.0, 4.0 + 13.0), line, HORIZONTAL_ALIGNMENT_LEFT, width, 13, -1, ink)
 
 
-## One of the kept creatures sent along, as a wild one is drawn from above: on the open world and in any interior.
+## One of the kept creatures or raised dead, as a wild one is drawn from above: on the open world and in any interior.
 func _stand_kept(c: Control, a: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary, dim: Color) -> void:
-	var key := "k%s" % a["cid"]
-	var tex: Texture2D = SpriteArt.creature(str(a["species"]))
+	var key := _kept_key(a)
+	var tex := _kept_tex(a)
 	var p := origin + (_gpos(key, "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
 	if tex == null:
 		c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
 		return
 	var w := minf(tex.get_width() * cell / 16.0 * float(setting("creature_pixel")), cell * float(setting("creature_max_tiles")))
 	var h := w * float(tex.get_height()) / float(tex.get_width())
-	_stand(c, _shown(SpriteArt.creature_frames(str(a["species"])), tex, key, Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right(key, float(a["x"])), dim, cell, _lift(key, cell))   # the art faces left
+	_stand(c, _shown(_kept_frames(a), tex, key, Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right(key, float(a["x"])), dim, cell, _lift(key, cell))   # the art faces left
 
 
 ## A dungeon's floor seen by the heir: its creatures and the heir as sprites (a circle where there is none), then the dark over
@@ -2906,7 +2907,7 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 		items.append([float(pr["z"]) + 0.5, "person", pr])
 	for a in sb.companions:
 		items.append([float(a["z"]) + 0.5, "companion", a])
-	for a in sb.kept_walkers:
+	for a in sb.followers():
 		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
@@ -2970,7 +2971,7 @@ func _paint_mine(c: Control, origin: Vector2, area: Vector2, centre: Vector2, ce
 	var items: Array = []
 	for a in sb.denizens:
 		items.append([float(a["z"]) + 0.5, a])
-	for a in sb.kept_walkers:
+	for a in sb.followers():
 		items.append([float(a["z"]) + 0.5, a])
 	items.append([float(sb.heir.y) + 1.0, null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
@@ -3021,7 +3022,7 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		items.append([float(GameRealmLife.warden_cell(realm).y) + 1.0, "warden", realm])
 		if GameRealmLife.relic_on_floor(d, realm):
 			items.append([float(GameRealmLife.relic_cell(realm).y) + 0.6, "relic", realm])
-	for a in sb.kept_walkers:
+	for a in sb.followers():
 		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
@@ -3126,13 +3127,26 @@ func _warm_frames() -> void:
 		SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
 	for a in sb.creatures:
 		SpriteArt.creature_frames(str(a["id"]))
-	for a in sb.kept_walkers:
-		SpriteArt.creature(str(a["species"]))
-		SpriteArt.creature_frames(str(a["species"]))
+	for a in sb.followers():
+		_kept_tex(a)
+		_kept_frames(a)
 	for a in sb.denizens:
 		SpriteArt.creature_frames(str(a["id"]))
 	for a in sb.landmark_dwellers():
 		SpriteArt.creature_frames(str(a["id"]))
+
+
+## What a follower of sb.followers() is drawn by: its key, its picture (a raised one drained and pale) and its frames.
+func _kept_key(a: Dictionary) -> String:
+	return "u%s" % a["did"] if a.has("did") else "k%s" % a["cid"]
+
+
+func _kept_tex(a: Dictionary) -> Texture2D:
+	return SpriteArt.undead(str(a["species"])) if a.has("did") else SpriteArt.creature(str(a["species"]))
+
+
+func _kept_frames(a: Dictionary) -> Dictionary:
+	return SpriteArt.undead_frames(str(a["species"])) if a.has("did") else SpriteArt.creature_frames(str(a["species"]))
 
 
 ## The frame to draw for something at `pos`: its walk frames while it has moved in the last moment, its idle ones

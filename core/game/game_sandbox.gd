@@ -17,6 +17,9 @@ var companions: Array = []         # GameCompanions agents
 var kept_walkers: Array = []       # kept creatures that follow, walking behind the heir (GameCreatureAllies.step_walkers, indoors step_floor; runtime only, never saved)
 var kept_waiting: Array = []       # those too big for the building the heir is in, waiting by its door on the open world (runtime only)
 var _heir_from := Vector2i.ZERO    # the tile the heir last stepped from: a creature in the way steps aside to that side (runtime only)
+var dead_walkers: Array = []       # the raised dead: walking behind the heir, or waiting outside a town that turned them away (GameDeadWalk; runtime only, never saved)
+var dead_inside: Array = []        # those of the raised dead who came into the interior the heir is in (GameDeadWalk.step_floor); dead_walkers stand still outside meanwhile
+var dead_along := false            # the heir has left the ground of the town that minds the dead (GameDeadWalk.note)
 var tick := 0
 var next_uid := 1
 var log: Array = []                # {kind, text} lines for the screen, oldest first
@@ -64,6 +67,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameBoat.settle(dyn, t)   # (a heir aboard on load is on open water, or ashore)
 	s.heir = t
 	s.companions = GameCompanions.agents_for(dyn, float(t.x) + 0.5, float(t.y) + 0.5)
+	GameDeadWalk.note(s, true)
 	GameBoat.muster(s)   # (aboard: those who follow are aboard too)
 	s.refresh()
 	if got_away:
@@ -259,6 +263,7 @@ func _arrive() -> void:
 		log.append({"kind": "arrive", "text": GameMessages.text("life", "no_one_walked", {"house": d.dynasty_name, "dest": dest["name"], "description": dest.get("description", "")})})
 	var msgs: Array = []
 	d.quests.on_arrive(d, place, msgs)
+	dead_along = false
 	GameUndeadWelcome.on_arrive(d, place, msgs)   # a town's guards turn the dead away or ask a toll (nothing for a house with none)
 	GameRules.fire(d, "arrive", msgs)   # a mod's rules on arriving (nothing at all with none)
 	for m in msgs:
@@ -1084,6 +1089,7 @@ func step(ticks: int = 1) -> void:
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
 		check_landing()
+		GameDeadWalk.note(self, false, GameBoat.aboard(d))
 		_take_drops()
 		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it
@@ -1110,6 +1116,7 @@ func step(ticks: int = 1) -> void:
 		GameBoat.muster(self)   # those who sail with the heir are in the boat (or step ashore with them)
 		if not GameBoat.aboard(d):
 			kept_walkers = GameCreatureAllies.step_walkers(d, kept_walkers, follow_view)
+		_walk_dead(follow_view)   # and so do the raised dead, or wait outside the walls
 		for e in out["events"]:
 			if str(e["type"]) == "engage":
 				_guard_fights(e)
@@ -2089,14 +2096,36 @@ func _keep_clear(t: Vector2i) -> bool:
 func _walk_floor() -> void:
 	if d.battle != null or d.state != "life":
 		return
-	if GameCreatureAllies.walkers(d).is_empty():
+	if GameCreatureAllies.walkers(d).is_empty() and d.undead.is_empty():
 		kept_walkers = []
+		dead_inside = []
 		return
 	var others: Array = []
 	if GameDungeons.is_dungeon(space) or realm_here() != "":   # (the companions are on this floor only there)
-		for a in companions:
-			others.append(Vector2i(floori(float(a["x"])), floori(float(a["z"]))))
-	kept_walkers = GameCreatureAllies.step_floor(d, kept_walkers, _floor_view(), {"heir": heir, "from": _heir_from, "others": others, "keep_clear": _keep_clear, "building": in_building()})
+		others = _tiles_of(companions)
+	var view := _floor_view()
+	var room := {"heir": heir, "from": _heir_from, "others": others + _tiles_of(dead_inside), "keep_clear": _keep_clear, "building": in_building()}
+	kept_walkers = GameCreatureAllies.step_floor(d, kept_walkers, view, room)
+	room["others"] = others + _tiles_of(kept_walkers)
+	room["first"] = d.party.members.size() + kept_walkers.size()
+	dead_inside = GameDeadWalk.step_floor(d, dead_inside, dead_walkers, view, room)
+
+
+static func _tiles_of(agents: Array) -> Array:
+	return agents.map(func(a: Dictionary) -> Vector2i: return Vector2i(floori(float(a["x"])), floori(float(a["z"]))))
+
+
+## A tick of the raised dead on the open world (GameDeadWalk.step), after the companions and the kept creatures.
+func _walk_dead(view: Dictionary) -> void:
+	dead_walkers = GameDeadWalk.step(d, dead_walkers, view, d.party.members.size() + kept_walkers.size(), _tiles_of(companions) + _tiles_of(kept_walkers), _heir_from, GameBoat.aboard(d)) if not d.undead.is_empty() else []
+	if GameBoat.aboard(d):
+		GameBoat.muster(self)   # those with the heir are in the boat
+
+
+## Everyone besides the party who is with the heir where the heir is now, for the screens to draw: the kept creatures and the raised dead
+## (on the open world those waiting outside a town too).
+func followers() -> Array:
+	return kept_walkers + (dead_walkers if space == "world" else dead_inside)
 
 
 ## The kept creatures come onto the floor the heir has just come to (an interior, another depth of a mine, the way in after a lost
@@ -2107,7 +2136,11 @@ func walkers_in() -> void:
 		kept_waiting = GameCreatureAllies.wait_outside(d, float(outside.x) + 0.5, float(outside.y) + 0.5)
 		for a in kept_waiting:
 			log.append({"kind": "door", "text": GameCreatureAllies.text("waits_outside", {"name": str(GameRanch.find(d, int(a["cid"])).get("name", ""))})})
+		for e in d.undead:
+			if not bool(e.get("waiting", false)) and GameCreatureAllies.too_big(str(e["species"])):
+				log.append({"kind": "door", "text": GameCreatureAllies.text("waits_outside", {"name": str(e["name"])})})
 	kept_walkers = []
+	dead_inside = []
 	_heir_from = heir
 	_walk_floor()
 
@@ -2116,6 +2149,10 @@ func walkers_in() -> void:
 func walkers_out() -> void:
 	kept_walkers = GameCreatureAllies.reconcile_walkers(d, kept_waiting, heir_point().x, heir_point().y)
 	kept_waiting = []
+	dead_walkers = GameDeadWalk.out_again(dead_walkers, dead_inside)
+	dead_inside = []
+	if not d.undead.is_empty():
+		_walk_dead(GameCompanions.view(d, heir_point().x, heir_point().y))
 
 
 ## A guard at a creature of the dungeon: GameCompanions.duel, as on the open world. A win kills it for `foe_years` (and leaves its
