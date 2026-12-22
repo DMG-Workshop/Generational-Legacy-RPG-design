@@ -18,6 +18,8 @@ The **Build and release** workflow (Actions tab) then runs, and when it finishes
 | `GenerationalLegacy-macos-universal.zip` | The Mac app, for both Apple Silicon and Intel Macs |
 | `SHA256SUMS.txt` | Checksums of the four files above |
 
+The Windows exe and the Mac app take their icon from the project's (`config/icon`, `icon.svg`): their presets' `application/icon` is left empty on purpose, and Godot falls back to it.
+
 The Android version name is the tag without the `v`. The Android version code is the workflow's run number, so it only goes up.
 
 If the build fails, the release stays without files. Fix the problem, then use **Re-run all jobs** on the failed run.

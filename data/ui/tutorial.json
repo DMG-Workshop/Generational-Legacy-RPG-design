@@ -72,7 +72,7 @@
       "screen": "sandbox",
       "when": ["first_generation", "guided", "at_marker"],
       "done": ["routed", "hunted"],
-      "highlight": [],
+      "highlight": ["World map", "Map"],
       "goal": "guide_foe",
       "text": "Click the ground to walk there on your own. M opens the world map, Tab the panel ring. Click out toward the creature."
     },
@@ -81,7 +81,7 @@
       "screen": "sandbox",
       "when": ["first_generation", "guided", "at_marker", "routed"],
       "done": ["hunted"],
-      "highlight": [],
+      "highlight": ["Smoke"],
       "goal": "guide_foe",
       "text": "An easy foe. Walk up to it to fight. A smoke pot in your pack hides you if a fight goes wrong: use it, then walk away."
     },
@@ -90,7 +90,7 @@
       "screen": "battle",
       "when": ["first_generation", "guided", "has_dead"],
       "done": [],
-      "highlight": [],
+      "highlight": ["Search"],
       "text": "Search the bodies: extra gold and loot, and the only way to find eggs and young. The dead may carry sickness."
     },
     {
@@ -98,7 +98,7 @@
       "screen": "sandbox",
       "when": ["first_generation", "guided", "hunted"],
       "done": ["store_seen", "errand_taken"],
-      "highlight": [],
+      "highlight": ["Use"],
       "goal": "store_sell",
       "text": "Back in town, sell what you found at the store. Walk to its door and press Use ({key_world_interact}), or double-click it."
     },
@@ -107,7 +107,7 @@
       "screen": "sandbox",
       "when": ["first_generation", "guided", "hunted", "hurt"],
       "done": ["errand_taken"],
-      "highlight": [],
+      "highlight": ["Use"],
       "goal": "rest_home",
       "text": "Hurt? Go into the family house, stand in the bedroom and press Use to rest. It heals you in full."
     },
@@ -116,7 +116,7 @@
       "screen": "sandbox",
       "when": ["first_generation", "guided", "hunted"],
       "done": ["errand_taken"],
-      "highlight": [],
+      "highlight": ["Use"],
       "goal": "board_new",
       "text": "The notice board has a first job that pays well. Walk to its door, press Use, and take the notice."
     },
@@ -134,7 +134,7 @@
       "screen": "sandbox",
       "when": ["first_generation", "guided", "errand_ready"],
       "done": ["errand_paid"],
-      "highlight": [],
+      "highlight": ["Use"],
       "goal": "quest",
       "text": "The job is done. Go back to the notice board's door and press Use to be paid."
     },
@@ -159,7 +159,7 @@
       "screen": "sandbox",
       "when": ["first_generation", "moved", "dug"],
       "done": ["can_build", "built"],
-      "highlight": ["Gather"],
+      "highlight": ["Orders"],
       "text": "Building takes oak. Trees give it: tell a companion to Gather near a wood and the stores fill."
     },
     {

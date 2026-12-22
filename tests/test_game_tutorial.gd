@@ -157,6 +157,11 @@ func test_sandbox() -> void:
 	ok(not GameTutorial.holds(d, "moved") and GameTutorial.holds(d, "moved", moved), "moved is the screen's to say")
 	var dig := GameTutorial.current(d, "sandbox", moved)
 	ok(dig.get("id") == "sandbox_dig" and dig["highlight"] == ["Dig"], "once moved: dig")
+	var marks := {}
+	for step in GameData.tutorial["steps"]:
+		marks[step["id"]] = step["highlight"]
+	ok(["guide_sell", "guide_rest", "guide_take", "guide_pay"].all(func(i): return marks[i] == ["Use"]), "a tip that says press Use marks Use")
+	ok(marks["sandbox_wood"] == ["Orders"] and marks["sandbox_orders"] == ["Orders"] and marks["guide_fight"] == ["Smoke"] and marks["guide_search"] == ["Search"] and "Map" in marks["guide_click"], "and the others that name a button mark it")
 	var home := GameBuild.base()
 	var hx := int(home["x"])
 	var hz := int(home["z"])
