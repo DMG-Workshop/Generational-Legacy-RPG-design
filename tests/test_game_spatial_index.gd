@@ -19,7 +19,7 @@ const FIRST_PLANS := {5: 1554432082, 1234: 1955961087, 77: 1641745562}
 # made. Regenerate (only for a change to how the home map is laid out) from this suite's "SEEDED DIGEST" lines.
 const SEEDED := {5: 1626242179, 1234: 254420955, 77: 877889192}
 # The same with world generation 2 (a new game's: nothing stands on the roads).
-const SEEDED_CLEAR := {5: 1249494892, 1234: 543941490, 77: 1604661378}
+const SEEDED_CLEAR := {5: 852651179, 1234: 223775957, 77: 71273369}
 
 var fails := 0
 var checks := 0

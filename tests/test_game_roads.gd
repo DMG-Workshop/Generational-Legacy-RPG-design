@@ -131,8 +131,12 @@ func test_clear_ways() -> void:
 				if not GameTown.street_at(x, z) and not GameGates.blocks(d, x, z) and bool(ground["surface"].call(x, z)["block"]):
 					blocked += 1
 		ok(roads.size() > 3000 and grown.is_empty() and blocked == 0, "seed %d: nothing grows on any of %d road tiles and none is blocked (%d grown, %d blocked: %s)" % [sd, roads.size(), grown.size(), blocked, str(grown.slice(0, 5))])
-		var built := roads.filter(func(t): return GameWildsSites.glyph_at(d, t.x, t.y) != "")
-		ok(built.is_empty(), "seed %d: nor is a cottage, a camp or a ruin of the wilds set across one (%s)" % [sd, str(built.slice(0, 5))])
+		var was := _fresh(sd)
+		was.world_gen = 1
+		var before: Array = roads.map(func(t): return GameWildsSites.glyph_at(was, t.x, t.y))
+		var after: Array = roads.map(func(t): return GameWildsSites.glyph_at(d, t.x, t.y))
+		ok(after == before, "seed %d: clearing the roads moves no landmark of the wilds onto or off one" % sd)
+		GameWorldGen.sync(d)
 		if sd != 77:
 			continue
 		for t in seen:

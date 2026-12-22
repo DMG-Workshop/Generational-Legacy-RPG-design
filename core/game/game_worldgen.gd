@@ -1154,6 +1154,13 @@ static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) 
 		return {}   # (a town's wall and the way through each of its gates are free of trees too, and so is a far road: GameRoads.far_way)
 	if GameRoads.home_way(d, x, z):
 		return {}   # (nor on the home map's trails and town streets, in a game of world generation 2)
+	return grown_at(d, x, z, biome, water)
+
+
+## `node_at` as if no road had been cleared (world generation 1's answer on a road tile; GameWildsSites asks it, to place as it did).
+static func grown_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) -> Dictionary:
+	if water or biome == "ocean" or in_anchor_ground(x, z) or GameWalls.cleared(x, z) or GameRoads.far_way(x, z):
+		return {}
 	var seed_value := d.seed_value
 	var table: Dictionary = data()["biomes"][biome]["nodes"]
 	var total := 0.0

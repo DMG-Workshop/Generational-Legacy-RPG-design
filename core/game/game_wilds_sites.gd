@@ -92,8 +92,9 @@ static func _spot_ok(d: GameDynasty, kind: String, x: int, z: int, at_anchor: bo
 		var t := GameWorldGen.tile(d, int(off[0]), int(off[1]))
 		if str(t["body"]) != "" or not t["node"].is_empty():
 			return false
-		if d.world_gen >= GameRoads.CLEAR_GEN and GameRoads.on_road(d, int(off[0]), int(off[1])):
-			return false   # (nor on a road, cleared of what grew there: a cottage or a camp is not pitched across the trail)
+		if GameRoads.home_way(d, int(off[0]), int(off[1])) and not GameWorldGen.grown_at(d, int(off[0]), int(off[1]), str(t["biome"]), false).is_empty():
+			return false   # (what was cleared off a road still counts here: the landmarks stand where they did before the roads were cleared,
+			#                 and no cottage or camp is newly pitched across the trail)
 	var reach := maxf(float(GameWilds.setting("dungeon_clear")), float(GameWilds.setting("town_clear"))) + 4.0   # (and 4 round a plot)
 	for a in GameWorldGen.zones_near(float(x), float(z), reach):
 		var r := float(a["radius"])
