@@ -498,13 +498,17 @@ const HARBOURS_KEEP := 2048
 ## The harbour of a place: where its nearest shore of the open sea is ({found, shore, water, out}), within `settings.voyage`'s `harbour_reach`
 ## tiles of its anchor (`home_reach` on the home map). A pure function of the world and the place.
 static func harbour(d: GameDynasty, id: String, at: Vector2i) -> Dictionary:
-	var key := [d.seed_value, d.world_gen, GameFarLand.gen_now(), id, at]
+	var key := _harbour_key(d, id, at)
 	if not _harbours.has(key):
 		if _harbours.size() >= HARBOURS_KEEP:
 			_harbours = {}
 		var v: Dictionary = setting("voyage")
 		_harbours[key] = GameSeaLanes.harbour(d.seed_value, at, int(v["home_reach"] if GameWorldGen.in_home(at.x, at.y) else v["harbour_reach"]))
 	return _harbours[key]
+
+
+static func _harbour_key(d: GameDynasty, id: String, at: Vector2i) -> Array:
+	return [d.seed_value, d.world_gen, GameFarLand.gen_now(), id, at]
 
 
 ## The way by water from one harbour's end to another's: tiles along it, 0 when the waters do not join.
@@ -671,25 +675,37 @@ static func _towns_by(x: int, z: int) -> Array:
 	return out
 
 
-## The landing stages near a tile's part of the world ([{id, shore, water}]), looked for one harbour a call (a frame's worth of work) and kept
-## while the view stays there: [key, those still to look at, those found].
+## The landing stages near a tile's part of the world: [key, the towns still to look at, those found ({id, shore, water})], kept while the view
+## stays there. A harbour not known yet takes tens of milliseconds to find, so one is looked for every third call (a frame) and no more.
 static var _docks: Array = [[], [], []]
+static var _dock_calls := 0
+
+
+static func _look_for_docks(d: GameDynasty, c: Vector2i) -> void:
+	var key := [d.seed_value, d.world_gen, GameFarLand.gen_now(), c.x >> 6, c.y >> 6, GameFarPlaces.loaded_blocks().size()]
+	if _docks[0] != key:
+		var towns: Array = []
+		if GameWorldGen.in_home(c.x, c.y) or GameFarLand.continent(d.seed_value, float(c.x), float(c.y), GameFarLand.settings()) < float((data()["lanes"] as Dictionary)["inland"]):   # (well inland no sea is near)
+			towns = _towns_by(c.x, c.y)
+		_docks = [key, towns, []]
+	var left: Array = []
+	_dock_calls += 1
+	var may := _dock_calls % 3 == 0
+	for t in _docks[1]:
+		if not _harbours.has(_harbour_key(d, str(t["id"]), t["at"])):
+			if not may:
+				left.append(t)
+				continue
+			may = false
+		var h := harbour(d, str(t["id"]), t["at"])
+		if bool(h["found"]):
+			_docks[2].append({"id": str(t["id"]), "shore": h["shore"], "water": h["water"]})
+	_docks[1] = left
 
 
 ## The ferry's landing stages in a rectangle of tiles (for the screens): [{id, shore, water}].
 static func docks_in(d: GameDynasty, rect: Rect2i) -> Array:
-	var c := rect.get_center()
-	var key := [d.seed_value, d.world_gen, GameFarLand.gen_now(), c.x >> 6, c.y >> 6, GameFarPlaces.loaded_blocks().size()]
-	if _docks[0] != key:
-		var todo: Array = []
-		if GameWorldGen.in_home(c.x, c.y) or GameFarLand.continent(d.seed_value, float(c.x), float(c.y), GameFarLand.settings()) < float((data()["lanes"] as Dictionary)["inland"]):   # (well inland no sea is near)
-			todo = _towns_by(c.x, c.y)
-		_docks = [key, todo, []]
-	if not (_docks[1] as Array).is_empty():
-		var t: Dictionary = (_docks[1] as Array).pop_back()
-		var h := harbour(d, str(t["id"]), t["at"])
-		if bool(h["found"]):
-			_docks[2].append({"id": str(t["id"]), "shore": h["shore"], "water": h["water"]})
+	_look_for_docks(d, rect.get_center())
 	return (_docks[2] as Array).filter(func(k: Dictionary) -> bool: return rect.has_point(k["shore"]))
 
 
@@ -734,6 +750,10 @@ static func hint(sb: GameSandbox) -> String:
 	var d := sb.d
 	var key := [sb.get_instance_id(), sb.heir, d.boat.get("name", ""), aboard(d)]
 	if _hinted[0] != key:
+		if not owned(d) and launch_tile(sb) != NONE:
+			_look_for_docks(d, sb.heir)
+			if not (_docks[1] as Array).is_empty():
+				return ""   # (the harbours round here are still being looked for)
 		var line := ""
 		if aboard(d):
 			line = text("hint_aboard", {"ship": ship_name(d)})
