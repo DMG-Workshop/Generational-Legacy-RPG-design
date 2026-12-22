@@ -47,10 +47,10 @@ static func note_match(d: GameDynasty, i: int) -> Array:
 	var h := house_of(d, i)
 	if h.is_empty() or d.heir == null or d.heir.spouse == null:
 		return out
-	var ties := GameBloodline.list(d, "ties")
-	ties.append({"kind": h["kind"], "id": h["id"], "gen": d.gen})
-	while ties.size() > int(GameBloodline.setting("ties_max")):
-		ties.pop_front()
+	var peace := GameFamilyDrama.on_tie(d, str(h["id"])) if h["kind"] == "rival" else ""   # a feud with that house is over
+	if peace != "":
+		out.append(peace)
+	add_tie(d, str(h["kind"]), str(h["id"]))
 	if h["kind"] == "faction":
 		out.append(GameBloodline.text("match_made_faction", {"faction": h["name"], "points": GameText.num(int(GameBloodline.setting("match_faction_points")))}))
 	else:
@@ -64,13 +64,24 @@ static func note_match(d: GameDynasty, i: int) -> Array:
 	return out
 
 
+## Remembers a marriage into a house, or (`broken`) a promise of one broken with a faction's family.
+static func add_tie(d: GameDynasty, kind: String, id: String, broken: bool = false) -> void:
+	var ties := GameBloodline.list(d, "ties")
+	var t := {"kind": kind, "id": id, "gen": d.gen}
+	if broken:
+		t["broken"] = true
+	ties.append(t)
+	while ties.size() > int(GameBloodline.setting("ties_max")):
+		ties.pop_front()
+
+
 ## What the marriages add to a faction's standing: full for a tie made this generation, fading to nothing over
 ## `match_memory_gens` generations.
 static func faction_points(d: GameDynasty, faction_id: String) -> float:
 	var p := 0.0
 	for t in d.bloodline.get("ties", []):
 		if str(t.get("kind", "")) == "faction" and str(t.get("id", "")) == faction_id:
-			p += _weight(d, t) * float(GameBloodline.setting("match_faction_points"))
+			p += _weight(d, t) * float(GameBloodline.setting("match_faction_points")) * (-1.0 if t.get("broken", false) else 1.0)
 	return p
 
 
@@ -97,7 +108,10 @@ static func lines(d: GameDynasty) -> Array:
 		var gen := GameText.num(int(t["gen"]))
 		if str(t["kind"]) == "faction":
 			var pts := int(round(_weight(d, t) * float(GameBloodline.setting("match_faction_points"))))
-			if pts > 0:
+			if t.get("broken", false):
+				if pts > 0:
+					out.append(GameFamilyDrama.text("tie_broken", {"faction": GameFactions.name_of(str(t["id"])), "gen": gen, "points": GameText.signed(-pts)}))
+			elif pts > 0:
 				out.append(GameBloodline.text("tie_faction", {"faction": GameFactions.name_of(str(t["id"])), "gen": gen, "points": GameText.num(pts)}))
 			else:
 				out.append(GameBloodline.text("tie_faded", {"faction": GameFactions.name_of(str(t["id"])), "gen": gen}))
@@ -116,5 +130,7 @@ static func load_into(v: Dictionary, out: Dictionary) -> void:
 			var id := str(t.get("id", ""))
 			if (kind == "faction" and GameFactions.has(id)) or (kind == "rival" and id in GameRivals.ids()):
 				ties.append({"kind": kind, "id": id, "gen": maxi(1, GameBloodline._int(t.get("gen"), 1))})
+				if kind == "faction" and GameLoad.flag(t.get("broken")):
+					ties.back()["broken"] = true
 	if not ties.is_empty():
 		out["ties"] = ties.slice(maxi(0, ties.size() - int(GameBloodline.setting("ties_max"))))

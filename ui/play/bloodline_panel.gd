@@ -1,5 +1,5 @@
 ## The Bloodline panel (roadmap items 70-79): the house's motto, crest and traditions, its kin, claimants and fostered children,
-## a regent, marriage ties, debts and oaths. It draws what GameBloodline, GameKin, GameMatches and GameDebts read and calls their
+## a regent, marriage ties, debts and oaths, and what GameFamilyDrama brings: feuds, matches, brothers and sisters. It draws what GameBloodline, GameKin, GameMatches, GameDebts and GameFamilyDrama read and calls their
 ## actions; it computes nothing. A button that cannot be used now is disabled, with its reason as text under it.
 extends Control
 
@@ -11,6 +11,7 @@ var _body: VBoxContainer
 var _shape := 0
 var _field := 0
 var _charge := 0
+var _seek := -1   # the child whose offers are shown
 
 
 func _ready() -> void:
@@ -38,11 +39,109 @@ func _ready() -> void:
 
 func _build() -> void:
 	Kit.clear(_body)
+	if GameFamilyDrama.on(dynasty):   # (from the first marriage chosen, in a house founded with these rules)
+		_matter()
+		_feuds()
+		_children()
 	_house()
 	_kin()
 	_ties()
 	_debts()
 	_body.add_child(Kit.button("Close", func(): queue_free(), Vector2(0, 48)))
+
+
+# ---------------------------------------------------------------- family matters, feuds, the children (GameFamilyDrama)
+
+func _matter() -> void:
+	_heading(GameFamilyDrama.text("heading"))
+	var m := GameFamilyDrama.matter(dynasty)
+	if m.is_empty():
+		_line(GameFamilyDrama.text("matter_none"), true)
+		return
+	_body.add_child(_wrapped(Kit.label(str(m["title"]), 16, Kit.ACCENT)))
+	_line(str(m["text"]))
+	for c in m["choices"]:
+		var id := str(c["id"])
+		_choice("Matter_%s" % id, str(c["label"]), func(): return GameFamilyDrama.answer(dynasty, id), str(c["why_not"]))
+	_reason(GameFamilyDrama.text("matter_until", {"year": GameText.num(int(m["until"]))}))
+
+
+func _feuds() -> void:
+	_heading(GameFamilyDrama.text("feud_heading"))
+	var feuds := GameFamilyDrama.feuds(dynasty)
+	if feuds.is_empty():
+		_line(GameFamilyDrama.text("feud_none"), true)
+	for f in feuds:
+		var id := str(f["rival"])
+		_line(GameFamilyDrama.feud_line(dynasty, f))
+		_choice("PayFeud_%s" % id, GameFamilyDrama.text("feud_pay", {"house": GameRivals.house_name(dynasty, id), "gold": GameText.num(GameFamilyDrama.pay_cost(dynasty))}),
+			func(): return GameFamilyDrama.pay_feud(dynasty, id), GameFamilyDrama.pay_error(dynasty, id))
+
+
+func _children() -> void:
+	_heading(GameFamilyDrama.text("children_heading"))
+	var home := GameFamilyDrama.at_home(dynasty)
+	if home.is_empty():
+		_line(GameFamilyDrama.text("children_none"), true)
+	for l in GameFamilyDrama.child_lines(dynasty):
+		_line(l)
+	for p in GameFamilyDrama.pairs(dynasty):
+		_line(GameFamilyDrama.text("pair_line", {"a": p[0].name, "b": p[1].name, "word": GameFamilyDrama.bond_word(dynasty, p[0], p[1])}))
+	if home.size() > 1:
+		_choice("SitDown", GameFamilyDrama.text("sit", {"gold": GameText.num(GameFamilyDrama.sit_cost(dynasty))}), func(): return GameFamilyDrama.sit_down(dynasty), GameFamilyDrama.sit_error(dynasty))
+		var row := _flow("NameHeir")
+		for c in home:
+			var kid: GameHeir = c
+			var b := Kit.button(GameFamilyDrama.text("name_heir", {"name": kid.name}), func(): _act(GameFamilyDrama.name_heir(dynasty, kid)), Vector2(0, 44))
+			b.disabled = GameFamilyDrama.name_error(dynasty, kid) != ""
+			row.add_child(b)
+		_reason(GameFamilyDrama.text("name_tip"))
+	if home.is_empty():
+		return
+	_heading(GameFamilyDrama.text("match_heading"))
+	_line(GameFamilyDrama.text("match_note"), true)
+	for m in GameFamilyDrama.matches(dynasty):
+		_promise(m)
+	for c in home:
+		_seek_match(c)
+
+
+## A promise made: the child can be heard out when it is against their wishes, and the promise broken.
+func _promise(m: Dictionary) -> void:
+	var kid := GameFamilyDrama.child(dynasty, int(m["id"]))
+	if str(m["heart"]) == "resent":
+		_choice("Hear_%d" % kid.id, GameFamilyDrama.text("hear", {"name": kid.name, "gold": GameText.num(GameFamilyDrama.hear_cost(dynasty))}), func(): return GameFamilyDrama.hear(dynasty, kid), GameFamilyDrama.hear_error(dynasty, kid))
+	_choice("Break_%d" % kid.id, "%s: %s" % [kid.name, GameFamilyDrama.text("break", {"gold": GameText.num(GameFamilyDrama.break_cost(dynasty))})], func(): return GameFamilyDrama.break_match(dynasty, kid), "")
+	_reason(GameFamilyDrama.text("break_tip_" + str(m["kind"]), {"house": m["house_name"]}))
+
+
+func _seek_match(kid: GameHeir) -> void:
+	var why := GameFamilyDrama.match_error(dynasty, kid)
+	if why == GameFamilyDrama.text("match_promised", {"name": kid.name}):
+		return   # (its row is above)
+	if _seek != kid.id or why != "":
+		_choice("Seek_%d" % kid.id, GameFamilyDrama.text("match_seek", {"name": kid.name}), func() -> Dictionary:
+			_seek = kid.id
+			return {"ok": true}, why)
+		return
+	for o in GameFamilyDrama.offers(dynasty, kid):
+		var kind := str(o["kind"])
+		var house := str(o["house"])
+		_choice("Offer_%s" % house, GameFamilyDrama.offer_line(kid, o), func(): return GameFamilyDrama.agree(dynasty, kid, kind, house), "")
+	_choice("Hide", GameFamilyDrama.text("match_hide"), func() -> Dictionary:
+		_seek = -1
+		return {"ok": true}, "")
+
+
+## A full-width button whose words wrap, with the reason under it when it cannot be used now.
+func _choice(name: String, words: String, act: Callable, why: String) -> void:
+	var b := Kit.button(words, func(): _act(act.call()), Vector2(0, 44))
+	b.name = name
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.disabled = why != ""
+	_body.add_child(b)
+	if why != "":
+		_reason(why)
 
 
 # ---------------------------------------------------------------- the house: motto, crest, traditions
