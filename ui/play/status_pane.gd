@@ -73,6 +73,10 @@ func refresh() -> void:
 	_smoke.visible = GameSmoke.active(dynasty)   # "Smoke 2:10" while a pot's cloud burns
 	if _smoke.visible:
 		_smoke.text = GameSmoke.text("timer", {"time": GameSmoke.clock_text(GameSmoke.left(dynasty))})
+	var spells := GameFieldSpells.note(dynasty)   # and what the heir's spells still do
+	if spells != "":
+		_smoke.text = spells if not _smoke.visible else "%s   %s" % [_smoke.text, spells]
+		_smoke.visible = true
 	var pin_text := GameTravel.pin_line(dynasty, sb.heir) if sb != null and sb.space == "world" else ""
 	_pin.text = pin_text
 	_pin.visible = pin_text != ""

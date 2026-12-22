@@ -66,7 +66,7 @@ static func mult(d: GameDynasty) -> float:
 	if d == null or d.heir == null:
 		return 1.0
 	var best := best_item(d.heir)
-	var m := (item_sight(best) if best != "" else 1.0) * GameSubclass.perk(d.heir, "sight_mult")
+	var m := maxf(item_sight(best) if best != "" else 1.0, GameFieldSpells.light_sight(d)) * GameSubclass.perk(d.heir, "sight_mult")
 	return clampf(m, 1.0, setting("max_mult"))
 
 
@@ -82,6 +82,8 @@ static func note(d: GameDynasty) -> String:
 		return ""
 	var best := best_item(d.heir)
 	var what: String = GameItems.item_name(best) if best != "" else str(GameSubclass.def(d.heir.subclass).get("name", ""))
+	if GameFieldSpells.light_sight(d) > (item_sight(best) if best != "" else 1.0):
+		what = GameFieldSpells.text("sight")
 	return text("sight", {"pct": int(round((m - 1.0) * 100.0)), "what": what})
 
 

@@ -154,7 +154,10 @@ func test_ward_and_traps() -> void:
 func test_sandbox() -> void:
 	var d := _dyn()
 	var s := GameSandbox.start(d)
-	ok(not s.cast("mass_heal")["ok"], "on the open world a spell is not cast from the sandbox")
+	d.heir.hp = 1
+	var mp := d.heir.mp
+	ok(s.cast("mass_heal")["ok"] and d.heir.hp > 1 and d.heir.mp == mp - GameCombat.ability_cost(GameCombat.spell("mass_heal"), d.heir.level), "on the open world it is cast too, for its MP")
+	d.heir.mp = d.heir.max_mp()
 	var door: Dictionary = GameSpaces.space("world/hollow_barrow")["door"]
 	s.heir = Vector2i(int(door["x"]), int(door["z"]))
 	s.use()

@@ -40,7 +40,7 @@ Every open note in this file and the other docs was checked against the code on 
 - Members on Auto covering an ally (22). M
 - Hunts that follow the spawn weights and the hour, and Age rosters (47, 51). M
 - Creatures that fight each other, packs with a leader in the open world, creatures that sleep (48, 51). M
-- Spells outside a fight beyond healing, cleansing and blessings, and a Cast button outside dungeons (65, docs/SHOP_SERVICES.md). M
+- Spells outside a fight: the general-purpose uses are built (`GameFieldSpells`, docs/SHOP_SERVICES.md section 4); left are uses for curses, slows and drains, and pictures of their own for ice, light and the ward (65). S
 - Loot: more forms and affixes, drops from events, how generous drops are (63). M
 - Mount tack, tiring and a farrier's fee (68). S
 - Advanced Breeder callings and a class born to it (60). M
@@ -72,7 +72,7 @@ Every open note in this file and the other docs was checked against the code on 
 **Phones and platforms**
 - Measured on a real phone: saves and the autopilot, the 2.5D view's frame time and battery, the battery saver, the file dialog (5, 31, 36, 37). M
 - A signed release build for the Play Store (9). M
-- Sending a companion to a spot, their standing orders and the action bar's slots (cast in a dungeon, smoke, camp, fish, chop) by gamepad in the open world (54). S
+- Sending a companion to a spot, their standing orders and the action bar's slots (smoke, camp, fish, chop; Cast is in the panel ring) by gamepad in the open world (54). S
 - The phone share sheet (M) and cloud sync (L) for saves (31).
 - Windows and macOS icons; running the Mac app on a Mac (54, store page). S
 - A final logo, a store listing, a filmed trailer (store page). L

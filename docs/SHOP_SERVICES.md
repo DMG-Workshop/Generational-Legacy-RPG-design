@@ -177,7 +177,7 @@ Spellcasting used to exist twice: the shops' (`GameCasting`) and a dungeon-only 
 | | Shop | The heir's own |
 |---|---|---|
 | Pays | gold (`price`), a daily cooldown per shop and spell | MP (the spell's own cost, as `GameSkillTree` shapes it) |
-| Needs | the shop open and in town; the spell need not be known | the spell known; outside a fight (`GameSandbox.cast` keeps its screen button to dungeons) |
+| Needs | the shop open and in town; the spell need not be known | the spell known; outside a fight, anywhere the heir walks (`GameSandbox.cast`; see section 4) |
 | Strength | `caster_level` of the row | the heir's own healing power (`GameBattle.heal_amount`); blessings at level 1 |
 | Kinds | one table, `casting.json` `settings.kinds`: **healing** (mass_heal), **cleansing** (cleanse), **blessing** (ward, haste, rejuvenation) | the same |
 
@@ -191,3 +191,19 @@ Spellcasting used to exist twice: the shops' (`GameCasting`) and a dungeon-only 
 
 `base_fee`, `fail_chance` per tier, `max_enchants`, `mp_gold`, `caster_level` per shop tier, `cooldown_days`, blessing `fights`/`years`; whether the Enchanter calling's
 perk reduces the service fee or only the forge's (suggest: the service fee too, through `forge_fee_mult`); whether the life screen should let hours pass.
+
+## 4. What fighting spells do outside a fight (built)
+
+`GameFieldSpells` (`core/game/game_field_spells.gd`, `data/world/field_spells.json`, `ui/play/spell_panel.gd`, `tests/test_game_field_spells.gd`). A use belongs to every spell whose tags fit one of its `match` rows, so no spell is named and a new one has its uses at once. A spell that costs no mana has none.
+
+| Use | Which spells | Mana | What it does |
+|---|---|---|---|
+| Light the way | fire; holy damage | x1 | 4 minutes: the heir's light reaches 3 tiles farther in a dungeon or a mine, traps are noticed a tile farther off, sight in bad weather as with a good lantern, a glow at night |
+| Light a camp fire | fire | x2 | a camp fire with no tent for 5 minutes: keeps the dark off and cooks one meal; no rest, so no mana back |
+| Clear a tree away | fire; nature damage | x1 | the tree beside the heir is gone, with its wood |
+| Cross water on ice | frost | x2 | over up to 6 tiles of water, ahead or the shortest way; companions come along, the walk takes its time |
+| Break a lock or a rock | lightning; earth; holy control | x3 | a dungeon's locked door, or an outcrop in the way (it gives no stone) |
+| Keep wild creatures off | abjuration; fear; sleep; nature control | x2 | 90 seconds: land creatures up to 3 levels above the heir turn away and start no fight |
+| Sense what is hidden | arcane control; necromancy bolts | x3 | landmarks, waygates and cave mouths within 24 tiles; traps in a dungeon; veins in a mine |
+
+The rest (curses, slows, drains) are for a fight only, and the panel says so. Healing, cleansing and blessings (section 2's kinds) are cast from the same panel for their own mana.

@@ -346,7 +346,7 @@ static func _span(kind: String) -> float:
 	return float(setting("foe_years")) if kind == "k" else float(setting("refill_years"))
 
 
-## Whether a thing was marked (o opened, t sprung, f used, k killed, y a key held, d a door opened) and has not yet come back.
+## Whether a thing was marked (o opened, t sprung, f used, k killed, y a key held, d a door opened, s a trap sensed by a spell) and has not yet come back.
 static func is_marked(d: GameDynasty, kind: String, place: String, key: String) -> bool:
 	var k := mark_key(kind, place, key)
 	return d.dungeon_marks.has(k) and float(d.world.year) - float(d.dungeon_marks[k]) < _span(kind)
@@ -373,7 +373,7 @@ static func load_marks(v: Variant) -> Dictionary:
 		if typeof(k) != TYPE_STRING or typeof(v[k]) not in [TYPE_INT, TYPE_FLOAT] or is_nan(float(v[k])) or is_inf(float(v[k])):
 			continue
 		var parts := str(k).split(":")
-		if (parts[0] == "u" and parts.size() == 2) or (parts[0] in ["o", "t", "f", "k", "y", "d", "p"] and parts.size() == 3):
+		if (parts[0] == "u" and parts.size() == 2) or (parts[0] in ["o", "t", "f", "k", "y", "d", "p", "s"] and parts.size() == 3):
 			out[str(k)] = float(v[k])
 	return out
 
@@ -702,7 +702,7 @@ static func would_notice(d: GameDynasty, space_id: String, id: String) -> bool:
 	var place := place_of(space_id)
 	if place == "" or d.heir == null or _trap(space_id, id).is_empty() or is_marked(d, "t", place, id):
 		return false
-	return _trap_roll(d, "trap_notice", place, id) < notice_chance(d)
+	return is_marked(d, "s", place, id) or _trap_roll(d, "trap_notice", place, id) < notice_chance(d)   # (sensed by a spell, GameFieldSpells, or seen)
 
 
 ## The heir at (x, z) looks about: traps within `notice_reach` that they see and had not yet, now remembered for this visit
@@ -712,7 +712,7 @@ static func notice(d: GameDynasty, space_id: String, x: int, z: int) -> Array:
 	var place := place_of(space_id)
 	if place == "" or d.heir == null:
 		return out
-	var reach := int(data()["disarm"]["notice_reach"])
+	var reach := int(data()["disarm"]["notice_reach"]) + GameFieldSpells.notice_tiles(d)   # (farther by a spell's light)
 	for t in layout(space_id)["traps"]:
 		var key := "%s:%s" % [place, t["id"]]
 		if maxi(absi(int(t["x"]) - x), absi(int(t["z"]) - z)) <= reach and not d.noticed_traps.has(key) and would_notice(d, space_id, str(t["id"])):
@@ -727,7 +727,7 @@ static func trap_shown(d: GameDynasty, space_id: String, id: String) -> bool:
 
 
 static func trap_noticed(d: GameDynasty, space_id: String, id: String) -> bool:
-	return d.noticed_traps.has("%s:%s" % [place_of(space_id), id]) and not trap_sprung(d, space_id, id)
+	return (d.noticed_traps.has("%s:%s" % [place_of(space_id), id]) or is_marked(d, "s", place_of(space_id), id)) and not trap_sprung(d, space_id, id)
 
 
 ## The noticed trap within reach of (x, z), or {}.
