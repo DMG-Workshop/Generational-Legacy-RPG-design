@@ -95,9 +95,9 @@ func test_data() -> void:
 
 ## The pool as GameDynasty.start_hunt computed it before this item (a copy of that code, kept here as the reference).
 func _old_pool(era: int, biomes: Array) -> Array:
-	var in_era := GameData.creatures.filter(func(c): return not c.get("boss", false) and not c.get("farm", false) and c["min_gen"] <= era and era <= c["max_gen"])
+	var in_era := GameData.creatures.filter(func(c): return not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false) and c["min_gen"] <= era and era <= c["max_gen"])
 	if in_era.is_empty():
-		in_era = GameData.creatures.filter(func(c): return not c.get("boss", false) and not c.get("farm", false))
+		in_era = GameData.creatures.filter(func(c): return not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false))
 	var pool := in_era.filter(func(c): return (c.get("biomes", []) as Array).any(func(b): return b in biomes))
 	if pool.is_empty():
 		pool = in_era
@@ -118,7 +118,7 @@ func test_hunt_pool() -> void:
 	ok(GameSpawn.hunt_pool(5, ["no_such_biome"]) == _old_pool(5, ["no_such_biome"]) and GameSpawn.hunt_pool(5, ["no_such_biome"]).size() > 3, "a place no creature roams falls back to everything in the era")
 	ok(GameSpawn.hunt_pool(5000, ["plains"]) == _old_pool(5000, ["plains"]) and not GameSpawn.hunt_pool(5000, ["plains"]).is_empty(), "an era nothing roams falls back to everything wild")
 	var pool := GameSpawn.hunt_pool(1, ["swamp"])
-	ok(pool.all(func(c): return not c.get("boss", false) and not c.get("farm", false)), "no legend and no farm animal is ever in it")
+	ok(pool.all(func(c): return not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false)), "no legend, no farm animal and nothing of the sea is ever in it")
 	# and a hunt really draws from it: every foe of a seeded hunt is in the pool for its place and era
 	var d := dyn(3)
 	var from_pool := true

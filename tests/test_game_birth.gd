@@ -55,8 +55,11 @@ func test_data() -> void:
 	ok(found.is_empty(), "the birth data is sound" + ("" if found.is_empty() else ": " + str(found.slice(0, 4))))
 	var count := {"egg": 0, "live": 0, "none": 0}
 	for c in GameData.creatures:
+		if bool(c.get("sea", false)):
+			ok(str(c["born"]) == "none", "%s, of the sea, is not born" % c["id"])
+			continue
 		count[str(c["born"])] += 1
-	ok(count["egg"] == 11 and count["live"] == 15 and count["none"] == 14, "40 creatures: 11 lay eggs (9 wild, the chicken and the goose), 15 bear live young (9 wild, sheep, cattle, pig, goat, horse, and the beehive's swarm) and 14 are not born (%s)" % str(count))
+	ok(count["egg"] == 11 and count["live"] == 15 and count["none"] == 14, "40 creatures of the land: 11 lay eggs (9 wild, the chicken and the goose), 15 bear live young (9 wild, sheep, cattle, pig, goat, horse, and the beehive's swarm) and 14 are not born (%s)" % str(count))
 	for c in GameData.creatures:
 		var id := str(c["id"])
 		if c["born"] == "none":
