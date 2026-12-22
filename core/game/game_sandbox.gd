@@ -15,6 +15,8 @@ var heir := Vector2i.ZERO          # the heir's tile on the open world
 var creatures: Array = []          # GameBehaviour agents
 var companions: Array = []         # GameCompanions agents
 var kept_walkers: Array = []       # kept creatures that follow, walking behind the heir (GameCreatureAllies.step_walkers; runtime only, never saved)
+var dead_walkers: Array = []       # the raised dead: walking behind the heir, or waiting outside a town that turned them away (GameDeadWalk; runtime only, never saved)
+var dead_along := false            # the heir has left the ground of the town that minds the dead (GameDeadWalk.note)
 var tick := 0
 var next_uid := 1
 var log: Array = []                # {kind, text} lines for the screen, oldest first
@@ -62,6 +64,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameBoat.settle(dyn, t)   # (a heir aboard on load is on open water, or ashore)
 	s.heir = t
 	s.companions = GameCompanions.agents_for(dyn, float(t.x) + 0.5, float(t.y) + 0.5)
+	GameDeadWalk.note(s, true)
 	s.refresh()
 	if got_away:
 		s.log.append({"kind": "fight", "text": s._text("escaped", {"heir": dyn.heir.name})})
@@ -250,6 +253,7 @@ func _arrive() -> void:
 		log.append({"kind": "arrive", "text": GameMessages.text("life", "no_one_walked", {"house": d.dynasty_name, "dest": dest["name"], "description": dest.get("description", "")})})
 	var msgs: Array = []
 	d.quests.on_arrive(d, place, msgs)
+	dead_along = false
 	GameUndeadWelcome.on_arrive(d, place, msgs)   # a town's guards turn the dead away or ask a toll (nothing for a house with none)
 	GameRules.fire(d, "arrive", msgs)   # a mod's rules on arriving (nothing at all with none)
 	for m in msgs:
@@ -1066,6 +1070,7 @@ func step(ticks: int = 1) -> void:
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
 		check_landing()
+		GameDeadWalk.note(self)
 		_take_drops()
 		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it
@@ -1090,6 +1095,7 @@ func step(ticks: int = 1) -> void:
 		companions = out["agents"]
 		kept_walkers = GameCreatureAllies.reconcile_walkers(d, kept_walkers, heir_point().x, heir_point().y)   # the kept creatures sent along walk behind too
 		kept_walkers = GameCreatureAllies.step_walkers(d, kept_walkers, follow_view)
+		dead_walkers = GameDeadWalk.step(d, dead_walkers, follow_view, d.party.members.size() + kept_walkers.size())   # and so do the raised dead, or wait outside the walls
 		for e in out["events"]:
 			if str(e["type"]) == "engage":
 				_guard_fights(e)

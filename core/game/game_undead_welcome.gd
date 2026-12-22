@@ -4,7 +4,8 @@
 ## `price` more for each, at most `price_cap`) or `welcome`. A dead one waiting outside carries `waiting` on its entry in
 ## GameDynasty.undead (saved only when true) and fights in no fight (GameRaiseDead.battle_units skips it); it still ages and crumbles.
 ## Arriving somewhere (GameDynasty.travel, GameSandbox._arrive) calls `on_arrive`; paying and sending the dead out are choices, so they
-## have replay ops (undead_toll, undead_wait). Townsfolk and gate guards mention the dead (GameTalk.talk). A house with no raised dead is
+## have replay ops (undead_toll, undead_wait). On the open world a heir who walks off the town's ground has the dead with them again until
+## they step back on it (`GameDynasty.undead_along`, runtime only, set by GameDeadWalk.note; the text game never sets it). Townsfolk and gate guards mention the dead (GameTalk.talk). A house with no raised dead is
 ## never touched: no line, no price, no fight differs, and no die is ever drawn.
 class_name GameUndeadWelcome
 extends RefCounted
@@ -14,7 +15,7 @@ const STANCES := ["refuse", "toll", "welcome"]
 const TEXT := {
 	"arrive_refuse": ["town", "names"], "arrive_toll": ["town", "names", "fee"], "arrive_welcome": ["town"], "rejoin": ["h"], "paid": ["h", "fee"],
 	"pay_short": ["fee"], "pay_none": [], "pay_refused": ["town"], "pay_not_town": [], "waiting": ["town"], "inside": ["town"],
-	"pay_button": ["fee"], "pay_tip": [], "wait_button": [], "wait_tip": [], "wait_done": [], "wait_not": [], "talk_pay": [], "talk_paid": [], "talk_none": [],
+	"pay_button": ["fee"], "pay_tip": [], "wait_button": [], "wait_tip": [], "wait_done": [], "wait_not": [], "wait_again": ["town", "names"], "talk_pay": [], "talk_paid": [], "talk_none": [],
 }
 const TALK := {
 	"gate_refuse": [], "gate_toll_out": ["fee"], "gate_toll_in": [], "gate_welcome": [], "folk_refuse": [], "folk_toll_out": [], "folk_toll_in": [], "folk_welcome": [],
@@ -38,9 +39,9 @@ static func stance(place: String) -> String:
 	return str((data()["towns"] as Dictionary).get(place, {}).get("stance", ""))
 
 
-## The stance of the town the heir is in.
+## The stance of the town the heir is in ("" while they are out on the open world, off its ground).
 static func here(d: GameDynasty) -> String:
-	return stance(str(d.world.location))
+	return "" if d.undead_along else stance(str(d.world.location))
 
 
 static func _town_name(place: String) -> String:
@@ -53,7 +54,24 @@ static func _h(parts: Array) -> int:
 
 ## The dead of the house waiting outside the walls: [entry].
 static func waiting(d: GameDynasty) -> Array:
+	return [] if d.undead_along else _turned_away(d)
+
+
+## Those the guards of the town last come to have not let in, wherever the heir is now.
+static func _turned_away(d: GameDynasty) -> Array:
 	return d.undead.filter(func(e): return bool(e.get("waiting", false)))
+
+
+## What is told when the heir walks off the ground of the town the dead wait outside of, and back onto it ("" when none are turned away).
+static func left_line(d: GameDynasty) -> String:
+	return "" if _turned_away(d).is_empty() else text("rejoin", {"h": d.heir.name})
+
+
+static func back_line(d: GameDynasty) -> String:
+	var out := waiting(d)
+	if out.is_empty():
+		return ""
+	return text("wait_again", {"town": _town_name(str(d.world.location)), "names": _names(out)})
 
 
 static func _names(list: Array) -> String:
@@ -73,6 +91,7 @@ static func on_arrive(d: GameDynasty, place: String, msgs: Array) -> void:
 	var st := stance(place)
 	var was := waiting(d).size()
 	var out := st == "refuse" or st == "toll"
+	d.undead_along = false
 	for e in d.undead:
 		if out:
 			e["waiting"] = true
@@ -156,7 +175,7 @@ static func leave_outside(d: GameDynasty) -> String:
 
 ## The shopkeepers' markup for the dead let into the town the heir is in: 1.0 with none inside (so with no dead at all, exactly).
 static func price_mult(d: GameDynasty) -> float:
-	if d.undead.is_empty():
+	if d.undead.is_empty() or d.undead_along:
 		return 1.0
 	var row: Dictionary = (data()["towns"] as Dictionary).get(str(d.world.location), {})
 	if row.is_empty():
@@ -242,4 +261,5 @@ static func validate() -> Array:
 			for blank in TALK[k]:
 				if not str(line).contains("{%s}" % blank):
 					bad.append("undead_welcome.json: talk.%s must fill {%s}" % [k, blank])
+	bad.append_array(GameDeadWalk.validate())
 	return bad

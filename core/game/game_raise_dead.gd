@@ -194,7 +194,7 @@ static func row_line(d: GameDynasty, e: Dictionary) -> String:
 static func battle_units(d: GameDynasty) -> Array:
 	var out: Array = []
 	for e in d.undead:
-		if bool(e.get("waiting", false)):
+		if bool(e.get("waiting", false)) and not d.undead_along:
 			continue   # turned away at a town's gate: it waits outside the walls (GameUndeadWelcome)
 		out.append(unit(d, e))
 	return out

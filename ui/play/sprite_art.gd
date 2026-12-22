@@ -152,29 +152,56 @@ static func creature_ally(id: String) -> Texture2D:
 	return _cache[key]
 
 
-## A raised servant (GameRaiseDead): the creature turned to face right, its colours drained toward grey and tinted with the
-## grave's pallor (raised.json `look`). Null when the creature has no sprite.
+## A raised servant (GameRaiseDead) turned to face right, as it fights beside the heir. Null when the creature has no sprite.
 static func undead_ally(id: String) -> Texture2D:
 	_load()
 	if not _creatures.has(id):
 		return null
 	var key := "undead_ally:" + id
 	if not _cache.has(key):
-		var img := _paint(_creatures[id], {})
+		var img := _undead_image(id)
 		img.flip_x()
-		var look: Dictionary = GameRaiseDead.data()["look"]
-		var grey := float(look["grey"])
-		var tint := Color(str(look["tint"]))
-		for y in img.get_height():
-			for x in img.get_width():
-				var c := img.get_pixel(x, y)
-				if c.a <= 0.0:
-					continue
-				var l := c.get_luminance()
-				var g := Color(c.r, c.g, c.b).lerp(Color(l, l, l), grey)
-				img.set_pixel(x, y, Color(g.r * tint.r, g.g * tint.g, g.b * tint.b, c.a))
 		_cache[key] = _texture(img)
 	return _cache[key]
+
+
+## A raised servant as it walks the open world: facing left, as a wild creature's art does. Null when the creature has no sprite.
+static func undead(id: String) -> Texture2D:
+	_load()
+	if not _creatures.has(id):
+		return null
+	var key := "undead:" + id
+	if not _cache.has(key):
+		_cache[key] = _texture(_undead_image(id))
+	return _cache[key]
+
+
+## Its walk and idle frames, like creature_frames. {} when it has no art.
+static func undead_frames(id: String) -> Dictionary:
+	_load()
+	if not _creatures.has(id):
+		return {}
+	var key := "frames:undead:" + id
+	if not _cache.has(key):
+		_cache[key] = _frame_textures(undead(id), _undead_image(id), "creature", id)
+	return _cache[key]
+
+
+## A creature's picture with its colours drained toward grey and tinted with the grave's pallor (raised.json `look`).
+static func _undead_image(id: String) -> Image:
+	var img := _paint(_creatures[id], {})
+	var look: Dictionary = GameRaiseDead.data()["look"]
+	var grey := float(look["grey"])
+	var tint := Color(str(look["tint"]))
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a <= 0.0:
+				continue
+			var l := c.get_luminance()
+			var g := Color(c.r, c.g, c.b).lerp(Color(l, l, l), grey)
+			img.set_pixel(x, y, Color(g.r * tint.r, g.g * tint.g, g.b * tint.b, c.a))
+	return img
 
 
 ## A hero's or companion's figure: the class figure in the race's colours with the race's layers, or null
