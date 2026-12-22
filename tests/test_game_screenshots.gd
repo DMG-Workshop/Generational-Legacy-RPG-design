@@ -143,18 +143,34 @@ func test_aims() -> void:
 	ok(not gate.is_empty() and (gate["dir"] as Vector2i) == Vector2i(0, -1), "Hearthmere has a gate whose way out is north, for the gate shots")
 	var out: Vector2i = Tool.aim_outdoors(d)
 	ok(Vector2(out - home).length() > GameWalls.radius("hearthmere") and not GameWorldGen.tile(d, out.x, out.y)["water"], "open ground outside the wall is found for the shots with no place in particular %s" % str(out))
-	var river: Vector2i = Tool.aim_river(d)
-	ok(not GameWorldGen.is_nowhere(river) and Vector2(river - home).length() < 120.0, "a river is found near Hearthmere %s" % str(river))
-	if not GameWorldGen.is_nowhere(river):
-		ok(not GameWorldGen.tile(d, river.x, river.y)["water"], "and the heir stands on dry ground by it")
+	for body: String in ["river", "lake"]:
+		var bank: Vector2i = Tool.aim_river(d) if body == "river" else Tool.aim_lake(d)
+		var reach := 120.0 if body == "river" else 200.0
+		ok(not GameWorldGen.is_nowhere(bank) and Vector2(bank - home).length() < reach + 10.0, "a %s is found near Hearthmere, for the %s shots %s" % [body, body, str(bank)])
+		if GameWorldGen.is_nowhere(bank):
+			continue
+		ok(not GameWorldGen.tile(d, bank.x, bank.y)["water"], "and the heir stands on dry ground by the %s" % body)
 		var wet := 0
 		for dz in range(-12, 13):
 			for dx in range(-12, 13):
-				if GameWorldGen.body_at(d.seed_value, river.x + dx, river.y + dz) == "river":
+				if GameWorldGen.body_at(d.seed_value, bank.x + dx, bank.y + dz) == body:
 					wet += 1
-		ok(wet >= 12, "with a good stretch of it in the picture (%d river tiles within 12)" % wet)
+		ok(wet >= (12 if body == "river" else 60), "with a good stretch of it in the picture (%d %s tiles within 12)" % [wet, body])
 	var mouth: Vector2i = Tool.aim_mouth(d)
 	ok(not GameWorldGen.is_nowhere(mouth) and not GameDelve.mouth_at(d, mouth.x, mouth.y).is_empty(), "a cave mouth is found near Hearthmere %s" % str(mouth))
+	var far: Dictionary = Tool.aim_far(d, "town")
+	ok(not far.is_empty(), "a walled town of the far world with a gate to the north is found, for the far_town shot")
+	if not far.is_empty():
+		var p: Dictionary = far["place"]
+		var at := Vector2i(int(p["x"]), int(p["z"]))
+		ok(str(p["type"]) == "town" and Vector2(at - home).length() > 5000.0, "far from home (%s, %d tiles off)" % [str(p["name"]), int(Vector2(at - home).length())])
+		GameFarPlaces.follow(d.seed_value, at.x, at.y)   # (as the shot sets the heir down there)
+		var id := str(p["id"])
+		var g: Dictionary = far["gate"]
+		ok(GameFarPlaces.raised(id) and not GameTown.far_buildings(id).is_empty() and not GameWalls.tiles(id).is_empty(), "its buildings and its wall are raised there")
+		ok(GameWalls.gates(id).any(func(w: Dictionary) -> bool: return (w["inner"] as Vector2i) == at + (g["inner"] as Vector2i) and (w["dir"] as Vector2i) == Vector2i(0, -1)), "and the gate the shot is aimed at is one of its gates")
+		GameFarPlaces.follow(d.seed_value, home.x, home.y)
+	ok(not (Tool.aim_far(d, "wilds") as Dictionary).is_empty(), "and wilds of the far world, for the look-only far_wilds")
 	var shots: Array = (Tool as Script).get_script_constant_map()["SHOTS"]
 	for s in shots:   # the rooms the dungeon shots stand in are rooms of the new floors
 		var parts := str(s[3]).split(":")

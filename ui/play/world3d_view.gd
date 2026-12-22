@@ -31,6 +31,8 @@ const DropArt := preload("res://ui/play/drop_art.gd")
 const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const WHITE := "__white"
+const CARD_STEP := 0.002   # how far apart (world units, along the camera's sight) the upright pictures of two neighbouring rows stand (`_apart`)
+const CARD_HALF := 32      # the steps start over every 2 * CARD_HALF rows of tiles
 
 static var _cache: Dictionary = {}
 static var _glyph_tex: ImageTexture = null
@@ -1370,7 +1372,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				continue
 			# what lies on the ground (a landmark's glyph, a road's trail, a signpost, the wilds' own tones and decoration)
 			if has_post:
-				_card(cards, mid, float(standing["signpost"]), _glyph_uv("signpost"), Color.WHITE)
+				_card(cards, mid + _apart(z), float(standing["signpost"]), _glyph_uv("signpost"), Color.WHITE)
 				faces["stand"] += 1
 			if thin and density < 1.0 and float(GroundArt.mix(x, z, 4242) & 0xffff) / 65536.0 >= density:
 				glyph = ""   # a lighter preset draws less of the wilds' decoration
@@ -1379,7 +1381,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			if glow_glyphs.has(glyph):
 				glows.append({"pos": Vector2(float(x) + 0.5, float(z) + 0.5), "y": surf, "spec": glow_glyphs[glyph]})   # (the world's tiles)
 			if standing.has(glyph):
-				_card(cards, mid, float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
+				_card(cards, mid + _apart(z), float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
 				faces["stand"] += 1
 			else:
 				var ly := surf + lift
@@ -1454,7 +1456,7 @@ func _mouths(st: SurfaceTool, rect: Rect2i, origin: Vector2i, surf_a: PackedFloa
 			made += _tbox(st, Vector3(c.x - half, foot - 0.05, c.z - half), Vector3(c.x + half, hi, c.z + half), _glyph_uv(WHITE), rock)
 			made += _tbox(st, Vector3(c.x - half * 0.55, hi - 0.05, c.z - half * 0.55), Vector3(c.x + half * 0.5, surf + float(b[1]) * 1.4, c.z + half * 0.45), _glyph_uv(WHITE), rock.lightened(0.12))
 			top = maxf(top, surf + float(b[1]) * 1.4)
-		_card(st, mid, float(nd["tiles"]), _glyph_uv(str(nd["glyph"])), Color.WHITE)
+		_card(st, mid + _apart(t.y), float(nd["tiles"]), _glyph_uv(str(nd["glyph"])), Color.WHITE)
 		made += 1
 		_add_solid(solids, t.x, t.y, surf - 0.01, top, false)
 	return made
@@ -1549,6 +1551,14 @@ func _card(st: SurfaceTool, mid: Vector3, h: float, uv: Rect2, color: Color, asp
 		st.add_vertex(v[i])
 
 
+## How far an upright picture on row `z` (the world's) is moved toward the camera, along its line of sight, so it shows at the same pixels: every
+## tile of a diagonal across the view (x + z alike) stands in one plane, and two pictures in one plane that overlap (trees are over three tiles
+## wide) are drawn in whatever order their chunks were built, so a chunk built again swapped a tree at its edge with its neighbour's. A step a row
+## puts the southern one in front, as in one chunk's mesh; the steps start over every 2 * CARD_HALF rows and stay far under the space between two diagonals.
+func _apart(z: int) -> Vector3:
+	return view_basis.z * CARD_STEP * float(posmod(z, 2 * CARD_HALF) - CARD_HALF)
+
+
 ## A node on its tile: a tree of its look (Art.tree_atlas, a little larger or smaller by a hash of the tile), an outcrop a low block of
 ## its glyph, a herb patch or bone pile a small upright glyph, any other look its glyph as an upright card. Returns the face kind made.
 func _stand_node(cards: SurfaceTool, trees: SurfaceTool, look: String, mid: Vector3, x: int, z: int) -> String:
@@ -1558,7 +1568,7 @@ func _stand_node(cards: SurfaceTool, trees: SurfaceTool, look: String, mid: Vect
 		var sz: Vector2 = ta["size"][look]
 		var k := 1.0 + (float(GroundArt.mix(x, z, 31) & 0xffff) / 65536.0 - 0.5) * 2.0 * float(td["jitter"])
 		var shade := 0.9 + 0.1 * float(GroundArt.mix(x, z, 37) & 0xff) / 255.0
-		_card(trees, mid + Vector3(0, -0.05, 0), sz.y * k, ta["uv"][look], Color(shade, shade, shade), sz.x / sz.y)
+		_card(trees, mid + Vector3(0, -0.05, 0) + _apart(z), sz.y * k, ta["uv"][look], Color(shade, shade, shade), sz.x / sz.y)
 		return "tree"
 	var nd: Dictionary = setting("nodes").get(look, {})
 	if nd.has("block"):   # an outcrop: a low lump of its rock
@@ -1568,7 +1578,7 @@ func _stand_node(cards: SurfaceTool, trees: SurfaceTool, look: String, mid: Vect
 		_tbox(cards, mid + Vector3(-half * 0.4, float(b[1]) - 0.05, -half * 0.6), mid + Vector3(half * 0.6, float(b[1]) * 1.45, half * 0.3), _glyph_uv(look), Color(0.9, 0.9, 0.9))
 		return "node"
 	var h := float(nd.get("tiles", setting("placeholders")["node_tiles"]))
-	_card(cards, mid, h, _glyph_uv(look), Color.WHITE)
+	_card(cards, mid + _apart(z), h, _glyph_uv(look), Color.WHITE)
 	return "node"
 
 
