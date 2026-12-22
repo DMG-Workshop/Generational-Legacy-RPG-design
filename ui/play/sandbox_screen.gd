@@ -15,6 +15,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const HeaderPlate := preload("res://ui/play/header_plate.gd")
 const TouchControls := preload("res://ui/play/touch_controls.gd")
+const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
 const CraftPanel := preload("res://ui/play/craft_panel.gd")
 const ShopPanel := preload("res://ui/play/shop_panel.gd")
 const TavernPanel := preload("res://ui/play/tavern_panel.gd")
@@ -86,6 +87,7 @@ var _scales := {}           # companions: "id:level" -> their size against a hum
 var house_size := 3         # the index of the size of house the Raise house button builds (GameSandbox.house_sizes)
 var house_preview := false  # whether the house's footprint is drawn (after the size button was pressed)
 var house_button: Button
+var _bar: HBoxContainer       # the top bar
 var slots := {}              # the action bar's slots by id (a desktop window with a mouse; empty on a touch screen)
 var slot_ids: Array = []     # the numbered ones, in order
 var smoke_button: Button    # Smoke, on a touch screen's bar (null on a desktop bar, where the ninth slot is it)
@@ -194,6 +196,7 @@ func _ready() -> void:
 	if skinned:
 		add_child(UiSkin.header_strip(BAR))   # the wooden strip the bar sits on
 	var bar := HBoxContainer.new()
+	_bar = bar
 	bar.position = Vector2(8, UiSkin.hud("bar_y") if skinned else 4.0)
 	bar.size = Vector2(maxf(0.0, size.x - 16.0), UiSkin.hud("slot_px") if skinned else BAR - 8.0)
 	bar.add_theme_constant_override("separation", 6)
@@ -534,6 +537,16 @@ func _gui_input(event: InputEvent) -> void:
 			_double = false
 		elif WorldInput.is_tap(_press, t.position, float(Time.get_ticks_msec() - _press_ms) / 1000.0):
 			_tap(t.position - Vector2(0, BAR), tarea)
+
+
+## The buttons a tutorial tip may ring: the bar's slots, or its text buttons on a touch screen, and the thumb's big ones.
+func tip_targets() -> Array:
+	var out: Array = slots.values()
+	if _bar != null and slots.is_empty():
+		out.append_array(_bar.get_children().filter(func(c): return c is Button))
+	if actions != null:
+		out.append_array(actions.find_children("*", "Button", true, false))
+	return out
 
 
 ## The text buttons of the bar, as a touch screen has them.
@@ -1270,6 +1283,7 @@ func _open_fight() -> void:
 ## through the fight's title row and cover its title), and shows them again after.
 func _hud_for_fight(on: bool) -> void:
 	if not on:
+		TutorialTip.ring(tip_targets(), {})   # (the bar stays up: no tip, no ring; GoalView.sync_tip puts it back)
 		_hidden_for_fight = []
 		for c in get_children():
 			if c is Control and (c as Control).visible and (c.name == "TutorialTip" or c.has_meta("pane")) and not c.is_queued_for_deletion():

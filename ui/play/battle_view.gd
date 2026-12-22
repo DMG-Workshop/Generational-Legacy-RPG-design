@@ -20,6 +20,7 @@ const BattleSkin := preload("res://ui/play/battle_skin.gd")
 const HitFx := preload("res://ui/play/hit_fx.gd")
 const BattleSpeed := preload("res://ui/play/battle_speed.gd")
 const AllyOrders := preload("res://ui/play/ally_orders.gd")
+const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
 const DamageNumber := preload("res://ui/play/damage_number.gd")
 const LootPop := preload("res://ui/play/loot_pop.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
@@ -3003,6 +3004,7 @@ func _loot_choice(v: VBoxContainer, foot: VBoxContainer) -> void:
 	var leave := Kit.button("Leave them", func(): _loot_done(v, foot, box, GamePlague.leave(d), ""), Vector2(0, 44))
 	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(leave)
+	TutorialTip.mark([search, leave], tip)
 
 
 ## Size the result's story to what it holds, but never past the window: beyond that it scrolls,

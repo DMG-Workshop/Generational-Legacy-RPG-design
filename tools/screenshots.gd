@@ -376,6 +376,7 @@ func _shoot(shot: Array) -> Image:
 	var cur: Node = app.current
 	if cur != null and "view3d" in cur and cur.view3d != null:
 		cur.view3d.finish()   # (the 2.5D view streams in over a few frames: the shot shows it whole)
+	_hush_saved()
 	await _frames(8)
 	await RenderingServer.frame_post_draw
 	return root.get_texture().get_image()
@@ -664,6 +665,9 @@ func _screen(what: String) -> void:
 				GameBreeding._birth(d, ash, fen, pair_rng)
 			else:
 				GameBreeding._birth(d, fen, ash, pair_rng)
+			if _arg("naming", "") != "":   # (look-only) the pair chosen on the dropdown, a named line, and the naming box open
+				GameBreeding.set_mate(d, int(ash["id"]), int(fen["id"]))
+				GameBreeding.set_line_name(d, int(d.roster[-1]["id"]), "Ashen Hollow")
 			var cp := ChroniclePanel.new()
 			cp.dynasty = d
 			cp.on_change = func(): pass
@@ -673,6 +677,10 @@ func _screen(what: String) -> void:
 			await _frames(3)
 			for tc in cp.get_children():
 				_select_tab(tc, "Creatures")
+			if _arg("naming", "") != "":
+				await _frames(2)
+				cp._name_line(int(d.roster[-1]["id"]))
+				await _frames(4)
 		"undead_gate":   # (look-only) the Chronicle's Creatures tab for a necromancer at Ironford's toll gate, a raised skeleton waiting outside the walls (GameUndeadWelcome)
 			d.heir.class_id = "necromancer"
 			d.heir.gold = 1000
@@ -1260,15 +1268,13 @@ func _open_world(what: String) -> void:
 					c.view.zoom = float(_arg("zoom", "1"))
 					c._find_heir()
 		await _frames(3)
-	_hush_saved()
 
 
-## A new game's world shots take a different time to draw (the land streams in) on a slow machine and a fast one, and the "Saved" icon fades after
-## 1.6 seconds of real time: it would be in the picture on one and not on the other. They are drawn without it. (An old save's shots, and the screens
-## that are not of the world, are drawn in few frames and keep the icon they have always had.)
+## The "Saved" mark fades by the real clock, so whether it is still up when a shot is taken depends on how fast the machine is: no
+## stored screen shows it.
 func _hush_saved() -> void:
-	if d.world_gen > 0 and app.save_icon != null:
-		app.save_icon._left = 0.0
+	if app.save_icon != null:
+		app.save_icon.set_process(false)
 		app.save_icon.visible = false
 
 
@@ -1356,7 +1362,6 @@ func _interior(what: String) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
-	_hush_saved()
 
 
 ## A dungeon seen from inside (`dungeon:<place>:<x>,<z>`: the heir at that cell of its floor, in the dark of its theme, creatures
@@ -1416,7 +1421,6 @@ func _dungeon(what: String) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
-	_hush_saved()
 
 
 ## The floor cell nearest the middle of a dungeon's room (`boss`: its lair) that the heir can stand on.

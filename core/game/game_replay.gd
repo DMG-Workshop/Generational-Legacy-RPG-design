@@ -40,8 +40,9 @@ const MAX_COMMANDS := 200000
 ##   raise {foe}, release {id}                                        a necromancer raises one of a won fight's slain (the foe's index in the fight, as GameRaiseDead.offer lays them out) or lets a servant go
 ##   disarm {place, trap}                                             try a dungeon trap the heir can notice (GameDungeons.disarm; where the heir stands is not replayed)
 ##   undead_toll, undead_wait                                         pay a town gate's fee for the dead waiting outside, or send them out again (GameUndeadWelcome)
+##   pair {id, mate}, name_line {id, name}                            choose the two kept creatures that breed (mate 0: the ranch's pick), or name a bloodline
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "disarm"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -63,7 +64,8 @@ static func begin(p_seed: int, founder_name: String, class_id: String, bloodline
 		p_sex: String = GameSex.MALE, p_check_every: int = 25, p_hard: Dictionary = {}, p_subclass: String = "", p_creative: Dictionary = {}) -> GameReplay:
 	var r := GameReplay.new()
 	r.check_every = maxi(1, p_check_every)
-	r.start = {"seed": p_seed, "name": founder_name, "class": class_id, "bloodline": bloodline_id, "race": race_id, "sex": p_sex}
+	r.start = {"seed": p_seed, "name": founder_name, "class": class_id, "bloodline": bloodline_id, "race": race_id, "sex": p_sex,
+		"family_gen": GameKin.FAMILY_GEN}
 	if GameSubclass.has(p_subclass):
 		r.start["subclass"] = p_subclass
 	if not GameMods.stamp().is_empty():   # a run made with mods says which: the same commands play otherwise on other data
@@ -286,15 +288,18 @@ static func play(rep: Dictionary, stop_at: int = -1) -> Dictionary:
 static func found(s: Dictionary) -> GameDynasty:
 	var hard: Dictionary = s["hard"] if typeof(s.get("hard")) == TYPE_DICTIONARY else {}
 	var creative: Dictionary = s["creative"] if typeof(s.get("creative")) == TYPE_DICTIONARY else {}
-	return GameDynasty.new_game(int(s["seed"]), str(s["name"]), str(s["class"]), str(s["bloodline"]), str(s["race"]), str(s["sex"]), str(s["subclass"]) if typeof(s.get("subclass")) == TYPE_STRING else "", hard, creative)
+	var d := GameDynasty.new_game(int(s["seed"]), str(s["name"]), str(s["class"]), str(s["bloodline"]), str(s["race"]), str(s["sex"]), str(s["subclass"]) if typeof(s.get("subclass")) == TYPE_STRING else "", hard, creative)
+	d.family_gen = GameKin.load_family_gen(s.get("family_gen"))   # a replay recorded before these rules plays without them
+	return d
 
 
 ## A short fingerprint of everything a run has made so far: the dynasty as it would be saved (a fight in
-## progress included) and the state of its dice. Not `delve_gen`, `town_gen`, `world_gen` nor `far_gen` (how the dungeons, the towns, the
+## progress included) and the state of its dice. Not `family_gen` (the replay's start says it), `delve_gen`, `town_gen`, `world_gen` nor `far_gen` (how the dungeons, the towns, the
 ## home map and the far land are laid out, GameDungeonPlan, GameTownPlan, GameWorldGen.use_world and use_far): every house founded now has
 ## them, no command reads them, and replays recorded before them must still match.
 static func fingerprint(d: GameDynasty) -> String:
 	var saved := d.to_save()
+	saved.erase("family_gen")
 	saved.erase("delve_gen")
 	saved.erase("town_gen")
 	saved.erase("world_gen")
@@ -420,6 +425,12 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 			if why_wait != "":
 				return _no(why_wait)
 			GameUndeadWelcome.leave_outside(d)
+		"pair":
+			if not _int(cmd.get("id")) or not _int(cmd.get("mate")) or not GameBreeding.set_mate(d, int(cmd["id"]), int(cmd["mate"])):
+				return _no(GameMessages.text("life", "not_a_choice"))
+		"name_line":
+			if not _int(cmd.get("id")) or typeof(cmd.get("name")) != TYPE_STRING or not GameBreeding.set_line_name(d, int(cmd["id"]), str(cmd["name"])):
+				return _no(GameMessages.text("life", "not_a_choice"))
 		"clock":
 			if (typeof(cmd.get("seconds")) != TYPE_FLOAT and typeof(cmd.get("seconds")) != TYPE_INT) or not is_finite(float(cmd["seconds"])) or float(cmd["seconds"]) <= 0.0:
 				return _no(GameMessages.text("life", "not_a_time"))

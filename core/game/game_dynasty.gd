@@ -8,6 +8,7 @@ const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows t
 
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
+var family_gen: int = 0             # the family's newer rules (GameKin.FAMILY_GEN: twins share their blood, a death is grieved, a dead heir's gear is recorded): 0 in saves from before; saved only when above 0
 var far_gen: int = 0                # how the far land is made (GameFarLand, GameWorldGen.use_far): 0 as in every save before it; new games get GameFarLand.CURRENT (broader continents, land bridges); saved only when above 0
 var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 the first plans per seed, 2 the plans of new games since, 3 (GameTownPlan.CURRENT) those plans and walkable far roads (GameFarPlaces.ROADS_GEN); saved only when above 0
 var rng := RandomNumberGenerator.new()
@@ -99,6 +100,7 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	d.far_gen = GameFarLand.CURRENT   # (and its far land has broader continents and land bridges; old saves keep theirs)
 	GameWorldGen.sync(d)
 	d.town_gen = GameTownPlan.CURRENT   # a new game lays its towns out from its seed
+	d.family_gen = GameKin.FAMILY_GEN
 	GameTownPlan.use(p_seed, d.town_gen)
 	var h := GameHeir.new()
 	h.id = d._take_id()
@@ -595,12 +597,19 @@ func found_family(mate: int = -1) -> Array:
 		c.class_id = _child_class(heir.class_id, sp.class_id)
 		c.traits = res["traits"]
 		c.dormant = res["dormant"]
+		var elder := GameKin.born_twin_of(self, heir, c) if family_gen > 0 else null
+		if elder != null:   # twins share their blood: the younger takes the elder's (the same dice are rolled either way)
+			c.traits = elder.traits.duplicate()
+			c.dormant = elder.dormant.duplicate()
 		c.parent_names = [heir.name, sp.name]
 		c.fate_value = GameFate.roll_fate_value(rng, c.fate_modifier_total())
 		c.lifespan = c.compute_lifespan()
 		heir.children.append(c)
-		for ev in res["events"]:
-			msgs.append(GameMessages.text("life", "child_event", {"name": c.name, "event": ev}))
+		if elder == null:
+			for ev in res["events"]:
+				msgs.append(GameMessages.text("life", "child_event", {"name": c.name, "event": ev}))
+		else:
+			msgs.append(GameBloodline.text("twin_born", {"name": c.name, "twin": elder.name}))
 		msgs.append_array(GameDisease.on_birth(self, c))
 	heir.family_founded = true
 	msgs.push_front(GameMessages.text("life", "marries", {"heir": heir.name, "spouse": sp.name, "race": sp.race()["name"], "cls": sp.cls()["name"], "children": GameMessages.text("life", "child_born_one" if n == 1 else "children_born", {"n": int(n)})}))
@@ -1017,6 +1026,10 @@ func _die(cause: String) -> Array:
 	}
 	if not heir.titles.is_empty():   # the heir's titles go into their record; a personal title ends with them
 		rec["titles"] = heir.titles.duplicate()
+	if family_gen > 0:   # what the heir carried goes into the family's record (GameHall)
+		var gear := GameHall.carried(heir)
+		if not gear.is_empty():
+			rec["gear"] = gear
 	history.append(rec)
 	ages.on_death(self, rec)
 	GameBloodline.on_death(self, rec, msgs)   # the motto and an oath are judged (only once the house has any of it)
@@ -1166,6 +1179,8 @@ func choose_heir(index: int) -> Array:
 	c.inventory = parent.inventory.duplicate()
 	c.bags = parent.bags.duplicate(true)   # and what is in the bags
 	GameDisease.on_succession(self, parent, c, msgs)
+	if family_gen > 0 and str(last_death.get("cause", "")) != "stepped down":   # the new heir mourns (before full_heal, so it shows in their health)
+		GameLife.begin_grief(c, str(parent.name), msgs)
 	c.refresh_derived()
 	c.full_heal()
 	heir = c
@@ -1297,6 +1312,8 @@ func to_dict() -> Dictionary:
 		out["hard"] = hard
 	if world_gen > 0:
 		out["world_gen"] = world_gen
+	if family_gen > 0:
+		out["family_gen"] = family_gen
 	if far_gen > 0:   # a game whose far land is of a later generation (every new one): saves without it keep the far land they had
 		out["far_gen"] = far_gen
 	if not creative.is_empty():   # only for a house founded in creative mode
@@ -1339,6 +1356,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.town_gen = load_town_gen(d.get("town_gen"), g.world_gen)
 	GameTownPlan.use(g.seed_value, g.town_gen)
 	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
+	g.family_gen = GameKin.load_family_gen(d.get("family_gen"))
 	g.far_gen = GameFarLand.load_gen(d.get("far_gen"))
 	GameWorldGen.sync(g)   # (before anything reads where the places are)
 	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))
@@ -1372,6 +1390,9 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.killer_id = GameLoad.text(d.get("killer_id", ""))
 	g.world = GameWorld.from_dict(d["world"]) if typeof(d.get("world")) == TYPE_DICTIONARY else GameWorld.create(g.rng)
 	g.flags = _ints(GameLoad.dict(d.get("flags", {})))
+	for k in g.flags:   # every flag is a generation or a count: a damaged one stays set, as 0
+		if not GameLoad.is_num(g.flags[k]):
+			g.flags[k] = 0
 	g.quests = GameQuests.from_dict(GameLoad.dict(d.get("quests", {})))
 	g.party = GameParty.from_dict(GameLoad.dict(d.get("party", {})), g)
 	g.house = GameHouse.from_dict(d.get("house", {}))
@@ -1530,6 +1551,12 @@ static func clean_record(r: Dictionary) -> Dictionary:
 			if GameLoad.is_num(raw[id]):
 				kills[id] = GameLoad.whole(raw[id], 0, 0)
 		r["kills"] = kills
+	if r.has("gear"):
+		var gear := GameHall.clean_carried(r["gear"])
+		if gear.is_empty():
+			r.erase("gear")
+		else:
+			r["gear"] = gear
 	return r
 
 

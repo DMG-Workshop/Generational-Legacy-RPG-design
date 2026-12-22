@@ -31,6 +31,9 @@ func _run() -> void:
 	test_hidden()
 	test_fostering()
 	test_twins()
+	test_twin_blood()
+	test_grief()
+	test_dead_gear()
 	test_regency()
 	test_motto_and_crest()
 	test_portraits()
@@ -259,6 +262,103 @@ func test_twins() -> void:
 			grudge = float(r["grudge"])
 	ok(is_equal_approx(grudge, GameHall.setting("grudge_max")), "a twin let go holds the strongest grudge")
 	_reset()
+
+
+## Twins share their blood under the newer family rules, on the same dice; a house from before them is as it was.
+func test_twin_blood() -> void:
+	_setting("twin_chance", 1.0)
+	var shared := 0
+	var differed := false
+	for s in range(1, 40):
+		var born: Array = []
+		for gen_rules in [0, GameKin.FAMILY_GEN]:
+			var d := GameDynasty.new_game(s, "Tess", "warrior", "faetouched", "human")
+			d.family_gen = gen_rules
+			d.pending_event = {}
+			d.heir.age = maxf(d.heir.age, d.heir.family_min_age())
+			d.found_family(0)
+			born.append(d)
+		var old: GameDynasty = born[0]
+		var new: GameDynasty = born[1]
+		if old.heir.children.size() < 2:
+			continue
+		var a: GameHeir = new.heir.children[0]
+		var b: GameHeir = new.heir.children[1]
+		ok(a.traits == b.traits and a.dormant == b.dormant, "seed %d: the twins share their traits (%s, %s)" % [s, str(a.traits), str(b.traits)])
+		ok(old.rng.state == new.rng.state and a.name == old.heir.children[0].name and b.name == old.heir.children[1].name, "seed %d: on the same dice" % s)
+		ok(a.traits == old.heir.children[0].traits, "seed %d: the elder is born as before" % s)
+		differed = differed or old.heir.children[0].traits != old.heir.children[1].traits
+		shared += 1
+	ok(shared > 5 and differed, "and without the rule they would differ (%d families)" % shared)
+	_reset()
+
+
+func test_grief() -> void:
+	var d := _succession(_family(1))
+	d.choose_heir(0)
+	var h := d.heir
+	var said := "\n".join(d.journal.map(func(j): return str(j)))
+	var full := int(GameLife.setting("grief_years")) * GameLife.GRIEF_YEAR
+	ok(int(h.life.get("grief", 0)) == full and said.contains("grieves for"), "the new heir grieves and is told: %s" % str(h.life))
+	var low := h.stat("str")
+	var full_hp := h.hp == h.max_hp()
+	var kept: int = h.life["grief"]
+	h.life.erase("grief")
+	ok(is_equal_approx(low, h.stat("str") * float(GameLife.setting("grief_mult"))) and full_hp, "every stat is a little lower, and the heir starts whole")
+	h.life["grief"] = kept
+	ok(GameLife.grief_line(h).contains("5%"), "the Life panel says so: %s" % GameLife.grief_line(h))
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(back.family_gen == GameKin.FAMILY_GEN and int(back.heir.life.get("grief", 0)) == kept, "and it is saved")
+	# fractions of a year, saved and loaded between each as the game writes them, come to the same figure
+	var msgs: Array = []
+	for years in [0.1, 1.0 / 3.0, 0.7, 1.0 / 7.0]:
+		GameLife.on_years(d, years, msgs)
+		GameLife.on_years(back, years, [])
+		back = GameDynasty.from_dict(JSON.parse_string(JSON.stringify(back.to_dict())))
+		ok(JSON.stringify(back.heir.life, "", true, true) == JSON.stringify(h.life, "", true, true), "a part-spent grief reloads exactly: %s and %s" % [str(back.heir.life), str(h.life)])
+	GameLife.on_years(d, float(GameLife.setting("grief_years")), msgs)
+	ok(not h.life.has("grief") and GameLife.grief_line(h) == "" and str(msgs).contains("done grieving"), "it passes with the years: %s" % str(msgs))
+	# many small steps (the shortest road, and the least a clock span can be) end a grief when one long step would
+	var span := float(GameLife.setting("grief_years"))
+	for step in [0.125, 0.01]:
+		var n := int(round(span / step))
+		var small := _succession(_family(1))
+		small.choose_heir(0)
+		for i in n - 1:
+			GameLife.on_years(small, step, [])
+		ok(small.heir.life.has("grief"), "%d steps of %s leave a little grief" % [n - 1, str(step)])
+		GameLife.on_years(small, step, [])
+		ok(not small.heir.life.has("grief"), "and step %d ends it, as %s years at once would" % [n, str(span)])
+	var old := _family(1)
+	old.family_gen = 0
+	_succession(old).choose_heir(0)
+	ok(not old.heir.life.has("grief") and not old.to_dict().has("family_gen"), "a house from before the rules does not grieve")
+
+
+func test_dead_gear() -> void:
+	var d := _family(1)
+	d.heir.equipment["weapon"] = "iron_sword"
+	d.heir.inventory = ["iron_sword", "iron_sword"]
+	d.heir.potions = 3
+	_succession(d)
+	var rec: Dictionary = d.history.back()
+	ok(rec["gear"]["worn"].has("iron_sword") and int(rec["gear"]["pack"]["iron_sword"]) == 2 and int(rec["gear"]["potions"]) == 3, "the record keeps what they carried: %s" % str(rec.get("gear")))
+	d.choose_heir(0)
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	var dead: Dictionary = GameHall.portraits(back)["heirs"][0]
+	var lines := "\n".join(dead["carried"])
+	ok(lines.contains(GameItems.item_name("iron_sword")) and lines.contains("3 potions"), "the portrait shows it after a load: %s" % lines)
+	ok(GameHall.portraits(back)["heirs"].back()["carried"].is_empty(), "the living heir's portrait shows none")
+	# worn gear is listed in the same order before and after a load, whatever order the slots are held in
+	var w := _family(1)
+	w.heir.equipment = {"weapon": "iron_sword", "armor": "leather_armor", "trinket": ""}
+	var loaded := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(w.to_dict())))
+	ok(GameHall.carried(loaded.heir)["worn"] == GameHall.carried(w.heir)["worn"] and GameHall.carried(w.heir)["worn"] == ["iron_sword", "leather_armor"], "worn gear keeps its order over a load: %s" % str(GameHall.carried(loaded.heir)))
+	ok(GameHall.clean_carried({"worn": 3, "pack": {"a": "x", "b": -1}, "potions": "lots"}).is_empty(), "a damaged record is dropped")
+	var old := _family(1)
+	old.family_gen = 0
+	_succession(old)
+	ok(not old.history.back().has("gear"), "a house from before the rules records none")
 
 
 func test_regency() -> void:

@@ -207,7 +207,7 @@ static func enter(d: GameDynasty, id: int, kind: String) -> Dictionary:
 	var r := _dice(d, ["show", kind, id, _season_key(d), d.world.location])
 	var score := show_score(d, e, kind) + float(s["luck"]) * r.randf()
 	var town := str(GameWorld.place(d.world.location).get("name", d.world.location))
-	var vals := {"name": str(e["name"]), "kind": s["kinds"][kind]["name"], "town": town, "fee": GameText.num(fee), "line": line_of(e)}
+	var vals := {"name": str(e["name"]), "kind": s["kinds"][kind]["name"], "town": town, "fee": GameText.num(fee), "line": GameBreeding.line_label(e)}
 	var line := text("show_unplaced", vals)
 	var placed := 0
 	for p in s["places"]:
