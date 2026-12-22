@@ -1021,7 +1021,7 @@ func _toggle_panel(id: String) -> void:
 		"gear":
 			_toggle_pane("shop_panel", func(): _open_gear())
 		"spells":
-			_toggle_pane("spell_panel", func(): _slot_do("cast"))
+			_toggle_pane("spell_panel", _open_cast)
 		"trials":
 			_toggle_pane("trials_panel", func(): _open_trials())
 		"status":

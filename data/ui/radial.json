@@ -42,12 +42,12 @@
       "label": "Gear"
     },
     {
-      "id": "trials",
-      "label": "Trials"
-    },
-    {
       "id": "spells",
       "label": "Spells"
+    },
+    {
+      "id": "trials",
+      "label": "Trials"
     }
   ],
   "text": {
