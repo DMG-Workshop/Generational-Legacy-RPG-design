@@ -144,6 +144,9 @@ static func reasons(d: GameDynasty, id: String) -> Array:
 	var wed := GameMatches.faction_points(d, id)   # a marriage into the faction's families (GameMatches; 0 without one)
 	if wed != 0.0:
 		out.append({"points": wed, "n": 0, "say": GameBloodline.text("faction_reason")})
+	var late := GameDebts.faction_points(d, id)   # debts the house let the bank come for (0 with none)
+	if late != 0.0:
+		out.append({"points": late, "n": 0, "say": GameBloodline.text("bank_reason")})
 	out.sort_custom(func(a, b): return absf(a["points"]) > absf(b["points"]) or (absf(a["points"]) == absf(b["points"]) and str(a["say"]) < str(b["say"])))
 	return out
 

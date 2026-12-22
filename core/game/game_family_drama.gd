@@ -424,7 +424,7 @@ static func takes_it(d: GameDynasty, c: GameHeir, heir_c: GameHeir) -> String:
 		return "promised"
 	if favoured(d) == c:
 		return "against"
-	var n := bond(d, c, heir_c)
+	var n := bond(d, c, heir_c) + GameEstate.will_bond(d, c, heir_c)   # (and what the will leaves them by name)
 	if n >= int(setting("bond_close")):
 		return "helper"
 	return "against" if n <= int(setting("bond_bitter")) else ""
@@ -585,6 +585,7 @@ static func _wrong(d: GameDynasty, m: Dictionary) -> String:
 
 static func _leave(d: GameDynasty, c: GameHeir, why: String, house: String = "") -> void:
 	_add(d, "gone", {"id": c.id, "why": why, "house": house})
+	GameEstate.child_left(d, c)   # (what the will left them by name stays with the house)
 	if favoured(d) == null:
 		_state(d).erase("favour")
 

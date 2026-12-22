@@ -299,13 +299,20 @@ static func find(d: GameDynasty, id: int) -> Dictionary:
 	return {}
 
 
+## A kept creature leaves the house, whatever the reason.
+static func part_with(d: GameDynasty, e: Dictionary) -> void:
+	if e.is_empty():
+		return
+	d.roster.erase(e)
+	GameBeasts.forget(d, int(e["id"]))   # its temperament, show entry and bond go with it (nothing for a house with none)
+	GameMount.sync(d)   # a ridden horse sold or freed carries no more
+
+
 static func _part(d: GameDynasty, e: Dictionary, key: String, extra: Dictionary) -> String:
 	var def := GameCombat.creature_def(str(e["species"]))
 	var vals := {"h": d.heir.name, "name": str(e["name"]), "species": str(def.get("name", e["species"])).to_lower()}
 	vals.merge(extra)
-	d.roster.erase(e)
-	GameBeasts.forget(d, int(e["id"]))   # its temperament, show entry and bond go with it (nothing for a house with none)
-	GameMount.sync(d)   # a ridden horse sold or freed carries no more
+	part_with(d, e)
 	var line := text(key, vals)
 	d._say(line)
 	return line
