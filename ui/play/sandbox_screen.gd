@@ -1105,6 +1105,11 @@ func pad_free() -> bool:
 	return top == null
 
 
+## The battle screen over the map, or null: the pad is its while it is up (PadFocus).
+func pad_fight() -> Control:
+	return _fight
+
+
 func pad_ring_up() -> bool:
 	return _radial != null and _radial.by_pad
 
@@ -1114,7 +1119,7 @@ func back() -> bool:
 	if _radial != null:
 		_radial_close("")
 		return true
-	return false
+	return _fight != null and _fight.back()   # (a fight over the map takes back its own steps first)
 
 
 ## The workshop over the map, at the family's forge: while it is open the world waits and the keys do nothing here.
