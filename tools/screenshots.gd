@@ -842,7 +842,7 @@ static func aim_river(d: GameDynasty, reach: int = 120) -> Vector2i:
 	return aim_water(d, "river", reach)
 
 
-## A tile of dry ground by the nearest lake to Hearthmere (NOWHERE if there is none within `reach` tiles; seed 77's is 130 off).
+## A tile of dry ground by the nearest lake to Hearthmere (NOWHERE if there is none within `reach` tiles; seed 77's is 114 off).
 static func aim_lake(d: GameDynasty, reach: int = 200) -> Vector2i:
 	return aim_water(d, "lake", reach, 2)
 
@@ -879,7 +879,7 @@ static func _dry_round(d: GameDynasty, at: Vector2i, room: int) -> bool:
 
 
 ## A place of a kind ("town", "wilds") of the far world, from GameFarPlaces' own blocks: the first found in the rings of blocks round the home map
-## from `from` blocks out (12 of 640 tiles: some 8,000 tiles from home) to `to`; {} if there is none. A town must be a walled one as the seed lays it
+## from `from` blocks out (12 of 640 tiles: 7,000 tiles from home and more) to `to`; {} if there is none. A town must be a walled one as the seed lays it
 ## out (its plan has a wall and a gate whose way out is north, which `gate` keeps in the world's tiles as GameWalls.gates does), so never a ruin's
 ## ground nor a town with no plan. {place, gate}.
 static func aim_far(d: GameDynasty, kind: String, from: int = 12, to: int = 20) -> Dictionary:
@@ -1004,7 +1004,7 @@ func _open_world(what: String) -> void:
 				break
 		for r in ([] if what.begins_with("boat") else [["fish_perch", 22.0, "fair"], ["fish_perch", 31.5, "fine"], ["fish_trout", 40.0, "fine"], ["fish_carp", 62.0, "fair"], ["fish_eel", 70.0, "fair"], ["fish_minnow", 6.0, "fair"]]):
 			GameFishing.land(d, {"item": r[0], "cm": r[1], "size": r[2]})
-	if what.begins_with("far_"):   # a walled town of the far world, some 8,000 tiles from home, the heir inside its north gate, or (look-only) its wilds
+	if what.begins_with("far_"):   # a walled town of the far world, over 7,000 tiles from home, the heir inside its north gate, or (look-only) its wilds
 		var far := aim_far(d, "town" if what.begins_with("far_town") else "wilds")
 		var p: Dictionary = far["place"]
 		var g: Dictionary = far["gate"]
