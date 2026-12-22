@@ -163,6 +163,9 @@ static func compare_text(d: GameDynasty, id: String) -> String:
 ## An item's tooltip: its name and effects, then how it stands against what is worn.
 static func tooltip(d: GameDynasty, id: String) -> String:
 	var base := "%s\n%s" % [GameItems.item_name(id), GameItems.describe(id)]
+	var worn := GameWear.line(d, id)   # its condition ("" for what does not wear)
+	if worn != "":
+		base += "\n" + worn
 	var cmp := compare_text(d, id) if d != null else ""
 	return base if cmp == "" else base + "\n" + cmp
 

@@ -20,6 +20,7 @@ var on_fish := Callable()       # func() -> String: take the rod to the water (o
 var on_chart := Callable()      # func() -> String: read a surveyor's chart where the heir stands, and say what came of it (the open world's screen)
 var _grid: GridContainer
 var _head: Label
+var _slow: Label   # why the walk is slow, "" and hidden while it is not
 var _line: Label
 var _picked := ""
 var _actions: HBoxContainer
@@ -34,6 +35,10 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 6)
 	_head = Kit.label("", 14)
 	v.add_child(_head)
+	_slow = Kit.label("", 14, Kit.bad())   # (a line of its own, so the pane's skin colours it once and it stays readable on parchment)
+	_slow.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_slow.visible = false
+	v.add_child(_slow)
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", 4)
@@ -79,7 +84,7 @@ func _items() -> Array:
 
 func signature() -> String:
 	var h := dynasty.heir
-	return "%s|%s|%s|%d|%s|%d" % [str(h.inventory), str(h.bags), _picked, int(GameCarry.carried(h) * 10.0), str(h.equipment), h.gold if bag == "" else 0]
+	return "%s|%s|%s|%s|%d|%s|%d" % [str(h.gear_wear), str(h.inventory), str(h.bags), _picked, int(GameCarry.carried(h) * 10.0), str(h.equipment), h.gold if bag == "" else 0]
 
 
 func refresh() -> void:
@@ -101,6 +106,9 @@ func _build() -> void:
 		_picked = ""
 	var total := MIN_SLOTS if bag == "" else GameBags.slots(bag)
 	_head.text = GameCarry.summary(h) if bag == "" else "%d of %d things    %s" % [items.size(), total, GameCarry.summary(h)]
+	_slow.text = GameCarry.pace_note(h)   # a heavy pack says what it does to the walk, here where things are put down
+	_slow.visible = _slow.text != ""
+	_head.visible = bag != "" or not _slow.visible   # (it says the load too)
 	var squares := maxi(total, items.size())
 	if bag == "":
 		squares = int(ceil(float(squares) / float(COLUMNS))) * COLUMNS
@@ -142,7 +150,8 @@ func _build() -> void:
 		if hint != "" and why == "":
 			_tools.add_child(Kit.label(hint, 13, Kit.dim()))
 	if _picked != "":
-		_actions.add_child(Kit.label(GameItems.item_name(_picked), 13, Kit.ACCENT))
+		var cond := GameWear.short(dynasty, _picked)   # the chosen piece's condition, for a pad or a finger that has no tooltip
+		_actions.add_child(Kit.label(GameItems.item_name(_picked) + ("" if cond == "" else " (%s)" % cond), 13, Kit.bad() if GameWear.is_bad(h, _picked) else Kit.ACCENT))
 		if _picked == GameSmoke.item_id():
 			_actions.add_child(Kit.button("Use", func(): _say(_light()), Vector2(70, 32)))
 		if _picked == GameCamp.item_id():
