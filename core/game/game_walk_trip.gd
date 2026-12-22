@@ -19,9 +19,9 @@ static func text(key: String, vals: Dictionary = {}) -> String:
 	return str(GameTravelTime.data()["trip"]["text"].get(key, "")).format(vals)
 
 
-## Days a tile of a walk costs the heir now: the `walk` rate at the pace of the mount they ride, warmed up (1 on foot).
+## Days a tile of a walk costs the heir now: the `walk` rate at the pace of the mount they ride, warmed up (1 on foot), and slower under a heavy load.
 static func days_per_tile(d: GameDynasty) -> float:
-	return GameTravelTime.ride_days_per_tile(GameMount.ride_pace(d))
+	return GameTravelTime.ride_days_per_tile(GameMount.ride_pace(d)) * GameCarry.pace(d.heir)
 
 
 ## The words of how long a walk of `tiles` tiles takes the heir now ("3 weeks").

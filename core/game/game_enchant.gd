@@ -196,6 +196,7 @@ static func apply(d: GameDynasty, shop_id: String, id: String, affix: String) ->
 		var i := h.inventory.find(id)
 		if i >= 0:
 			h.inventory[i] = str(p["new_id"])
+	GameWear.rename(h, id, str(p["new_id"]))   # as worn as it was
 	var line := text("enchanted", {"name": h.name, "item": old_name, "affix": label, "new": str(p["new_name"]), "price": GameText.num(int(p["fee"]))})
 	d._say(line)
 	return line
