@@ -947,7 +947,7 @@ static func muster(sb: GameSandbox) -> void:
 			continue
 		if party and not a.has("aboard") and GameCompanions.order_of(sb.d, str(a["id"])) != GameCompanions.FOLLOW:
 			continue   # (at their post on the shore)
-		if n < seats.size() and (party or str(GameRanch.data()["size_of"].get(str(a["species"]), "")) in (setting("seat_sizes") as Array)):   # (a big creature lies in the bottom of the boat, out of sight)
+		if n < seats.size() and (party or GameRanch.size_name(str(a["species"])) in (setting("seat_sizes") as Array)):   # (a big creature lies in the bottom of the boat, out of sight)
 			a["aboard"] = n
 			n += 1
 		else:

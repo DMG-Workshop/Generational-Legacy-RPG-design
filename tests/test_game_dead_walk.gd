@@ -521,6 +521,7 @@ func test_aboard() -> void:
 			ok(not used.has(a["aboard"]), "a seat holds one")
 			used[a["aboard"]] = true
 	ok(sb.dead_walkers.any(func(a): return str(a["species"]) == "ogre" and int(a["aboard"]) == -1), "the ogre lies below")
+	ok(sb.dead_walkers.any(func(a): return str(a["species"]) == "skeleton" and int(a["aboard"]) >= 0), "and the skeleton has a seat")
 	var bad := [""]
 	var moved := _sail(sb, 10, func() -> void:
 		for a in sb.dead_walkers:
