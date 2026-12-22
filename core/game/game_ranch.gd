@@ -28,8 +28,12 @@ static func text(key: String, vals: Dictionary) -> String:
 
 ## The size class of a species: what sets how long each part of its life lasts and what it costs to keep.
 static func size_of(species: String) -> Dictionary:
-	var name := str(data()["size_of"].get(species, setting("default_size")))
-	return data()["sizes"].get(name, data()["sizes"][setting("default_size")])
+	return data()["sizes"].get(size_name(species), data()["sizes"][setting("default_size")])
+
+
+## The name of a species' size ("small", "large"...; the default for one with none of its own).
+static func size_name(species: String) -> String:
+	return str(data()["size_of"].get(species, setting("default_size")))
 
 
 ## How long this creature's egg lasts, in years (none for what is born live).
