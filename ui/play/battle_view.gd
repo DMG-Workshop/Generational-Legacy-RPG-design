@@ -27,6 +27,7 @@ const UiSkin := preload("res://ui/play/ui_skin.gd")
 const BossCard := preload("res://ui/play/boss_card.gd")
 const BattleMoves := preload("res://ui/play/battle_moves.gd")
 const BattleStage3D := preload("res://ui/play/battle_stage3d.gd")
+const WorldInput := preload("res://ui/play/world_input.gd")
 const AREA := Color("#ff9a3c")
 const MIN_COMMAND_FONT := 11   # the smallest a command shrinks to before its text is clipped
 
@@ -98,6 +99,8 @@ var _guard_until := 0           # msec: a finger's taps on a panel that has just
 
 func _ready() -> void:
 	BattleSpeed.active = true
+	if not WorldInput.installed():
+		WorldInput.install()   # the app installs them at start; a screen made on its own installs them itself
 	d = app.dynasty
 	b = d.battle
 	skinned = BattleSkin.on(self)
@@ -206,6 +209,10 @@ func _ready() -> void:
 	target = b.first_target()
 	_update_view()
 	call_deferred("_layout")
+	var pad := _pad()
+	if pad != null and pad.has_signal("changed"):
+		pad.changed.connect(_pad_changed)
+		_pad_changed()
 	if b.resumed:   # loaded from a save made mid-fight: the last of its log, and it plays on
 		for line in b.log.slice(maxi(0, b.log.size() - 8)):
 			_say(line)
@@ -293,6 +300,9 @@ func _fit_gaps() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		(root_box.get_parent() as MarginContainer).add_theme_constant_override("margin_" + side, edge)
 	root_box.add_theme_constant_override("separation", int(UiSettings.setting("battle_tight_gap")) if tight else 8)
+	var pad := _pad()
+	if pad != null and pad.used:   # the strip of button hints gets a row of its own under the commands
+		(root_box.get_parent() as MarginContainer).add_theme_constant_override("margin_bottom", edge + int(GamePadHints.setting("fight_room_px")))
 
 
 ## The text size changed mid-fight: the commands are laid out again for the new room (the field
@@ -315,7 +325,7 @@ func relayout() -> void:
 ## Android's back button: drop an aim, else shut an open list, else take back the last member's
 ## choice. False when there is nothing to undo.
 func back() -> bool:
-	if result_shown:
+	if result_shown or not _on_top():   # (with the menu open over the fight, Back closes the menu)
 		return false
 	if not aiming.is_empty():
 		_cancel_aim()
@@ -401,20 +411,177 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_cycle_speed()
 			get_viewport().set_input_as_handled()
 			return
-	if not ev.is_action_pressed("ui_cancel"):
+	if ev.is_action_pressed("ui_cancel"):
+		if back():
+			get_viewport().set_input_as_handled()
+		return
+	var step := int(ev.is_action_pressed("battle_target_next")) - int(ev.is_action_pressed("battle_target_prev"))
+	if step != 0 and _can_pick():
+		_step_target(step)
+		get_viewport().set_input_as_handled()
+	elif ev.is_action_pressed("battle_focus") and _can_pick() and strip != null and aiming.is_empty():
+		_focus()
+		get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------- the target by gamepad and keyboard
+
+## The app's PadFocus, or null (the stand-in app of a fight on the map passes on the real one's).
+func _pad() -> Node:
+	var host: Node = app.app if "app" in app and app.app != null else app
+	return host.get("pad") as Node
+
+
+## Whether nothing (the menu, a report, a lesson) lies over the fight.
+func _on_top() -> bool:
+	var pad := _pad()
+	if pad == null:
+		return not _held()
+	return pad.layer() == pad_layer() and not _held()
+
+
+## Whether a foe (or whom to heal) can be picked now: the player is giving commands and sees the field.
+func _can_pick() -> bool:
+	return cmd_round != null and not busy and not auto and not result_shown and not b.is_over() and not cmd_round.asking() \
+		and spell_list == null and skill_list == null and poison_list == null and _on_top()
+
+
+## The part of this screen the pad's focus belongs in (PadFocus.layer): a panel that waits for an answer, the result, an open
+## list, else the whole screen.
+func pad_layer() -> Control:
+	for i in range(get_child_count() - 1, -1, -1):
+		var c := get_child(i)
+		if c is Control and c.has_meta("modal") and not c.is_queued_for_deletion():
+			return c
+	for c in [result_overlay, spell_list, skill_list, poison_list, feat_list]:
+		if c != null and is_instance_valid(c):
+			return c
+	return self
+
+
+## Where the pad's focus starts: on the first thing an open list offers (its Close stands far off at the right, so the way down
+## from it is spelled out), else on the commands (null while a round plays: there are none).
+func pad_start() -> Control:
+	var on := pad_layer()
+	if on in [spell_list, skill_list, poison_list, feat_list]:
+		var buttons := on.find_children("*", "Button", true, false).filter(func(x): return x.is_visible_in_tree())
+		if buttons.size() < 2:
+			return on
+		buttons[0].focus_neighbor_bottom = buttons[0].get_path_to(buttons[1])   # (the first is Close)
+		buttons[1].focus_neighbor_top = buttons[1].get_path_to(buttons[0])
+		return on.find_children("*", "ScrollContainer", true, false)[0]
+	if on != self:
+		return on
+	return command_box if command_box != null and command_box.get_child_count() > 0 else null
+
+
+## What the pad's buttons do now, for the strip of hints (data/ui/pad_hints.json).
+func pad_context() -> String:
+	if not _can_pick():
+		return "panel"
+	if str(aiming.get("aim", "")) == "ally":
+		return "battle_ally"
+	return "battle" if strip == null else "battle_party"
+
+
+## The living foes as they stand on the screen, left to right and then top to bottom.
+func _foe_order() -> Array:
+	var order := b.living_enemies()
+	order.sort_custom(func(p, q):
+		var a := b.enemy_point(p)
+		var c := b.enemy_point(q)
+		if not is_equal_approx(a.x, c.x):
+			return a.x < c.x
+		return a.y < c.y if not is_equal_approx(a.y, c.y) else p < q)
+	return order
+
+
+## The next (1) or previous (-1) living foe becomes the target, or where an area is aimed; round and round. While a heal
+## asks whom, the focus goes along the party's names instead, and A or Enter picks the one it is on.
+func _step_target(step: int) -> void:
+	if str(aiming.get("aim", "")) == "ally":
+		_step_ally(step)
+		return
+	var order := _foe_order()
+	if order.is_empty():
+		return
+	var at := order.find(target if aiming.is_empty() else aim_at)
+	_pick_foe(order[posmod(at + step, order.size())] if at >= 0 else order[0 if step > 0 else -1])
+
+
+func _step_ally(step: int) -> void:
+	var names: Array = strip.chips.keys().filter(func(by): return b.unit(by).hp > 0).map(func(by): return strip.chips[by]["btn"])
+	if names.is_empty():
+		return
+	var at := names.find(get_viewport().gui_get_focus_owner())
+	(names[posmod(at + step, names.size())] if at >= 0 else names[0 if step > 0 else -1]).grab_focus()
+
+
+## The foe picked, by a click, a pad or a key: the target, or where the area being aimed lands.
+func _pick_foe(idx: int) -> void:
+	if aiming.is_empty():
+		target = idx
+		_update_marks()
+		_sync_orders()
+		_say_target()
+	else:
+		aim_at = idx
+		_show_area(aiming["ab"], aim_at)
+		_build_commands()
+
+
+## The target has fallen: the living foe that stood nearest to it is next (the first one when there was none).
+func _next_target() -> int:
+	if target < 0 or target >= b.enemies.size():
+		return b.first_target()
+	if b.enemies[target]["hp"] > 0:
+		return target
+	var best := -1
+	var from := b.enemy_point(target)
+	for i in _foe_order():
+		if best < 0 or b.enemy_point(i).distance_squared_to(from) < b.enemy_point(best).distance_squared_to(from) - 0.001:
+			best = i
+	return best
+
+
+## The names of the buttons (or, with the arrow keys in use, the keys) that pick a target; {} for a mouse or a finger.
+func _pick_names() -> Dictionary:
+	var pad := _pad()
+	if pad == null or not (pad.used or pad.on):
+		return {}
+	if pad.used:
+		return {"prev": GamePadHints.glyph("left_shoulder", pad.style), "next": GamePadHints.glyph("right_shoulder", pad.style), "ok": GamePadHints.glyph("a", pad.style)}
+	var name := func(action: String) -> String:
+		var keys: Array = WorldInput.keys_of(action)
+		return "" if keys.is_empty() else str(keys[0])
+	return {"prev": name.call("battle_target_prev"), "next": name.call("battle_target_next"), "ok": "Enter"}
+
+
+## The player took up or put down a pad (or the arrow keys): room for the strip of hints, the target's outline (thicker then:
+## there is no cursor to show what is meant), and the words of how to pick.
+func _pad_changed() -> void:
+	_fit_gaps()
+	for en in enemy_nodes:
+		_outline(en["sel"])
+	_say_target()
+
+
+func _outline(sel: Panel) -> void:
+	var on := not _pick_names().is_empty()
+	var look := Kit.style(Color(Kit.ACCENT, 0.12) if on else Color(0, 0, 0, 0), 8, Kit.ACCENT)
+	if on:
+		look.set_border_width_all(int(GamePadHints.setting("fight_outline_px")))
+	sel.add_theme_stylebox_override("panel", look)
+
+
+## Words the line over the commands again: the target changed, or the player took up or put down a pad.
+func _say_target() -> void:
+	if not is_inside_tree() or cmd_round == null or busy or auto or result_shown or b.is_over() or cmd_round.asking():
 		return
 	if not aiming.is_empty():
-		_cancel_aim()
-		get_viewport().set_input_as_handled()
-	elif feat_list != null:
-		_close_feats()
-		get_viewport().set_input_as_handled()
-	elif poison_list != null:
-		_close_poisons()
-		get_viewport().set_input_as_handled()
-	elif _can_undo():
-		_undo()
-		get_viewport().set_input_as_handled()
+		_aim_hint()
+	elif not cmd_round.ready() and cmd_round.cursor != -2:
+		hint.text = _command_hint(active_by, cmd_round.menu(active_by))
 
 
 # ---------------------------------------------------------------- figures
@@ -492,7 +659,7 @@ func _build_foes(from: int) -> void:
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(mark)
 		var sel := Panel.new()
-		sel.add_theme_stylebox_override("panel", Kit.style(Color(0, 0, 0, 0), 8, Kit.ACCENT))
+		_outline(sel)
 		sel.size = Vector2(w + 10, h + 10)
 		sel.position = Vector2(-5, -5)
 		sel.visible = false
@@ -832,20 +999,15 @@ func _on_foe_input(idx: int, ev: InputEvent) -> void:
 	if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or b.enemies[idx]["hp"] <= 0 or busy:
 		return
 	if aiming.is_empty():
-		target = idx
-		_update_marks()
+		_pick_foe(idx)
 		if ev.double_click and cmd_round != null and not auto and strip != null:   # a double tap is the party's Focus
 			_focus()
-		else:
-			_sync_orders()
 	elif str(aiming.get("aim", "")) == "ally":
 		return   # a heal asks whom among the party, not which foe
 	elif idx == aim_at:
 		_confirm_aim()
 	else:
-		aim_at = idx
-		_show_area(aiming["ab"], aim_at)
-		_build_commands()
+		_pick_foe(idx)
 
 
 func _on_foe_hover(idx: int, inside: bool) -> void:
@@ -913,6 +1075,9 @@ func _confirm_ally(by: int, most_hurt: bool = false) -> void:
 	aiming = {}
 	var cmd: Dictionary = (plan["cmd"] as Dictionary).duplicate(true)
 	cmd["target"] = "" if most_hurt else GameBattle.ref_of(by)
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner != null and strip != null and strip.is_ancestor_of(owner):
+		owner.release_focus()   # a pad picked the name: its focus goes back to the commands
 	_submit(int(plan["by"]), cmd)
 
 
@@ -1242,6 +1407,10 @@ func _basic_button(text: String, row: Dictionary) -> Button:
 ## width holds. A solo hunt keeps its plain "Commands".
 func _command_hint(by: int, rows: Array) -> String:
 	var tail := "(%s an enemy to target it)" % Kit.click()
+	var names := _pick_names()
+	if not names.is_empty() and target >= 0 and target < b.enemies.size():
+		names["name"] = str(b.enemies[target]["name"])
+		tail = GamePadHints.battle_text("target", names)
 	if strip == null:
 		return "Commands  " + tail
 	var flee := _basic(rows, "flee")
@@ -1715,16 +1884,32 @@ func _small_button(text: String, cb: Callable) -> Button:
 	return btn
 
 
+func _aim_verb() -> String:
+	return "throw" if str(aiming.get("item", "")) != "" else ("cast" if str(aiming["spell"]) != "" else "strike")
+
+
+## The line over the commands while an ability is aimed: how to aim it with what is in the player's hand.
+func _aim_hint() -> void:
+	var ab: Dictionary = aiming["ab"]
+	var ally := str(aiming["aim"]) == "ally"
+	var names := _pick_names()
+	if not names.is_empty() and (ally or not GameCombat.around_self(ab)):
+		names.merge({"ability": ab["name"], "verb": _aim_verb()})
+		hint.text = GamePadHints.battle_text("ally" if ally else "aim", names)
+	elif ally:
+		hint.text = "%s: heal whom? %s a name or a figure." % [ab["name"], Kit.click().capitalize()]
+	elif GameCombat.around_self(ab):
+		hint.text = "%s strikes all around %s, wherever it is aimed." % [ab["name"], b.unit(int(aiming["by"])).name]
+	else:
+		hint.text = "%s: %s a foe to aim, %s it again to %s." % [ab["name"], Kit.click(), Kit.click(), _aim_verb()]
+
+
 func _build_aim_commands() -> void:
 	var ab: Dictionary = aiming["ab"]
 	var by := int(aiming["by"])
 	var ally := str(aiming["aim"]) == "ally"
-	var verb := "throw" if str(aiming.get("item", "")) != "" else ("cast" if str(aiming["spell"]) != "" else "strike")
-	hint.text = "%s: %s a foe to aim, %s it again to %s." % [ab["name"], Kit.click(), Kit.click(), verb]
-	if ally:
-		hint.text = "%s: heal whom? %s a name or a figure." % [ab["name"], Kit.click().capitalize()]
-	elif GameCombat.around_self(ab):
-		hint.text = "%s strikes all around %s, wherever it is aimed." % [ab["name"], b.unit(by).name]
+	var verb := _aim_verb()
+	_aim_hint()
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 4)
@@ -2183,7 +2368,7 @@ func _do(action: Callable, from_event: int = 0) -> void:
 		_say(b.log[i])
 	await _play_events(b.events.slice(from_event))
 	busy = false
-	target = b.first_target() if target < 0 or target >= b.enemies.size() or b.enemies[target]["hp"] <= 0 else target
+	target = _next_target()
 	_update_view()
 	if b.is_over():
 		_show_result()
