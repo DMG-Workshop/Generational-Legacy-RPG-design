@@ -85,6 +85,11 @@ static func load_list(v: Variant) -> Array:
 			entry["tamed"] = true   # taken from the wild (GameMount.tame)
 		if typeof(e.get("line")) == TYPE_STRING and str(e["line"]) != "":
 			entry["line"] = str(e["line"])
+		var line_name := GameBreeding.clean_line_name(e.get("line_name"))
+		if line_name != "":
+			entry["line_name"] = line_name   # the player's name for the bloodline (only when given)
+		if typeof(e.get("mate")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(e["mate"])) and int(e["mate"]) > 0:
+			entry["mate"] = int(e["mate"])   # the mate the player chose (only when chosen; GameBreeding.mate_of checks it)
 		if not lines.is_empty():
 			entry["lines"] = lines
 			if typeof(e.get("young")) == TYPE_STRING and str(e["young"]) != "":
@@ -159,8 +164,8 @@ static func describe(e: Dictionary, d: GameDynasty = null) -> Dictionary:
 	var extra: Array = []
 	if not e.get("lines", []).is_empty():
 		extra.append(GameBreeding.text("cross", {"a": _species_name(str(e["lines"][0])), "b": _species_name(str(e["lines"][1]))}))
-	if str(e.get("line", "")) != "":
-		extra.append(GameBreeding.text("line", {"line": str(e["line"])}))
+	if str(e.get("line", "")) != "" or str(e.get("line_name", "")) != "":
+		extra.append(GameBreeding.text("line", {"line": GameBreeding.line_label(e)}))
 	if not e.get("traits", []).is_empty():
 		extra.append(GameBreeding.text("traits", {"list": ", ".join(e["traits"].map(func(t): return str(GameBreeding.data()["traits"][t]["name"])))}))
 	if e.get("sterile", false) == true:

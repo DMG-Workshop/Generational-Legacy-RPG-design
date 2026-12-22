@@ -108,7 +108,7 @@ func thing_name(x: int, z: int) -> String:
 		if int(c["x"]) == x and int(c["z"]) == z:
 			return str(c["kind"]) + ("_open" if GameDungeons.container_open(d, space_id, str(c["id"])) else "")
 	for t in lay["traps"]:
-		if int(t["x"]) == x and int(t["z"]) == z and GameDungeons.trap_sprung(d, space_id, str(t["id"])):
+		if int(t["x"]) == x and int(t["z"]) == z and GameDungeons.trap_shown(d, space_id, str(t["id"])):
 			return "trap_sprung"
 	return str(GameDungeonArt.props(space_id).get("%d,%d" % [x, z], ""))
 

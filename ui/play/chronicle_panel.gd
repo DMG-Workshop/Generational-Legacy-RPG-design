@@ -5,6 +5,7 @@ extends Control
 const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const FamilyTreeView := preload("res://ui/play/family_tree_view.gd")
 const RealmsPanel := preload("res://ui/play/realms_panel.gd")
@@ -15,6 +16,7 @@ var _titles_box: VBoxContainer
 var _creatures_box: VBoxContainer
 var _subclass_box: VBoxContainer
 var _factions_box: VBoxContainer
+var _naming := 0   # the creature whose bloodline is being named (0: none)
 var _sure := {}   # creature id -> "sell" or "free", asked once and waiting for the second tap
 
 
@@ -620,6 +622,17 @@ func _fill_creatures() -> void:
 			var bb := PanelSkin.button(self, GameBreeding.text("breed_on" if on else "breed_off", {}), func(): _breed(id, not on), Vector2(190, 0))
 			bb.disabled = not alive
 			btns.add_child(bb)
+		var mates := GameBreeding.mates(dynasty, e)
+		if not mates.is_empty():
+			btns.add_child(_mate_pick(e, mates, alive))
+		if GameBreeding.can_name_line(e):
+			if _naming == id and alive:
+				text.add_child(_line_name_form(e))
+			else:
+				var nb := PanelSkin.button(self, GameBreeding.text("name_line", {}), func(): _name_line(id), Vector2(190, 0))
+				nb.name = "NameLine_%d" % id
+				nb.disabled = not alive
+				btns.add_child(nb)
 		if GameMount.is_mount(str(e["species"])):   # a mount can be ridden (needs a saddle in the pack): carries more, walks faster, a drake flies
 			var riding: bool = bool(e.get("mounted", false)) and GameMount.why_not(e) == ""
 			var why := "" if riding else GameMount.ride_why(dynasty, id)
@@ -928,6 +941,81 @@ func _breed(id: int, on: bool) -> void:
 	if GameBreeding.set_breeding(dynasty, id, on) and on_change.is_valid():
 		on_change.call()
 	_fill_creatures()
+
+
+## Which creature this one breeds with: any (the ranch's pick), or one the player chooses.
+func _mate_pick(e: Dictionary, mates: Array, alive: bool) -> OptionButton:
+	var id := int(e["id"])
+	var pick := OptionButton.new()
+	pick.name = "Mate_%d" % id
+	pick.custom_minimum_size = Vector2(190, UiSettings.tap_h(38))
+	pick.fit_to_longest_item = false
+	pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	pick.add_item(GameBreeding.text("mate_any", {}), 0)
+	var chosen := GameBreeding.mate_of(dynasty, e)
+	for o in mates:
+		pick.add_item(GameBreeding.text("mate_with", {"name": str(o["name"])}), int(o["id"]))
+		if not chosen.is_empty() and int(o["id"]) == int(chosen["id"]):
+			pick.select(pick.item_count - 1)
+	pick.disabled = not alive
+	pick.item_selected.connect(func(i: int): _mate(id, pick.get_item_id(i)))
+	PanelSkin.option(self, pick)
+	return pick
+
+
+func _mate(id: int, mate_id: int) -> void:
+	if GameBreeding.set_mate(dynasty, id, mate_id) and on_change.is_valid():
+		on_change.call()
+	_fill_creatures.call_deferred()   # (deferred: the dropdown that called is among what is redrawn)
+
+
+## The box to type a bloodline's name in, with Save and Cancel.
+func _line_name_form(e: Dictionary) -> Control:
+	var id := int(e["id"])
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	var box := LineEdit.new()
+	box.name = "LineName_%d" % id
+	box.text = str(e.get("line_name", ""))
+	box.placeholder_text = GameBreeding.text("name_hint", {})
+	box.max_length = int(GameBreeding.setting("line_name_max"))
+	box.custom_minimum_size = Vector2(300, UiSettings.tap_h(38))
+	box.text_submitted.connect(func(t: String): _save_line_name(id, t))
+	if PanelSkin.on(self):
+		UiSkin.dress_field(box)
+	row.add_child(box)
+	var save := PanelSkin.button(self, GameBreeding.text("name_save", {}), func(): _save_line_name(id, box.text), Vector2(0, 38))
+	save.name = "SaveLineName_%d" % id
+	row.add_child(save)
+	row.add_child(PanelSkin.button(self, GameBreeding.text("name_cancel", {}), func(): _name_line(0), Vector2(0, 38)))
+	_show_box.call_deferred(box)
+	return row
+
+
+## Puts the caret in the naming box and scrolls to it (the button that opened it may be well below, in a tall row).
+func _show_box(box: LineEdit) -> void:
+	if not box.is_inside_tree():
+		return
+	box.grab_focus()
+	await box.get_tree().process_frame   # (laid out first)
+	if is_instance_valid(box) and box.is_inside_tree():
+		var scroll := _creatures_box.get_parent() as ScrollContainer
+		if scroll != null:
+			scroll.ensure_control_visible(box)
+
+
+## Opens (or, with 0, shuts) the naming box, and redraws the tab.
+func _name_line(id: int) -> void:
+	_naming = id
+	_fill_creatures.call_deferred()
+
+
+func _save_line_name(id: int, chosen: String) -> void:
+	_naming = 0
+	if GameBreeding.set_line_name(dynasty, id, chosen) and on_change.is_valid():
+		on_change.call()
+	_fill_creatures.call_deferred()
 
 
 ## First tap asks again; the second does it. A tap on the other button changes what is being asked.
