@@ -436,8 +436,13 @@ func refresh() -> void:
 
 
 ## How the weather scales the seconds between the heir's steps on foot: 1 in clear weather, above 1 in snow (data/world/weather_effects.json).
-## The sandbox screen multiplies its walk and run pace by it; nothing else in the open world's rules does.
+## A mount quickens it and a heavy load slows it (GameCarry.pace). The sandbox screen multiplies its walk and run pace by it; nothing else in the open world's rules does.
 func step_pace() -> float:
+	return _ground_pace() if GameBoat.aboard(d) else _ground_pace() * GameCarry.pace(d.heir)   # a heavy load slows the feet everywhere (a boat carries it)
+
+
+## The part of `step_pace` the ground and the saddle make: the weather's and the mount's.
+func _ground_pace() -> float:
 	return GameWeatherFx.walk_mult(d) * GameMount.pace(self) if space == "world" else 1.0
 
 
@@ -460,8 +465,9 @@ func _pay_step() -> void:
 		foot_hold = float(setting("walk_seconds")) * GameBoat.pace(GameBoat.kind_of(d)) * GameWeatherFx.walk_mult(d)
 		return
 	var pace := GameMount.pace(self)
-	GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(pace)), _foot_lines, false)   # (the day keeps real time: feed_clock moves it)
-	foot_hold = float(setting("walk_seconds")) * GameRoads.pace_for(self) * step_pace()
+	var load_pace := GameCarry.pace(d.heir)   # (worked out once: it weighs the whole pack)
+	GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(pace) * load_pace), _foot_lines, false)   # (the day keeps real time: feed_clock moves it)
+	foot_hold = float(setting("walk_seconds")) * GameRoads.pace_for(self) * _ground_pace() * load_pace
 
 
 ## Feeds the world clock `real` seconds of play (the screen, every frame; a realm's flow scales it): the years of the part not covered by

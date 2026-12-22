@@ -243,6 +243,7 @@ static func _buy(d: GameDynasty, shop_id: String, key: String) -> String:
 	if not GameCarry.can_carry(h, id):
 		return GameCarry.why_not(h, id)
 	h.gold -= cost
+	GameWear.forget(h, id)   # a new one is new
 	h.inventory.append(id)
 	if GameItems.slot_of(id) in GameItems.SLOTS and GameItems.equipped(h, GameItems.slot_of(id)) == "":
 		GameItems._wear(h, id)
