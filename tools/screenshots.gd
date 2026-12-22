@@ -992,10 +992,13 @@ static func clear_spot(d: GameDynasty, from: Vector2i) -> Vector2i:
 				var h := int(GameWorldGen.tile(d, at.x, at.y)["height"])
 				var ok := true
 				for z in range(at.y - 3, at.y + 5):
+					if not ok:
+						break
 					for x in range(at.x - 7, at.x + 8):
 						var t := GameWorldGen.tile(d, x, z)
-						if not ok or t["water"] or not (t["node"] as Dictionary).is_empty() or GameSandbox.in_town(x, z) or absi(int(t["height"]) - h) > 1:
+						if t["water"] or not (t["node"] as Dictionary).is_empty() or GameSandbox.in_town(x, z) or absi(int(t["height"]) - h) > 1:
 							ok = false
+							break   # (one bad tile rules the spot out; reading the rest was most of the time a picture took)
 				if ok:
 					return at
 	return from

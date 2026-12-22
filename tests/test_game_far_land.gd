@@ -15,6 +15,8 @@ const HOME_TOWNS := {5: 1192554735, 1234: 1377740125, 77: 250036674}
 # And over a new game's home map, laid out from the seed (world generation 1: the places, the land and the water) with its towns laid out
 # by the seed too. Regenerate (only for a change to how the home map is laid out) from this suite's FAIL lines.
 const SEEDED := {5: 1484814768, 1234: 1577101847, 77: 1642749357}
+# And with world generation 2 (a new game's: the same land with nothing standing on the roads, GameRoads.home_way).
+const SEEDED_CLEAR := {5: 1572422023, 1234: 114277909, 77: 389418176}
 # Over the far land itself (500 tiles scattered over the world, three small windows of it and the far places of five blocks: `_far_digest`).
 # FAR_OLD is an old save's (far generation 0, settings.far): taken before far generations came in and never regenerated, so a save made
 # before them sees exactly the far land it had. FAR_1 is far generation 1's (broader continents and land bridges), taken before generation 2
@@ -81,8 +83,12 @@ func test_home_unchanged() -> void:
 	for sd in HOME_TOWNS:
 		var got2 := _home_digest(sd, GameTownPlan.CURRENT)
 		ok(got2 == int(HOME_TOWNS[sd]), "seed %d, towns laid out by the seed: the home map is what it was when town plans came in (%d)" % [sd, got2])
+	for sd in SEEDED_CLEAR:
+		var got4 := _home_digest(sd, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		print("SEEDED_CLEAR DIGEST ", sd, " ", got4)
+		ok(got4 == int(SEEDED_CLEAR[sd]), "seed %d, world generation 2 (the same land, nothing on the roads): the home map is what it was when the roads were cleared (%d)" % [sd, got4])
 	for sd in SEEDED:
-		var got3 := _home_digest(sd, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		var got3 := _home_digest(sd, GameTownPlan.CURRENT, 1)
 		ok(got3 == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): the home map, its moat and its edge are what they were when it was made (%d)" % [sd, got3])
 	# The legacy ocean tile, everywhere in the moat, whatever the seed.
 	var d := dyn(5)

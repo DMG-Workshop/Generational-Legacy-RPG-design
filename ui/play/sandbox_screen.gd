@@ -418,7 +418,7 @@ func _ground_at(t: Vector2i) -> String:
 	if sb.space != "world" or sb.storey() > 0:
 		return "floor"
 	var d: GameDynasty = app.dynasty
-	return TileView.kind_for(GameWorldGen.tile(d, t.x, t.y), GameBuild.kind_at(d, t.x, GameBuild.SURFACE, t.y))
+	return TileView.kind_for(GameRelief.drawn(d.seed_value, t.x, t.y, GameWorldGen.tile(d, t.x, t.y)), GameBuild.kind_at(d, t.x, GameBuild.SURFACE, t.y))
 
 
 ## Where `key` is drawn, in tiles, given where it is.

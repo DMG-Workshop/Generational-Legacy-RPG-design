@@ -448,8 +448,9 @@ func _fill(c: Vector2i) -> void:
 			var tile := GameWorldGen.tile(d, x, z)   # once for the ground and what stands on it
 			var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
 			var alt := _alt_at(x, z, built, bool(tile["water"]))
-			_set_ground(layer, Vector2i(dx, dz), kind_for(tile, built), x, z, alt)
-			grid[(dz + 1) * w + dx + 1] = GameRelief.kind(tile)
+			var look := GameRelief.drawn(d.seed_value, x, z, tile)
+			_set_ground(layer, Vector2i(dx, dz), kind_for(look, built), x, z, alt)
+			grid[(dz + 1) * w + dx + 1] = GameRelief.kind(look)
 			alts[dz * n + dx] = alt
 			covered_tiles[dz * n + dx] = 1 if built != "" else 0
 			var ground := _decor_from(tile, built, x, z)
@@ -503,9 +504,9 @@ func _set_ground(layer: TileMapLayer, local: Vector2i, kind: String, x: int, z: 
 		layer.set_cell(local, 0, _coords(kind, x, GameBuild.SURFACE, z), alt)
 
 
-## The ground kind of a tile whatever is built on it.
+## The ground kind a tile is drawn as, whatever is built on it.
 func _ground_kind(x: int, z: int) -> String:
-	return GameRelief.kind(GameWorldGen.tile(d, x, z))
+	return GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.tile(d, x, z)))
 
 
 ## Sets (or clears) a tile's soft edge from the ground kinds round it, clockwise from the north: n, ne, e, se, s, sw, w, nw.
@@ -634,7 +635,7 @@ func _decor_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 	var trail := GameRoads.trail_at(d, x, z) if interior_id == "" else ""
 	if trail != "":
 		return trail   # a road's worn trail lies over the ground's own tones
-	return GameWilds.ground_glyph(d.seed_value, tile)
+	return GameWilds.ground_glyph(d.seed_value, GameRelief.drawn(d.seed_value, x, z, tile))   # (what grows on the ground as it is drawn)
 
 
 func _thing_at(x: int, z: int) -> String:
@@ -646,7 +647,7 @@ func _thing_at(x: int, z: int) -> String:
 func _kind_at(x: int, z: int) -> String:
 	if interior_id != "":
 		return str(interior.get("%d,%d" % [x, z], ""))   # nothing where the interior has no cell
-	return kind_for(GameWorldGen.tile(d, x, z), GameBuild.kind_at(d, x, GameBuild.SURFACE, z))
+	return kind_for(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.tile(d, x, z)), GameBuild.kind_at(d, x, GameBuild.SURFACE, z))
 
 
 ## Redraws one tile (after something is built or taken down there), when its chunk is kept.

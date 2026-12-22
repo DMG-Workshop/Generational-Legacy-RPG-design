@@ -5,6 +5,8 @@
 ## Run: godot --headless --path . -s res://tests/test_game_relief.gd
 extends SceneTree
 
+const World3DView := preload("res://ui/play/world3d_view.gd")
+
 var fails := 0
 var checks := 0
 
@@ -26,6 +28,7 @@ func _run() -> void:
 	test_kinds()
 	test_world_has_relief()
 	test_kept_heights()
+	test_ragged_borders()
 	test_tileset()
 	test_view()
 	test_data()
@@ -163,6 +166,60 @@ func test_kept_heights() -> void:
 			moved = true
 	ok(moved, "and another seed gives another land (%d against %d)" % [other, back])
 	ok(GameWorldGen.height_at(seed_value, -1, 300) >= 0 and GameWorldGen.height_at(seed_value, 700, 300) >= 0, "a tile outside the world has a height too (a view's neighbour)")
+
+
+## Where swamp meets plains by the lake of seed 77 the biomes' own border is nearly a straight line; the ground is drawn with a ragged
+## one, and nothing but the drawing differs.
+func test_ragged_borders() -> void:
+	var d := _dyn()
+	var real: Array = []
+	var look: Array = []
+	for x in range(204, 284, 2):
+		for pair in [[real, false], [look, true]]:
+			for z in range(137, 207):
+				var b := GameWorldGen.biome_at(77, x, z)
+				if pair[1]:
+					b = GameRelief.drawn_biome(77, x, z, b)
+				if b == "plains":
+					(pair[0] as Array).append(z)
+					break
+	ok(real.size() == 40 and look.size() == 40, "there is a border between swamp and plains to look along")
+	ok(GameWorldGen.biome_at(77, 224, 150) == "swamp", "with swamp north of it")
+	ok(int(real.max()) - int(real.min()) <= 8, "the biomes' own border there is nearly straight (%d tiles of wander)" % (int(real.max()) - int(real.min())))
+	ok(int(look.max()) - int(look.min()) >= 14, "and the drawn one wanders (%d tiles)" % (int(look.max()) - int(look.min())))
+	var swapped := 0
+	var kept := 0
+	for z in range(0, GameWorldGen.home_size(), 3):
+		for x in range(0, GameWorldGen.home_size(), 3):
+			var t := GameWorldGen.tile(d, x, z)
+			var drawn := GameRelief.drawn(77, x, z, t)
+			if drawn["biome"] == t["biome"]:
+				continue
+			swapped += 1
+			if t["water"] or str(t["biome"]) in ["coast", "ocean"] or str(drawn["biome"]) in ["coast", "ocean"] or GameWorldGen.in_anchor_ground(x, z):
+				kept += 1
+	ok(swapped > 200, "borders all over the home map are broken up (%d tiles sampled)" % swapped)
+	ok(kept == 0, "never water, a beach or a place's own ground (%d)" % kept)
+	ok(GameRelief.drawn_biome(77, -3000, 500, "swamp") == "swamp", "nor the far land")
+	# The view draws it: the ground of a tile the border moved over is the borrowed biome's.
+	var moved := Vector2i(-1, -1)
+	for z in range(150, 200):
+		var t := GameWorldGen.tile(d, 224, z)
+		if moved.x < 0 and not t["water"] and GameRelief.drawn(77, 224, z, t)["biome"] != t["biome"]:
+			moved = Vector2i(224, z)
+	ok(moved.x >= 0, "a tile to look at")
+	var v := TileView.new()
+	v.setup(d)
+	v.show_view(Vector2(moved), Vector2(4, 4))
+	var c := TileView.chunk_of(moved.x, moved.y)
+	var n := int(TileView.settings()["chunk"])
+	var want := GameRelief.kind(GameRelief.drawn(77, moved.x, moved.y, GameWorldGen.tile(d, moved.x, moved.y)))
+	ok(TileView.cell_kind(v.layers[c], moved - c * n) == want and World3DView.column(77, moved.x, moved.y)["kind"] == want, "both views draw the ragged border (%s)" % want)
+	v.free()
+	var keep: Variant = GameRelief.data()["ragged"]["biomes"]
+	GameRelief.data()["ragged"]["biomes"] = ["coast"]
+	ok(not GameRelief.validate().is_empty(), "trading a beach's ground about is refused")
+	GameRelief.data()["ragged"]["biomes"] = keep
 
 
 func test_tileset() -> void:

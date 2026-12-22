@@ -54,7 +54,7 @@ static func kinds(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
 		var row: Array = []
 		for x in range(cx - radius, cx + radius + 1):
 			var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
-			row.append(built if built != "" else _standing(x, z, GameRelief.kind(GameWorldGen.tile(d, x, z))))
+			row.append(built if built != "" else _standing(x, z, GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.tile(d, x, z)))))
 		rows.append(row)
 	return rows
 

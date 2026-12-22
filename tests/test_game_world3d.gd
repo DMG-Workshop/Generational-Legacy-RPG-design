@@ -108,7 +108,7 @@ func test_columns() -> void:
 			wet += 1
 			if float(col["water_y"]) < float(col["top"]):
 				bad += 1
-		if str(col["kind"]) != GameRelief.kind(GameWorldGen.tile(d, x, z)):
+		if str(col["kind"]) != GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.tile(d, x, z))):
 			bad += 1
 	ok(bad == 0, "a column's top is GameWorldGen's height rounded down to the step, its kind the tile view's (%d wrong)" % bad)
 	ok(wet > 0, "some of the tiles looked at are water (%d)" % wet)

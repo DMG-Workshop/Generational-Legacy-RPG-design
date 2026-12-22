@@ -269,7 +269,7 @@ static func column(seed_value: int, x: int, z: int) -> Dictionary:
 	if wet:
 		var level := float(maxi(sea, h + int(t["depth"])))   # the sea's level, or a lake's banks, or a river's own bed
 		water_y = maxf(y_of(level), top) + float(setting("water")["lift"])
-	return {"top": top, "kind": GameRelief.kind(t), "wet": wet, "water_y": water_y, "surface": maxf(top, water_y), "height": h, "body": body}
+	return {"top": top, "kind": GameRelief.kind(GameRelief.drawn(seed_value, x, z, t)), "wet": wet, "water_y": water_y, "surface": maxf(top, water_y), "height": h, "body": body}
 
 
 ## The world y something standing at (x, z) stands on: the top of its column, or the water over it.
@@ -1235,7 +1235,7 @@ func _glyph_here(x: int, z: int, wet: bool, tile: Dictionary) -> Array:
 		g = GameRoads.trail_at(d, x, z)
 		p = not GameRoads.post_at(d, x, z).is_empty()
 	if g == "":
-		g = GameWilds.ground_glyph(d.seed_value, tile)
+		g = GameWilds.ground_glyph(d.seed_value, GameRelief.drawn(d.seed_value, x, z, tile))
 		return [g, g != "", p]
 	return [g, false, p]
 
