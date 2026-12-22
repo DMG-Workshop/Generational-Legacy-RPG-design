@@ -229,6 +229,8 @@
     "indoors": "Not while indoors.",
     "house_ground": "Raise a house from the ground floor.",
     "inside_at": "Inside {place}, {room}.",
-    "inside_in": "Inside {place}."
+    "inside_in": "Inside {place}.",
+    "in_town": "In {place}.",
+    "open_ground": "Open ground."
   }
 }
