@@ -94,11 +94,11 @@ func test_data() -> void:
 		var bad := saved.duplicate(true)
 		bad["stand"][change[0]] = change[1]
 		GameUndeadWelcome._cache = bad
-		ok(not GameDeadWalk.validate().is_empty() and not GameUndeadWelcome.validate().is_empty(), "the validator refuses stand.%s = %s" % change)
+		ok(not GameDeadWalk.validate().is_empty(), "the validator refuses stand.%s = %s" % change)
 	var none := saved.duplicate(true)
 	none.erase("stand")
 	GameUndeadWelcome._cache = none
-	ok(not GameUndeadWelcome.validate().is_empty(), "and a missing stand")
+	ok(not GameDeadWalk.validate().is_empty(), "and a missing stand")
 	GameUndeadWelcome._cache = saved
 
 

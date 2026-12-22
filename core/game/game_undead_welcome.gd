@@ -261,5 +261,4 @@ static func validate() -> Array:
 			for blank in TALK[k]:
 				if not str(line).contains("{%s}" % blank):
 					bad.append("undead_welcome.json: talk.%s must fill {%s}" % [k, blank])
-	bad.append_array(GameDeadWalk.validate())
 	return bad
