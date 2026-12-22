@@ -103,6 +103,11 @@ func _card(i: int, c: GameHeir, width: float) -> Control:
 		var nl := _wrapped(Kit.label(note, 14, Kit.ACCENT))
 		nl.name = "KinNote"
 		v.add_child(nl)
+	var leaves := GameEstate.will_note(d, i)   # what the will takes out of the house if this one is chosen
+	if leaves != "":
+		var wl := _wrapped(Kit.label(leaves, 14, Kit.bad()))
+		wl.name = "WillNote"
+		v.add_child(wl)
 	v.add_child(_wrapped(Kit.label("Fate Value: %d%% (lifetime chance of major failure)" % int(round(c.fate_value * 100.0)), 15, Kit.bad() if c.fate_value > 0.2 else Kit.TEXT)))
 	v.add_child(_wrapped(Kit.label("Expected lifespan: ~%d years" % int(c.lifespan), 15)))
 	v.add_child(_wrapped(Kit.label(GameSkillTree.preview_text(d.heir, c), 14, Kit.dim())))

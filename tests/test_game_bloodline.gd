@@ -471,6 +471,7 @@ func test_debts() -> void:
 	ok(not GameDebts.borrow(d, 100)["ok"], "one at a time")
 	GameDebts.on_year(d, int(d.world.year), [])
 	ok(GameDebts.owed(d) > 300, "interest runs (%d)" % GameDebts.owed(d))
+	d.bloodline["debt"].erase("terms")   # a debt from before the bank's terms keeps the old ones (the new are in test_game_estate_deeper)
 	_setting("collector_yearly", 1.0)
 	d.heir.gold = 1000
 	var due := int(GameDebts.debt(d)["due"])

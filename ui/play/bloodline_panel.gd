@@ -4,6 +4,7 @@
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const DebtRows := preload("res://ui/play/debt_rows.gd")
 
 var dynasty: GameDynasty
 var on_change: Callable
@@ -250,21 +251,7 @@ func _ties() -> void:
 
 func _debts() -> void:
 	_heading(GameBloodline.text("debts_heading"))
-	_line(GameDebts.debt_line(dynasty), GameDebts.owed(dynasty) == 0)
-	var row := _flow("Loans")
-	var why := GameDebts.borrow_error(dynasty)
-	for amount in GameBloodline.setting("loans"):
-		var a := int(amount)
-		var b := Kit.button(GameBloodline.text("loan_take", {"gold": GameText.num(a)}), func(): _act(GameDebts.borrow(dynasty, a)), Vector2(0, 44))
-		b.disabled = why != ""
-		row.add_child(b)
-	if GameDebts.owed(dynasty) > 0:
-		var pay := Kit.button(GameBloodline.text("repay", {"gold": GameText.num(mini(dynasty.heir.gold, GameDebts.owed(dynasty)))}), func(): _act(GameDebts.repay(dynasty)), Vector2(0, 44))
-		pay.name = "Repay"
-		pay.disabled = dynasty.heir.gold <= 0
-		row.add_child(pay)
-	if why != "":
-		_reason(why)
+	DebtRows.add(self, _body, dynasty)
 	_heading(GameBloodline.text("oaths_heading"))
 	var o := GameDebts.oath(dynasty)
 	if o.is_empty():
