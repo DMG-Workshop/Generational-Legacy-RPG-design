@@ -9,6 +9,8 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const MenuPanel := preload("res://ui/play/menu_panel.gd")
 const LifeScreen := preload("res://ui/play/life_screen.gd")
 const SuccessionScreen := preload("res://ui/play/succession_screen.gd")
+const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
+const GoalView := preload("res://ui/play/goal_view.gd")
 const DIR := "user://test_tutorial_ui/"
 
 var checks := 0
@@ -47,6 +49,7 @@ func _run() -> void:
 	await test_succession()
 	await test_later_generations()
 	await test_layout()
+	await test_open_world_rings()
 	print("tutorial ui tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -232,6 +235,52 @@ func test_later_generations() -> void:
 	await _frames(3)
 	ok(UiSettings.tutorial_on() and _strip() == null, "tips on, generation 2: no strip")
 	ok(_marked().is_empty(), "and nothing marked")
+
+
+## The open world's tips ring the buttons they mean: the slots with a mouse (wide or narrow window), the text and thumb buttons on a
+## touch screen; the rings move with the tip and go with it.
+func test_open_world_rings() -> void:
+	for touch in [0, 1]:
+		for wsize in [Vector2i(1280, 720), Vector2i(960, 540)]:
+			UiSettings.force_touch = touch
+			UiSettings.force_mobile = touch
+			root.size = wsize
+			await _fresh()
+			var tag := "%s %dx%d" % ["touch" if touch == 1 else "mouse", wsize.x, wsize.y]
+			GameData.load_all()
+			app.show_sandbox()
+			await _frames(3)
+			var map: Node = app.current
+			var none := {}
+			none["highlight"] = []
+			ok(not map.tip_targets().is_empty(), "%s: the screen offers its buttons" % tag)
+			# Every button a sandbox tip names is on this layout.
+			for step in GameData.tutorial["steps"]:
+				if str(step.get("screen", "")) != "sandbox" or (step["highlight"] as Array).is_empty():
+					continue
+				TutorialTip.ring(map.tip_targets(), step)
+				var names := _ringed(map)
+				ok(not names.is_empty() and names.all(func(n): return (step["highlight"] as Array).any(func(w): return n.begins_with(str(w)))), "%s: %s rings %s" % [tag, step["id"], str(names)])
+				TutorialTip.ring(map.tip_targets(), none)
+				ok(_ringed(map).is_empty(), "%s: %s's rings come off" % [tag, step["id"]])
+			# A dug-and-moved heir with the oak is told to build: Build is rung by the screen itself.
+			app.dynasty.gen = 1
+			GoalView.sync_tip(map, app.dynasty, 56.0)
+			var tip := GameTutorial.current(app.dynasty, "sandbox", GoalView.facts)
+			var want := _ringed(map)
+			ok(want.is_empty() == (tip.get("highlight", []) as Array).is_empty(), "%s: the shown tip (%s) is what is rung (%s)" % [tag, str(tip.get("id")), str(want)])
+			TutorialTip.ring(map.tip_targets(), {"highlight": ["Dig"]})
+			ok(_ringed(map).size() == (2 if touch == 1 else 1), "%s: Dig is rung (and the thumb's Dig on touch): %s" % [tag, str(_ringed(map))])
+			(map.find_child("SkipTips", true, false) as Button).pressed.emit()
+			await _frames(2)
+			ok(_ringed(map).is_empty(), "%s: Skip tips takes the rings off" % tag)
+	UiSettings.force_touch = 0
+	UiSettings.force_mobile = 0
+	root.size = Vector2i(1280, 720)
+
+
+func _ringed(map: Node) -> Array:
+	return map.tip_targets().filter(func(c): return c.get_node_or_null("TutorialMark") != null).map(func(c): return str((c as Button).text if c is Button else c.label))
 
 
 ## The strip stays inside a small phone screen at large text, with its text whole and the buttons reachable.

@@ -61,3 +61,28 @@ static func mark(buttons: Array, tip: Dictionary) -> void:
 					b.add_theme_color_override("font_color", Kit.ACCENT)
 				b.set_meta("tutorial_mark", true)
 				break
+
+
+## The same marking for controls that stay on screen while the tips change (the open world's action bar and thumb buttons):
+## a gold ring and wash laid over each one a `highlight` word starts (a button by its text, an action slot by its label),
+## and taken off the rest. `tip` {} takes every ring off. The control's own look is never touched.
+static func ring(controls: Array, tip: Dictionary) -> void:
+	for c in controls:
+		var words := str((c as Button).text if c is Button else c.get("label"))
+		var wanted: bool = (tip.get("highlight", []) as Array).any(func(w): return words.begins_with(str(w)))
+		var mark_node: Node = c.get_node_or_null("TutorialMark")
+		if wanted and mark_node == null:
+			var p := Panel.new()
+			p.name = "TutorialMark"
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var box := Kit.style(Color(Kit.ACCENT, 0.22), 6, Kit.ACCENT)
+			box.set_border_width_all(3)
+			box.set_expand_margin_all(2.0)
+			p.add_theme_stylebox_override("panel", box)
+			c.add_child(p)
+			p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			c.set_meta("tutorial_mark", true)
+		elif not wanted and mark_node != null:
+			c.remove_child(mark_node)
+			mark_node.queue_free()
+			c.remove_meta("tutorial_mark")

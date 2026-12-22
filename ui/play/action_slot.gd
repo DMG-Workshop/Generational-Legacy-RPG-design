@@ -14,6 +14,7 @@ static var _icons: Dictionary = {}
 static var _textures: Dictionary = {}
 
 var id := ""
+var label := ""            # its name in actionbar.json (what a tutorial tip's highlight word matches)
 var glyph := ""
 var tint := Color.WHITE
 var badge := ""            # the slot's number, drawn in its corner ("" for the two small buttons)
@@ -76,6 +77,7 @@ static func tip_for(def: Dictionary, number: String) -> String:
 static func make(def: Dictionary, number: String, on_press: Callable, skinned_look: bool = false) -> Control:
 	var slot: Control = load("res://ui/play/action_slot.gd").new()
 	slot.id = str(def["id"])
+	slot.label = str(def["label"])
 	slot.glyph = str(def["glyph"])
 	var c: Array = def["color"]
 	slot.tint = Color(float(c[0]), float(c[1]), float(c[2]))

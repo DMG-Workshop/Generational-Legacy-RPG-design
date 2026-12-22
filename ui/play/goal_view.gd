@@ -163,6 +163,7 @@ static func sync_tip(host: Control, d: GameDynasty, top: float) -> Control:
 	var strip := host.get_node_or_null("TutorialTip") as Control
 	var tip := GameTutorial.current(d, "sandbox", facts, _from, _ctx) if UiSettings.tutorial_on() and d.gen <= 1 else {}
 	var lane := free_rect(host, Rect2(8.0, top, host.size.x - 16.0, 40.0))   # between the status pane and the minimap
+	_ring(host, tip)
 	if tip.is_empty():
 		if strip != null:
 			strip.queue_free()
@@ -185,8 +186,15 @@ static func sync_tip(host: Control, d: GameDynasty, top: float) -> Control:
 	return strip
 
 
+## Rings the screen's buttons the tip names (none for {}).
+static func _ring(host: Control, tip: Dictionary) -> void:
+	if host.has_method("tip_targets"):
+		TutorialTip.ring(host.tip_targets(), tip)
+
+
 static func _skip(host: Control) -> void:
 	UiSettings.set_tutorial(false)
+	_ring(host, {})
 	var strip := host.get_node_or_null("TutorialTip")
 	if strip != null:
 		strip.queue_free()
