@@ -1822,6 +1822,9 @@ func _refresh_status() -> void:
 		sky.append(town_note)
 	if sb.space == "world" and GameSight.note(d) != "":
 		sky.append(GameSight.note(d))   # a spyglass, a lantern or the Wayfinder's eye seeing through the weather
+	var warns: Array = [GameCarry.pace_note(d.heir, true), GameWear.note(d)].filter(func(w): return w != "")   # why the walk is slow, and gear that wants a forge
+	if not (UiSettings.touch() or UiSettings.compact(self)):
+		sky.append_array(warns)
 	var sky_line := " / ".join(sky)
 	status.text = "%s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], line] if pin == "" else "%s  %s  %s  %s" % [GameDay.time_text(d), GameDay.look(d)["weather"], pin, line]
 	if sky_line != "" and (UiSettings.touch() or UiSettings.compact(self) or not _pane_up(StatusPane)):
@@ -1832,6 +1835,8 @@ func _refresh_status() -> void:
 		var lead := "Lv %s  XP %s/%s" % [GameText.num(h.level), GameText.num(h.xp), GameText.num(h.xp_to_next())]
 		if GameSmoke.active(d):
 			lead += "  " + GameSmoke.text("timer", {"time": GameSmoke.clock_text(GameSmoke.left(d))})
+		for w in warns:
+			lead += "  " + w
 		status.text = "%s  %s" % [lead, status.text]
 	_refresh_plate()
 

@@ -33,6 +33,7 @@ func _ready() -> void:
 	var v := Kit.overlay(self, "Pack" if bag == "" else GameItems.item_name(bag))
 	v.add_theme_constant_override("separation", 6)
 	_head = Kit.label("", 14)
+	_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_head)
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
@@ -79,7 +80,7 @@ func _items() -> Array:
 
 func signature() -> String:
 	var h := dynasty.heir
-	return "%s|%s|%s|%d|%s|%d" % [str(h.inventory), str(h.bags), _picked, int(GameCarry.carried(h) * 10.0), str(h.equipment), h.gold if bag == "" else 0]
+	return "%s|%s|%s|%s|%d|%s|%d" % [str(h.gear_wear), str(h.inventory), str(h.bags), _picked, int(GameCarry.carried(h) * 10.0), str(h.equipment), h.gold if bag == "" else 0]
 
 
 func refresh() -> void:
@@ -101,6 +102,10 @@ func _build() -> void:
 		_picked = ""
 	var total := MIN_SLOTS if bag == "" else GameBags.slots(bag)
 	_head.text = GameCarry.summary(h) if bag == "" else "%d of %d things    %s" % [items.size(), total, GameCarry.summary(h)]
+	var slow := GameCarry.pace_note(h)   # a heavy pack says what it does to the walk, here where things are put down
+	if slow != "":
+		_head.text = slow if bag == "" else "%s\n%s" % [_head.text, slow]
+	_head.add_theme_color_override("font_color", Kit.bad() if slow != "" else Kit.TEXT)
 	var squares := maxi(total, items.size())
 	if bag == "":
 		squares = int(ceil(float(squares) / float(COLUMNS))) * COLUMNS
@@ -142,7 +147,8 @@ func _build() -> void:
 		if hint != "" and why == "":
 			_tools.add_child(Kit.label(hint, 13, Kit.dim()))
 	if _picked != "":
-		_actions.add_child(Kit.label(GameItems.item_name(_picked), 13, Kit.ACCENT))
+		var cond := GameWear.short(dynasty, _picked)   # the chosen piece's condition, for a pad or a finger that has no tooltip
+		_actions.add_child(Kit.label(GameItems.item_name(_picked) + ("" if cond == "" else " (%s)" % cond), 13, Kit.bad() if GameWear.is_bad(h, _picked) else Kit.ACCENT))
 		if _picked == GameSmoke.item_id():
 			_actions.add_child(Kit.button("Use", func(): _say(_light()), Vector2(70, 32)))
 		if _picked == GameCamp.item_id():

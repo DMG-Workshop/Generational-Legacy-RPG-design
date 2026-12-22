@@ -127,6 +127,7 @@ func _build() -> void:
 	_build_brew()
 	_build_works()
 	_build_salvage()
+	_build_mend()
 	if _tabs != null:
 		_tabs.current_tab = clampi(_tab, 0, _tabs.get_tab_count() - 1)
 		_tabs.tab_changed.connect(func(i: int): _tab = i)   # (connected last: adding the pages would reset it)
@@ -334,6 +335,36 @@ func _salvage(id: String) -> void:
 		return
 	confirm_salvage = ""
 	_say(GameCraft.salvage(dynasty, id))
+
+
+# ---------------------------------------------------------------- mend
+
+## Worn weapons and armour mended (GameWear): one row each with its condition and the price here. No page in a house whose gear does not wear.
+func _build_mend() -> void:
+	if dynasty.gear_gen <= 0:
+		return
+	var page := _page("Mend")
+	page.add_child(PanelSkin.heading(self, GameWear.text("mend_head")))
+	page.add_child(_wrap(GameWear.text("mend_note")))
+	var pieces := GameWear.worn_pieces(dynasty)
+	if pieces.is_empty():
+		page.add_child(_wrap(GameWear.text("mend_none", {"h": dynasty.heir.name})))
+	for id in pieces:
+		var iid: String = id
+		var cost := GameWear.cost(dynasty, iid, forge)
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
+		row.add_child(_wrap("%s: %s" % [GameItems.item_name(iid), GameWear.line(dynasty, iid)], 15, Kit.TEXT, true))
+		if GameWear.is_heirloom(iid):
+			row.add_child(_wrap(GameWear.text("heirloom"), 14, Kit.dim(), true))
+		var b := PanelSkin.button(self, GameWear.text("btn_mend") if PanelSkin.on(self) else "%s (%s gold)" % [GameWear.text("btn_mend"), GameText.num(cost)], func(): _say(str(GameWear.repair(dynasty, iid, forge)["text"])), Vector2(_kw(), 44))
+		b.name = "Mend"
+		var why := GameWear.why_not(dynasty, iid, forge)
+		b.disabled = why != ""
+		_key(row, b, cost)
+		if why != "":
+			row.add_child(_wrap(why, 14, Kit.dim(), true))
+		_put(page, row)
 
 
 func _say(msg: String) -> void:

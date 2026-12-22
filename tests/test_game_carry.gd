@@ -31,6 +31,7 @@ func _run() -> void:
 	GameData.load_all()
 	test_data()
 	test_weight()
+	test_pace()
 	test_buy()
 	test_finds()
 	test_gifts()
@@ -99,6 +100,66 @@ func test_weight() -> void:
 	h.inventory.append("willowbark_tonic")
 	ok(is_equal_approx(GameCarry.carried(h) - one, GameItems.weight_of("willowbark_tonic")), "each of a stack weighs the same")
 	ok(GameCarry.summary(h).contains(" of "), "the screens read '%s'" % GameCarry.summary(h))
+
+
+## A heavy load slows the walk: nothing up to `heavy_from`, slower to the limit, slowest past it but never stuck; whatever raises the limit helps.
+func test_pace() -> void:
+	var d := dyn()
+	var h := d.heir
+	h.potions = 0
+	h.inventory.clear()
+	var unit := GameItems.weight_of("iron_sword")
+	var last := 1.0
+	var seen := {}
+	for i in 200:
+		var share := GameCarry.carried(h) / GameCarry.capacity(h)
+		var p := GameCarry.pace(h)
+		ok(p >= last - 0.000001 and p <= float(GameCarry.setting("over_pace")) + 0.000001, "the pace only slows and never past the slowest (%.3f at %.2f)" % [p, share]) if i % 10 == 0 else null
+		last = p
+		if share <= float(GameCarry.setting("heavy_from")):
+			seen["light"] = p == 1.0 and seen.get("light", true) and GameCarry.pace_note(h) == ""
+		elif share < 1.0:
+			seen["heavy"] = p > 1.0 and p < float(GameCarry.setting("heavy_pace")) + 0.000001 and seen.get("heavy", true)
+		elif share > float(GameCarry.setting("over_full")):
+			seen["over"] = is_equal_approx(p, float(GameCarry.setting("over_pace"))) and GameCarry.pace_note(h).begins_with("Over the limit")
+		h.inventory.append("iron_sword")
+	ok(seen.get("light", false) and seen.get("heavy", false) and seen.get("over", false), "light: exactly the usual; heavy: slower; over: the slowest (%s)" % str(seen))
+	# the same load, a higher limit
+	h.inventory.clear()
+	while GameCarry.carried(h) + unit <= 0.97 * GameCarry.capacity(h):
+		h.inventory.append("iron_sword")
+	var slow := GameCarry.pace(h)
+	ok(slow > 1.0 and GameCarry.pace_note(h).begins_with("Heavy load"), "near the limit: %s" % GameCarry.pace_note(h))
+	h.mount_carry = 16.0
+	ok(GameCarry.pace(h) < slow, "a mount helps")
+	h.mount_carry = 0.0
+	h.level += 40
+	ok(GameCarry.pace(h) < slow, "strength helps")
+	h.level -= 40
+	h.inventory.append("satchel")
+	ok(GameCarry.pace(h) < slow, "a bag helps")
+	# the steps, on the ground and under it, and the days they cost
+	var sb := GameSandbox.start(d)
+	h.inventory.erase("satchel")
+	GameBags.normalize(h)
+	h.inventory = h.inventory.filter(func(x): return x == "iron_sword")
+	var heavy := sb.step_pace()
+	var days := GameWalkTrip.days_per_tile(d)
+	h.inventory.clear()
+	ok(heavy > sb.step_pace() and is_equal_approx(heavy, sb.step_pace() * slow), "a step takes longer (%.3f against %.3f)" % [heavy, sb.step_pace()])
+	ok(is_equal_approx(days, GameWalkTrip.days_per_tile(d) * slow), "and so many more days")
+	for i in 60:
+		h.inventory.append("plate_armor")
+	var at := sb.heir
+	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		sb.move(dir.x, dir.y)
+		if sb.heir != at:
+			break
+	ok(sb.heir != at, "an heir far over the limit still walks")
+	var saved: Dictionary = GameCarry.data().duplicate(true)
+	GameCarry.data()["settings"]["over_pace"] = 1.0
+	ok(not GameCarry.validate().is_empty(), "paces that do not rise are found")
+	GameCarry._cache = saved
 
 
 func test_buy() -> void:

@@ -15,6 +15,8 @@ var _sky: Label    # what the night and the weather do: "Rain: herbs regrow fast
 var _goal: Label   # the goal arrow's words: "Goal: Rest at the family house (24 tiles NE)"
 var _who: Label
 var _gold: Label
+var _load_note: Label   # why the walk is slow: "Heavy load (62 of 68): each step takes 23% longer. ..."
+var _wear_note: Label   # "Iron Sword is badly worn: mend it at a forge."
 var _smoke: Label
 var _bars: Dictionary = {}   # "hp" | "mp" | "xp" | "load" -> {bar, label}
 
@@ -33,8 +35,10 @@ func _ready() -> void:
 			UiSkin.dress_bar(b, str(row[0]))
 			l.visible = false
 		_bars[str(row[0])] = {"bar": b, "label": l, "name": str(row[1]), "color": row[2]}
+	_load_note = _warning(v, "LoadLine")   # right under the load it explains
 	_gold = Kit.label("", 14, Kit.ACCENT)
 	v.add_child(_gold)
+	_wear_note = _warning(v, "WearLine")
 	_smoke = Kit.label("", 13, Kit.dim())
 	_smoke.visible = false
 	v.add_child(_smoke)
@@ -55,6 +59,21 @@ func _ready() -> void:
 	refresh()
 
 
+## A quiet red line that shows only while it has something to say (`_warn`).
+func _warning(v: Container, id: String) -> Label:
+	var l := Kit.label("", 13, Kit.bad())
+	l.name = id
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.visible = false
+	v.add_child(l)
+	return l
+
+
+func _warn(l: Label, text: String) -> void:
+	l.text = text
+	l.visible = text != ""
+
+
 func refresh() -> void:
 	var h := dynasty.heir
 	_who.text = "Level %d %s" % [h.level, str(GameData.classes.get(h.class_id, {}).get("name", h.class_id))]
@@ -69,6 +88,8 @@ func refresh() -> void:
 	if bar.has_meta("skin_bar"):
 		bar.add_theme_stylebox_override("fill", StyleBoxEmpty.new())
 		UiSkin.bar_text(bar, GameCarry.summary(h), "load_bad" if GameCarry.burdened(h) else "load")
+	_warn(_load_note, GameCarry.pace_note(h))
+	_warn(_wear_note, GameWear.note(dynasty))
 	_gold.text = "%s gold" % GameText.num(h.gold)
 	_smoke.visible = GameSmoke.active(dynasty)   # "Smoke 2:10" while a pot's cloud burns
 	if _smoke.visible:

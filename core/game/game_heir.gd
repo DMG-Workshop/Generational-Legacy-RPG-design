@@ -55,6 +55,7 @@ var xp_frozen: bool = false    # a creative house's god tools hold this heir's e
 var mount_carry: float = 0.0   # what the ridden mount adds to the carry limit (see GameMount.sync); runtime, never saved
 var equipment: Dictionary = {"weapon": "", "armor": "", "trinket": ""}   # slot -> item id
 var inventory: Array = []    # item ids carried but not worn
+var gear_wear: Dictionary = {}   # how worn each weapon or armour is ({item id: points}), see GameWear; empty while everything is as new, saved only when not
 var bags: Dictionary = {}    # what each bag holds ({bag instance id: [item ids]}), see GameBags; empty without bags
 var spells: Array = []       # spell ids known (see GameCombat)
 var spell_news: Array = []   # spells learned since the dynasty last announced them
@@ -123,7 +124,8 @@ func trait_total(stat: String) -> float:
 		if equipment[slot] != "":
 			for e in GameItems.item_def(equipment[slot]).get("effects", []):
 				if e["stat"] == stat:
-					total += float(e["value"])
+					var v := float(e["value"])
+					total += v if gear_wear.is_empty() or v <= 0.0 else v * GameWear.share_of(self, equipment[slot])   # badly worn gear gives less (GameWear)
 	if not diseases.is_empty():
 		total += GameDisease.effect_total(self, stat)
 	total += GameSkillTree.bonus(self, stat)
@@ -310,6 +312,8 @@ func to_dict() -> Dictionary:
 	var held := GameBags.to_dict(self)
 	if not held.is_empty():   # only once something is in a bag
 		out["bags"] = held
+	if not gear_wear.is_empty():   # only once a piece has worn (GameWear)
+		out["gear_wear"] = GameWear.to_dict(self)
 	if shirt != "":   # only once chosen, so a save (and its golden digest) is unchanged until then
 		out["shirt"] = shirt
 	if not trials_done.is_empty():   # only once a trial is passed
@@ -383,6 +387,7 @@ static func from_dict(d: Dictionary) -> GameHeir:
 		if not h.equipment.has(slot):
 			h.equipment[slot] = ""
 	h.inventory = GameLoad.strs(d.get("inventory", []))
+	h.gear_wear = GameWear.load_state(d.get("gear_wear", {}))
 	h.bags = GameBags.load_state(d.get("bags", {}), h.inventory)
 	h.spells = GameLoad.arr(d.get("spells", [])).filter(func(id): return not GameCombat.spell(str(id)).is_empty())
 	h.spell_news = GameLoad.arr(d.get("spell_news", [])).filter(func(id): return id in h.spells)

@@ -204,6 +204,7 @@ static func buy(d: GameDynasty, id: String) -> String:
 	if not GameCarry.can_carry(h, id):
 		return GameCarry.why_not(h, id)
 	h.gold -= cost
+	GameWear.forget(h, id)   # a new one is new
 	h.inventory.append(id)
 	GameDisease.on_buy(d, id)
 	if slot_of(id) in SLOTS and equipped(h, slot_of(id)) == "":
@@ -255,6 +256,7 @@ static func sell(d: GameDynasty, id: String) -> String:
 	h.inventory.erase(id)
 	if not owns(h, id):
 		h.tainted_gear.erase(id)
+	GameWear.forget(h, id)
 	h.gold += gold
 	return GameMessages.text("life", "sells", {"name": h.name, "item": item_name(id), "price": GameText.num(gold)})
 
@@ -420,6 +422,7 @@ static func bot_tick(d: GameDynasty) -> void:
 		return
 	var h := d.heir
 	GameDisease.bot_tick(d)
+	GameWear.bot_tick(d)
 	var style := fighting_style(h)
 	var margin := float(GameData.bal("bot_upgrade_margin"))
 	var displaced: Array = []   # gear the bot itself replaced; anything else in the pack is left alone
