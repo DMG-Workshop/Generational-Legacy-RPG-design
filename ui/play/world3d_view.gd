@@ -1289,6 +1289,12 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	faces["decor"] = 0
 	faces["stand"] = 0
 	faces["hole"] = 0
+	faces["house"] = 0
+	var house: Dictionary = (setting("decor") as Dictionary)["house"]
+	var house_glyphs := {}   # the glyphs that are parts of the house's picture: none lies flat, the door's tile raises the whole
+	for row in house["rows"]:
+		for part in row:
+			house_glyphs[str(part)] = true
 	var glows: Array = []   # [{pos, y, spec}]: the glyphs that shine at night
 	var dd: Dictionary = setting("decor")
 	var standing: Dictionary = dd["standing"]
@@ -1380,7 +1386,10 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				continue
 			if glow_glyphs.has(glyph):
 				glows.append({"pos": Vector2(float(x) + 0.5, float(z) + 0.5), "y": surf, "spec": glow_glyphs[glyph]})   # (the world's tiles)
-			if standing.has(glyph):
+			if house_glyphs.has(glyph):   # a part of a cottage's picture (GameWildsSites draws it over several tiles): the door's tile stands it up whole
+				if glyph == str(house["door"]):
+					faces["house"] += _house(cards, house, x, z)
+			elif standing.has(glyph):
 				_card(cards, mid + _apart(z), float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
 				faces["stand"] += 1
 			else:
@@ -1412,7 +1421,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			for bx in range(r.position.x, r.end.x):
 				_add_solid(solids, bx, bz, float(bm["base"]) - 0.01, float(bm["top"]), false)
 	return {"ground": ground.commit() if faces["top"] > 0 else null, "water": water.commit() if faces["water"] > 0 else null,
-		"nodes": cards.commit() if faces["node"] + faces["stand"] + faces["mouth"] > 0 else null, "trees": trees.commit() if faces["tree"] > 0 else null,
+		"nodes": cards.commit() if faces["node"] + faces["stand"] + faces["house"] + faces["mouth"] > 0 else null, "trees": trees.commit() if faces["tree"] > 0 else null,
 		"decor": flat.commit() if faces["decor"] > 0 else null, "holes": holes.commit() if faces["hole"] > 0 else null, "glows": glows,
 		"pieces": pieces.commit() if faces["piece"] > 0 else null,
 		"walls": walls.commit() if faces["wall"] > 0 else null, "leaves": leaves.commit() if faces["leaf"] > 0 else null,
@@ -1557,6 +1566,44 @@ func _card(st: SurfaceTool, mid: Vector3, h: float, uv: Rect2, color: Color, asp
 ## puts the southern one in front, as in one chunk's mesh; the steps start over every 2 * CARD_HALF rows and stay far under the space between two diagonals.
 func _apart(z: int) -> Vector3:
 	return view_basis.z * CARD_STEP * float(posmod(z, 2 * CARD_HALF) - CARD_HALF)
+
+
+## A cottage of the wilds (a farm's, a hermit's), standing on its door tile (x, z): its picture (`decor.house.rows`, the glyphs the view
+## from above lays over the tiles north of the door) upright on the door's side, the lowest `walls` rows its walls and those above its
+## gable, with the side walls and the roof's two slopes behind it `depth` tiles deep. Returns the faces made. Looks only: the tiles
+## are walked on as before.
+func _house(st: SurfaceTool, spec: Dictionary, x: int, z: int) -> int:
+	var rows: Array = spec["rows"]
+	var h := float(spec["row_tiles"])
+	var walls := int(spec["walls"])
+	var door_at: int = (rows.back() as Array).find(spec["door"])
+	var wide: int = (rows.back() as Array).size()
+	var x0 := float(x - door_at - org.x)
+	var x1 := x0 + float(wide)
+	var front := float(z - org.y) + float(spec["front"])
+	var back := front - float(spec["depth"])
+	var base := stand_y(float(x) + 0.5, float(z) + 0.5)
+	for i in wide:   # never floating where the ground falls away under an end of the front
+		base = minf(base, stand_y(float(x - door_at + i) + 0.5, float(z) + 0.5))
+	var made := 0
+	for j in rows.size():
+		var lo := base + h * float(rows.size() - 1 - j)
+		for i in wide:
+			var at := x0 + float(i)
+			_tquad(st, [Vector3(at, lo + h, front), Vector3(at + 1.0, lo + h, front), Vector3(at + 1.0, lo, front), Vector3(at, lo, front)], _corners(_glyph_uv(str(rows[j][i]))), Vector3(0, 0, 1), Color.WHITE)
+			made += 1
+	var eave := base + h * float(walls)
+	var ridge := base + h * float(rows.size())
+	var side := _corners(_glyph_uv(str(spec["side"])))
+	var roof := _corners(_glyph_uv(str(spec["roof"])))
+	var shade := Color(0.82, 0.82, 0.82)
+	for e in [[x0, -1.0, x0 + 1.0], [x1, 1.0, x1 - 1.0]]:   # [the wall's line, the way it faces, where its slope meets the flat of the ridge]
+		var wx: float = e[0]
+		_tquad(st, [Vector3(wx, eave, back), Vector3(wx, eave, front), Vector3(wx, base, front), Vector3(wx, base, back)], side, Vector3(float(e[1]), 0, 0), shade)
+		_tquad(st, [Vector3(float(e[2]), ridge, back), Vector3(float(e[2]), ridge, front), Vector3(wx, eave, front), Vector3(wx, eave, back)], roof, Vector3(float(e[1]), 1, 0).normalized(), shade)
+		made += 2
+	_tquad(st, [Vector3(x0 + 1.0, ridge, back), Vector3(x1 - 1.0, ridge, back), Vector3(x1 - 1.0, ridge, front), Vector3(x0 + 1.0, ridge, front)], roof, Vector3.UP, Color.WHITE)
+	return made + 1
 
 
 ## A node on its tile: a tree of its look (Art.tree_atlas, a little larger or smaller by a hash of the tile), an outcrop a low block of
@@ -3022,6 +3069,20 @@ static func _validate_life(dat: Dictionary) -> Array:
 		for g in dd["standing"]:
 			if float(dd["standing"][g]) <= 0.0:
 				bad.append("world3d.json: decor.standing.%s must be above 0 tiles" % g)
+	var hs: Variant = dd.get("house")
+	var rows: Variant = (hs as Dictionary).get("rows") if typeof(hs) == TYPE_DICTIONARY else null
+	if typeof(rows) != TYPE_ARRAY or (rows as Array).is_empty() or not (rows as Array).all(func(r): return typeof(r) == TYPE_ARRAY and (r as Array).size() == (rows[0] as Array).size()) \
+			or not ((rows as Array).back() as Array).has(hs.get("door")) or int(hs.get("walls", 0)) < 1 or int(hs.get("walls", 0)) >= (rows as Array).size() or (rows[0] as Array).size() < 3 \
+			or float(hs.get("row_tiles", 0.0)) <= 0.0 or float(hs.get("depth", 0.0)) <= 0.0 or float(hs.get("front", -1.0)) < 0.0 or float(hs.get("front", -1.0)) > 1.0:
+		bad.append("world3d.json: decor.house needs rows of one width (3 or more), a door in the bottom row, walls from 1 to under the rows, row_tiles and depth above 0 and front from 0 to 1")
+	else:
+		var drawn: Dictionary = TileView.all_glyphs()
+		var parts: Array = [hs.get("side"), hs.get("roof")]
+		for row in rows:
+			parts.append_array(row)
+		for g in parts:
+			if not drawn.has(str(g)):
+				bad.append("world3d.json: decor.house: no glyph called %s" % str(g))
 	var ld: Dictionary = dat["lights"]
 	for k in ["enabled", "energy", "range_mult", "height", "halo_tiles", "halo_alpha", "flicker"]:
 		if not ld.has(k):

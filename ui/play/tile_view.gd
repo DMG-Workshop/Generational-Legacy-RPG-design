@@ -18,6 +18,7 @@ var layers := {}          # Vector2i chunk -> TileMapLayer
 var tile_set: TileSet
 var fills := 0            # chunks filled so far (for tests)
 var fill_budget := 0      # most chunks one show_view may fill (0: no limit); the nearest to the view come first, the rest on the next calls (roadmap item 36)
+var _cleared := false   # set_interior dropped everything: the next show_view fills the screen whole (else it shows black where no chunk is yet)
 var waiting := 0          # chunks the last show_view wanted but left for later because of the budget
 var interior_id := ""     # the interior shown instead of the open world ("" shows the world)
 var interior := {}        # its cells, "x,z" -> floor, door, exit or wall (GameInterior.cells); nothing is drawn elsewhere
@@ -271,7 +272,7 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 		missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
 	waiting = 0
 	var on_screen := {}
-	if whole:
+	if whole or _cleared:
 		for c in wanted(centre, half, 0):
 			on_screen[c] = true
 	for c in missing:
@@ -280,6 +281,7 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 			continue
 		_fill(c)   # a new chunk gets its storey layer here when a storey is shown
 		fills_now += 1
+	_cleared = false
 	for c in layers.keys():
 		if not want.has(c):
 			_drop(c)
@@ -332,6 +334,7 @@ func set_interior(id: String, cells: Dictionary) -> void:
 		return
 	interior_id = id
 	interior = cells
+	_cleared = true
 	for c in layers.keys():
 		(layers[c] as TileMapLayer).queue_free()
 	layers.clear()

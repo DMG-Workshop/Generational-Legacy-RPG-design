@@ -47,6 +47,7 @@ func _run() -> void:
 	test_trees()
 	test_cards_apart()
 	await test_nodes_and_decor()
+	test_cottage()
 	await test_hole()
 	await test_lights()
 	await test_weather()
@@ -185,6 +186,60 @@ func test_nodes_and_decor() -> void:
 	ok(node != null and node.get_node_or_null("Trees") != null, "the built chunk has its trees, one mesh for all of them")
 	v.queue_free()
 	await _frames(1)
+
+
+## A wilds cottage (a farm's, a hermit's) stands up on its door tile: none of its picture's glyphs lies flat on the ground.
+func test_cottage() -> void:
+	var d := _house()
+	var a := GameWorldGen.anchor("greenvale")
+	var door := Vector2i(999999, 0)
+	for lm in GameWildsSites.within(d, int(a["x"]), int(a["z"]), 200.0):
+		if str(lm["kind"]) in ["farm", "hermit"]:
+			var t := Vector2i(int(lm["x"]), int(lm["z"]))
+			if str(lm["kind"]) == "hermit":   # its middle is the hermit, two tiles east of the door
+				t.x -= 2
+			if GameWildsSites.glyph_at(d, t.x, t.y) == "cot_door_low":
+				door = t
+				break
+	ok(door.x != 999999, "a cottage of the wilds near Greenvale")
+	var v := World3DView.new()
+	v.setup(d)
+	root.add_child(v)
+	var n := int(World3DView.setting("chunk"))
+	var spec: Dictionary = World3DView.setting("decor")["house"]
+	var names := {}
+	for row in spec["rows"]:
+		for g in row:
+			names[str(g)] = true
+	var flat := 0
+	var stood := {}
+	var highest := 0.0
+	var houses := 0
+	for off in [Vector2i(0, 0), Vector2i(-1, -3), Vector2i(1, -3), Vector2i(-1, 0), Vector2i(1, 0)]:
+		var c := World3DView.chunk_of(door.x + off.x, door.y + off.y)
+		if stood.has(c):
+			continue
+		stood[c] = true
+		var m := v.chunk_meshes(c)
+		houses += int(m["faces"]["house"])
+		for part in ["decor", "nodes"]:
+			if m[part] == null:
+				continue
+			var arr := (m[part] as ArrayMesh).surface_get_arrays(0)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			for name in names:
+				var r := World3DView._glyph_uv(name).grow(0.0001)
+				for i in verts.size():
+					if not r.has_point(uvs[i]):
+						continue
+					if part == "decor":
+						flat += 1
+					else:
+						highest = maxf(highest, verts[i].y - v.stand_y(float(door.x) + 0.5, float(door.y) + 0.5))
+	ok(flat == 0, "no part of the cottage lies flat: %d corners" % flat)
+	ok(houses > 0 and highest > 2.0, "it stands on its door, %.2f tiles high" % highest)
+	v.queue_free()
 
 
 func test_hole() -> void:
