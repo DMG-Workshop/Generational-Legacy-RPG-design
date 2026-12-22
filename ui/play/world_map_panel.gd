@@ -293,6 +293,9 @@ class MapCanvas extends Control:
 		var pin := pin_at(at_position)
 		if not pin.is_empty():
 			return "%s\n%s" % [pin["name"], pin["note"] if str(pin["note"]) != "" else GameWorldMap.text("mypin_none")]
+		var wagon := wagon_at(at_position)
+		if not wagon.is_empty():
+			return str(wagon["tip"])
 		var fm := far_at(at_position)
 		if not fm.is_empty():
 			return panel.far_tip(str(fm["id"]))
@@ -318,9 +321,13 @@ class MapCanvas extends Control:
 		var font := ThemeDB.fallback_font
 		var ink := Color(0.1, 0.08, 0.14)
 		if v.is_home():
-			for l in GameRoads.known_links(d):   # the roads out of the places the family has been to, under the markers
+			for l in GameTraffic.map_links(d):   # the roads out of the places the family has been to, under the markers, and the house's own
 				var ra := _at(GameWorldMap.cell_of(int(l["ax"]), int(l["az"])))
 				var rb := _at(GameWorldMap.cell_of(int(l["bx"]), int(l["bz"])))
+				if bool(l.get("paved", false)):   # built by the house: broad and pale
+					draw_line(ra, rb, ink, 5.0)
+					draw_line(ra, rb, WorldMap3D._rgb(GameTraffic.data()["roads"]["map_color"]), 3.0)
+					continue
 				draw_line(ra, rb, Color(0.46, 0.34, 0.2, 0.85), 1.5)
 		var labels: Array = []   # (on a window of the far world the names are placed once every mark is down, so none lies on another)
 		for m in GameWorldMap.markers(d, panel.heir_tile):
@@ -380,6 +387,8 @@ class MapCanvas extends Control:
 			if v.zoom >= 2.0:
 				draw_string_outline(font, gp + Vector2(gq * 1.4, -gq), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, ink)
 				draw_string(font, gp + Vector2(gq * 1.4, -gq), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GateArt.icon_color(str(m["mode"])))
+		for m in GameTraffic.markers(d):   # the house's caravans, where they are today
+			_wagon(m, v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size), mpx, ink)
 		if GameTravel.has_pin(d):
 			_flag(v.tile_px(GameTravel.pin_tile(d), size), mpx, ink)
 		for m in GameMapPins.markers(d):   # the family's own pins: a teardrop with its name beside it, the one the minimap points at in gold
@@ -504,6 +513,25 @@ class MapCanvas extends Control:
 
 	## The 2.5D map: the relief model's picture with its billboards, and over it the names, the selection and the marks that have no
 	## billboard (trials, waygates, the family's pins, the selected spot, the goal), each at the ground it stands on.
+	## One of the house's caravans: its wagon on a dark ring, a red one while bandits hold it.
+	func _wagon(m: Dictionary, at: Vector2, mpx: float, ink: Color) -> void:
+		if not _near_screen(at):
+			return
+		var r := maxf(8.0, mpx * 1.1)
+		draw_circle(at, r + 2.0, Color(0.95, 0.3, 0.3) if bool(m["beset"]) else Color(0.9, 0.86, 0.74))
+		draw_circle(at, r, ink)
+		var tex := RoadsideArt.glyph_texture("wagon")
+		if tex != null:
+			draw_texture_rect(tex, Rect2(at - Vector2(r, r) * 0.85, Vector2(r, r) * 1.7), false)
+
+	## The house's caravan under a point of the panel, {} for none.
+	func wagon_at(p: Vector2) -> Dictionary:
+		for m in GameTraffic.markers(panel.dynasty):
+			var t := Vector2i(int(m["x"]), int(m["z"]))
+			if (_tile(t) if panel.map3d != null else _view().tile_px(t, size)).distance_to(p) <= 12.0:
+				return m
+		return {}
+
 	func _draw_3d() -> void:
 		var d: GameDynasty = panel.dynasty
 		var m3 = panel.map3d
@@ -541,6 +569,8 @@ class MapCanvas extends Control:
 			draw_rect(Rect2(gp - Vector2(gq - 1.0, gq - 1.0), Vector2(gq - 1.0, gq - 1.0) * 2.0), GateArt.icon_color(str(m["mode"])))
 			if str(m["id"]) == panel.selected_gate:
 				draw_arc(gp, gq * 2.0, 0.0, TAU, 28, Kit.ACCENT, 3.0)
+		for m in GameTraffic.markers(d):   # the house's caravans, where they are today
+			_wagon(m, _tile(Vector2i(int(m["x"]), int(m["z"]))), mpx, ink)
 		for m in GameMapPins.markers(d):
 			var pp := _tile(Vector2i(int(m["x"]), int(m["z"])))
 			if not _near_screen(pp):

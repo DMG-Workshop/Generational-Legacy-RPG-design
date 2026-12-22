@@ -2080,11 +2080,13 @@ func _props_3d(look: Dictionary) -> Array:
 		var fp := GameCamp.point(sb)
 		out.append({"key": "camp_tent", "kind": "camp", "tex": RoadsideArt.glyph_texture("tent_green"), "x": fp.x - 0.9, "z": fp.y - 0.45, "h": float(pd["tent"]), "tint": tint})
 		out.append({"key": "camp_fire", "kind": "camp", "tex": RoadsideArt.glyph_texture("campfire"), "x": fp.x, "z": fp.y, "h": float(pd["fire"])})
-	for st in GameCaravans.in_rect(d, view):
+	for st in GameTraffic.all_wagons_in(d, view):
 		var dir := 1.0 if float(st.get("dx", 0)) >= 0.0 else -1.0
 		var key := "caravan%s" % st["index"]
 		out.append({"key": key, "kind": "caravan", "tex": RoadsideArt.glyph_texture("wagon"), "x": float(st["x"]), "z": float(st["z"]), "h": float(pd["wagon"]), "flip": dir < 0.0, "tint": tint})
-		out.append({"key": key + "_trader", "kind": "caravan", "tex": SpriteArt.hero("human", "rogue", Color(0.55, 0.3, 0.22)), "x": float(st["x"]) + 1.15 * dir, "z": float(st["z"]) + 0.1, "h": float(pd["trader"]), "flip": dir < 0.0, "tint": tint})
+		out.append({"key": key + "_trader", "kind": "caravan", "tex": SpriteArt.hero("human", "rogue", RoadsideArt.coat(st)), "x": float(st["x"]) + 1.15 * dir, "z": float(st["z"]) + 0.1, "h": float(pd["trader"]), "flip": dir < 0.0, "tint": tint})
+		if st.has("family"):   # the house's own: its banner on the wagon, and the guard it hired behind
+			out.append_array(RoadsideArt.family_props(st, key, dir, pd, tint))
 	var i := 0
 	for stl in GameNightLife.stalls_in(d, view) + GameTownLife.stalls_in(d, view):
 		var sx := float(int(stl["x"])) + 0.5
@@ -2615,7 +2617,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		for p in GameDrops.lying(d):   # loot left where the dead fell
 			if view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))):
 				items.append([float(p["z"]) + 0.2, "drop", p])
-		for st in GameCaravans.in_rect(d, view):   # a wagon and its trader on the road between two towns
+		for st in GameTraffic.all_wagons_in(d, view):   # a wagon and its trader on the road between two towns, the house's own too
 			items.append([float(st["z"]) + 0.4, "caravan", st])
 		if GameCamp.active(sb):
 			items.append([float(sb.camp["z"]) + 0.5, "camp", null])

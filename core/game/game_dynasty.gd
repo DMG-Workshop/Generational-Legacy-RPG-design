@@ -8,6 +8,7 @@ const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows t
 
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
+var traffic_gen: int = 0            # the open world's road traffic rules (GameTraffic.GEN: the house's built roads are walked quicker, its caravans can be rescued): 0 in saves from before; saved only when above 0
 var family_gen: int = 0             # the family's newer rules (GameKin.FAMILY_GEN: twins share their blood, a death is grieved, a dead heir's gear is recorded): 0 in saves from before; saved only when above 0
 var far_gen: int = 0                # how the far land is made (GameFarLand, GameWorldGen.use_far): 0 as in every save before it; new games get GameFarLand.CURRENT (broader continents, land bridges); saved only when above 0
 var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 the first plans per seed, 2 the plans of new games since, 3 (GameTownPlan.CURRENT) those plans and walkable far roads (GameFarPlaces.ROADS_GEN); saved only when above 0
@@ -101,6 +102,7 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	GameWorldGen.sync(d)
 	d.town_gen = GameTownPlan.CURRENT   # a new game lays its towns out from its seed
 	d.family_gen = GameKin.FAMILY_GEN
+	d.traffic_gen = GameTraffic.GEN
 	GameTownPlan.use(p_seed, d.town_gen)
 	var h := GameHeir.new()
 	h.id = d._take_id()
@@ -1315,6 +1317,8 @@ func to_dict() -> Dictionary:
 		out["world_gen"] = world_gen
 	if family_gen > 0:
 		out["family_gen"] = family_gen
+	if traffic_gen > 0:
+		out["traffic_gen"] = traffic_gen
 	if far_gen > 0:   # a game whose far land is of a later generation (every new one): saves without it keep the far land they had
 		out["far_gen"] = far_gen
 	if not creative.is_empty():   # only for a house founded in creative mode
@@ -1358,6 +1362,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	GameTownPlan.use(g.seed_value, g.town_gen)
 	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
 	g.family_gen = GameKin.load_family_gen(d.get("family_gen"))
+	g.traffic_gen = GameTraffic.load_gen(d.get("traffic_gen"))
 	g.far_gen = GameFarLand.load_gen(d.get("far_gen"))
 	GameWorldGen.sync(g)   # (before anything reads where the places are)
 	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))

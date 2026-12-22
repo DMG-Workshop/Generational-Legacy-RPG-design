@@ -30,6 +30,8 @@ var interior: Dictionary = {}      # the cells of the interior the heir is in (G
 var denizens: Array = []           # the creatures of the dungeon the heir is in (GameBehaviour agents with a key, room and boss flag), never saved
 var fight_foes: Array = []         # the dungeon creatures in the fight now on, for after_fight
 var fight_site: Dictionary = {}    # the landmark of the wilds whose guards are the fight now on ({} for none), for after_fight (GameWildsFights)
+var told_beset := {}               # the house's caravans whose trouble the heir has heard of, and the herd they last watched (GameTraffic): runtime only
+var watched_herd := -1
 var fight_spots: Array = []        # where the creatures of the open-world fight now on stood (points), for the loot to fall where they did (GameDrops)
 var drop_warned: Dictionary = {}   # drops already said to be too heavy (uid -> true); runtime only
 var drop_news: Array = []          # what the ground's loot just told ({text, kind, bad}) for the screen to toast, oldest first; the screen empties it
@@ -977,6 +979,8 @@ func thing_actions(named: Dictionary) -> Array:
 
 ## Does what a companion's order action says (`order:<order>` for the thing's id): {ok, text}.
 func give_order(named: Dictionary, action: String) -> Dictionary:
+	if str(named.get("kind", "")) == GameTraffic.HERD:
+		return GameTraffic.act(self, named, action)
 	if not action.begins_with("order:") or str(named.get("kind", "")) != "companion":
 		return {"ok": false, "text": ""}
 	return GameCompanions.set_order(d, str(named.get("id", "")), action.trim_prefix("order:"))
@@ -1126,6 +1130,11 @@ func step(ticks: int = 1) -> void:
 		check_footing()
 		check_landing()
 		GameDeadWalk.note(self, false, GameBoat.aboard(d))
+		if tick % GameTraffic.TOLD_TICKS == 0:
+			var word := GameTraffic.news(self)
+			if word != "":
+				log.append({"kind": "talk", "text": word})
+				drop_news.append({"text": word, "kind": "news", "bad": true})   # (the screen toasts it)
 		_take_drops()
 		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it
@@ -1840,6 +1849,7 @@ func landmark_dwellers() -> Array:
 	var me := heir_point()
 	for lm in GameWildsSites.within(d, me.x, me.y, float(GameWilds.setting("see_range"))):
 		out.append_array(GameWildsFights.dwellers(d, lm, GameDay.hour(d)))
+	out.append_array(GameTraffic.agents(self))   # the season's herds going by, bandits round the house's caravan
 	return out
 
 
@@ -1895,6 +1905,9 @@ func _after_landmark_fight() -> void:
 	var site := fight_site
 	fight_site = {}
 	route = []
+	if site.has("caravan"):
+		GameTraffic.after_fight(self, site)
+		return
 	var lm: Dictionary = site["lm"]
 	if d.last_result == "victory":
 		for line in GameWildsFights.won(d, lm):
