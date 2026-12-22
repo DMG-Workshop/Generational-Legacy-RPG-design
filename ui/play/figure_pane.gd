@@ -31,7 +31,7 @@ func _ready() -> void:
 
 func signature() -> String:
 	var h := dynasty.heir
-	return "%s|%s|%d|%d|%d|%d" % [str(h.equipment), str(h.inventory.size()), h.level, h.hp, h.mp, int(GameCarry.carried(h) * 10.0)]
+	return "%s|%s|%s|%d|%d|%d|%d" % [str(h.gear_wear), str(h.equipment), str(h.inventory.size()), h.level, h.hp, h.mp, int(GameCarry.carried(h) * 10.0)]
 
 
 func refresh() -> void:
@@ -72,6 +72,7 @@ func _build() -> void:
 		var worn := GameItems.equipped(h, str(slot))
 		var sq := ItemSlot.new()
 		sq.tag = str(slot)
+		sq.dynasty = dynasty   # its tooltip says its condition
 		sq.setup(worn, 52.0, str(slot).capitalize())
 		sq.can_drop = func(data: Dictionary): return GameItems.slot_of(str(data["item"])) == slot and str(data["from"]) != str(slot)
 		sq.on_drop = func(data: Dictionary): _do(GameItems.equip(dynasty, str(data["item"])))
@@ -80,9 +81,26 @@ func _build() -> void:
 		var nm := Kit.label(GameItems.item_name(worn) if worn != "" else "Nothing worn", 13, Kit.TEXT if worn != "" else Kit.dim())
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(nm)
+		if GameWear.line(dynasty, worn) != "":   # its condition under its name, red once it is badly worn
+			var bad := GameWear.is_bad(h, worn)
+			var names := VBoxContainer.new()
+			names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			names.add_theme_constant_override("separation", 0)
+			names.add_child(nm)
+			var cond := Kit.label(GameWear.short(dynasty, worn), 12, Kit.bad() if bad else Kit.dim())
+			cond.name = "Condition"
+			cond.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			names.add_child(cond)
+			row.add_child(names)
+		else:
+			row.add_child(nm)
 	_body.add_child(Kit.label("Health %d of %d    Mana %d of %d" % [h.hp, h.max_hp(), h.mp, h.max_mp()], 14))
 	_body.add_child(Kit.label("Carrying %s" % GameCarry.summary(h), 14, Kit.bad() if GameCarry.burdened(h) else Kit.TEXT))
+	if GameCarry.pace_note(h) != "":
+		var slow := Kit.label(GameCarry.pace_note(h), 13, Kit.bad())
+		slow.name = "LoadLine"
+		slow.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_child(slow)
 	_body.add_child(Kit.label("%s gold" % GameText.num(h.gold), 14, Kit.ACCENT))
 	_body.add_child(Kit.button("Open the pack", func(): if on_pack.is_valid(): on_pack.call(), Vector2(0, 38)))
 

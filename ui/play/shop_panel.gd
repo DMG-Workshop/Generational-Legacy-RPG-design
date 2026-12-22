@@ -175,6 +175,8 @@ func _rebuild() -> void:
 			if GameShops.is_shop(tab):
 				_build_shop(tab)
 			else:
+				if tab == "forge":
+					_build_mend()
 				_build_wares(tab)
 	_build_side()
 	_restore_scroll.call_deferred(keep)
@@ -259,6 +261,25 @@ func _build_wares(service: String) -> void:
 		if not owned and h.gold < cost:
 			b.tooltip_text = "You need %s more gold." % GameText.num(cost - h.gold)
 		rows.add_child(_item_row(iid, "%sg" % GameText.num(cost), [b], "", Kit.ACCENT if owned else _afford(cost)))
+
+
+## The forge's mending (GameWear): a row for each worn weapon or piece of armour the heir has, its condition and the price. Nothing at all
+## while there is nothing to mend.
+func _build_mend() -> void:
+	var pieces := GameWear.worn_pieces(dynasty)
+	if pieces.is_empty():
+		return
+	rows.add_child(_section(GameWear.text("mend_head")))
+	for id in pieces:
+		var iid: String = id
+		var cost := GameWear.cost(dynasty, iid)
+		var why := GameWear.why_not(dynasty, iid)
+		var b := Kit.button(GameWear.text("btn_mend"), func(): _act(str(GameWear.repair(dynasty, iid)["text"])), Vector2(96, 34))
+		b.name = "Mend"
+		b.disabled = why != ""
+		b.tooltip_text = why
+		var sub := GameWear.text("heirloom") if GameWear.is_heirloom(iid) else GameWear.text("mend_note")
+		rows.add_child(_service_row(GameItems.item_name(iid), sub, GameWear.line(dynasty, iid), "%sg" % GameText.num(cost), Kit.bad() if GameWear.is_bad(dynasty.heir, iid) else Kit.TEXT, sub, b, _afford(cost)))
 
 
 ## One of the new shops: what is on its shelves today, its services, and what it buys from the pack and the stores.
@@ -629,6 +650,8 @@ func _build_side() -> void:
 		if id != "":
 			var e := _wrap(Kit.label("   " + GameItems.describe(id), 12, Kit.dim()))
 			side.add_child(e)
+			if GameWear.wear_of(h, id) > 0:
+				side.add_child(_wrap(Kit.label("   " + GameWear.line(dynasty, id), 12, Kit.bad() if GameWear.is_bad(h, id) else Kit.dim())))
 	side.add_child(HSeparator.new())
 	side.add_child(Kit.label("%s, %s fighter" % [h.name, "a spell" if GameItems.fighting_style(h) == "magic" else "a weapon"], 15, Kit.ACCENT))
 	side.add_child(Kit.label("Attack %s    Magic %s" % [GameText.num(int(h.attack_power())), GameText.num(int(h.magic_power()))], 14))
@@ -638,6 +661,8 @@ func _build_side() -> void:
 	side.add_child(Kit.label("MP %s / %s" % [GameText.num(h.mp), GameText.num(h.max_mp())], 14))
 	side.add_child(Kit.label("Potions %d    Pack %d item%s" % [h.potions, h.inventory.size(), "" if h.inventory.size() == 1 else "s"], 14))
 	side.add_child(Kit.label("Carrying %s%s" % [GameCarry.summary(h), "  (over the limit)" if GameCarry.burdened(h) else ""], 14, Kit.bad() if GameCarry.burdened(h) else Kit.TEXT))
+	if GameCarry.pace_note(h) != "":
+		side.add_child(_wrap(Kit.label(GameCarry.pace_note(h), 12, Kit.bad())))
 	if not h.diseases.is_empty():
 		side.add_child(_wrap(Kit.label("Sick: %s" % GameDisease.status_text(h), 14, Kit.bad())))
 	side.add_child(HSeparator.new())
@@ -683,6 +708,9 @@ func _item_row(id: String, price_text: String, buttons: Array, slot_title: Strin
 		title += "  x%d" % have
 	var kind := GameItems.kind_of(id) + (", carry %d" % stack if stack > 0 else "")
 	var sub := "Tier %d %s%s  -  %s" % [tier, kind, ", unique" if def.get("unique", false) else "", def.get("description", "")]
+	var cond := GameWear.short(dynasty, id) if tab == "gear" or GameWear.wear_of(dynasty.heir, id) > 0 else ""   # ("" for what the heir does not have)
+	if cond != "":
+		sub = "%s  -  %s" % [cond.left(1).to_upper() + cond.substr(1), sub]
 	var effects := _effects_rich(def.get("effects", []))
 	if (def.get("effects", []) as Array).is_empty() and def.has("note"):
 		effects.text = str(def["note"])

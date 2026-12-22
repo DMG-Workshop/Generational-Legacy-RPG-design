@@ -1,0 +1,38 @@
+{
+  "note": "Gear wear and repair (roadmap item 44; core/game/game_wear.gd, checked by tools/check_data.gd). The weapon and the armour the heir wears take `per_fight` points of wear in every fight and `per_defeat` more in a lost one, never more than `full`: nothing breaks or vanishes. `bands` say what the wear means: each from a share of `full`, with a name and the `share` of its bonuses the piece still gives (drawbacks stay whole). A forge mends it for `repair_share` of its price (at least `tier_value` a tier) times how worn it is, at the shops' prices; the family's own forge charges what it charges for making (craft.json `home_fee_mult`). A unique piece, an heirloom, is never turned away: a smith takes what gold there is. Only houses founded since these rules wear their gear (GameDynasty.gear_gen); in older saves every piece stays in full condition.",
+  "settings": {
+    "slots": ["weapon", "armor"],
+    "full": 60,
+    "per_fight": 1,
+    "per_defeat": 2,
+    "repair_share": 0.2,
+    "tier_value": 50,
+    "needs_service": "forge"
+  },
+  "bands": [
+    {"id": "sound", "name": "sound", "from": 0.0, "share": 1.0},
+    {"id": "used", "name": "well used", "from": 0.4, "share": 1.0},
+    {"id": "bad", "name": "badly worn", "from": 0.75, "share": 0.8},
+    {"id": "spent", "name": "worn out", "from": 1.0, "share": 0.6}
+  ],
+  "text": {
+    "condition": "Condition {pct}%, {band}.",
+    "condition_short": "{pct}%, {band}",
+    "condition_bad": "{pct}%, {band}: gives {share}% of its bonuses",
+    "weaker": "It gives {share}% of its bonuses until it is mended at a forge.",
+    "warn": "{name} is {band}: mend it at a forge.",
+    "warn_two": "{first} and {second} are badly worn: mend them at a forge.",
+    "got_bad": "{h}'s {name} is {band} and gives {share}% of its bonuses until a forge mends it.",
+    "mend_head": "Mend gear",
+    "mend_none": "Nothing {h} carries needs mending.",
+    "mend_note": "Weapons and armour wear with use. They never break, but badly worn ones give less.",
+    "heirloom": "An heirloom: any smith will mend it for what gold there is.",
+    "btn_mend": "Mend",
+    "mended": "{h} has the {name} mended for {gold} gold. It is as good as new.",
+    "not_carried": "{h} does not carry the {name}.",
+    "no_need": "The {name} needs no mending.",
+    "not_now": "There is no time for that now.",
+    "no_forge": "There is no forge here to mend it.",
+    "no_gold": "Mending the {name} costs {need} gold."
+  }
+}

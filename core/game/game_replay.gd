@@ -41,8 +41,9 @@ const MAX_COMMANDS := 200000
 ##   disarm {place, trap}                                             try a dungeon trap the heir can notice (GameDungeons.disarm; where the heir stands is not replayed)
 ##   undead_toll, undead_wait                                         pay a town gate's fee for the dead waiting outside, or send them out again (GameUndeadWelcome)
 ##   pair {id, mate}, name_line {id, name}                            choose the two kept creatures that breed (mate 0: the ranch's pick), or name a bloodline
+##   mend {item, home?}                                               have a worn weapon or armour mended at the town's forge, or (home) the family's own (GameWear.repair)
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -65,7 +66,7 @@ static func begin(p_seed: int, founder_name: String, class_id: String, bloodline
 	var r := GameReplay.new()
 	r.check_every = maxi(1, p_check_every)
 	r.start = {"seed": p_seed, "name": founder_name, "class": class_id, "bloodline": bloodline_id, "race": race_id, "sex": p_sex,
-		"family_gen": GameKin.FAMILY_GEN}
+		"family_gen": GameKin.FAMILY_GEN, "gear_gen": GameWear.GEAR_GEN}
 	if GameSubclass.has(p_subclass):
 		r.start["subclass"] = p_subclass
 	if not GameMods.stamp().is_empty():   # a run made with mods says which: the same commands play otherwise on other data
@@ -290,16 +291,18 @@ static func found(s: Dictionary) -> GameDynasty:
 	var creative: Dictionary = s["creative"] if typeof(s.get("creative")) == TYPE_DICTIONARY else {}
 	var d := GameDynasty.new_game(int(s["seed"]), str(s["name"]), str(s["class"]), str(s["bloodline"]), str(s["race"]), str(s["sex"]), str(s["subclass"]) if typeof(s.get("subclass")) == TYPE_STRING else "", hard, creative)
 	d.family_gen = GameKin.load_family_gen(s.get("family_gen"))   # a replay recorded before these rules plays without them
+	d.gear_gen = GameWear.load_gear_gen(s.get("gear_gen"))   # likewise
 	return d
 
 
 ## A short fingerprint of everything a run has made so far: the dynasty as it would be saved (a fight in
-## progress included) and the state of its dice. Not `family_gen` (the replay's start says it), `delve_gen`, `town_gen`, `world_gen` nor `far_gen` (how the dungeons, the towns, the
+## progress included) and the state of its dice. Not `family_gen` or `gear_gen` (the replay's start says them), `delve_gen`, `town_gen`, `world_gen` nor `far_gen` (how the dungeons, the towns, the
 ## home map and the far land are laid out, GameDungeonPlan, GameTownPlan, GameWorldGen.use_world and use_far): every house founded now has
 ## them, no command reads them, and replays recorded before them must still match.
 static func fingerprint(d: GameDynasty) -> String:
 	var saved := d.to_save()
 	saved.erase("family_gen")
+	saved.erase("gear_gen")
 	saved.erase("delve_gen")
 	saved.erase("town_gen")
 	saved.erase("world_gen")
@@ -415,6 +418,16 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 				return _no(GameDungeons.text("no_trap"))
 			if bool(GameDungeons.disarm(d, space, str(cmd["trap"]), GameCasting.ward_up(d)).get("warded", false)):
 				GameCasting.spend_ward(d)
+		"mend":
+			if typeof(cmd.get("item")) != TYPE_STRING:
+				return _no(GameMessages.text("life", "not_a_choice"))
+			var at := "home" if typeof(cmd.get("home")) == TYPE_BOOL and cmd["home"] else ""
+			if at == "home" and not GameWear.has_home_forge(d):
+				return _no(GameWear.text("no_forge"))
+			var why_mend := GameWear.why_not(d, str(cmd["item"]), at)
+			if why_mend != "":
+				return _no(why_mend)
+			GameWear.repair(d, str(cmd["item"]), at)
 		"undead_toll":
 			var why_pay := GameUndeadWelcome.pay_why(d)
 			if why_pay != "":

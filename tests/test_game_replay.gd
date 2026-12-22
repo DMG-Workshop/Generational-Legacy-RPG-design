@@ -274,6 +274,8 @@ func test_plain_fixture() -> void:
 func _before_family_rules(r: GameReplay) -> GameReplay:
 	r.start.erase("family_gen")
 	r.dynasty.family_gen = 0
+	r.start.erase("gear_gen")   # (nor of gear that wears, GameWear)
+	r.dynasty.gear_gen = 0
 	return r
 
 
@@ -282,6 +284,7 @@ func test_family_rules_replay() -> void:
 	var rec := GameReplay.begin(1, "Tess", "warrior", GameData.traits_in(["bloodline"])[1], "human")
 	rec.bot_on(600)
 	ok(int(rec.to_dict()["start"].get("family_gen", 0)) == GameKin.FAMILY_GEN, "a new replay records the family rules")
+	ok(int(rec.to_dict()["start"].get("gear_gen", 0)) == GameWear.GEAR_GEN, "and whether the gear wears")
 	ok(rec.dynasty.gen > 1, "it lived past a succession (generation %d)" % rec.dynasty.gen)
 	var back := GameReplay.play(GameReplay.from_text(rec.to_text())["replay"])
 	ok(back["ok"] and back["dynasty"].family_gen == GameKin.FAMILY_GEN, "and plays back the same: %s" % str(back.get("error", "")))
