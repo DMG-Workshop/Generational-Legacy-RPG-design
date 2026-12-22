@@ -8,7 +8,7 @@ const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows t
 
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
-var family_gen: int = 0             # the family's newer rules (GameKin.FAMILY_GEN: twins share their blood, a death is grieved, a dead heir's gear is recorded): 0 in saves from before; saved only when above 0
+var family_gen: int = 0             # the family's newer rules (GameKin.FAMILY_GEN says what each brings): 0 in saves from before; saved only when above 0
 var far_gen: int = 0                # how the far land is made (GameFarLand, GameWorldGen.use_far): 0 as in every save before it; new games get GameFarLand.CURRENT (broader continents, land bridges); saved only when above 0
 var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 the first plans per seed, 2 the plans of new games since, 3 (GameTownPlan.CURRENT) those plans and walkable far roads (GameFarPlaces.ROADS_GEN); saved only when above 0
 var rng := RandomNumberGenerator.new()
@@ -915,6 +915,7 @@ func finish_battle() -> Array:
 		for m in GameRaiseDead.after_battle(self, b):   # a raised servant knocked down is destroyed for good
 			_say(m)
 			msgs.append(m)
+	GameFamilyDrama.after_fight(self, str(b.result), msgs)   # a rival house's riders met in the lane (nothing at all for any other fight)
 	msgs.append_array(GameTrials.settle_master(self))   # a win over the master of a trial under way wins the trial (nothing at all with none)
 	if b.result == "victory" or b.result == "defeat":   # a mod's rules on a won or lost fight, while the heir lives (nothing at all with none)
 		GameRules.fire(self, "battle_won" if b.result == "victory" else "battle_lost", msgs)
@@ -1066,7 +1067,7 @@ func _die(cause: String) -> Array:
 				kids.append_array(_cousins(2 - kids.size()))
 	candidates = kids
 	if GameBloodline.active(self):   # an accepted claimant stands among them (GameKin); never otherwise
-		candidates = kids.duplicate()
+		candidates = GameFamilyDrama.candidates(self, kids).duplicate()   # (one wed away or gone has given up their claim)
 		GameKin.add_claimants(self, candidates)
 	state = "succession"
 	last_death = rec

@@ -362,6 +362,8 @@ static func defend(d: GameDynasty, kind: String) -> Array:
 	out.append_array(_wounds(d, held))
 	if rival != "":
 		out.append_array(GameRivals.shift(d, rival, int(GameRivals.setting("raid_held_feel" if held else "raid_taken_feel"))))
+		for line in GameFamilyDrama.after_raid(d, rival, held):   # a feud goes on, ends, or may begin
+			out.append_array(_said(line, "good" if held else "bad"))
 	return out
 
 

@@ -453,7 +453,7 @@ func _build_actions() -> void:
 	var saga := _act("Saga", func(): _open(SagaPanel))
 	saga.tooltip_text = "A nemesis, the Long Blade, the oracle, old ruins, towns, plague, war, offices and a patron god."
 	var blood := _act("Bloodline", func(): _open(BloodlinePanel))
-	blood.tooltip_text = "The house's motto, crest and traditions; kin, claimants and fostering; marriage ties, debts and oaths."
+	blood.tooltip_text = "The house's motto, crest and traditions; feuds, matches and quarrels in the family; kin, claimants and fostering; marriage ties, debts and oaths."
 	var looks := _act("Looks", func(): _open(LooksPanel))
 	looks.tooltip_text = "Choose the shirt colours %s and the companions wear in battle." % h.name
 	var ret := _act("Retire", func(): _do(func(): return d.retire()))

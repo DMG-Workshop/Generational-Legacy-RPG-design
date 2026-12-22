@@ -284,7 +284,7 @@ static func relation(d: GameDynasty, id: String) -> int:
 		n += int(setting("envy_feel"))
 	if GameMatches.is_kin_house(d, id):
 		n += int(setting("kin_feel"))
-	return clampi(n, -100, 100)
+	return GameFamilyDrama.cap_feeling(d, id, clampi(n, -100, 100))   # (a feud lets no feeling rise)
 
 
 static func relation_word(d: GameDynasty, id: String) -> String:
@@ -298,6 +298,9 @@ static func relation_word(d: GameDynasty, id: String) -> String:
 
 ## Why the house bears the family ill will: the last hurt it holds, else envy.
 static func reason(d: GameDynasty, id: String) -> String:
+	var f := GameFamilyDrama.feud(d, id)
+	if not f.is_empty():
+		return GameFamilyDrama.text("feud_reason", {"name": f["name"]})
 	return text("why_" + str((d.rival_log.get("why", {}) as Dictionary).get(id, "envy")))
 
 
@@ -360,6 +363,8 @@ static func gift_cost(d: GameDynasty) -> int:
 static func gift_error(d: GameDynasty, id: String) -> String:
 	if d.heir == null or d.state != "life" or id not in ids() or not GameRaids.new_rules(d):
 		return text("gift_no_one")
+	if GameFamilyDrama.in_feud(d, id):
+		return GameFamilyDrama.text("feud_gift", {"house": house_name(d, id)})
 	if relation(d, id) >= int(setting("gift_top")):
 		return text("gift_enough", {"house": house_name(d, id)})
 	if d.heir.gold < gift_cost(d):
@@ -401,7 +406,7 @@ static func beat_quest(d: GameDynasty, quest_id: String) -> String:
 	var r := quest_rival(d, quest_id)
 	if r == "" or d.heir == null:
 		return ""
-	var gold := int(round(float(setting("beat_gold")) * GameData.enemy_scale(d.gen)))
+	var gold := int(round(float(setting("beat_gold")) * GameData.enemy_scale(d.gen) * GameFamilyDrama.notice_mult(d, r)))
 	d.heir.gold += gold
 	d.rival_log["beat"] = beaten_notices(d) + 1
 	shift(d, r, int(setting("notice_feel")), "notice")

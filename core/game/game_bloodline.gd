@@ -10,7 +10,7 @@ class_name GameBloodline
 extends RefCounted
 
 const PATH := "res://data/dynasty/bloodline.json"
-const KEYS := ["motto", "crest", "traditions", "ties", "kin", "hidden", "regent", "debt", "oath", "avengers"]
+const KEYS := ["motto", "crest", "traditions", "ties", "kin", "hidden", "regent", "debt", "oath", "avengers", "drama"]
 
 static var _cache: Dictionary = {}
 
@@ -74,6 +74,7 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 	for y in range(first, int(floor(end)) + 1):
 		GameKin.on_year(d, y, msgs)
 		GameDebts.on_year(d, y, msgs)
+		GameFamilyDrama.on_year(d, y, msgs)   # weddings, quarrels and slights (only once it has begun)
 
 
 ## The heir has died (the record is the one history keeps): the motto and oath are judged.
@@ -92,6 +93,7 @@ static func on_succession(d: GameDynasty, parent: GameHeir, c: GameHeir, msgs: A
 	_traditions_on_succession(d, parent, c, msgs)
 	GameDebts.on_succession(d, c, msgs)
 	GameKin.on_succession(d, c, msgs)
+	GameFamilyDrama.on_succession(d, c, msgs)
 	tidy(d)
 
 
@@ -389,6 +391,7 @@ static func load_state(v: Variant) -> Dictionary:
 	GameMatches.load_into(v, out)
 	GameKin.load_into(v, out)
 	GameDebts.load_into(v, out)
+	GameFamilyDrama.load_into(v, out)
 	return out
 
 
