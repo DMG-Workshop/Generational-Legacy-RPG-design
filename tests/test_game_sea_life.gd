@@ -47,6 +47,7 @@ func _run() -> void:
 			test_voyages(sd, g)
 	test_after_the_fight()
 	test_ashore()
+	test_ferry()
 	test_quiet()
 	await test_screen()
 	print("%d checks, %d failures" % [checks, fails])
@@ -267,8 +268,6 @@ func test_voyages(sd: int, g: int) -> void:
 	d.finish_battle()
 	s.after_fight()
 	ok(d.battle == null and s.heir == land, "who flees it stays on the shore")
-	# a ferry meets nothing
-	ok(GameSeaLife.met_on(d, s.heir, land, 0, 1) == "", "a way of no length meets nothing")
 
 
 # ---------------------------------------------------------------- after a fight
@@ -330,6 +329,24 @@ func test_ashore() -> void:
 	s.creatures = [GameSeaLife._agent(s, "reef_crab", s.heir.x + 6, s.heir.y)]
 	s.disembark_boat()
 	ok(not GameBoat.aboard(d) and not s.creatures.any(func(a): return GameSeaLife.is_sea(str(a["id"]))), "stepping ashore leaves them behind")
+
+
+## A ferry keeps to waters its crew knows: even in a sea where every voyage is met, it meets nothing.
+func test_ferry() -> void:
+	var set: Dictionary = GameSeaLife.data()["settings"]
+	var was := set.duplicate()
+	set["per_1000"] = 100000.0
+	set["most"] = 1.0
+	var d := _fresh()
+	var s := _harbour(d)
+	ok(bool(s.sail_far(GameBoat.far_voyages(s)["rows"][0])["ok"]) and d.battle != null, "in such a sea a voyage is met")
+	d = _fresh()
+	d.boat = {}
+	d.heir.gold = 100000
+	s = _harbour(d)
+	var rows := GameBoat.ferries(s)
+	ok(not rows.is_empty() and bool(s.take_ferry(rows[0])["ok"]) and d.battle == null, "and a ferry is not")
+	set.merge(was, true)
 
 
 func test_quiet() -> void:
