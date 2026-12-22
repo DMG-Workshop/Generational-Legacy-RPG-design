@@ -650,7 +650,13 @@
       "materials": [
         {"material": "silk", "chance": 0.35, "min": 1, "max": 1}
       ]
-    }
+    },
+    "reef_crab": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 1}, {"material": "copper", "chance": 0.1, "min": 1, "max": 1}]},
+    "drowned_sailor": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 1}, {"material": "iron", "chance": 0.3, "min": 1, "max": 1}, {"material": "linen", "chance": 0.3, "min": 1, "max": 1}]},
+    "siren": {"materials": [{"material": "glass", "chance": 0.3, "min": 1, "max": 1}, {"material": "silver", "chance": 0.2, "min": 1, "max": 1}, {"material": "linen", "chance": 0.2, "min": 1, "max": 1}]},
+    "storm_ray": {"materials": [{"material": "leather", "chance": 0.5, "min": 1, "max": 1}, {"material": "venom", "chance": 0.2, "min": 1, "max": 1}]},
+    "sea_serpent": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 2}, {"material": "leather", "chance": 0.5, "min": 1, "max": 2}, {"material": "silver", "chance": 0.15, "min": 1, "max": 1}]},
+    "kraken_spawn": {"materials": [{"material": "leather", "chance": 0.5, "min": 1, "max": 2}, {"material": "venom", "chance": 0.3, "min": 1, "max": 1}, {"material": "gold", "chance": 0.15, "min": 1, "max": 1}]}
   },
   "text": {
     "gathered": "{h} gathers {list}.",

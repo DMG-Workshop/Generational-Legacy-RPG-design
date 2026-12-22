@@ -45,6 +45,7 @@
     "cave_wall": {"shape": "wall", "colors": [[0.36, 0.33, 0.32], [0.26, 0.24, 0.24]], "size": [3.4, 4.6]},
     "hall_wall": {"shape": "wall", "colors": [[0.5, 0.47, 0.44], [0.38, 0.36, 0.34]], "size": [3.8, 4.2]},
     "crypt_wall": {"shape": "wall", "colors": [[0.4, 0.4, 0.44], [0.3, 0.3, 0.34]], "size": [3.6, 4.0]},
+    "ship_rail": {"shape": "wall", "colors": [[0.55, 0.4, 0.25], [0.4, 0.28, 0.17]], "size": [0.7, 0.8]},
     "ruin_wall": {"shape": "wall", "colors": [[0.48, 0.52, 0.46], [0.36, 0.4, 0.36]], "size": [1.2, 3.0]},
     "crystal": {"shape": "spike", "colors": [[0.46, 0.64, 0.78], [0.7, 0.86, 0.96]], "size": [1.0, 2.4]},
     "obsidian": {"shape": "spike", "colors": [[0.16, 0.12, 0.14], [0.9, 0.42, 0.16]], "size": [1.2, 2.8]},
@@ -82,6 +83,8 @@
     "tundra": {"ground": "snow", "sky": [0.7, 0.76, 0.84], "props": [
       {"kind": "snow_pine", "band": "back", "count": 5}, {"kind": "crag", "band": "back", "count": 3},
       {"kind": "boulder", "band": "floor", "count": 2}]},
+    "sea": {"ground": "floor", "sky": [0.24, 0.42, 0.6], "props": [
+      {"kind": "ship_rail", "band": "back"}]},
     "coast": {"ground": "coast", "sky": [0.6, 0.76, 0.9], "props": [
       {"kind": "crag", "band": "back", "count": 4}, {"kind": "bush", "band": "back", "count": 2},
       {"kind": "reeds", "band": "floor", "count": 3}, {"kind": "boulder", "band": "floor", "count": 2}]},

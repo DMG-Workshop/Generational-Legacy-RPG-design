@@ -123,6 +123,11 @@ const LOOK_SHOTS := [
 	["ferry_landing_25d", DESKTOP, false, "world25d_boat_dock"],
 	["ferry_panel", DESKTOP, false, "boat_ferry"],
 	["ferry_panel_phone", PHONE, true, "boat_ferry"],
+	["world_sea", DESKTOP, false, "sea_life"],
+	["world_25d_sea", DESKTOP, false, "world25d_sea_life"],
+	["battle_sea", DESKTOP, false, "sea_fight"],
+	["battle_sea_25d", DESKTOP, false, "world25d_sea_fight"],
+	["battle_sea_phone", PHONE, true, "sea_fight"],
 	["roadside", DESKTOP, false, "roadside"],
 	["roadside_night", DESKTOP, false, "roadside_night"],
 	["fishing_panel", DESKTOP, false, "fishing"],
@@ -526,6 +531,26 @@ func _screen(what: String) -> void:
 			await _open_world("boat25d")
 		"boat_dock", "world25d_boat_dock", "boat_ferry", "boat_panel":   # (look-only) the ferry's landing stage at Brinehaven's harbour, the ferryman's panel, and the boat's with its voyages
 			await _open_world(what.trim_prefix("world25d_"))
+		"sea_life", "world25d_sea_life", "sea_fight", "world25d_sea_fight":   # (look-only) the cutter with the creatures of the sea round her (GameSeaLife), and a fight with three of them on her deck
+			await _open_world("boat25d")
+			var sea: Control = app.current
+			sea.sb.creatures.clear()
+			if what.ends_with("sea_life"):
+				var kinds := ["reef_crab", "drowned_sailor", "siren", "storm_ray", "sea_serpent", "kraken_spawn"]
+				for i in kinds.size():
+					var by := Vector2i(roundi(4.0 * cos(TAU * i / 6.0)), roundi(3.0 * sin(TAU * i / 6.0)))
+					sea.sb.creatures.append(GameSeaLife._agent(sea.sb, kinds[i], sea.sb.heir.x + by.x, sea.sb.heir.y + by.y))
+				sea._warm_figures()
+				sea._process(0.0)
+				sea.queue_redraw()
+				await _frames(2)
+				sea.overlay.queue_redraw()
+				await _frames(2)
+			else:
+				d.start_encounter(["drowned_sailor", "sea_serpent", "siren"], "", 1.0, [2, 2, 2])
+				d.mark_map_fight()
+				sea._process(0.0)
+				await _frames(6)
 		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D
 			await _interior("hearthmere/forge")
 		"world25d_camp":   # (look-only, batch 3) a camp by the road at night, its tent and fire lit, and a smoke pot's cloud beside it

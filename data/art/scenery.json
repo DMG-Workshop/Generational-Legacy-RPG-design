@@ -101,6 +101,14 @@
    {"op": "scatter", "props": ["crystal"], "count": 8, "y": [0.1, 1.0], "recolor": {"a": "#f4fbff", "b": "#bcd8ee", "d": "#86a8cc"}},
    {"op": "details", "kind": "rock", "count": 8, "colors": ["#8b97a6", "#6c7787", "#c0cfe0"]}
   ]},
+  "sea": {"horizon": 0.2, "layers": [
+   {"op": "sky", "colors": ["#4a70a2", "#5a80ae", "#6e92bb", "#88a8c9", "#a5c0d8"]},
+   {"op": "clouds", "count": 5, "y": [0.15, 0.7], "w": [28, 60], "colors": ["#e6edf5", "#bccbdc"]},
+   {"op": "ground", "colors": ["#8a6a42", "#81623c", "#785a36", "#6e5231", "#644a2c"]},
+   {"op": "water", "y": [0.0, 0.13], "colors": ["#4a7ba6", "#43719a", "#3c678e", "#356081"], "glint": "#a8cbe6", "glints": 40, "foam": "#e8f2f8"},
+   {"op": "place"},
+   {"op": "details", "kind": "dash", "count": 90, "y": [0.16, 1.0], "colors": ["#543a22"]}
+  ]},
   "coast": {"horizon": 0.36, "layers": [
    {"op": "sky", "colors": ["#4a70a2", "#5a80ae", "#6e92bb", "#88a8c9", "#a5c0d8"]},
    {"op": "clouds", "count": 4, "y": [0.15, 0.6], "w": [28, 56], "colors": ["#e6edf5", "#bccbdc"]},

@@ -362,6 +362,7 @@ func refresh() -> void:
 	_occupied.clear()
 	for a in creatures:
 		_occupied[_key(int(floor(float(a["x"]))), int(floor(float(a["z"]))))] = true
+	GameSeaLife.refresh(self, GameBoat.aboard(d), radius)   # the sea creatures round the boat, none ashore
 	# What the ground would spawn is thinned out: only `spawn_share` of the tiles that roll a creature keep it (a roll keyed on the tile,
 	# so the same ground always holds the same few), none starts within `spawn_safe` of the heir, no more than `max_creatures`
 	# live at once, and no more than `spawn_burst` appear at a time (the rest come in as the heir walks on), the ones the tile rolls favour first. Nothing here draws the dynasty's dice.
@@ -414,6 +415,7 @@ func step_pace() -> float:
 ## travel_time.json's `walk` days, at the mount's pace): while it lasts, `feed_clock` lets the real-time clock move the day on but no
 ## years, so a step is never paid twice. Runtime only, never saved.
 var foot_hold := 0.0
+var sea_met: Dictionary = {}   # tiles of water whose sea creature has shown itself: {"x,z": the slot} (GameSeaLife.refresh); runtime only
 var _foot_lines: Array = []   # what the years a step paid brought (a birthday, a season), for the next feed_clock to hand the screen
 
 
@@ -1658,6 +1660,8 @@ func _contact() -> bool:
 	var first := -1
 	for i in creatures.size():
 		var a: Dictionary = creatures[i]
+		if GameSeaLife.is_sea(str(a["id"])) and not GameBoat.aboard(d):
+			continue   # (nothing of the sea reaches a heir ashore)
 		if str(a["mode"]) == "chase" and reaches_heir(a, float(setting("contact_range"))) and not GameCamp.shields(self, a):
 			first = i
 			break
@@ -1682,7 +1686,9 @@ func _contact() -> bool:
 	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
 	var away := _escape_tile(Vector2(float(creatures[first]["x"]), float(creatures[first]["z"])))
 	var by_fire := GameCamp.escape_tile(self)   # a fight fled from ends beside the camp, when there is one
-	if not GameWorldGen.is_nowhere(by_fire):
+	if GameBoat.aboard(d):
+		away = heir   # (the boat stays where she is: open water)
+	elif not GameWorldGen.is_nowhere(by_fire):
 		away = by_fire
 	d.sandbox_escape = {"x": away.x, "z": away.y}
 	fight_spots = gone.map(func(a): return Vector2(float(a["x"]), float(a["z"])))
@@ -1750,10 +1756,12 @@ func _leave_loot() -> void:
 		log.append({"kind": "drop", "text": GameDrops.text("scattered", {"foes": GameMessages.text("life", "list_comma").join(names)})})
 
 
-## A tile a drop may land on: in the world and one a walker can stand on.
+## A tile a drop may land on: in the world and one a walker can stand on, or open water for an heir aboard.
 func _drop_ok(t: Vector2i) -> bool:
 	if not GameWorldGen.in_world(t.x, t.y):
 		return false
+	if GameBoat.aboard(d):
+		return GameBoat.sail_ok(d, t.x, t.y)   # (it floats round the boat)
 	return GamePath.passable(GamePath.world_ground(d), Vector3i(t.x, GameBuild.SURFACE, t.y), GamePath.data()["movers"]["walker"])
 
 

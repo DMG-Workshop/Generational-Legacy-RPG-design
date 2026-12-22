@@ -42,6 +42,7 @@ const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const BattleView := preload("res://ui/play/battle_view.gd")
 const BattleStage3D := preload("res://ui/play/battle_stage3d.gd")
+const SceneryArt := preload("res://ui/play/scenery_art.gd")
 const MapFight := preload("res://ui/play/map_fight.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
 const SpriteMotion := preload("res://ui/play/sprite_motion.gd")
@@ -1254,6 +1255,8 @@ func _open_fight() -> void:
 	var bv: Control = BattleView.new()
 	bv.app = host
 	bv.land = BattleStage3D.land_at(app.dynasty, sb.heir.x, sb.heir.y, sb.space)   # in the far world, the land it is fought in
+	if GameBoat.aboard(app.dynasty) or GameSeaLife.fought(app.dynasty.battle):
+		bv.land = SceneryArt.far_key("sea")   # on the deck of the family's boat, open water behind it
 	host.current = bv
 	_fight = bv
 	add_child(host)

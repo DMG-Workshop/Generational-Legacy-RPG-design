@@ -35,6 +35,7 @@ func _frames(n: int = 3) -> void:
 
 func _run() -> void:
 	GameData.load_all()
+	GameSeaLife.data()["settings"]["most"] = 0.0   # (the ways alone: a fight at the end of one draws the dynasty's dice as any fight does, and is tests/test_game_sea_life.gd's)
 	UiSettings.path = "user://test_boat_ferry_settings.cfg"
 	GraphicsSettings.set_world_view("top")
 	test_breaks()
