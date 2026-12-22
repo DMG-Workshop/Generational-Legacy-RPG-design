@@ -451,7 +451,7 @@ func _things(st: SurfaceTool) -> void:
 		faces["thing"] += 1
 	for t in lay.get("traps", []):
 		var c := Vector2i(int(t["x"]), int(t["z"]))
-		if not drawn.has(c) or not GameDungeons.trap_sprung(d, space, str(t["id"])):
+		if not drawn.has(c) or not GameDungeons.trap_shown(d, space, str(t["id"])):
 			continue   # hidden until found
 		traps_shown.append(str(t["id"]))
 		_flat(st, c, uv("trap_sprung"), float(setting("trap_lift")), _shade(float(dark[c])))

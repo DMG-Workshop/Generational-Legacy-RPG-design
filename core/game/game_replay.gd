@@ -38,9 +38,10 @@ const MAX_COMMANDS := 200000
 ##   choose_heir {index}                                              pick the next heir
 ##   bot_step, bot_fight, choose_best                                 the autopilot's own decision, whole
 ##   raise {foe}, release {id}                                        a necromancer raises one of a won fight's slain (the foe's index in the fight, as GameRaiseDead.offer lays them out) or lets a servant go
+##   disarm {place, trap}                                             try a dungeon trap the heir can notice (GameDungeons.disarm; where the heir stands is not replayed)
 ##   undead_toll, undead_wait                                         pay a town gate's fee for the dead waiting outside, or send them out again (GameUndeadWelcome)
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "disarm"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -400,6 +401,15 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 			if not _int(cmd.get("id")) or GameRaiseDead.find(d, int(cmd["id"])).is_empty():
 				return _no(GameMessages.text("life", "not_a_choice"))
 			GameRaiseDead.release(d, int(cmd["id"]))
+		"disarm":
+			if typeof(cmd.get("place")) != TYPE_STRING or typeof(cmd.get("trap")) != TYPE_STRING:
+				return _no(GameMessages.text("life", "not_a_choice"))
+			GameDungeonPlan.use_world(d)
+			var space := "world/" + str(cmd["place"])
+			if not GameDungeons.is_dungeon(space) or not GameDungeons.would_notice(d, space, str(cmd["trap"])):
+				return _no(GameDungeons.text("no_trap"))
+			if bool(GameDungeons.disarm(d, space, str(cmd["trap"]), GameCasting.ward_up(d)).get("warded", false)):
+				GameCasting.spend_ward(d)
 		"undead_toll":
 			var why_pay := GameUndeadWelcome.pay_why(d)
 			if why_pay != "":
