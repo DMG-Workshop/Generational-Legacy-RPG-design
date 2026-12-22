@@ -327,6 +327,9 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 			claimed[node_key(int(a["target"]["x"]), int(a["target"]["z"]))] = true
 	for i in agents.size():
 		var a: Dictionary = (agents[i] as Dictionary).duplicate(true)
+		if a.has("aboard"):   # in the family's boat with the heir (GameBoat.muster moves them): nothing of their own till they are ashore
+			out.append(a)
+			continue
 		var order := order_of(d, str(a["id"]))
 		if order != str(a["order"]):   # a new order: forget the old work and take the place they stand as their post
 			_deposit(d, a, events)   # what they carry goes to the stores, not lost

@@ -721,12 +721,12 @@ static func _reach(seed_value: int, f: Dictionary, from: Vector2, dir: Vector2, 
 
 ## The crossings (bridges and straits, as `link` gives them) of the lattice cells a rectangle of tiles touches, row by row.
 ## For the tests and anything that wants to know where the crossings are: a cell is a few dozen continent samples at most.
-static func links_in(seed_value: int, f: Dictionary, rect: Rect2i) -> Array:
+## `memo` (optional, as `bridge_at`'s) only saves time.
+static func links_in(seed_value: int, f: Dictionary, rect: Rect2i, memo: Dictionary = {}) -> Array:
 	var out: Array = []
 	if not f.has("bridges"):
 		return out
 	var g := float(f["bridges"]["cell"])
-	var memo := {}
 	for c in range(floori(float(rect.position.y) / g), floori(float(rect.end.y - 1) / g) + 1):
 		for a in range(floori(float(rect.position.x) / g), floori(float(rect.end.x - 1) / g) + 1):
 			var l := link(seed_value, f, a, c, memo)

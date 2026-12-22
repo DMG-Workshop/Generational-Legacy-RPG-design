@@ -112,6 +112,14 @@ const LOOK_SHOTS := [
 	["world_25d_airship", DESKTOP, false, "world25d_airship"],
 	["world_boat", DESKTOP, false, "boat"],
 	["world_25d_boat", DESKTOP, false, "world25d_boat"],
+	["world_boat_crew", DESKTOP, false, "boat_crew"],
+	["world_25d_boat_crew", DESKTOP, false, "world25d_boat_crew"],
+	["boat_panel", DESKTOP, false, "boat_panel"],
+	["boat_panel_phone", PHONE, true, "boat_panel"],
+	["ferry_landing", DESKTOP, false, "boat_dock"],
+	["ferry_landing_25d", DESKTOP, false, "world25d_boat_dock"],
+	["ferry_panel", DESKTOP, false, "boat_ferry"],
+	["ferry_panel_phone", PHONE, true, "boat_ferry"],
 	["roadside", DESKTOP, false, "roadside"],
 	["roadside_night", DESKTOP, false, "roadside_night"],
 	["fishing_panel", DESKTOP, false, "fishing"],
@@ -503,6 +511,15 @@ func _screen(what: String) -> void:
 			await _open_world("airship25d")
 		"world25d_boat":   # (look-only) the family's cutter under the heir on a lake, in 2.5D
 			await _open_world("boat25d")
+		"boat_crew", "world25d_boat_crew":   # (look-only) the cutter with a companion and a wolf sent along aboard (a second kept creature, an ogre, lies below)
+			for pair in [["wolf", "Ash"], ["ogre", "Brakk"]]:
+				var ke := GameRoster.add(d, str(pair[0]), str(pair[1]))
+				ke["age"] = GameRanch.egg_years(ke) + float(GameRanch.size_of(str(pair[0]))["young"]) + 0.5
+				ke["stage"] = GameRanch.stage_at(ke, float(ke["age"]))
+				GameCreatureAllies.set_follow(d, int(ke["id"]), true)
+			await _open_world("boat25d")
+		"boat_dock", "world25d_boat_dock", "boat_ferry", "boat_panel":   # (look-only) the ferry's landing stage at Brinehaven's harbour, the ferryman's panel, and the boat's with its voyages
+			await _open_world(what.trim_prefix("world25d_"))
 		"world25d_interior":   # (look-only, batch 3) the forge of Hearthmere as a room in 2.5D
 			await _interior("hearthmere/forge")
 		"world25d_camp":   # (look-only, batch 3) a camp by the road at night, its tent and fire lit, and a smoke pot's cloud beside it
@@ -947,6 +964,10 @@ func _open_world(what: String) -> void:
 		d.trials["steps"] = {str(GameTrials.placed(d.seed_value, "material")[0]["id"]): 1}
 		var site: Dictionary = GameTrials.sites(d)[0]
 		spot = Vector2i(int(site["x"]) + 2, int(site["z"]) + 2)
+	if what in ["boat_dock", "boat_ferry", "boat_panel"]:
+		spot = GameBoat.harbour(d, "brinehaven", GameTravel.anchor_tile("brinehaven"))["shore"]
+		if what == "boat_panel":
+			d.boat = {"kind": "cutter", "name": "Petrel", "aboard": false}
 	if what == "fishing" or what == "fishbook" or what == "boat" or what == "boat25d":   # (look-only) the heir at the bank of a lake with a rod, a few worms and some fish in the book (or, `boat`, aboard the family's boat on it)
 		if what.begins_with("boat"):
 			d.boat = {"kind": "rowboat" if what == "boat" else "cutter", "name": "Petrel", "aboard": false}
@@ -1052,13 +1073,19 @@ func _open_world(what: String) -> void:
 		await _settle(scr)
 		if town:
 			_town_creatures(scr, spot)   # (the settling lets none stay)
-	if what.begins_with("boat"):   # aboard: launched into the lake from the bank, the camera on the water
+	if what in ["boat_ferry", "boat_panel"]:
+		scr._open_boat()
+		await _frames(6)
+	if what == "boat" or what == "boat25d":   # aboard: launched into the lake from the bank, the camera on the water
 		scr.sb.creatures.clear()
 		var shore: Vector2i = scr.sb.heir
 		scr.sb.board_boat()
 		var out: Vector2i = scr.sb.heir - shore
 		for i in 3:   # a few tiles out from the bank, by hand
 			scr.sb.move(out.x, out.y)
+		scr.sb.kept_walkers = GameCreatureAllies.reconcile_walkers(d, [], scr.sb.heir_point().x, scr.sb.heir_point().y)
+		GameBoat.muster(scr.sb)
+		scr._warm_figures()
 		scr.sb.foot_hold = 0.0
 		scr.cam = Vector2.ZERO
 		scr._process(0.0)

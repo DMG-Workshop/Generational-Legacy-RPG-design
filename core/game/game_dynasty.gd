@@ -24,6 +24,7 @@ var map_pin: Dictionary = {}    # the place or point the family has pinned on th
 var far_known: Array = []       # the far places the family has walked into or paid to chart: [{id, type, name, x, z, v, arch?}] (see GameFarTravel); saved only once there is one
 var map_pins: Array = []        # the family's own named pins on the world map: [{id, x, z, name, note}] (see GameMapPins); saved only once there is one
 var boat: Dictionary = {}       # the family's boat: {kind, name, aboard} once one is bought or built (see GameBoat); saved only when owned
+var ferry: Array = []           # the ferry landings (town ids) the family has sailed on from, the last where it goes back to (see GameBoat); saved only once there is one
 var airship: Dictionary = {}    # the family's airship: {kind, name, moored: town id} once one is bought or built (see GameAirship); saved only when owned
 var house_titles: Array = []    # ids of the house titles the dynasty has earned (see GameTitles); saved only once there is one
 var achievements: Dictionary = {}   # milestones the house has reached, id -> {gen, year, heir} (see GameAchievements); saved only once there is one
@@ -1274,6 +1275,8 @@ func to_dict() -> Dictionary:
 		out["airship"] = airship
 	if not boat.is_empty():   # only once the family owns a boat
 		out["boat"] = GameBoat.to_state(boat)
+	if not ferry.is_empty():   # only while there is a landing to go back to
+		out["ferry"] = ferry
 	if not house_titles.is_empty():   # only once earned
 		out["house_titles"] = house_titles
 	if not achievements.is_empty():   # only once reached
@@ -1408,6 +1411,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.far_known = GameFarTravel.clean(d.get("far_known", []))
 	g.airship = GameAirship.load_state(d.get("airship", {}))
 	g.boat = GameBoat.load_state(d.get("boat", {}))
+	g.ferry = GameBoat.load_trail(d.get("ferry", []))
 	g.pending_event = _ints(GameLoad.dict(d.get("pending_event", {})))
 	g.shop_state = _ints(GameLoad.dict(d.get("shop_state", {})))
 	g.auto_battle = GameLoad.flag(d.get("auto_battle", false))
