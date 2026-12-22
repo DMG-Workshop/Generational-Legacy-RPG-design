@@ -62,6 +62,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameBoat.settle(dyn, t)   # (a heir aboard on load is on open water, or ashore)
 	s.heir = t
 	s.companions = GameCompanions.agents_for(dyn, float(t.x) + 0.5, float(t.y) + 0.5)
+	GameBoat.muster(s)   # (aboard: those who follow are aboard too)
 	s.refresh()
 	if got_away:
 		s.log.append({"kind": "fight", "text": s._text("escaped", {"heir": dyn.heir.name})})
@@ -167,6 +168,9 @@ func place_line() -> String:
 		var tree := GameWoods.hint(d, heir.x, heir.y)   # the tree beside the heir, its wood and what fells it
 		if tree != "":
 			return tree if line == "" else "%s %s" % [line, tree]
+		var shore := GameBoat.hint(self)   # aboard, at the bank with the family's boat, or at a ferry landing
+		if shore != "":
+			return shore if line == "" else "%s %s" % [line, shore]
 	return line if u.is_empty() else "%s %s" % [line, str(u["hint"])]
 
 
@@ -215,6 +219,8 @@ func move(dx: int, dz: int) -> Dictionary:
 	_stride_on()
 	_pay_step()
 	_arrive()
+	if GameBoat.aboard(d):
+		GameBoat.muster(self)   # those aboard come along with every tile
 	GameTravel.after_step(self)   # a pin the heir has come to comes off
 	refresh()
 	if GameDelve.in_mine(self):
@@ -818,6 +824,10 @@ func use() -> Dictionary:
 			var bl := GameBoat.text("panel_aboard" if GameBoat.aboard(d) else "panel_ashore", {"heir": d.heir.name, "ship": GameBoat.ship_name(d), "hull": GameBoat.hull_name(GameBoat.kind_of(d))})
 			log.append({"kind": "site", "text": bl})
 			return {"ok": true, "text": bl, "open": "boat"}
+		if storey() == 0 and GameBoat.ferry_here(self):   # a ferry landing, for a heir with no boat: the same panel lists the passages
+			var fl := GameBoat.text("ferry_line")
+			log.append({"kind": "site", "text": fl})
+			return {"ok": true, "text": fl, "open": "boat"}
 		if not GameFishing.spot(d, heir.x, heir.y).is_empty():   # the bank of a sea, lake or river: the screen opens the fishing panel
 			return fish()
 		return {"ok": false, "text": GameBuild.text("nothing_to_use")}
@@ -1089,7 +1099,9 @@ func step(ticks: int = 1) -> void:
 		var out := GameCompanions.step_all(d, companions, follow_view, tick)
 		companions = out["agents"]
 		kept_walkers = GameCreatureAllies.reconcile_walkers(d, kept_walkers, heir_point().x, heir_point().y)   # the kept creatures sent along walk behind too
-		kept_walkers = GameCreatureAllies.step_walkers(d, kept_walkers, follow_view)
+		GameBoat.muster(self)   # those who sail with the heir are in the boat (or step ashore with them)
+		if not GameBoat.aboard(d):
+			kept_walkers = GameCreatureAllies.step_walkers(d, kept_walkers, follow_view)
 		for e in out["events"]:
 			if str(e["type"]) == "engage":
 				_guard_fights(e)
@@ -1256,6 +1268,16 @@ func disembark_boat() -> Dictionary:
 ## Sails a voyage across a strait (GameBoat.sail; `which` is a row of GameBoat.voyages or its id): {ok, text}.
 func sail_boat(which: Variant) -> Dictionary:
 	return GameBoat.sail(self, which)
+
+
+## Sails a longer voyage (GameBoat.sail_far; a row of GameBoat.far_voyages or its id): {ok, text}.
+func sail_far(which: Variant) -> Dictionary:
+	return GameBoat.sail_far(self, which)
+
+
+## Takes a ferry (GameBoat.take_ferry; a row of GameBoat.ferries or its id): {ok, text}.
+func take_ferry(which: Variant) -> Dictionary:
+	return GameBoat.take_ferry(self, which)
 
 
 ## Flies the family's airship from this town's mast to another town's (GameAirship.fly): {ok, text}.

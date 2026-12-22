@@ -9,14 +9,15 @@ extends RefCounted
 const TILE := 16
 
 static var _tex: Dictionary = {}
+static var _front: Dictionary = {}
 
 
 static func _c(look: Dictionary, key: String) -> Color:
 	return Color.html(str(look[key]))
 
 
-## The pixels of a boat of one hull's look.
-static func image(look: Dictionary) -> Image:
+## The pixels of a boat of one hull's look; `front_only`, only her near planks and rail, which the screens draw over those aboard, so they sit in her.
+static func image(look: Dictionary, front_only: bool = false) -> Image:
 	var w := int(round(float(look["w"]) * TILE))
 	var h := int(round(float(look["h"]) * TILE))
 	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
@@ -40,8 +41,12 @@ static func image(look: Dictionary) -> Image:
 			var col := _c(look, "hull")
 			var depth := (fy - sheer) / maxf(1.0, bottom - sheer)
 			if fy < sheer + 1.5:
+				if front_only and absf(u) < 0.86:
+					continue   # (the far rail)
 				col = _c(look, "hull_hi")   # the rail
 			elif depth < 0.34 and absf(u) < 0.86:
+				if front_only:
+					continue
 				col = _c(look, "inner")   # the dark inside, over the near plank
 			elif int(fy - sheer) % 3 == 0:
 				col = _c(look, "hull_dk")   # a seam between planks
@@ -50,6 +55,8 @@ static func image(look: Dictionary) -> Image:
 			elif u < -0.45 and depth < 0.6:
 				col = _c(look, "hull_hi")
 			img.set_pixel(x, y, col)
+	if front_only:
+		return img
 	if bool(look.get("sail", false)):
 		var mx := int(cx) - 1
 		var mast_top := 2
@@ -112,6 +119,14 @@ static func texture(kind: String) -> Texture2D:
 	return _tex[kind]
 
 
+## Her near side alone, kept.
+static func front(kind: String) -> Texture2D:
+	if not _front.has(kind):
+		var look: Dictionary = GameBoat.hull(kind).get("look", {})
+		_front[kind] = null if look.is_empty() else ImageTexture.create_from_image(image(look, true))
+	return _front[kind]
+
+
 ## How the screens draw the boat the heir is aboard, in the shape `SandboxScreen._riding` gives a mount: {species, tex, w, h (tiles), seat, fly}, or
 ## {} when the heir is not aboard.
 static func under_heir(d: GameDynasty) -> Dictionary:
@@ -122,4 +137,71 @@ static func under_heir(d: GameDynasty) -> Dictionary:
 	var tex := texture(kind)
 	if look.is_empty() or tex == null:
 		return {}
-	return {"species": "boat", "tex": tex, "w": float(look["w"]), "h": float(look["h"]), "seat": float(look["seat"]), "fly": 0.0}
+	return {"species": "boat", "tex": tex, "w": float(look["w"]), "h": float(look["h"]), "seat": float(look["seat"]), "fly": 0.0, "front": front(kind)}
+
+
+# ---------------------------------------------------------------- the ferry's landing stage
+
+const DOCK_W := 3.0   # tiles
+const DOCK_H := 2.5
+static var _dock: Texture2D = null
+
+
+## The landing stage at a coastal town's harbour: a deck of planks on piles, a post with the ferryman's bell under a little roof, a lantern post
+## and a coil of rope. Its bottom middle stands on the first water tile off the shore. Made once and kept.
+static func dock_texture() -> Texture2D:
+	if _dock == null:
+		_dock = ImageTexture.create_from_image(dock_image())
+	return _dock
+
+
+static func dock_image() -> Image:
+	var w := int(DOCK_W * TILE)
+	var h := int(DOCK_H * TILE)
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	var wood := Color.html("#8a6a42")
+	var light := Color.html("#b8925e")
+	var dark := Color.html("#543a22")
+	var bell := Color.html("#d8b048")
+	var deck := h - 12
+	for x in [4, 5, 22, 23, 24, 41, 42]:   # the piles under the deck
+		for y in range(deck + 5, h - 1):
+			img.set_pixel(x, y, dark)
+	for y in range(deck - 3, deck + 6):   # the deck: planks laid across, a lit front edge over a dark face
+		for x in range(1, w - 1):
+			var col := wood if x % 6 != 0 else dark
+			if y == deck + 2:
+				col = light
+			elif y > deck + 2:
+				col = dark if x % 6 != 0 else dark.darkened(0.3)
+			elif y == deck - 3:
+				col = light if x % 6 != 0 else wood
+			img.set_pixel(x, y, col)
+	for y in range(5, deck - 1):   # the bell's post and its arm
+		img.set_pixel(9, y, light)
+		img.set_pixel(10, y, wood)
+		img.set_pixel(11, y, dark)
+	for x in range(9, 21):
+		img.set_pixel(x, 7, light)
+		img.set_pixel(x, 8, dark)
+	for x in range(6, 23):   # its roof
+		img.set_pixel(x, 5, Color.html("#7a3f2c"))
+		if x > 7 and x < 21:
+			img.set_pixel(x, 4, Color.html("#a65a3c"))
+		if x > 10 and x < 18:
+			img.set_pixel(x, 3, Color.html("#a65a3c"))
+	for row in [[9, 17, 18], [10, 16, 19], [11, 16, 19], [12, 16, 19], [13, 15, 20]]:   # the bell
+		for x in range(int(row[1]), int(row[2]) + 1):
+			img.set_pixel(x, int(row[0]), bell if x > int(row[1]) else bell.lightened(0.35))
+	img.set_pixel(18, 14, dark)
+	for y in range(13, deck - 1):   # the lantern's post
+		img.set_pixel(39, y, wood)
+		img.set_pixel(40, y, dark)
+	for y in range(9, 14):
+		for x in range(37, 42):
+			img.set_pixel(x, y, Color.html("#ffd878") if x > 37 and x < 41 and y > 9 and y < 13 else dark)
+	for y in range(deck - 6, deck - 2):   # a coil of rope
+		for x in range(25, 33):
+			img.set_pixel(x, y, Color.html("#cdb98a") if (y - deck) % 2 == 0 else Color.html("#9c8656"))
+	_outline(img, Color.html("#1a120a"))
+	return img
