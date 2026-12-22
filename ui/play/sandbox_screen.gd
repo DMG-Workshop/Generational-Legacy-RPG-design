@@ -1714,6 +1714,8 @@ func _set_mode(m: String) -> void:
 
 func _toggle_orders() -> void:
 	orders_panel.visible = not orders_panel.visible
+	if orders_panel.visible:
+		orders_panel.move_to_front()   # over the Nearby pane, which stands in the same corner
 	_refresh_orders()
 
 
@@ -2249,6 +2251,7 @@ func _figures_3d(look: Dictionary) -> Array:
 			pup = float(pride["seat"]) * k + float(pride["fly"])
 			out.append({"key": "m" + key, "tex": pride["tex"], "x": gp.x - 0.02, "z": gp.y - 0.02, "h": float(pride["h"]) * k, "flip": _faces_right(key, float(a["x"])), "tint": tint,
 				"lift": _lift(key, 1.0) + float(pride["fly"]), "xray": true})
+		_busy(a)
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0) + pup, "xray": true})
 	out.append_array(_kept_figures(func(_t: Vector2i) -> Color: return tint))
@@ -2742,9 +2745,10 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					continue
 				var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
 				var tex: Texture2D = _party_figure(str(a["id"]))
+				_busy(a)
 				if str(a["id"]) == selected_companion:   # the chosen one stands in a ring, and their post is marked
 					c.draw_arc(p + Vector2(0, cell * 0.3), cell * 0.7, 0.0, TAU, 28, Kit.ACCENT, 2.0)
-					if str(a["order"]) in ["stay", "guard", "watch", "gather"]:
+					if str(a["order"]) != GameCompanions.FOLLOW:
 						var post := origin + (Vector2(float(a["post_x"]), float(a["post_z"])) - centre) * cell + area * 0.5
 						c.draw_rect(Rect2(post - Vector2(3, 3), Vector2(6, 6)), Kit.ACCENT, false, 1.5)
 				var pride := _riding_of(str(a["id"]))
@@ -3205,6 +3209,12 @@ func _shown(frames: Dictionary, tex: Texture2D, key: String, pos: Vector2) -> Te
 		_moved_at[key] = now
 	_last_pos[key] = pos
 	return SpriteMotion.pick(frames, key, SpriteMotion.still_moving(float(_moved_at.get(key, -1000.0)), now), now)
+
+
+## A companion at work (at a node, or at their job) stands there with the frames of one who walks, so they look busy, not idle.
+func _busy(a: Dictionary) -> void:
+	if str(a["mode"]) == "work":
+		_moved_at["p%s" % a["id"]] = float(Time.get_ticks_msec()) / 1000.0
 
 
 ## A villager's frames, as _villager_tex is their picture.

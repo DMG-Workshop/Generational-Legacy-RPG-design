@@ -27,7 +27,7 @@
     "captain_max": 0.25,
     "hurt_held": [0.05, 0.15],
     "hurt_taken": [0.15, 0.35],
-    "order_mult": {"follow": 1.0, "stay": 1.0, "gather": 0.7, "guard": 1.25, "watch": 1.25}
+    "order_mult": {"follow": 1.0, "stay": 1.0, "gather": 0.7, "guard": 1.25, "watch": 1.25, "mine": 0.7, "build": 1.0, "tend": 1.0}
   },
   "kinds": {
     "thieves": {

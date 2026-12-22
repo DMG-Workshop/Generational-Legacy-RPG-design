@@ -71,7 +71,7 @@
         "The bar's nine slots are numbered 1 to 9: Use, Dig, Forage, Build, Cast, Orders, Climb up, Climb down and Smoke. Click a slot or press its number. 0 is Chop.",
         "Each panel has a key, and pressing it again closes it: C your character, B or I the pack, M the map, J the journal, K skill trees, H the house, L the chronicle, G gear.",
         "F1 shows your status, F2 the nearby map and F3 the trials. Hold Tab for the panel ring: move toward a panel and let go to open it.",
-        "Companions: T follow, Y stay, U gather, O guard, P watch. Click a companion first to order only them. V pitches a camp; Q and Z climb up and down.",
+        "Companions: T follow, Y stay, U gather, O guard, P watch, [ mine, ] build, \\ tend animals. Click a companion first to order only them. V pitches a camp; Q and Z climb up and down.",
         "Hover over any slot to see its keys. Every key can be changed in Controls, from the Menu or the title screen."
       ]
     },

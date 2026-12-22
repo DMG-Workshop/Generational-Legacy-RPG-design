@@ -119,12 +119,13 @@ static func work_share(e: Dictionary) -> float:
 static func yearly_work(d: GameDynasty) -> Dictionary:
 	var by_kind := {}
 	var total := 0.0
+	var tended := GameCompanionJobs.work_mult(d)   # a companion who tends them (exactly 1 with none)
 	for e in d.roster:
 		var w := work_of(str(e["species"]))
 		var share := work_share(e)
 		if w.is_empty() or share <= 0.0 or str(w["kind"]) == "guard":
 			continue
-		var g := float(w["gold"]) * share * GameBreeding.trait_mult(e, "work_mult") * GameBeasts.mult(d, e, "work_mult") * GameFarm.yield_mult(d, e) * GameRealms.flow(e)   # a pen in a realm works at its realm's pace
+		var g := float(w["gold"]) * share * GameBreeding.trait_mult(e, "work_mult") * GameBeasts.mult(d, e, "work_mult") * GameFarm.yield_mult(d, e) * GameRealms.flow(e) * tended   # a pen in a realm works at its realm's pace
 		by_kind[str(w["kind"])] = float(by_kind.get(str(w["kind"]), 0.0)) + g
 		total += g
 	return {"gold": total, "kinds": by_kind}
@@ -155,8 +156,8 @@ static func work_text(e: Dictionary, d: GameDynasty = null) -> String:
 		return ""
 	var kind: Dictionary = data()["work"]["kinds"][str(w["kind"])]
 	var gold := float(w.get("gold", 0)) * work_share(e) * GameBreeding.trait_mult(e, "work_mult") * GameFarm.yield_mult(d, e)
-	if d != null:   # what yearly_work really pays: the studied beast's temper and a pen's realm
-		gold *= GameBeasts.mult(d, e, "work_mult") * GameRealms.flow(e)
+	if d != null:   # what yearly_work really pays: the studied beast's temper, a pen's realm and who tends it
+		gold *= GameBeasts.mult(d, e, "work_mult") * GameRealms.flow(e) * GameCompanionJobs.work_mult(d)
 	var cut := int(round(float(data()["work"]["guard_cut_each"]) * work_share(e) * GameBreeding.trait_mult(e, "guard_mult") * 100.0))
 	return str(kind["about"]).format({"gold": GameText.num(int(ceil(gold))), "cut": str(cut)})
 
@@ -220,8 +221,8 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 	var paid := mini(cost, maxi(0, d.heir.gold))
 	d.heir.gold -= paid
 	var ratio := 1.0 if cost <= 0 else float(paid) / float(cost)
-	var gain := float(setting("fed_mood_gain")) * years * ratio
-	var loss := float(setting("unfed_mood_loss")) * years * (1.0 - ratio)
+	var gain := float(setting("fed_mood_gain")) * years * ratio + GameCompanionJobs.mood_gain(d) * years   # and a tender's care
+	var loss := float(setting("unfed_mood_loss")) * years * (1.0 - ratio) * GameCompanionJobs.neglect_mult(d)
 	var top := int(setting("mood_max"))
 	var kept: Array = []
 	for e in d.roster:

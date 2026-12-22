@@ -261,7 +261,11 @@ static func place(d: GameDynasty, kind: String, x: int, y: int, z: int, timber: 
 		d.timber[key(x, y, z)] = str(paid["wood"])   # built of another wood: refunds, repairs and its sturdiness follow it
 	else:
 		d.timber.erase(key(x, y, z))
-	return {"ok": true, "text": text("placed", {"piece": str(p["name"]).to_lower()})}
+	var said := text("placed", {"piece": str(p["name"]).to_lower()})
+	var saved := GameCompanionJobs.save_on(d, key(x, y, z), kind, paid["cost"])   # a companion on the build job makes it go further
+	if int(saved["n"]) > 0:
+		said += " " + str(saved["text"])
+	return {"ok": true, "text": said, "saved": int(saved["n"])}
 
 
 ## A whole house in one go, of any size the family chooses (`house_sizes` in building.json lists the sizes the screen offers; any size
@@ -317,6 +321,7 @@ static func build_house(d: GameDynasty, w: int, h: int, door_x: int, door_z: int
 	var stores_before: Dictionary = d.stores.duplicate(true)
 	var gold_before: int = d.heir.gold
 	var count := 0
+	var saved := 0
 	for step in house_plan(w, h, door_x, door_z, roof):
 		var at: Vector3i = step["at"]
 		var out := place(d, str(step["kind"]), at.x, at.y, at.z, timber)
@@ -327,7 +332,11 @@ static func build_house(d: GameDynasty, w: int, h: int, door_x: int, door_z: int
 			d.heir.gold = gold_before
 			return {"ok": false, "text": text("house_failed", {"w": w, "h": h, "why": str(out["text"])}), "count": 0}
 		count += 1
-	return {"ok": true, "text": text("house_built", {"w": w, "h": h, "count": count}), "count": count}
+		saved += int(out["saved"])
+	var said := text("house_built", {"w": w, "h": h, "count": count})
+	if saved > 0:
+		said += " " + text("house_saved", {"n": saved})
+	return {"ok": true, "text": said, "count": count}
 
 
 ## Takes a piece down and gives back its `refund` share: {ok, text}.

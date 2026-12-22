@@ -8,13 +8,14 @@
 ## in `GameDynasty.gathered` (saved only when not empty) until `regrow_years` of the world's calendar have passed.
 ## A guard that sees a threat near its post goes out to meet it and says so (an `alert` event); at the threat it fights it
 ## (an `engage` event, settled by `duel`: a win drives the creature off, a loss leaves the guard hurt and resting for a while).
+## Three more orders are jobs, mine, build and tend (GameCompanionJobs): their fruit comes with the years, here they are only seen at them.
 ## Nothing here is random, and the autopilot (which never steps companions or gives orders) is unaffected.
 class_name GameCompanions
 extends RefCounted
 
 const PATH := "res://data/companions/world.json"
 const FOLLOW := "follow"
-const ORDERS := ["follow", "stay", "gather", "guard", "watch"]
+const ORDERS := ["follow", "stay", "gather", "guard", "watch", "mine", "build", "tend"]   # (the last three are jobs: GameCompanionJobs)
 const GOLDEN := 2.399963   # radians: spreads followers round the heir
 
 static var _cache: Dictionary = {}
@@ -58,7 +59,9 @@ static func set_order(d: GameDynasty, id: String, order: String) -> Dictionary:
 		m.erase("order")
 	else:
 		m["order"] = order
-	return {"ok": true, "text": text("set", {"name": str(m["name"]), "order": order_name(order).to_lower()})}
+	var said := text("set", {"name": str(m["name"]), "order": order_name(order).to_lower()})
+	var promise := GameCompanionJobs.promise(d, id, order)   # a job says what it will bring
+	return {"ok": true, "text": said if promise == "" else "%s %s" % [said, promise]}
 
 
 static func describe(d: GameDynasty) -> String:
@@ -77,7 +80,7 @@ static func load_order(v: Variant) -> String:
 	return ""
 
 
-## How much better or worse a companion's class is at a kind of work: `gather` or `guard` (1 when not listed).
+## How much better or worse a companion's class is at a kind of work: `gather`, `guard` or a job (1 when not listed).
 static func class_mult(id: String, kind: String) -> float:
 	var cls := str(GameParty.def(id).get("class", ""))
 	var table: Dictionary = data()["classes"]
@@ -362,6 +365,11 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 					_follow(a, v, i, events)   # a dungeon has no nodes to work: they keep close
 				else:
 					_gather(d, a, v, tick, claimed, events)
+			"mine", "build", "tend":
+				if bool(v.get("indoors", false)):
+					_follow(a, v, i, events)
+				else:
+					GameCompanionJobs.step(d, a, v, tick, claimed)
 			_:
 				_follow(a, v, i, events)
 		if a.has("steed"):
@@ -899,7 +907,7 @@ static func validate() -> Array:
 	for c in dat["classes"]:
 		if c != "default" and not GameData.classes.has(c):
 			bad.append("companions/world.json: '%s' is not a class" % c)
-		for k in ["gather", "guard"]:
+		for k in ["gather", "guard"] + GameCompanionJobs.JOBS:
 			if float(dat["classes"][c].get(k, 0.0)) <= 0.0:
 				bad.append("companions/world.json: class '%s' needs a %s share above 0" % [c, k])
 	for comp in GameData.companions:

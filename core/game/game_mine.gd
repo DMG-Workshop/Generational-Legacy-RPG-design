@@ -124,6 +124,36 @@ static func ore_here(d: GameDynasty, site: String, x: int, y: int, z: int) -> St
 	return ore_at(d, site, x, y, z, float(stage_of(strain_at(d, site, x, z))["ore_bonus"]))
 
 
+## The depth the first ore starts at.
+static func ore_from() -> int:
+	var y := int(setting("max_depth"))
+	for o in data()["ores"]:
+		y = mini(y, int(o["from"]))
+	return y
+
+
+static func is_ore(material: String) -> bool:
+	for o in data()["ores"]:
+		if str(o["material"]) == material:
+			return true
+	return false
+
+
+## The ore a day's digging at a depth is likeliest to strike, by how common each vein there is (`weight` times `chance`), for a `roll`
+## from 0 to 1 of the caller's; "" where there is none. For hands that dig without a cell of their own (GameCompanionJobs).
+static func common_ore(y: int, roll: float) -> String:
+	var cands: Array = data()["ores"].filter(func(o: Dictionary) -> bool: return y >= int(o["from"]) and y <= int(o["to"]))
+	var total := 0.0
+	for o in cands:
+		total += float(o["weight"]) * float(o["chance"])
+	var left := roll * total
+	for o in cands:
+		left -= float(o["weight"]) * float(o["chance"])
+		if left < 0.0:
+			return str(o["material"])
+	return "" if cands.is_empty() else str(cands.back()["material"])
+
+
 # ---------------------------------------------------------------- the dug ground and its strain
 
 static func _state(d: GameDynasty, site: String) -> Dictionary:
@@ -152,6 +182,16 @@ static func dug_count(d: GameDynasty, site: String) -> int:
 		for run in _state(d, site)["dug"][col]:
 			n += int(run[1]) - int(run[0]) + 1
 	return n
+
+
+## The deepest cell dug at a site (0 with none).
+static func deepest(d: GameDynasty, site: String) -> int:
+	var y := 0
+	var dug: Dictionary = _state(d, site).get("dug", {})
+	for col in dug:
+		for run in dug[col]:
+			y = maxi(y, int(run[1]))
+	return y
 
 
 static func _mark(st: Dictionary, x: int, y: int, z: int) -> void:

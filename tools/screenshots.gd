@@ -94,6 +94,8 @@ const SHOTS := [
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["jobs", DESKTOP, false, "jobs"],
+	["jobs_25d", DESKTOP, false, "world25d_jobs"],
 	["life_house", DESKTOP, false, "life_house"],
 	["intro", DESKTOP, false, "intro"],
 	["lesson_offer", DESKTOP, false, "lesson_offer"],
@@ -594,6 +596,25 @@ func _screen(what: String) -> void:
 			await _open_world(what)
 		"life":
 			pass
+		"jobs", "world25d_jobs":   # (look-only) a companion at the build job by the family's house, the orders panel open, and the menu on them up
+			GameCompanions.set_order(d, "bren_cask", "build")
+			await _open_world("homestead")
+			var js: Control = app.current
+			for k in 60:
+				js.sb.companions = GameCompanions.step_all(d, js.sb.companions, GameCompanions.view(d, js.sb.heir_point().x, js.sb.heir_point().y), k)["agents"]
+			js.selected_companion = "sister_oriel"
+			js.last_line = str(GameCompanions.set_order(d, "sister_oriel", "mine")["text"])
+			js._toggle_orders()
+			js._process(0.0)
+			await _frames(3)
+			js.selected_companion = ""
+			var jr := Vector2(js.size.x, js.size.y - js.BAR)
+			for a in js.sb.companions:
+				if str(a["id"]) == "bren_cask":
+					var jp: Vector2 = (Vector2(float(a["x"]), float(a["z"])) - js.sb.heir_point()) * js._cell() + jr * 0.5
+					if what == "jobs":
+						js._thing_menu(jp, jr, jp + Vector2(0, js.BAR))
+			await _frames(3)
 		"lesson_offer", "lesson_page":   # (look-only) the advisor in the corner offering the open world's first lesson, or a page of it read
 			await _open_world("homestead")
 			UiSettings.lessons_later = []
