@@ -41,45 +41,53 @@
    "name": "sarcophagus"
   }
  },
+ "disarm": {
+  "notice_reach": 2,
+  "reach": 1,
+  "notice": {"base": 0.2, "per_agi": 0.006, "min": 0.0, "max": 0.9},
+  "chance": {"base": 0.3, "per_agi": 0.006, "min": 0.1, "max": 0.95},
+  "classes": {"rogue": 0.25, "ninja": 0.2, "arcane_trickster": 0.2, "ranger": 0.15, "warden": 0.1, "beastmaster": 0.1, "duelist": 0.08, "monk": 0.08},
+  "feats": {"snare_trap": 0.15, "explosive_trap": 0.15, "mire_trap": 0.1}
+ },
  "traps": {
   "tripwire": {
    "name": "tripwire",
-   "hp_pct": 0.06,
+   "hp_pct": 0.06, "difficulty": 0.0,
    "text": "{h} catches a tripwire and a weight swings out of the dark: {n} damage."
   },
   "spikes": {
    "name": "spike trap",
-   "hp_pct": 0.1,
+   "hp_pct": 0.1, "difficulty": 0.05,
    "text": "Spikes shoot up through the floor under {h}: {n} damage."
   },
   "darts": {
    "name": "dart trap",
-   "hp_pct": 0.08,
+   "hp_pct": 0.08, "difficulty": 0.05,
    "text": "A hidden dart finds {h}: {n} damage."
   },
   "rune": {
    "name": "ward rune",
-   "hp_pct": 0.1,
+   "hp_pct": 0.1, "difficulty": 0.15,
    "text": "A ward rune flares under {h}'s foot: {n} damage."
   },
   "vent": {
    "name": "fire vent",
-   "hp_pct": 0.12,
+   "hp_pct": 0.12, "difficulty": 0.1,
    "text": "A vent breathes fire across {h}: {n} damage."
   },
   "collapse": {
    "name": "rockfall",
-   "hp_pct": 0.14,
+   "hp_pct": 0.14, "difficulty": 0.15,
    "text": "The roof lets go a little over {h}: {n} damage."
   },
   "surge": {
    "name": "flood surge",
-   "hp_pct": 0.09,
+   "hp_pct": 0.09, "difficulty": 0.1,
    "text": "A surge of black water slams into {h}: {n} damage."
   },
   "tear": {
    "name": "tear in the air",
-   "hp_pct": 0.12,
+   "hp_pct": 0.12, "difficulty": 0.15,
    "text": "The air tears and something cold goes through {h}: {n} damage."
   }
  },
@@ -2785,6 +2793,11 @@
   "locked": "The {door} is locked. It wants the {key}.",
   "unlocked": "{h} turns the {key} in the {door}, and it swings open.",
   "spell_turned": "The ward flares and turns the {trap} aside.",
+  "notices": "{h} notices a {trap}.",
+  "disarm_hint": "Use to disarm the {trap} ({pct}%).",
+  "disarmed": "{h} disarms the {trap}.",
+  "disarm_failed": "{h}'s hand slips.",
+  "no_trap": "There is no trap here to disarm.",
   "freed": "{h} frees {who}, who presses what the captors left into their hands."
  }
 }

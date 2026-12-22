@@ -634,17 +634,130 @@ static func step_on(d: GameDynasty, space_id: String, x: int, z: int, warded: bo
 			continue
 		mark(d, "t", place, str(t["id"]))
 		var def: Dictionary = data()["traps"][str(t["kind"])]
+		var cell := Vector2i(x, z)
 		if warded:   # a ward (GameCasting.ward_up) turns it aside, whatever the heir's eye
-			return {"hit": false, "text": text("spell_turned", {"trap": str(def["name"])}), "damage": 0, "cell": Vector2i(x, z), "warded": true}
+			return _turned(def, cell)
 		var r := RandomNumberGenerator.new()
 		r.seed = _hash([d.seed_value, "dungeon_trap", place, str(t["id"])])
 		var spot := clampf(d.heir.stat("agi") * 0.004, 0.0, 0.5)
 		if r.randf() < spot:
-			return {"hit": false, "text": text("spotted", {"h": d.heir.name, "trap": str(def["name"])}), "damage": 0, "cell": Vector2i(x, z)}
-		var dmg := mini(maxi(1, int(round(float(d.heir.max_hp()) * float(def["hp_pct"])))), maxi(0, d.heir.hp - 1))
-		d.heir.hp -= dmg
-		return {"hit": true, "text": str(def["text"]).format({"h": d.heir.name, "n": dmg}), "damage": dmg, "cell": Vector2i(x, z)}
+			return {"hit": false, "text": text("spotted", {"h": d.heir.name, "trap": str(def["name"])}), "damage": 0, "cell": cell}
+		return _hurt(d, def, cell)
 	return none
+
+
+## What a trap does when a ward takes it.
+static func _turned(def: Dictionary, cell: Vector2i) -> Dictionary:
+	return {"hit": false, "text": text("spell_turned", {"trap": str(def["name"])}), "damage": 0, "cell": cell, "warded": true}
+
+
+## What a trap that goes off does: a share of the heir's health, never the last of it.
+static func _hurt(d: GameDynasty, def: Dictionary, cell: Vector2i) -> Dictionary:
+	var dmg := mini(maxi(1, int(round(float(d.heir.max_hp()) * float(def["hp_pct"])))), maxi(0, d.heir.hp - 1))
+	d.heir.hp -= dmg
+	return {"hit": true, "text": str(def["text"]).format({"h": d.heir.name, "n": dmg}), "damage": dmg, "cell": cell}
+
+
+# ---------------------------------------------------------------- disarming
+## A trap the heir has noticed (dungeons.json `disarm`) can be disarmed from beside it. Noticing and the attempt are keyed on the
+## seed, the trap and the refill period, never the dynasty's dice, and nothing is saved but the sprung mark an attempt leaves, so
+## a house that never disarms plays and saves as before.
+
+## The chance of `block` ("notice" or "chance") for this heir: the base, their agility (measured as in the first Age), their class
+## and the best of their trap feats, less `harder`.
+static func _odds(d: GameDynasty, block: String, harder: float) -> float:
+	var cfg: Dictionary = data()["disarm"]
+	var row: Dictionary = cfg[block]
+	var best := 0.0
+	for f in d.heir.known_feats:
+		best = maxf(best, float(cfg["feats"].get(str(f), 0.0)))
+	var v := float(row["base"]) + d.heir.stat("agi") * d.heir.era_measure() * float(row["per_agi"]) + float(cfg["classes"].get(d.heir.class_id, 0.0)) + best - harder
+	return clampf(v, float(row["min"]), float(row["max"]))
+
+
+static func notice_chance(d: GameDynasty) -> float:
+	return _odds(d, "notice", 0.0)
+
+
+static func disarm_chance(d: GameDynasty, kind: String) -> float:
+	return _odds(d, "chance", float(data()["traps"][kind].get("difficulty", 0.0)))
+
+
+## A number from 0 to 1 for one trap in this refill period.
+static func _trap_roll(d: GameDynasty, tag: String, place: String, id: String) -> float:
+	var r := RandomNumberGenerator.new()
+	r.seed = _hash([d.seed_value, tag, place, id, int(float(d.world.year) / float(setting("refill_years")))])
+	return r.randf()
+
+
+static func _trap(space_id: String, id: String) -> Dictionary:
+	for t in layout(space_id).get("traps", []):
+		if str(t["id"]) == id:
+			return t
+	return {}
+
+
+## Whether this heir sees this trap when close to it (it is still set).
+static func would_notice(d: GameDynasty, space_id: String, id: String) -> bool:
+	var place := place_of(space_id)
+	if place == "" or d.heir == null or _trap(space_id, id).is_empty() or is_marked(d, "t", place, id):
+		return false
+	return _trap_roll(d, "trap_notice", place, id) < notice_chance(d)
+
+
+## The heir at (x, z) looks about: traps within `notice_reach` that they see and had not yet, now remembered for this visit
+## (GameDynasty.noticed_traps, never saved).
+static func notice(d: GameDynasty, space_id: String, x: int, z: int) -> Array:
+	var out: Array = []
+	var place := place_of(space_id)
+	if place == "" or d.heir == null:
+		return out
+	var reach := int(data()["disarm"]["notice_reach"])
+	for t in layout(space_id)["traps"]:
+		var key := "%s:%s" % [place, t["id"]]
+		if maxi(absi(int(t["x"]) - x), absi(int(t["z"]) - z)) <= reach and not d.noticed_traps.has(key) and would_notice(d, space_id, str(t["id"])):
+			d.noticed_traps[key] = true
+			out.append(t)
+	return out
+
+
+## Whether a trap is drawn: sprung or disarmed, or noticed and still set.
+static func trap_shown(d: GameDynasty, space_id: String, id: String) -> bool:
+	return trap_sprung(d, space_id, id) or trap_noticed(d, space_id, id)
+
+
+static func trap_noticed(d: GameDynasty, space_id: String, id: String) -> bool:
+	return d.noticed_traps.has("%s:%s" % [place_of(space_id), id]) and not trap_sprung(d, space_id, id)
+
+
+## The noticed trap within reach of (x, z), or {}.
+static func disarm_target(d: GameDynasty, space_id: String, x: int, z: int) -> Dictionary:
+	var reach := int(data()["disarm"]["reach"]) if is_dungeon(space_id) else 0
+	for t in layout(space_id).get("traps", []):
+		if maxi(absi(int(t["x"]) - x), absi(int(t["z"]) - z)) <= reach and trap_noticed(d, space_id, str(t["id"])):
+			return t
+	return {}
+
+
+## One try at a trap the heir can notice: it succeeds, or the trap goes off (a ward turns it). Either way it is marked sprung.
+## {ok, done (disarmed), text, damage, cell, warded}. The screen and a replay's `disarm` both come here.
+static func disarm(d: GameDynasty, space_id: String, id: String, warded: bool = false) -> Dictionary:
+	if not would_notice(d, space_id, id):
+		return {"ok": false, "done": false, "text": text("no_trap"), "damage": 0}
+	var place := place_of(space_id)
+	var t := _trap(space_id, id)
+	var def: Dictionary = data()["traps"][str(t["kind"])]
+	var cell := Vector2i(int(t["x"]), int(t["z"]))
+	var success := _trap_roll(d, "trap_disarm", place, id) < disarm_chance(d, str(t["kind"]))
+	mark(d, "t", place, id)
+	if success:
+		return {"ok": true, "done": true, "text": text("disarmed", {"h": d.heir.name, "trap": str(def["name"])}), "damage": 0, "cell": cell, "warded": false}
+	var res := _turned(def, cell) if warded else _hurt(d, def, cell)
+	res["ok"] = true
+	res["done"] = false
+	res["warded"] = warded
+	res["text"] = "%s %s" % [text("disarm_failed", {"h": d.heir.name}), res["text"]]
+	return res
 
 
 # ---------------------------------------------------------------- the data
@@ -662,7 +775,7 @@ static func validate() -> Array:
 static func _validate() -> Array:
 	var bad: Array = []
 	var dat := data()
-	for k in ["settings", "roles", "kinds", "traps", "dungeons", "text"]:
+	for k in ["settings", "roles", "kinds", "traps", "disarm", "dungeons", "text"]:
 		if not dat.has(k):
 			bad.append("dungeons.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -671,11 +784,27 @@ static func _validate() -> Array:
 	for k in ["refill_years", "foe_years", "min_foe_distance", "reach", "people_years"]:
 		if float(dat["settings"].get(k, 0)) <= 0.0:
 			bad.append("dungeons.json: settings.%s must be above 0" % k)
-	for k in ["opened", "empty", "found_gold", "found_materials", "found_nothing", "found_unique", "spotted", "spent", "boss_gone", "boss_stirs", "nothing_to_use", "healed", "not_hurt", "found_key", "locked", "unlocked", "freed", "spell_turned"]:
+	for k in ["opened", "empty", "found_gold", "found_materials", "found_nothing", "found_unique", "spotted", "spent", "boss_gone", "boss_stirs", "nothing_to_use", "healed", "not_hurt", "found_key", "locked", "unlocked", "freed", "spell_turned", "notices", "disarm_hint", "disarmed", "disarm_failed", "no_trap"]:
 		if str(dat["text"].get(k, "")) == "":
 			bad.append("dungeons.json: the text '%s' is missing" % k)
+	var dis: Dictionary = dat["disarm"]
+	for k in ["notice_reach", "reach"]:
+		if int(dis.get(k, 0)) < 1:
+			bad.append("dungeons.json: disarm.%s must be at least 1" % k)
+	for block in ["notice", "chance"]:
+		var row: Dictionary = dis.get(block, {})
+		if not row.has_all(["base", "per_agi", "min", "max"]) or float(row["per_agi"]) < 0.0 or float(row["min"]) < 0.0 or float(row["max"]) > 1.0 or float(row["min"]) > float(row["max"]):
+			bad.append("dungeons.json: disarm.%s needs base, per_agi (0 or more) and 0 <= min <= max <= 1" % block)
+	for c in dis.get("classes", {}):
+		if not GameData.classes.has(str(c)):
+			bad.append("dungeons.json: disarm has the unknown class '%s'" % c)
+	for f in dis.get("feats", {}):
+		if GameFeats.def(str(f)).is_empty():
+			bad.append("dungeons.json: disarm has the unknown feat '%s'" % f)
 	for t in dat["traps"]:
 		var def: Dictionary = dat["traps"][t]
+		if float(def.get("difficulty", 0.0)) < 0.0:
+			bad.append("dungeons.json: trap '%s' has a difficulty below 0" % t)
 		if float(def.get("hp_pct", 0)) <= 0.0 or float(def["hp_pct"]) > 0.5 or str(def.get("name", "")) == "" or not str(def.get("text", "")).contains("{n}"):
 			bad.append("dungeons.json: trap '%s' needs a name, text with {n} and an hp_pct above 0 and at most 0.5" % t)
 	for place in dungeon_ids():
