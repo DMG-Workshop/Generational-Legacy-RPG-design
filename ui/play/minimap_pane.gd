@@ -54,7 +54,7 @@ class Dots extends Control:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["creature"]), 2.0)
 		for a in sb.companions:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["companion"]), 2.0)
-		for a in sb.kept_walkers + sb.dead_walkers:
+		for a in sb.followers():
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["companion"]), 2.0)
 		_dot(centre, centre, cell, n, _rgb(c["heir"]), 3.0)
 		_pin(sb)

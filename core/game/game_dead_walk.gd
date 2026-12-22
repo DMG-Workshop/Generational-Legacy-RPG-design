@@ -179,7 +179,8 @@ static func _free(d: GameDynasty, place: String, walled: bool, t: Vector2i, take
 ## One tick for the house's dead on the open world: the new agents, in the order of GameDynasty.undead ([] with none). An agent is in
 ## GameCompanions' shape plus `did` (the dead one's id), `species`, `state` ("with", "wait", or "join" while it walks back to the heir),
 ## `spot` (the tile it waits on) and `left` (ticks before it is put where it is going). `view` is GameCompanions.view.
-static func step(d: GameDynasty, agents: Array, view: Dictionary, first_index: int) -> Array:
+## One at rest keeps off the heir's tile and those of the `others` (the companions and the kept creatures), the side of `from` first.
+static func step(d: GameDynasty, agents: Array, view: Dictionary, first_index: int, others: Array = [], from: Vector2i = Vector2i.ZERO) -> Array:
 	if d.undead.is_empty():
 		return []
 	var have := {}
@@ -194,6 +195,9 @@ static func step(d: GameDynasty, agents: Array, view: Dictionary, first_index: i
 			taken.append(a["spot"])
 	var heir := Vector2(float(view["heir"]["x"]), float(view["heir"]["z"]))
 	var walkable: Callable = view["walkable"]
+	var stood := {Vector2i(heir.floor()): true}
+	for t in others:
+		stood[t] = true
 	var out: Array = []
 	for e in d.undead:
 		var id := int(e["id"])
@@ -224,8 +228,32 @@ static func step(d: GameDynasty, agents: Array, view: Dictionary, first_index: i
 					a["left"] = 0   # water in the way: caught up as one left far behind
 				out.append(a)
 				continue
-		out.append_array(GameCompanions.walk_behind([a], view, index))
+		var b: Dictionary = GameCompanions.walk_behind([a], view, index)[0]
+		GameCreatureAllies.settle(b, a, stood, from, func(_t: Vector2i) -> bool: return false, walkable, view)
+		out.append(b)
 	return out
+
+
+## One tick of the dead on an interior's floor (GameCreatureAllies.step_floor, with the same `view` and `room`): those who were with the
+## heir at the door. One turned away stays where it waits outside (`outside`, the open world's agents), even if it is paid for meanwhile.
+static func step_floor(d: GameDynasty, agents: Array, outside: Array, view: Dictionary, room: Dictionary) -> Array:
+	var stay := {}
+	for a in outside:
+		if str(a["state"]) == "wait":
+			stay[int(a["did"])] = true
+	for e in GameUndeadWelcome.waiting(d):
+		stay[int(e["id"])] = true
+	var who: Array = d.undead.filter(func(e: Dictionary) -> bool: return not stay.has(int(e["id"])))
+	return GameCreatureAllies.step_floor(d, agents, view, room, who, "did")
+
+
+## The open world's agents once the heir is out of doors again: those who came in are set down beside the heir anew, the rest (turned away, or
+## too big for the building) are where they stood.
+static func out_again(outside: Array, inside: Array) -> Array:
+	var came := {}
+	for a in inside:
+		came[int(a["did"])] = true
+	return outside.filter(func(a: Dictionary) -> bool: return not came.has(int(a["did"])))
 
 
 static func _new(e: Dictionary, index: int, heir: Vector2, walkable: Callable) -> Dictionary:

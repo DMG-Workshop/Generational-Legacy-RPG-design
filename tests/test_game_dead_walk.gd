@@ -43,6 +43,8 @@ func _run() -> void:
 	test_jump()
 	test_edge()
 	test_untouched()
+	test_together()
+	test_indoors()
 	await test_screens()
 	GraphicsSettings.set_world_view("top")
 	print("dead walk tests: %d checks, %d failures" % [checks, fails])
@@ -381,6 +383,103 @@ func test_untouched() -> void:
 	ok(not t.undead_along and GameUndeadWelcome.waiting(t).size() == 2 and msgs.size() == 1, "arriving anywhere clears the flag")
 
 
+func _wolf(d: GameDynasty, name: String) -> void:
+	d.house[GameHouse.RANCH] = 3
+	var e := GameRoster.add(d, "wolf", name)
+	e["age"] = GameRanch.egg_years(e) + float(GameRanch.size_of("wolf")["young"]) + 0.5
+	e["stage"] = GameRanch.stage_at(e, float(e["age"]))
+	GameCreatureAllies.set_follow(d, int(e["id"]), true)
+
+
+## "" when no two followers, nor one and the heir, are on one tile.
+func _shared(sb: GameSandbox) -> String:
+	var used := {sb.heir: "the heir"}
+	for a in sb.followers():
+		var t := Vector2i(_at(a).floor())
+		if used.has(t):
+			return "%s and %s at %s" % [a["species"], used[t], t]
+		used[t] = str(a["species"])
+	return ""
+
+
+## Kept creatures and raised dead behind one heir: never at rest on one tile.
+func test_together() -> void:
+	var d := _dyn(4, 77)
+	_wolf(d, "Ash")
+	_wolf(d, "Birch")
+	var sb := GameSandbox.start(d)
+	var way := _way(d, GameWalls.gates("ironford")[0], 20, 2)
+	sb.heir = way[0]
+	sb.dead_walkers = []
+	var shared := ""
+	for k in range(0, 15, 3):
+		_walk(sb, way.slice(k, k + 3), 20)
+		if shared == "" and _shared(sb) != "":
+			shared = "at step %d: %s" % [k, _shared(sb)]
+	ok(sb.kept_walkers.size() == 2 and sb.dead_walkers.size() == 4 and shared == "", "two kept creatures and four dead rest each on a tile of its own (%s)" % shared)
+
+
+func _enter(sb: GameSandbox, id: String) -> void:
+	var door: Dictionary = GameSpaces.space(id)["door"]
+	sb.heir = Vector2i(int(door["x"]), int(door["z"]))
+	sb._arrive()
+	sb.creatures.clear()
+	sb.step(3)
+	sb.use()
+	sb.denizens.clear()
+
+
+func _on_floor(sb: GameSandbox) -> bool:
+	return sb.dead_inside.all(func(a): return sb.floor_ok(float(a["x"]), float(a["z"])) and _at(a).distance_to(sb.heir_point()) < 7.0)
+
+
+## Into a dungeon with the heir; in a town's buildings only those let in and not too big; the rest stand where they stood until the heir comes out.
+func test_indoors() -> void:
+	var d := _dyn(3, 77)
+	_wolf(d, "Ash")
+	var sb := GameSandbox.start(d)
+	_enter(sb, GameSpaces.of_place("goblin_warrens"))
+	ok(GameDungeons.is_dungeon(sb.space) and sb.dead_inside.size() == 3 and sb.kept_walkers.size() == 1 and _on_floor(sb), "the dead come into a dungeon, on its floor by the heir")
+	sb.step(10)
+	ok(_shared(sb) == "" and _on_floor(sb) and sb.followers().size() == 4, "each on a tile of its own (%s)" % _shared(sb))
+	sb.heir = GameInterior.entry()
+	sb.leave()
+	ok(sb.space == "world" and sb.dead_inside.is_empty() and sb.dead_walkers.size() == 3 and sb.dead_walkers.all(func(a): return _at(a).distance_to(sb.heir_point()) < 7.0 and _ground_ok(d).call(float(a["x"]), float(a["z"]))), "and are by the heir on open ground outside at once")
+	sb.creatures.clear()
+	sb.step(10)
+	ok(_shared(sb) == "", "each on a tile of its own there too (%s)" % _shared(sb))
+	# a toll town, unpaid: nobody comes in, they wait where they stood
+	_enter(sb, "world/ironford/forge" if GameSpaces.has("world/ironford/forge") else _building("ironford"))
+	var stood := JSON.stringify(sb.dead_walkers)
+	ok(sb.in_building() and sb.dead_inside.is_empty() and sb.dead_walkers.size() == 3 and sb.followers().size() == 1, "in Ironford's building with the toll unpaid none of the dead is inside, only the wolf")
+	sb.step(5)
+	ok(GameUndeadWelcome.pay(d) != "" and JSON.stringify(sb.dead_walkers) == stood, "(paid from inside) they have not moved")
+	sb.step(2)
+	ok(sb.dead_inside.is_empty(), "nor appeared in the room")
+	sb.heir = GameInterior.entry()
+	sb.leave()
+	sb.creatures.clear()
+	_walk(sb, [], 80)
+	ok(sb.dead_walkers.all(func(a): return str(a["state"]) == "with"), "outside, they come to the heir")
+	# paid: the skeleton and the wolf fit, the ogre stands by the door
+	sb.use()
+	var in_kinds := sb.dead_inside.map(func(a): return str(a["species"]))
+	ok(sb.in_building() and "ogre" not in in_kinds and "wolf" in in_kinds and _on_floor(sb), "let in, those that fit come into the building: %s" % str(in_kinds))
+	var ogre := _at(sb.dead_walkers[2])
+	sb.step(5)
+	ok(_shared(sb) == "", "each on its own tile (%s)" % _shared(sb))
+	sb.heir = GameInterior.entry()
+	sb.leave()
+	ok(sb.dead_walkers.size() == 3 and sb.dead_walkers.any(func(a): return str(a["species"]) == "ogre" and _at(a).distance_to(ogre) < 2.5), "and the big one is by the door where it stood")
+
+
+func _building(place: String) -> String:
+	for id in GameSpaces.ids():
+		if str(GameSpaces.space(id).get("place", "")) == place and str(GameSpaces.space(id)["kind"]) == "interior" and not (GameSpaces.space(id)["door"] as Dictionary).is_empty():
+			return id
+	return ""
+
+
 func test_screens() -> void:
 	root.size = Vector2i(1280, 720)
 	for mode in ["top", "25d"]:
@@ -415,5 +514,14 @@ func test_screens() -> void:
 			else:
 				ok(not map.in_3d() and map.glide._st.has(key), "%s is drawn from above" % e["name"])
 			ok(SpriteArt.undead(str(e["species"])) != null and SpriteArt.undead(str(e["species"])) != SpriteArt.creature(str(e["species"])) and not SpriteArt.undead_frames(str(e["species"])).is_empty(), "with its own pale art and frames (%s)" % e["species"])
+		# in a dungeon: drawn on its floor, where they stand there
+		_enter(sb, GameSpaces.of_place("goblin_warrens"))
+		map._process(0.016)
+		map.overlay.queue_redraw()
+		await _frames(3)
+		ok(GameDungeons.is_dungeon(sb.space) and sb.dead_inside.size() == 3, "(in a dungeon, %s)" % mode)
+		for a in sb.dead_inside:
+			var key := "u%d" % int(a["did"])
+			ok(map.glide._st.has(key) and (map.glide._st[key]["target"] as Vector2).distance_to(_at(a)) < 1.5 and (mode == "top" or map.view3d.sprites.has(key)), "%s is drawn where it stands in the dungeon (%s)" % [a["species"], mode])
 		app.queue_free()
 		await _frames(2)

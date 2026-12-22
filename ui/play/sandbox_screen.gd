@@ -1952,6 +1952,7 @@ func _figures_3d_mine() -> Array:
 		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
+	out.append_array(_kept_figures(func(t: Vector2i) -> Color: return room.tint_at(t.x, t.y), true))
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
@@ -2001,6 +2002,7 @@ func _figures_3d_dungeon() -> Array:
 		var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": room.tint_at(floori(float(a["x"])), floori(float(a["z"]))), "lift": _lift(key, 1.0), "xray": true})
+	out.append_array(_kept_figures(func(t: Vector2i) -> Color: return room.tint_at(t.x, t.y), true))
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
@@ -2110,6 +2112,7 @@ func _figures_3d_room() -> Array:
 		var wtex: Texture2D = SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
 		if wtex != null:
 			out.append({"key": "warden", "tex": wtex, "x": float(wc.x) + 0.5, "z": float(wc.y) + 0.5, "h": fig_h * GameVillagers.scale_of(str(w["race"])), "flip": false, "tint": Color.WHITE})
+	out.append_array(_kept_figures(func(_t: Vector2i) -> Color: return Color.WHITE))
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
@@ -2128,6 +2131,25 @@ func _room_props_3d() -> Array:
 		return []
 	var w := 3.0
 	return [{"key": "return_gate", "kind": "gate", "tex": arch, "x": 0.5, "z": 0.95, "h": w * float(arch.get_height()) / maxf(1.0, float(arch.get_width()))}]
+
+
+## The kept creatures sent along and the raised dead (GameSandbox.followers), as 2.5D figures (the same art and frames as a wild one): on the open world and
+## on the floor of any interior they are in, tinted by `tint_of` their tile. `xray` in a dungeon or a mine, whose walls would hide them.
+func _kept_figures(tint_of: Callable, xray: bool = false) -> Array:
+	var out: Array = []
+	for a in sb.followers():
+		var tex := _kept_tex(a)
+		if tex == null:
+			continue
+		var key := _kept_key(a)
+		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
+		var w := minf(tex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
+		var f := {"key": key, "tex": _shown(_kept_frames(a), tex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
+			"h": w * float(tex.get_height()) / float(tex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": tint_of.call(Vector2i(floori(float(a["x"])), floori(float(a["z"])))), "lift": _lift(key, 1.0)}
+		if xray:
+			f["xray"] = true
+		out.append(f)
+	return out
 
 
 ## The figures of the open world for the 2.5D view, as World3DView.set_figures wants them: the heir, the companions, the creatures (and
@@ -2167,15 +2189,7 @@ func _figures_3d(look: Dictionary) -> Array:
 				"lift": _lift(key, 1.0) + float(pride["fly"]), "xray": true})
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0) + pup, "xray": true})
-	for a in sb.kept_walkers + sb.dead_walkers:   # the kept creatures sent along and the raised dead, walking behind the heir or waiting outside a town (the same art and frames as a wild one)
-		var ktex := _kept_tex(a)
-		if ktex == null:
-			continue
-		var kk := _kept_key(a)
-		var kg := _gpos(kk, "creature", float(a["x"]), float(a["z"]))
-		var kw := minf(ktex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
-		out.append({"key": kk, "tex": _shown(_kept_frames(a), ktex, kk, Vector2(float(a["x"]), float(a["z"]))), "x": kg.x, "z": kg.y,
-			"h": kw * float(ktex.get_height()) / float(ktex.get_width()), "flip": _faces_right(kk, float(a["x"])), "tint": tint, "lift": _lift(kk, 1.0)})
+	out.append_array(_kept_figures(func(_t: Vector2i) -> Color: return tint))
 	for a in sb.creatures + sb.landmark_dwellers():
 		if not GameWeatherFx.seen_by_heir(d, sb.heir_point(), float(a["x"]), float(a["z"])):
 			continue   # out in the fog past the heir's sight
@@ -2550,7 +2564,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		items.append([float(a["z"]) + 0.5, "creature", a])
 	for a in sb.companions:
 		items.append([float(a["z"]) + 0.5, "companion", a])
-	for a in sb.kept_walkers + sb.dead_walkers:   # the kept creatures sent along and the raised dead
+	for a in sb.followers():   # the kept creatures sent along and the raised dead
 		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
@@ -2649,16 +2663,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				var a: Dictionary = it[2]
 				if tile_view.covered(floori(float(a["x"])), floori(float(a["z"]))):
 					continue
-				var tex := _kept_tex(a)
-				var kk := _kept_key(a)
-				var p := origin + (_gpos(kk, "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
-				if tex == null:
-					c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
-				else:
-					var s := cell / 16.0 * float(setting("creature_pixel"))
-					var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
-					var h := w * float(tex.get_height()) / float(tex.get_width())
-					_stand(c, _shown(_kept_frames(a), tex, kk, Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right(kk, float(a["x"])), dim, cell, _lift(kk, cell))   # the art faces left
+				_stand_kept(c, a, origin, area, centre, cell, colors, dim)
 			"companion":
 				var a: Dictionary = it[2]
 				if tile_view.covered(floori(float(a["x"])), floori(float(a["z"]))):
@@ -2827,6 +2832,19 @@ func _paint_bubbles(c: Control) -> void:
 		c.draw_multiline_string(font, box.position + Vector2(6.0, 4.0 + 13.0), line, HORIZONTAL_ALIGNMENT_LEFT, width, 13, -1, ink)
 
 
+## One of the kept creatures or raised dead, as a wild one is drawn from above: on the open world and in any interior.
+func _stand_kept(c: Control, a: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary, dim: Color) -> void:
+	var key := _kept_key(a)
+	var tex := _kept_tex(a)
+	var p := origin + (_gpos(key, "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+	if tex == null:
+		c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
+		return
+	var w := minf(tex.get_width() * cell / 16.0 * float(setting("creature_pixel")), cell * float(setting("creature_max_tiles")))
+	var h := w * float(tex.get_height()) / float(tex.get_width())
+	_stand(c, _shown(_kept_frames(a), tex, key, Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right(key, float(a["x"])), dim, cell, _lift(key, cell))   # the art faces left
+
+
 ## A dungeon's floor seen by the heir: its creatures and the heir as sprites (a circle where there is none), then the dark over
 ## it all: each tile as dark as GameDungeonArt.darkness says (the heir's own light, torches, braziers and lava lighten it).
 func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary) -> void:
@@ -2838,6 +2856,8 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 		items.append([float(pr["z"]) + 0.5, "person", pr])
 	for a in sb.companions:
 		items.append([float(a["z"]) + 0.5, "companion", a])
+	for a in sb.followers():
+		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
 	for it in items:
@@ -2849,6 +2869,8 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 				c.draw_circle(p, maxf(3.0, cell * 0.35), Color.html(str(pr["color"])))
 			else:
 				_stand(c, _shown(SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"]))), tex, "d%s" % pr.get("id", "%s,%s" % [pr["x"], pr["z"]]), Vector2(float(pr["x"]), float(pr["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(pr["race"])), false, Color.WHITE, cell)
+		elif str(it[1]) == "kept":
+			_stand_kept(c, it[2], origin, area, centre, cell, colors, Color.WHITE)
 		elif str(it[1]) == "companion":
 			var a: Dictionary = it[2]
 			var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
@@ -2898,10 +2920,14 @@ func _paint_mine(c: Control, origin: Vector2, area: Vector2, centre: Vector2, ce
 	var items: Array = []
 	for a in sb.denizens:
 		items.append([float(a["z"]) + 0.5, a])
+	for a in sb.followers():
+		items.append([float(a["z"]) + 0.5, a])
 	items.append([float(sb.heir.y) + 1.0, null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
 	for it in items:
-		if it[1] != null:
+		if it[1] != null and (it[1] as Dictionary).has("cid"):
+			_stand_kept(c, it[1], origin, area, centre, cell, colors, Color.WHITE)
+		elif it[1] != null:
 			var a: Dictionary = it[1]
 			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
 			var tex: Texture2D = SpriteArt.creature(str(a["id"]))
@@ -2945,6 +2971,8 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		items.append([float(GameRealmLife.warden_cell(realm).y) + 1.0, "warden", realm])
 		if GameRealmLife.relic_on_floor(d, realm):
 			items.append([float(GameRealmLife.relic_cell(realm).y) + 0.6, "relic", realm])
+	for a in sb.followers():
+		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
 	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
@@ -2972,6 +3000,8 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
 				var h := w * float(tex.get_height()) / float(tex.get_width())
 				_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), Color.WHITE, cell, _lift("c%s" % a["uid"], cell))
+		elif str(it[1]) == "kept":
+			_stand_kept(c, it[2], origin, area, centre, cell, colors, Color.WHITE)
 		elif str(it[1]) == "companion":
 			var a: Dictionary = it[2]
 			var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
@@ -3046,7 +3076,7 @@ func _warm_frames() -> void:
 		SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
 	for a in sb.creatures:
 		SpriteArt.creature_frames(str(a["id"]))
-	for a in sb.kept_walkers + sb.dead_walkers:
+	for a in sb.followers():
 		_kept_tex(a)
 		_kept_frames(a)
 	for a in sb.denizens:
@@ -3055,7 +3085,7 @@ func _warm_frames() -> void:
 		SpriteArt.creature_frames(str(a["id"]))
 
 
-## What a follower of sb.kept_walkers or sb.dead_walkers is drawn by: its key, its picture (a raised one drained and pale) and its frames.
+## What a follower of sb.followers() is drawn by: its key, its picture (a raised one drained and pale) and its frames.
 func _kept_key(a: Dictionary) -> String:
 	return "u%s" % a["did"] if a.has("did") else "k%s" % a["cid"]
 
