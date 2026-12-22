@@ -276,6 +276,14 @@ func test_saving() -> void:
 	var odd: Dictionary = JSON.parse_string(JSON.stringify(d.to_dict()))
 	odd["world_event"] = {"id": "famine", "until": 31.0, "began": "then", "extra": 1}
 	ok(GameDynasty.from_dict(odd).world_event == {"id": "famine", "began": 31, "until": 31}, "a damaged beginning falls back and nothing else is kept")
+	var flag := str(GameWorldEvents.setting("counter_flag"))
+	for junk in ["many", [3], {"n": 1}, null]:
+		var bad: Dictionary = JSON.parse_string(JSON.stringify(d.to_dict()))
+		bad["flags"][flag] = junk
+		var back2 := GameDynasty.from_dict(bad)
+		ok(back2.flags.has(flag) and int(back2.flags[flag]) == 0, "a counter flag saved as %s loads as 0" % str(junk))
+		GameWorldEvents.begin(back2, "war", 20)
+		ok(int(back2.flags[flag]) == 1, "and counts on from there")
 
 
 func _frames(n: int) -> void:

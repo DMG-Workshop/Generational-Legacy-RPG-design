@@ -64,12 +64,18 @@ static func _gear_of(d: GameDynasty, gen: int) -> Dictionary:
 ## are counted with what is in them.
 static func carried(h: GameHeir) -> Dictionary:
 	var worn: Array = []
-	for slot in h.equipment:
-		if str(h.equipment[slot]) != "":
+	# in a fixed order, never the dictionary's: a loaded save has its keys sorted, and the record must be the same
+	var slots := h.equipment.keys()
+	slots.sort()
+	var main: Array = ["weapon", "armor", "trinket"]
+	for slot in main + slots.filter(func(s): return s not in main):
+		if str(h.equipment.get(slot, "")) != "":
 			worn.append(str(h.equipment[slot]))
 	var pack := {}
 	var held: Array = h.inventory.duplicate()
-	for bag in h.bags:
+	var bags := h.bags.keys()
+	bags.sort()
+	for bag in bags:
 		if GameBags.reachable(h, str(bag)):
 			held.append_array(h.bags[bag])
 	for id in held:

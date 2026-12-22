@@ -1389,6 +1389,9 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.killer_id = GameLoad.text(d.get("killer_id", ""))
 	g.world = GameWorld.from_dict(d["world"]) if typeof(d.get("world")) == TYPE_DICTIONARY else GameWorld.create(g.rng)
 	g.flags = _ints(GameLoad.dict(d.get("flags", {})))
+	for k in g.flags:   # every flag is a generation or a count: a damaged one stays set, as 0
+		if not GameLoad.is_num(g.flags[k]):
+			g.flags[k] = 0
 	g.quests = GameQuests.from_dict(GameLoad.dict(d.get("quests", {})))
 	g.party = GameParty.from_dict(GameLoad.dict(d.get("party", {})), g)
 	g.house = GameHouse.from_dict(d.get("house", {}))

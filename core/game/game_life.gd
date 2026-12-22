@@ -56,25 +56,30 @@ static func stat_mult(h: GameHeir, s: String) -> float:
 		m *= float(setting("broken_mult"))
 	elif strain >= float(setting("strain_shaken")):
 		m *= float(setting("shaken_mult"))
-	if float(h.life.get("grief", 0.0)) > 0.0:
+	if int(h.life.get("grief", 0)) > 0:
 		m *= float(setting("grief_mult"))
 	return m
 
 
 # ---------------------------------------------------------------- grief
 
+## What is left of a grief is kept in whole thousandths of a year (`life.grief`): a fraction counted down again and again does not
+## come back from a save to the last digit, a whole number does.
+const GRIEF_YEAR := 1000
+
+
 ## The heir `h` mourns `name`, dead: every stat is a little lower for a few years. The line told is added to `msgs`.
 static func begin_grief(h: GameHeir, name: String, msgs: Array) -> void:
-	h.life["grief"] = float(setting("grief_years"))
+	h.life["grief"] = int(setting("grief_years")) * GRIEF_YEAR
 	msgs.append(text("grief_begins", {"heir": h.name, "name": name, "share": GameText.num(_grief_share()), "years": GameText.num(int(setting("grief_years")))}))
 
 
 ## The state of the heir's grief, or "" with none.
 static func grief_line(h: GameHeir) -> String:
-	var n := float(h.life.get("grief", 0.0))
-	if n <= 0.0:
+	var n := int(h.life.get("grief", 0))
+	if n <= 0:
 		return ""
-	return text("grief_line", {"share": GameText.num(_grief_share()), "years": GameText.num(int(ceil(n)))})
+	return text("grief_line", {"share": GameText.num(_grief_share()), "years": GameText.num(ceili(float(n) / GRIEF_YEAR))})
 
 
 static func _grief_share() -> int:
@@ -386,8 +391,8 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 	if not h.life.is_empty():
 		_ease(h, float(setting("strain_decay")) * years)
 		if h.life.has("grief"):
-			h.life["grief"] = float(h.life["grief"]) - years
-			if float(h.life["grief"]) <= 0.0:
+			h.life["grief"] = int(h.life["grief"]) - roundi(minf(years, float(setting("grief_years"))) * GRIEF_YEAR)
+			if int(h.life["grief"]) <= 0:
 				h.life.erase("grief")
 				var line := text("grief_ends", {"heir": h.name})
 				msgs.append(line)
@@ -452,7 +457,9 @@ static func load_life(v: Variant) -> Dictionary:
 	if typeof(v.get("strain")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v["strain"])) and float(v["strain"]) > 0.0:
 		out["strain"] = clampf(float(v["strain"]), 0.0, 100.0)
 	if typeof(v.get("grief")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v["grief"])) and float(v["grief"]) > 0.0:
-		out["grief"] = minf(float(v["grief"]), float(setting("grief_years")))
+		var left := roundi(clampf(float(v["grief"]), 0.0, float(int(setting("grief_years")) * GRIEF_YEAR)))
+		if left > 0:
+			out["grief"] = left
 	var a: Variant = v.get("ambition")
 	if typeof(a) == TYPE_DICTIONARY and not _find("ambitions", str(a.get("id", ""))).is_empty() and typeof(a.get("words")) == TYPE_STRING:
 		out["ambition"] = {"id": str(a["id"]), "words": str(a["words"]), "base": int(a.get("base", 0)) if typeof(a.get("base")) in [TYPE_INT, TYPE_FLOAT] else 0}
