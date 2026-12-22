@@ -180,6 +180,32 @@ func place_line() -> String:
 	return line if u.is_empty() else "%s %s" % [line, str(u["hint"])]
 
 
+## The town the heir stands in, by name ("" outside one): within its wall, or on its ground. A home town or one of the far world's.
+func town_here() -> String:
+	if space != "world":
+		return ""
+	for place in GameWalls.walled():
+		if GameWalls.inside(str(place), heir):
+			return str(GameWorld.place(str(place)).get("name", ""))
+	for place in GameWalls.far_walled():
+		if GameWalls.inside(str(place), heir):
+			return str(GameSpaces.space(GameSpaces.of_place(str(place))).get("name", ""))
+	var area := GameSpaces.space(GameSpaces.at_tile(heir.x, heir.y))
+	var id := str(area.get("place", ""))
+	if bool(area.get("far", false)) or str(GameWorld.place(id).get("type", "")) == "town":
+		return str(area.get("name", ""))
+	return ""
+
+
+## What the nearby map says under its picture: the place line, else the town the heir is in, else that it is open ground.
+func ground_line() -> String:
+	var line := place_line()
+	if line != "":
+		return line
+	var town := town_here()
+	return _text("open_ground") if town == "" else _text("in_town", {"place": town})
+
+
 ## Whether the heir can step onto a tile: a neighbour in the open world, dry and not blocked (a tree, a rock outcrop, a wall).
 func can_step(dx: int, dz: int) -> Dictionary:
 	if absi(dx) > 1 or absi(dz) > 1 or (dx == 0 and dz == 0):

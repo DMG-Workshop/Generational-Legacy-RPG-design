@@ -1351,6 +1351,7 @@ func _interior(what: String) -> void:
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
+	scr._refresh_panes()   # (they follow a timer, stopped here)
 	scr.queue_redraw()
 	await _frames(2)
 	scr.overlay.queue_redraw()
@@ -1405,10 +1406,12 @@ func _dungeon(what: String) -> void:
 	if kept and what.begins_with("dungeon:"):   # (the creatures of the dungeon out of the way, to see the heir's own)
 		scr.sb.denizens = []
 		scr.sb.walkers_in()
+	scr.sb.landed += 1   # set down here: the view is drawn whole, as after a flight (not a few chunks a frame)
 	scr.camera.snap_to(Vector2(scr.sb.heir) + Vector2(0.5, 0.5))   # (the view on the heir at once, not gliding from the door)
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
+	scr._refresh_panes()   # (they follow a timer, stopped here)
 	scr.queue_redraw()
 	await _frames(2)
 	scr.overlay.queue_redraw()
@@ -1461,6 +1464,7 @@ func _cave(n: int) -> void:
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
+	scr._refresh_panes()   # (they follow a timer, stopped here)
 	scr.queue_redraw()
 	await _frames(2)
 	scr.overlay.queue_redraw()
@@ -1507,6 +1511,7 @@ func _mine(levels: int) -> void:
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
+	scr._refresh_panes()   # (they follow a timer, stopped here)
 	scr.queue_redraw()
 	await _frames(2)
 	scr.overlay.queue_redraw()
