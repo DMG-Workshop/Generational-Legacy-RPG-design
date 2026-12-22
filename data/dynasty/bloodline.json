@@ -152,6 +152,7 @@
     "kin_twin_gift": "{name}, {heir}'s twin, sends {gold} gold and a potion.",
     "kin_return": "{name} comes home from wandering with {gold} gold.",
 
+    "twin_born": "{name} and {twin} are twins: they share the same blood and traits.",
     "twin_title": "Twins",
     "twin_mark": "twin of {name}",
     "twin_choice": "{name} is {heir}'s twin. Keep them close, or let them go?",

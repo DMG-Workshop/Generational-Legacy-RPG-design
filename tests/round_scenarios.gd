@@ -18,6 +18,7 @@ const GUARD := 300
 static func make(seed_val: int, cls: String, n: int, kind: String) -> GameDynasty:
 	GameData.load_all()
 	var d := GameDynasty.new_game(seed_val, "Tess", cls, "faetouched", "human")
+	d.family_gen = 0   # likewise (see live): a fight that kills the heir would add their gear and the next one's grief
 	d.pending_event = {}
 	var level := 12 + seed_val % 23
 	d.heir.level = level
@@ -53,11 +54,12 @@ static func key(mode: String, seed_val: int, cls: String, n: int, kind: String) 
 	return "%s|%d|%s|%d|%s" % [mode, seed_val, cls, n, kind]
 
 
-## Removes the "sex" keys (see GameSex), the "delve_gen", "town_gen", "world_gen" and "far_gen" keys and empty "companion_id" keys from a save snapshot, in place: it changes no play, and it must
+## Removes the "sex" keys (see GameSex), the "family_gen", "delve_gen", "town_gen", "world_gen" and "far_gen" keys and empty "companion_id" keys from a save snapshot, in place: it changes no play, and it must
 ## not copy the snapshot, because a save's lists are shared with the game and the golden digests depend on that.
 static func drop_sex(v: Variant) -> Variant:
 	if typeof(v) == TYPE_DICTIONARY:
 		v.erase("sex")
+		v.erase("family_gen")  # which family rules the house lives by (GameKin.FAMILY_GEN): a version mark; what the rules do is in the snapshot
 		v.erase("delve_gen")   # how the world's dungeons are laid out (GameDungeonPlan): no play reads it, the digests were taken before it
 		v.erase("town_gen")    # how the world's towns are laid out (GameTownPlan): likewise
 		v.erase("world_gen")   # how the home map is laid out (GameWorldGen.use_world): the digests were taken before it
@@ -226,10 +228,12 @@ static func flee_now(b: GameBattle, seed_val: int) -> bool:
 	return (b.turn + seed_val) % 4 != 3
 
 
-## A few lives of the autopilot: the whole save after each generation.
+## A few lives of the autopilot: the whole save after each generation. The digests were taken before the family rules
+## (GameKin.FAMILY_GEN), so these houses live without them, as a save from before does; test_game_bloodline.gd holds the new rules.
 static func live(seed_val: int) -> Dictionary:
 	GameData.load_all()
 	var d := GameDynasty.new_game(seed_val, "Tess", CLASSES[seed_val % CLASSES.size()], "faetouched", "human")
+	d.family_gen = 0
 	var shots: Array = []
 	var gens := 0
 	while gens < 3 and d.state != "ended":

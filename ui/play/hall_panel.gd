@@ -113,6 +113,11 @@ func _portrait(p: Dictionary) -> Control:
 			var l := _wrapped(Kit.label(str(p[k]), 12, Kit.dim()))
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(l)
+	for line in p.get("carried", []):   # what the dead heir had on them (GameHall.carried_lines)
+		var c := _wrapped(Kit.label(str(line), 11, Kit.dim()))
+		c.name = "Carried"
+		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(c)
 	return panel
 
 

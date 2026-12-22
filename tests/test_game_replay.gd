@@ -33,6 +33,7 @@ func _run() -> void:
 	test_refusals()
 	test_damaged()
 	test_plain_fixture()
+	test_family_rules_replay()
 	test_hard_replays()
 	test_damaged_hard()
 	test_house_differs()
@@ -259,14 +260,31 @@ const HARD_SETS := [
 ## tools/replay.gd on the commit before this change, and must still be the same text and play.
 func test_plain_fixture() -> void:
 	var fixture := FileAccess.get_file_as_string("res://tests/fixtures/replay_plain.txt")
-	var rec := GameReplay.begin(1, "Tess", "warrior", GameData.traits_in(["bloodline"])[1 % GameData.traits_in(["bloodline"]).size()], "human")
+	var rec := _before_family_rules(GameReplay.begin(1, "Tess", "warrior", GameData.traits_in(["bloodline"])[1 % GameData.traits_in(["bloodline"]).size()], "human"))
 	rec.bot_on(120)
 	ok(rec.to_text() == fixture, "a plain replay is byte-identical to the one from before options were recorded")
 	ok(not rec.to_dict()["start"].has("hard"), "and its start holds no hard-mode entry")
 	ok(GameReplay.play(GameReplay.from_text(fixture)["replay"])["ok"], "the old replay still plays")
-	var none := GameReplay.begin(1, "Tess", "warrior", GameData.traits_in(["bloodline"])[1 % GameData.traits_in(["bloodline"]).size()], "human", GameSex.MALE, 25, {"permadeath": false})
+	var none := _before_family_rules(GameReplay.begin(1, "Tess", "warrior", GameData.traits_in(["bloodline"])[1 % GameData.traits_in(["bloodline"]).size()], "human", GameSex.MALE, 25, {"permadeath": false}))
 	none.bot_on(120)
 	ok(none.to_text() == fixture, "options that are all off record nothing: the text is the same")
+
+
+## The recording as one made before the family rules (GameKin.FAMILY_GEN): its start says nothing of them.
+func _before_family_rules(r: GameReplay) -> GameReplay:
+	r.start.erase("family_gen")
+	r.dynasty.family_gen = 0
+	return r
+
+
+## A new recording says which family rules it ran under, and plays back under them through a succession.
+func test_family_rules_replay() -> void:
+	var rec := GameReplay.begin(1, "Tess", "warrior", GameData.traits_in(["bloodline"])[1], "human")
+	rec.bot_on(600)
+	ok(int(rec.to_dict()["start"].get("family_gen", 0)) == GameKin.FAMILY_GEN, "a new replay records the family rules")
+	ok(rec.dynasty.gen > 1, "it lived past a succession (generation %d)" % rec.dynasty.gen)
+	var back := GameReplay.play(GameReplay.from_text(rec.to_text())["replay"])
+	ok(back["ok"] and back["dynasty"].family_gen == GameKin.FAMILY_GEN, "and plays back the same: %s" % str(back.get("error", "")))
 
 
 ## A house founded with each set of options records them, plays back to the same fingerprint and is that house.

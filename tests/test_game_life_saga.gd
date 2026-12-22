@@ -1,5 +1,6 @@
 ## A life's course, the house's saga, elemental surfaces and Legacy Arts (roadmap items 81-99). Each starts from a choice on a screen,
-## rolls on keyed dice, saves only when set and loads clean from old or damaged saves; the autopilot never meets any of it, and a fight
+## rolls on keyed dice, saves only when set and loads clean from old or damaged saves; the autopilot never meets any of it (in a new house its heirs do grieve a
+## death, GameKin.FAMILY_GEN, and nothing else), and a fight
 ## without a surface multiplies by exactly 1.
 ## Run: godot --headless --path . -s res://tests/test_game_life_saga.gd
 extends SceneTree
@@ -405,24 +406,37 @@ func test_save() -> void:
 
 
 func test_autopilot_untouched() -> void:
-	var d := GameDynasty.new_game(3, "Bot", "warrior", "faetouched", "human")
-	d.pending_event = {}
-	var bot := GameBot.new()
-	var guard := 0
-	var touched := false
-	while d.gen < 4 and guard < 4000 and d.state != "ended":
-		guard += 1
-		if d.state == "succession":
-			GameBot.choose_best(d)   # the autopilot picks the next heir, so the run spans the generations it names
-		else:
-			bot.step(d)
-		touched = touched or d.heir.to_dict().has("life")
-	# the heir's own `life` (GameLife) and the saga; a death echo keyed "life" ("lived a celebrated life") is not GameLife
-	var saved := d.to_dict()
-	for c in saved.get("candidates", []):
-		touched = touched or (c as Dictionary).has("life")
-	ok(d.gen >= 4 or d.state == "ended", "the autopilot lives on through the generations (gen %d, %s)" % [d.gen, d.state])
-	ok(d.saga.is_empty() and not touched and not (saved["heir"] as Dictionary).has("life"), "the autopilot meets none of it in %d generations" % d.gen)
+	for rules in [0, GameKin.FAMILY_GEN]:   # a house from before the family rules, and a new one, whose heirs grieve a death
+		var d := GameDynasty.new_game(3, "Bot", "warrior", "faetouched", "human")
+		d.family_gen = rules
+		d.pending_event = {}
+		var bot := GameBot.new()
+		var guard := 0
+		var touched := false
+		while d.gen < 4 and guard < 4000 and d.state != "ended":
+			guard += 1
+			if d.state == "succession":
+				GameBot.choose_best(d)   # the autopilot picks the next heir, so the run spans the generations it names
+			else:
+				bot.step(d)
+			touched = touched or _met_life(d.heir.to_dict(), rules)
+		# the heir's own `life` (GameLife) and the saga; a death echo keyed "life" ("lived a celebrated life") is not GameLife
+		var saved := d.to_dict()
+		for c in saved.get("candidates", []):
+			touched = touched or (c as Dictionary).has("life")
+		ok(d.gen >= 4 or d.state == "ended", "the autopilot lives on through the generations (gen %d, %s)" % [d.gen, d.state])
+		ok(d.saga.is_empty() and not touched and not _met_life(saved["heir"], rules), "the autopilot meets none of it in %d generations (family_gen %d)" % [d.gen, rules])
+
+
+## Whether a saved heir holds any part of GameLife; under the family rules a grief alone does not count.
+func _met_life(heir: Dictionary, rules: int) -> bool:
+	if not heir.has("life"):
+		return false
+	var life: Dictionary = (heir["life"] as Dictionary).duplicate()
+	if rules > 0:
+		life.erase("grief")
+		return not life.is_empty()
+	return true
 
 
 func test_panels() -> void:

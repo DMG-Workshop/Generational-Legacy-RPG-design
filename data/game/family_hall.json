@@ -16,6 +16,7 @@
     "trouble_cap_per_call": 1,
     "peace_cost_share": 0.2,
     "peace_cost_min": 60,
+    "carried_pack_shown": 4,
     "timeline_max": 400
   },
   "wedding": [
@@ -64,6 +65,11 @@
     "risk_mid": "May hold a grudge if passed over",
     "risk_high": "Will hold a grudge if passed over",
     "hall_title": "The Family Hall of House {house}",
+    "carried_worn": "Wore: {items}",
+    "carried_pack": "Carried: {items}",
+    "carried_many": "{n}x {item}",
+    "carried_more": "{n} more kinds",
+    "carried_potions": "{n} potions",
     "hall_portraits": "The family",
     "hall_wall": "Heirlooms on the wall",
     "hall_wall_empty": "The wall is bare. Slay a legend to hang its heirloom here.",

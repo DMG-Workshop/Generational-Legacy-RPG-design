@@ -46,6 +46,8 @@ func _build() -> void:
 	_line(GameLife.strain_line(h), not h.life.has("strain"))
 	if h.life.has("strain"):
 		_button(GameLife.text("counsel", {"gold": GameText.num(int(GameLife.setting("counsel_cost")))}), func(): _act(GameLife.counsel(d)), GameLife.counsel_error(d), "", GameLife.text("counsel_tip"))
+	if GameLife.grief_line(h) != "":
+		_line(GameLife.grief_line(h))
 	_heading(GameLife.text("ambition_heading"))
 	var amb := GameLife.ambition_state(d)
 	if amb.is_empty():
