@@ -1,5 +1,5 @@
 {
-  "note": "Rival families (core/game/game_rivals.gd, checked by tools/check_data.gd). `count` other houses share the world with the dynasty. Everything about them is a pure function of the dynasty's seed, the generation and the day, worked out with keyed hashes: they draw no die from the dynasty's own dice, so no existing fight, hunt or save changes. A rival's `focus` (legends, towns or guild) says what it races the house for. In each Age a rival chases a legend with `chase_percent` (and claims it up to `legend_spread` generations after the legend first walks), chases one town of `towns` or founds its guild in a cycle of `claim_cycle` generations (an Age is far longer), claiming it at some generation of that cycle. A goal that races a claim pays more before the claim (`first_mult`) and less after (`contested_mult`) (data/dynasty/goals.json). A rival also takes a board notice in a generation with `quest_percent` (turning that notice in earns `beat_gold`, scaled by the generation, and a record of the win), and is met in a town (by a hash of the day, held for `meet_span_days`) with `meet_percent`. Every `heads_change` generations a rival has a new head. Renown (generations x `renown_per_gen` plus a keyed spread, against the house's milestones, legends and goals) decides whether a rival is ahead of or behind the house when they meet.",
+  "note": "Rival families (core/game/game_rivals.gd, checked by tools/check_data.gd). `count` other houses share the world with the dynasty. Everything about them is a pure function of the dynasty's seed, the generation and the day, worked out with keyed hashes: they draw no die from the dynasty's own dice, so no existing fight, hunt or save changes. A rival's `focus` (legends, towns or guild) says what it races the house for. In each Age a rival chases a legend with `chase_percent` (and claims it up to `legend_spread` generations after the legend first walks), chases one town of `towns` or founds its guild in a cycle of `claim_cycle` generations (an Age is far longer), claiming it at some generation of that cycle. A goal that races a claim pays more before the claim (`first_mult`) and less after (`contested_mult`) (data/dynasty/goals.json). A rival also takes a board notice in a generation with `quest_percent` (turning that notice in earns `beat_gold`, scaled by the generation, and a record of the win), and is met in a town (by a hash of the day, held for `meet_span_days`) with `meet_percent`. Every `heads_change` generations a rival has a new head. Renown (generations x `renown_per_gen` plus a keyed spread, against the house's milestones, legends and goals) decides whether a rival is ahead of or behind the house when they meet. How a rival feels about the family (-100 to 100, 0 indifferent; houses founded since family_gen 2): losing a notice to it adds `notice_feel`, losing a goal `goal_feel`, being outshone `envy_feel` and a marriage `kin_feel`; a gift of `gift_gold` (scaled by the generation) adds `gift_feel` up to `gift_top`; every year eases it by `feel_ease`. At `raid_below` or worse the house may set out to raid the home with `raid_yearly` (told a year ahead, at most once in `raid_rest_years`; core/game/game_raids.gd); after the raid it feels `raid_held_feel` or `raid_taken_feel` better.",
   "settings": {
     "count": 2,
     "chase_percent": 60,
@@ -14,6 +14,19 @@
     "heads_change": 3,
     "renown_per_gen": 2.0,
     "renown_spread": 8,
+    "feel_ease": 1,
+    "envy_feel": -10,
+    "kin_feel": 60,
+    "notice_feel": -8,
+    "goal_feel": -20,
+    "raid_below": -40,
+    "raid_yearly": 0.12,
+    "raid_rest_years": 12,
+    "raid_held_feel": 10,
+    "raid_taken_feel": 25,
+    "gift_gold": 60,
+    "gift_feel": 20,
+    "gift_top": 20,
     "renown_house": {"milestone": 2.0, "legend": 3.0, "goal": 4.0},
     "towns": ["hearthmere", "kingshold", "ironford", "brinehaven"],
     "foci": ["legends", "towns", "guild"]
@@ -37,7 +50,25 @@
     "quest_rival": "{house} is also after this notice.",
     "quest_beat": "{heir} beat {house} to \"{title}\": {gold} gold more.",
     "quest_count": "{n} notices won from rivals",
-    "no_rivals": "No other house walks the world."
+    "no_rivals": "No other house walks the world.",
+    "feel_hostile": "hostile",
+    "feel_strained": "strained",
+    "feel_cool": "cool",
+    "feel_warm": "warm",
+    "feel_line": "Relations are {word} ({n}). {reason}",
+    "why_envy": "They envy how your name has grown.",
+    "why_notice": "You took work from under their noses.",
+    "why_goal": "You reached a goal they had set their hearts on.",
+    "why_blood": "Blood was spilled between your houses.",
+    "shift_better": "{house} bears you less ill will",
+    "shift_worse": "{house} bears you more ill will",
+    "some_house": "a rival house",
+    "threat_line": "They are gathering riders against your home, and may come within the year. A gift may turn them back.",
+    "gift_button": "Send a gift ({gold} gold)",
+    "gift_sent": "{heir} sends {house} a gift of {gold} gold. It is well received.",
+    "gift_enough": "{house} is content, and wants nothing more of you.",
+    "gift_poor": "A gift worth sending costs {gold} gold.",
+    "gift_no_one": "There is no one to send a gift to."
   },
   "stance_lines": {
     "ahead": [

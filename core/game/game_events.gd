@@ -10,7 +10,7 @@
 ## race, class, item (one or a list), flag (+ reason), min_level, min_gold, any, reason},
 ## check {attr, dc, bonus_if [{race|class|trait, value}]}, outcomes {crit_success, success,
 ## failure, crit_failure} or {always}. Outcome: EFFECT_KEYS. Texts may use {heir} {house} {place}
-## {founder} {generations} (since the founder) {ancestor}. validate() lists anything wrong with the data.
+## {founder} {generations} (since the founder) {ancestor}, and on a rival house's raid {rival} and {reason}. validate() lists anything wrong with the data.
 class_name GameEvents
 extends RefCounted
 
@@ -68,7 +68,7 @@ static func attr_label(attr: String) -> String:
 
 
 const ATTR_IDS := ["str", "mag", "agi", "vit", "persuasion", "stealth", "theft", "intimidation", "luck", "prophecy_strength", "healing_power", "glamour_sight", "divine_magic_power", "dark_magic_power", "element_power", "craft_quality"]   # the checks an event may roll (their labels are in the catalog, attr_label)
-const EFFECT_KEYS := ["text", "gold", "xp", "hp_pct", "potions", "add_trait", "remove_trait", "flag", "item", "echo", "fate", "years", "fight", "find", "defend", "gate"]
+const EFFECT_KEYS := ["text", "gold", "xp", "hp_pct", "potions", "add_trait", "remove_trait", "flag", "item", "echo", "fate", "years", "fight", "find", "defend", "gate", "relation"]
 const SEEN := "event_seen_"   # once-only events: generation they were last seen
 const LAST := "event_last_"   # repeatable events: generation they last happened
 
@@ -94,6 +94,8 @@ static func current(d: GameDynasty) -> Dictionary:
 static func fill(d: GameDynasty, text: String) -> String:
 	var place: Dictionary = GameWorld.place(str(d.pending_event.get("place", d.world.location)))
 	var founder: String = str(d.history[0]["name"]) if not d.history.is_empty() else d.heir.full_name()
+	if text.contains("{rival}") or text.contains("{reason}"):   # a rival house's raid (GameRaids)
+		text = text.replace("{rival}", GameRivals.house_of_raid(d)).replace("{reason}", str(d.pending_event.get("reason", GameRivals.text("why_envy"))))
 	return text.replace("{heir}", d.heir.name).replace("{house}", d.dynasty_name).replace("{founder}", founder) \
 		.replace("{generations}", GameAges.count(d.gen - 1, "generation")) \
 		.replace("{place}", str(place.get("name", ""))).replace("{ancestor}", str(d.pending_event.get("ancestor", GameMessages.text("life", "your_forebears"))))
@@ -614,6 +616,8 @@ static func _apply(d: GameDynasty, ev: Dictionary, o: Dictionary, msgs: Array) -
 		for l in GameRaids.defend(d, str(o["defend"])):
 			msgs.append(str(l["t"]))
 			fx.append(l)
+	if o.has("relation") and str(d.pending_event.get("rival", "")) != "":   # how the rival house that raids takes it (GameRivals)
+		fx.append_array(GameRivals.shift(d, str(d.pending_event["rival"]), int(o["relation"]), "blood" if int(o["relation"]) < 0 else ""))
 	if o.has("find"):   # young taken in: the choice's own check was the roll (see GameFinding.take)
 		for line in GameFinding.take(d, o["find"].get("species", []), "event_" + str(ev.get("id", ""))):
 			msgs.append(line)
@@ -906,6 +910,8 @@ static func validate() -> Array:
 					errs.append("%s/%s: gate names '%s', which is not a realm with a gate" % [where, k, o["gate"]])
 				if o.has("defend") and not GameRaids.data()["kinds"].has(str(o["defend"])):
 					errs.append("%s/%s: defend names '%s', which is not a kind of raid" % [where, k, o["defend"]])
+				if o.has("relation") and (not GameLoad.is_num(o["relation"]) or not ev.get("raid", false)):
+					errs.append("%s/%s: relation is a number, on a rival house's raid" % [where, k])
 				if o.has("find"):
 					var sp: Variant = o["find"].get("species") if typeof(o["find"]) == TYPE_DICTIONARY else null
 					if typeof(sp) != TYPE_ARRAY or (sp as Array).is_empty():

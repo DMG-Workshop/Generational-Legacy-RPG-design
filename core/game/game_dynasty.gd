@@ -974,6 +974,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 		party.on_years(self, years, msgs)
 	GameRanch.on_years(self, years, msgs)
 	GameRaiseDead.on_years(self, years, msgs)   # a raised body whose years are up crumbles (nothing with none)
+	GameRivals.on_years(self, years)   # a rival house's feeling eases (nothing with none)
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided
 	GameMount.sync(self)   # a horse grown old, unhappy or lost to a raid carries as it now is
 	GameGrudges.on_years(self, years, msgs)   # a passed-over heir may make trouble (only once the player has passed one over)

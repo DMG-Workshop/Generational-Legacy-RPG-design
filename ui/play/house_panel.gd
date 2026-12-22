@@ -46,6 +46,12 @@ func _build(column: float) -> void:
 	var note := Kit.label("Gold: %s. The house is kept by the dynasty, so every heir after this one has what is built here." % GameText.num(dynasty.heir.gold), 15, Kit.dim())
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.add_child(note)
+	var stand := GameRaids.defence_line(dynasty)   # who and what stands against raids ("" for a house from before the rule)
+	if stand != "":
+		var l := PanelSkin.label(self, stand, 15, Kit.TEXT)
+		l.name = "Defence"
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_child(l)
 	for track in GameHouse.TRACKS:
 		_body.add_child(_row(track, column))
 	var shop := Kit.button("Workshop: make things, break up gear", func(): _workshop(), Vector2(column, 48))
