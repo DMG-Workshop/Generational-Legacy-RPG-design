@@ -45,6 +45,7 @@ func _run() -> void:
 	ok(World3DView.validate().is_empty(), "the 2.5D view's data is sound: %s" % str(World3DView.validate()))
 	GraphicsSettings.set_preset("high")
 	test_trees()
+	test_cards_apart()
 	await test_nodes_and_decor()
 	await test_hole()
 	await test_lights()
@@ -100,6 +101,44 @@ func _forest_chunk(d: GameDynasty) -> Vector2i:
 				if int(m["faces"]["tree"]) >= 3:
 					return c
 	return Vector2i(999999, 999999)
+
+
+## No two trees that overlap on the screen stand in one plane, whichever chunks they are in: which is in front is then the depth's to say, never the
+## order the chunks were built in (a chunk built again swapped the trees at its edge with its neighbour's, and a screenshot differed run to run).
+func test_cards_apart() -> void:
+	var d := _house()
+	var c := _forest_chunk(d)
+	var v: World3DView = World3DView.new()
+	v.setup(d)
+	var inv := v.view_basis.inverse()
+	var toward := Vector3(v.view_basis.z.x, 0.0, v.view_basis.z.z).normalized()
+	var cards: Array = []   # [its rectangle in the camera's plane, how far its plane stands toward the camera, its chunk]
+	for dz in 3:
+		for dx in 3:
+			var m: Dictionary = v.chunk_meshes(c + Vector2i(dx - 1, dz - 1))
+			if m["trees"] == null:
+				continue
+			var pts: PackedVector3Array = (m["trees"] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for i in range(0, pts.size(), 6):
+				var a := inv * pts[i]        # (its top left, and its bottom right two corners on)
+				var b := inv * pts[i + 2]
+				cards.append([Rect2(minf(a.x, b.x), minf(a.y, b.y), absf(a.x - b.x), absf(a.y - b.y)), pts[i].dot(toward), Vector2i(dx, dz)])
+	var pairs := 0
+	var across := 0
+	var least := INF
+	for i in cards.size():
+		for j in range(i + 1, cards.size()):
+			var gap := absf(float(cards[i][1]) - float(cards[j][1]))
+			if gap < 0.3 and (cards[i][0] as Rect2).intersects(cards[j][0]):   # (the same diagonal: the next is 0.7 of a tile away)
+				pairs += 1
+				across += 1 if cards[i][2] != cards[j][2] else 0
+				least = minf(least, gap)
+	ok(pairs > 0 and across > 0, "trees of one diagonal overlap in the forest (%d pairs of %d trees, %d of them across two chunks)" % [pairs, cards.size(), across])
+	ok(least >= 0.001, "and none stands in another's plane (the nearest two %.5f apart)" % least)
+	ok(World3DView.CARD_STEP * float(World3DView.CARD_HALF) < 0.1, "the steps stay far under the space between two diagonals")
+	var at := inv * v._apart(40)
+	ok(absf(at.x) < 0.00001 and absf(at.y) < 0.00001, "and move no picture on the screen")
+	v.free()
 
 
 func test_trees() -> void:

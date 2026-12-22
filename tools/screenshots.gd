@@ -62,10 +62,13 @@ const SHOTS := [
 	["battle_swamp", DESKTOP, false, "battle:mirefen"],
 	["town", DESKTOP, false, "town"],
 	["river", DESKTOP, false, "river"],
+	["lake", DESKTOP, false, "lake"],
 	["gate", DESKTOP, false, "gate"],
 	["cave_mouth", DESKTOP, false, "mouth"],
 	["town_25d", DESKTOP, false, "world25d"],
 	["gate_25d", DESKTOP, false, "world25d_gate"],
+	["river_25d", DESKTOP, false, "world25d_river"],
+	["far_town", DESKTOP, false, "far_town"],
 	["old_save_town", DESKTOP, false, "oldsave:town"],
 	["old_save_gate", DESKTOP, false, "oldsave:gate"],
 	["old_save_river", DESKTOP, false, "oldsave:river"],
@@ -105,7 +108,7 @@ const LOOK_SHOTS := [
 	["walk_ask", DESKTOP, false, "walkask"],
 	["walk_ask_phone", PHONE, true, "walkask"],
 	["walk_arrived", DESKTOP, false, "walkarrived"],
-	["far_town", DESKTOP, false, "far_town"],
+	["lake_25d", DESKTOP, false, "world25d_lake"],
 	["far_town_25d", DESKTOP, false, "far_town25d"],
 	["far_wilds", DESKTOP, false, "far_wilds"],
 	["world_airship", DESKTOP, false, "airship"],
@@ -144,7 +147,6 @@ const LOOK_SHOTS := [
 	["death_summary_phone", PHONE, true, "death"],
 	["drops", DESKTOP, false, "drops"],
 	["world_25d", DESKTOP, false, "world25d"],
-	["world_25d_hills", DESKTOP, false, "world25d_hills"],
 	["world_25d_night", DESKTOP, false, "world25d_night"],
 	["world_25d_fog_night", DESKTOP, false, "world25d_fog_night"],
 	["world_25d_fog", DESKTOP, false, "world25d_fog"],
@@ -456,8 +458,8 @@ func _screen(what: String) -> void:
 				d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
 				app.current._process(0.0)
 				await _frames(2)
-		"world25d_hills":   # (look-only) the 2.5D view in the hills beside a river, for the cliffs and the water
-			await _open_world("river")
+		"world25d_river", "world25d_lake":   # the 2.5D view beside the river (its fords, the cliffs, the town's wall behind) or (look-only) the lake
+			await _open_world(what.trim_prefix("world25d_"))
 		"mouth", "mouth_mine":   # the heir a few tiles from the nearest cave mouth to Hearthmere (GameDelve's), or (look-only: `show=mouth_mine`) with an adit and a shaft opened beside it
 			await _open_world(what)
 		"world25d_forest", "world25d_snow", "world25d_rain":   # (look-only, batch 3) the 2.5D view in a forest, the tundra in snow, the swamp in rain
@@ -553,7 +555,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -818,6 +820,7 @@ func _screen(what: String) -> void:
 func _settle(scr: Control, cap: int = 240) -> void:
 	for i in cap:
 		GameChunkStream.finish()
+		GameFarPlaces.settle()   # (far from home the blocks round the heir's own come in over the next frames)
 		scr.sb.creatures.clear()   # (no creature may come in while it fills)
 		scr._hud_wait = 0.0   # (the goals and the panes are worked out again for the new place: no time passes here)
 		scr._process(0.0)
@@ -861,13 +864,24 @@ static func aim_outdoors(d: GameDynasty) -> Vector2i:
 
 ## A tile of dry ground by the nearest river to Hearthmere that is not in its wall (NOWHERE if there is no river within `reach` tiles).
 static func aim_river(d: GameDynasty, reach: int = 120) -> Vector2i:
+	return aim_water(d, "river", reach)
+
+
+## A tile of dry ground by the nearest lake to Hearthmere (NOWHERE if there is none within `reach` tiles; seed 77's is 114 off).
+static func aim_lake(d: GameDynasty, reach: int = 200) -> Vector2i:
+	return aim_water(d, "lake", reach, 2)
+
+
+## A tile of dry ground by the nearest water of a kind (GameWorldGen.body_at's: "river", "lake") to Hearthmere that is not in its wall
+## (NOWHERE if there is none within `reach` tiles), dry for `room` tiles all round (the companions beside the heir).
+static func aim_water(d: GameDynasty, body: String, reach: int, room: int = 0) -> Vector2i:
 	var home := GameTravel.anchor_tile("hearthmere")
 	var best := GameWorldGen.NOWHERE
 	var best_d := 1.0e18
 	for dz in range(-reach, reach + 1, 2):
 		for dx in range(-reach, reach + 1, 2):
 			var dist := Vector2(dx, dz).length()
-			if dist < best_d and dist > GameWalls.radius("hearthmere") + 8.0 and GameWorldGen.body_at(d.seed_value, home.x + dx, home.y + dz) == "river":
+			if dist < best_d and dist > GameWalls.radius("hearthmere") + 8.0 and GameWorldGen.body_at(d.seed_value, home.x + dx, home.y + dz) == body:
 				best = Vector2i(home.x + dx, home.y + dz)
 				best_d = dist
 	if GameWorldGen.is_nowhere(best):
@@ -875,9 +889,43 @@ static func aim_river(d: GameDynasty, reach: int = 120) -> Vector2i:
 	for r in range(2, 9):   # the nearest dry tile, a few tiles from the water
 		for dz in range(-r, r + 1):
 			for dx in range(-r, r + 1):
-				if maxi(absi(dx), absi(dz)) == r and not GameWorldGen.tile(d, best.x + dx, best.y + dz)["water"]:
+				if maxi(absi(dx), absi(dz)) == r and _dry_round(d, best + Vector2i(dx, dz), room):
 					return best + Vector2i(dx, dz)
 	return best
+
+
+## Whether a tile and those within `room` of it are dry.
+static func _dry_round(d: GameDynasty, at: Vector2i, room: int) -> bool:
+	for z in range(at.y - room, at.y + room + 1):
+		for x in range(at.x - room, at.x + room + 1):
+			if GameWorldGen.tile(d, x, z)["water"]:
+				return false
+	return true
+
+
+## A place of a kind ("town", "wilds") of the far world, from GameFarPlaces' own blocks: the first found in the rings of blocks round the home map
+## from `from` blocks out (12 of 640 tiles: 7,000 tiles from home and more) to `to`; {} if there is none. A town must be a walled one as the seed lays it
+## out (its plan has a wall and a gate whose way out is north, which `gate` keeps in the world's tiles as GameWalls.gates does), so never a ruin's
+## ground nor a town with no plan. {place, gate}.
+static func aim_far(d: GameDynasty, kind: String, from: int = 12, to: int = 20) -> Dictionary:
+	for r in range(from, to + 1):
+		for bz in range(-r, r + 1):
+			for bx in range(-r, r + 1):
+				var b := Vector2i(bx, bz)
+				if maxi(absi(bx), absi(bz)) != r or not GameFarPlaces.exists(b):
+					continue
+				for p in GameFarPlaces.places_of(d.seed_value, b):
+					if str(p["type"]) != kind:
+						continue
+					if kind != "town":
+						return {"place": p, "gate": {}}
+					var plan := GameFarPlaces.plan_of(p)
+					if (plan.get("wall", {}) as Dictionary).is_empty():
+						continue
+					for g in plan["gates"]:
+						if (g["dir"] as Vector2i) == Vector2i(0, -1):
+							return {"place": p, "gate": g}
+	return {}
 
 
 ## The cave mouth nearest Hearthmere (NOWHERE if there is none within `reach` tiles).
@@ -922,6 +970,8 @@ func _open_world(what: String) -> void:
 		spot = aim_outdoors(d)
 		if what == "river":
 			spot = aim_river(d)
+		if what == "lake":
+			spot = aim_lake(d)
 
 	if WILDS_SPOTS.has(what):
 		var wa := GameWorldGen.anchor(str(WILDS_SPOTS[what][0]))
@@ -983,13 +1033,11 @@ func _open_world(what: String) -> void:
 				break
 		for r in ([] if what.begins_with("boat") else [["fish_perch", 22.0, "fair"], ["fish_perch", 31.5, "fine"], ["fish_trout", 40.0, "fine"], ["fish_carp", 62.0, "fair"], ["fish_eel", 70.0, "fair"], ["fish_minnow", 6.0, "fair"]]):
 			GameFishing.land(d, {"item": r[0], "cm": r[1], "size": r[2]})
-	if what.begins_with("far_"):   # (look-only) a town of the far world (the first of seed's blocks), or its wilds: the heir in the street, 8,000 tiles from home
-		var kind := "town" if what.begins_with("far_town") else "wilds"
-		for i in 900:
-			var fb := Vector2i(-30 + i % 30, -30 + i / 30)
-			for p in GameFarPlaces.places_of(d.seed_value, fb):
-				if str(p["type"]) == kind and spot == Vector2i(143, 206):
-					spot = Vector2i(int(p["x"]), int(p["z"]) + (7 if kind == "town" else 4))
+	if what.begins_with("far_"):   # a walled town of the far world, over 7,000 tiles from home, the heir inside its north gate, or (look-only) its wilds
+		var far := aim_far(d, "town" if what.begins_with("far_town") else "wilds")
+		var p: Dictionary = far["place"]
+		var g: Dictionary = far["gate"]
+		spot = Vector2i(int(p["x"]), int(p["z"])) + (Vector2i(0, 4) if g.is_empty() else (g["inner"] as Vector2i) - (g["dir"] as Vector2i) * 5)
 	d.world.visit("hearthmere")
 	app.show_sandbox()
 	await _frames(3)
