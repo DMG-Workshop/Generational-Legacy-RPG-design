@@ -10,7 +10,7 @@
 class_name GameDeadWalk
 extends RefCounted
 
-const STAND := ["reach", "search", "apart", "road_gap", "gate_gap", "post_gap", "wall_gap", "leave_margin", "walk_max", "walk_slack"]
+const STAND := ["reach", "search", "apart", "road_gap", "gate_gap", "post_gap", "wall_gap", "sight_gap", "sight_rise", "leave_margin", "walk_max", "walk_slack"]
 
 
 static func setting(key: String) -> float:
@@ -90,7 +90,8 @@ static func _from(place: String, gate: Dictionary, near: Vector2i) -> Vector2i:
 
 ## The tile the dead one `id` waits on outside `place` for a heir who came in near `near`, clear of the `taken` tiles, or NOWHERE when there
 ## is no such ground: of the tiles a walker reaches from the gate within `reach` tiles that may be stood on (`_free`), the one with the
-## lowest hash of the seed, the town, the gate, the dead one and the tile; if there is none, the same within `search` tiles.
+## fewest things before it to hide it (`_hidden`), and of those the lowest hash of the seed, the town, the gate, the dead one and the tile;
+## if there is none, the nearest within `search` tiles.
 static func spot(d: GameDynasty, place: String, near: Vector2i, id: int, taken: Array, walkable: Callable) -> Vector2i:
 	if GameWorldGen.anchor(place).is_empty():
 		return GameWorldGen.NOWHERE
@@ -112,6 +113,8 @@ static func spot(d: GameDynasty, place: String, near: Vector2i, id: int, taken: 
 		var dist := Vector2(t - from).length()
 		if dist <= setting("reach"):
 			var h := float(hash([d.seed_value, "dead_wait", place, key, id, t.x, t.y]))
+			if h < best_h:
+				h += 1.0e10 * float(_hidden(d, t, walkable))
 			if h < best_h and _free(d, place, walled, t, taken):
 				best_h = h
 				best = t
@@ -128,6 +131,21 @@ static func spot(d: GameDynasty, place: String, near: Vector2i, id: int, taken: 
 			if _outside(place, walled, n) and bool(walkable.call(float(n.x) + 0.5, float(n.y) + 0.5)):
 				queue.append(n)
 	return best if not GameWorldGen.is_nowhere(best) else far_best
+
+
+## How many things (trees, rocks, a rise of the ground) within `sight_gap` tiles south-east of a tile would hide a figure on it: the
+## 2.5D view looks from there (and from the south the view from above draws what stands in front). 0 is a clear view.
+static func _hidden(d: GameDynasty, t: Vector2i, walkable: Callable) -> int:
+	var n := 0
+	var h := GameWorldGen.height_at(d.seed_value, t.x, t.y)
+	for k in range(0, int(setting("sight_gap")) + 1):
+		for o in [Vector2i(k, k), Vector2i(k + 1, k), Vector2i(k, k + 1), Vector2i(k + 1, k - 1), Vector2i(k - 1, k + 1)]:
+			if o.x >= 0 and o.y >= 0 and not bool(walkable.call(float(t.x + o.x) + 0.5, float(t.y + o.y) + 0.5)):
+				n += 1
+	for k in range(1, 4 * int(setting("sight_gap")) + 1):   # (a hill hides from further off than a tree)
+		if float(GameWorldGen.height_at(d.seed_value, t.x + k, t.y + k) - h) > setting("sight_rise") * float(k):
+			n += 1
+	return n
 
 
 ## Whether one may wait on a tile a walker can stand on: outside the town, `road_gap` tiles off any road, `gate_gap` from a gate's passage,
@@ -278,8 +296,8 @@ static func validate() -> Array:
 		bad.append("undead_welcome.json: stand.reach must be more than gate_gap and wall_gap, and search from reach to 40")
 	if float(s["apart"]) < 1.5:
 		bad.append("undead_welcome.json: stand.apart must be at least 1.5, or they stand on one another")
-	if float(s["road_gap"]) < 1.0 or float(s["road_gap"]) > 4.0 or float(s["wall_gap"]) > 6.0:
-		bad.append("undead_welcome.json: stand.road_gap is from 1 to 4 and wall_gap at most 6")
+	if float(s["road_gap"]) < 1.0 or float(s["road_gap"]) > 4.0 or float(s["wall_gap"]) > 6.0 or float(s["sight_gap"]) > 4.0:
+		bad.append("undead_welcome.json: stand.road_gap is from 1 to 4 and wall_gap at most 6, sight_gap at most 4")
 	if float(s["leave_margin"]) < 1.0 or float(s["walk_slack"]) < 1.0:
 		bad.append("undead_welcome.json: stand.leave_margin and walk_slack must be at least 1")
 	return bad

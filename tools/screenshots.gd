@@ -895,7 +895,8 @@ static func clear_spot(d: GameDynasty, from: Vector2i) -> Vector2i:
 	return from
 
 
-## The heir in a gate of `town` (its first toward the south, or gate=N) with three raised dead who wait outside it.
+## The heir in a gate of `town` (its first toward the south, or gate=N) with three raised dead who wait outside it; with away=N the heir is N tiles out
+## on the open ground, the dead walking behind.
 func _dead_wait(town: String) -> void:
 	d.heir.class_id = "necromancer"
 	d.world.visit(town)
@@ -907,6 +908,8 @@ func _dead_wait(town: String) -> void:
 	var south := gates.filter(func(g): return (g["dir"] as Vector2i).y > 0)
 	var gate: Dictionary = gates[int(_arg("gate", "0"))] if _arg("gate", "") != "" else (south[0] if not south.is_empty() else gates[0])
 	var at: Vector2i = gate["outer"]
+	if _arg("away", "") != "":
+		at = clear_spot(d, at + (gate["dir"] as Vector2i) * int(_arg("away", "0")))
 	d.sandbox_at = {"x": at.x, "z": at.y, "gen": d.gen, "place": town}
 	app.show_sandbox()
 	await _frames(3)
