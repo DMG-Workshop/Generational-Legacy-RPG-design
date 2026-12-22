@@ -278,8 +278,9 @@ static func _tile(a: Dictionary) -> Vector2i:
 ## where no creature comes to rest) and `building` (the kinds too big stay out). Those not yet on this floor are put on the nearest free
 ## tile to the heir, one tile each; with no room by the heir (the foot of a shaft one tile wide) they come in once there is. They follow by
 ## GameCompanions.walk_behind, and one at rest where it would be in the way walks to the nearest free tile. Runtime only, no dice.
-static func step_floor(d: GameDynasty, agents: Array, view: Dictionary, room: Dictionary) -> Array:
-	var want := walkers(d)
+## The raised dead come in by the same rules (GameDeadWalk.step_floor): `who` is then their entries, `tag` the agents' key for an entry's id.
+static func step_floor(d: GameDynasty, agents: Array, view: Dictionary, room: Dictionary, who: Variant = null, tag: String = "cid") -> Array:
+	var want: Array = who if who is Array else walkers(d)
 	if want.is_empty():
 		return []
 	var walkable: Callable = view["walkable"]
@@ -290,7 +291,7 @@ static func step_floor(d: GameDynasty, agents: Array, view: Dictionary, room: Di
 	var spots := taken.duplicate()
 	var have := {}
 	for a in agents:
-		have[int(a["cid"])] = a
+		have[int(a[tag])] = a
 		spots[_tile(a)] = true
 	var walking: Array = []
 	for e in want:
@@ -305,23 +306,32 @@ static func step_floor(d: GameDynasty, agents: Array, view: Dictionary, room: Di
 		if at == null:
 			continue   # no room beside the heir yet
 		spots[at] = true
-		walking.append(_walker(GameCompanions.new_agent(0, "kept:%d" % cid, float(at.x) + 0.5, float(at.y) + 0.5), cid, sp))
-	var out := GameCompanions.walk_behind(walking, view, d.party.members.size())
+		var fresh := _walker(GameCompanions.new_agent(0, "kept:%d" % cid, float(at.x) + 0.5, float(at.y) + 0.5), cid, sp)
+		if tag != "cid":
+			fresh.erase("cid")
+			fresh[tag] = cid
+		walking.append(fresh)
+	var out := GameCompanions.walk_behind(walking, view, int(room.get("first", d.party.members.size())))
 	for i in out.size():
-		var a: Dictionary = out[i]
-		var t := _tile(a)
-		if str(a["mode"]) == "trail" and float(a["x"]) == float(walking[i]["x"]) and float(a["z"]) == float(walking[i]["z"]):
-			a["mode"] = "hold"   # come as close as it goes: at rest
-		if str(a["mode"]) != "hold":
-			a.erase("aside")   # walking after the heir
-		elif taken.has(t) or room["keep_clear"].call(t):
-			a["aside"] = _free_tile(walkable, t, room["from"], taken, room["keep_clear"])
-		if a.get("aside") is Vector2i:   # (kept until the middle of the tile, not only its edge)
-			GameCompanions.step_to(a, a["aside"], view)
-			if Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(a["aside"]) + Vector2(0.5, 0.5)) < 0.01:
-				a.erase("aside")
-		taken[a["aside"] if a.get("aside") is Vector2i else _tile(a)] = true
+		settle(out[i], walking[i], taken, room["from"], room["keep_clear"], walkable, view)
 	return out
+
+
+## Keeps a follower that has just taken its tick (`was` before it) off the tiles others stand on (`taken`, to which its own is added) and those to
+## `keep_clear` once it is at rest: it walks to the nearest free tile, the side of `from` first.
+static func settle(a: Dictionary, was: Dictionary, taken: Dictionary, from: Vector2i, keep_clear: Callable, walkable: Callable, view: Dictionary) -> void:
+	var t := _tile(a)
+	if str(a["mode"]) == "trail" and float(a["x"]) == float(was["x"]) and float(a["z"]) == float(was["z"]):
+		a["mode"] = "hold"   # come as close as it goes: at rest
+	if str(a["mode"]) != "hold":
+		a.erase("aside")   # walking after the heir
+	elif taken.has(t) or keep_clear.call(t):
+		a["aside"] = _free_tile(walkable, t, from, taken, keep_clear)
+	if a.get("aside") is Vector2i:   # (kept until the middle of the tile, not only its edge)
+		GameCompanions.step_to(a, a["aside"], view)
+		if Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(a["aside"]) + Vector2(0.5, 0.5)) < 0.01:
+			a.erase("aside")
+	taken[a["aside"] if a.get("aside") is Vector2i else _tile(a)] = true
 
 
 ## The free tile nearest `start` over the floor (never `start` itself; four ways, at most the companions' `place_radius` away): one nobody

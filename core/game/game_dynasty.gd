@@ -55,6 +55,7 @@ var killer_info: Dictionary = {}   # the foe that struck the last heir down: {id
 var total_hunts: int = 0
 var roster: Array = []          # eggs and young the family keeps (see GameRoster); saved only when not empty
 var undead: Array = []          # the dead a necromancer raised to serve the house, [{id, species, name, until, auto?}] (see GameRaiseDead); saved only when not empty
+var undead_along: bool = false  # the heir is on the open world off the ground of the town that turned the dead away, so they are with the heir (runtime only; see GameDeadWalk.note)
 var raise_offer: Array = []     # the slain foes of the last won fight a necromancer heir may raise (runtime only; see GameRaiseDead.offer)
 var mine: Dictionary = {}       # the ground dug at each site, its strain and its gateways (see GameMine); saved only when not empty
 var damage: Dictionary = {}     # damaged built pieces, {"x,y,z": level} (see GameRepair); saved only when not empty

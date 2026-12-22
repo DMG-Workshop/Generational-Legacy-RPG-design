@@ -174,6 +174,10 @@ const LOOK_SHOTS := [
 	["world_25d_ride_drake", DESKTOP, false, "world25d_ride:drake"],
 	["world_25d_ride_party", DESKTOP, false, "world25d_ride:party"],
 	["world_ride_party", DESKTOP, false, "world_ride:party"],
+	["dead_wait_kingshold", DESKTOP, false, "dead_wait:kingshold"],
+	["dead_wait_ironford", DESKTOP, false, "dead_wait:ironford"],
+	["dead_wait_25d_kingshold", DESKTOP, false, "world25d_dead_wait:kingshold"],
+	["dead_wait_25d_ironford", DESKTOP, false, "world25d_dead_wait:ironford"],
 	["world_beasts", DESKTOP, false, "world_beasts"],
 	["world_25d_beasts", DESKTOP, false, "world25d_beasts"],
 	["dungeon_beasts", DESKTOP, false, "kept:dungeon:goblin_warrens:barracks"],
@@ -766,7 +770,9 @@ func _screen(what: String) -> void:
 					_select_tab(tc, _arg("tab", ""))
 				await _frames(2)
 		_:
-			if what.begins_with("battle25d"):   # (look-only) a fight on the 2.5D stage: battle25d:<place>[:night] or battle25d_boss:<legend>
+			if what.contains("dead_wait:"):   # (look-only) a necromancer's heir in a gate of <town>, the raised dead turned away and waiting outside (GameDeadWalk), from above or in 2.5D; gate=N picks the gate
+				await _dead_wait(what.get_slice(":", 1))
+			elif what.begins_with("battle25d"):   # (look-only) a fight on the 2.5D stage: battle25d:<place>[:night] or battle25d_boss:<legend>
 				if what.begins_with("battle25d_boss"):
 					d.heir.level = 30
 					d.heir.hp = d.heir.max_hp()
@@ -985,6 +991,36 @@ static func clear_spot(d: GameDynasty, from: Vector2i) -> Vector2i:
 				if ok:
 					return at
 	return from
+
+
+## The heir in a gate of `town` (its first toward the south, or gate=N) with three raised dead who wait outside it; with away=N the heir is N tiles out
+## on the open ground, the dead walking behind.
+func _dead_wait(town: String) -> void:
+	d.heir.class_id = "necromancer"
+	d.world.visit(town)
+	d.world.location = town
+	for sp in ["skeleton", "wolf", "ogre"]:
+		d.undead.append({"id": d._take_id(), "species": sp, "name": GameRaiseDead.text("risen_name", {"foe": str(GameCombat.creature_def(sp)["name"])}), "until": d.world.year + 4.0})
+	GameUndeadWelcome.on_arrive(d, town, [])
+	var gates := GameWalls.gates(town)
+	var south := gates.filter(func(g): return (g["dir"] as Vector2i).y > 0)
+	var gate: Dictionary = gates[int(_arg("gate", "0"))] if _arg("gate", "") != "" else (south[0] if not south.is_empty() else gates[0])
+	var at: Vector2i = gate["outer"]
+	if _arg("away", "") != "":
+		at = clear_spot(d, at + (gate["dir"] as Vector2i) * int(_arg("away", "0")))
+	d.sandbox_at = {"x": at.x, "z": at.y, "gen": d.gen, "place": town}
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	scr.sb.creatures.clear()
+	scr.sb.step(1)
+	scr.sb.creatures.clear()
+	scr._warm_figures()
+	scr._process(0.0)
+	await _frames(4)
+	scr.overlay.queue_redraw()
+	await _frames(2)
 
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
