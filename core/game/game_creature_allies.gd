@@ -8,7 +8,8 @@
 ## is not killed: `after_battle` marks it hurt (`rest_until`, a world year, saved only once set) and it sits out every fight until
 ## that year. Nothing here draws a die: in a fight its blows and the blows it takes use the fight's own dice, as a companion's do.
 ## Beyond the fights: a creature that follows also walks behind the heir in the open world (`reconcile_walkers`/`step_walkers`, runtime
-## only, GameCompanions' own follow rules so they cross rivers as companions do; the screens draw them); it earns experience from the
+## only, GameCompanions' own follow rules so they cross rivers as companions do; the screens draw them) and in dungeons, caves, mines,
+## realms and buildings (`step_floor`; a kind too big for a building, `too_big`, waits by its door); it earns experience from the
 ## fights it joins and grows in level (`level_of`, `ally_xp` saved only when above 0); and it may be given a standing order (`order_of`,
 ## `set_order`: attack, guard or hold back, saved only when set), never an Auto switch: with no order it fights by its own nature.
 ## With no creature following (every house until the player sends one, and every autopilot) nothing joins, so every fight,
@@ -28,7 +29,7 @@ const TEXT := {
 	"full": ["cap"], "not_in_life": [], "in_fight": [], "own_mind": ["name"], "chip_full": [], "chip_short": [], "chip_tiny": [], "chip_tip": [],
 	"level": ["n"], "level_top": ["n"], "level_xp": ["n", "xp", "next"], "grows": ["name", "n"], "order_own": [], "order_attack": [], "order_guard": [],
 	"order_hold": [], "order_set": ["name", "order"], "order_line": ["order"], "order_tip_own": ["style"], "order_tip_attack": [], "order_tip_guard": [],
-	"order_tip_hold": [], "order_not_creature": [], "orders": [],
+	"order_tip_hold": [], "order_not_creature": [], "orders": [], "waits_outside": ["name"],
 }
 
 static var _cache: Dictionary = {}
@@ -242,12 +243,15 @@ static func reconcile_walkers(d: GameDynasty, agents: Array, hx: float, hz: floa
 			continue
 		if not (w is Callable):
 			w = GameCompanions.walker_ok(GamePath.world_ground(d))
-		var a := GameCompanions.seat(first + out.size(), "kept:%d" % cid, hx, hz, w)
-		a["uid"] = 1000000 + cid
-		a["cid"] = cid
-		a["species"] = str(e.get("species", ""))
-		out.append(a)
+		out.append(_walker(GameCompanions.seat(first + out.size(), "kept:%d" % cid, hx, hz, w), cid, str(e.get("species", ""))))
 	return out
+
+
+static func _walker(a: Dictionary, cid: int, species: String) -> Dictionary:
+	a["uid"] = 1000000 + cid
+	a["cid"] = cid
+	a["species"] = species
+	return a
 
 
 ## One tick for the walkers: each keeps close to the heir as a companion on `follow` does, by `view` (GameCompanions.view). Returns
@@ -256,6 +260,106 @@ static func step_walkers(d: GameDynasty, agents: Array, view: Dictionary) -> Arr
 	if agents.is_empty():
 		return agents
 	return GameCompanions.walk_behind(agents, view, d.party.members.size())
+
+
+## Whether a kind is too big to come into a town building or the family's house: its size (ranch.json `size_of`) is one of allies.json's
+## `too_big_indoors`. Dungeons, caves, mines and realms are roomy enough for every kind.
+static func too_big(species: String) -> bool:
+	return GameRanch.size_name(species) in (setting("too_big_indoors") as Array)
+
+
+static func _tile(a: Dictionary) -> Vector2i:
+	return Vector2i(floori(float(a["x"])), floori(float(a["z"])))
+
+
+## One tick for the walkers on an interior's floor. `view` is GameCompanions.view with the floor's `ground` and `walkable`; `room` says the
+## rest: `heir` (their tile), `from` (the tile they came from: a creature in their way steps aside to that side first), `others` (tiles
+## the companions stand on), `keep_clear` (Callable(Vector2i) -> bool: a door, a ladder, the way out, a place beside a chest or a person,
+## where no creature comes to rest) and `building` (the kinds too big stay out). Those not yet on this floor are put on the nearest free
+## tile to the heir, one tile each; with no room by the heir (the foot of a shaft one tile wide) they come in once there is. They follow by
+## GameCompanions.walk_behind, and one at rest where it would be in the way walks to the nearest free tile. Runtime only, no dice.
+static func step_floor(d: GameDynasty, agents: Array, view: Dictionary, room: Dictionary) -> Array:
+	var want := walkers(d)
+	if want.is_empty():
+		return []
+	var walkable: Callable = view["walkable"]
+	var heir: Vector2i = room["heir"]
+	var taken := {heir: true}
+	for t in room["others"]:
+		taken[t] = true
+	var spots := taken.duplicate()
+	var have := {}
+	for a in agents:
+		have[int(a["cid"])] = a
+		spots[_tile(a)] = true
+	var walking: Array = []
+	for e in want:
+		var cid := int(e.get("id", 0))
+		var sp := str(e.get("species", ""))
+		if bool(room["building"]) and too_big(sp):
+			continue
+		if have.has(cid):
+			walking.append(have[cid])
+			continue
+		var at: Variant = _free_tile(walkable, heir, room["from"], spots, room["keep_clear"], 1)
+		if at == null:
+			continue   # no room beside the heir yet
+		spots[at] = true
+		walking.append(_walker(GameCompanions.new_agent(0, "kept:%d" % cid, float(at.x) + 0.5, float(at.y) + 0.5), cid, sp))
+	var out := GameCompanions.walk_behind(walking, view, d.party.members.size())
+	for i in out.size():
+		var a: Dictionary = out[i]
+		var t := _tile(a)
+		if str(a["mode"]) == "trail" and float(a["x"]) == float(walking[i]["x"]) and float(a["z"]) == float(walking[i]["z"]):
+			a["mode"] = "hold"   # come as close as it goes: at rest
+		if str(a["mode"]) != "hold":
+			a.erase("aside")   # walking after the heir
+		elif taken.has(t) or room["keep_clear"].call(t):
+			a["aside"] = _free_tile(walkable, t, room["from"], taken, room["keep_clear"])
+		if a.get("aside") is Vector2i:   # (kept until the middle of the tile, not only its edge)
+			GameCompanions.step_to(a, a["aside"], view)
+			if Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(a["aside"]) + Vector2(0.5, 0.5)) < 0.01:
+				a.erase("aside")
+		taken[a["aside"] if a.get("aside") is Vector2i else _tile(a)] = true
+	return out
+
+
+## The free tile nearest `start` over the floor (never `start` itself; four ways, at most the companions' `place_radius` away): one nobody
+## has `taken` and that need not be kept clear, else any nobody has taken; null when there is none. The side of `from` is looked at
+## first, so of two as near the one behind the heir is chosen, and the south last (one there is drawn over the heir). With `apart` one at
+## least that many tiles clear of everyone goes before a nearer one, so the big ones do not come in on top of each other (but never one past a door or the like, in the next room, before a nearer one).
+static func _free_tile(walkable: Callable, start: Vector2i, from: Vector2i, taken: Dictionary, keep_clear: Callable, apart: int = 0) -> Variant:
+	var ways: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+	var back := from - start
+	var toward := func(w: Vector2i) -> bool: return w.x * back.x + w.y * back.y > 0
+	var dirs: Array = ways.filter(toward) + ways.filter(func(w: Vector2i) -> bool: return not toward.call(w))
+	var r := int(GameCompanions.setting("place_radius"))
+	var seen := {start: false}   # tile -> whether the way there goes over one to keep clear
+	var queue: Array = [start]
+	var close: Variant = null
+	var spare: Variant = null
+	while not queue.is_empty():
+		var t: Vector2i = queue.pop_front()
+		if t != start and not taken.has(t):
+			if not keep_clear.call(t):
+				if apart == 0 or not seen[t] and taken.keys().all(func(o: Vector2i) -> bool: return maxi(absi(o.x - t.x), absi(o.y - t.y)) > apart):
+					return t
+				if close == null:
+					close = t
+			if spare == null:
+				spare = t
+		for dir in dirs:
+			var n: Vector2i = t + dir
+			if not seen.has(n) and absi(n.x - start.x) <= r and absi(n.y - start.y) <= r and walkable.call(float(n.x) + 0.5, float(n.y) + 0.5):
+				seen[n] = seen[t] or (t != start and keep_clear.call(t))
+				queue.append(n)
+	return close if close != null else spare
+
+
+## The walkers too big for the building the heir goes into, beside its door at (hx, hz) on the open world: they wait there until the heir
+## comes out (GameSandbox.kept_waiting).
+static func wait_outside(d: GameDynasty, hx: float, hz: float) -> Array:
+	return reconcile_walkers(d, [], hx, hz).filter(func(a: Dictionary) -> bool: return too_big(str(a["species"])))
 
 
 ## Years still to rest before a creature hurt in a fight can fight again (0 when it can).
@@ -447,11 +551,17 @@ static func validate() -> Array:
 		if not dat.has(k):
 			return ["allies.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["max_following", "min_mood", "power", "foe_hp", "draws", "rest_years", "class", "race", "reference", "shape_weight", "shape_min", "shape_max", "default_style", "xp_win", "xp_other", "xp_per_level", "max_level", "growth"]:
+	for k in ["max_following", "min_mood", "power", "foe_hp", "draws", "rest_years", "class", "race", "reference", "shape_weight", "shape_min", "shape_max", "default_style", "xp_win", "xp_other", "xp_per_level", "max_level", "growth", "too_big_indoors"]:
 		if not s.has(k):
 			return ["allies.json: settings.%s is missing" % k]
 	if int(s["max_following"]) < 1:
 		bad.append("allies.json: max_following must be at least 1")
+	if typeof(s["too_big_indoors"]) != TYPE_ARRAY:
+		bad.append("allies.json: too_big_indoors must be a list of ranch.json's sizes")
+	else:
+		for size in s["too_big_indoors"]:
+			if not (GameRanch.data()["sizes"] as Dictionary).has(str(size)):
+				bad.append("allies.json: too_big_indoors names '%s', which is not a size of ranch.json" % size)
 	if int(s["min_mood"]) < 0 or int(s["min_mood"]) > int(GameRanch.setting("mood_max")):
 		bad.append("allies.json: min_mood is from 0 to the ranch's mood_max")
 	if float(s["power"]) <= 0.0 or float(s["power"]) > 2.0:

@@ -161,6 +161,13 @@ const LOOK_SHOTS := [
 	["world_ride_party", DESKTOP, false, "world_ride:party"],
 	["world_beasts", DESKTOP, false, "world_beasts"],
 	["world_25d_beasts", DESKTOP, false, "world25d_beasts"],
+	["dungeon_beasts", DESKTOP, false, "kept:dungeon:goblin_warrens:barracks"],
+	["dungeon_beasts_25d", DESKTOP, false, "kept:world25d_dungeon:goblin_warrens:barracks:all"],
+	["forge_beasts", DESKTOP, false, "kept:interior:hearthmere/forge"],
+	["forge_beasts_25d", DESKTOP, false, "kept:world25d_interior"],
+	["cave_beasts", DESKTOP, false, "kept:cave:0"],
+	["cave_beasts_25d", DESKTOP, false, "kept:world25d_cave:0"],
+	["mine_beasts_25d", DESKTOP, false, "kept:world25d_mine:1"],
 	["world_25d_dungeon", DESKTOP, false, "oldsave:world25d_dungeon:hollow_barrow:0,3:all,open"],
 	["world_25d_dungeon_boss", DESKTOP, false, "oldsave:world25d_dungeon:hollow_barrow:0,8:all"],
 	["world_25d_dungeon_dark", DESKTOP, false, "oldsave:world25d_dungeon:the_rift:0,3"],
@@ -213,6 +220,7 @@ const WILDS_SPOTS := {
 
 var app: Node
 var d: GameDynasty
+var kept := false      # (look-only, `kept:` before a shot's screen) a wolf and an ogre were sent along and come into the interior with the heir
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
 
@@ -323,6 +331,8 @@ func _shoot(shot: Array) -> Image:
 	old_save = what.begins_with("oldsave:")
 	if old_save:
 		what = what.trim_prefix("oldsave:")
+	kept = what.begins_with("kept:")
+	what = what.trim_prefix("kept:")
 	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
@@ -341,6 +351,8 @@ func _shoot(shot: Array) -> Image:
 		om._select(what.get_slice(":", 1))
 	else:
 		_game()
+		if kept:
+			_send_beasts()
 		await _screen(what)
 	var cur: Node = app.current
 	if cur != null and "view3d" in cur and cur.view3d != null:
@@ -473,11 +485,7 @@ func _screen(what: String) -> void:
 			app.current._process(0.0)
 			await _frames(4)
 		"world_beasts", "world25d_beasts":   # (look-only) two kept creatures sent along, walking behind the heir and the party (GameCreatureAllies), from above or in 2.5D
-			for pair in [["wolf", "Ash"], ["ogre", "Brakk"]]:
-				var ke := GameRoster.add(d, str(pair[0]), str(pair[1]))
-				ke["age"] = GameRanch.egg_years(ke) + float(GameRanch.size_of(str(pair[0]))["young"]) + 0.5
-				ke["stage"] = GameRanch.stage_at(ke, float(ke["age"]))
-				GameCreatureAllies.set_follow(d, int(ke["id"]), true)
+			_send_beasts()
 			await _open_world("town")
 			var bscr: Control = app.current
 			var bat: Vector2 = bscr.sb.heir_point()
@@ -1178,6 +1186,15 @@ func _waygate(what: String) -> void:
 	await _frames(3)
 
 
+## (look-only) Two grown creatures of the ranch, a wolf and an ogre, sent along with the party.
+func _send_beasts() -> void:
+	for pair in [["wolf", "Ash"], ["ogre", "Brakk"]]:
+		var e := GameRoster.add(d, str(pair[0]), str(pair[1]))
+		e["age"] = GameRanch.egg_years(e) + float(GameRanch.size_of(str(pair[0]))["young"]) + 0.5
+		e["stage"] = GameRanch.stage_at(e, float(e["age"]))
+		GameCreatureAllies.set_follow(d, int(e["id"]), true)
+
+
 ## The inside of a town building (`interior:<town>/<service>`): the heir at the way out, the person who works there across the floor, both as
 ## figures (they were once a circle and a coloured block).
 func _interior(what: String) -> void:
@@ -1249,6 +1266,9 @@ func _dungeon(what: String) -> void:
 					GameDungeons.mark(d, "o", place, str(c["id"]))
 			for t in lay["traps"]:
 				GameDungeons.mark(d, "t", place, str(t["id"]))
+	if kept and what.begins_with("dungeon:"):   # (the creatures of the dungeon out of the way, to see the heir's own)
+		scr.sb.denizens = []
+		scr.sb.walkers_in()
 	scr.camera.snap_to(Vector2(scr.sb.heir) + Vector2(0.5, 0.5))   # (the view on the heir at once, not gliding from the door)
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
@@ -1324,11 +1344,12 @@ func _mine(levels: int) -> void:
 	d.world_seconds = 0.0
 	d.clock_carry = 0.0
 	var hill := GameWorldGen.NOWHERE
-	var from := Vector2i(200, 200) if d.world_gen == 0 else GameTravel.anchor_tile("hearthmere") - Vector2i(65, 50)   # (the hills of the authored map, or the ones round Hearthmere in a new world)
-	for x in range(from.x, from.x + 130):
-		for z in range(from.y, from.y + 100):
-			if GameWorldGen.is_nowhere(hill) and str(GameWorldGen.tile(d, x, z)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, x, z) == "":
-				hill = Vector2i(x, z)
+	var home := GameTravel.anchor_tile("hearthmere")
+	for r in range(30, 600, 3):   # the nearest hill to Hearthmere that takes a mine, looked for outward
+		for k in 96:
+			var p := home + Vector2i(Vector2.from_angle(TAU * float(k) / 96.0) * float(r))
+			if GameWorldGen.is_nowhere(hill) and GameWorldGen.in_world(p.x, p.y) and str(GameWorldGen.tile(d, p.x, p.y)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, p.x, p.y) == "":
+				hill = p
 	scr.sb.creatures.clear()
 	scr.sb.companions = []
 	scr.sb.heir = hill
@@ -1344,6 +1365,8 @@ func _mine(levels: int) -> void:
 		scr._dig()
 		scr.sb.heir = at + scr.facing_dir
 		at = scr.sb.heir
+	if kept:
+		scr.sb.step(16)   # they come along the tunnel
 	scr.zoom = 1.8
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO

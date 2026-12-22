@@ -802,6 +802,7 @@ static func load_level(sb: GameSandbox) -> void:
 	else:
 		sb.space = id
 		sb.interior = cells
+		sb.walkers_in()   # the kept creatures come along, to this depth too
 	var beasts: Array = []
 	var r := int(cfg("mines")["lease_radius"])
 	for pid in _list(d, "opened"):
@@ -867,6 +868,7 @@ static func leave(sb: GameSandbox) -> Dictionary:
 	sb.delve_y = 0
 	sb.route = []
 	sb.refresh()
+	sb.walkers_out()
 	var line := text("left", {"h": d.heir.name})
 	lines.append(line)
 	for l in lines:
