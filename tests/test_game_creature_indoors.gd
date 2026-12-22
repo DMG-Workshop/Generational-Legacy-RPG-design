@@ -227,6 +227,7 @@ func test_dungeon_walk() -> void:
 				GameDungeons.mark(d, "t", GameDungeons.place_of(id), str(t["id"]))
 			var out := {}
 			var rests := ""
+			var lost := ""
 			var rooms := 0
 			for r in GameSpaces.rooms(id):
 				var rect: Array = r["rect"]
@@ -243,10 +244,15 @@ func test_dungeon_walk() -> void:
 					_tick(sb, out)
 				if rests == "":
 					rests = _rest_problem(sb, float(GameCompanions.setting("follow_max")) + 0.5)
+				for a in sb.companions:
+					var off := Vector2(float(a["x"]), float(a["z"])).distance_to(sb.heir_point())
+					if lost == "" and (off > float(GameCompanions.setting("follow_max")) + 0.5 or not sb.floor_ok(float(a["x"]), float(a["z"]))):
+						lost = "%s %.1f tiles off in %s" % [a["id"], off, r["id"]]
 			var what := "%s of seed %d" % [place, seed_value]
 			ok(rooms >= 4 and int(out["steps"]) > 60, "(%s: %d rooms, %d ticks)" % [what, rooms, int(out["steps"])])
 			ok(not out.has("bad"), "%s: always on the floor (%s)" % [what, out.get("bad", "")])
 			ok(rests == "", "%s: at rest near the heir, out of the way (%s)" % [what, rests])
+			ok(lost == "", "%s: the companions find their way round the walls too (%s)" % [what, lost])
 			ok(float(out["jump"]) <= float(GameCompanions.setting("speed")) * 2.0 + 0.01, "%s: they walk the whole way, never set down by the heir (%.2f tiles in a tick at most)" % [what, float(out["jump"])])
 			ok(float(out["far"]) <= 14.0, "%s: and are never left far behind (%.1f tiles)" % [what, float(out["far"])])
 
