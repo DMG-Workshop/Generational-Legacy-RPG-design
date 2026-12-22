@@ -221,7 +221,7 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 				aim = tp + Vector2.from_angle(angle) * maxf(float(p["flank"]), dist_t * float(p["flank_close"]))
 			if float(p["ambush_range"]) > 0.0 and prev != "chase":
 				burst = int(p["ambush_ticks"])
-			dir = _route(view, pos, aim) - pos
+			dir = (aim if bool(p["swimmer"]) else _route(view, pos, aim)) - pos
 			step_len = speed
 			if float(a["hp"]) < float(p["rage_hp"]):
 				step_len *= float(p["rage_speed"])
@@ -236,7 +236,7 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 			dir = away
 			step_len = speed * 1.1
 		"return":
-			dir = _route(view, pos, home) - pos
+			dir = (home if bool(p["swimmer"]) else _route(view, pos, home)) - pos
 			step_len = minf(speed, home_d)
 		"herd":
 			dir = _route(view, pos, Vector2(herd_centre)) - pos
@@ -252,7 +252,7 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 				dir = Vector2.from_angle(heading)
 				step_len = speed * 0.5
 	if dir.length() > 0.0001 and step_len > 0.0:
-		var moved := _move(pos, dir.normalized(), step_len, bool(p["flier"]), view.get("walkable", Callable()), true)
+		var moved := _move(pos, dir.normalized(), step_len, bool(p["flier"]), _ground_of(p, view), true)
 		if moved == pos and mode == "wander":
 			heading += PI * 0.5   # blocked: turn
 		pos = moved
@@ -263,6 +263,11 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 	next["heading"] = heading
 	next["burst"] = burst
 	return next
+
+
+## What a creature may move over: a swimmer's water, else the ground a walker can cross.
+static func _ground_of(p: Dictionary, view: Dictionary) -> Variant:
+	return view.get("waters" if bool(p["swimmer"]) else "walkable", Callable())
 
 
 ## A creature put to flight by something that is not a target (a smoke cloud, GameSmoke): it takes the flee mode and goes straight away
@@ -277,7 +282,7 @@ static func drive_from(a: Dictionary, from: Vector2, view: Dictionary, speed_mul
 	var away := pos - from
 	if away.length() < 0.001:
 		away = Vector2.from_angle(float(int(a["uid"]) % 8) * PI * 0.25)
-	var moved := _move(pos, away.normalized(), float(p["speed"]) * speed_mult, bool(p["flier"]), view.get("walkable", Callable()), true)
+	var moved := _move(pos, away.normalized(), float(p["speed"]) * speed_mult, bool(p["flier"]), _ground_of(p, view), true)
 	next["x"] = moved.x
 	next["z"] = moved.y
 	next["mode"] = "flee"
@@ -362,7 +367,8 @@ static func _step_clear(w: Callable, a: Vector2, b: Vector2) -> bool:
 static func world_view(d: GameDynasty, targets: Array, night: bool = false) -> Dictionary:
 	var shut := GameWalls.shut_now(d)
 	return {"targets": targets, "night": night, "walkable": func(x: float, z: float) -> bool:
-		return ground_walkable(d, int(floor(x)), int(floor(z)), shut)}
+		return ground_walkable(d, int(floor(x)), int(floor(z)), shut), "waters": func(x: float, z: float) -> bool:
+		return GameWorldGen.in_world(floori(x), floori(z)) and GameWorldGen.water_at(d.seed_value, floori(x), floori(z)) and not d.built.has(GameBuild.key(floori(x), GameBuild.SURFACE, floori(z)))}
 
 
 ## Whether a ground creature may stand on the tile (x, z) of the open world (see `world_view`). The cheap lookups come first.

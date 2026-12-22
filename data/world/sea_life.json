@@ -1,0 +1,67 @@
+{
+  "note": "Sea creatures (core/game/game_sea_life.gd, checked by tools/check_data.gd). The creatures of creatures.json with `sea` live in the water alone: no hunt, land spawn, quest or event picks one, they are not born (so there is no young of theirs to find or keep on a ranch), and they are met only by an heir under sail. BY HAND: while the heir is aboard, each open water tile of `waters` round them holds one with the chance `per_tile` (a hash of the seed, the tile and the `slot_days` the world is in), none within `safe` tiles, at most `max` at a time; they swim after the boat (behaviour.json `swimmer`) and one that reaches her fights as a creature on land does, at a level of its own (GameLevels). They let the heir be once ashore. ON A VOYAGE: a strait or a longer voyage under the family's own sail meets one with `per_1000` for each thousand tiles, at most `most`, at the end of the way, so the fight ends with the heir on the shore they sailed to; a ferry keeps to waters its crew knows and meets nothing. `creatures`: which waters each lives in (sea, lake, river), its weight, and what the weather and the night make of it.",
+  "settings": {
+    "per_tile": 0.00012,
+    "slot_days": 20,
+    "safe": 5,
+    "max": 2,
+    "per_1000": 0.08,
+    "most": 0.4
+  },
+  "creatures": {
+    "reef_crab": {
+      "waters": [
+        "sea"
+      ],
+      "weight": 1.0
+    },
+    "drowned_sailor": {
+      "waters": [
+        "sea",
+        "lake"
+      ],
+      "weight": 0.8,
+      "night": 2.0,
+      "weather": {
+        "fog": 2.0
+      }
+    },
+    "siren": {
+      "waters": [
+        "sea"
+      ],
+      "weight": 0.7,
+      "weather": {
+        "fog": 1.5
+      }
+    },
+    "storm_ray": {
+      "waters": [
+        "sea"
+      ],
+      "weight": 0.8,
+      "weather": {
+        "rain": 1.5,
+        "storm": 3.0
+      }
+    },
+    "sea_serpent": {
+      "waters": [
+        "sea"
+      ],
+      "weight": 0.8
+    },
+    "kraken_spawn": {
+      "waters": [
+        "sea"
+      ],
+      "weight": 0.6,
+      "weather": {
+        "storm": 1.5
+      }
+    }
+  },
+  "text": {
+    "met": "Within sight of the shore a {foe} rose beside the {ship}!"
+  }
+}

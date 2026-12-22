@@ -742,6 +742,148 @@
    "born": "egg",
    "young": "larva",
    "element": ""
+  },
+  {
+   "id": "reef_crab",
+   "name": "Reef Crab",
+   "biomes": [
+    "sea"
+   ],
+   "sea": true,
+   "min_gen": 1,
+   "max_gen": 140,
+   "hp": 56,
+   "atk": 13,
+   "defense": 7,
+   "agi": 2,
+   "xp": 11,
+   "gold": 8,
+   "color": "#c4533a",
+   "born": "none",
+   "element": "earth"
+  },
+  {
+   "id": "drowned_sailor",
+   "name": "Drowned Sailor",
+   "biomes": [
+    "sea"
+   ],
+   "sea": true,
+   "min_gen": 1,
+   "max_gen": 300,
+   "hp": 62,
+   "atk": 19,
+   "defense": 4,
+   "agi": 4,
+   "xp": 17,
+   "gold": 18,
+   "color": "#6d9a86",
+   "born": "none",
+   "element": "shadow",
+   "tags": [
+    "undead"
+   ]
+  },
+  {
+   "id": "siren",
+   "name": "Siren",
+   "biomes": [
+    "sea"
+   ],
+   "sea": true,
+   "min_gen": 20,
+   "max_gen": 420,
+   "hp": 68,
+   "atk": 26,
+   "defense": 3,
+   "agi": 8,
+   "xp": 21,
+   "gold": 20,
+   "color": "#3fae9a",
+   "born": "none",
+   "element": "frost",
+   "row": "back",
+   "inflicts": [
+    {
+     "id": "weaken",
+     "chance": 0.2,
+     "turns": 2,
+     "potency": 0.2
+    }
+   ]
+  },
+  {
+   "id": "storm_ray",
+   "name": "Storm Ray",
+   "biomes": [
+    "sea"
+   ],
+   "sea": true,
+   "min_gen": 30,
+   "max_gen": 700,
+   "hp": 84,
+   "atk": 27,
+   "defense": 5,
+   "agi": 9,
+   "xp": 23,
+   "gold": 16,
+   "color": "#5468a8",
+   "born": "none",
+   "element": "lightning",
+   "inflicts": [
+    {
+     "id": "slow",
+     "chance": 0.15,
+     "turns": 1,
+     "potency": 0.15
+    }
+   ]
+  },
+  {
+   "id": "sea_serpent",
+   "name": "Sea Serpent",
+   "biomes": [
+    "sea"
+   ],
+   "sea": true,
+   "min_gen": 120,
+   "max_gen": 1100,
+   "hp": 150,
+   "atk": 40,
+   "defense": 9,
+   "agi": 6,
+   "xp": 30,
+   "gold": 30,
+   "color": "#2f9a8c",
+   "born": "none",
+   "element": "frost"
+  },
+  {
+   "id": "kraken_spawn",
+   "name": "Kraken Spawn",
+   "biomes": [
+    "sea"
+   ],
+   "sea": true,
+   "min_gen": 380,
+   "max_gen": 1100,
+   "hp": 200,
+   "atk": 50,
+   "defense": 11,
+   "agi": 5,
+   "xp": 34,
+   "gold": 34,
+   "color": "#9a4a94",
+   "born": "none",
+   "element": "",
+   "inflicts": [
+    {
+     "id": "slow",
+     "chance": 0.2,
+     "turns": 1,
+     "potency": 0.2
+    }
+   ]
   }
  ]
 }

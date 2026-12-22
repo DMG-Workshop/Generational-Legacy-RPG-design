@@ -626,11 +626,11 @@ static func add_trait(d: GameDynasty, id: String) -> Dictionary:
 
 # -- monsters
 
-## The wild creatures the tools can call up (no farm animal, no legend), by name.
+## The wild creatures the tools can call up (no farm animal, no legend, none of the sea, which only swim), by name.
 static func creature_list(page: int = 0) -> Dictionary:
 	var all: Array = []
 	for c in GameData.creatures:
-		if not bool(c.get("farm", false)) and not bool(c.get("boss", false)):
+		if not bool(c.get("farm", false)) and not bool(c.get("boss", false)) and not bool(c.get("sea", false)):
 			all.append({"id": str(c["id"]), "name": str(c["name"])})
 	return _paged(_by_name(all), page)
 
@@ -646,7 +646,7 @@ static func legend_list(page: int = 0) -> Dictionary:
 
 static func _creature(id: String, boss: bool) -> Dictionary:
 	for c in GameData.creatures:
-		if str(c["id"]) == id and not bool(c.get("farm", false)) and bool(c.get("boss", false)) == boss:
+		if str(c["id"]) == id and not bool(c.get("farm", false)) and not bool(c.get("sea", false)) and bool(c.get("boss", false)) == boss:
 			return c
 	return {}
 

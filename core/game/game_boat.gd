@@ -466,8 +466,10 @@ static func sail(sb: GameSandbox, which: Variant) -> Dictionary:
 	if why != "":
 		return {"ok": false, "text": why}
 	var land: Vector2i = v["landing"]
+	var from := sb.heir
+	var set_out := int(sb.d.world_seconds)
 	_pass(sb, land, float(v["days"]), "boat:" + str(v["id"]))
-	return _told(sb, text("sailed", {"heir": sb.d.heir.name, "ship": ship_name(sb.d), "tiles": GameText.num(int(v["tiles"])), "time": GameTravelTime.words(float(v["days"]))}))
+	return _met(sb, _told(sb, text("sailed", {"heir": sb.d.heir.name, "ship": ship_name(sb.d), "tiles": GameText.num(int(v["tiles"])), "time": GameTravelTime.words(float(v["days"]))})), from, int(v["tiles"]), set_out)
 
 
 ## The days of a passage go by on the world clock and the heir is set down ashore with the party.
@@ -638,8 +640,18 @@ static func sail_far(sb: GameSandbox, which: Variant) -> Dictionary:
 	if land == NONE:
 		sb.refresh()   # (the far places of the heir's own ground are followed again)
 		return {"ok": false, "text": text("no_landing")}
+	var from := sb.heir
+	var set_out := int(sb.d.world_seconds)
 	_pass(sb, land, float(r["days"]), "boat:" + str(r["id"]))
-	return _told(sb, text("sailed_far", {"heir": sb.d.heir.name, "ship": ship_name(sb.d), "name": str(r["name"]), "tiles": GameText.num(int(r["tiles"])), "time": GameTravelTime.words(float(r["days"]))}))
+	return _met(sb, _told(sb, text("sailed_far", {"heir": sb.d.heir.name, "ship": ship_name(sb.d), "name": str(r["name"]), "tiles": GameText.num(int(r["tiles"])), "time": GameTravelTime.words(float(r["days"]))})), from, int(r["tiles"]), set_out)
+
+
+## What a voyage under the family's own sail told, with the sea creature met at its end (GameSeaLife.after_voyage), if one was.
+static func _met(sb: GameSandbox, told: Dictionary, from: Vector2i, tiles: int, set_out: int) -> Dictionary:
+	var line := GameSeaLife.after_voyage(sb, from, tiles, set_out, ship_name(sb.d))
+	if line != "":
+		told["text"] = str(told["text"]) + " " + line
+	return told
 
 
 ## The row asked for: one listed where the heir stands now (`here`; a list made elsewhere is worth nothing), or the one of an id.

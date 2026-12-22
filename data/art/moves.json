@@ -194,7 +194,13 @@
     "bee": "foe_sting",
     "thornhound": "foe_bite",
     "moss_stag": "foe_gore",
-    "glimmer_moth": "foe_sting"
+    "glimmer_moth": "foe_sting",
+    "reef_crab": "foe_claw",
+    "drowned_sailor": "foe_blade",
+    "siren": "foe_frost",
+    "storm_ray": "foe_shock",
+    "sea_serpent": "foe_bite",
+    "kraken_spawn": "foe_slam"
   },
   "abilities": {
     "acid_rain": "acid_rain",
