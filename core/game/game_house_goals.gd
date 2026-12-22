@@ -236,6 +236,7 @@ static func announce(d: GameDynasty) -> Array:
 		_pay(d, wl)
 		var extra := ""
 		if str(c["state"]) == "chased":
+			GameRivals.shift(d, str(c["rival"]), int(GameRivals.setting("goal_feel")), "goal")   # beaten to it: they will not forget soon
 			extra = " (%s)" % text("bonus", {"house": c["house"], "mult": str(c["mult"])})
 		elif str(c["state"]) == "taken":
 			extra = " (%s)" % text("shared", {"house": c["house"], "mult": str(c["mult"])})

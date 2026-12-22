@@ -15,8 +15,9 @@ extends RefCounted
 
 const ROLES := ["helper", "twin", "wanderer", "returned"]
 
-## The newest of the family's rules (GameDynasty.family_gen), which every new house gets.
-const FAMILY_GEN := 1
+## The newest of the family's rules (GameDynasty.family_gen), which every new house gets: 1 twins share their blood, a death is grieved and
+## a dead heir's gear is recorded; 2 the whole house defends against raids and rival houses may raid (GameRaids.RULES_GEN).
+const FAMILY_GEN := 2
 
 
 ## A saved family_gen made safe: anything else is 0, the rules the save was made with.

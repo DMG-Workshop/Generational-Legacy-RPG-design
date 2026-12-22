@@ -97,12 +97,12 @@ static func repair(d: GameDynasty, x: int, y: int, z: int) -> Dictionary:
 	return {"ok": true, "text": GameBuild.text("repaired", {"piece": str(GameBuild.pieces()[kind]["name"]).to_lower()})}
 
 
-## Vandals strike `vandal_hits` pieces, picked from the built ones with `r` (the caller's keyed dice). Returns the lines.
-static func vandalise(d: GameDynasty, r: RandomNumberGenerator) -> Array:
+## Vandals strike `hits` pieces (`vandal_hits` unless given), picked from the built ones with `r` (the caller's keyed dice). Returns the lines.
+static func vandalise(d: GameDynasty, r: RandomNumberGenerator, hits: int = -1) -> Array:
 	var ks: Array = d.built.keys()
 	ks.sort()
 	var lines: Array = []
-	for i in int(setting("vandal_hits")):
+	for i in (hits if hits >= 0 else int(setting("vandal_hits"))):
 		if ks.is_empty():
 			break
 		var k: String = ks[r.randi() % ks.size()]

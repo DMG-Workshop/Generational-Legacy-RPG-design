@@ -1917,6 +1917,23 @@
         {"text": "Chase them off the walls", "outcomes": {"always": {"text": "You go out with a weapon in your hand and meet them in the yard.", "xp": 10, "fight": {"foes": ["bandit"]}}}},
         {"text": "Pay them to leave", "outcomes": {"always": {"text": "A purse on the gatepost; the axes stop.", "gold": -30}}}
       ]
+    },
+    {
+      "id": "raid_rivals",
+      "title": "Riders of {rival}",
+      "text": "Torches come up the lane in good order, and the banner over them is no bandit's. {rival} has ridden to settle a quarrel. {reason}",
+      "raid": true,
+      "choices": [
+        {"text": "Bar the gate and hold the house", "outcomes": {"always": {"text": "You bar what there is to bar, and everyone who can stand takes their place.", "defend": "rivals"}}},
+        {"text": "Ride out and fight them", "outcomes": {"always": {"text": "You meet them in the lane with your weapon drawn. Whatever comes of it, neither house will forget tonight.", "xp": 15, "relation": -10, "fight": {"foes": ["bandit", "bandit"]}}}},
+        {"text": "Pay them what they think they are owed", "outcomes": {"always": {"text": "A chest is carried out to the lane. The banner dips, and the riders turn for home.", "gold": -80, "relation": 30}}},
+        {"text": "Go out alone and speak for the house", "check": {"attr": "persuasion", "dc": 14, "bonus_if": [{"class": "cleric", "value": 2}, {"class": "paladin", "value": 2}]}, "outcomes": {
+          "crit_success": {"text": "You speak plainly, and are answered plainly. By the end there is wine in the lane, and hands are shaken over it.", "xp": 30, "relation": 40},
+          "success": {"text": "They have no great wish to die over an old slight. The riders go home without a blow struck.", "xp": 18, "relation": 20},
+          "failure": {"text": "They have not ridden all night to be talked to. You get back inside just ahead of them.", "xp": 5, "defend": "rivals"},
+          "crit_failure": {"text": "Your words make it worse. A thrown stone opens your brow as the gate is barred.", "xp": 3, "hp_pct": -0.1, "relation": -5, "defend": "rivals"}
+        }}
+      ]
     }
   ]
 }

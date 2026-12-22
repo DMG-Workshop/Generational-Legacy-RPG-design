@@ -191,8 +191,13 @@ func test_raid_sight() -> void:
 	ok(plain == 0, "a plain house shows nothing")
 	var b := _base()
 	d.built[GameBuild.key(b.x, S, b.y)] = "wall"
+	d.family_gen = 1   # a house from before the walls kept raiders out: any piece counts
 	ok(GameRaids.house_value(d) > plain, "a built piece adds to what a raider sees: %d" % GameRaids.house_value(d))
 	ok(GameRaids.has_target(d), "and makes the house a target")
+	d.family_gen = GameKin.FAMILY_GEN
+	ok(GameRaids.house_value(d) == plain, "since then a wall, which keeps raiders out, draws none")
+	d.built[GameBuild.key(b.x + 1, S, b.y)] = "floor"
+	ok(GameRaids.house_value(d) > plain and GameRaids.has_target(d), "but any other piece still does: %d" % GameRaids.house_value(d))
 
 
 func test_saving() -> void:

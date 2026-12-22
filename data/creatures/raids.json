@@ -1,5 +1,5 @@
 {
-  "note": "Raids and theft on the house (roadmap item 61; core/game/game_raids.gd). A house with something worth taking can be raided as the years pass: animals in the pens, a house that has been built (the Hall, the Yard, the Ranch), or both. Each whole year the world clock crosses rolls on dice keyed on the dynasty seed and the year (never the dynasty's own). The chance rises with the value of what there is (the stock, and part of what the house cost to build) and falls with the guards (GameRanch.guard_cut). A raid is an event the heir settles (events.json, the ones marked raid): trust the guards, ride out and fight, pay, or try a trick. A plain house is raided too once the heir holds plain_min_gold or more at the flat plain_chance a year, so a rich house is not raided every year; with less, and nothing kept or built, nothing is rolled. This was a balance change: the autopilot holds gold, so it meets raids.",
+  "note": "Raids and theft on the house (roadmap item 61; core/game/game_raids.gd). A house with something worth taking can be raided as the years pass: animals in the pens, a house that has been built (the Hall, the Yard, the Ranch), or both. Each whole year the world clock crosses rolls on dice keyed on the dynasty seed and the year (never the dynasty's own). The chance rises with the value of what there is (the stock, and part of what the house cost to build) and falls with the guards (GameRanch.guard_cut). A raid is an event the heir settles (events.json, the ones marked raid): trust the guards, ride out and fight, pay, or try a trick. A plain house is raided too once the heir holds plain_min_gold or more at the flat plain_chance a year, so a rich house is not raided every year; with less, and nothing kept or built, nothing is rolled. This was a balance change: the autopilot holds gold, so it meets raids. `defence` (houses founded since family_gen 2) is how much each line of the home's defence counts, summed by GameDefence.strength: guard creatures as before, companions (`per_defender` for each one of plain power, up to `defenders_max`, by `order_mult` for the order they hold), the walls and doors built on the ground (`walls_full` walls give `walls_max`, `gates_full` doors `gates_max` once there are `gate_walls` walls; sturdier wood counts more, a damaged piece `damaged_share`), and the estate's guard captain. Companions who stand are hurt by a share of their health between the two numbers of `hurt_held` or `hurt_taken`, less behind walls. A kind's `force` is how strong it is against that defence; the kind marked `rival` is a rival house's raid, which comes of a quarrel (data/dynasty/rivals.json) and never by weight; `breaks` is how many built pieces it damages when it gets in.",
   "settings": {
     "base_chance": 0.04,
     "per_stock_gold": 0.0002,
@@ -12,6 +12,22 @@
     "house_value_share": 0.5,
     "plain_min_gold": 100,
     "plain_chance": 0.005
+  },
+  "defence": {
+    "per_defender": 0.15,
+    "defenders_max": 0.6,
+    "walls_full": 40,
+    "walls_max": 0.35,
+    "gates_full": 2,
+    "gates_max": 0.15,
+    "gate_walls": 4,
+    "sturdy_bonus": 0.25,
+    "damaged_share": 0.5,
+    "per_captain": 0.15,
+    "captain_max": 0.25,
+    "hurt_held": [0.05, 0.15],
+    "hurt_taken": [0.15, 0.35],
+    "order_mult": {"follow": 1.0, "stay": 1.0, "gather": 0.7, "guard": 1.25, "watch": 1.25}
   },
   "kinds": {
     "thieves": {
@@ -43,6 +59,15 @@
       "weight": 3,
       "takes": "item",
       "who": "burglars"
+    },
+    "rivals": {
+      "event": "raid_rivals",
+      "weight": 1,
+      "takes": "gold",
+      "who": "riders of {house}",
+      "rival": true,
+      "force": 1.5,
+      "breaks": 1
     }
   },
   "text": {
@@ -56,6 +81,28 @@
     "no_stock": "There is nothing in the pens to take.",
     "stole_item": "The burglars make off with {item}.",
     "nothing_carried": "There is nothing carried worth taking.",
-    "nothing_built": "There is nothing built for them to break."
+    "nothing_built": "There is nothing built for them to break.",
+    "held": "The {who} are held off by {stood}. Nothing is lost.",
+    "stole_gold_held": "The thieves get away with {gold} gold. The house's defence saved {saved}.",
+    "wounded": "{name} is hurt: {hp} HP lost.",
+    "defence_line": "The home's defence is {word} ({pct}%): {who}.",
+    "defence_none": "The home has no defence. Companions, guard animals, walls and gates all help against raids.",
+    "raid_line": "The home's defence is {word}: {who}. Left to it, the raid is beaten off about {pct}% of the time.",
+    "raid_none": "The home has no defence: left to itself, the raid takes what it came for.",
+    "line_guards": "the guards",
+    "line_captain": "the guard captain",
+    "line_walls": "the walls",
+    "line_walls_gates": "the walls and gate",
+    "word_none": "none",
+    "word_weak": "weak",
+    "word_fair": "fair",
+    "word_strong": "strong",
+    "word_great": "very strong",
+    "rival_threat": "{house} is gathering riders against your home. {reason} They may come within the year: mend the quarrel, or see to the walls.",
+    "rival_stands_down": "{house} has sent its riders home. The quarrel is mended for now.",
+    "rival_comes": "The riders have come: {title}.",
+    "rival_stole": "The riders of {house} carry off {gold} gold.",
+    "rival_stole_saved": "The riders of {house} carry off {gold} gold. The house's defence saved {saved}.",
+    "rival_broke": "They hack at what the family built: {what}"
   }
 }

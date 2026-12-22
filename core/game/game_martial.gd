@@ -245,7 +245,7 @@ static func pay_off(d: GameDynasty) -> Dictionary:
 
 static func _breach(d: GameDynasty, msgs: Array) -> void:
 	var s: Dictionary = data()["sieges"]
-	var gold := int(float(d.heir.gold) * float(s["breach_share"]) * GameSaga.mult(d, "loss_mult"))
+	var gold := int(float(d.heir.gold) * float(s["breach_share"]) * GameSaga.mult(d, "loss_mult") * GameRaids.spared(d))   # the house's own defence saves some (GameRaids)
 	d.heir.gold -= gold
 	var keys: Array = d.built.keys()
 	keys.sort()
