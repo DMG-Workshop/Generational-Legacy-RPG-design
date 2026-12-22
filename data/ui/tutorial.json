@@ -184,7 +184,7 @@
       "when": ["first_generation", "moved", "has_companion"],
       "done": ["gave_order"],
       "highlight": ["Orders"],
-      "text": "Companions follow {name}. Tell one to Stay, Gather or Guard and they work while you roam."
+      "text": "Companions follow {name}. Tell one to Stay, Gather or Guard, or to Mine, Build or Tend animals, and they work while you roam."
     },
     {
       "id": "sandbox_night",

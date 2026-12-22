@@ -980,6 +980,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	if not ageless:
 		party.on_years(self, years, msgs)
 	GameRanch.on_years(self, years, msgs)
+	GameCompanionJobs.on_years(self, years, msgs)   # companions who mine, build or tend (nothing with none)
 	GameRaiseDead.on_years(self, years, msgs)   # a raised body whose years are up crumbles (nothing with none)
 	GameRivals.on_years(self, years)   # a rival house's feeling eases (nothing with none)
 	GameRaids.on_years(self, years, msgs)   # a house with animals or a built house may be raided

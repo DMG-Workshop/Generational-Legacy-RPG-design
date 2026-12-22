@@ -1,5 +1,5 @@
 {
-  "note": "Companions in the open world (roadmap item 52; core/game/game_companions.gd, checked by tools/check_data.gd). A hired companion (the party rules, GameParty) is given an order: follow (keep close to the heir), stay (hold where they stand), gather (work the nodes within `gather_radius` of where they stand: trees, herbs, bones and ore outcrops, one after another, into the family's stores) or guard (hold a post and go out to meet a threat that comes within `guard_radius` of it). The order is saved on the party member, only once it is not follow; where they stand is not saved (a sandbox puts them beside the heir). `step_all` is one state machine over the companions' agents and moves them `speed` tiles a tick by the same router and ground rules as creatures (GameBehaviour, GamePath). A gathered node gives its material, with the companion's class share (`classes`, 1 when not listed), once per `regrow_years` of the world's calendar. A class's guard share widens the reach of its post. A river between a companion and where they are going: they go along the bank (`cross_bank` tiles of water, `cross_reach` tiles, `cross_nodes` cells) to the nearest ford or bridge and over it (`cross_tries` crossings, `cross_apart` tiles apart), and with none in reach a follower or a hauler catches up beside the heir. Nothing here draws the dynasty's dice: a guard meets a threat and tells the caller (an `alert` event), and at the threat it fights it (an `engage` event; `duel` settles it on dice of its own: `guard_foe_level_mult` times the guard's level for the foe, `guard_gold_share` of its gold on a win, `guard_rest_ticks` resting after a loss, and a guard hurt below `guard_min_hp_frac` of their health will not fight).",
+  "note": "Companions in the open world (roadmap item 52; core/game/game_companions.gd, checked by tools/check_data.gd). A hired companion (the party rules, GameParty) is given an order: follow (keep close to the heir), stay (hold where they stand), gather (work the nodes within `gather_radius` of where they stand: trees, herbs, bones and ore outcrops, one after another, into the family's stores) or guard (hold a post and go out to meet a threat that comes within `guard_radius` of it). The order is saved on the party member, only once it is not follow; where they stand is not saved (a sandbox puts them beside the heir). `step_all` is one state machine over the companions' agents and moves them `speed` tiles a tick by the same router and ground rules as creatures (GameBehaviour, GamePath). A gathered node gives its material, with the companion's class share (`classes`, 1 when not listed), once per `regrow_years` of the world's calendar. A class's guard share widens the reach of its post. A river between a companion and where they are going: they go along the bank (`cross_bank` tiles of water, `cross_reach` tiles, `cross_nodes` cells) to the nearest ford or bridge and over it (`cross_tries` crossings, `cross_apart` tiles apart), and with none in reach a follower or a hauler catches up beside the heir. Nothing here draws the dynasty's dice: a guard meets a threat and tells the caller (an `alert` event), and at the threat it fights it (an `engage` event; `duel` settles it on dice of its own: `guard_foe_level_mult` times the guard's level for the foe, `guard_gold_share` of its gold on a win, `guard_rest_ticks` resting after a loss, and a guard hurt below `guard_min_hp_frac` of their health will not fight). Three more orders are jobs (core/game/game_companion_jobs.gd): mine, build and tend. What they bring comes once a year, by skill: the class share times the `races` share, their own gifts and old age, at most `skill_max`. A miner brings `ore_per_year` ore by the bands of mining.json, from no deeper than `mine_depth` or the family's own deepest dig (up to `mine_depth_max`). A builder mends `mends_per_year` damaged pieces a year at the family's cost, and on `save_chance` (at most `save_max`) of the pieces built saves one unit of material. Tenders add up to `care_max`: each unit of care gives `tend_mood` spirits a year, `tend_work` more earned, `tend_fertility` more chance of young, and takes `tend_neglect_cut` off neglect. `job_ticks` and `walk_ticks` are only how long they are seen at each place of work in the open world, or walking to it, and `rescan_ticks` how often they look for new ones.",
   "settings": {
     "speed": 1.1,
     "follow_min": 2.5,
@@ -31,25 +31,57 @@
     "cross_apart": 8
   },
   "classes": {
-    "default": {"gather": 1.0, "guard": 1.0},
-    "warrior": {"gather": 0.8, "guard": 1.4},
-    "paladin": {"gather": 0.8, "guard": 1.4},
-    "templar": {"gather": 0.8, "guard": 1.3},
-    "monk": {"gather": 1.0, "guard": 1.1},
-    "rogue": {"gather": 1.5, "guard": 0.8},
-    "arcane_trickster": {"gather": 1.3, "guard": 0.8},
-    "warden": {"gather": 1.5, "guard": 1.2},
-    "druid": {"gather": 1.6, "guard": 0.8},
-    "cleric": {"gather": 1.2, "guard": 0.9},
-    "necromancer": {"gather": 1.0, "guard": 0.8},
-    "spellblade": {"gather": 0.9, "guard": 1.1}
+    "default": {"gather": 1.0, "guard": 1.0, "mine": 1.0, "build": 1.0, "tend": 1.0},
+    "warrior": {"gather": 0.8, "guard": 1.4, "mine": 1.3, "build": 1.2, "tend": 0.8},
+    "paladin": {"gather": 0.8, "guard": 1.4, "mine": 1.1, "build": 1.2, "tend": 1.0},
+    "templar": {"gather": 0.8, "guard": 1.3, "mine": 1.1, "build": 1.1, "tend": 0.9},
+    "monk": {"gather": 1.0, "guard": 1.1, "mine": 1.0, "build": 1.0, "tend": 1.1},
+    "rogue": {"gather": 1.5, "guard": 0.8, "mine": 0.8, "build": 0.9, "tend": 0.9},
+    "arcane_trickster": {"gather": 1.3, "guard": 0.8, "mine": 0.8, "build": 0.9, "tend": 0.9},
+    "warden": {"gather": 1.5, "guard": 1.2, "mine": 1.1, "build": 1.1, "tend": 1.4},
+    "druid": {"gather": 1.6, "guard": 0.8, "mine": 0.8, "build": 0.8, "tend": 1.6},
+    "cleric": {"gather": 1.2, "guard": 0.9, "mine": 0.8, "build": 1.0, "tend": 1.3},
+    "necromancer": {"gather": 1.0, "guard": 0.8, "mine": 0.9, "build": 0.8, "tend": 0.6},
+    "spellblade": {"gather": 0.9, "guard": 1.1, "mine": 1.0, "build": 1.0, "tend": 0.8}
+  },
+  "races": {
+    "default": {"mine": 1.0, "build": 1.0, "tend": 1.0},
+    "human": {"mine": 1.0, "build": 1.1, "tend": 1.1},
+    "halfling": {"mine": 0.8, "build": 1.0, "tend": 1.2},
+    "dwarf": {"mine": 1.4, "build": 1.3, "tend": 0.9},
+    "gnome": {"mine": 1.1, "build": 1.2, "tend": 1.1},
+    "elf": {"mine": 0.8, "build": 0.9, "tend": 1.2},
+    "half_elf": {"mine": 0.9, "build": 1.0, "tend": 1.1},
+    "orc": {"mine": 1.2, "build": 1.1, "tend": 0.9},
+    "dragonborn": {"mine": 1.1, "build": 1.0, "tend": 0.9},
+    "half_dragon": {"mine": 1.2, "build": 1.0, "tend": 0.9}
+  },
+  "jobs": {
+    "skill_max": 2.0,
+    "ore_per_year": 4.0,
+    "mine_depth": 20,
+    "mine_depth_max": 150,
+    "mends_per_year": 2.0,
+    "save_chance": 0.25,
+    "save_max": 0.5,
+    "tend_mood": 3.0,
+    "tend_neglect_cut": 0.3,
+    "tend_work": 0.1,
+    "tend_fertility": 0.15,
+    "care_max": 2.0,
+    "job_ticks": 24,
+    "walk_ticks": 120,
+    "rescan_ticks": 400
   },
   "orders": {
     "follow": "Follow",
     "stay": "Stay",
     "gather": "Gather",
     "guard": "Guard",
-    "watch": "Watch"
+    "watch": "Watch",
+    "mine": "Mine",
+    "build": "Build",
+    "tend": "Tend animals"
   },
   "text": {
     "set": "{name} will {order}.",
@@ -65,6 +97,18 @@
     "guard_too_hurt": "{name} is too hurt to take on {foe}.",
     "nothing": "{name} finds nothing to gather here.",
     "summary_none": "No companions.",
-    "line": "{name}: {order}"
+    "line": "{name}: {order}",
+    "mine_promise": "About {n} ore a year, as each year ends.",
+    "build_promise": "{pct}% of the pieces you build will take one material less, and up to {n} damaged pieces are mended each year.",
+    "tend_promise": "The animals will be happier, breed more readily and earn about {pct}% more.",
+    "tend_none": "But the family keeps no animals yet.",
+    "mined": "{name} brings ore to the stores: {what}.",
+    "mended": "{name} mended {n} damaged pieces of the home.",
+    "mended_one": "{name} mended a damaged piece of the home.",
+    "mended_cost": "It took {what}.",
+    "mend_blocked": "{name} could not mend the home. {why}",
+    "tended": "{name} tended the animals. They are {mood}.",
+    "tended_gold": "{name} tended the animals. They are {mood}, and earned about {gold} gold more for it.",
+    "build_saved": "{name} saved 1 {material} on it."
   }
 }

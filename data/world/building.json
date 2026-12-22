@@ -32,6 +32,7 @@
   ],
   "text": {
     "house_built": "You raise a house of {w} by {h} tiles ({count} pieces).",
+    "house_saved": "The builder at your side saved {n} of the materials.",
     "house_failed": "A house of {w} by {h} cannot be raised there: {why}",
     "house_size": "A house is at least 3 by 3 tiles and at most {max} by {max}.",
     "unknown": "There is no such thing as a {kind} to build.",
