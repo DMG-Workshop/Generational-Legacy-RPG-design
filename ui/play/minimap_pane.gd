@@ -155,6 +155,7 @@ func refresh() -> void:
 		return
 	if sb.space != "world":
 		_image.texture = null
+		_at = GameWorldGen.NOWHERE   # out again, maybe onto the very tile the heir went in from: the ground is drawn anew
 		_note.text = "Indoors."
 		_pin_note.visible = false
 		_dots.queue_redraw()
@@ -162,7 +163,7 @@ func refresh() -> void:
 	if sb.heir != _at:
 		_at = sb.heir
 		_image.texture = ImageTexture.create_from_image(make_image(dynasty, sb.heir.x, sb.heir.y, radius))
-		_note.text = "%s" % sb.place_line() if sb.place_line() != "" else "Open ground."
+		_note.text = sb.ground_line()
 	var b := GameMiniMap.pin_bearing(dynasty, sb.heir, radius)
 	_pin_note.visible = not b.is_empty()
 	if not b.is_empty():

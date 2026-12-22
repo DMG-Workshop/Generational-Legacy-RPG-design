@@ -147,6 +147,9 @@ func place_line() -> String:
 		var who := GamePeople.near(space, heir.x, heir.y)
 		if not who.is_empty() and heir != GameInterior.entry():
 			return GamePeople.text("near", {"name": str(who["name"])})
+		var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y) if GameDungeons.is_dungeon(space) else {}
+		if not trap.is_empty():
+			return GameDungeons.text("disarm_hint", {"trap": str(GameDungeons.data()["traps"][str(trap["kind"])]["name"]), "pct": roundi(GameDungeons.disarm_chance(d, str(trap["kind"])) * 100.0)})
 		var room := GameInterior.room_at(space, heir.x, heir.y)
 		if room == "":
 			return _text("inside_in", {"place": name})
@@ -178,6 +181,32 @@ func place_line() -> String:
 		if shore != "":
 			return shore if line == "" else "%s %s" % [line, shore]
 	return line if u.is_empty() else "%s %s" % [line, str(u["hint"])]
+
+
+## The town the heir stands in, by name ("" outside one): within its wall, or on its ground. A home town or one of the far world's.
+func town_here() -> String:
+	if space != "world":
+		return ""
+	for place in GameWalls.walled():
+		if GameWalls.inside(str(place), heir):
+			return str(GameWorld.place(str(place)).get("name", ""))
+	for place in GameWalls.far_walled():
+		if GameWalls.inside(str(place), heir):
+			return str(GameSpaces.space(GameSpaces.of_place(str(place))).get("name", ""))
+	var area := GameSpaces.space(GameSpaces.at_tile(heir.x, heir.y))
+	var id := str(area.get("place", ""))
+	if bool(area.get("far", false)) or str(GameWorld.place(id).get("type", "")) == "town":
+		return str(area.get("name", ""))
+	return ""
+
+
+## What the nearby map says under its picture: the place line, else the town the heir is in, else that it is open ground.
+func ground_line() -> String:
+	var line := place_line()
+	if line != "":
+		return line
+	var town := town_here()
+	return _text("open_ground") if town == "" else _text("in_town", {"place": town})
 
 
 ## Whether the heir can step onto a tile: a neighbour in the open world, dry and not blocked (a tree, a rock outcrop, a wall).
@@ -234,6 +263,7 @@ func move(dx: int, dz: int) -> Dictionary:
 		GameDelve.arrive(self)
 	elif space != "world":
 		_dungeon_arrive()
+		_notice_traps()
 	return {"ok": true, "why": ""}
 
 
@@ -508,6 +538,7 @@ func enter() -> Dictionary:
 	denizens = _spawn_denizens(id) if GameDungeons.is_dungeon(id) else []
 	if GameDungeons.is_dungeon(id):
 		companions = _seat_companions()
+		d.noticed_traps = {}
 	fight_foes = []
 	walkers_in()
 	var line := _text("entered", {"heir": d.heir.name, "place": str(GameSpaces.space(id).get("name", id)).to_lower()})
@@ -765,6 +796,9 @@ func use() -> Dictionary:
 			var rested := GameGoal.home_rest(self)   # the family house's bedroom: use it to rest (the guided start teaches it)
 			if not rested.is_empty():
 				return rested
+			var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y)   # a noticed trap beside the heir comes first
+			if not trap.is_empty():
+				return disarm(str(trap["id"]))
 			var thing := GameDungeons.thing_near(space, heir.x, heir.y, d)
 			if not thing.is_empty():
 				var u := GameDungeons.use_thing(d, space, thing)
@@ -2199,6 +2233,30 @@ func _dungeon_guard_fights(e: Dictionary) -> void:
 			log.append({"kind": "dungeon", "text": str(line)})
 	else:
 		log.append({"kind": "guard", "text": GameCompanions.text("guard_hurt", {"name": name, "foe": foe})})
+
+
+## The heir tries the noticed trap beside them (GameDungeons.disarm): {ok, done, text}.
+func disarm(id: String) -> Dictionary:
+	var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y) if d.battle == null else {}
+	if str(trap.get("id", "")) != id:
+		return {"ok": false, "done": false, "text": GameDungeons.text("no_trap")}
+	var res := GameDungeons.disarm(d, space, id, GameCasting.ward_up(d))
+	if bool(res.get("warded", false)):
+		GameCasting.spend_ward(d)
+	log.append({"kind": "dungeon", "text": str(res["text"])})
+	if res.has("cell"):
+		dirty.append(res["cell"])
+	return res
+
+
+## The heir looks about after a step: a trap newly seen is told and drawn, and a walk that would cross it stops.
+func _notice_traps() -> void:
+	for t in GameDungeons.notice(d, space, heir.x, heir.y):
+		var cell := Vector2i(int(t["x"]), int(t["z"]))
+		log.append({"kind": "dungeon", "text": GameDungeons.text("notices", {"h": d.heir.name, "trap": str(GameDungeons.data()["traps"][str(t["kind"])]["name"])})})
+		dirty.append(cell)
+		if cell in route:
+			route = []
 
 
 ## The heir has stepped on a cell of a dungeon: a hidden trap goes off, and the cell is redrawn (it shows once sprung).
