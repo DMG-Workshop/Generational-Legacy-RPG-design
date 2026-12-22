@@ -22,7 +22,7 @@ static func setting(key: String) -> float:
 ## Notes whether the heir has left the ground of the town whose guards mind the dead: off it (by `leave_margin` tiles, so walking along
 ## the edge does not flip it) the dead are with the heir (GameDynasty.undead_along), back on it those not let in wait outside again. The
 ## line of each goes to the sandbox's log only. `quiet` says nothing (the open world has just been opened).
-static func note(sb: GameSandbox, quiet: bool = false) -> void:
+static func note(sb: GameSandbox, quiet: bool = false, sailing: bool = false) -> void:
 	var d := sb.d
 	var was := sb.dead_along
 	if d.undead.is_empty() or GameUndeadWelcome.stance(str(d.world.location)) == "":
@@ -30,7 +30,7 @@ static func note(sb: GameSandbox, quiet: bool = false) -> void:
 	elif sb.space == "world":   # (indoors they stay as they were at the door)
 		if _on_ground(d, sb.heir):
 			sb.dead_along = false
-		elif not was and _well_off(d, sb.heir):
+		elif not was and _well_off(d, sb.heir) and (quiet or not sailing or sb.dead_walkers.all(func(a: Dictionary) -> bool: return a.has("aboard"))):   # (those left on the shore cannot follow over the water: they come once the heir is ashore)
 			sb.dead_along = true
 	d.undead_along = sb.dead_along
 	if quiet or was == sb.dead_along or d.undead.is_empty():
@@ -180,7 +180,8 @@ static func _free(d: GameDynasty, place: String, walled: bool, t: Vector2i, take
 ## GameCompanions' shape plus `did` (the dead one's id), `species`, `state` ("with", "wait", or "join" while it walks back to the heir),
 ## `spot` (the tile it waits on) and `left` (ticks before it is put where it is going). `view` is GameCompanions.view.
 ## One at rest keeps off the heir's tile and those of the `others` (the companions and the kept creatures), the side of `from` first.
-static func step(d: GameDynasty, agents: Array, view: Dictionary, first_index: int, others: Array = [], from: Vector2i = Vector2i.ZERO) -> Array:
+## While the heir is aboard the boat (`sailing`), those with them are GameBoat.muster's to place; one turned away meanwhile leaves her when the heir does.
+static func step(d: GameDynasty, agents: Array, view: Dictionary, first_index: int, others: Array = [], from: Vector2i = Vector2i.ZERO, sailing: bool = false) -> Array:
 	if d.undead.is_empty():
 		return []
 	var have := {}
@@ -203,6 +204,12 @@ static func step(d: GameDynasty, agents: Array, view: Dictionary, first_index: i
 		var id := int(e["id"])
 		var index := first_index + out.size()
 		var a: Dictionary = (have[id] as Dictionary).duplicate(true) if have.has(id) else {}
+		if sailing and (a.has("aboard") or not out_ids.has(id)):
+			if a.is_empty():
+				a = _new(e, index, heir, walkable)
+			a["state"] = "with"
+			out.append(a)
+			continue
 		if out_ids.has(id):
 			var fresh := a.is_empty()
 			if fresh:

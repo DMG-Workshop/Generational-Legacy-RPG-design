@@ -434,6 +434,31 @@ func _riding() -> Dictionary:
 	return _ride_look(GameMount.mounted(app.dynasty))
 
 
+## Those who ride in the family's boat with the heir on a seat (GameBoat.muster; the rest are below, out of sight), as both views draw them
+## beside the heir: [{key, tex, w, h (tiles), dx (tiles from the heir), flip, scale (the 2.5D view's scale for them)}]. She turns with the heir, and
+## the seats with her.
+func _crew() -> Array:
+	var out: Array = []
+	if not GameBoat.aboard(app.dynasty):
+		return out
+	var way := -1.0 if facing_dir.x >= 0 else 1.0   # (her bow is drawn to the left)
+	for a in sb.followers() + sb.companions:   # (the creatures behind the people)
+		if int(a.get("aboard", -1)) < 0:
+			continue
+		var kept: bool = a.has("species")   # (a kept creature or a raised dead)
+		var tex: Texture2D = _kept_tex(a) if kept else _party_figure(str(a["id"]))
+		if tex == null:
+			continue
+		var w := minf(float(tex.get_width()) * float(setting("creature_pixel")) / 16.0, float(GameBoat.setting("seat_tiles")))   # (lying down between the seats)
+		var h := w * float(tex.get_height()) / float(tex.get_width())
+		if not kept:
+			h = float(setting("figure_tiles")) * _party_scale(str(a["id"]))
+			w = h * float(tex.get_width()) / float(tex.get_height())
+		out.append({"key": _kept_key(a) if kept else ("p%s" % a["id"]), "tex": tex, "w": w, "h": h, "dx": (float(a["x"]) - sb.heir_point().x) * way,
+			"flip": (facing_dir.x >= 0) == kept, "scale": "creature_scale" if kept else "person_scale"})
+	return out
+
+
 ## The look of a companion's mount, or {} (none, or not on the open world's ground floor).
 func _riding_of(cid: String) -> Dictionary:
 	if sb == null or sb.space != "world" or sb.storey() > 0:
@@ -2065,6 +2090,9 @@ func _props_3d(look: Dictionary) -> Array:
 		if gt != null:
 			out.append({"key": "gate_%s" % g["id"], "kind": "gate", "tex": gt, "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.5,
 				"h": float(gr.size.x) * float(gt.get_height()) / maxf(1.0, float(gt.get_width())), "tint": tint})
+	for k in GameBoat.docks_in(d, view.grow(4)):   # the ferry's landing stages
+		var kp := Vector2(k["water"]) + Vector2(k["water"] - k["shore"]) + Vector2(0.5, 0.5)   # (a tile further out than from above, clear of the bank's side)
+		out.append({"key": "dock_%s" % k["id"], "kind": "dock", "tex": BoatArt.dock_texture(), "x": kp.x, "z": kp.y, "h": BoatArt.DOCK_H, "tint": tint})
 	for m in GameAirship.masts_in(view.grow(6), d):   # the towns' mooring masts, and the family's airship at hers
 		var ml := AirshipArt.at_mast(d, str(m["town"]))
 		out.append({"key": "mast_%s" % m["town"], "kind": "airship", "tex": ml["tex"], "x": float(int(m["x"])) + 0.5, "z": float(int(m["z"])) + 0.9, "h": float(ml["prop_h"]), "tint": tint})
@@ -2139,8 +2167,8 @@ func _kept_figures(tint_of: Callable, xray: bool = false) -> Array:
 	var out: Array = []
 	for a in sb.followers():
 		var tex := _kept_tex(a)
-		if tex == null:
-			continue
+		if tex == null or a.has("aboard"):
+			continue   # (one aboard the family's boat is drawn in her: _crew)
 		var key := _kept_key(a)
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
 		var w := minf(tex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
@@ -2171,12 +2199,19 @@ func _figures_3d(look: Dictionary) -> Array:
 			var k := World3DView.figure_scale("creature_scale")
 			up = float(ride["seat"]) * k + float(ride["fly"])
 			out.append({"key": "mount", "tex": ride["tex"], "x": hp.x - 0.02, "z": hp.y - 0.02, "h": float(ride["h"]) * k, "flip": facing_dir.x >= 0, "tint": tint,
-				"lift": _lift("heir", 1.0) + float(ride["fly"]), "xray": true})
+				"lift": _lift("heir", 1.0) + float(ride["fly"]), "xray": not ride.has("front")})
+			if ride.has("front"):   # the boat's near side, over the feet of those in her
+				out.append({"key": "boat_front", "tex": ride["front"], "x": hp.x + 0.02, "z": hp.y + 0.02, "h": float(ride["h"]) * k, "flip": facing_dir.x >= 0, "tint": tint, "lift": _lift("heir", 1.0)})
+		for m in _crew():   # those aboard the boat with the heir, on her seats (the boat's own scale, like her width)
+			var right := World3DView.basis_of(float(World3DView.setting("yaw")), 0.0).x   # (along the boat's picture, which faces the camera)
+			var mp := hp + Vector2(right.x, right.z) * float(m["dx"]) * World3DView.figure_scale("creature_scale") - Vector2(0.01, 0.01)
+			out.append({"key": m["key"], "tex": m["tex"], "x": mp.x, "z": mp.y, "h": float(m["h"]) * World3DView.figure_scale(m["scale"]), "flip": m["flip"], "tint": tint,
+				"lift": _lift("heir", 1.0) + up + (view3d.stand_y(hp.x, hp.y) - view3d.stand_y(mp.x, mp.y) if view3d != null else 0.0)})   # (level with the heir, beside a bank too)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
 			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()) + up, "xray": true})
 	for a in sb.companions:
 		var ptex: Texture2D = _party_figure(str(a["id"]))
-		if ptex == null:
+		if ptex == null or a.has("aboard"):   # (aboard the boat: `_crew`)
 			continue
 		var key := "p%s" % a["id"]
 		var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
@@ -2546,6 +2581,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float((g["rect"] as Rect2i).end.y) - 0.5, "gate", g])
 		for m in GameAirship.masts_in(view.grow(6), d):   # the towns' mooring masts, and the family's airship at hers
 			items.append([float(int(m["z"])) + 0.9, "airship", m])
+		for k in GameBoat.docks_in(d, view.grow(4)):   # the ferry's landing stages at the coastal towns' harbours
+			items.append([float((k["water"] as Vector2i).y) + 0.4, "dock", k])
 	if sb.storey() == 0:
 		for t in GameTrials.sites(d):
 			if view.has_point(Vector2i(int(t["x"]), int(t["z"]))):
@@ -2563,9 +2600,11 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	for a in sb.landmark_dwellers():
 		items.append([float(a["z"]) + 0.5, "creature", a])
 	for a in sb.companions:
-		items.append([float(a["z"]) + 0.5, "companion", a])
+		if not a.has("aboard"):   # (those in the boat are drawn with the heir: `_crew`)
+			items.append([float(a["z"]) + 0.5, "companion", a])
 	for a in sb.followers():   # the kept creatures sent along and the raised dead
-		items.append([float(a["z"]) + 0.5, "kept", a])
+		if not a.has("aboard"):
+			items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
 	items.sort_custom(func(p, q): return p[0] < q[0])
 	for it in items:
@@ -2610,6 +2649,10 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_circle(Vector2.ZERO, sz.x * 0.42, Color(0, 0, 0, 0.22))
 					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				c.draw_texture_rect(look["tex"], Rect2(foot - Vector2(sz.x * 0.5, sz.y), sz), false, dim)
+			"dock":
+				var kat := origin + (Vector2(it[2]["water"]) + Vector2(0.5, 1.0) - centre) * cell + area * 0.5
+				var ks := Vector2(BoatArt.DOCK_W, BoatArt.DOCK_H) * cell
+				c.draw_texture_rect(BoatArt.dock_texture(), Rect2(kat - Vector2(ks.x * 0.5, ks.y), ks), false, dim)
 			"entrance":
 				var e: Dictionary = it[2]
 				var er: Rect2i = e["rect"]
@@ -2692,10 +2735,18 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				if not ride.is_empty():   # the mount under the rider (its art faces left), a flier lifted off its shadow
 					up = (float(ride["seat"]) + float(ride["fly"])) * cell
 					_stand(c, ride["tex"], p + Vector2(0, cell * 0.3), Vector2(float(ride["w"]), float(ride["h"])) * cell, facing_dir.x >= 0, dim, cell, _lift("heir", cell) + float(ride["fly"]) * cell)
+				for m in _crew():
+					_stand(c, m["tex"], p + Vector2(float(m["dx"]), 0.29) * cell, Vector2(float(m["w"]), float(m["h"])) * cell, m["flip"], dim, cell, _lift("heir", cell) + up)
 				if tex == null:
 					c.draw_circle(p - Vector2(0, up), maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
 				else:
 					_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, dim, cell, _lift("heir", cell) + up)
+				if ride.has("front"):   # the boat's near side, over the feet of those in her
+					var fs := Vector2(float(ride["w"]), float(ride["h"])) * cell
+					var fp := p + Vector2(0, cell * 0.4 - _lift("heir", cell))
+					c.draw_set_transform(fp, 0.0, Vector2(-1.0 if facing_dir.x >= 0 else 1.0, 1.0))
+					c.draw_texture_rect(ride["front"], Rect2(Vector2(-fs.x * 0.5, -fs.y), fs), false, dim)
+					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for t in tags:
 		_paint_level_tag(c, t[0], t[1], cell)
 	_paint_bubbles(c)

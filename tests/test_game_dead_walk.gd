@@ -45,6 +45,7 @@ func _run() -> void:
 	test_untouched()
 	test_together()
 	test_indoors()
+	test_aboard()
 	await test_screens()
 	GraphicsSettings.set_world_view("top")
 	print("dead walk tests: %d checks, %d failures" % [checks, fails])
@@ -471,6 +472,110 @@ func test_indoors() -> void:
 	sb.heir = GameInterior.entry()
 	sb.leave()
 	ok(sb.dead_walkers.size() == 3 and sb.dead_walkers.any(func(a): return str(a["species"]) == "ogre" and _at(a).distance_to(ogre) < 2.5), "and the big one is by the door where it stood")
+
+
+func _harbour(d: GameDynasty) -> GameSandbox:
+	d.boat = {"kind": "cutter", "name": "Petrel", "aboard": false}
+	var sb := GameSandbox.start(d)
+	GameTravel.set_down(sb, GameBoat.harbour(d, "brinehaven", GameTravel.anchor_tile("brinehaven"))["shore"], "test")
+	sb.creatures.clear()
+	sb.step(1)
+	sb.creatures.clear()
+	return sb
+
+
+## Sails up to `n` tiles, away from `from` when one is given; the tiles sailed. `each` is called after every tile and tick.
+func _sail(sb: GameSandbox, n: int, each: Callable) -> int:
+	var seen := {sb.heir: true}
+	var moved := 0
+	for i in n:
+		for dir in GamePath.DIRS8:
+			var t: Vector2i = sb.heir + dir
+			if not seen.has(t) and GameBoat.sail_ok(sb.d, t.x, t.y) and bool(sb.move(dir.x, dir.y)["ok"]):
+				seen[t] = true
+				moved += 1
+				each.call()
+				break
+		sb.creatures.clear()
+		sb.step(1)
+		each.call()
+	return moved
+
+
+func _dry(sb: GameSandbox, list: Array) -> bool:
+	var walk := GameCompanions.walker_ok(GamePath.world_ground(sb.d))
+	return list.all(func(a): return not a.has("aboard") and bool(walk.call(float(a["x"]), float(a["z"]))))
+
+
+## The dead with the heir ride in the boat, and step ashore on dry ground; so after a voyage and a ferry; those who wait outside a town stay there.
+func test_aboard() -> void:
+	var d := _dyn(3, 77)
+	_wolf(d, "Ash")
+	var sb := _harbour(d)
+	var with := func(a) -> bool: return _at(a).distance_to(sb.heir_point()) < 7.0
+	ok(sb.dead_walkers.size() == 3 and _dry(sb, sb.dead_walkers), "(three dead at the harbour, ashore)")
+	ok(bool(sb.board_boat()["ok"]) and sb.dead_walkers.all(func(a): return a.has("aboard")), "they board with the heir")
+	var used := {}
+	for a in sb.followers():
+		if int(a["aboard"]) >= 0:
+			ok(not used.has(a["aboard"]), "a seat holds one")
+			used[a["aboard"]] = true
+	ok(sb.dead_walkers.any(func(a): return str(a["species"]) == "ogre" and int(a["aboard"]) == -1), "the ogre lies below")
+	var bad := [""]
+	var moved := _sail(sb, 10, func() -> void:
+		for a in sb.dead_walkers:
+			if not a.has("aboard") or absf(float(a["x"]) - sb.heir_point().x) > 1.5 or absf(float(a["z"]) - sb.heir_point().y) > 0.01:
+				bad[0] = "%s at %s, the heir at %s" % [a["species"], _at(a), sb.heir_point()])
+	ok(moved >= 5 and sb.dead_walkers.size() == 3 and bad[0] == "", "they are in the boat after every tile of %d (%s)" % [moved, bad[0]])
+	sb.remember()
+	var d2 := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	var loaded := GameSandbox.start(d2)
+	loaded.creatures.clear()
+	loaded.step(1)
+	ok(GameBoat.aboard(d2) and loaded.dead_walkers.size() == 3 and loaded.dead_walkers.all(func(a): return a.has("aboard")), "saved at sea, they are aboard when it loads")
+	d2.undead_along = false
+	sb.heir = GameBoat.harbour(d, "brinehaven", GameTravel.anchor_tile("brinehaven"))["water"]
+	GameBoat.muster(sb)
+	ok(bool(sb.disembark_boat()["ok"]) and _dry(sb, sb.dead_walkers) and sb.dead_walkers.all(with), "they step ashore by the heir on ground a walker can stand on")
+	for i in 5:
+		sb.creatures.clear()
+		sb.step(1)
+		ok(sb.dead_walkers.size() == 3 and _dry(sb, sb.followers()) and sb.dead_walkers.all(with), "and stay on it")
+	ok(_shared(sb) == "", "each on a tile of its own (%s)" % _shared(sb))
+	for way in ["voyage", "ferry"]:
+		if way == "voyage":
+			ok(bool(sb.board_boat()["ok"]) and bool(sb.sail_far(GameBoat.far_voyages(sb)["rows"][0])["ok"]), "they sail a voyage")
+		else:
+			d.heir.gold = 1000000
+			sb = _harbour(d)
+			d.boat = {}
+			ok(bool(sb.take_ferry(GameBoat.ferries(sb)[0])["ok"]), "they take a ferry")
+		d.battle = null
+		ok(_dry(sb, sb.dead_walkers), "%s: nobody is left in the boat or on water" % way)
+		for i in 6:
+			sb.creatures.clear()
+			sb.step(1)
+			d.battle = null
+		ok(sb.dead_walkers.size() == 3 and _dry(sb, sb.dead_walkers) and sb.dead_walkers.all(func(a): return str(a["state"]) == "wait" or with.call(a)), "%s: they are ashore with the heir" % way)
+	# turned away at a town: they stay where they wait while the heir sails off, and come once the heir is ashore
+	d = _dyn(3, 77)
+	sb = _harbour(d)
+	var harbour := sb.heir
+	sb.heir = GameWalls.gates("ironford")[0]["inner"]
+	sb._arrive()
+	sb.creatures.clear()
+	_walk(sb, [], 80)
+	var stood := sb.dead_walkers.map(_at)
+	ok(sb.dead_walkers.all(func(a): return str(a["state"]) == "wait") and GameUndeadWelcome.waiting(d).size() == 3, "(three wait outside Ironford)")
+	sb.heir = harbour
+	ok(bool(sb.board_boat()["ok"]) and not sb.dead_walkers.any(func(a): return a.has("aboard")), "those who wait outside the town do not board")
+	_sail(sb, 8, func() -> void: pass)
+	ok(sb.dead_walkers.map(_at) == stood and GameUndeadWelcome.waiting(d).size() == 3, "nor come over the water: they stand where they stood")
+	sb.heir = GameBoat.harbour(d, "brinehaven", GameTravel.anchor_tile("brinehaven"))["water"]
+	ok(bool(sb.disembark_boat()["ok"]), "(ashore)")
+	sb.creatures.clear()
+	_walk(sb, [], 10)
+	ok(sb.dead_walkers.size() == 3 and _dry(sb, sb.dead_walkers) and sb.dead_walkers.all(func(a): return _at(a).distance_to(sb.heir_point()) < 7.0), "with the heir ashore away from the town they are with them again")
 
 
 func _building(place: String) -> String:

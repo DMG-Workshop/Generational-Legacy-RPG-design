@@ -1,5 +1,5 @@
 {
-  "note": "Boats (core/game/game_boat.gd, checked by tools/check_data.gd; drawn by ui/play/boat_art.gd, the panel is ui/play/boat_panel.gd). The family buys a hull at the shipwright (`settings.shop`, its `boat` service row) for gold, or has one built there from the stores' materials and a fee; prices go through GameItems.price_mult as a shop's do. The boat is `GameDynasty.boat` and goes with the party (hauled on a cart over land), so it is wherever the heir is. At the water's edge the heir boards it and sails by hand over sea, lake, river and ford (each tile pays travel_time.json's `boat` days a tile times the hull's `pace`), and steps ashore on any dry walkable tile beside them. A strait of the far land (GameFarLand.link kind 'strait', far generation 1) is crossed in one voyage from either shore: the heir must be within `reach` tiles of the strait's coast (where the continent meets the sea: the water itself begins a few hundred tiles out on a gentle slope; the party hauls the boat down to it), the days of the whole sail (the straight way from where they stand to the landing, `boat` rate times `pace`) pass on the world clock, and the heir is set down on dry ground (GameFarTravel.find_land) at the water's edge of the far shore. `search` is the rectangle's margin (tiles) round the heir in which crossings are looked for, `shore_search` how far seaward of the far coast the water's edge is looked for (the landing is the last dry ground before it), `land_in` how far inland of the coast it falls back to. `names` give a new boat its name by a hash of the seed, the generation and the hull (no dice). `look` is the art: `w` tiles wide and `h` tall (16 pixels a tile), colours, `sail` whether a mast and furled sail stand in it, and `seat` how high the heir sits above the keel in tiles.",
+  "note": "Boats (core/game/game_boat.gd, checked by tools/check_data.gd; drawn by ui/play/boat_art.gd, the panel is ui/play/boat_panel.gd). The family buys a hull at the shipwright (`settings.shop`, its `boat` service row) for gold, or has one built there from the stores' materials and a fee; prices go through GameItems.price_mult as a shop's do. The boat is `GameDynasty.boat` and goes with the party (hauled on a cart over land), so it is wherever the heir is. At the water's edge the heir boards it and sails by hand over sea, lake, river and ford (each tile pays travel_time.json's `boat` days a tile times the hull's `pace`), and steps ashore on any dry walkable tile beside them. A strait of the far land (GameFarLand.link kind 'strait', far generation 1) is crossed in one voyage from either shore: the heir must be within `reach` tiles of the strait's coast (where the continent meets the sea: the water itself begins a few hundred tiles out on a gentle slope; the party hauls the boat down to it), the days of the whole sail (the straight way from where they stand to the landing, `boat` rate times `pace`) pass on the world clock, and the heir is set down on dry ground (GameFarTravel.find_land) at the water's edge of the far shore. `search` is the rectangle's margin (tiles) round the heir in which crossings are looked for, `shore_search` how far seaward of the far coast the water's edge is looked for (the landing is the last dry ground before it), `land_in` how far inland of the coast it falls back to. `names` give a new boat its name by a hash of the seed, the generation and the hull (no dice). `look` is the art: `w` tiles wide and `h` tall (16 pixels a tile), colours, `sail` whether a mast and furled sail stand in it, `seat` how high the heir sits above the keel in tiles, and `seats` where along the hull (tiles from the middle, the bow the negative way) those who ride along sit: the companions on follow first, then kept creatures of the ranch sizes in `seat_sizes` (drawn at most `seat_tiles` wide); the rest lie below, out of sight. LONGER VOYAGES (`voyage`, `lanes`): from the water's edge an owned boat also sails to the map's pin, to known towns and places with a harbour (the nearest shore of the open sea within `harbour_reach` tiles of their anchor, `home_reach` on the home map) and to the first shore each compass way, at most `range` tiles, at least `least` away; the `looks` nearest known places are looked at and at most `rows` places and `shores` shores listed, and the landing must be within `land_near` tiles of the harbour's shore. The days are of the way along the water. `lanes` bounds the search for that way (GameSeaLanes): a lattice of `step` tiles, at most `nodes` nodes over at most `tries` tries, `look` tiles between the looks along a straight way, `greed` over 1 opens fewer nodes for a slightly longer way; from the bank out to the open sea `out_step` tiles a step, at most `out_nodes` steps, not from ground whose continent field is over `inland`; `edge` is how far a harbour's water line is looked for. FERRIES (`ferry`): an heir with no boat takes passage from the water's edge within `reach` tiles of a coastal town's landing, or on a strait's shore, for the larger of `min_fee` and `gold_per_tile` a tile, at shop prices, at the boat's rate times `pace`; an heir without the fare works it off, `work_mult` times as long. A town's landing goes to other coastal towns within `range` tiles (the `looks` nearest known, and those of the blocks, at most `blocks`, by the shores round it), at most `rows`. `shelf_reach` is how far off a strait's landing way still counts as its shore.",
   "settings": {
     "shop": "shipwright",
     "reach": 400,
@@ -7,9 +7,15 @@
     "land_in": 6,
     "shore_search": 900,
     "board_reach": 1.5,
+    "shelf_reach": 64,
+    "seat_tiles": 1.3,
+    "seat_sizes": ["small", "medium", "flock", "swine", "fowl"],
+    "voyage": {"range": 14000, "least": 60, "looks": 12, "rows": 6, "shores": 4, "harbour_reach": 1100, "home_reach": 130, "land_near": 120},
+    "ferry": {"min_fee": 40, "gold_per_tile": 0.06, "pace": 0.85, "work_mult": 1.5, "reach": 150, "range": 14000, "looks": 12, "rows": 6, "blocks": 4},
     "check_seeds": [5, 77],
     "names": ["Petrel", "Brave Wren", "Sea Thistle", "Merrow", "Longshanks", "Tern", "Salt Lily", "Fair Wind", "Little Hope", "Ebb"]
   },
+  "lanes": {"step": 96, "look": 48, "nodes": 3000, "tries": 6, "greed": 1.15, "out_step": 4, "out_nodes": 500, "inland": 0.06, "edge": 220},
   "hulls": [
     {
       "id": "rowboat",
@@ -18,7 +24,7 @@
       "price": 220,
       "build": {"materials": {"planks": 18, "hemp": 6}, "fee": 50},
       "pace": 1.0,
-      "look": {"w": 2.0, "h": 1.0, "seat": 0.25, "sail": false, "hull": "#8a5a32", "hull_hi": "#b98450", "hull_dk": "#53331c", "inner": "#3d2614", "sailcloth": "#e8dcc0", "mast": "#4a3020", "outline": "#1a120a"}
+      "look": {"w": 2.0, "h": 1.0, "seat": 0.25, "seats": [0.6, -0.6], "sail": false, "hull": "#8a5a32", "hull_hi": "#b98450", "hull_dk": "#53331c", "inner": "#3d2614", "sailcloth": "#e8dcc0", "mast": "#4a3020", "outline": "#1a120a"}
     },
     {
       "id": "cutter",
@@ -27,7 +33,7 @@
       "price": 900,
       "build": {"materials": {"hardwood_planks": 28, "hemp": 14, "linen": 10}, "fee": 220},
       "pace": 0.7,
-      "look": {"w": 3.0, "h": 2.0, "seat": 0.3, "sail": true, "hull": "#3f5f8f", "hull_hi": "#7f9fcf", "hull_dk": "#24385a", "inner": "#2a2018", "sailcloth": "#f0e6c8", "mast": "#4a3020", "outline": "#14181f"}
+      "look": {"w": 3.0, "h": 2.0, "seat": 0.3, "seats": [0.75, -0.75, 1.1, -1.1], "sail": true, "hull": "#3f5f8f", "hull_hi": "#7f9fcf", "hull_dk": "#24385a", "inner": "#2a2018", "sailcloth": "#f0e6c8", "mast": "#4a3020", "outline": "#14181f"}
     }
   ],
   "text": {
@@ -72,7 +78,30 @@
     "landed": "{heir} steps ashore and the {ship} is hauled up onto the cart.",
     "sailed": "{heir} sails the {ship} across the strait: {tiles} tiles in {time}, and lands on the far shore.",
     "blocked": "Open water only: the {ship} cannot go there.",
+    "panel_far": "Longer voyages",
+    "panel_far_row": "{name}, to the {dir}: {tiles} tiles by water, about {time}.",
+    "far_no_water": "Longer voyages set out from the water's edge.",
+    "far_landlocked": "This water has no way out to the open sea.",
+    "far_none": "No shore the family could make for lies within {range} tiles by water.",
+    "far_looking": "Looking over the charts...",
+    "far_gone": "That voyage cannot be made from here.",
+    "shore_name": "The far shore",
+    "sailed_far": "{heir} sails the {ship} to {name}: {tiles} tiles by water in {time}, and steps ashore.",
+    "ferry_title": "Ferry landing",
+    "ferry_line": "A ferry landing. The ferryman names the passages.",
+    "ferry_head": "A ferry takes the party over the water for gold. Every landing has a ferry back.",
+    "ferry_row": "{name}, to the {dir}: {tiles} tiles, about {time}, {gold} gold.",
+    "ferry_work_row": "{name}, to the {dir}: {tiles} tiles, {gold} gold. {heir} has {have}, so would work the passage: about {time}, no gold.",
+    "btn_ferry": "Take passage",
+    "btn_work": "Work the passage",
+    "strait_name": "Across the strait",
+    "ferry_none": "No ferry goes that way from here.",
+    "ferry_empty": "No ferry sails from here today.",
+    "ferry_owned": "The family has the {ship} to sail.",
+    "ferried": "{heir} pays {gold} gold and takes the ferry to {name}: {tiles} tiles in {time}.",
+    "ferried_work": "{heir} works a passage on the ferry to {name}: {tiles} tiles in {time}.",
     "hint_aboard": "Aboard the {ship}. Use opens the boat's panel.",
+    "hint_ferry": "A ferry landing. Use asks for passage over the water.",
     "hint_bank": "The bank. Use launches the {ship}."
   }
 }
