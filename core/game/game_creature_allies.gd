@@ -295,7 +295,7 @@ static func step_floor(d: GameDynasty, agents: Array, view: Dictionary, room: Di
 		if have.has(cid):
 			walking.append(have[cid])
 			continue
-		var at: Variant = _free_tile(walkable, heir, room["from"], spots, room["keep_clear"])
+		var at: Variant = _free_tile(walkable, heir, room["from"], spots, room["keep_clear"], 1)
 		if at == null:
 			continue   # no room beside the heir yet
 		spots[at] = true
@@ -320,29 +320,34 @@ static func step_floor(d: GameDynasty, agents: Array, view: Dictionary, room: Di
 
 ## The free tile nearest `start` over the floor (never `start` itself; four ways, at most the companions' `place_radius` away): one nobody
 ## has `taken` and that need not be kept clear, else any nobody has taken; null when there is none. The side of `from` is looked at
-## first, so of two as near the one behind the heir is chosen.
-static func _free_tile(walkable: Callable, start: Vector2i, from: Vector2i, taken: Dictionary, keep_clear: Callable) -> Variant:
-	var ways: Array = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+## first, so of two as near the one behind the heir is chosen, and the south last (one there is drawn over the heir). With `apart` one at
+## least that many tiles clear of everyone goes before a nearer one, so the big ones do not come in on top of each other (but never one past a door or the like, in the next room, before a nearer one).
+static func _free_tile(walkable: Callable, start: Vector2i, from: Vector2i, taken: Dictionary, keep_clear: Callable, apart: int = 0) -> Variant:
+	var ways: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 	var back := from - start
 	var toward := func(w: Vector2i) -> bool: return w.x * back.x + w.y * back.y > 0
 	var dirs: Array = ways.filter(toward) + ways.filter(func(w: Vector2i) -> bool: return not toward.call(w))
 	var r := int(GameCompanions.setting("place_radius"))
-	var seen := {start: true}
+	var seen := {start: false}   # tile -> whether the way there goes over one to keep clear
 	var queue: Array = [start]
+	var close: Variant = null
 	var spare: Variant = null
 	while not queue.is_empty():
 		var t: Vector2i = queue.pop_front()
 		if t != start and not taken.has(t):
 			if not keep_clear.call(t):
-				return t
+				if apart == 0 or not seen[t] and taken.keys().all(func(o: Vector2i) -> bool: return maxi(absi(o.x - t.x), absi(o.y - t.y)) > apart):
+					return t
+				if close == null:
+					close = t
 			if spare == null:
 				spare = t
 		for dir in dirs:
 			var n: Vector2i = t + dir
 			if not seen.has(n) and absi(n.x - start.x) <= r and absi(n.y - start.y) <= r and walkable.call(float(n.x) + 0.5, float(n.y) + 0.5):
-				seen[n] = true
+				seen[n] = seen[t] or (t != start and keep_clear.call(t))
 				queue.append(n)
-	return spare
+	return close if close != null else spare
 
 
 ## The walkers too big for the building the heir goes into, beside its door at (hx, hz) on the open world: they wait there until the heir

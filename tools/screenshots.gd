@@ -1266,7 +1266,8 @@ func _dungeon(what: String) -> void:
 					GameDungeons.mark(d, "o", place, str(c["id"]))
 			for t in lay["traps"]:
 				GameDungeons.mark(d, "t", place, str(t["id"]))
-	if kept and what.begins_with("dungeon:"):
+	if kept and what.begins_with("dungeon:"):   # (the creatures of the dungeon out of the way, to see the heir's own)
+		scr.sb.denizens = []
 		scr.sb.walkers_in()
 	scr.camera.snap_to(Vector2(scr.sb.heir) + Vector2(0.5, 0.5))   # (the view on the heir at once, not gliding from the door)
 	scr._warm_figures()
@@ -1343,11 +1344,12 @@ func _mine(levels: int) -> void:
 	d.world_seconds = 0.0
 	d.clock_carry = 0.0
 	var hill := GameWorldGen.NOWHERE
-	var from := Vector2i(200, 200) if d.world_gen == 0 else GameTravel.anchor_tile("hearthmere") - Vector2i(65, 50)   # (the hills of the authored map, or the ones round Hearthmere in a new world)
-	for x in range(from.x, from.x + 130):
-		for z in range(from.y, from.y + 100):
-			if GameWorldGen.is_nowhere(hill) and str(GameWorldGen.tile(d, x, z)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, x, z) == "":
-				hill = Vector2i(x, z)
+	var home := GameTravel.anchor_tile("hearthmere")
+	for r in range(30, 600, 3):   # the nearest hill to Hearthmere that takes a mine, looked for outward
+		for k in 96:
+			var p := home + Vector2i(Vector2.from_angle(TAU * float(k) / 96.0) * float(r))
+			if GameWorldGen.is_nowhere(hill) and GameWorldGen.in_world(p.x, p.y) and str(GameWorldGen.tile(d, p.x, p.y)["biome"]) in ["hills", "mountains"] and GameDelve.why_not_open(d, p.x, p.y) == "":
+				hill = p
 	scr.sb.creatures.clear()
 	scr.sb.companions = []
 	scr.sb.heir = hill
