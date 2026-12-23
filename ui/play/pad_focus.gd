@@ -161,7 +161,7 @@ func context() -> String:
 	if cur == null:
 		return "panel"
 	if cur.has_method("pad_ring_up") and bool(cur.pad_ring_up()):
-		return "ring"
+		return str(cur.get("_radial").get_meta("pad_context", "ring"))   # (the action ring's pages have hints of their own)
 	var top := layer()
 	if top != null and top.has_meta("pad_context"):
 		return str(top.get_meta("pad_context"))

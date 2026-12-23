@@ -76,6 +76,7 @@ var gathered: Dictionary = {}   # nodes companions have gathered, {"x,z": world 
 var delve_gen: int = 0          # how this world's dungeon floors and caves are laid out (GameDungeonPlan.CURRENT for a new game, 0 for saves from before: the authored floor plans and the old caves); saved only when above 0
 var dungeon_marks: Dictionary = {}   # what the heir has opened, sprung, used or killed in the dungeons, {"kind:place:key": world year} (see GameDungeons); saved only when not empty
 var noticed_traps: Dictionary = {}   # the traps seen on this dungeon visit, {"place:id": true} (GameDungeons.notice); runtime, never saved
+var raid_end: Dictionary = {}      # runtime only: how the last raid left to the home's defence came out ({kind, held}; GameRaids.defend), for the open world to show
 var last_result: String = ""    # runtime only: how the last battle ended (victory, fled, defeat), for the sandbox
 var stores: Dictionary = {}     # materials and essences the family has gathered, and how many pieces it has made (see GameCraft); saved only when not empty
 var world: GameWorld

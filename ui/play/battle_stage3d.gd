@@ -47,7 +47,7 @@ var ground: MeshInstance3D
 var props: MeshInstance3D
 var glow: MeshInstance3D
 var animating := false          # sway and flicker on (not with reduced motion)
-var pixel_scale := 3
+var pixel_scale := 3.0           # layout pixels a rendered pixel covers (GraphicsSettings.sharpness)
 var vp_size := Vector2i(2, 2)
 var sway := 0.0                 # the camera's sway now, in rendered pixels (whole ones)
 var _t := 0.0
@@ -256,6 +256,7 @@ func setup(dyn: GameDynasty, battle: GameBattle, land: String = "") -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if animating else SubViewport.UPDATE_ONCE
 	set_process(animating)
 	resized.connect(_fit)
+	GraphicsSettings.on_sharpness(self, _fit)
 	_fit()
 
 
@@ -507,12 +508,12 @@ func _fit() -> void:
 		return
 	var area := Vector2(maxf(2.0, size.x), maxf(2.0, size.y))
 	var mx: Array = setting("max_size_mobile") if UiSettings.is_mobile() else setting("max_size")
-	pixel_scale = maxi(scale_in_force(), maxi(ceili(area.x / float(mx[0])), ceili(area.y / float(mx[1]))))
+	pixel_scale = float(maxi(scale_in_force(), maxi(ceili(area.x / float(mx[0])), ceili(area.y / float(mx[1]))))) / GraphicsSettings.sharpness(self)   # (the data's most is for a 720-line window: a sharper screen has more)
 	var want := Vector2i(maxi(2, ceili(area.x / pixel_scale)), maxi(2, ceili(area.y / pixel_scale)))
 	if want != vp_size:
 		vp_size = want
 		viewport.size = vp_size
-	shown.size = Vector2(vp_size) * float(pixel_scale)
+	shown.size = Vector2(vp_size) * pixel_scale
 	shown.position = ((area - shown.size) * 0.5).floor()
 	_place_camera()
 	if not animating:
@@ -530,7 +531,7 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	var m: Dictionary = setting("motion")
-	var s := roundf(sin(_t * TAU / maxf(0.1, float(m["sway_seconds"]))) * float(m["sway_pixels"]))
+	var s := roundf(sin(_t * TAU / maxf(0.1, float(m["sway_seconds"]))) * float(m["sway_pixels"]) * GraphicsSettings.sharpness(self))
 	if s != sway:
 		sway = s
 		_place_camera()

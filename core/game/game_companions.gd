@@ -48,12 +48,27 @@ static func order_name(order: String) -> String:
 	return str(data()["orders"].get(order, order))
 
 
+## Why a companion cannot be given an order, or "" when they can (`set_order` asks it first; the orders ring greys what it refuses).
+static func why_not(d: GameDynasty, id: String, order: String) -> String:
+	if not d.party.has_member(id):
+		return text("not_in_party", {"id": id})
+	if not ORDERS.has(order):
+		return text("unknown_order", {"order": order})
+	return ""
+
+
+## What an order means, in a line (for a job, what this companion will bring with it; "" for `id` is everyone).
+static func order_tip(d: GameDynasty, id: String, order: String) -> String:
+	var tip := str((data().get("tips", {}) as Dictionary).get(order, ""))
+	var promise := GameCompanionJobs.promise(d, id, order) if id != "" else ""
+	return tip if promise == "" else promise
+
+
 ## Gives an order to a companion in the party: {ok, text}. Follow clears it (a party member saves no order then).
 static func set_order(d: GameDynasty, id: String, order: String) -> Dictionary:
-	if not d.party.has_member(id):
-		return {"ok": false, "text": text("not_in_party", {"id": id})}
-	if not ORDERS.has(order):
-		return {"ok": false, "text": text("unknown_order", {"order": order})}
+	var why := why_not(d, id, order)
+	if why != "":
+		return {"ok": false, "text": why}
 	var m := d.party.member(id)
 	if order == FOLLOW:
 		m.erase("order")
@@ -330,7 +345,7 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 			claimed[node_key(int(a["target"]["x"]), int(a["target"]["z"]))] = true
 	for i in agents.size():
 		var a: Dictionary = (agents[i] as Dictionary).duplicate(true)
-		if a.has("aboard"):   # in the family's boat with the heir (GameBoat.muster moves them): nothing of their own till they are ashore
+		if a.has("aboard") or a.has("held"):   # in the family's boat with the heir (GameBoat.muster moves them), or out meeting a raid (GameHomeGuard): nothing of their own
 			out.append(a)
 			continue
 		var order := order_of(d, str(a["id"]))
@@ -388,6 +403,9 @@ static func walk_behind(agents: Array, view: Dictionary, first_index: int) -> Ar
 	var ignored: Array = []
 	for i in agents.size():
 		var a: Dictionary = (agents[i] as Dictionary).duplicate(true)
+		if a.has("held"):   # out meeting a raid (GameHomeGuard)
+			out.append(a)
+			continue
 		_unstick(a, view)
 		_follow(a, view, first_index + i, ignored)
 		out.append(a)
@@ -898,6 +916,8 @@ static func validate() -> Array:
 	for o in ORDERS:
 		if not dat["orders"].has(o):
 			bad.append("companions/world.json: order '%s' has no name" % o)
+		if str((dat.get("tips", {}) as Dictionary).get(o, "")) == "":
+			bad.append("companions/world.json: tips.%s is missing (what the order means)" % o)
 	for o in dat["orders"]:
 		if not ORDERS.has(o):
 			bad.append("companions/world.json: '%s' is not an order the code knows" % o)

@@ -4,7 +4,7 @@ class_name GamePadHints
 extends RefCounted
 
 const PATH := "res://data/ui/pad_hints.json"
-const CONTEXTS := ["world", "ring", "panel", "pack", "battle", "battle_party", "battle_ally"]
+const CONTEXTS := ["world", "ring", "ring_actions", "ring_orders", "ring_build", "panel", "pack", "battle", "battle_party", "battle_ally"]
 const BATTLE_TEXT := {"target": ["{name}", "{prev}", "{next}"], "aim": ["{ability}", "{prev}", "{next}", "{ok}", "{verb}"], "ally": ["{ability}", "{prev}", "{next}", "{ok}"]}   # the fight's lines and what each must name
 
 static var _cache: Dictionary = {}
@@ -72,7 +72,7 @@ static func validate() -> Array:
 	if not dat["styles"].has(str(dat["settings"].get("default_style", ""))):
 		bad.append("pad_hints.json: settings.default_style is not a style")
 	for s in dat["styles"]:
-		for need in ["a", "b", "x", "y", "start", "back", "move", "stick"]:
+		for need in ["a", "b", "x", "y", "start", "back", "trigger_left", "move", "stick"]:
 			if str(dat["styles"][s]["names"].get(need, "")) == "":
 				bad.append("pad_hints.json: style '%s' has no name for '%s'" % [s, need])
 	for c in CONTEXTS:
@@ -95,6 +95,6 @@ static func validate() -> Array:
 				bad.append("pad_hints.json: %s has a hint with no label or an unnamed button '%s'" % [c, b])
 			if h.has("action"):
 				var a: Dictionary = actions.get(str(h["action"]), {})
-				if a.is_empty() or b not in a.get("pad_buttons", []):
+				if a.is_empty() or (b not in a.get("pad_buttons", []) and not (a.get("pad_axes", []) as Array).any(func(ax): return str(ax[0]) == b)):
 					bad.append("pad_hints.json: %s says %s does '%s', but input.json does not bind it" % [c, b, h["action"]])
 	return bad

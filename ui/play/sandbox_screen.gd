@@ -9,6 +9,7 @@ const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
+const QuickRings := preload("res://ui/play/quick_rings.gd")
 const RadialMenu := preload("res://ui/play/radial_menu.gd")
 const ActionSlot := preload("res://ui/play/action_slot.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
@@ -47,6 +48,7 @@ const BattleStage3D := preload("res://ui/play/battle_stage3d.gd")
 const SceneryArt := preload("res://ui/play/scenery_art.gd")
 const MapFight := preload("res://ui/play/map_fight.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
+const RaidArt := preload("res://ui/play/raid_art.gd")
 const SpriteMotion := preload("res://ui/play/sprite_motion.gd")
 const Glide := preload("res://ui/play/glide.gd")
 const SkyLife := preload("res://ui/play/sky_life.gd")
@@ -140,6 +142,7 @@ var _save_wait := 0.0
 var selected_companion := ""   # the companion a click chose (a right click then sends them; the order keys give them an order)
 var _radial: Control = null   # the panel ring while it is up
 var _radial_down_ms := 0
+var quick: Node   # the action ring: the bar's slots, the orders and the building tools by pad, finger or key (QuickRings)
 var _walk_press := Vector2.ZERO   # where and when the walk button went down (a quick click opens a thing's menu, a held one walks)
 var _walk_press_ms := 0
 var _press := Vector2.ZERO
@@ -202,8 +205,10 @@ func _ready() -> void:
 	bar.size = Vector2(maxf(0.0, size.x - 16.0), UiSkin.hud("slot_px") if skinned else BAR - 8.0)
 	bar.add_theme_constant_override("separation", 6)
 	add_child(bar)
+	quick = QuickRings.attach(self)
 	if UiSettings.touch():
 		_old_buttons(bar)   # a touch screen keeps its text buttons
+		quick.touch_bar(bar)
 	else:
 		_make_slots(bar)
 	status = Kit.label("", 14, Kit.dim())
@@ -270,7 +275,7 @@ func _process(delta: float) -> void:
 	if d.state != "life":
 		app.show_state()   # the clock (or the heir) has handed the screen over: a succession, the end
 		return
-	if d.battle != null:
+	if d.battle != null and not RaidArt.asking(self):
 		_open_fight()   # a creature has caught the heir: the fight is played over the map, which stays where it is
 		return
 	_hud_wait -= delta
@@ -289,7 +294,7 @@ func _process(delta: float) -> void:
 	var look: Vector2 = inp["look"]
 	if look.length() > 0.0:
 		cam += look * float(setting("cam_tiles_per_second")) * delta
-	var mv: Vector2 = inp["move"]
+	var mv: Vector2 = quick.still(inp["move"])
 	if fingers.steering() and fingers.move().length() > 0.0:
 		mv = fingers.move()   # a finger on the stick steers over the keys
 	if in_3d() and bool(World3DView.setting("screen_relative_moves")):
@@ -351,6 +356,8 @@ func _process(delta: float) -> void:
 		sb.step(1)
 		_tick_wait += float(GameSandbox.setting("tick_seconds"))
 	_drop_news()
+	if RaidArt.ask(self, sb, _raid_answered):
+		return   # the raiders and the guards have met: the raid's event opens over the map
 	var lines := sb.feed_clock(delta)   # the years of a step walked on the open world are paid by distance (GameSandbox.move); the day runs on
 	for e in lines:
 		last_line = str(e.get("text", e)) if e is Dictionary else str(e)
@@ -382,6 +389,12 @@ func _process(delta: float) -> void:
 	glow_layer.queue_redraw()
 	sky_layer.queue_redraw()
 	queue_redraw()
+
+
+## The raid's event was answered or closed over the map: it is kept, and the map goes on from there.
+func _raid_answered() -> void:
+	_save()
+	_refresh_status()
 
 
 ## What the ground's loot just told (GameDrops via the sandbox): each line is a toast, and a pickup the soundscape does not hear
@@ -558,7 +571,7 @@ func _old_buttons(bar: HBoxContainer) -> void:
 	bar.add_child(Kit.button("Forage", func(): _forage(), Vector2(88, BAR - 12)))
 	bar.add_child(Kit.button("Chop", func(): _chop(), Vector2(72, BAR - 12)))
 	bar.add_child(Kit.button("Build", func(): _set_mode("walk" if mode == "build" else "build"), Vector2(88, BAR - 12)))
-	bar.add_child(Kit.button("Orders", func(): _toggle_orders(), Vector2(96, BAR - 12)))
+	bar.add_child(Kit.button("Orders", func(): quick.open("orders"), Vector2(96, BAR - 12)))
 	bar.add_child(Kit.button("Map", func(): _open_world_map(), Vector2(64, BAR - 12)))
 	bar.add_child(Kit.button("Use", func(): _use(), Vector2(64, BAR - 12)))
 	cast_button = Kit.button("Cast", func(): _open_cast(), Vector2(64, BAR - 12))
@@ -1124,6 +1137,7 @@ func pad_ring_up() -> bool:
 func back() -> bool:
 	if _radial != null:
 		_radial_close("")
+		pause_closed_frame = Engine.get_process_frames()   # (the B that closed it does not open the pause screen too)
 		return true
 	return _fight != null and _fight.back()   # (a fight over the map takes back its own steps first)
 
@@ -2264,7 +2278,7 @@ func _figures_3d(look: Dictionary) -> Array:
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0) + pup, "xray": true})
 	out.append_array(_kept_figures(func(_t: Vector2i) -> Color: return tint))
-	for a in sb.creatures + sb.landmark_dwellers():
+	for a in sb.creatures + sb.landmark_dwellers() + GameHomeGuard.figures(sb):
 		if not GameWeatherFx.seen_by_heir(d, sb.heir_point(), float(a["x"]), float(a["z"])):
 			continue   # out in the fog past the heir's sight
 		var ctex: Texture2D = SpriteArt.creature(str(a["id"]))
@@ -2442,6 +2456,9 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 		if f.has("creature") and GameSandbox.level_of(f["creature"]) > 0:
 			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
+	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2:
+		var at := _gpos(key, kind, x, z)
+		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")))
 	_paint_bubbles(c)
 	if GameDungeons.is_dungeon(sb.space):
 		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
@@ -2638,7 +2655,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(sb.camp["z"]) + 0.5, "camp", null])
 	for a in sb.creatures:
 		items.append([float(a["z"]) + 0.5, "creature", a])
-	for a in sb.landmark_dwellers():
+	for a in sb.landmark_dwellers() + GameHomeGuard.figures(sb):
 		items.append([float(a["z"]) + 0.5, "creature", a])
 	for a in sb.companions:
 		if not a.has("aboard"):   # (those in the boat are drawn with the heir: `_crew`)
@@ -2791,6 +2808,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for t in tags:
 		_paint_level_tag(c, t[0], t[1], cell)
+	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2: return origin + (_gpos(key, kind, x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell))
 	_paint_bubbles(c)
 	if sb.storey() == 0:
 		RoadsideArt.paint_tags(c, d, sb.heir_point(), origin, area, centre, cell, zoom)   # a signpost's name tag, once the heir is near
@@ -3191,7 +3209,7 @@ func _warm_frames() -> void:
 		_kept_frames(a)
 	for a in sb.denizens:
 		SpriteArt.creature_frames(str(a["id"]))
-	for a in sb.landmark_dwellers():
+	for a in sb.landmark_dwellers() + GameHomeGuard.figures(sb):
 		SpriteArt.creature_frames(str(a["id"]))
 
 

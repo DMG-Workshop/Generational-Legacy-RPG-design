@@ -47,7 +47,7 @@ var env: Environment
 var root3d: Node3D
 var heir_sprite: Sprite3D
 var animating := false
-var pixel_scale := 3
+var pixel_scale := 3.0           # layout pixels a rendered pixel covers (GraphicsSettings.sharpness)
 var vp_size := Vector2i(2, 2)
 var yaw := 45.0
 var builds := 0                   # times the diorama was built (tests)
@@ -317,6 +317,7 @@ func setup(p_mode: String, dyn: GameDynasty) -> void:
 	animating = mode == "title" and not still()
 	set_process(animating)
 	resized.connect(_fit)
+	GraphicsSettings.on_sharpness(self, _fit)
 	refresh()
 
 
@@ -697,12 +698,12 @@ func _fit() -> void:
 	clip.size = area
 	var mx: Array = setting("max_size_mobile") if UiSettings.is_mobile() else setting("max_size")
 	var least := int(setting("life")["pixel_scale"]) if mode == "life" else int(setting("pixel_scale"))
-	pixel_scale = maxi(least, maxi(ceili(area.x / float(mx[0])), ceili(area.y / float(mx[1]))))
+	pixel_scale = float(maxi(least, maxi(ceili(area.x / float(mx[0])), ceili(area.y / float(mx[1]))))) / GraphicsSettings.sharpness(self)   # (the data's most is for a 720-line window: a sharper screen has more)
 	var want := Vector2i(maxi(2, ceili(area.x / pixel_scale)), maxi(2, ceili(area.y / pixel_scale)))
 	if want != vp_size:
 		vp_size = want
 		viewport.size = vp_size
-	shown.size = Vector2(vp_size) * float(pixel_scale)
+	shown.size = Vector2(vp_size) * pixel_scale
 	shown.position = ((area - shown.size) * 0.5).floor()
 	_place_camera()
 	strip_layer.queue_redraw()
@@ -724,7 +725,7 @@ func _place_camera() -> void:
 	var b := Basis.from_euler(Vector3(deg_to_rad(-float(setting("pitch"))), deg_to_rad(yaw), 0.0))
 	var ppu := px_per_unit()
 	var fr := frame_rect()
-	camera.size = float(vp_size.y) * float(pixel_scale) / ppu
+	camera.size = float(vp_size.y) * pixel_scale / ppu
 	var mid := Vector3(0.0, (_top + float(setting("island")["base"])) * 0.5, 0.0)
 	var up := 0.0
 	if mode == "life" and not scene.is_empty():   # the life screen looks closer, toward the heir's spot
