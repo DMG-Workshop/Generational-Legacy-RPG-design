@@ -20,6 +20,7 @@ var fills := 0            # chunks filled so far (for tests)
 var fill_budget := 0      # most chunks one show_view may fill (0: no limit); the nearest to the view come first, the rest on the next calls (roadmap item 36)
 var staged := false       # the open world screen's view: what it shows is always filled at once, the margin beyond it is read ahead a few rows a frame (_show_staged)
 var rows_read := 0        # rows of tiles read so far (tests)
+var _jumped := false      # the staged view is still filling the screen after such a jump
 var _reads := {}          # Vector2i chunk -> what the seed says of its tiles, read so far (_read_rows); let go once the chunk is filled or no longer wanted
 var _cleared := false   # set_interior dropped everything: the next show_view fills the screen whole (else it shows black where no chunk is yet)
 var waiting := 0          # chunks the last show_view wanted but left for later because of the budget
@@ -283,7 +284,7 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 		if not layers.has(c):
 			missing.append(c)
 	if staged and fill_budget > 0 and interior_id == "":
-		_show_staged(missing, centre, half)
+		_show_staged(missing, centre, half, whole or _cleared)
 		_cleared = false
 		for c in layers.keys():
 			if not want.has(c):
@@ -310,10 +311,11 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 
 
 ## The missing chunks of the screen's view (`staged`): those the screen shows are filled now, whatever it takes, so nothing is ever seen
-## to come late; the margin round it, which a walk reaches some seconds later, is read nearest first a few rows a frame until `fill_ms` of
-## the frame is spent, and a chunk is filled once its rows are read (at most `fill_budget` a frame, none past the time but the first thing
-## done). A margin chunk whose land a worker is about to bring is left till it is there.
-func _show_staged(missing: Array, centre: Vector2, half: Vector2) -> void:
+## to come late; the margin round it, which a walk reaches some seconds later, is read a few rows a frame, the first to come into view first, until `fill_ms` of
+## the frame is spent (twice that for one half way in), and a chunk is filled once its rows are read (at most `fill_budget` a frame, none past the time but the first thing
+## done). A margin chunk whose land a worker is about to bring is left till it is there. (A view that jumps to where
+## nothing is kept without being told the heir was set down there, `whole`, comes in `fill_budget` chunks a frame, as it always did.)
+func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -> void:
 	var t0 := Time.get_ticks_usec()
 	waiting = 0
 	for c in _reads.keys():
@@ -321,20 +323,42 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2) -> void:
 			_reads.erase(c)   # (it went out of the view before it was filled)
 	if missing.is_empty():
 		return
+	var mid := chunk_of(floori(centre.x), floori(centre.y))
+	missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
 	var seen := {}
 	for c in wanted(centre, half, 0):
 		seen[c] = true
+	if whole or layers.is_empty():
+		_jumped = false
+	elif not seen.keys().any(func(c: Vector2i) -> bool: return layers.has(c)):
+		_jumped = true
 	var rest: Array = []
 	var worked := false
+	var filled := 0
 	for c in missing:
-		if seen.has(c):
-			_fill(c)
-			worked = true
-		else:
+		if not seen.has(c):
 			rest.append(c)
-	var mid := chunk_of(floori(centre.x), floori(centre.y))
-	rest.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())
-	var deadline := t0 + int(float(settings().get("fill_ms", 0.0)) * 1000.0)
+		elif _jumped and filled >= fill_budget:
+			waiting += 1
+		else:
+			_fill(c)
+			filled += 1
+			worked = true
+	if waiting > 0:   # (what the screen shows first)
+		waiting += rest.size()
+		return
+	_jumped = false
+	if rest.is_empty():
+		return
+	var gap := {}   # how many tiles beyond the screen each begins: the first to be seen is read first
+	for c in rest:
+		gap[c] = tiles_beyond(c, centre, half)
+	rest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return gap[a] < gap[b] if gap[a] != gap[b] else (a - mid).length_squared() < (b - mid).length_squared())
+	var ms := float(settings().get("fill_ms", 0.0))
+	if gap[rest[0]] < float(settings()["chunk"]) * 0.5:
+		ms *= 2.0   # (a gallop: it is seen within the second, so more of this frame now rather than a whole chunk in one then)
+	var deadline := t0 + int(ms * 1000.0)
 	var made := 0
 	for c in rest:
 		if made >= fill_budget or (worked and Time.get_ticks_usec() >= deadline) or land_coming(d.seed_value, c):
@@ -347,6 +371,14 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2) -> void:
 		else:
 			waiting += 1   # (the rest of its rows, or its layers, next frame)
 		worked = true
+
+
+## How many tiles a chunk lies beyond a view (centre and half-size in tiles); 0 when it touches it.
+static func tiles_beyond(c: Vector2i, centre: Vector2, half: Vector2) -> float:
+	var n := float(settings()["chunk"])
+	var lo := Vector2(c) * n - (centre + half)
+	var hi := (centre - half) - Vector2(c + Vector2i.ONE) * n
+	return maxf(maxf(maxf(lo.x, lo.y), maxf(hi.x, hi.y)), 0.0)
 
 
 ## Whether the land of a view's chunk or of one beside it (its edges and the look of its ground read a little way over) is on its way
@@ -596,6 +628,8 @@ func _fill(c: Vector2i) -> void:
 			alts[dz * n + dx] = alt
 			covered_tiles[dz * n + dx] = 1 if built != "" else 0
 			var ground: String = rd["ground"][j] if built == "" else ""
+			if built == "" and not _road_lines.is_empty():
+				ground = _paved_over(ground, x, z)   # (dynasty state: asked as it is drawn, never read ahead)
 			if ground != "":
 				if not cols.has(ground):
 					cols[ground] = all.find(ground)
@@ -777,18 +811,22 @@ func _thing_from(tile: Dictionary, built: String, x: int, z: int, dug_any: bool 
 func _decor_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 	if built != "":
 		return ""
-	return _ground_decor(x, z, GameRelief.drawn(d.seed_value, x, z, tile))
+	return _paved_over(_ground_decor(x, z, GameRelief.drawn(d.seed_value, x, z, tile)), x, z)
 
 
-## `_decor_from` for a tile with nothing built, `look` being the tile as it is drawn (GameRelief.drawn).
+## What lies on a tile once the roads the house built are laid over it: over all but a landmark.
+func _paved_over(ground: String, x: int, z: int) -> String:
+	if _road_lines.is_empty() or interior_id != "" or GameWildsSites.glyph_at(d, x, z) != "":
+		return ground
+	var paving := GameTraffic.glyph_at(d, _road_lines, x, z)
+	return ground if paving == "" else paving
+
+
+## What the seed lays on a tile with nothing built: a landmark, a trail or what grows there, `look` being the tile as it is drawn (GameRelief.drawn).
 func _ground_decor(x: int, z: int, look: Dictionary) -> String:
 	var site := GameWildsSites.glyph_at(d, x, z)
 	if site != "":
 		return site
-	if not _road_lines.is_empty() and interior_id == "":
-		var paving := GameTraffic.glyph_at(d, _road_lines, x, z)   # a road the house built
-		if paving != "":
-			return paving
 	var trail := GameRoads.trail_at(d, x, z) if interior_id == "" else ""
 	if trail != "":
 		return trail   # a road's worn trail lies over the ground's own tones

@@ -405,6 +405,8 @@ func test_flat_frames() -> void:
 		fills = maxi(fills, tv.layers.size() - have)
 		for c in TileView.wanted(at, half, 0):
 			holes += 0 if tv.layers.has(c) else 1
+	ok(TileView.tiles_beyond(Vector2i(3, 0), Vector2(20, 8), Vector2(10, 5)) == 18.0 and TileView.tiles_beyond(Vector2i(0, -1), Vector2(20, 8), Vector2(10, 5)) == 3.0 \
+			and TileView.tiles_beyond(Vector2i(1, 0), Vector2(20, 8), Vector2(10, 5)) == 0.0, "how far beyond the screen a chunk lies")
 	ok(holes == 0, "on a walk the screen never shows a chunk that is not there")
 	ok(most == 1, "and a frame reads one row of tiles when its time is up at once: no chunk is ever worked out whole (most %d)" % most)
 	ok(kept <= 3 and fills <= 1, "no more than a few chunks are part read (%d kept, %d filled a frame)" % [kept, fills])
@@ -419,7 +421,7 @@ func test_flat_frames() -> void:
 		same = same and _drawn(all, c) == _drawn(tv, c)
 	ok(same, "and it is the view drawn at once")
 	at += Vector2(900, 100)
-	tv.show_view(at, half)
+	tv.show_view(at, half, true)
 	ok(TileView.wanted(at, half, 0).all(func(c: Vector2i) -> bool: return tv.layers.has(c)), "set down far away, the screen is whole at once")
 	tv._read_rows(Vector2i(5, 5), 0)
 	tv.setup(_game(1234))
