@@ -76,6 +76,7 @@ static func tip_for(def: Dictionary, number: String) -> String:
 ## A slot made from one entry of `slots` or `extras`, `number` being "1".."8" or "".
 static func make(def: Dictionary, number: String, on_press: Callable, skinned_look: bool = false) -> Control:
 	var slot: Control = load("res://ui/play/action_slot.gd").new()
+	slot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # the 8 by 8 pictures stay crisp at any size
 	slot.id = str(def["id"])
 	slot.label = str(def["label"])
 	slot.glyph = str(def["glyph"])
