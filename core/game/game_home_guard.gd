@@ -296,7 +296,7 @@ static func marks(sb: GameSandbox) -> Array:
 	var add := func(a: Dictionary, key: String, kind: String, foe: bool) -> void:
 		out.append({"key": key, "kind": kind, "id": a.get("species", a["id"]), "foe": foe, "x": float(a["at"].x) + 0.5, "z": float(a["at"].y) + 0.5, "struck": int(s["n"]) - int(a["hit"])})
 	for g in s["guards"]:
-		add.call(g, {"companion": "p%s", "walker": "k%s", "home": "cg%s"}[g["kind"]] % g["id"], "companion" if g["kind"] == "companion" else "creature", false)
+		add.call(g, {"companion": "p%s", "walker": "k%s", "home": "cg%s", "watch": "v%s"}[g["kind"]] % g["id"], {"companion": "companion", "watch": "villager"}.get(g["kind"], "creature"), false)
 	for i in (s["foes"] as Array).size():
 		if not bool(s["foes"][i]["gone"]):
 			add.call(s["foes"][i], "craid%d" % i, "creature", true)

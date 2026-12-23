@@ -50,7 +50,7 @@ func _wrapped(text: String, size: int, color: Color = Kit.TEXT) -> Label:
 
 func _build() -> void:
 	var place: Dictionary = GameWorld.place(str(dynasty.pending_event.get("place", dynasty.world.location)))
-	sub.text = "%s  -  %s  -  %s, level %s" % [place.get("name", ""), dynasty.world.date_text(), dynasty.heir.name, GameText.num(dynasty.heir.level)]
+	sub.text = "%s  -  %s  -  %s, level %s" % [dynasty.pending_event.get("town", place.get("name", "")), dynasty.world.date_text(), dynasty.heir.name, GameText.num(dynasty.heir.level)]
 	Kit.clear(body)
 	body.add_child(_wrapped(GameEvents.event_text(dynasty), 18))
 	var spacer := Control.new()
@@ -63,7 +63,7 @@ func _build() -> void:
 
 
 func _build_choices() -> void:
-	var stand := GameRaids.raid_line(dynasty)   # a raid on the home: who stands in its way, and how often they hold ("" for any other event)
+	var stand := GameRaids.raid_line(dynasty) + GameWatch.event_line(dynasty)   # a raid on the home, or a host before a town: who stands in its way, and how often they hold ("" for any other event)
 	if stand != "":
 		var l := _wrapped(stand, 15, Kit.dim())
 		l.name = "Defence"

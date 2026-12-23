@@ -1,4 +1,4 @@
-## A raid on the family's ground as the open world shows it (GameHomeGuard): a mark over each raider (red, pointing down) and each guard
+## A raid on the family's ground, or a host before a town of the house's, as the open world shows it (GameHomeGuard, GameTownGuard): a mark over each raider (red, pointing down) and each guard
 ## out to meet them (blue, a small shield), told apart by shape as well as colour, the flash of a blow, and the raid's own event opened
 ## over the map once they have met. The figures themselves are drawn by the screen like any creature's. Drawing only: it reads, never writes.
 extends RefCounted
@@ -51,7 +51,7 @@ static func asking(screen: Control) -> bool:
 ## Opens the raid's event over the map when it asks to be settled (GameHomeGuard.ready). The panel is the life screen's own, so its
 ## choices, odds and outcomes are too; the world waits while it is up. True when it opened.
 static func ask(screen: Control, sb: GameSandbox, on_change: Callable) -> bool:
-	if asking(screen) or sb.d.battle != null or not GameHomeGuard.ready(sb):
+	if asking(screen) or sb.d.battle != null or not (GameHomeGuard.ready(sb) or GameTownGuard.ready(sb)):
 		return false
 	var p := EventPanel.new()
 	p.name = "RaidEvent"

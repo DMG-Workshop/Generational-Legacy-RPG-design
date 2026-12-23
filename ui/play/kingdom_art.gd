@@ -11,9 +11,7 @@ static var _banners: Dictionary = {}   # the field's colour -> the banner's text
 
 ## The colour of the family's banner: its crest's field, or the data's `plain`.
 static func field_color(d: GameDynasty) -> Color:
-	var c := GameBloodline.crest_of(d)
-	var plain := str(GameKingdom.data()["banner"]["plain"])
-	return Color.html(plain if c.is_empty() else str(GameBloodline.field(str(c["field"])).get("color", plain)))
+	return Color.html(GameWatch.color(d))
 
 
 ## The banner on its pole, made once for a colour: a swallow-tailed flag with a lozenge on it.
@@ -48,7 +46,7 @@ static func banner(d: GameDynasty) -> Texture2D:
 
 ## Whether the house's banner flies from a piece of a wall: the tower by a gate of a town it holds.
 static func flies(d: GameDynasty, p: Dictionary) -> bool:
-	return not d.kingdom.is_empty() and str(p["k"]) == "jamb" and GameKingdom.holds(d, str(p.get("town", p["p"])))
+	return not d.kingdom.is_empty() and str(p["k"]) == "jamb" and GameKingdom.rules(d, str(p.get("town", p["p"])))   # (not while another holds it: GameWatch)
 
 
 ## The banner over a gate tower whose picture fills `tower`, from above: its foot on the battlements.
@@ -71,12 +69,28 @@ static func props(d: GameDynasty, view: Rect2i, tint: Color) -> Array:
 	return out
 
 
+## What stands over a town of the house's on the world map: the crown (grey while another holds the town), and a red flag beside it while a
+## host is gathering against it (GameWatch).
+static func mark(c: CanvasItem, d: GameDynasty, id: String, foot: Vector2, s: float) -> void:
+	crown(c, foot, s, not GameKingdom.rules(d, id))
+	if GameWatch.threatened(d, id):
+		var r := maxf(5.0, s * 0.8)
+		var at := foot + Vector2(maxf(5.0, s * 0.75) + r * 0.6, 0)
+		var ink := Color(0.1, 0.08, 0.14)
+		c.draw_rect(Rect2(at + Vector2(-2.0, -r * 2.0 - 1.0), Vector2(4.0, r * 2.0 + 2.0)), ink)
+		var flag := PackedVector2Array([at + Vector2(0, -r * 2.0), at + Vector2(r * 1.5, -r * 1.45), at + Vector2(0, -r * 0.9)])
+		c.draw_colored_polygon(flag, Color(0.93, 0.2, 0.16))
+		flag.append(flag[0])
+		c.draw_polyline(flag, ink, 1.5)
+		c.draw_line(at + Vector2(0, -r * 2.0), at, Color(0.8, 0.7, 0.55), 1.5)
+
+
 ## A small crown with its foot at `foot`: a town of the house's on the world map.
-static func crown(c: CanvasItem, foot: Vector2, s: float) -> void:
+static func crown(c: CanvasItem, foot: Vector2, s: float, lost: bool = false) -> void:
 	var w := maxf(5.0, s * 0.75)
 	var h := w * 0.95
 	var ink := Color(0.1, 0.08, 0.14)
-	var gold := Color.html(str(GameKingdom.data()["banner"]["metal"]))
+	var gold := Color(0.62, 0.62, 0.66) if lost else Color.html(str(GameKingdom.data()["banner"]["metal"]))
 	c.draw_colored_polygon(_crown(foot + Vector2(0, 1.5), w + 2.0, h + 4.0), ink)
 	c.draw_colored_polygon(_crown(foot, w, h), gold)
 
