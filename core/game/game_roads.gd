@@ -94,6 +94,8 @@ static func lane(x: int, z: int) -> bool:
 	var p := Vector2(float(x), float(z))
 	var found := false
 	var all := links()
+	if not GameWorldGen.road_within(p.x, p.y, reach + 0.01):   # (no road near at all: most tiles)
+		return false
 	for i in GameWorldGen.road_segments_near(p.x, p.y, reach):   # (the roads near the tile only; the authored links come first, as in roads())
 		var l: Dictionary
 		if i >= all.size():   # a road of the far world (runtime roads, GameFarPlaces): a bare line
@@ -143,7 +145,7 @@ static func on_road(d: GameDynasty, x: int, z: int) -> bool:
 static func far_way(x: int, z: int) -> bool:
 	if not GameFarPlaces.clear_roads() or GameWorldGen.runtime_roads().is_empty() or GameWorldGen.in_home(x, z):
 		return false
-	return GameWorldGen.road_distance(float(x), float(z)) <= setting("far_clear")
+	return GameWorldGen.road_within(float(x), float(z), setting("far_clear"))
 
 
 ## The world generation (GameDynasty.world_gen) from which nothing stands on a road of the home map.
@@ -156,7 +158,7 @@ const CLEAR_GEN := 2
 static func home_way(d: GameDynasty, x: int, z: int) -> bool:
 	if d.world_gen < CLEAR_GEN or not GameWorldGen.in_home(x, z):
 		return false
-	return GameWorldGen.road_distance(float(x), float(z)) <= setting("home_clear") or GameTown.street_at(x, z)
+	return GameWorldGen.road_within(float(x), float(z), setting("home_clear")) or GameTown.street_at(x, z)
 
 
 ## Whether the ground a tile is on is a far dungeon's (GameFarPlaces: a runtime place of the kind "dungeon").

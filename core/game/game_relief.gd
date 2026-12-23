@@ -111,8 +111,9 @@ static func _borrowed(seed_value: int, x: int, z: int, biome: String) -> String:
 	var scale := float(r["scale"])
 	var reach := float(r["reach"])
 	var speckle := float(r["speckle"])
-	var dx := (GameWorldGen._fbm(seed_value, 131, x, z, scale, 3) - 0.5) * 2.0 * reach + (GameWorldGen._lat(seed_value, 181, x, z) - 0.5) * 2.0 * speckle
-	var dz := (GameWorldGen._fbm(seed_value, 157, x, z, scale, 3) - 0.5) * 2.0 * reach + (GameWorldGen._lat(seed_value, 183, x, z) - 0.5) * 2.0 * speckle
+	var block := GameWorldGen._block(float(x), float(z))
+	var dx := ((GameWorldGen._fbm(seed_value, 131, x, z, scale, 3) if block == null else block.fbm(seed_value, 131, x, z, scale, 3)) - 0.5) * 2.0 * reach + (GameWorldGen._lat(seed_value, 181, x, z) - 0.5) * 2.0 * speckle
+	var dz := ((GameWorldGen._fbm(seed_value, 157, x, z, scale, 3) if block == null else block.fbm(seed_value, 157, x, z, scale, 3)) - 0.5) * 2.0 * reach + (GameWorldGen._lat(seed_value, 183, x, z) - 0.5) * 2.0 * speckle
 	var ox := x + int(round(dx * fade))
 	var oz := z + int(round(dz * fade))
 	if (ox == x and oz == z) or not GameWorldGen.in_home(ox, oz):
