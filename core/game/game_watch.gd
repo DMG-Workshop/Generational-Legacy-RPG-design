@@ -384,7 +384,7 @@ static func _after_year(d: GameDynasty, h: Dictionary, y: int, grown: bool, told
 			if int(of(h)["gone"]) == 0:
 				told.append(text("home_again", {"town": h["name"]}))
 		return
-	if y <= int(w["taken"]):
+	if y <= int(w["taken"]) or str((d.kingdom.get("fight", {}) as Dictionary).get("id", "")) == str(h["id"]):   # (nor is it lost while the heir is fighting for it)
 		return
 	if not grown:
 		_write(h, {"taken": int(w["taken"]) + 1})

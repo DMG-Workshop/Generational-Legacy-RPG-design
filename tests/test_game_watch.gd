@@ -472,6 +472,13 @@ func test_taken() -> void:
 	var msgs: Array = []
 	GameKingdom.after_fight(e, "victory", msgs)
 	ok(not GameWatch.occupied(k) and GameKingdom.rules(e, TOWN) and int(k["order"]) >= 40 and GameWatch.threat(e).is_empty() and str(msgs).contains("is free"), "won, it is the house's again: %s" % str(msgs))
+	# the last year may run out during the fight: what is won in it counts
+	GameWatch._write(k, {"taken": GameKingdom._year(e) - 9, "foe": "bandits"})
+	ok(GameWatch.win_back(e, TOWN)["ok"], "in the last year too")
+	e.battle = null
+	_years(e, 1.0)
+	GameKingdom.after_fight(e, "victory", [])
+	ok(GameKingdom.rules(e, TOWN), "and it is not lost while it is fought for")
 	# a host is never sent against an occupied town, nor a tiny one
 	GameWatch._write(k, {"taken": 25, "foe": "bandits"})
 	ok(GameWatch.chance(k, 30) == 0.0 and GameWatch.chance(_entry(TOWN, 2), 30) == 0.0 and GameWatch.chance(_entry(TOWN, 3), 30) > 0.0, "and none comes against it, or against two houses")
