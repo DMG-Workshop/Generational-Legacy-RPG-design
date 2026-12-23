@@ -519,18 +519,23 @@ static func _war_year(d: GameDynasty, y: int, msgs: Array) -> void:
 	var towns := GameTown.towns()
 	var town := str(towns[r.randi() % towns.size()])
 	var holds := _part(d, "holds")
+	var kept := GameKingdom.holds(d, town)   # a town of the house's own stays so, whoever wins
 	if r.randf() < p:
 		var gold := int(float(setting("war_reward")) * GameData.enemy_scale(d.gen))
 		d.heir.gold += gold
-		holds[town] = str(side["id"])
+		if not kept:
+			holds[town] = str(side["id"])
 		_deed(d, str(side["faction"]), float(setting("war_win_points")), text("deed_war_won"))
 		_deed(d, str(other["faction"]), float(setting("war_loss_points")), text("deed_war_enemy"))
-		msgs.append(text("war_won", {"side": side["name"], "side_cap": str(side["name"]).capitalize(), "house": d.dynasty_name, "gold": GameText.num(gold), "town": _place_name(town)}))
+		msgs.append(text("war_won_kept" if kept else "war_won", {"side": side["name"], "side_cap": str(side["name"]).capitalize(), "house": d.dynasty_name, "gold": GameText.num(gold), "town": _place_name(town)}))
 	else:
-		holds[town] = str(other["id"])
+		if not kept:
+			holds[town] = str(other["id"])
 		_deed(d, str(side["faction"]), float(setting("war_loss_points")) * 0.5, text("deed_war_lost"))
 		_deed(d, str(other["faction"]), float(setting("war_loss_points")), text("deed_war_enemy"))
-		msgs.append(text("war_lost", {"side": side["name"], "other_cap": str(other["name"]).capitalize(), "town": _place_name(town)}))
+		msgs.append(text("war_lost_kept" if kept else "war_lost", {"side": side["name"], "other_cap": str(other["name"]).capitalize(), "town": _place_name(town)}))
+	if kept:
+		msgs.append(GameKingdom.text("war_kept", {"town": _place_name(town), "house": d.dynasty_name}))
 	holds["_side"] = str(side["id"])
 	d.saga["holds"] = holds
 
@@ -539,9 +544,15 @@ static func hold_lines(d: GameDynasty) -> Array:
 	var out: Array = []
 	var h := _part(d, "holds")
 	for t in h:
-		if str(t) != "_side":
+		if str(t) != "_side" and not GameKingdom.holds(d, str(t)):   # (a town of the house's own is held by no side)
 			out.append(text("hold_line", {"town": _place_name(str(t)), "side": _side(str(h[t])).get("name", "?")}))
 	return out
+
+
+## The side the last war left a town to, by name, "" for none.
+static func held_by(d: GameDynasty, town: String) -> String:
+	var h := _part(d, "holds")
+	return str(_side(str(h[town])).get("name", "")) if h.has(town) and not GameKingdom.holds(d, town) else ""
 
 
 # ---------------------------------------------------------------- 96 offices
@@ -563,6 +574,8 @@ static func stand_error(d: GameDynasty, id: String) -> String:
 	var town := d.world.location
 	if town not in GameTown.towns() or d.heir.gold < int(setting("campaign_gold")):
 		return text("office_cannot", {"gold": GameText.num(int(setting("campaign_gold")))})
+	if id == "mayor" and GameKingdom.holds(d, town):
+		return GameKingdom.text("office_owned", {"town": _place_name(town)})
 	var need := str(_office_def(id).get("needs", ""))
 	if need != "" and not d.world.has_service(need):
 		return text("office_needs", {"town": _place_name(town)})
@@ -586,6 +599,17 @@ static func stand(d: GameDynasty, id: String) -> Dictionary:
 		line = text("office_lost", {"heir": d.heir.name, "office": name})
 	d._say(line)
 	return {"ok": true, "message": line}
+
+
+## The office of mayor the heir holds in a town, by name, "" for none. (A guildmaster leads the guild, not the town.)
+static func office_in(d: GameDynasty, town: String) -> String:
+	var o := _part(d, "office")
+	return office_name("mayor", town) if str(o.get("id", "")) == "mayor" and str(o.get("town", "")) == town else ""
+
+
+## Ends the heir's term as mayor of a town whose charter the house has bought: true when there was one.
+static func end_office(d: GameDynasty, town: String) -> bool:
+	return office_in(d, town) != "" and d.saga.erase("office")
 
 
 static func set_tax(d: GameDynasty, tax: String) -> void:
@@ -690,7 +714,7 @@ static func mult(d: GameDynasty, key: String) -> float:
 	if key == "price_mult":
 		m *= 1.0 - float(setting("prosper_price")) * float(town_level(d, here))
 		var h := _part(d, "holds")
-		if h.has(here):
+		if h.has(here) and not GameKingdom.holds(d, here):   # (no side sets the prices in a town of the house's own)
 			m *= float(setting("hold_price")) if str(h[here]) == str(h.get("_side", "")) else float(setting("held_price"))
 		var o := _part(d, "office")
 		if not o.is_empty() and str(o["town"]) == here and str(o["tax"]) == "low":

@@ -175,6 +175,8 @@
     "war_point": "A battle won for {side}.",
     "war_won": "The war ends: {side} win, and the {house} share the spoils ({gold} gold). {side_cap} hold {town} now.",
     "war_lost": "The war ends: {side} are beaten. {other_cap} hold {town} now.",
+    "war_won_kept": "The war ends: {side} win, and the {house} share the spoils ({gold} gold).",
+    "war_lost_kept": "The war ends: {side} are beaten.",
     "deed_war_won": "fought on the winning side",
     "deed_war_lost": "fought on the losing side",
     "deed_war_enemy": "fought against them",

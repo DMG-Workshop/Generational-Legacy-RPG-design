@@ -183,21 +183,30 @@ func place_line() -> String:
 	return line if u.is_empty() else "%s %s" % [line, str(u["hint"])]
 
 
-## The town the heir stands in, by name ("" outside one): within its wall, or on its ground. A home town or one of the far world's.
-func town_here() -> String:
+## The town the heir stands in, by its place id ("" outside one): within its wall, or on its ground. A home town or one of the far world's.
+## `d.world.location` does not say it: that stays the last home place, wherever the heir walks.
+func town_id() -> String:
 	if space != "world":
 		return ""
 	for place in GameWalls.walled():
 		if GameWalls.inside(str(place), heir):
-			return str(GameWorld.place(str(place)).get("name", ""))
+			return str(place)
 	for place in GameWalls.far_walled():
 		if GameWalls.inside(str(place), heir):
-			return str(GameSpaces.space(GameSpaces.of_place(str(place))).get("name", ""))
+			return str(place)
 	var area := GameSpaces.space(GameSpaces.at_tile(heir.x, heir.y))
 	var id := str(area.get("place", ""))
 	if bool(area.get("far", false)) or str(GameWorld.place(id).get("type", "")) == "town":
-		return str(area.get("name", ""))
+		return id
 	return ""
+
+
+## The same town by name.
+func town_here() -> String:
+	var id := town_id()
+	if id == "":
+		return ""
+	return str(GameSpaces.space(GameSpaces.of_place(id)).get("name", "")) if GameFarTravel.is_far_town(id) else str(GameWorld.place(id).get("name", ""))
 
 
 ## What the nearby map says under its picture: the place line, else the town the heir is in, else that it is open ground.
@@ -374,6 +383,7 @@ func refresh() -> void:
 	GameFarPlaces.follow(d.seed_value, heir.x, heir.y)   # the far world's places round the heir (nothing at home: only the blocks the heir is in and beside)
 	if not GameWorldGen.in_home(heir.x, heir.y):
 		GameFarTravel.note_visit(d, heir.x, heir.y)   # a far place walked into is the family's to find on the map
+	GameKingdom.note_at(d, heir.x, heir.y)   # whose prices the heir pays out here (nothing with no kingdom)
 	if storey() == 0:
 		for lm in GameWildsSites.discover_near(d, heir.x, heir.y):
 			log.append({"kind": "site", "text": GameWilds.text("found", {"heir": d.heir.name, "name": GameWildsSites.called(lm)})})

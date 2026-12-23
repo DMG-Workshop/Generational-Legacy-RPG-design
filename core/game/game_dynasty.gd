@@ -12,6 +12,7 @@ var family_gen: int = 0             # the family's newer rules (GameKin.FAMILY_G
 var far_gen: int = 0                # how the far land is made (GameFarLand, GameWorldGen.use_far): 0 as in every save before it; new games get GameFarLand.CURRENT (broader continents, land bridges); saved only when above 0
 var gear_gen: int = 0               # whether the house's gear wears (GameWear.GEAR_GEN): 0 in saves from before, whose gear stays in full condition; saved only when above 0
 var town_gen: int = 0               # how the towns are laid out (GameTownPlan): 0 the authored towns (saves from before), 1 the first plans per seed, 2 the plans of new games since, 3 (GameTownPlan.CURRENT) those plans and walkable far roads (GameFarPlaces.ROADS_GEN); saved only when above 0
+var kingdom_gen: int = 0            # the rules of the house's kingdom (GameKingdom.CURRENT): written with its first town, never by a new game; saved only when above 0
 var rng := RandomNumberGenerator.new()
 var dynasty_name: String = ""
 var gen: int = 1
@@ -43,6 +44,8 @@ var drops: Array = []           # loot lying on the open world's ground (see Gam
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
 var mods: Array = []            # the mods this house was last saved with, as GameMods.stamp() gives them ([] with none; never written then)
 var saga: Dictionary = {}       # the advisor, last words, nemesis, quest, prophecy, towns, plague, war, office, god, Legacy Arts (see GameSaga, GameLife, GameArts); saved only when not empty
+var kingdom: Dictionary = {}    # the towns the house holds and those it courts (see GameKingdom); saved only when not empty
+var far_at: String = ""         # where the heir is out in the far world: a far town of the house's, or GameKingdom.OUT (runtime only; see GameKingdom.note_at)
 var bloodline: Dictionary = {}  # motto, crest, traditions, marriage ties, kin, hidden heirs, a regent, debts and oaths (see GameBloodline); saved only when not empty
 var rivals: Array = []          # heirs passed over who hold a grudge, [{name, race_id, class_id, gen, grudge}] (see GameGrudges); saved only when not empty
 var slain_bosses: Dictionary = {}
@@ -918,6 +921,7 @@ func finish_battle() -> Array:
 			_say(m)
 			msgs.append(m)
 	GameFamilyDrama.after_fight(self, str(b.result), msgs)   # a rival house's riders met in the lane (nothing at all for any other fight)
+	GameKingdom.after_fight(self, str(b.result), msgs)   # a service to a town the house courts (nothing at all for any other fight)
 	for m in GameWear.after_battle(self, str(b.result)):   # the weapon and armour worn in it wear a little (nothing in a save from before)
 		_say(m)
 		msgs.append(m)
@@ -992,6 +996,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameMartial.on_years(self, years, msgs)   # a siege of a house built up (only once the saga has begun)
 	GameFrontier.on_years(self, years, msgs)   # a flood, drought or wildfire; roads finished (only once the saga has begun)
 	GameEstate.on_years(self, years, msgs)   # businesses, caravans, staff, gardens, the vault, prices (only once the estate is opened)
+	GameKingdom.on_years(self, years, msgs)   # the house's towns: dues, chests, order (nothing with none)
 	GameRules.on_years(self, years, msgs)   # a mod's yearly rules (nothing at all with none)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
 	if heir.age >= heir.midlife_age():
@@ -1202,6 +1207,7 @@ func choose_heir(index: int) -> Array:
 		GameBeasts.on_succession(self, msgs)   # the familiar grieves, or takes revenge on the heir's slayer
 		GameEstate.on_succession(self, c, msgs)   # the will is read, the vault passes less its tax, the staff serve on
 		GameArts.on_succession(self, c, msgs)
+	GameKingdom.on_succession(self, c, msgs)   # the house's towns pass whole (nothing with none)
 	GameMount.sync(self)   # the mount stays with the house
 	GameCreative.sync(self)   # a creative house's god-tool switches ride with the new heir (nothing for any other house)
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost
@@ -1335,6 +1341,10 @@ func to_dict() -> Dictionary:
 		out["bloodline"] = bloodline
 	if not saga.is_empty():   # only once the player has begun something of the saga (GameSaga, GameLife, GameArts)
 		out["saga"] = saga
+	if not kingdom.is_empty():   # only once a town is courted or held (GameKingdom)
+		out["kingdom"] = kingdom
+	if kingdom_gen > 0:   # only once the house has held a town
+		out["kingdom_gen"] = kingdom_gen
 	var stamp := GameMods.stamp()   # the mods in play now: a house saved with none writes nothing, as before
 	if not stamp.is_empty():
 		out["mods"] = stamp
@@ -1462,6 +1472,8 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.rivals = GameGrudges.load_list(d.get("rivals", []))
 	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	g.saga = GameSaga.load_state(d.get("saga", {}))
+	g.kingdom = GameKingdom.load_state(d.get("kingdom", {}))
+	g.kingdom_gen = GameKingdom.load_gen(d.get("kingdom_gen"), g.kingdom)
 	g.mods = GameMods.load_stamp(d.get("mods", []))
 	GameArts.sync(g)
 	var cause: Variant = g.last_death.get("cause", "")
@@ -1474,6 +1486,8 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	GameDungeonPlan.use_world(g)   # the dungeons' floors of the world loaded (the authored ones for a save from before delve_gen)
 	if typeof(d.get("battle")) == TYPE_STRING and g.state == "life":
 		g._restore_battle(str(d["battle"]))
+	if g.battle == null and g.kingdom.has("fight"):   # (the fight a town asked for did not come back with the save)
+		g.kingdom.erase("fight")
 	return g
 
 

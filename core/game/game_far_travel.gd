@@ -250,6 +250,11 @@ static func marks(d: GameDynasty, rect: Rect2i) -> Array:
 		out.append({"id": str(r["id"]), "name": str(r["name"]), "type": str(r["type"]), "kind": str(r["type"]), "x": at.x, "z": at.y, "visited": int(r["v"]) == 1, "known": true, "charted": int(r["v"]) == 0})
 		if out.size() >= cap:
 			return out
+	for h in GameKingdom.holdings(d):   # a far town of the house's own stays on the map, even once the record has let it go
+		var at := Vector2i(int(h["x"]), int(h["z"]))
+		if is_far_town(str(h["id"])) and not seen.has(str(h["id"])) and rect.has_point(at):
+			seen[str(h["id"])] = true
+			out.append({"id": str(h["id"]), "name": str(h["name"]), "type": "town", "kind": "town", "x": at.x, "z": at.y, "visited": true, "known": true, "charted": false})
 	if GameFarPlaces.seed_now() == d.seed_value:
 		for p in GameFarPlaces.loaded_places():
 			var at := Vector2i(int(p["x"]), int(p["z"]))

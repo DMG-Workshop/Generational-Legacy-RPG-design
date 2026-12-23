@@ -39,6 +39,8 @@ const Toast := preload("res://ui/play/toast.gd")
 const PausePanel := preload("res://ui/play/pause_panel.gd")
 const PackPane := preload("res://ui/play/pack_pane.gd")
 const HousePanel := preload("res://ui/play/house_panel.gd")
+const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
+const KingdomArt := preload("res://ui/play/kingdom_art.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const BattleView := preload("res://ui/play/battle_view.gd")
@@ -1019,6 +1021,8 @@ func _toggle_panel(id: String) -> void:
 			_toggle_pane("shop_panel", func(): _open_gear())
 		"trials":
 			_toggle_pane("trials_panel", func(): _open_trials())
+		"kingdom":
+			_toggle_pane("kingdom_panel", func(): _open_kingdom())
 		"status":
 			_toggle_hud(StatusPane)
 		"nearby":
@@ -1370,6 +1374,7 @@ func _open_panels_menu() -> void:
 		["Journal" + _key_hint("journal"), func(): _toggle_panel("journal")],
 		["Gear" + _key_hint("gear"), func(): _toggle_panel("gear")],
 		["Trials" + _key_hint("trials"), func(): _toggle_panel("trials")],
+		[GameKingdom.text("button") + _key_hint("kingdom"), func(): _toggle_panel("kingdom")],
 		["The text screen", func(): app.show_state()],
 	]
 	if GameCreative.god(app.dynasty):   # a creative house's God Tools, over the map (a creature called up appears near the heir)
@@ -1455,6 +1460,16 @@ func _refresh_panes() -> void:
 ## One of the family's panels over the map, as a modal: the world waits while it is open.
 func _open_popup(panel_script: Script) -> void:
 	var panel: Control = panel_script.new()
+	panel.dynasty = app.dynasty
+	panel.on_change = func(): _refresh_status()
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
+## The house's towns, told which town the heir stands in (GameSandbox.town_id: far or home).
+func _open_kingdom() -> void:
+	var panel: Control = KingdomPanel.new()
+	panel.place = sb.town_id()
 	panel.dynasty = app.dynasty
 	panel.on_change = func(): _refresh_status()
 	panel.set_meta("modal", true)
@@ -1782,6 +1797,7 @@ func _save() -> void:
 func _exit_tree() -> void:
 	if sb != null:
 		sb.remember()   # leaving the screen (Back, a fight, a succession) keeps where the heir was
+		sb.d.far_at = ""   # (nor out in the far world: GameKingdom.note_at)
 		sb.d.undead_along = false   # (off the open world the heir is in the town of the text game; opening it again notes it anew)
 
 
@@ -2126,6 +2142,7 @@ func _props_3d(look: Dictionary) -> Array:
 		var ml := AirshipArt.at_mast(d, str(m["town"]))
 		out.append({"key": "mast_%s" % m["town"], "kind": "airship", "tex": ml["tex"], "x": float(int(m["x"])) + 0.5, "z": float(int(m["z"])) + 0.9, "h": float(ml["prop_h"]), "tint": tint})
 	out.append_array(World3DView.entrance_props(view, tint))
+	out.append_array(KingdomArt.props(d, view.grow(4), tint))   # the family's banner on the gate towers of its towns (none without one)
 	return out
 
 
@@ -2880,6 +2897,8 @@ func _paint_wall(c: Control, p: Dictionary, origin: Vector2, area: Vector2, cent
 	var a := WallArt.fade(Vector2i(x, z), k, Vector2(float(sb.heir.x) + 0.5, float(sb.heir.y) + 0.5)) if k != "gate" else 1.0
 	var at := origin + (Vector2(float(x), top) - centre) * cell + area * 0.5
 	c.draw_texture_rect(tex, Rect2(at, Vector2(cell, tex.get_height() * cell / 16.0)), false, Color(dim.r, dim.g, dim.b, a))
+	if KingdomArt.flies(app.dynasty, p):   # a town of the house's: the family's banner over it
+		KingdomArt.paint(c, app.dynasty, Rect2(at, Vector2(cell, tex.get_height() * cell / 16.0)), Color(dim.r, dim.g, dim.b, a))
 
 
 func _banner(place: String) -> Color:
