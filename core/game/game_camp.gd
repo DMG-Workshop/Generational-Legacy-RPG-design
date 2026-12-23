@@ -65,7 +65,7 @@ static func shields(sb: GameSandbox, a: Dictionary) -> bool:
 	return covers(sb, float(a["x"]), float(a["z"]))
 
 
-## Why a camp cannot be pitched here ("" when it can).
+## Why a camp cannot be pitched here ("" when it can). (A fire lit by a spell is a camp too, with no tent: `spell` in it, GameFieldSpells.)
 static func why_not(sb: GameSandbox) -> String:
 	var h := sb.d.heir
 	if sb.space != "world":
@@ -114,8 +114,9 @@ static func pitch(sb: GameSandbox) -> Dictionary:
 static func strike(sb: GameSandbox, far: bool = false) -> Dictionary:
 	if not active(sb):
 		return {"ok": false, "text": text("no_camp")}
+	var by_spell: bool = sb.camp.has("spell")
 	sb.camp = {}
-	var line := text("struck_far", {"heir": sb.d.heir.name}) if far else text("struck")
+	var line := text("struck_far", {"heir": sb.d.heir.name}) if far else text("struck_fire" if by_spell else "struck")
 	sb.log.append({"kind": "camp", "text": line})
 	return {"ok": true, "text": line}
 
@@ -292,7 +293,7 @@ static func validate() -> Array:
 		bad.append("camp.json: the meal's heal is 0 to 1, its fights and level at least 1")
 	if GameCasting.kind_of(str(c["spell"])) != "blessing":
 		bad.append("camp.json: the meal's spell '%s' is not a blessing" % c["spell"])
-	for k in ["name", "pitched", "struck", "struck_far", "burned_out", "none", "indoors", "upstairs", "fight", "town", "smoke", "already", "no_camp", "far", "rested", "no_need", "no_rests", "cooked", "cooked_whole", "no_food", "no_cooks", "status", "rests_one", "rests_many", "meals_one", "meals_many", "act_camp", "act_rest", "act_cook", "act_strike", "safe_night"]:
+	for k in ["name", "pitched", "struck", "struck_far", "struck_fire", "burned_out", "none", "indoors", "upstairs", "fight", "town", "smoke", "already", "no_camp", "far", "rested", "no_need", "no_rests", "cooked", "cooked_whole", "no_food", "no_cooks", "status", "rests_one", "rests_many", "meals_one", "meals_many", "act_camp", "act_rest", "act_cook", "act_strike", "safe_night"]:
 		if not dat["text"].has(k) or str(dat["text"][k]) == "":
 			bad.append("camp.json: text.%s is missing" % k)
 	return bad

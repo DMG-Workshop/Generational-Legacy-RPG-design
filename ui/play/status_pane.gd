@@ -40,6 +40,7 @@ func _ready() -> void:
 	v.add_child(_gold)
 	_wear_note = _warning(v, "WearLine")
 	_smoke = Kit.label("", 13, Kit.dim())
+	_smoke.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (a light, a ward and smoke at once are wider than the pane)
 	_smoke.visible = false
 	v.add_child(_smoke)
 	_pin = Kit.label("", 13, Kit.dim())   # the map pin: "Pin: Kingshold, 212 tiles NE" (only when one is set)
@@ -94,6 +95,10 @@ func refresh() -> void:
 	_smoke.visible = GameSmoke.active(dynasty)   # "Smoke 2:10" while a pot's cloud burns
 	if _smoke.visible:
 		_smoke.text = GameSmoke.text("timer", {"time": GameSmoke.clock_text(GameSmoke.left(dynasty))})
+	var spells := GameFieldSpells.note(dynasty)   # and what the heir's spells still do
+	if spells != "":
+		_smoke.text = spells if not _smoke.visible else "%s   %s" % [_smoke.text, spells]
+		_smoke.visible = true
 	var pin_text := GameTravel.pin_line(dynasty, sb.heir) if sb != null and sb.space == "world" else ""
 	_pin.text = pin_text
 	_pin.visible = pin_text != ""

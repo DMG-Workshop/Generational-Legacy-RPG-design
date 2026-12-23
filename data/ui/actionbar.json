@@ -53,6 +53,7 @@
    "id": "cast",
    "label": "Cast",
    "glyph": "cast",
+   "action": "world_panel_spells",
    "color": [
     0.6,
     0.7,

@@ -26,6 +26,7 @@ const MerchantPanel := preload("res://ui/play/merchant_panel.gd")
 const GatePanel := preload("res://ui/play/gate_panel.gd")
 const AirshipPanel := preload("res://ui/play/airship_panel.gd")
 const BoatPanel := preload("res://ui/play/boat_panel.gd")
+const SpellPanel := preload("res://ui/play/spell_panel.gd")
 const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
 const TalkPanel := preload("res://ui/play/talk_panel.gd")
@@ -91,7 +92,7 @@ var _bar: HBoxContainer       # the top bar
 var slots := {}              # the action bar's slots by id (a desktop window with a mouse; empty on a touch screen)
 var slot_ids: Array = []     # the numbered ones, in order
 var smoke_button: Button    # Smoke, on a touch screen's bar (null on a desktop bar, where the ninth slot is it)
-var cast_button: Button     # Cast, shown only in a dungeon: the heir's spells that work outside a fight (GameCasting.self_castable)
+var cast_button: Button     # Cast, shown when the heir knows a spell that does something outside a fight (GameFieldSpells.any)
 var build_bar: HBoxContainer
 var orders_panel: VBoxContainer
 var fingers := TouchControls.new()   # the stick and the pinch of a touch screen
@@ -662,7 +663,7 @@ func _camp() -> Dictionary:
 
 
 func _can_cast() -> bool:
-	return GameDungeons.is_dungeon(sb.space) and not GameCasting.self_castable(app.dynasty).is_empty()
+	return GameFieldSpells.any(app.dynasty)
 
 
 ## Dims the slots that do not apply and lights the ones whose mode is on.
@@ -724,6 +725,8 @@ func _thing_act(named: Dictionary, action: String, tile: Vector2i) -> void:
 			_open_figure()
 		"pack":
 			_open_pack("")
+		"cast":
+			_open_cast()
 		"camp", "rest", "cook", "strike":
 			last_line = str(GameCamp.act(sb, action)["text"])
 		"tame":   # beside it: a try with a bait; further off, walk up to it first
@@ -1017,6 +1020,8 @@ func _toggle_panel(id: String) -> void:
 			_toggle_pane("skill_tree_panel", func(): _open_popup(SkillTreePanel))
 		"gear":
 			_toggle_pane("shop_panel", func(): _open_gear())
+		"spells":
+			_toggle_pane("spell_panel", _open_cast)
 		"trials":
 			_toggle_pane("trials_panel", func(): _open_trials())
 		"status":
@@ -1317,23 +1322,19 @@ func _fight_over() -> void:
 	queue_redraw()   # (a heir who fell or a line that ended is handed on by the next _process)
 
 
-## The spells the heir can cast on a dungeon's floor, as a menu; one picked is cast (GameSandbox.cast).
+## The heir's spells and what each does here (SpellPanel): the Cast slot and button, its key, the panel ring and the heir's own menu.
 func _open_cast() -> void:
-	var menu := PopupMenu.new()
-	menu.add_theme_font_size_override("font_size", 20)
-	menu.add_theme_constant_override("v_separation", 16)
-	var list: Array = GameCasting.self_castable(app.dynasty)
-	for i in list.size():
-		menu.add_item("%s  (%d MP)" % [list[i]["name"], int(list[i]["cost"])], i)
-		menu.set_item_disabled(i, not bool(list[i]["can"]))
-	menu.id_pressed.connect(func(i: int):
-		var r := sb.cast(str(list[i]["id"]))
+	var panel: Control = SpellPanel.new()
+	panel.sandbox = sb
+	panel.facing = facing_dir
+	panel.on_cast = func(r: Dictionary):
 		last_line = str(r["text"])
+		cam = Vector2.ZERO
 		_refresh_status()
-		queue_redraw())
-	menu.popup_hide.connect(func(): menu.queue_free.call_deferred())
-	add_child(menu)
-	menu.popup_centered()
+		_save()
+		queue_redraw()
+	panel.set_meta("modal", true)
+	_add_pane(panel)
 
 
 ## The pause screen (the bar's Menu button, Escape, B): the world waits while it is up. Its Panels row is the list of the family's screens.
@@ -1370,6 +1371,7 @@ func _open_panels_menu() -> void:
 		["Journal" + _key_hint("journal"), func(): _toggle_panel("journal")],
 		["Gear" + _key_hint("gear"), func(): _toggle_panel("gear")],
 		["Trials" + _key_hint("trials"), func(): _toggle_panel("trials")],
+		["Spells" + _key_hint("spells"), func(): _toggle_panel("spells")],
 		["The text screen", func(): app.show_state()],
 	]
 	if GameCreative.god(app.dynasty):   # a creative house's God Tools, over the map (a creature called up appears near the heir)
@@ -1816,7 +1818,7 @@ func _refresh_status() -> void:
 		timber_button.text = sb.timber_line()
 	_refresh_slots()
 	if cast_button != null:
-		cast_button.visible = GameDungeons.is_dungeon(sb.space) and not GameCasting.self_castable(d).is_empty()
+		cast_button.visible = _can_cast()
 	if smoke_button != null:
 		smoke_button.text = "Smoke %d" % GameSmoke.count(d.heir) if GameSmoke.count(d.heir) > 0 else "Smoke"
 		smoke_button.modulate = Color(1, 1, 1, 1.0 if GameSmoke.count(d.heir) > 0 else 0.45)
@@ -1827,6 +1829,8 @@ func _refresh_status() -> void:
 	var town_note := GameTownLife.note(d, sb.heir) if sb.space == "world" else ""   # the town's market day or festival, near it
 	if town_note != "":
 		sky.append(town_note)
+	if GameFieldSpells.note(d) != "":
+		sky.append(GameFieldSpells.note(d))   # what the heir's spells still do
 	if sb.space == "world" and GameSight.note(d) != "":
 		sky.append(GameSight.note(d))   # a spyglass, a lantern or the Wayfinder's eye seeing through the weather
 	var warns: Array = [GameCarry.pace_note(d.heir, true), GameWear.note(d)].filter(func(w): return w != "")   # why the walk is slow, and gear that wants a forge
@@ -1939,7 +1943,7 @@ func _sync_3d(area: Vector2) -> bool:
 		sky.cloud = {}
 		sky.prints = []
 	else:   # what the screen knows of the night's lights, the smoke, the snow's prints (batch 3)
-		sky.extra_glows = RoadsideArt.glow_sources(sb) + _festival_glows()
+		sky.extra_glows = RoadsideArt.glow_sources(sb, heir_off) + _festival_glows()
 		var cloud: Variant = GameSmoke.centre(d)
 		sky.cloud = {} if cloud == null or sb.storey() != 0 else {"pos": cloud, "radius": GameSmoke.radius(), "puffs": int(GameSmoke.data()["puffs"]), "fade": GameSmoke.left(d) / float(GameSmoke.data()["seconds"])}
 		sky.prints = sb.prints
@@ -1953,6 +1957,7 @@ func _sync_3d(area: Vector2) -> bool:
 		sky.set_props([])
 		return true
 	if mine and view3d.room != null:   # the dark follows the heir's tile, the lamp where the heir is drawn
+		view3d.room.light_extra = GameFieldSpells.light_tiles(d)
 		view3d.room.update(sb.heir, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5))
 		_last_figures = _figures_3d_mine()
 		view3d.set_figures(_last_figures)
@@ -2085,13 +2090,16 @@ func _props_3d(look: Dictionary) -> Array:
 	var out: Array = []
 	if GameCamp.active(sb):
 		var fp := GameCamp.point(sb)
-		out.append({"key": "camp_tent", "kind": "camp", "tex": RoadsideArt.glyph_texture("tent_green"), "x": fp.x - 0.9, "z": fp.y - 0.45, "h": float(pd["tent"]), "tint": tint})
+		if not sb.camp.has("spell"):   # (a fire lit by a spell has no tent)
+			out.append({"key": "camp_tent", "kind": "camp", "tex": RoadsideArt.glyph_texture("tent_green"), "x": fp.x - 0.9, "z": fp.y - 0.45, "h": float(pd["tent"]), "tint": tint})
 		out.append({"key": "camp_fire", "kind": "camp", "tex": RoadsideArt.glyph_texture("campfire"), "x": fp.x, "z": fp.y, "h": float(pd["fire"])})
-	for st in GameCaravans.in_rect(d, view):
+	for st in GameTraffic.all_wagons_in(d, view):
 		var dir := 1.0 if float(st.get("dx", 0)) >= 0.0 else -1.0
 		var key := "caravan%s" % st["index"]
 		out.append({"key": key, "kind": "caravan", "tex": RoadsideArt.glyph_texture("wagon"), "x": float(st["x"]), "z": float(st["z"]), "h": float(pd["wagon"]), "flip": dir < 0.0, "tint": tint})
-		out.append({"key": key + "_trader", "kind": "caravan", "tex": SpriteArt.hero("human", "rogue", Color(0.55, 0.3, 0.22)), "x": float(st["x"]) + 1.15 * dir, "z": float(st["z"]) + 0.1, "h": float(pd["trader"]), "flip": dir < 0.0, "tint": tint})
+		out.append({"key": key + "_trader", "kind": "caravan", "tex": SpriteArt.hero("human", "rogue", RoadsideArt.coat(st)), "x": float(st["x"]) + 1.15 * dir, "z": float(st["z"]) + 0.1, "h": float(pd["trader"]), "flip": dir < 0.0, "tint": tint})
+		if st.has("family"):   # the house's own: its banner on the wagon, and the guard it hired behind
+			out.append_array(RoadsideArt.family_props(st, key, dir, pd, tint))
 	var i := 0
 	for stl in GameNightLife.stalls_in(d, view) + GameTownLife.stalls_in(d, view):
 		var sx := float(int(stl["x"])) + 0.5
@@ -2550,7 +2558,7 @@ func _paint_glow(c: Control) -> void:
 	var half := area / (2.0 * cell) + Vector2(4, 4)
 	var view := Rect2i(floori(centre.x - half.x), floori(centre.y - half.y), ceili(half.x * 2.0), ceili(half.y * 2.0))
 	var lights := WorldLook.glow_sources(app.dynasty, tile_view, view)
-	lights.append_array(RoadsideArt.glow_sources(sb))   # the camp fire
+	lights.append_array(RoadsideArt.glow_sources(sb, heir_off))   # the camp fire
 	WorldLook.paint_glow(c, lights, look, cell, Vector2(0, BAR), area, centre)
 	SkyLife.paint_glow_halos(c, app.dynasty, view, Vector2(0, BAR), area, centre, cell)   # the glowcaps shine
 
@@ -2623,7 +2631,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		for p in GameDrops.lying(d):   # loot left where the dead fell
 			if view.has_point(Vector2i(floori(float(p["x"])), floori(float(p["z"])))):
 				items.append([float(p["z"]) + 0.2, "drop", p])
-		for st in GameCaravans.in_rect(d, view):   # a wagon and its trader on the road between two towns
+		for st in GameTraffic.all_wagons_in(d, view):   # a wagon and its trader on the road between two towns, the house's own too
 			items.append([float(st["z"]) + 0.4, "caravan", st])
 		if GameCamp.active(sb):
 			items.append([float(sb.camp["z"]) + 0.5, "camp", null])
@@ -3001,12 +3009,13 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 		return
 	var tint: Array = th["light"]["tint"]
 	var lights := GameDungeonArt.lights(sb.space)
+	var light_extra := GameFieldSpells.light_tiles(d)
 	for k in sb.interior:
 		var t := GameInterior._parse(k)
 		var at := origin + (Vector2(t) - centre) * cell + area * 0.5
 		if at.x > origin.x + area.x or at.y > origin.y + area.y or at.x + cell < origin.x or at.y + cell < origin.y:
 			continue
-		var dark := GameDungeonArt.darkness(sb.space, t.x, t.y, sb.heir.x, sb.heir.y, lights)
+		var dark := GameDungeonArt.darkness(sb.space, t.x, t.y, sb.heir.x, sb.heir.y, lights, light_extra)
 		if dark > 0.01:
 			c.draw_rect(Rect2(at, Vector2(cell, cell)).grow(0.5), Color(float(tint[0]), float(tint[1]), float(tint[2]), dark))
 	_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + (Vector2(x, z) - centre) * cell + area * 0.5)
@@ -3045,7 +3054,7 @@ func _paint_mine(c: Control, origin: Vector2, area: Vector2, centre: Vector2, ce
 				c.draw_circle(hp, maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
 			else:
 				_stand(c, tex, hp + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, Color.WHITE, cell, _lift("heir", cell))
-	var lamp := float(GameDelve.cfg("mines")["light_radius"])
+	var lamp := float(GameDelve.cfg("mines")["light_radius"]) + GameFieldSpells.light_tiles(d)
 	var half := area / (2.0 * cell) + Vector2(1, 1)
 	var me := Vector2(sb.heir) + Vector2(0.5, 0.5)
 	for z in range(floori(centre.y - half.y), ceili(centre.y + half.y) + 1):

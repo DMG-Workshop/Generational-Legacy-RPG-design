@@ -190,28 +190,41 @@ static func self_castable(d: GameDynasty) -> Array:
 	return out
 
 
+## Why the heir cannot cast one of their own spells now, outside a fight, "" when they can.
+static func self_why(d: GameDynasty, id: String) -> String:
+	var kind := kind_of(id)
+	var sp := GameSkillTree.spell(d.heir, id) if d.heir != null and kind != "" and id in d.heir.spells and d.battle == null else {}
+	if sp.is_empty():
+		return text("self_unknown")
+	var name := str(sp.get("name", id))
+	var cost := GameCombat.ability_cost(sp, d.heir.level)
+	if d.heir.mp < cost:
+		return text("self_no_mp", {"name": name, "cost": cost})
+	if kind == "healing" and not _needs_mending(d):
+		return text("no_need", {"name": d.heir.name})
+	if kind == "cleansing" and d.heir.diseases.is_empty():
+		return text("cleansed_none", {"name": d.heir.name})
+	if kind == "blessing" and str(blessing(d).get("spell", "")) == id:
+		return text("same", {"spell": name})
+	return ""
+
+
 ## The heir casts one of their own spells, outside a fight, for MP: {ok, text, kind}. Refused (nothing paid) for a spell not known or
 ## not of a kind here, without the MP, a healing spell when everyone is whole, a cleansing one with no sickness, or a blessing already
 ## laid. The effects are the shop's own: healing mends the heir and the party, cleansing cures every sickness, a blessing is laid for
 ## the next fight. No dice are drawn.
 static func self_cast(d: GameDynasty, id: String) -> Dictionary:
 	var kind := kind_of(id)
-	if d.heir == null or d.battle != null or id not in d.heir.spells or kind == "":
-		return {"ok": false, "text": text("self_unknown"), "kind": ""}
+	var why := self_why(d, id)
+	if why != "":
+		return {"ok": false, "text": why, "kind": kind}
 	var sp := GameSkillTree.spell(d.heir, id)
-	if sp.is_empty():
-		return {"ok": false, "text": text("self_unknown"), "kind": ""}
 	var h := d.heir
 	var name := str(sp.get("name", id))
-	var cost := GameCombat.ability_cost(sp, h.level)
-	if h.mp < cost:
-		return {"ok": false, "text": text("self_no_mp", {"name": name, "cost": cost}), "kind": kind}
+	h.mp -= GameCombat.ability_cost(sp, h.level)
 	var line := ""
 	match kind:
 		"healing":
-			if not _needs_mending(d):
-				return {"ok": false, "text": text("no_need", {"name": h.name}), "kind": kind}
-			h.mp -= cost
 			var pct := float(sp.get("pct_max_hp", 0.1))
 			var n := _mend_heir(h, pct)
 			var mended: Array = [h.name]
@@ -224,9 +237,6 @@ static func self_cast(d: GameDynasty, id: String) -> Dictionary:
 				mended.append(str(m["name"]))
 			line = text("self_healed", {"h": h.name, "spell": name, "who": GameMessages.text("life", "list_and").join(mended), "n": n})
 		"cleansing":
-			if h.diseases.is_empty():
-				return {"ok": false, "text": text("cleansed_none", {"name": h.name}), "kind": kind}
-			h.mp -= cost
 			var cured := 0
 			for e in h.diseases.duplicate():
 				if GameDisease.cure(h, str(e["id"])):
@@ -234,9 +244,6 @@ static func self_cast(d: GameDynasty, id: String) -> Dictionary:
 			_mend_heir(h, float(sp.get("pct_max_hp", 0.0)))
 			line = text("self_cleansed", {"h": h.name, "spell": name, "what": "%d sickness%s washed away" % [cured, "" if cured == 1 else "es"]})
 		"blessing":
-			if str(blessing(d).get("spell", "")) == id:
-				return {"ok": false, "text": text("same", {"spell": name}), "kind": kind}
-			h.mp -= cost
 			d.blessing = {"spell": id, "fights": int(setting("self_fights")), "years": float(setting("self_years")), "year": d.world.year, "gen": d.gen, "level": 1}
 			line = text("self_blessed", {"h": h.name, "spell": name})
 			if id in setting("trap_wards"):

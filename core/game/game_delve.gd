@@ -687,10 +687,10 @@ static func mouth_found(d: GameDynasty, x: int, z: int) -> bool:
 	return _key(x, z) in _list(d, "mouths")
 
 
-## Records the cave mouths within `see_range` of the heir the family has not yet found; returns their lines.
-static func discover_near(d: GameDynasty, x: int, z: int) -> Array:
+## Records the cave mouths within `see_range` of the heir the family has not yet found (or within `r`); returns their lines.
+static func discover_near(d: GameDynasty, x: int, z: int, r: float = -1.0) -> Array:
 	var out: Array = []
-	for m in mouths_near(d, x, z, float(cfg("mouths")["see_range"])):
+	for m in mouths_near(d, x, z, r if r > 0.0 else float(cfg("mouths")["see_range"])):
 		if not mouth_found(d, int(m["x"]), int(m["z"])):
 			_add_to(d, "mouths", _key(int(m["x"]), int(m["z"])))
 			var line := found_line(d, m)

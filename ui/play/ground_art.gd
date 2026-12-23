@@ -622,14 +622,14 @@ static func _light_problems(light: Dictionary) -> Array:
 		if not sh["building"].has(k):
 			bad.append("light.json: shadow.building.%s is missing" % k)
 	var gl: Dictionary = light["glow"]
-	for k in ["from_sun", "texture_px", "falloff", "flicker", "flicker_hz", "tiles", "glyphs", "buildings"]:
+	for k in ["from_sun", "texture_px", "falloff", "flicker", "flicker_hz", "tiles", "glyphs", "spells", "buildings"]:
 		if not gl.has(k):
 			bad.append("light.json: glow.%s is missing" % k)
 	if not bad.is_empty():
 		return bad
 	if int(gl["texture_px"]) < 8 or float(gl["falloff"]) <= 0.0 or float(gl["from_sun"]) <= 0.0 or float(gl["from_sun"]) > 1.0:
 		bad.append("light.json: glow needs texture_px of 8 or more, falloff above 0 and from_sun above 0 up to 1")
-	for group in ["tiles", "glyphs", "buildings"]:
+	for group in ["tiles", "glyphs", "spells", "buildings"]:
 		for id in gl[group]:
 			var sp: Dictionary = gl[group][id]
 			for k in ["color", "radius", "strength"]:

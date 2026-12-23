@@ -40,10 +40,11 @@ const MAX_COMMANDS := 200000
 ##   raise {foe}, release {id}                                        a necromancer raises one of a won fight's slain (the foe's index in the fight, as GameRaiseDead.offer lays them out) or lets a servant go
 ##   disarm {place, trap}                                             try a dungeon trap the heir can notice (GameDungeons.disarm; where the heir stands is not replayed)
 ##   undead_toll, undead_wait                                         pay a town gate's fee for the dead waiting outside, or send them out again (GameUndeadWelcome)
+##   cast {spell} or cast {spell, use, space, x, z, dx, dz, depth}    the heir casts outside a fight: a heal, a cure or a blessing (GameCasting.self_cast), or a use at a spot (GameFieldSpells.apply)
 ##   pair {id, mate}, name_line {id, name}                            choose the two kept creatures that breed (mate 0: the ranch's pick), or name a bloodline
 ##   mend {item, home?}                                               have a worn weapon or armour mended at the town's forge, or (home) the family's own (GameWear.repair)
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend", "cast"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -296,12 +297,13 @@ static func found(s: Dictionary) -> GameDynasty:
 
 
 ## A short fingerprint of everything a run has made so far: the dynasty as it would be saved (a fight in
-## progress included) and the state of its dice. Not `family_gen` or `gear_gen` (the replay's start says them), `delve_gen`, `town_gen`, `world_gen` nor `far_gen` (how the dungeons, the towns, the
+## progress included) and the state of its dice. Not `family_gen` or `gear_gen` (the replay's start says them), `traffic_gen` (GameTraffic), `delve_gen`, `town_gen`, `world_gen` nor `far_gen` (how the dungeons, the towns, the
 ## home map and the far land are laid out, GameDungeonPlan, GameTownPlan, GameWorldGen.use_world and use_far): every house founded now has
 ## them, no command reads them, and replays recorded before them must still match.
 static func fingerprint(d: GameDynasty) -> String:
 	var saved := d.to_save()
 	saved.erase("family_gen")
+	saved.erase("traffic_gen")   # (only the open world's walk and its caravans read it: no command does)
 	saved.erase("gear_gen")
 	saved.erase("delve_gen")
 	saved.erase("town_gen")
@@ -418,6 +420,10 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 				return _no(GameDungeons.text("no_trap"))
 			if bool(GameDungeons.disarm(d, space, str(cmd["trap"]), GameCasting.ward_up(d)).get("warded", false)):
 				GameCasting.spend_ward(d)
+		"cast":
+			var why_cast := _cast(d, cmd)
+			if why_cast != "":
+				return _no(why_cast)
 		"mend":
 			if typeof(cmd.get("item")) != TYPE_STRING:
 				return _no(GameMessages.text("life", "not_a_choice"))
@@ -453,6 +459,29 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 
 static func _int(v: Variant) -> bool:
 	return typeof(v) == TYPE_INT or (typeof(v) == TYPE_FLOAT and is_finite(v) and v == floorf(v))
+
+
+## The heir's own casting outside a fight ("" when it ran, else why it could not).
+static func _cast(d: GameDynasty, cmd: Dictionary) -> String:
+	if typeof(cmd.get("spell")) != TYPE_STRING or typeof(cmd.get("use", "")) != TYPE_STRING:
+		return GameFieldSpells.text("unknown")
+	if str(cmd.get("use", "")) == "":
+		var r := GameCasting.self_cast(d, str(cmd["spell"]))
+		return "" if r["ok"] else str(r["text"])
+	if typeof(cmd.get("space")) != TYPE_STRING or ["x", "z", "dx", "dz", "depth"].any(func(k): return not _int(cmd.get(k)) or absf(float(cmd[k])) > 1.0e9):
+		return GameFieldSpells.text("unknown")
+	GameTownPlan.use(d.seed_value, d.town_gen)
+	GameWorldGen.sync(d)
+	GameDungeonPlan.use_world(d)
+	var at := {"space": str(cmd["space"])}
+	for k in ["x", "z", "dx", "dz", "depth"]:
+		at[k] = int(cmd[k])
+	if str(at["space"]) == "world" and not GameWorldGen.in_world(int(at["x"]), int(at["z"])):
+		return GameFieldSpells.text("unknown")
+	at["dx"] = signi(int(at["dx"]))
+	at["dz"] = signi(int(at["dz"]))
+	var out := GameFieldSpells.apply(d, str(cmd["spell"]), str(cmd["use"]), at)
+	return "" if out["ok"] else str(out["text"])
 
 
 ## The heir's own battle command, through the battle's public methods as the screens call them. "" when it ran,

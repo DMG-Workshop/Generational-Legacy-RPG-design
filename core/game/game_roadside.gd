@@ -13,6 +13,7 @@ static func consider(sb: GameSandbox, fx: float, fz: float, reach: float, consid
 		consider.call("sign", GameRoads.name_of_post(p), float(p["x"]) + 0.5, float(p["z"]) + 0.5, 0.5, str(p["id"]))
 	for st in GameCaravans.in_rect(d, near):
 		consider.call("caravan", GameRoads.text("caravan_name"), float(st["x"]), float(st["z"]), 0.5, GameCaravans.PREFIX + str(int(st["index"])))
+	GameTraffic.consider(sb, fx, fz, reach, consider)   # the house's own caravans and the season's herds
 	if GameCamp.active(sb):
 		consider.call("camp", GameCamp.text("name"), GameCamp.point(sb).x, GameCamp.point(sb).y, 0.5, "camp")
 
@@ -23,6 +24,9 @@ static func use(sb: GameSandbox) -> Dictionary:
 	var camp := GameCamp.use(sb)
 	if not camp.is_empty():
 		return camp
+	var passing := GameTraffic.use(sb)   # the house's own caravan, a herd going by
+	if not passing.is_empty():
+		return passing
 	var d := sb.d
 	var van := GameCaravans.use(d, sb.heir_point().x, sb.heir_point().y)
 	if not van.is_empty():
