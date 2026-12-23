@@ -399,7 +399,8 @@ static func _sense(d: GameDynasty, at: Dictionary, def: Dictionary, v: Dictionar
 		return text("sensed_no_veins" if parts.is_empty() else "sensed_veins", v)
 	var far := float(def["tiles"])
 	v["n"] = int(far)
-	for found in [["landmarks", GameWildsSites.discover_near(d, x, z, far)], ["gates", GameGates.discover_near(d, x, z, far)], ["mouths", GameDelve.discover_near(d, x, z, far)]]:
+	var seen := GameSight.uncover(d, x, z, far)
+	for found in [["landmarks", seen["landmarks"]], ["gates", seen["gates"]], ["mouths", GameDelve.discover_near(d, x, z, far)]]:
 		if not (found[1] as Array).is_empty():
 			parts.append(text(str(found[0]), {"n": (found[1] as Array).size()}))
 	v["list"] = ", ".join(parts)

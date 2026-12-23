@@ -113,11 +113,16 @@ static func take_chart(h: GameHeir) -> String:
 	return ""
 
 
+## Finds the landmarks and waygates within `r` tiles of (x, z), for a chart or a spell that senses them (GameFieldSpells): {landmarks, gates}, the
+## ones newly found. Only the player's own doing in the open world comes here, never the autopilot.
+static func uncover(d: GameDynasty, x: int, z: int, r: float) -> Dictionary:
+	return {"landmarks": GameWildsSites.discover_near(d, x, z, r), "gates": GameGates.discover_near(d, x, z, r)}
+
+
 ## Marks what lies within `chart_tiles` of (x, z): landmarks and waygates found, places charted. {landmarks, gates, places} (counts of new).
 static func chart_at(d: GameDynasty, x: int, z: int) -> Dictionary:
 	var r := setting("chart_tiles")
-	var lms := GameWildsSites.discover_near(d, x, z, r)
-	var gates := GameGates.discover_near(d, x, z, r)
+	var found := uncover(d, x, z, r)
 	var ids: Array = []
 	for a in GameWorldGen.anchors_near(float(x), float(z), float(r)):
 		var id := str(a["id"])
@@ -126,7 +131,7 @@ static func chart_at(d: GameDynasty, x: int, z: int) -> Dictionary:
 		if Vector2(float(a["x"]) - float(x), float(a["z"]) - float(z)).length() <= r:
 			ids.append(id)
 	var places := d.world.chart(ids)
-	return {"landmarks": lms.size(), "gates": gates.size(), "places": places}
+	return {"landmarks": (found["landmarks"] as Array).size(), "gates": (found["gates"] as Array).size(), "places": places}
 
 
 # ---------------------------------------------------------------- the data
