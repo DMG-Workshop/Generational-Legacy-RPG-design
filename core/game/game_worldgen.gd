@@ -62,6 +62,7 @@ static var _gen_seed := 0               # and the seed it is in force for (gener
 class SurfaceChunk extends RefCounted:
 	var tiles := PackedInt64Array()
 	var stamp := 0
+	var left := GameWorldGen.SURF_SIDE * GameWorldGen.SURF_SIDE   # the slots still empty
 	var cx := 0   # the chunk's own coordinates (tile >> SURF_SHIFT), for forgetting the far ones
 	var cz := 0
 
@@ -248,6 +249,9 @@ static func in_moat(x: int, z: int) -> bool:
 
 ## Whether a tile is open sea that no land is worked out for: the moat, or off the world.
 static func is_open_sea(x: int, z: int) -> bool:
+	var n := home_size()
+	if x >= 0 and z >= 0 and x < n and z < n:
+		return false   # (the home map: neither the moat nor off the world)
 	return in_moat(x, z) or not in_world(x, z)
 
 
@@ -358,7 +362,16 @@ static func roads() -> Array:
 
 ## How far a point is from the nearest road (a very large number with no roads): the roads near the point only (GameSpatialLines).
 static func road_distance(x: float, z: float) -> float:
-	return _road_index().nearest_distance(x, z)
+	var b := _block(x, z)
+	return b.road_distance(_road_index(), x, z) if b != null else _road_index().nearest_distance(x, z)
+
+
+## Whether a road comes within `r` tiles of a point.
+static func road_within(x: float, z: float, r: float) -> bool:
+	var b := _block(x, z)
+	if b == null:
+		return _road_index().nearest_distance(x, z) <= r
+	return b.road_least(_road_index()) <= r and b.road_distance(_road_index(), x, z) <= r
 
 
 ## The numbers (their place in `roads()`, then the runtime roads) of the roads that can lie within `r` tiles of a point: every one that
@@ -383,6 +396,7 @@ static func _invalidate_index() -> void:
 	_road_idx = null
 	if OS.get_thread_caller_id() == OS.get_main_thread_id():
 		GameRelief.forget_drawn()
+		forget_blocks()
 	_anchor_ids = {}
 	_anchor_at = {}
 
@@ -435,8 +449,11 @@ static func _road_index() -> GameSpatialLines:
 ## The zones (places, plots and runtime places) whose ground comes within `reach` tiles of a point: every one with (the distance to its
 ## center - its radius) at most `reach`, in the order of `zones()`. What a loop over every zone wants when the zone's effect ends
 ## `reach` tiles beyond its radius.
-static func zones_near(x: float, z: float, reach: float) -> Array:
+static func zones_near(x: float, z: float, reach: float, block: GameLandBlock = null) -> Array:
 	var idx := _zone_index()
+	var b := block if block != null else _block(x, z)
+	if b != null:
+		return b.zones_near(idx, x, z, reach)
 	var out: Array = []
 	for i in idx.within(x, z, idx.max_radius + reach + GameSpatial.SLACK):
 		var a: Dictionary = idx.items[i]
@@ -714,6 +731,48 @@ static func land_changes_since(rev: int) -> Array:
 	return out
 
 
+# ---------------------------------------------------------------- the blocks the main thread asks of
+
+static var _blocks: Dictionary = {}          # tile_key of a 16 x 16 block -> its GameLandBlock, the last BLOCK_KEEP: main thread only
+static var _blk: GameLandBlock = null        # the one asked last
+static var _blk_key := 0
+static var _blk_plain := 0                   # the block asked last that is not kept: a second ask running makes it
+static var _blk_asked := false
+const BLOCK_KEEP := 512
+
+
+## The block a point lies in, for the main thread's asks of one tile after another beside it; null on a worker (it has its own) and at the
+## first ask of a block (one far tile alone is scanned for as ever: a map sampled thinly makes no blocks). See GameLandBlock.
+static func _block(x: float, z: float) -> GameLandBlock:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return null
+	var cx := floori(x) >> SURF_SHIFT
+	var cz := floori(z) >> SURF_SHIFT
+	var key := tile_key(cx, cz)
+	if _blk != null and key == _blk_key:
+		return _blk
+	var b: GameLandBlock = _blocks.get(key)
+	if b == null:
+		if not _blk_asked or key != _blk_plain:
+			_blk_asked = true
+			_blk_plain = key
+			return null
+		if _blocks.size() >= BLOCK_KEEP:
+			_blocks.clear()   # (they are made again, the same, in no time)
+		b = GameLandBlock.new(cx, cz)
+		_blocks[key] = b
+	_blk = b
+	_blk_key = key
+	return b
+
+
+## Lets every kept block go (another world is in force).
+static func forget_blocks() -> void:
+	_blocks.clear()
+	_blk = null
+	_blk_asked = false
+
+
 # ---------------------------------------------------------------- noise
 
 ## A number from 0 up to (not including) 1 for a seed, a tag and a lattice point. The Godot `hash` of nearby integers is
@@ -733,10 +792,22 @@ static func _noise(seed_value: int, tag: int, x: float, z: float) -> float:
 	var fx := x - float(ix)
 	var fz := z - float(iz)
 	var sx := fx * fx * (3.0 - 2.0 * fx)
-	var sz := fz * fz * (3.0 - 2.0 * fz)
-	var a := lerpf(_lat(seed_value, tag, ix, iz), _lat(seed_value, tag, ix + 1, iz), sx)
-	var b := lerpf(_lat(seed_value, tag, ix, iz + 1), _lat(seed_value, tag, ix + 1, iz + 1), sx)
-	return lerpf(a, b, sz)
+	# (`_lat` of the four corners, written out: this is asked more than anything else the land is made of)
+	var at := (seed_value & 0xFFFFFFFF) * 374761393 + tag * 668265263 + ix * 2246822519 + iz * 3266489917
+	var p := at & 0xFFFFFFFF
+	var q := (at + 2246822519) & 0xFFFFFFFF
+	var r := (at + 3266489917) & 0xFFFFFFFF
+	var s := (at + 2246822519 + 3266489917) & 0xFFFFFFFF
+	p = ((p ^ (p >> 15)) * 2246822519) & 0xFFFFFFFF
+	q = ((q ^ (q >> 15)) * 2246822519) & 0xFFFFFFFF
+	r = ((r ^ (r >> 15)) * 2246822519) & 0xFFFFFFFF
+	s = ((s ^ (s >> 15)) * 2246822519) & 0xFFFFFFFF
+	p = ((p ^ (p >> 13)) * 3266489917) & 0xFFFFFFFF
+	q = ((q ^ (q >> 13)) * 3266489917) & 0xFFFFFFFF
+	r = ((r ^ (r >> 13)) * 3266489917) & 0xFFFFFFFF
+	s = ((s ^ (s >> 13)) * 3266489917) & 0xFFFFFFFF
+	return lerpf(lerpf(float(p ^ (p >> 16)) / 4294967296.0, float(q ^ (q >> 16)) / 4294967296.0, sx),
+		lerpf(float(r ^ (r >> 16)) / 4294967296.0, float(s ^ (s >> 16)) / 4294967296.0, sx), fz * fz * (3.0 - 2.0 * fz))
 
 
 ## Fractal noise from 0 to 1: `octaves` layers, each half the size and half the weight of the one before.
@@ -756,8 +827,12 @@ static func _fbm(seed_value: int, tag: int, x: float, z: float, scale: float, oc
 # ---------------------------------------------------------------- the land
 
 ## The nearest anchor to a point and its distance (unwarped): the first of the nearest of the zones (a tie goes to the earlier one).
-static func nearest_anchor(x: float, z: float) -> Dictionary:
+static func nearest_anchor(x: float, z: float, block: GameLandBlock = null) -> Dictionary:
 	var idx := _zone_index()
+	var b := block if block != null else _block(x, z)
+	if b != null:
+		var one := b.nearest(idx, x, z)
+		return {"anchor": {}, "dist": 1e18} if one.is_empty() else {"anchor": idx.items[int(one["i"])], "dist": one["dist"]}
 	var best := idx.nearest(x, z, 1)
 	if best.is_empty():
 		return {"anchor": {}, "dist": 1e18}
@@ -767,14 +842,18 @@ static func nearest_anchor(x: float, z: float) -> Dictionary:
 ## What the land at a point is made of: {biome, base, amp}. The biome is that of the nearest anchor once the point is warped
 ## (the warp fades to nothing at an anchor, so an anchor's own ground is its own biome); the base and amp blend the
 ## nearest few anchors' biomes, so the heights run into each other without cliffs.
-static func blend(seed_value: int, x: float, z: float, near: Dictionary = {}) -> Dictionary:
+static func blend(seed_value: int, x: float, z: float, near: Dictionary = {}, block: GameLandBlock = null) -> Dictionary:
 	if near.is_empty():
 		near = nearest_anchor(x, z)
+	var idx := _blend_index()
+	if block != null:
+		var quick := block.blend(idx, seed_value, x, z, float(near["dist"]), data()["settings"], data()["biomes"])
+		if not quick.is_empty():
+			return quick
 	var fade := clampf(float(near["dist"]) / float(setting("anchor_lock")), 0.0, 1.0)
 	var amp_w := float(setting("warp_amp")) * fade
 	var wx := x + (_fbm(seed_value, 11, x, z, float(setting("warp_scale")), 2) - 0.5) * 2.0 * amp_w
 	var wz := z + (_fbm(seed_value, 13, x, z, float(setting("warp_scale")), 2) - 0.5) * 2.0 * amp_w
-	var idx := _blend_index()
 	var k := int(setting("blend_nearest"))
 	var ranked := idx.nearest(wx, wz, k + 1)   # the nearest few, nearest first (the others weigh nothing); one more, to see a tie at the edge
 	if GameSpatial.has_tie(ranked):
@@ -845,24 +924,29 @@ static func link_memo(seed_value: int) -> Dictionary:
 ## What a worker working out a chunk (`surface_chunk_values`) is handed for the far land's crossings: every one its tiles can ask, judged
 ## here on the main thread once for all the chunks near them (GameFarLand.memo_for), so no worker judges a cell. Main thread only.
 static func chunk_memo(seed_value: int, cx: int, cz: int) -> Dictionary:
+	var m := int(setting("moat"))
+	var near := Rect2i(-m, -m, home_size() + 2 * m, home_size() + 2 * m)
+	if near.encloses(Rect2i(cx << SURF_SHIFT, cz << SURF_SHIFT, SURF_SIDE, SURF_SIDE)):
+		return {}   # (the home map and its moat ask no crossing)
 	return GameFarLand.memo_for(seed_value, GameFarLand.settings(), Rect2i(cx << SURF_SHIFT, cz << SURF_SHIFT, SURF_SIDE, SURF_SIDE), link_memo(seed_value))
 
 
 ## One tile's surface worked out from the seed alone, kept nowhere: [biome, height, body, lake depth]. Pure (it reads the data and the spatial
 ## indexes, writes no static), so a worker thread may call it once `prepare_threads` has built what it reads (see GameChunkStream).
 ## `memo` (optional) is what GameFarLand.bridge_at keeps for a batch of tiles: a worker's own for its chunk, `_link_memo` on the main thread.
-static func _compute_surface(seed_value: int, x: int, z: int, memo: Variant = null) -> Array:
+## `block` (optional: surface_chunk_values' own, holding the tile) only saves time too.
+static func _compute_surface(seed_value: int, x: int, z: int, memo: Variant = null, block: GameLandBlock = null) -> Array:
 	var home := home_size()
 	var moat := int(setting("moat"))
 	if x < -moat or z < -moat or x >= home + moat or z >= home + moat:
-		return GameFarLand.surface(seed_value, x, z, memo)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
+		return GameFarLand.surface(seed_value, x, z, memo, block)   # past the moat: the far land (a pure function of the seed and the tile, as the home map's)
 	if _gen >= 1:
-		return GameHomeLand.surface(seed_value, x, z)   # the home map laid out from the seed (its own coast, rivers and lakes)
+		return GameHomeLand.surface(seed_value, x, z, block)   # the home map laid out from the seed (its own coast, rivers and lakes)
 	var fx := float(x)
 	var fz := float(z)
-	var near := nearest_anchor(fx, fz)
-	var land := blend(seed_value, fx, fz, near)
-	var n := _fbm(seed_value, 21, fx, fz, float(setting("height_scale")), int(setting("height_octaves")))
+	var near := nearest_anchor(fx, fz, block)
+	var land := blend(seed_value, fx, fz, near, block)
+	var n := _fbm(seed_value, 21, fx, fz, float(setting("height_scale")), int(setting("height_octaves"))) if block == null else block.fbm(seed_value, 21, x, z, float(setting("height_scale")), int(setting("height_octaves")))
 	var h: float = float(land["base"]) + (n - 0.5) * 2.0 * float(land["amp"])
 	var a: Dictionary = near["anchor"]
 	var r := float(a["radius"])
@@ -892,6 +976,8 @@ static func _remember(chunk: SurfaceChunk, slot: int, out: Array) -> void:
 	var w := _intern(str(out[2]))
 	if h < 0 or h > 0xFFFF or dep < 0 or dep > 0xFFFF or b < 0 or w < 0:
 		return
+	if chunk.tiles[slot] == 0:
+		chunk.left -= 1
 	chunk.tiles[slot] = SURF_FILLED | (w << 40) | (b << 32) | (h << 16) | dep
 
 
@@ -954,17 +1040,26 @@ static func surface_chunk_values(seed_value: int, cx: int, cz: int, going: Calla
 	var z0 := cz << SURF_SHIFT
 	if memo == null:
 		memo = {}   # (the far land's crossings near the chunk, judged once for its tiles: this call's own, never a static)
+	var block := GameLandBlock.new(cx, cz)   # (and the places, roads and noise under the chunk: this call's own too)
 	for dz in SURF_SIDE:
 		if going.is_valid() and not bool(going.call()):
 			return []
 		for dx in SURF_SIDE:
-			out[(dz << SURF_SHIFT) | dx] = _compute_surface(seed_value, x0 + dx, z0 + dz, memo)
+			out[(dz << SURF_SHIFT) | dx] = _compute_surface(seed_value, x0 + dx, z0 + dz, memo, block)
 	return out
 
 
 ## Whether a chunk of the surface is kept now.
 static func has_surface_chunk(seed_value: int, cx: int, cz: int) -> bool:
 	return seed_value == _surf_seed and _surf.has(tile_key(cx, cz))
+
+
+## Whether every tile of a chunk is kept now (a chunk is there from the first tile asked of it: a neighbour's ring, a landmark's look).
+static func has_whole_chunk(seed_value: int, cx: int, cz: int) -> bool:
+	if seed_value != _surf_seed:
+		return false
+	var chunk: SurfaceChunk = _surf.get(tile_key(cx, cz))
+	return chunk != null and chunk.left <= 0
 
 
 ## Keeps the tiles `surface_chunk_values` worked out (main thread only: it interns names and may trim the store). A value already kept is
@@ -1160,8 +1255,8 @@ static func node_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) 
 
 ## `node_at` as if no road had been cleared (world generation 1's answer on a road tile; GameWildsSites asks it, to place as it did).
 static func grown_at(d: GameDynasty, x: int, z: int, biome: String, water: bool) -> Dictionary:
-	if water or biome == "ocean" or in_anchor_ground(x, z) or GameWalls.cleared(x, z) or GameRoads.far_way(x, z):
-		return {}   # (a town's wall and the way through each of its gates are free of trees too, and so is a far road: GameRoads.far_way)
+	if water or biome == "ocean":
+		return {}
 	var seed_value := d.seed_value
 	var table: Dictionary = data()["biomes"][biome]["nodes"]
 	var total := 0.0
@@ -1169,8 +1264,14 @@ static func grown_at(d: GameDynasty, x: int, z: int, biome: String, water: bool)
 	kinds.sort()
 	for k in kinds:
 		total += float(table[k])
-	var clump := lerpf(float(setting("clump_min")), float(setting("clump_max")), _noise(seed_value, 31, float(x) / float(setting("clump_scale")), float(z) / float(setting("clump_scale"))))
+	var least := float(setting("clump_min"))
+	var most := float(setting("clump_max"))
 	var u := _lat(seed_value, 41, x, z)
+	if u >= total * maxf(least, most) * 1.000001:
+		return {}   # (bare however thick the clump: most tiles, and nothing more need be asked of them)
+	if in_anchor_ground(x, z) or GameWalls.cleared(x, z) or GameRoads.far_way(x, z):
+		return {}   # (a town's wall and the way through each of its gates are free of trees too, and so is a far road: GameRoads.far_way)
+	var clump := lerpf(least, most, _noise(seed_value, 31, float(x) / float(setting("clump_scale")), float(z) / float(setting("clump_scale"))))
 	if u >= total * clump:
 		return {}
 	var roll := _lat(seed_value, 43, x, z) * total

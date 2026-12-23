@@ -264,6 +264,7 @@ func _ready() -> void:
 		_make_action_buttons()
 	_refresh_status()
 	_sync_tiles()
+	tile_view.staged = true   # (what the screen shows is filled at once, the margin round it read ahead)
 	tile_view.fill_budget = int(TileView.settings().get("fills_per_frame", 0))   # the first view is whole; after it new chunks come in a few a frame (no hitch crossing a chunk border)
 	toast = Toast.attach(self)
 	_open_hud.call_deferred()   # the panes that stay up (once the screen has its size)

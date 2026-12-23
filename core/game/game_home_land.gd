@@ -415,7 +415,7 @@ static func _harbours(seed_value: int) -> Array:
 
 ## How many tiles inland of the shore a tile lies (below 0: the sea). A pure function of the seed and the tile (with the world's places): the
 ## shore worked out on the coarse grid (`_coast_at`) read between its nodes, roughened by a fine noise, and the sea always along the border.
-static func coast_c(seed_value: int, x: int, z: int) -> float:
+static func coast_c(seed_value: int, x: int, z: int, block: GameLandBlock = null) -> float:
 	var s := cfg("coast")
 	var g := _coast_grid(seed_value)
 	var n := GameWorldGen.home_size()
@@ -430,7 +430,7 @@ static func coast_c(seed_value: int, x: int, z: int) -> float:
 	var tx := float(cx - x0) / float(mini((i + 1) * step, n - 1) - x0)
 	var tz := float(cz - z0) / float(mini((j + 1) * step, n - 1) - z0)
 	var c := lerpf(lerpf(g[j * side + i], g[j * side + i + 1], tx), lerpf(g[(j + 1) * side + i], g[(j + 1) * side + i + 1], tx), tz)
-	c += (GameWorldGen._noise(seed_value, T_COAST_FINE, float(x) / 9.0, float(z) / 9.0) - 0.5) * 2.0 * float(s["fine"])
+	c += ((GameWorldGen._noise(seed_value, T_COAST_FINE, float(x) / 9.0, float(z) / 9.0) if block == null else block.noise(seed_value, T_COAST_FINE, x, z, 9.0)) - 0.5) * 2.0 * float(s["fine"])
 	return minf(c, _inland(float(x), float(z)) - float(s["border_sea"]))
 
 
@@ -512,13 +512,16 @@ static func is_beach(seed_value: int, x: int, z: int, c: float, h: float) -> boo
 	return c < w and h < float(GameWorldGen.setting("sea_level")) + float(s["beach_rise"])
 
 
-## The land of a tile before rivers and lakes: [biome, height (float), shore distance c, nearest anchor {anchor, dist}].
-static func dry(seed_value: int, x: int, z: int) -> Array:
+## The land of a tile before rivers and lakes: [biome, height (float), shore distance c, nearest anchor {anchor, dist}]. `block` (here and
+## below) is the GameLandBlock of a whole chunk being worked out: it only saves time.
+static func dry(seed_value: int, x: int, z: int, block: GameLandBlock = null) -> Array:
 	var fx := float(x)
 	var fz := float(z)
-	var near := GameWorldGen.nearest_anchor(fx, fz)
-	var land := GameWorldGen.blend(seed_value, fx, fz, near)
-	var n := GameWorldGen._fbm(seed_value, 21, fx, fz, float(GameWorldGen.setting("height_scale")), int(GameWorldGen.setting("height_octaves")))
+	var near := GameWorldGen.nearest_anchor(fx, fz, block)
+	var land := GameWorldGen.blend(seed_value, fx, fz, near, block)
+	var hs := float(GameWorldGen.setting("height_scale"))
+	var ho := int(GameWorldGen.setting("height_octaves"))
+	var n := GameWorldGen._fbm(seed_value, 21, fx, fz, hs, ho) if block == null else block.fbm(seed_value, 21, x, z, hs, ho)
 	var h: float = float(land["base"]) + (n - 0.5) * 2.0 * float(land["amp"])
 	var a: Dictionary = near["anchor"]
 	var r := float(a["radius"])
@@ -526,19 +529,19 @@ static func dry(seed_value: int, x: int, z: int) -> Array:
 		var f := clampf((float(near["dist"]) - r) / r, 0.0, 1.0)
 		f = f * f * (3.0 - 2.0 * f)
 		h = lerpf(float(GameWorldGen.data()["biomes"][str(a["biome"])]["base"]), h, f)
-	h = _graded(fx, fz, h)
-	var c := coast_c(seed_value, x, z)
-	h = _basin(seed_value, fx, fz, h, c, near)
+	h = _graded(fx, fz, h, block)
+	var c := coast_c(seed_value, x, z, block)
+	h = _basin(seed_value, fx, fz, h, c, near, block)
 	return [str(land["biome"]), shore_height(h, c), c, near]
 
 
 ## The land round every place with ground of its own (a town, a dungeon, a plot) is graded to it: it never rises or falls faster than
 ## `grade` a tile from the level of that ground (its biome's base) out to where the land meets it (`grade_reach` at most), so a place
 ## the seed sets among lower or higher land stands on a mound or in a hollow a walker can cross, never on a plateau ringed by cliffs.
-static func _graded(fx: float, fz: float, h: float) -> float:
+static func _graded(fx: float, fz: float, h: float, block: GameLandBlock = null) -> float:
 	var s := cfg("layout")
 	var g := float(s["grade"])
-	for a in GameWorldGen.zones_near(fx, fz, float(s["grade_reach"])):
+	for a in GameWorldGen.zones_near(fx, fz, float(s["grade_reach"]), block):
 		var r := float(a["radius"])
 		if r <= 0.0:
 			continue
@@ -548,11 +551,15 @@ static func _graded(fx: float, fz: float, h: float) -> float:
 	return h
 
 
+static func _road_distance(fx: float, fz: float, block: GameLandBlock) -> float:
+	return GameWorldGen.road_distance(fx, fz) if block == null else block.road_distance(GameWorldGen._road_index(), fx, fz)
+
+
 ## Where a keyed noise has a basin (`basin_from` up), the land is dug down by up to `basin_depth`, never by the sea, on a place's ground or
 ## under a road: the hollows lakes fill (the flood finds them).
-static func _basin(seed_value: int, fx: float, fz: float, h: float, c: float, near: Dictionary) -> float:
+static func _basin(seed_value: int, fx: float, fz: float, h: float, c: float, near: Dictionary, block: GameLandBlock = null) -> float:
 	var rv := cfg("rivers")
-	var b := smoothstep(float(rv["basin_from"]), float(rv["basin_from"]) + 0.2, GameWorldGen._fbm(seed_value, T_BASIN, fx, fz, float(rv["basin_scale"]), 2))
+	var b := smoothstep(float(rv["basin_from"]), float(rv["basin_from"]) + 0.2, GameWorldGen._fbm(seed_value, T_BASIN, fx, fz, float(rv["basin_scale"]), 2) if block == null else block.fbm(seed_value, T_BASIN, int(fx), int(fz), float(rv["basin_scale"]), 2))
 	var pr := float(rv["pond_radius"])
 	var dig := 0.0
 	var lift := 0.0
@@ -574,7 +581,7 @@ static func _basin(seed_value: int, fx: float, fz: float, h: float, c: float, ne
 	b *= 1.0 - smoothstep(float(rv["basin_top"]) - 10.0, float(rv["basin_top"]), h)
 	if b <= 0.0:
 		return h
-	b *= smoothstep(float(rv["lake_road_keep"]) - 4.0, float(rv["lake_road_keep"]) + 4.0, GameWorldGen.road_distance(fx, fz))
+	b *= smoothstep(float(rv["lake_road_keep"]) - 4.0, float(rv["lake_road_keep"]) + 4.0, _road_distance(fx, fz, block))
 	return h - float(rv["basin_depth"]) * b
 
 
@@ -648,15 +655,15 @@ static func _pond_ok(seed_value: int, p: Vector2, pr: float) -> bool:
 
 
 ## A tile of the home map and its moat: [biome, height, body, lake depth], as GameWorldGen._compute_surface answers.
-static func surface(seed_value: int, x: int, z: int) -> Array:
+static func surface(seed_value: int, x: int, z: int, block: GameLandBlock = null) -> Array:
 	var sea := int(GameWorldGen.setting("sea_level"))
 	if not GameWorldGen.in_home(x, z):
 		return ["ocean", sea - int(cfg("coast")["sea_floor"]), "sea", 0]   # the moat: the same ocean tile GameWorldGen.tile gives
-	var land := dry(seed_value, x, z)
+	var land := dry(seed_value, x, z, block)
 	var h: float = land[1]
 	var c: float = land[2]
 	var biome := str(land[0])
-	var wet := water(seed_value, x, z, h, c, land[3])
+	var wet := water(seed_value, x, z, h, c, land[3], block)
 	var final := clampi(int(round(float(wet[0]))), 0, int(GameWorldGen.setting("max_height")))
 	var body := str(wet[1])
 	if body == "" and final < sea:
@@ -675,7 +682,7 @@ static func surface(seed_value: int, x: int, z: int) -> Array:
 # ---------------------------------------------------------------- rivers and lakes
 
 ## Rivers, fords and lakes on a land tile of height `h` and shore distance `c`: [height, body, lake depth].
-static func water(seed_value: int, x: int, z: int, h: float, c: float, near: Dictionary) -> Array:
+static func water(seed_value: int, x: int, z: int, h: float, c: float, near: Dictionary, block: GameLandBlock = null) -> Array:
 	if c < 0.0:
 		return [h, "", 0.0]
 	var w: Dictionary = GameWorldGen.setting("water")
@@ -698,7 +705,7 @@ static func water(seed_value: int, x: int, z: int, h: float, c: float, near: Dic
 	var lv := _lake_level(nt, x, z)
 	if lv > 0.0 and h < lv - 0.3 and calm >= 1.0:
 		if h < _lake_reach(seed_value, nt, x, z, lv) - 0.3 and c >= float(cfg("rivers")["lake_sea_keep"]) * 0.25:   # (and never at the sea's edge)
-			if GameWorldGen.road_distance(fx, fz) <= float(w["road_width"]):
+			if _road_distance(fx, fz, block) <= float(w["road_width"]):
 				return [maxf(h, sea), "ford", 0.0]
 			return [h, "lake", lv - h]
 		h = maxf(h, sea + 1.0)   # (the rounded shore of a lake whose bed lies under the sea level: a bank, never a pool of sea inland)
@@ -719,7 +726,7 @@ static func water(seed_value: int, x: int, z: int, h: float, c: float, near: Dic
 		body = "river"
 		if half <= float(rv["ford_half"]) and GameWorldGen._fbm(seed_value, T_FORD, fx, fz, float(w["ford_scale"]), 1) >= float(w["ford_threshold"]):
 			body = "ford"
-		elif GameWorldGen.road_distance(fx, fz) <= float(w["road_width"]):
+		elif _road_distance(fx, fz, block) <= float(w["road_width"]):
 			body = "ford"   # a road crosses here: shallows to wade
 		out = maxf(out, sea)
 	else:

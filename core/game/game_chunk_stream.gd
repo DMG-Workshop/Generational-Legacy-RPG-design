@@ -97,9 +97,9 @@ static func effective() -> int:
 	return Mode.OFF if DisplayServer.get_name() == "headless" else Mode.THREADED
 
 
-## Works out a chunk of surface on the calling thread, keeps it in the store and returns whether it was not there before.
+## Works out a chunk of surface on the calling thread, keeps it in the store and returns whether it was not there (whole) before.
 static func fill_now(seed_value: int, cx: int, cz: int) -> bool:
-	if GameWorldGen.has_surface_chunk(seed_value, cx, cz):
+	if GameWorldGen.has_whole_chunk(seed_value, cx, cz):
 		return false
 	GameWorldGen.install_surface_chunk(seed_value, cx, cz, GameWorldGen.surface_chunk_values(seed_value, cx, cz, Callable(), GameWorldGen.chunk_memo(seed_value, cx, cz)))
 	installed += 1
@@ -111,7 +111,7 @@ static func request(seed_value: int, cx: int, cz: int) -> bool:
 	if effective() != Mode.THREADED or _held:
 		return false
 	var key := GameWorldGen.tile_key(cx, cz)
-	if _jobs.has(key) or GameWorldGen.has_surface_chunk(seed_value, cx, cz):
+	if _jobs.has(key) or GameWorldGen.has_whole_chunk(seed_value, cx, cz):   # (one with a few tiles asked of it is worked out like any other)
 		return false
 	GameWorldGen.prepare_threads()
 	_ensure_guard()
@@ -209,6 +209,17 @@ static func finish() -> int:
 			installed += 1
 			kept += 1
 	return kept
+
+
+## Whether a chunk is on its way from a worker (asked for, or in the plan round the heir and not reached yet), so whoever can wait a few frames
+## for it need not work it out on the main thread.
+static func coming(seed_value: int, cx: int, cz: int) -> bool:
+	if effective() != Mode.THREADED or _held or not _have_target or seed_value != _seed or GameWorldGen.has_whole_chunk(seed_value, cx, cz):
+		return false
+	if _jobs.has(GameWorldGen.tile_key(cx, cz)):
+		return true
+	var reach := int(settings()["reach"])
+	return _qi < _queue.size() and absi(cx - _tcx) <= reach and absi(cz - _tcz) <= reach
 
 
 static func pending() -> int:
