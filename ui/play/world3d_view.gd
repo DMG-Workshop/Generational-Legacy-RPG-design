@@ -941,15 +941,16 @@ func _stream_staged(want: Array, mid: Vector2i) -> void:
 	var worked := false
 	waiting = 0
 	for c in rest:
-		if made >= cap or (worked and Time.get_ticks_usec() >= deadline):
-			waiting += 1
+		if made >= cap or (worked and Time.get_ticks_usec() >= deadline) or (not on_screen.has(c) and TileView.land_coming(d.seed_value, c)):
+			waiting += 1   # (no time left, or a worker is about to bring its land)
 			continue
-		worked = true
-		if chunk_tiles(c, deadline):
+		var had := int(_tiles_begun(c)["rows"]) >= int(setting("chunk"))   # (read to the end before)
+		if chunk_tiles(c, deadline) and ((had and not worked) or Time.get_ticks_usec() < deadline):
 			_build(c)
 			made += 1
 		else:
-			waiting += 1   # read part of the way: the rest of its rows next frame
+			waiting += 1   # read part of the way, or read and no time left to build it: the rest next frame
+		worked = true
 
 
 func _free_chunk(c: Vector2i) -> void:
@@ -1118,6 +1119,13 @@ static func forget_tiles() -> void:
 ## landmark's, a trail's or the wilds' own: `wild` 1 for the wilds' own, thinned by the preset) and whether a signpost stands there
 ## (`post`). Nothing of the dynasty's but the seed goes in: what is built, dug or gathered is asked each build.
 func _tiles_of(c: Vector2i) -> Dictionary:
+	var t := _tiles_begun(c)
+	_read_ground(t, -1)
+	return t
+
+
+## `_tiles_of` with only so much read as has been: nothing at first (`ground` rows of the columns, then `rows` of what stands on them).
+func _tiles_begun(c: Vector2i) -> Dictionary:
 	if not is_same(_tiles_src, data()):
 		forget_tiles()
 		_tiles_src = data()
@@ -1128,9 +1136,8 @@ func _tiles_of(c: Vector2i) -> Dictionary:
 		return _tiles[key]
 	var n := int(setting("chunk"))
 	var w := n + 2
-	var tpx := int(setting("decor")["texture_px"])
-	var white_g: Rect2 = Art.ground_atlas(tpx)["white"]
-	var sea := int(GameWorldGen.setting("sea_level"))
+	if n == GameWorldGen.SURF_SIDE:
+		GameChunkStream.fill_now(d.seed_value, c.x, c.y)   # (the land of all its tiles together, unless it is kept: far cheaper than one by one)
 	var top := PackedFloat32Array()
 	top.resize(w * w)
 	var hgt := PackedInt32Array()
@@ -1149,31 +1156,6 @@ func _tiles_of(c: Vector2i) -> Dictionary:
 	tex.resize(n * n)
 	var uv: Array = []
 	uv.resize(n * n)
-	for dz in w:
-		for dx in w:
-			var x := c.x * n + dx - 1
-			var z := c.y * n + dz - 1
-			var col := column(d.seed_value, x, z)
-			var i := dz * w + dx
-			top[i] = float(col["top"])
-			hgt[i] = int(col["height"]) if not GameWorldGen.is_open_sea(x, z) else GameWorldGen.height_at(d.seed_value, x, z)
-			if dx == 0 or dz == 0 or dx == w - 1 or dz == w - 1:
-				continue
-			var j := (dz - 1) * n + dx - 1
-			var k := str(col["kind"])
-			kind[j] = k
-			wet[j] = (2 if str(col["body"]) == "ford" else 1) if bool(col["wet"]) else 0
-			wy[j] = float(col["water_y"])
-			surf[j] = float(col["surface"])
-			var has := GroundArt.has_kind(k)
-			tex[j] = 1 if has else 0
-			uv[j] = Art.ground_uv(k, x, z, tpx) if has else white_g
-	for dz in n:
-		for dx in n:
-			var i := (dz + 1) * w + dx + 1
-			var h := hgt[i]
-			var step := 0 if h < sea else GameRelief.step_of(h, hgt[i - 1], hgt[i + 1], hgt[i - w], hgt[i + w])   # GameRelief.step_at, from the heights read
-			lv[dz * n + dx] = GameRelief.light(step)
 	var look := PackedStringArray()
 	look.resize(n * n)
 	var glyph := PackedStringArray()
@@ -1182,7 +1164,7 @@ func _tiles_of(c: Vector2i) -> Dictionary:
 	wild.resize(n * n)
 	var post := PackedByteArray()
 	post.resize(n * n)
-	var t := {"n": n, "top": top, "height": hgt, "kind": kind, "wet": wet, "wy": wy, "surf": surf, "lv": lv, "tex": tex, "uv": uv, "rows": 0,
+	var t := {"n": n, "top": top, "height": hgt, "kind": kind, "wet": wet, "wy": wy, "surf": surf, "lv": lv, "tex": tex, "uv": uv, "ground": 0, "rows": 0,
 		"look": look, "glyph": glyph, "wild": wild, "post": post, "c": c}
 	_tiles[key] = t
 	var most := maxi(16, int(setting("cache_chunks")))
@@ -1191,12 +1173,91 @@ func _tiles_of(c: Vector2i) -> Dictionary:
 	return t
 
 
-## Reads the rest of a chunk's tiles (`_tiles_of`'s `look`, `glyph`, `wild`, `post`), a row at a time until the clock passes
+## Reads the rest of a chunk's columns (the ring round it too), as `column` gives them, a row at a time until the clock passes `deadline`
+## (-1: none), at least a row a call: its height, and inside the ring its kind, water, texture and, last, its light. True once all is read.
+func _read_ground(t: Dictionary, deadline: int) -> bool:
+	var n := int(t["n"])
+	var w := n + 2
+	var r := int(t["ground"])
+	if r >= w:
+		return true
+	var c: Vector2i = t["c"]
+	var tpx := int(setting("decor")["texture_px"])
+	var white_g: Rect2 = Art.ground_atlas(tpx)["white"]
+	var sea := int(GameWorldGen.setting("sea_level"))
+	var unit := float(setting("height_unit"))
+	var lift := float(setting("water")["lift"])
+	var top: PackedFloat32Array = t["top"]
+	var hgt: PackedInt32Array = t["height"]
+	var kind: PackedStringArray = t["kind"]
+	var wet: PackedByteArray = t["wet"]
+	var wy: PackedFloat32Array = t["wy"]
+	var surf: PackedFloat32Array = t["surf"]
+	var lv: PackedFloat32Array = t["lv"]
+	var tex: PackedByteArray = t["tex"]
+	var uv: Array = t["uv"]
+	var sd := d.seed_value
+	while r < w:
+		var z := c.y * n + r - 1
+		for dx in w:
+			var x := c.x * n + dx - 1
+			var i := r * w + dx
+			var open := GameWorldGen.is_open_sea(x, z)
+			var s: Array = ["ocean", sea - 8, "sea", 8] if open else GameWorldGen._surface(sd, x, z)   # [biome, height, body, lake depth]
+			var h: int = s[1]
+			var y := (float(quantise(h)) - float(sea)) * unit
+			top[i] = y
+			hgt[i] = GameWorldGen.height_at(sd, x, z) if open else h
+			if dx == 0 or r == 0 or dx == w - 1 or r == w - 1:
+				continue
+			var j := (r - 1) * n + dx - 1
+			var body: String = s[2]
+			var water := GameWorldGen.is_water(body)
+			var ford := body == "ford"
+			var level := y
+			if water or ford:
+				level = maxf((float(maxi(sea, h + int(s[3]))) - float(sea)) * unit, y) + lift   # the sea's level, or a lake's banks, or a river's own bed
+			var k := GameRelief.kind(GameRelief.drawn(sd, x, z, {"biome": s[0], "height": h, "water": water, "body": body, "depth": s[3]}))
+			kind[j] = k
+			wet[j] = 2 if ford else (1 if water else 0)
+			wy[j] = level
+			surf[j] = maxf(y, level)
+			var has := GroundArt.has_kind(k)
+			tex[j] = 1 if has else 0
+			uv[j] = Art.ground_uv(k, x, z, tpx) if has else white_g
+		r += 1
+		if r == w:
+			for dz in n:
+				for dx in n:
+					var i := (dz + 1) * w + dx + 1
+					var h := hgt[i]
+					var step := 0 if h < sea else GameRelief.step_of(h, hgt[i - 1], hgt[i + 1], hgt[i - w], hgt[i + w])   # GameRelief.step_at, from the heights read
+					lv[dz * n + dx] = GameRelief.light(step)
+		if deadline >= 0 and Time.get_ticks_usec() >= deadline:
+			break
+	t["ground"] = r
+	t["top"] = top
+	t["height"] = hgt
+	t["kind"] = kind
+	t["wet"] = wet
+	t["wy"] = wy
+	t["surf"] = surf
+	t["lv"] = lv
+	t["tex"] = tex
+	return r >= w
+
+
+## Reads the rest of a chunk's tiles (its columns first, `_read_ground`, then `_tiles_of`'s `look`, `glyph`, `wild`, `post`), a row at a time until the clock passes
 ## `deadline` (Time.get_ticks_usec; -1 none), at least one row a call. True once every row is read.
 func chunk_tiles(c: Vector2i, deadline: int) -> bool:
-	var t := _tiles_of(c)
+	var t := _tiles_begun(c)
 	var n := int(t["n"])
+	var had := int(t["ground"]) >= n + 2
+	if not _read_ground(t, deadline):
+		return false
 	var r := int(t["rows"])
+	if deadline >= 0 and not had and r < n and Time.get_ticks_usec() >= deadline:
+		return false   # (the last of the columns took this frame's time)
 	if r >= n:
 		return true
 	var look: PackedStringArray = t["look"]
@@ -1279,8 +1340,17 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	var water_c := _rgb(wd["color"], float(wd["alpha"]))
 	var ford_c := _rgb(wd["ford_color"], float(wd["ford_alpha"]))
 	var faces := {"top": 0, "side": 0, "water": 0, "node": 0, "piece": 0, "wall": 0, "leaf": 0, "glow": 0, "building": 0}
-	var ground := SurfaceTool.new()
-	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var gv := PackedVector3Array()   # the ground's faces, two triangles each, laid straight into the mesh's arrays: by far the most of a chunk
+	var gn := PackedVector3Array()
+	var gu := PackedVector2Array()
+	var gc := PackedColorArray()
+	var most := n * n * 30   # (a top and four sides a tile at most)
+	gv.resize(most)
+	gn.resize(most)
+	gu.resize(most)
+	gc.resize(most)
+	var gi := 0
+	gn.fill(Vector3.UP)
 	var water := SurfaceTool.new()
 	water.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cards := SurfaceTool.new()   # what stands upright: herbs, bones, outcrops, standing decor, signposts
@@ -1308,6 +1378,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	var tpx := int(dd["texture_px"])
 	var textured := bool(dd["ground_texture"])
 	var white_g: Rect2 = Art.ground_atlas(tpx)["white"]
+	var white_mid := white_g.get_center()
 	var hd: Dictionary = setting("holes")
 	var density := float(_perf.get("decor", 1.0)) if not _perf.is_empty() else float(perf().get("decor", 1.0))
 	var glow_glyphs: Dictionary = GroundArt.light_data()["glow"]["glyphs"]
@@ -1348,7 +1419,26 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 					_side(holes, lx + s.x, lz + s.y, inward, floor_y, top, hw.darkened(0.15 if s.y != 0 else 0.0))
 					faces["hole"] += 1
 			else:
-				_tquad(ground, [Vector3(lx, top, lz), Vector3(lx + 1, top, lz), Vector3(lx + 1, top, lz + 1), Vector3(lx, top, lz + 1)], _corners(top_uv), Vector3.UP, top_c)
+				# (as `_tquad` winds a face up: corners 0 1 2, 0 2 3 from the north-west one round)
+				var u0 := top_uv.position
+				var u1 := top_uv.end
+				var far_v := Vector3(lx + 1, top, lz + 1)
+				var near_v := Vector3(lx, top, lz)
+				gv[gi] = near_v
+				gv[gi + 1] = Vector3(lx + 1, top, lz)
+				gv[gi + 2] = far_v
+				gv[gi + 3] = near_v
+				gv[gi + 4] = far_v
+				gv[gi + 5] = Vector3(lx, top, lz + 1)
+				gu[gi] = u0
+				gu[gi + 1] = Vector2(u1.x, u0.y)
+				gu[gi + 2] = u1
+				gu[gi + 3] = u0
+				gu[gi + 4] = u1
+				gu[gi + 5] = Vector2(u0.x, u1.y)
+				for v in 6:
+					gc[gi] = top_c
+					gi += 1
 			faces["top"] += 1
 			var sc := tc.lerp(side_base, side_mix) * side_shade
 			sc.a = 1.0
@@ -1356,7 +1446,23 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				var low := top_a[i + s.y * w + s.x]
 				if low >= top:
 					continue
-				_side(ground, lx, lz, s, low, top, sc, white_g)
+				# (as `_side` lays the side toward `s`: its corners from the top left one, a to b along the top, wound a c b, a e c)
+				var ax := lx + (1 if s.x + s.y > 0 else 0)
+				var az := lz + (1 if s.y - s.x > 0 else 0)
+				var a := Vector3(ax, top, az)
+				var e := Vector3(ax - s.y, low, az + s.x)
+				gv[gi] = a
+				gv[gi + 1] = e
+				gv[gi + 2] = Vector3(ax - s.y, top, az + s.x)
+				gv[gi + 3] = a
+				gv[gi + 4] = Vector3(ax, low, az)
+				gv[gi + 5] = e
+				var normal := Vector3(s.x, 0, s.y)
+				for v in 6:
+					gn[gi] = normal
+					gu[gi] = white_mid
+					gc[gi] = sc
+					gi += 1
 				faces["side"] += 1
 			var surf := surf_a[j]
 			if wet:
@@ -1432,7 +1538,22 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 		for bz in range(r.position.y, r.end.y):
 			for bx in range(r.position.x, r.end.x):
 				_add_solid(solids, bx, bz, float(bm["base"]) - 0.01, float(bm["top"]), false)
-	return {"ground": ground.commit() if faces["top"] > 0 else null, "water": water.commit() if faces["water"] > 0 else null,
+	var ground: ArrayMesh = null
+	if faces["top"] > 0:
+		ground = ArrayMesh.new()
+		if gi > 0:
+			gv.resize(gi)
+			gn.resize(gi)
+			gu.resize(gi)
+			gc.resize(gi)
+			var arrays: Array = []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = gv
+			arrays[Mesh.ARRAY_NORMAL] = gn
+			arrays[Mesh.ARRAY_TEX_UV] = gu
+			arrays[Mesh.ARRAY_COLOR] = gc
+			ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return {"ground": ground, "water": water.commit() if faces["water"] > 0 else null,
 		"nodes": cards.commit() if faces["node"] + faces["stand"] + faces["house"] + faces["mouth"] > 0 else null, "trees": trees.commit() if faces["tree"] > 0 else null,
 		"decor": flat.commit() if faces["decor"] > 0 else null, "holes": holes.commit() if faces["hole"] > 0 else null, "glows": glows,
 		"pieces": pieces.commit() if faces["piece"] > 0 else null,
