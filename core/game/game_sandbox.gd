@@ -30,6 +30,8 @@ var interior: Dictionary = {}      # the cells of the interior the heir is in (G
 var denizens: Array = []           # the creatures of the dungeon the heir is in (GameBehaviour agents with a key, room and boss flag), never saved
 var fight_foes: Array = []         # the dungeon creatures in the fight now on, for after_fight
 var fight_site: Dictionary = {}    # the landmark of the wilds whose guards are the fight now on ({} for none), for after_fight (GameWildsFights)
+var told_beset := {}               # the house's caravans whose trouble the heir has heard of, and the herd they last watched (GameTraffic): runtime only
+var watched_herd := -1
 var fight_spots: Array = []        # where the creatures of the open-world fight now on stood (points), for the loot to fall where they did (GameDrops)
 var drop_warned: Dictionary = {}   # drops already said to be too heavy (uid -> true); runtime only
 var drop_news: Array = []          # what the ground's loot just told ({text, kind, bad}) for the screen to toast, oldest first; the screen empties it
@@ -70,6 +72,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameDeadWalk.note(s, true)
 	GameBoat.muster(s)   # (aboard: those who follow are aboard too)
 	s.refresh()
+	GameFieldSpells.light_fire(s)   # a fire the heir's spell lit still burns
 	if got_away:
 		s.log.append({"kind": "fight", "text": s._text("escaped", {"heir": dyn.heir.name})})
 	return s
@@ -110,6 +113,7 @@ func _remembered() -> Vector2i:
 ## Writes where the heir stands onto the dynasty, to be saved with it. Upstairs it keeps the last place on the ground, because
 ## the storey is not saved and a column of floors is not a place to start from.
 func remember() -> void:
+	GameFieldSpells.keep_fire(self)
 	if heir_y != GameBuild.SURFACE or space != "world":
 		return
 	d.sandbox_at = {"x": heir.x, "z": heir.y, "gen": d.gen, "place": str(d.world.location)}
@@ -775,13 +779,52 @@ func _realm_use() -> Dictionary:
 	return r
 
 
-## Casts one of the heir's spells on a dungeon's floor (GameCasting.self_cast): {ok, text, kind}. Only in a dungeon and out of a fight.
-func cast(id: String) -> Dictionary:
-	if space == "world" or not GameDungeons.is_dungeon(space) or d.battle != null:
-		return {"ok": false, "text": GameCasting.text("self_unknown"), "kind": ""}
-	var r := GameCasting.self_cast(d, id)
-	log.append({"kind": "dungeon", "text": str(r["text"])})
+## Casts one of the heir's spells wherever they walk, out of a fight: {ok, text, kind}. With no `use` it is a heal, a cure or a blessing
+## (GameCasting.self_cast); else one of the uses of a fighting spell (GameFieldSpells), aimed at `dir` (the way the heir faces).
+func cast(id: String, use: String = "", dir: Vector2i = Vector2i.ZERO) -> Dictionary:
+	if d.battle != null or d.state != "life":
+		return {"ok": false, "text": GameFieldSpells.text("fight"), "kind": ""}
+	var r := {}
+	if use == "":
+		r = GameCasting.self_cast(d, id)
+	else:
+		var at := GameFieldSpells.spot(self, dir)
+		var why := GameFieldSpells.refusal(self, at, use)
+		r = GameFieldSpells.apply(d, id, use, at) if why == "" else {"ok": false, "text": why, "kind": "field"}
+	log.append({"kind": "dungeon" if GameDungeons.is_dungeon(space) else "spell", "text": str(r["text"])})
+	if not bool(r["ok"]) or use == "":
+		return r
+	dirty.append_array(r["dirty"])
+	if r.has("opened"):
+		var oc: Vector2i = r["opened"]
+		interior[GameInterior.key(oc.x, oc.y)] = "door"
+	if use == "kindle":
+		GameFieldSpells.light_fire(self)
+	elif r.has("to"):
+		_cross_ice(r["to"], int(r["tiles"]))
+	if space == "world":
+		GamePath.sync(path_cache, d)   # what is cleared no longer blocks the companions' routes
 	return r
+
+
+## Whether the heir is out on the boat (GameFieldSpells: no fire, ice or ward from her deck).
+func aboard() -> bool:
+	return GameBoat.aboard(d)
+
+
+## The heir and those with them walk over the ice, each tile paid as a step on foot.
+func _cross_ice(to: Vector2i, tiles: int) -> void:
+	cancel_walk()
+	for _i in tiles:
+		_pay_step()
+	if d.state != "life":
+		return
+	heir = to
+	companions = GameCompanions.agents_for(d, heir_point().x, heir_point().y)
+	kept_walkers = []   # (put beside the heir again on the next tick)
+	dead_walkers = dead_walkers.filter(func(a: Dictionary) -> bool: return str(a["state"]) == "wait")   # (so are the raised dead who came along)
+	_arrive()
+	refresh()
 
 
 ## The Use action: out by the entrance of an interior; on the open world, in by a door, else what the room the heir stands in
@@ -814,6 +857,8 @@ func use() -> Dictionary:
 					interior[GameInterior.key(oc.x, oc.y)] = "door"
 				for c in u["dirty"]:
 					dirty.append(c)
+				if str(thing["type"]) == "lock" and not bool(u["ok"]) and GameFieldSpells.spell_for(d, "break") != "":
+					u["text"] = "%s %s" % [u["text"], GameFieldSpells.text("hint_break", {"spell": GameCasting.spell(GameFieldSpells.spell_for(d, "break"))["name"]})]
 				return u
 		return leave()
 	if door_here() != "":
@@ -971,6 +1016,8 @@ func thing_actions(named: Dictionary) -> Array:
 		out.append({"id": str(id), "label": _text("act_" + str(id))})
 	if kind == "creature" and GameMount.tameable(str(named.get("id", ""))):
 		out.push_front({"id": "tame", "label": GameMount.text("tame")})
+	if kind == "heir" and GameFieldSpells.any(d):
+		out.append({"id": "cast", "label": GameFieldSpells.text("act_cast")})
 	if kind == "heir" and not GameMount.mounted(d).is_empty():
 		out.append({"id": "dismount", "label": GameMount.text("dismount")})
 	if kind == "companion" and d.party.has_member(str(named.get("id", ""))):
@@ -983,6 +1030,8 @@ func thing_actions(named: Dictionary) -> Array:
 
 ## Does what a companion's order action says (`order:<order>` for the thing's id): {ok, text}.
 func give_order(named: Dictionary, action: String) -> Dictionary:
+	if str(named.get("kind", "")) == GameTraffic.HERD:
+		return GameTraffic.act(self, named, action)
 	if not action.begins_with("order:") or str(named.get("kind", "")) != "companion":
 		return {"ok": false, "text": ""}
 	return GameCompanions.set_order(d, str(named.get("id", "")), action.trim_prefix("order:"))
@@ -1120,6 +1169,8 @@ func dismount() -> Dictionary:
 func step(ticks: int = 1) -> void:
 	for _i in ticks:
 		tick += 1
+		for line in GameFieldSpells.tick(d):
+			log.append({"kind": "spell", "text": str(line)})
 		if space != "world":
 			if realm_here() != "":
 				_realm_tick()
@@ -1132,6 +1183,11 @@ func step(ticks: int = 1) -> void:
 		check_footing()
 		check_landing()
 		GameDeadWalk.note(self, false, GameBoat.aboard(d))
+		if tick % GameTraffic.TOLD_TICKS == 0:
+			var word := GameTraffic.news(self)
+			if word != "":
+				log.append({"kind": "talk", "text": word})
+				drop_news.append({"text": word, "kind": "news", "bad": true})   # (the screen toasts it)
 		_take_drops()
 		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it
@@ -1143,6 +1199,8 @@ func step(ticks: int = 1) -> void:
 		var cview := GameWeatherFx.apply(d, GameBehaviour.world_view(d, [] if hidden else [{"x": heir_point().x, "z": heir_point().y}], night))   # with the weather's sight, speeds and shelter
 		creatures = GameBehaviour.step_all(creatures, cview, d.seed_value, tick)
 		creatures = _smoke_drives(creatures, cview)
+		if GameFieldSpells.active(d, "repel"):
+			creatures = _spell_drives(creatures, cview)
 		if _contact():
 			return
 		if _landmark_approach():
@@ -1649,6 +1707,15 @@ func _smoke_drives(list: Array, view: Dictionary) -> Array:
 	return out
 
 
+## The wild creatures that heed the heir's ward (GameFieldSpells) turn away when they come within its radius, as from smoke: no dice.
+func _spell_drives(list: Array, view: Dictionary) -> Array:
+	var def := GameFieldSpells.use_def("repel")
+	return list.map(func(a):
+		if str(a["mode"]) != "dead" and _distance(a, heir) <= float(def["radius"]) and GameFieldSpells.wards(d, a):
+			return GameBehaviour.drive_from(a, heir_point(), view, float(def["drive"]))
+		return a)
+
+
 ## Breaks a smoke pot where the heir stands: a cloud for `smoke.seconds` of the world clock. {ok, text}. Refused indoors, upstairs, in a
 ## fight, with none, and while the cloud already burns here. Draws no dice.
 func use_smoke() -> Dictionary:
@@ -1702,7 +1769,7 @@ func _contact() -> bool:
 		var a: Dictionary = creatures[i]
 		if GameSeaLife.is_sea(str(a["id"])) and not GameBoat.aboard(d):
 			continue   # (nothing of the sea reaches a heir ashore)
-		if str(a["mode"]) == "chase" and reaches_heir(a, float(setting("contact_range"))) and not GameCamp.shields(self, a):
+		if str(a["mode"]) == "chase" and reaches_heir(a, float(setting("contact_range"))) and not GameCamp.shields(self, a) and not GameFieldSpells.wards(d, a):
 			first = i
 			break
 	if first < 0:
@@ -1715,7 +1782,7 @@ func _contact() -> bool:
 		var a: Dictionary = creatures[i]
 		if ids.size() >= int(setting("contact_max")):
 			break
-		if i == first or (str(a["mode"]) == "chase" and reaches_heir(a, float(setting("contact_join"))) and not GameCamp.shields(self, a)):
+		if i == first or (str(a["mode"]) == "chase" and reaches_heir(a, float(setting("contact_join"))) and not GameCamp.shields(self, a) and not GameFieldSpells.wards(d, a)):
 			ids.append(str(a["id"]))
 			levels.append(level_of(a))
 			tiles.append([floori(float(a["x"])), floori(float(a["z"]))])
@@ -1846,6 +1913,7 @@ func landmark_dwellers() -> Array:
 	var me := heir_point()
 	for lm in GameWildsSites.within(d, me.x, me.y, float(GameWilds.setting("see_range"))):
 		out.append_array(GameWildsFights.dwellers(d, lm, GameDay.hour(d)))
+	out.append_array(GameTraffic.agents(self))   # the season's herds going by, bandits round the house's caravan
 	return out
 
 
@@ -1901,6 +1969,9 @@ func _after_landmark_fight() -> void:
 	var site := fight_site
 	fight_site = {}
 	route = []
+	if site.has("caravan"):
+		GameTraffic.after_fight(self, site)
+		return
 	var lm: Dictionary = site["lm"]
 	if d.last_result == "victory":
 		for line in GameWildsFights.won(d, lm):

@@ -124,6 +124,7 @@ var _started := false
 var _rebased := false           # the origin moved this sync: the view is built whole
 var _jumped := false            # this sync put the camera somewhere new at once (the first, a gate, a door): that view is built whole
 var _dirty := {}                # chunk -> true: built again at the next sync
+var _paved_rev := 0            # GameTraffic.paved_rev the built chunks were built with (a road the house built since: built again)
 var _land_rev := -1             # GameWorldGen.land_rev() the built chunks were built with (-1: not yet asked)
 var _mat_ground: StandardMaterial3D
 var _mat_plain: StandardMaterial3D   # faces coloured only by their vertices (the markers, the holes' insides)
@@ -977,6 +978,11 @@ func refresh_cell(x: int, z: int) -> void:
 ## The places changed since the chunks were built (a far block's places loaded after its ground was drawn): the built chunks they reach
 ## are built again at this sync.
 func _land_check() -> void:
+	var paved := GameTraffic.paved_rev(d)
+	if paved != _paved_rev:
+		_paved_rev = paved
+		for c in chunks:
+			_dirty[c] = true
 	var rev := GameWorldGen.land_rev()
 	if _land_rev < 0:
 		_land_rev = rev
@@ -1379,6 +1385,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	var base_of := {}   # kind -> its colour (GroundArt.base_color), read once a chunk
 	var dug_any := d.mine.has(GameWorldGen.MINE_SITE)
 	glyph_texture()
+	var road_lines := GameTraffic.paved_in(d, Rect2i(c.x * n, c.y * n, n, n))   # the roads the house built through here (none for nearly every chunk)
 	for dz in n:
 		for dx in n:
 			var x := c.x * n + dx
@@ -1486,6 +1493,11 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			if has_post:
 				_card(cards, mid + _apart(z), float(standing["signpost"]), _glyph_uv("signpost"), Color.WHITE)
 				faces["stand"] += 1
+			if not road_lines.is_empty() and (glyph == "" or thin or glyph.begins_with("trail_")):   # (dynasty state, so asked here and not cached)
+				var paving := GameTraffic.glyph_at(d, road_lines, x, z)
+				if paving != "":
+					glyph = paving
+					thin = false
 			if thin and density < 1.0 and float(GroundArt.mix(x, z, 4242) & 0xffff) / 65536.0 >= density:
 				glyph = ""   # a lighter preset draws less of the wilds' decoration
 			if glyph == "" or not _glyph_at.has(glyph):

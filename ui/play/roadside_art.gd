@@ -6,6 +6,7 @@ class_name RoadsideArt
 extends RefCounted
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const SpriteArt := preload("res://ui/play/sprite_art.gd")
 
 static var _textures: Dictionary = {}
 
@@ -29,13 +30,27 @@ static func _at(origin: Vector2, area: Vector2, centre: Vector2, cell: float, p:
 	return origin + (p - centre) * cell + area * 0.5
 
 
+## The coat of a caravan's driver: a merchant's brown, the house's own blue.
+static func coat(st: Dictionary) -> Color:
+	return Color(0.24, 0.36, 0.66) if st.has("family") else Color(0.55, 0.3, 0.22)
+
+
+## What marks the house's own wagon in the 2.5D view, beside the wagon and driver every caravan has: its banner, and a guard when one was hired.
+static func family_props(st: Dictionary, key: String, dir: float, pd: Dictionary, tint: Color) -> Array:
+	var out: Array = [{"key": key + "_banner", "kind": "caravan", "tex": glyph_texture("banner"), "x": float(st["x"]) - 0.75 * dir, "z": float(st["z"]) + 0.12, "h": float(pd["wagon"]) * 1.15, "flip": dir < 0.0, "tint": tint}]
+	if bool(st["cv"]["guard"]):
+		out.append({"key": key + "_guard", "kind": "caravan", "tex": SpriteArt.hero("human", "warrior", coat(st)), "x": float(st["x"]) - 1.5 * dir, "z": float(st["z"]) + 0.1, "h": float(pd["trader"]), "flip": dir < 0.0, "tint": tint})
+	return out
+
+
 ## The caravan's wagon and the trader walking ahead of it, its feet at the road's point.
 static func paint_caravan(c: Control, st: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, dim: Color) -> void:
 	var feet := _at(origin, area, centre, cell, Vector2(float(st["x"]), float(st["z"]))) + Vector2(0, cell * 0.3)
 	var tex := glyph_texture("wagon")
 	var dir := float(st.get("dx", 0))
 	var t := WorldLook.clock()
-	var bob := absf(sin(t * 6.0 + float(int(st["index"])))) * cell * 0.04
+	var pace := 0.0 if bool(st.get("still", false)) else 1.0   # (a wagon that stands neither rocks nor strides)
+	var bob := absf(sin(t * 6.0 + float(int(st["index"])))) * cell * 0.04 * pace
 	c.draw_set_transform(feet, 0.0, Vector2(1.0, 0.4))
 	c.draw_circle(Vector2.ZERO, cell * 0.8, Color(0, 0, 0, 0.3))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -49,10 +64,21 @@ static func paint_caravan(c: Control, st: Dictionary, origin: Vector2, area: Vec
 		else:
 			c.draw_texture_rect(tex, Rect2(at, box), false, dim)
 	var lead := feet + Vector2(cell * 1.15 * (1.0 if dir >= 0.0 else -1.0), 0.0)
-	var stride := sin(t * 7.0 + float(int(st["index"]))) * cell * 0.04
-	var coat := Color(0.55, 0.3, 0.22) * dim
+	if st.has("family"):   # the house's own: its banner on the wagon, and the guard it hired walking behind
+		var flag := glyph_texture("banner")
+		if flag != null:
+			c.draw_texture_rect(flag, Rect2(feet + Vector2(-cell * (0.75 * (1.0 if dir >= 0.0 else -1.0) + 0.6), -cell * 1.7), Vector2(cell, cell) * 1.2), false, dim)
+		if bool(st["cv"]["guard"]):
+			var by := feet - Vector2(cell * 1.45 * (1.0 if dir >= 0.0 else -1.0), 0.0)
+			var gtex: Texture2D = SpriteArt.hero("human", "warrior", coat(st))
+			if gtex != null:
+				var gh := cell * 1.5
+				var gw := gh * float(gtex.get_width()) / float(gtex.get_height())
+				c.draw_texture_rect(gtex, Rect2(by - Vector2(gw * 0.5, gh), Vector2(gw, gh)), false, dim)
+	var stride := sin(t * 7.0 + float(int(st["index"]))) * cell * 0.04 * pace
+	var cloth := coat(st) * dim
 	var skin := Color(0.88, 0.7, 0.55) * dim
-	c.draw_rect(Rect2(lead + Vector2(-cell * 0.12, -cell * 0.5 - absf(stride)), Vector2(cell * 0.24, cell * 0.36)), coat)
+	c.draw_rect(Rect2(lead + Vector2(-cell * 0.12, -cell * 0.5 - absf(stride)), Vector2(cell * 0.24, cell * 0.36)), cloth)
 	c.draw_circle(lead + Vector2(0, -cell * 0.6 - absf(stride)), cell * 0.1, skin)
 	c.draw_rect(Rect2(lead + Vector2(-cell * 0.16, -cell * 0.74 - absf(stride)), Vector2(cell * 0.32, cell * 0.07)), Color(0.35, 0.25, 0.15) * dim)
 	c.draw_line(lead + Vector2(stride, -cell * 0.14), lead + Vector2(stride, 0), Color(0.2, 0.15, 0.1) * dim, maxf(1.5, cell * 0.06))
@@ -63,7 +89,7 @@ static func paint_camp(c: Control, sb: GameSandbox, origin: Vector2, area: Vecto
 	var p := GameCamp.point(sb)
 	var fire := _at(origin, area, centre, cell, p) + Vector2(0, cell * 0.35)
 	var tent := glyph_texture("tent_green")
-	if tent != null:
+	if tent != null and not sb.camp.has("spell"):   # (a fire lit by a spell has no tent)
 		var tb := Vector2(cell * 1.5, cell * 1.5)
 		c.draw_texture_rect(tent, Rect2(fire + Vector2(-cell * 1.35, -tb.y * 0.95), tb), false, dim)
 	var flame := glyph_texture("campfire")
@@ -74,10 +100,16 @@ static func paint_camp(c: Control, sb: GameSandbox, origin: Vector2, area: Vecto
 
 
 ## The sources of light a camp gives at night (WorldLook.glow_sources' shape).
-static func glow_sources(sb: GameSandbox) -> Array:
-	if sb == null or not GameCamp.active(sb):
-		return []
-	return [{"pos": GameCamp.point(sb), "spec": GroundArt.light_data()["glow"]["glyphs"]["campfire"]}]
+static func glow_sources(sb: GameSandbox, heir_off: Vector2 = Vector2.ZERO) -> Array:
+	var out: Array = []
+	if sb == null:
+		return out
+	var specs: Dictionary = GroundArt.light_data()["glow"]
+	if GameCamp.active(sb):
+		out.append({"pos": GameCamp.point(sb), "spec": specs["glyphs"]["campfire"]})
+	if sb.storey() == 0 and GameFieldSpells.active(sb.d, "light"):   # the light a spell gives goes with the heir
+		out.append({"pos": sb.heir_point() + heir_off, "spec": specs["spells"]["light"]})
+	return out
 
 
 ## The tags of the signposts within `tag_range` tiles of the heir: the places they name and how far, over the post, fading in as the heir comes near.

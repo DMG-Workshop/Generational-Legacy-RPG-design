@@ -182,6 +182,8 @@
     "building": ["use", "walk"],
     "sign": ["use", "walk"],
     "caravan": ["use", "walk"],
+    "family_caravan": ["use", "walk"],
+    "herd": ["watch", "hunt", "walk"],
     "camp": ["rest", "cook", "strike"],
     "water": ["fish"],
     "tree": ["chop", "walk"]
@@ -197,6 +199,8 @@
     "act_cook": "Cook a meal",
     "act_strike": "Strike the camp",
     "act_walk": "Walk there",
+    "act_watch": "Watch them pass",
+    "act_hunt": "Hunt them",
     "act_talk": "Go and talk",
     "act_use": "Go there and use it",
     "act_fish": "Fish from the bank",

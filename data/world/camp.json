@@ -29,6 +29,7 @@
     "name": "Camp",
     "pitched": "{heir} pitches a tent and lights a fire.",
     "struck": "The camp is struck: the tent rolled up, the fire kicked out.",
+    "struck_fire": "The fire is kicked out.",
     "struck_far": "{heir} walks on, and the camp is left behind.",
     "burned_out": "The camp fire burns out.",
     "none": "{heir} has no tent.",

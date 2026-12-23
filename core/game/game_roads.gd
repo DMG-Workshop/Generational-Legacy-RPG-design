@@ -169,7 +169,8 @@ static func _far_dungeon_ground(x: int, z: int) -> bool:
 
 ## The times the usual step takes on a tile: `pace` on a road, 1 elsewhere.
 static func pace_at(d: GameDynasty, x: int, z: int) -> float:
-	return setting("pace") if on_road(d, x, z) else 1.0
+	var built := GameTraffic.pace_at(d, x, z)   # the house's own road, in a game that has the rule (1.0 with none built)
+	return built if built < 1.0 else (setting("pace") if on_road(d, x, z) else 1.0)
 
 
 ## The pace under the heir on the open world's ground (1 indoors, upstairs and in a dungeon).

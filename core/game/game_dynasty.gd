@@ -8,6 +8,7 @@ const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows t
 
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
+var traffic_gen: int = 0            # the open world's road traffic rules (GameTraffic.GEN: the house's built roads are walked quicker, its caravans can be rescued): 0 in saves from before; saved only when above 0
 var family_gen: int = 0             # the family's newer rules (GameKin.FAMILY_GEN says what each brings): 0 in saves from before; saved only when above 0
 var far_gen: int = 0                # how the far land is made (GameFarLand, GameWorldGen.use_far): 0 as in every save before it; new games get GameFarLand.CURRENT (broader continents, land bridges); saved only when above 0
 var gear_gen: int = 0               # whether the house's gear wears (GameWear.GEAR_GEN): 0 in saves from before, whose gear stays in full condition; saved only when above 0
@@ -38,6 +39,7 @@ var creative: Dictionary = {}   # creative-mode switches chosen at the founding 
 var world_event: Dictionary = {}    # the war, famine or golden age running now, or the rest after one (see GameWorldEvents); saved only when not empty
 var trials: Dictionary = {}     # the family's trial state: quest steps done, legacy gains, the trial under way, tries and waits (see GameTrials); saved only when not empty
 var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open world: {x, z, until (world_seconds)} (see GameSmoke); saved only while it burns
+var field_spells: Dictionary = {}   # what the heir's spells still do on the way: a light, a ward on wild creatures, a lit fire (see GameFieldSpells); saved only while something lasts
 var last_xp_line := ""          # the line a won fight of the open world left about its xp and band (runtime only; the sandbox's journal takes it)
 var drops: Array = []           # loot lying on the open world's ground (see GameDrops); saved only while some lies
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
@@ -102,6 +104,7 @@ static func new_game(p_seed: int, founder_name: String, class_id: String, bloodl
 	GameWorldGen.sync(d)
 	d.town_gen = GameTownPlan.CURRENT   # a new game lays its towns out from its seed
 	d.family_gen = GameKin.FAMILY_GEN
+	d.traffic_gen = GameTraffic.GEN
 	d.gear_gen = GameWear.GEAR_GEN
 	GameTownPlan.use(p_seed, d.town_gen)
 	var h := GameHeir.new()
@@ -1289,6 +1292,8 @@ func to_dict() -> Dictionary:
 		out["drops"] = drops
 	if GameSmoke.active(self):   # only while a smoke pot's cloud burns
 		out["smoke"] = smoke
+	if not GameFieldSpells.to_state(self).is_empty():   # only while a spell of the heir's lasts
+		out["field_spells"] = GameFieldSpells.to_state(self)
 	if clock_carry > 0.0:   # only once the clock holds time: older saves and fresh ones stay alike
 		out["clock_carry"] = clock_carry
 	if not map_pin.is_empty():   # only once a place is pinned
@@ -1323,6 +1328,8 @@ func to_dict() -> Dictionary:
 		out["world_gen"] = world_gen
 	if family_gen > 0:
 		out["family_gen"] = family_gen
+	if traffic_gen > 0:
+		out["traffic_gen"] = traffic_gen
 	if gear_gen > 0:
 		out["gear_gen"] = gear_gen
 	if far_gen > 0:   # a game whose far land is of a later generation (every new one): saves without it keep the far land they had
@@ -1368,6 +1375,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	GameTownPlan.use(g.seed_value, g.town_gen)
 	g.rng.state = int(GameLoad.text(d.get("rng_state"), "0"))
 	g.family_gen = GameKin.load_family_gen(d.get("family_gen"))
+	g.traffic_gen = GameTraffic.load_gen(d.get("traffic_gen"))
 	g.gear_gen = GameWear.load_gear_gen(d.get("gear_gen"))
 	g.far_gen = GameFarLand.load_gen(d.get("far_gen"))
 	GameWorldGen.sync(g)   # (before anything reads where the places are)
@@ -1438,6 +1446,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.world_event = GameWorldEvents.load_state(d.get("world_event", {}))
 	g.world_seconds = GameDay.load_seconds(d.get("world_seconds", 0.0))
 	g.smoke = GameSmoke.load_state(d.get("smoke", {}), g.world_seconds)
+	g.field_spells = GameFieldSpells.load_state(d.get("field_spells", {}), g.world_seconds, g.gen)
 	g.drops = GameDrops.load_list(d.get("drops", []))
 	var carry = d.get("clock_carry", 0.0)
 	g.clock_carry = maxf(0.0, float(carry)) if (typeof(carry) == TYPE_FLOAT or typeof(carry) == TYPE_INT) and is_finite(float(carry)) else 0.0
