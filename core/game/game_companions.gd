@@ -330,7 +330,7 @@ static func step_all(d: GameDynasty, agents: Array, view: Dictionary, tick: int)
 			claimed[node_key(int(a["target"]["x"]), int(a["target"]["z"]))] = true
 	for i in agents.size():
 		var a: Dictionary = (agents[i] as Dictionary).duplicate(true)
-		if a.has("aboard"):   # in the family's boat with the heir (GameBoat.muster moves them): nothing of their own till they are ashore
+		if a.has("aboard") or a.has("held"):   # in the family's boat with the heir (GameBoat.muster moves them), or out meeting a raid (GameHomeGuard): nothing of their own
 			out.append(a)
 			continue
 		var order := order_of(d, str(a["id"]))
@@ -388,6 +388,9 @@ static func walk_behind(agents: Array, view: Dictionary, first_index: int) -> Ar
 	var ignored: Array = []
 	for i in agents.size():
 		var a: Dictionary = (agents[i] as Dictionary).duplicate(true)
+		if a.has("held"):   # out meeting a raid (GameHomeGuard)
+			out.append(a)
+			continue
 		_unstick(a, view)
 		_follow(a, view, first_index + i, ignored)
 		out.append(a)

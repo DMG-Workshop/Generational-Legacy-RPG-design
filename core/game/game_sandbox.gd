@@ -29,6 +29,7 @@ var outside := Vector2i.ZERO       # the open-world tile to come back to when th
 var interior: Dictionary = {}      # the cells of the interior the heir is in (GameInterior.cells), {} on the open world
 var denizens: Array = []           # the creatures of the dungeon the heir is in (GameBehaviour agents with a key, room and boss flag), never saved
 var fight_foes: Array = []         # the dungeon creatures in the fight now on, for after_fight
+var standoff: Dictionary = {}      # the home's guards meeting a raid while the heir is there (GameHomeGuard; runtime only, never saved)
 var fight_site: Dictionary = {}    # the landmark of the wilds whose guards are the fight now on ({} for none), for after_fight (GameWildsFights)
 var fight_spots: Array = []        # where the creatures of the open-world fight now on stood (points), for the loot to fall where they did (GameDrops)
 var drop_warned: Dictionary = {}   # drops already said to be too heavy (uid -> true); runtime only
@@ -1147,6 +1148,7 @@ func step(ticks: int = 1) -> void:
 			return
 		if _landmark_approach():
 			return
+		GameHomeGuard.tick(self)   # a raid on the home while the heir is there: the guards go out to meet it
 		companions = GameCompanions.reconcile(d, companions, heir_point().x, heir_point().y)
 		GamePath.sync(path_cache, d)
 		var ground := GamePath.world_ground(d)
@@ -1774,6 +1776,7 @@ func after_fight() -> void:
 		return
 	if not fight_site.is_empty():
 		_after_landmark_fight()
+	GameHomeGuard.after_fight(self)
 	if d.sandbox_escape.is_empty():
 		return
 	heir = Vector2i(int(d.sandbox_escape["x"]), int(d.sandbox_escape["z"]))
