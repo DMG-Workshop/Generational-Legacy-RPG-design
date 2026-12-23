@@ -43,7 +43,7 @@ identical (`tests/test_game_perf.gd` compares both).
 Old and new code run turn about in the same batch on a loaded machine (four cores, other work on them: about twice the time of a quiet one), headless,
 the workers on. Three seeds; the wild, a town and the far land.
 
-A walk of 700 frames at 60 a second at the usual 16 px a tile, at 6 and 14 tiles a second (18 walks each, 12,600 frames): the view's own time a frame, in ms.
+A walk of 700 frames at 60 a second at the usual 16 px a tile in a 1280x720 window, at 6 and 14 tiles a second (18 walks each, 12,600 frames): the view's own time a frame, in ms.
 
 | View | | p95 | p99 | Worst (median walk) | Worst of all | Frames over 33 ms |
 |---|---|---|---|---|---|---|
