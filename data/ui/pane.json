@@ -13,6 +13,7 @@
   },
   "sizes": {
     "lesson_panel": [860, 440],
+    "spell_panel": [680, 540],
     "shop_panel": [
       1040,
       640

@@ -59,6 +59,7 @@ func _build() -> void:
 	for cv in cvs:
 		_line(_t("caravan_line", {"gold": GameText.num(int(cv["gold"])), "from": GameWorld.place(str(cv["from"])).get("name", ""), "to": GameWorld.place(str(cv["to"])).get("name", ""),
 			"year": GameText.num(int(cv["due"])), "guard": _t("caravan_guarded") if bool(cv["guard"]) else ""}))
+		_line(GameTraffic.where_line(d, cvs.find(cv)), true)   # where it is on the road today
 	var gold := GameEstate.caravan_gold(d)
 	for town in GameTown.towns():
 		var to := str(town)
@@ -185,7 +186,7 @@ func _businesses() -> void:
 	for kind in bd["kinds"]:
 		var k := str(kind)
 		var def: Dictionary = bd["kinds"][k]
-		_button(_t("biz_found", {"name": def["name"], "gold": GameText.num(int(round(float(def["found"]) * GameData.enemy_scale(d.gen))))}), func(): _act(GameEstate.found(d, k)), GameEstate.found_error(d, k), "Found_" + k)
+		_button(_t("biz_found", {"a_name": GameText.a_an(str(def["name"])), "gold": GameText.num(int(round(float(def["found"]) * GameData.enemy_scale(d.gen))))}), func(): _act(GameEstate.found(d, k)), GameEstate.found_error(d, k), "Found_" + k)
 		var there := GameEstate.count_in(d, k, here)
 		if there > 0 and there < (bd["crowd"] as Array).size():
 			_reason(_t("biz_found_more", {"town": GameWorld.place(here).get("name", here), "n": GameText.num(there), "name": str(def["name"]).to_lower(), "pct": _pct(GameEstate.crowd_share(there))}))

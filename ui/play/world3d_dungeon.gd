@@ -255,7 +255,7 @@ func tint_at(x: int, z: int) -> Color:
 	var th := GameDungeonArt.theme(space)
 	if th.is_empty():
 		return Color.WHITE
-	var k := GameDungeonArt.darkness(space, x, z, heir_tile.x, heir_tile.y, GameDungeonArt.lights(space))
+	var k := GameDungeonArt.darkness(space, x, z, heir_tile.x, heir_tile.y, GameDungeonArt.lights(space), GameFieldSpells.light_tiles(d))
 	return _shade(k)
 
 
@@ -274,7 +274,7 @@ func update(at: Vector2i, drawn_at: Vector2) -> void:
 	for r in rooms_of(at):
 		if rooms_of(at).size() == 1:   # a doorway is not standing in either room
 			seen_rooms()[r] = true
-	var key := "%s|%d|%d|%d" % [at, d.dungeon_marks.hash(), cells.hash(), seen_rooms().size()]
+	var key := "%s|%d|%d|%d|%s" % [at, d.dungeon_marks.hash(), cells.hash(), seen_rooms().size(), GameFieldSpells.active(d, "light")]
 	if key != _key:
 		_key = key
 		heir_tile = at
@@ -293,6 +293,7 @@ func rebuild() -> void:
 	for f in faces:
 		faces[f] = 0
 	var lights := GameDungeonArt.lights(space)
+	var light_extra := GameFieldSpells.light_tiles(d)
 	for k in cells:
 		var c := GameInterior._parse(str(k))
 		if str(cells[k]) == "wall":
@@ -310,7 +311,7 @@ func rebuild() -> void:
 	for w in walls:
 		drawn[w] = true
 	for c in drawn:
-		dark[c] = GameDungeonArt.darkness(space, c.x, c.y, heir_tile.x, heir_tile.y, lights)
+		dark[c] = GameDungeonArt.darkness(space, c.x, c.y, heir_tile.x, heir_tile.y, lights, light_extra)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wst := SurfaceTool.new()
@@ -630,7 +631,7 @@ func _lamps(drawn_at: Vector2) -> void:
 	var th := GameDungeonArt.theme(space)
 	var want: Array = []
 	if cap > 0 and not th.is_empty():
-		want.append({"pos": Vector3(drawn_at.x, float(ld["height"]), drawn_at.y), "r": float(th["light"]["radius"]), "color": _rgb(ld["heir_color"]), "energy": float(ld["heir_energy"])})
+		want.append({"pos": Vector3(drawn_at.x, float(ld["height"]), drawn_at.y), "r": float(th["light"]["radius"]) + GameFieldSpells.light_tiles(d), "color": _rgb(ld["heir_color"]), "energy": float(ld["heir_energy"])})
 		var near := _sources.duplicate()
 		near.sort_custom(func(a, b): return Vector2(float(a["x"]) + 0.5, float(a["z"]) + 0.5).distance_squared_to(drawn_at) < Vector2(float(b["x"]) + 0.5, float(b["z"]) + 0.5).distance_squared_to(drawn_at))
 		var col := _rgb(ld["colors"].get(GameDungeonArt.theme_id(space), ld["heir_color"]))

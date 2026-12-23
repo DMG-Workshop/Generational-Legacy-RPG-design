@@ -154,7 +154,7 @@ static func look_of(d: GameDynasty, x: int, z: int, t: Dictionary = {}) -> Strin
 		return ""
 	var st := stage(d, x, z)
 	if st != "":
-		return st
+		return st if is_tree_node(str(node.get("kind", ""))) else ""   # (an outcrop broken by a spell leaves bare ground, GameFieldSpells)
 	if GameCompanions.depleted(d, x, z):
 		return ""
 	return GameWilds.node_look(d.seed_value, t)
@@ -345,7 +345,7 @@ static func hint(d: GameDynasty, x: int, z: int) -> String:
 	for dx in [0, 1, -1]:
 		for dz in [0, 1, -1]:
 			var st := stage(d, x + dx, z + dz)
-			if st == "" or GameBuild.kind_at(d, x + dx, GameBuild.SURFACE, z + dz) != "":
+			if st == "" or GameBuild.kind_at(d, x + dx, GameBuild.SURFACE, z + dz) != "" or species_at(d, x + dx, z + dz) == "":
 				continue
 			var n := years_left(d, x + dx, z + dz)
 			return text(st, {"tree": name_of(species_at(d, x + dx, z + dz)).to_lower(), "years": n, "s": "" if n == 1 else "s"})

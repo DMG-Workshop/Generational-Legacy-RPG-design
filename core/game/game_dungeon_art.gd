@@ -208,13 +208,13 @@ static func lights(space_id: String) -> Array:
 
 
 ## How dark a tile is (0 light, up to the theme's `dark`), for a heir at (hx, hz): the heir's own light round them and the
-## light of the props (torches, braziers, lava) round each of those.
-static func darkness(space_id: String, x: int, z: int, hx: int, hz: int, light_list: Array = []) -> float:
+## light of the props (torches, braziers, lava) round each of those. `extra` is how much farther the heir's own light reaches (a spell's).
+static func darkness(space_id: String, x: int, z: int, hx: int, hz: int, light_list: Array = [], extra: float = 0.0) -> float:
 	var t := theme(space_id)
 	if t.is_empty():
 		return 0.0
 	var dark := float(t["light"]["dark"])
-	var radius := float(t["light"]["radius"])
+	var radius := float(t["light"]["radius"]) + extra
 	var lit := 1.0 - smoothstep(radius * 0.45, radius, Vector2(float(x - hx), float(z - hz)).length())
 	for s in (light_list if not light_list.is_empty() else lights(space_id)):
 		var dist := Vector2(float(x) - float(s["x"]), float(z) - float(s["z"])).length()

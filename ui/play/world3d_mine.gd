@@ -29,6 +29,7 @@ var drawn := {}                 # Vector2i -> true: the cells drawn now
 var heir_tile := Vector2i(-99999, -99999)
 var mesh: MeshInstance3D
 var lamp: OmniLight3D
+var light_extra := 0.0          # how much farther the lamp reaches (a spell's light, GameFieldSpells), in tiles
 var _key := ""
 var _lit := 0
 
@@ -89,7 +90,7 @@ func _height(c: Vector2i) -> float:
 ## The darkness of a cell (0 lit to the strength of `dark`) for a heir on `at`: the view from above's ramp round the lamp.
 func darkness(x: int, z: int, at: Vector2i) -> float:
 	var dk: Dictionary = setting("dark")
-	var lamp_r := float(GameDelve.cfg("mines")["light_radius"])
+	var lamp_r := float(GameDelve.cfg("mines")["light_radius"]) + light_extra
 	var dist := (Vector2(x, z) + Vector2(0.5, 0.5)).distance_to(Vector2(at) + Vector2(0.5, 0.5))
 	if dist <= lamp_r - float(dk["from_edge"]):
 		return 0.0
@@ -114,7 +115,7 @@ func shows(x: int, z: int) -> bool:
 ## One frame: `at` is the heir's tile (the dark follows it), `drawn_at` where the heir is drawn (the lamp follows that). The room is
 ## built again when the heir's tile or the cells change (a dig, a ladder).
 func update(at: Vector2i, drawn_at: Vector2) -> void:
-	var key := "%s|%d" % [at, cells.hash()]
+	var key := "%s|%d|%s" % [at, cells.hash(), light_extra]
 	if key != _key:
 		_key = key
 		heir_tile = at

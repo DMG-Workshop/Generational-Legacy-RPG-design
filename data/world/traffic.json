@@ -1,0 +1,79 @@
+{
+  "note": "The family's traffic in the open world (core/game/game_traffic.gd, checked by tools/check_data.gd): what the text game's rules already say of its trade caravans (GameEstate), the roads it built (GameFrontier) and the season's migrations (GameBeasts), seen on the ground. `caravans`: the wagon goes out along the roads of the shortest way by road between its two towns at `tiles_per_hour`, trades there, and is back when the rule brings it home; a trip whose time is too short for the whole way hurries up to `max_pace` times that and turns where the buyers meet it on the road, `busy_share` of its time at most spent walking. `old_years` is how long a caravan saved without the day it set out is taken to have been sent for. `reach` is how near Use talks to its drivers. `beset` (games of traffic_gen 1 on): a caravan the rule will have robbed stands `hold_years` (at most `slack_share` of its waiting time, and never less than `least_years`) on its way home, `between` these shares of the way, with `foes` bandits round it (one fewer with a guard, never none), and driving them off keeps its gold. `roads`: tiles within `half_width` tiles of the line of a built road are paved (a deck of planks where it crosses a ford, `deck_half_width` to each side) and walked at `pace` of the usual time (traffic_gen 1 on; the worn trail's own is roads.json's): the road's promised time over the old links' is about two thirds. `herds`: each migration of the season crosses its place in `cross_hours` of the clock, `tiles_per_hour` tiles an hour, then the land is empty for `gap_hours` before the next band; `seen` creatures of a herd (one of a rare kind) within `see_range` of the heir; the way is the season's heading (`headings`, x east and z south, a rule of this file: the migrations name a season and a place only) turned up to `slant` degrees, the driest of `tries` such lines within `aside` tiles of the place's middle. Nothing here draws a die of the dynasty's.",
+  "caravans": {
+    "tiles_per_hour": 8.0,
+    "max_pace": 2.0,
+    "busy_share": 0.9,
+    "old_years": 2.0,
+    "reach": 3.5,
+    "beset": {"hold_years": 0.35, "slack_share": 0.6, "least_years": 0.03, "between": [0.3, 0.7], "tries": 6, "foes": [2, 3], "apart": 1.7}
+  },
+  "roads": {
+    "half_width": 0.85,
+    "deck_half_width": 1.05,
+    "pace": 0.52,
+    "map_color": [0.86, 0.8, 0.66],
+    "paving": {
+      "body": [0.6, 0.58, 0.54, 1.0],
+      "light": [0.72, 0.7, 0.65, 1.0],
+      "joint": [0.4, 0.38, 0.35, 1.0],
+      "kerb": [0.5, 0.47, 0.42, 1.0],
+      "light_share": 22
+    },
+    "deck": {
+      "rows": [
+        "bBbbbBbb",
+        "bbbBbbbb",
+        "gggggggg",
+        "bbBbbbBb",
+        "bbbbbBbb",
+        "gggggggg",
+        "Bbbbbbbb",
+        "gggggggg"
+      ],
+      "palette": {"b": [0.55, 0.39, 0.22, 1.0], "B": [0.65, 0.48, 0.29, 1.0], "g": [0.3, 0.2, 0.11, 1.0]}
+    }
+  },
+  "herds": {
+    "tiles_per_hour": 6.0,
+    "cross_hours": 18.0,
+    "gap_hours": 6.0,
+    "seen": 6,
+    "rank": 1.7,
+    "spread": 1.8,
+    "see_range": 34.0,
+    "reach": 5.0,
+    "aside": 8.0,
+    "slant": 30.0,
+    "tries": 6,
+    "headings": {"spring": [0, -1], "summer": [0, -1], "autumn": [0, 1], "winter": [0, 1]}
+  },
+  "text": {
+    "wagon": "Caravan of House {house}",
+    "wagon_beset": "Caravan of House {house}, beset",
+    "out": "The drivers of the house's caravan greet {heir}: {gold} gold of goods from {from}, bound for {to}, and home in {time}{guard}.",
+    "trading": "The house's caravan trades by the road near {to}: {gold} gold of goods from {from}, and home in {time}{guard}.",
+    "back": "The drivers of the house's caravan greet {heir}: they come back from {to} with the {gold} gold they set out with turned over, and are home in {from} in {time}{guard}.",
+    "saved": "The house's caravan mends its harness where the bandits fell on it. Nothing was lost; it is home in {from} in {time}.",
+    "guarded": ", with a guard",
+    "beset": "Bandits have the house's caravan from {to} at bay! {heir} runs in to drive them off.",
+    "news": "Word from the road: bandits have the house's caravan from {to} at bay, {n} tiles {way} of here. The world map shows where.",
+    "won": "The bandits are driven off. The caravan from {to} will come home with all it earned.",
+    "fled": "The bandits still hold the caravan from {to}.",
+    "tip": "{name}\n{line}",
+    "tip_out": "To {to}, {gold} gold of goods, home in {time}",
+    "tip_back": "Coming home from {to}, {gold} gold of goods, home in {time}",
+    "tip_beset": "Bandits have it at bay on the road",
+    "where_out": "On the road to {to}.",
+    "where_trading": "Trading at {to}.",
+    "where_back": "On the road home from {to}.",
+    "where_beset": "Beset by bandits on the road home from {to}: the world map shows where.",
+    "herd": "{creature} herd",
+    "herd_rare": "{creature}, passing through",
+    "watch_herd": "{heir} watches the {creature} go by, a band of them, heading {way} through {place} for the {season}. Use again to hunt them.",
+    "watch_rare": "{heir} watches a lone {creature} go by, heading {way} through {place}. Few ever see one. Use again to hunt it.",
+    "hunt": "{heir} falls on the {creature} as they pass.",
+    "far": "The {creature} are too far off: walk closer.",
+    "gone": "They have passed on."
+  }
+}
