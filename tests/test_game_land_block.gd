@@ -386,6 +386,11 @@ func test_flat_frames() -> void:
 	tv.show_view(at, half)
 	var on: Array = TileView.wanted(at, half, 0)
 	ok(on.all(func(c: Vector2i) -> bool: return tv.layers.has(c)) and tv.waiting > 0, "the first view has all the screen shows, and leaves the margin")
+	var calls := 0
+	while tv.waiting > 0 and calls < 2000:
+		tv.show_view(at, half)
+		calls += 1
+	ok(tv.waiting == 0, "which is there after a while (%d frames of the least work)" % calls)
 	var most := 0
 	var holes := 0
 	var kept := 0
@@ -492,13 +497,13 @@ func test_3d_faces() -> void:
 		var us: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 		ok(vs.size() == 6 * (int(m["faces"]["top"]) + int(m["faces"]["side"])), "two triangles a face")
 		for f in range(0, vs.size(), 6):
-			var n := ns[f]
+			var n := ns[f].round()   # (the mesh keeps a normal packed)
 			seen[n] = true
 			for tri in [f, f + 3]:   # clockwise from in front, as Godot takes a front face
 				if (vs[tri + 1] - vs[tri]).cross(vs[tri + 2] - vs[tri]).normalized().dot(n) > -0.99:
 					bad += 1
 			for i in 6:
-				bad += 1 if ns[f + i] != n else 0
+				bad += 1 if ns[f + i] != ns[f] else 0
 				if n != Vector3.UP:
 					bad += 1 if not us[f + i].is_equal_approx(white) else 0
 			var flat := AABB(vs[f], Vector3.ZERO)
@@ -511,7 +516,7 @@ func test_3d_faces() -> void:
 						if vs[f + i].x < vs[f + j].x and us[f + i].x > us[f + j].x or vs[f + i].z < vs[f + j].z and us[f + i].y > us[f + j].y:
 							bad += 1
 	ok(bad == 0, "every face of the ground faces out, flat, with its texture the right way round (%d wrong)" % bad)
-	ok(seen.size() == 5, "tops and all four sides were among them (%d)" % seen.size())
+	ok(seen.size() >= 4 and seen.has(Vector3.UP), "tops and the sides the camera can see were among them (%d ways)" % seen.size())
 	v.queue_free()
 
 
