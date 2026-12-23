@@ -450,8 +450,18 @@ func test_two_houses() -> void:
 	var c := GameDynasty.from_dict(JSON.parse_string(kept))
 	GameSettle.sync(c)
 	ok(GameTown.blocks(body.x, body.y) and GameTown.own_count() == 1, "loading the first brings its town back")
-	GameDynasty.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())))
-	ok(GameTown.own_count() == 0, "and loading the second takes it down")
+	n = GameSettle.builds
+	GameDynasty.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))   # (looting a fight plays the search on a copy)
+	GameSettle.sync(c)
+	ok(GameTown.own_count() == 1 and GameSettle.builds == n, "a copy of the house being played changes nothing")
+	var e := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())))
+	GameSandbox.start(e)
+	ok(GameTown.own_count() == 0, "walking in the second's world, the first's town is gone")
+	GameSettle.sync(c)
+	GameDynasty.save_path = "user://test_settle_b.json"
+	b.save_to_disk()
+	ok(GameDynasty.load_from_disk() != null and GameTown.own_count() == 0, "and so it is on loading a save")
+	GameDynasty.save_path = "user://test_settle.json"
 
 
 func test_save() -> void:
@@ -476,7 +486,7 @@ func test_save() -> void:
 			l[5] = 1
 	var size := JSON.stringify(d.kingdom).length()
 	print("eight settlements, every lot built: %d characters" % size)
-	ok(GameKingdom.holdings(d).size() == 8 and size < 12000, "eight of them full take %d characters" % size)
+	ok(GameKingdom.holdings(d).size() == 8 and size < 6144, "eight of them full take %d characters" % size)
 	ok(not GameSettle.offers(d, _ruins(d, 1)[0]) , "and there is no ninth")
 
 

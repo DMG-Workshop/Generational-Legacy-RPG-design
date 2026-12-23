@@ -749,14 +749,15 @@ class Part:
 func test_parts() -> void:
 	var d := _house()
 	_own(d, _far(1)[0])
-	ok(GameKingdom.PARTS.is_empty(), "the Charter has no parts yet")
+	var parts: Array = GameKingdom.PARTS.duplicate()
+	ok(parts.has(GameSettle) and not parts.has(Part), "the settlements are a part of it, and the test's own is not yet")
 	GameKingdom.PARTS.append(Part)
 	_years(d, 2.0)
 	GameKingdom.on_succession(d, d.heir, [])
 	GameKingdom.load_state(d.kingdom)
 	ok(Part.heard == ["year", "year", "heir", "load"], "a later stage is called by each hook: %s" % str(Part.heard))
 	ok(GameKingdom.mult(d, "work_gold_mult") == 1.25 and GameKingdom.mult(d, "price_mult") == 0.95, "its numbers count, and no price falls more than a twentieth for it")
-	GameKingdom.PARTS.clear()
+	GameKingdom.PARTS.assign(parts)
 
 
 func test_long_run() -> void:
@@ -863,10 +864,11 @@ func test_panel() -> void:
 	# every part draws in a panel, with a later stage's row on the card
 	_put_holding(d, "ironford")
 	Part.heard = []
+	var parts: Array = GameKingdom.PARTS.duplicate()
 	GameKingdom.PARTS.append(Part)
 	p = await _panel(d)
 	ok("row" in Part.heard, "a later stage's section is on the card")
-	GameKingdom.PARTS.clear()
+	GameKingdom.PARTS.assign(parts)
 	p.queue_free()
 	d.world.location = "whispering_woods"
 	d.kingdom = {}
