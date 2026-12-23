@@ -111,7 +111,7 @@ static func walkers(sb: GameSandbox, x: float, z: float, radius: float) -> Array
 	return out
 
 
-## The fires by the gates of the town a host is gathering against, as GameTownLife.fires_in gives a festival's.
+## The fires by the gates of the town a host is gathering against, in the shape of a festival's feast fires.
 static func fires_in(d: GameDynasty, rect: Rect2i) -> Array:
 	var out: Array = []
 	if d.kingdom.is_empty() or GameWatch.threat(d).is_empty():
