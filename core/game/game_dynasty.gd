@@ -39,6 +39,7 @@ var creative: Dictionary = {}   # creative-mode switches chosen at the founding 
 var world_event: Dictionary = {}    # the war, famine or golden age running now, or the rest after one (see GameWorldEvents); saved only when not empty
 var trials: Dictionary = {}     # the family's trial state: quest steps done, legacy gains, the trial under way, tries and waits (see GameTrials); saved only when not empty
 var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open world: {x, z, until (world_seconds)} (see GameSmoke); saved only while it burns
+var field_spells: Dictionary = {}   # what the heir's spells still do on the way: a light, a ward on wild creatures, a lit fire (see GameFieldSpells); saved only while something lasts
 var last_xp_line := ""          # the line a won fight of the open world left about its xp and band (runtime only; the sandbox's journal takes it)
 var drops: Array = []           # loot lying on the open world's ground (see GameDrops); saved only while some lies
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
@@ -1291,6 +1292,8 @@ func to_dict() -> Dictionary:
 		out["drops"] = drops
 	if GameSmoke.active(self):   # only while a smoke pot's cloud burns
 		out["smoke"] = smoke
+	if not GameFieldSpells.to_state(self).is_empty():   # only while a spell of the heir's lasts
+		out["field_spells"] = GameFieldSpells.to_state(self)
 	if clock_carry > 0.0:   # only once the clock holds time: older saves and fresh ones stay alike
 		out["clock_carry"] = clock_carry
 	if not map_pin.is_empty():   # only once a place is pinned
@@ -1443,6 +1446,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.world_event = GameWorldEvents.load_state(d.get("world_event", {}))
 	g.world_seconds = GameDay.load_seconds(d.get("world_seconds", 0.0))
 	g.smoke = GameSmoke.load_state(d.get("smoke", {}), g.world_seconds)
+	g.field_spells = GameFieldSpells.load_state(d.get("field_spells", {}), g.world_seconds, g.gen)
 	g.drops = GameDrops.load_list(d.get("drops", []))
 	var carry = d.get("clock_carry", 0.0)
 	g.clock_carry = maxf(0.0, float(carry)) if (typeof(carry) == TYPE_FLOAT or typeof(carry) == TYPE_INT) and is_finite(float(carry)) else 0.0

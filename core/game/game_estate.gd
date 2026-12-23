@@ -213,7 +213,7 @@ static func found(d: GameDynasty, kind: String) -> Dictionary:
 		b["no"] = int(b.get("no", 1)) + 1
 	list.append(b)
 	_e(d)["businesses"] = list
-	return _ok(d, text("biz_founded", {"heir": d.heir.name, "name": def["name"], "town": _place_name(d.world.location)}))
+	return _ok(d, text("biz_founded", {"heir": d.heir.name, "a_name": GameText.a_an(str(def["name"])), "town": _place_name(d.world.location)}))
 
 
 static func upgrade_error(d: GameDynasty, kind: String) -> String:

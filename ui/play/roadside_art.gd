@@ -89,7 +89,7 @@ static func paint_camp(c: Control, sb: GameSandbox, origin: Vector2, area: Vecto
 	var p := GameCamp.point(sb)
 	var fire := _at(origin, area, centre, cell, p) + Vector2(0, cell * 0.35)
 	var tent := glyph_texture("tent_green")
-	if tent != null:
+	if tent != null and not sb.camp.has("spell"):   # (a fire lit by a spell has no tent)
 		var tb := Vector2(cell * 1.5, cell * 1.5)
 		c.draw_texture_rect(tent, Rect2(fire + Vector2(-cell * 1.35, -tb.y * 0.95), tb), false, dim)
 	var flame := glyph_texture("campfire")
@@ -100,10 +100,16 @@ static func paint_camp(c: Control, sb: GameSandbox, origin: Vector2, area: Vecto
 
 
 ## The sources of light a camp gives at night (WorldLook.glow_sources' shape).
-static func glow_sources(sb: GameSandbox) -> Array:
-	if sb == null or not GameCamp.active(sb):
-		return []
-	return [{"pos": GameCamp.point(sb), "spec": GroundArt.light_data()["glow"]["glyphs"]["campfire"]}]
+static func glow_sources(sb: GameSandbox, heir_off: Vector2 = Vector2.ZERO) -> Array:
+	var out: Array = []
+	if sb == null:
+		return out
+	var specs: Dictionary = GroundArt.light_data()["glow"]
+	if GameCamp.active(sb):
+		out.append({"pos": GameCamp.point(sb), "spec": specs["glyphs"]["campfire"]})
+	if sb.storey() == 0 and GameFieldSpells.active(sb.d, "light"):   # the light a spell gives goes with the heir
+		out.append({"pos": sb.heir_point() + heir_off, "spec": specs["spells"]["light"]})
+	return out
 
 
 ## The tags of the signposts within `tag_range` tiles of the heir: the places they name and how far, over the post, fading in as the heir comes near.
