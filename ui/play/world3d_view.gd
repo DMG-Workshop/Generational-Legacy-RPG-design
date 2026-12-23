@@ -114,7 +114,7 @@ var rebases := 0                # times the origin moved (tests)
 var focus := Vector3.ZERO       # the point the camera looks at, RELATIVE to the render origin (eased after the target; `focus_world` is the world's)
 var area := Vector2(2, 2)       # the map area, in screen pixels
 var px_per_unit := 16.0         # screen pixels a world unit covers
-var pixel_scale := 3            # screen pixels a rendered pixel covers
+var pixel_scale := 3.0          # layout pixels a rendered pixel covers: the preset's real pixels over GraphicsSettings.sharpness
 var view_basis := Basis()       # the camera's turn: yaw about the vertical, then the pitch down
 var vp_size := Vector2i(2, 2)   # the SubViewport's size in rendered pixels
 var shift := Vector2.ZERO       # what the pixel snap took off, put back on the shown picture (screen pixels)
@@ -526,7 +526,7 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 				_dirty[c] = true   # the decoration is drawn again at its new density
 		_perf = pf
 	px_per_unit = maxf(1.0, cell * float(setting("cell_scale")))
-	pixel_scale = scale_in_force()
+	pixel_scale = float(scale_in_force()) / GraphicsSettings.sharpness(self)
 	_rebased = false
 	rebase(wanted_origin(target.x, target.y))
 	var tl := lv(target.x, target.y)
@@ -582,7 +582,7 @@ func _set_lights(look: Dictionary) -> void:
 func _place_camera() -> void:
 	var local := view_basis.inverse() * focus
 	_plane = Vector2(local.x, local.y)
-	var r := px_per_unit / float(pixel_scale)   # rendered pixels a world unit
+	var r := px_per_unit / pixel_scale   # rendered pixels a world unit
 	var sx := roundf(local.x * r) / r
 	var sy := roundf(local.y * r) / r
 	var want := Vector2i(ceili(area.x / pixel_scale) + 2, ceili(area.y / pixel_scale) + 2)
@@ -592,7 +592,7 @@ func _place_camera() -> void:
 	camera.size = float(vp_size.y) / r
 	camera.transform = Transform3D(view_basis, view_basis * Vector3(sx, sy, local.z + float(setting("distance"))))
 	shift = Vector2((sx - local.x) * px_per_unit, -(sy - local.y) * px_per_unit)
-	shown.size = Vector2(vp_size) * float(pixel_scale)
+	shown.size = Vector2(vp_size) * pixel_scale
 	shown.position = area * 0.5 - shown.size * 0.5 + shift
 	visible_tiles = _visible_box()
 

@@ -86,6 +86,26 @@ static func preset_def(id: String) -> Dictionary:
 	return data()["presets"].get(id, data()["presets"][default_id()])
 
 
+## How many real pixels one pixel of the 1280 by 720 layout covers where `n` is (2.3 on a screen 1660 high; never under 1). The presets'
+## `pixel_scale` counts real pixels, so a picture drawn small and scaled up divides it by this: without it a big screen shows the world in
+## blocks more than twice as coarse as the preset says. A phone keeps the coarser picture (1): its speed was measured with it.
+static func sharpness(n: Node) -> float:
+	if UiSettings.is_mobile() or n == null or not n.is_inside_tree():
+		return 1.0
+	return maxf(1.0, n.get_window().get_final_transform().get_scale().x)
+
+
+## Calls `again` when the window's size changes, for a picture sized once: a window made bigger in the same shape changes `sharpness`
+## without changing any control's size.
+static func on_sharpness(n: Node, again: Callable) -> void:
+	var listen := func():
+		if not n.get_window().size_changed.is_connected(again):
+			n.get_window().size_changed.connect(again)
+	n.tree_entered.connect(listen)
+	if n.is_inside_tree():
+		listen.call()
+
+
 ## What is in force now: {preset, pixel_scale, effects, fps_cap, low_processor}, the battery saver laid over the preset.
 static func current() -> Dictionary:
 	var p := preset_def(preset())
