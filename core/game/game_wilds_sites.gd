@@ -14,6 +14,11 @@ static var _cells: Dictionary = {}     # GameWorldGen.tile_key of the cell -> Ar
 static var _stamp: Dictionary = {}     # the same keys -> when the cell was last asked for
 static var _tick := 0
 static var _foot: Dictionary = {}      # tile key -> glyph, of the fixed landmarks only (those of a cell are read from the cell)
+static var _glyphs: Dictionary = {}    # tile_key of a 16 x 16 block -> {tile key: glyph} of every landmark tile in it, the last GLYPH_KEEP
+static var _glyphs_last: Dictionary = {}    # the block asked last, and its key
+static var _glyphs_key := 0
+static var _glyphs_any := false
+const GLYPH_KEEP := 512
 static var _fixed: Array = []
 static var _fixed_idx: GameSpatial = null   # the fixed landmarks by place, and by id
 static var _fixed_ids: Dictionary = {}
@@ -24,12 +29,20 @@ static func _def(kind: String) -> Dictionary:
 	return GameWilds.data()["landmarks"].get(kind, {})
 
 
+## Lets the glyphs of the blocks go (`_block_glyphs`).
+static func _forget_glyphs() -> void:
+	_glyphs = {}
+	_glyphs_last = {}
+	_glyphs_any = false
+
+
 static func _ensure(d: GameDynasty) -> void:
 	GameWorldGen.sync(d)   # (the landmarks lie round the places of the dynasty's own world: a switch lets them go, `_seed` -1)
 	if d.seed_value != _seed:
 		_seed = d.seed_value
 		_cells = {}
 		_stamp = {}
+		_forget_glyphs()
 		_foot = {}
 		_fixed = []
 		_fixed_idx = null
@@ -51,6 +64,7 @@ static func cells_kept() -> int:
 
 ## Lets every kept cell go (they come back, the same, when asked for).
 static func clear_cells() -> void:
+	_forget_glyphs()
 	_cells = {}
 	_stamp = {}
 
@@ -253,30 +267,53 @@ static func _cell_of(x: int, z: int) -> Vector2i:
 ## The glyph a landmark draws on a tile, or "".
 static func glyph_at(d: GameDynasty, x: int, z: int) -> String:
 	_ensure(d)
-	var hit: Variant = _foot.get(_key(x, z))
-	if hit != null:
-		return str(hit)
-	var c := _cell_of(x, z)
-	for cz in range(c.y - 1, c.y + 2):   # a landmark spills over its cell's edge by less than a cell (GameWilds.validate)
-		for cx in range(c.x - 1, c.x + 2):
+	var key := _key(x >> 4, z >> 4)
+	if not _glyphs_any or key != _glyphs_key:
+		var got: Variant = _glyphs.get(key)
+		if got == null:
+			got = _block_glyphs(d, x >> 4, z >> 4)
+			if _glyphs.size() >= GLYPH_KEEP:
+				_glyphs = {}
+			_glyphs[key] = got
+		_glyphs_last = got
+		_glyphs_key = key
+		_glyphs_any = true
+	return "" if _glyphs_last.is_empty() else str(_glyphs_last.get(_key(x, z), ""))
+
+
+## The landmark glyphs of a 16 x 16 block of tiles, by tile key: a fixed landmark's first, else those of the cells round the tile, the
+## first cell first. Only the cells whose landmark (somewhere inside its cell's `margin`) can reach into the block are worked out.
+static func _block_glyphs(d: GameDynasty, bx: int, bz: int) -> Dictionary:
+	var out := {}
+	var rect := Rect2i(bx << 4, bz << 4, 16, 16)
+	if not _foot.is_empty():
+		for z in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				var k := _key(x, z)
+				if _foot.has(k):
+					out[k] = str(_foot[k])
+	var cell := int(GameWilds.setting("cell"))
+	var margin := int(GameWilds.setting("margin"))
+	var over := Rect2i()   # what a landmark covers round its center, whichever kind it is
+	for kind in GameWilds.data()["landmarks"]:
+		var def: Dictionary = GameWilds.data()["landmarks"][kind]
+		var c: Array = def["center"]
+		for row in def["layout"]:
+			over = over.merge(Rect2i(-int(c[0]), -int(c[1]), maxi(1, (row as Array).size()), maxi(1, (def["layout"] as Array).size())))
+	var lo := _cell_of(rect.position.x, rect.position.y)
+	var hi := _cell_of(rect.end.x - 1, rect.end.y - 1)
+	for cz in range(lo.y - 1, hi.y + 2):   # a landmark spills over its cell's edge by less than a cell (GameWilds.validate)
+		for cx in range(lo.x - 1, hi.x + 2):
+			var spots := Rect2i(cx * cell + margin, cz * cell + margin, maxi(1, cell - 2 * margin), maxi(1, cell - 2 * margin))
+			if not Rect2i(spots.position + over.position, spots.size + over.size).intersects(rect):
+				continue
 			for lm in _cell(d, cx, cz):
-				var g := _glyph_of(lm, x, z)
-				if g != "":
-					return g
-	return ""
-
-
-## The glyph a landmark has on a tile, or "".
-static func _glyph_of(lm: Dictionary, x: int, z: int) -> String:
-	var def := _def(str(lm["kind"]))
-	var c: Array = def["center"]
-	var j := z - int(lm["z"]) + int(c[1])
-	var i := x - int(lm["x"]) + int(c[0])
-	var rows: Array = def["layout"]
-	if j < 0 or j >= rows.size() or i < 0 or i >= (rows[j] as Array).size():
-		return ""
-	var g := str(rows[j][i])
-	return "" if g == "." else g
+				for f in _footprint(str(lm["kind"]), int(lm["x"]), int(lm["z"])):
+					var t := Vector2i(int(f[0]), int(f[1]))
+					var k := _key(t.x, t.y)
+					if rect.has_point(t) and not out.has(k):
+						out[k] = str(f[2])
+	return out
 
 
 ## The fixed landmarks (those of the authored places) in a spatial index, built once they are placed.

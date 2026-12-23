@@ -18,6 +18,12 @@ var layers := {}          # Vector2i chunk -> TileMapLayer
 var tile_set: TileSet
 var fills := 0            # chunks filled so far (for tests)
 var fill_budget := 0      # most chunks one show_view may fill (0: no limit); the nearest to the view come first, the rest on the next calls (roadmap item 36)
+var staged := false       # the open world screen's view: what it shows is always filled at once, the margin beyond it is read ahead a few rows a frame (_show_staged)
+var rows_read := 0        # rows of tiles read so far (tests)
+const MARGIN_FRAMES := 60
+var _pace := 0            # rows of the margin (and a fill a chunk) a frame reads at least, whatever its time, so it is all there within two MARGIN_FRAMES
+var _jumped := false      # the staged view is still filling the screen after such a jump
+var _reads := {}          # Vector2i chunk -> what the seed says of its tiles, read so far (_read_rows); let go once the chunk is filled or no longer wanted
 var _cleared := false   # set_interior dropped everything: the next show_view fills the screen whole (else it shows black where no chunk is yet)
 var waiting := 0          # chunks the last show_view wanted but left for later because of the budget
 var interior_id := ""     # the interior shown instead of the open world ("" shows the world)
@@ -236,6 +242,7 @@ static func _paint_glyph(img: Image, x0: int, px: int, glyph: Dictionary) -> voi
 
 func setup(dyn: GameDynasty) -> void:
 	d = dyn
+	_reads.clear()
 	_land_rev = GameWorldGen.land_rev()
 	_paved_rev = GameTraffic.paved_rev(d)
 	tile_set = make_tileset()
@@ -259,6 +266,7 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 	if _land_rev != GameWorldGen.land_rev():   # the places changed (a far block loaded): the kept chunks they reach are drawn again, now
 		var n := int(settings()["chunk"])
 		var changed := GameWorldGen.land_changes_since(_land_rev)
+		_reads.clear()   # (what was read of the chunks to come may be of the land before)
 		for c in layers.keys() if interior_id == "" else []:
 			for r in changed:
 				if Rect2i(c.x * n, c.y * n, n, n).grow(1).intersects(r):   # (a chunk's soft edges read the ring round it)
@@ -277,6 +285,13 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 	for c in want:
 		if not layers.has(c):
 			missing.append(c)
+	if staged and fill_budget > 0 and interior_id == "":
+		_show_staged(missing, centre, half, whole or _cleared)
+		_cleared = false
+		for c in layers.keys():
+			if not want.has(c):
+				_drop(c)
+		return
 	if fill_budget > 0 and missing.size() > fill_budget:
 		var mid := chunk_of(floori(centre.x), floori(centre.y))
 		missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
@@ -295,6 +310,101 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 	for c in layers.keys():
 		if not want.has(c):
 			_drop(c)
+
+
+## The missing chunks of the screen's view (`staged`): those the screen shows are filled now, whatever it takes, so nothing is ever seen
+## to come late; the margin round it, which a walk reaches some seconds later, is read a few rows a frame, the first to come into view first, until `fill_ms` of
+## the frame is spent (twice that for one half way in), and a chunk is filled once its rows are read (at most `fill_budget` a frame, none past the time but the first thing
+## done). A margin chunk whose land a worker is about to bring is left till it is there. (A view that jumps to where
+## nothing is kept without being told the heir was set down there, `whole`, comes in `fill_budget` chunks a frame, as it always did.)
+## A wide margin (zoomed right out it is dozens of chunks, over which `fill_ms` alone would take many seconds) is there within two
+## MARGIN_FRAMES all the same: a frame does its share of the rows whatever the time (`_pace`; one row, for the few chunks a walk brings).
+func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -> void:
+	var t0 := Time.get_ticks_usec()
+	waiting = 0
+	for c in _reads.keys():
+		if not missing.has(c):
+			_reads.erase(c)   # (it went out of the view before it was filled)
+	if missing.is_empty():
+		_pace = 0
+		return
+	var mid := chunk_of(floori(centre.x), floori(centre.y))
+	missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
+	var seen := {}
+	for c in wanted(centre, half, 0):
+		seen[c] = true
+	if whole or layers.is_empty():
+		_jumped = false
+	elif not seen.keys().any(func(c: Vector2i) -> bool: return layers.has(c)):
+		_jumped = true
+	var rest: Array = []
+	var worked := false
+	var filled := 0
+	for c in missing:
+		if not seen.has(c):
+			rest.append(c)
+		elif _jumped and filled >= fill_budget:
+			waiting += 1
+		else:
+			_fill(c)
+			filled += 1
+			worked = true
+	if waiting > 0:   # (what the screen shows first)
+		waiting += rest.size()
+		return
+	_jumped = false
+	if rest.is_empty():
+		return
+	var gap := {}   # how many tiles beyond the screen each begins: the first to be seen is read first
+	for c in rest:
+		gap[c] = tiles_beyond(c, centre, half)
+	rest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return gap[a] < gap[b] if gap[a] != gap[b] else (a - mid).length_squared() < (b - mid).length_squared())
+	var ms := float(settings().get("fill_ms", 0.0))
+	if gap[rest[0]] < float(settings()["chunk"]) * 0.5:
+		ms *= 2.0   # (a gallop: it is seen within the second, so more of this frame now rather than a whole chunk in one then)
+	var deadline := t0 + int(ms * 1000.0)
+	var n := int(settings()["chunk"])
+	var left := 0   # (a chunk's rows, the ring round it, and its layers)
+	for c in rest:
+		left += n + 2 - (int(_reads[c]["rows"]) if _reads.has(c) else 0)
+	_pace = maxi(_pace, left / MARGIN_FRAMES)
+	var made := 0
+	var did := 0
+	for c in rest:
+		if made >= fill_budget or (worked and did >= _pace and Time.get_ticks_usec() >= deadline) or land_coming(d.seed_value, c):
+			waiting += 1
+			continue
+		var from := int(_reads[c]["rows"]) if _reads.has(c) else 0
+		var whole_read := _read_rows(c, deadline, _pace - did)
+		did += int(_reads[c]["rows"]) - from
+		if whole_read and ((from > n and not worked) or did < _pace or Time.get_ticks_usec() < deadline):   # (`from` over `n`: read to the end in a frame before)
+			_fill(c)
+			made += 1
+			did += 1
+		else:
+			waiting += 1   # (the rest of its rows, or its layers, next frame)
+		worked = true
+
+
+## How many tiles a chunk lies beyond a view (centre and half-size in tiles); 0 when it touches it.
+static func tiles_beyond(c: Vector2i, centre: Vector2, half: Vector2) -> float:
+	var n := float(settings()["chunk"])
+	var lo := Vector2(c) * n - (centre + half)
+	var hi := (centre - half) - Vector2(c + Vector2i.ONE) * n
+	return maxf(maxf(maxf(lo.x, lo.y), maxf(hi.x, hi.y)), 0.0)
+
+
+## Whether the land of a view's chunk or of one beside it (its edges and the look of its ground read a little way over) is on its way
+## from a worker.
+static func land_coming(seed_value: int, c: Vector2i) -> bool:
+	if GameChunkStream.effective() != GameChunkStream.Mode.THREADED:
+		return false
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			if GameChunkStream.coming(seed_value, c.x + dx, c.y + dz):
+				return true
+	return false
 
 
 ## Frees a kept chunk's layers.
@@ -345,6 +455,7 @@ func set_interior(id: String, cells: Dictionary) -> void:
 	interior_id = id
 	interior = cells
 	_cleared = true
+	_reads.clear()
 	for c in layers.keys():
 		(layers[c] as TileMapLayer).queue_free()
 	layers.clear()
@@ -403,8 +514,75 @@ func place(origin: Vector2, area: Vector2, centre: Vector2, cell: float, light: 
 	modulate = Color(light, light, light)
 
 
+## What the seed says of an open world chunk's tiles, read a row at a time until the clock passes `deadline` (Time.get_ticks_usec; -1
+## none), `least` rows a call at least; true once all of it is read. `tile` (GameWorldGen.tile), `kind` (the ground's look), `step` (the relief's
+## alternative of bare ground) and `ground` (what lies on bare ground) of each tile, and in `grid` the ground kinds with the ring of tiles
+## round the chunk, for the soft edges. What is built, dug, felled or gathered is not in it: `_fill` asks that when it draws.
+func _read_rows(c: Vector2i, deadline: int, least: int = 1) -> bool:
+	var n := int(settings()["chunk"])
+	var w := n + 2
+	if not _reads.has(c):
+		if n == GameWorldGen.SURF_SIDE:
+			GameChunkStream.fill_now(d.seed_value, c.x, c.y)   # (the land of all its tiles together, unless it is kept: far cheaper than one by one)
+		var tiles: Array = []
+		tiles.resize(n * n)
+		var ks := PackedStringArray()
+		ks.resize(n * n)
+		var gs := PackedStringArray()
+		gs.resize(n * n)
+		var ss := PackedInt32Array()
+		ss.resize(n * n)
+		var gr := PackedStringArray()
+		gr.resize(w * w)
+		_reads[c] = {"rows": 0, "tile": tiles, "kind": ks, "ground": gs, "step": ss, "grid": gr}
+	var rd: Dictionary = _reads[c]
+	var r := int(rd["rows"])
+	if r > n:
+		return true
+	var tile_a: Array = rd["tile"]
+	var kind_a: PackedStringArray = rd["kind"]
+	var ground_a: PackedStringArray = rd["ground"]
+	var step_a: PackedInt32Array = rd["step"]
+	var grid: PackedStringArray = rd["grid"]
+	while r <= n:
+		if r == n:   # the tiles round the chunk, so an edge across a chunk's border is drawn from both sides
+			for i in w:
+				for pos in [Vector2i(i - 1, -1), Vector2i(i - 1, n), Vector2i(-1, i - 1), Vector2i(n, i - 1)]:
+					var at: int = (pos.y + 1) * w + pos.x + 1
+					if grid[at] == "":
+						grid[at] = _ground_kind(c.x * n + pos.x, c.y * n + pos.y)
+		else:
+			for dx in n:
+				var x := c.x * n + dx
+				var z := c.y * n + r
+				var j := r * n + dx
+				var tile := GameWorldGen.tile(d, x, z)   # once for the ground and what stands on it
+				var look := GameRelief.drawn(d.seed_value, x, z, tile)
+				tile_a[j] = tile
+				kind_a[j] = GameRelief.kind(look)
+				grid[(r + 1) * w + dx + 1] = kind_a[j]
+				step_a[j] = 0 if bool(tile["water"]) else alt_for(GameRelief.step_at(d, x, z))
+				ground_a[j] = _ground_decor(x, z, look)
+		r += 1
+		rows_read += 1
+		least -= 1
+		if least <= 0 and deadline >= 0 and Time.get_ticks_usec() >= deadline:
+			break
+	rd["rows"] = r
+	rd["kind"] = kind_a
+	rd["ground"] = ground_a
+	rd["step"] = step_a
+	rd["grid"] = grid
+	return r > n
+
+
 func _fill(c: Vector2i) -> void:
 	var n := int(settings()["chunk"])
+	var rd := {}
+	if interior_id == "":
+		_read_rows(c, -1)
+		rd = _reads[c]
+		_reads.erase(c)
 	var layer := TileMapLayer.new()
 	layer.tile_set = tile_set
 	layer.position = chunk_pos(c)
@@ -417,7 +595,9 @@ func _fill(c: Vector2i) -> void:
 	var cast: TileMapLayer = null
 	var shining := {}
 	var w := n + 2
-	var grid := PackedStringArray()   # the ground kind of each tile of the chunk and the ring of tiles round it, for the soft edges
+	var grid: PackedStringArray = rd.get("grid", PackedStringArray())   # the ground kind of each tile of the chunk and the ring of tiles round it, for the soft edges
+	var dug_any := d.mine.has(GameWorldGen.MINE_SITE)
+	var cols := {}   # a kind -> its column in the atlas
 	var alts := PackedInt32Array()
 	var covered_tiles := PackedByteArray()
 	if interior_id == "":
@@ -426,7 +606,6 @@ func _fill(c: Vector2i) -> void:
 		cast = _overlay_layer(layer.position, level == 0)
 		shadows[c] = cast
 		glows[c] = shining
-		grid.resize(w * w)
 		alts.resize(n * n)
 		covered_tiles.resize(n * n)
 		under = TileMapLayer.new()
@@ -456,20 +635,29 @@ func _fill(c: Vector2i) -> void:
 				if ik != "":
 					layer.set_cell(Vector2i(dx, dz), 0, Vector2i(all.find(ik), 0))
 				continue
-			var tile := GameWorldGen.tile(d, x, z)   # once for the ground and what stands on it
+			var j := dz * n + dx
+			var tile: Dictionary = rd["tile"][j]
 			var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
-			var alt := _alt_at(x, z, built, bool(tile["water"]))
-			var look := GameRelief.drawn(d.seed_value, x, z, tile)
-			_set_ground(layer, Vector2i(dx, dz), kind_for(look, built), x, z, alt)
-			grid[(dz + 1) * w + dx + 1] = GameRelief.kind(look)
+			var alt: int = rd["step"][j] if built == "" else 0
+			_set_ground(layer, Vector2i(dx, dz), rd["kind"][j] if built == "" else built, x, z, alt)
 			alts[dz * n + dx] = alt
 			covered_tiles[dz * n + dx] = 1 if built != "" else 0
-			var ground := _decor_from(tile, built, x, z)
+			var ground: String = rd["ground"][j] if built == "" else ""
+			if built == "" and not _road_lines.is_empty():
+				ground = _paved_over(ground, x, z)   # (dynasty state: asked as it is drawn, never read ahead)
 			if ground != "":
-				under.set_cell(Vector2i(dx, dz), 0, Vector2i(all.find(ground), 0))
-			var thing := _thing_from(tile, built, x, z)
+				if not cols.has(ground):
+					cols[ground] = all.find(ground)
+				under.set_cell(Vector2i(dx, dz), 0, Vector2i(cols[ground], 0))
+			var thing := _thing_from(tile, built, x, z, dug_any)
 			if thing != "":
-				over.set_cell(Vector2i(dx, dz), 0, Vector2i(all.find(thing), 0))
+				if not cols.has(thing):
+					cols[thing] = all.find(thing)
+				over.set_cell(Vector2i(dx, dz), 0, Vector2i(cols[thing], 0))
+			if thing == "" and ground == "":
+				if not d.built.is_empty() and GameReveal.roofed(d, x, z):
+					_set_roof(Vector2i(x, z), c)
+				continue
 			var shape := _shadow_shape(thing, ground)
 			if shape != "":
 				cast.set_cell(Vector2i(dx, dz), 0, GroundArt.shadow_cell(shape))
@@ -479,9 +667,6 @@ func _fill(c: Vector2i) -> void:
 			if not d.built.is_empty() and GameReveal.roofed(d, x, z):
 				_set_roof(Vector2i(x, z), c)
 	if interior_id == "":
-		for i in n + 2:   # the tiles round the chunk, so an edge across a chunk's border is drawn from both sides
-			for pos in [Vector2i(i - 1, -1), Vector2i(i - 1, n), Vector2i(-1, i - 1), Vector2i(n, i - 1)]:
-				grid[(pos.y + 1) * w + pos.x + 1] = _ground_kind(c.x * n + pos.x, c.y * n + pos.y)
 		for dz in n:
 			for dx in n:
 				if covered_tiles[dz * n + dx] == 0:
@@ -616,7 +801,8 @@ func _fill_upper(c: Vector2i) -> void:
 
 ## What stands on a tile: its node (a tree, herb patch, bone pile or outcrop) unless it has been gathered or something is built
 ## there, else a shaft dug at the first depth, else nothing.
-func _thing_from(tile: Dictionary, built: String, x: int, z: int) -> String:
+## (`dug_any` false says nothing was dug from the open world, so it is not asked tile by tile.)
+func _thing_from(tile: Dictionary, built: String, x: int, z: int, dug_any: bool = true) -> String:
 	if built != "":
 		return ""
 	var node: Dictionary = tile.get("node", {})
@@ -628,7 +814,7 @@ func _thing_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 		var way := GameDelve.entrance_at(d, x, z)
 		if not way.is_empty():
 			return {"shaft": "mine_head", "adit": "mine_adit"}.get(str(way["kind"]), "cave_mouth")   # the family's mine, or a cave mouth
-	if GameMine.is_dug(d, GameWorldGen.MINE_SITE, x, 0, z):
+	if dug_any and GameMine.is_dug(d, GameWorldGen.MINE_SITE, x, 0, z):
 		return "dug"
 	if interior_id == "" and not GameRoads.post_at(d, x, z).is_empty():
 		return "signpost"   # a signpost beside the road (GameRoads.posts)
@@ -640,17 +826,26 @@ func _thing_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 func _decor_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 	if built != "":
 		return ""
+	return _paved_over(_ground_decor(x, z, GameRelief.drawn(d.seed_value, x, z, tile)), x, z)
+
+
+## What lies on a tile once the roads the house built are laid over it: over all but a landmark.
+func _paved_over(ground: String, x: int, z: int) -> String:
+	if _road_lines.is_empty() or interior_id != "" or GameWildsSites.glyph_at(d, x, z) != "":
+		return ground
+	var paving := GameTraffic.glyph_at(d, _road_lines, x, z)
+	return ground if paving == "" else paving
+
+
+## What the seed lays on a tile with nothing built: a landmark, a trail or what grows there, `look` being the tile as it is drawn (GameRelief.drawn).
+func _ground_decor(x: int, z: int, look: Dictionary) -> String:
 	var site := GameWildsSites.glyph_at(d, x, z)
 	if site != "":
 		return site
-	if not _road_lines.is_empty() and interior_id == "":
-		var paving := GameTraffic.glyph_at(d, _road_lines, x, z)   # a road the house built
-		if paving != "":
-			return paving
 	var trail := GameRoads.trail_at(d, x, z) if interior_id == "" else ""
 	if trail != "":
 		return trail   # a road's worn trail lies over the ground's own tones
-	return GameWilds.ground_glyph(d.seed_value, GameRelief.drawn(d.seed_value, x, z, tile))   # (what grows on the ground as it is drawn)
+	return GameWilds.ground_glyph(d.seed_value, look)   # (what grows on the ground as it is drawn)
 
 
 func _thing_at(x: int, z: int) -> String:
@@ -749,6 +944,8 @@ static func validate() -> Array:
 		bad.append("sandbox.json: tiles px and chunk must be at least 4 and keep 0 or more")
 	if int(s.get("fills_per_frame", 0)) < 0:
 		bad.append("sandbox.json: tiles.fills_per_frame must be 0 (no limit) or more")
+	if float(s.get("fill_ms", 1.0)) <= 0.0:
+		bad.append("sandbox.json: tiles.fill_ms must be above 0")
 	if float(s["below_shade"]) <= 0.0 or float(s["below_shade"]) > 1.0:
 		bad.append("sandbox.json: tiles.below_shade must be above 0 and at most 1")
 	var glyphs: Dictionary = all_glyphs()
