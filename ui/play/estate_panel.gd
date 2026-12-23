@@ -4,10 +4,17 @@
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const DebtRows := preload("res://ui/play/debt_rows.gd")
 
 var dynasty: GameDynasty
 var on_change: Callable
 var _body: VBoxContainer
+var _managed := ""       # the business whose buttons are shown (uid)
+var _selling := false    # it is asked whether to sell it
+var _leaving := false    # a thing for the will is being chosen
+var _thing := {}         # the thing chosen (a GameEstate.leavable row)
+var _child := -1         # the child it would go to
+var _focus_next := ""    # the button that has the focus once it is drawn again, when not the one pressed
 
 
 func _ready() -> void:
@@ -30,6 +37,10 @@ static func _t(key: String, vals: Dictionary = {}) -> String:
 
 
 func _build() -> void:
+	var was := get_viewport().gui_get_focus_owner() if is_inside_tree() else null   # (kept on the button pressed, for a gamepad or the keyboard)
+	if was != null and _body.is_ancestor_of(was):
+		_refocus.call_deferred(_focus_next if _focus_next != "" else str(was.name), not was.has_focus(true))
+	_focus_next = ""
 	Kit.clear(_body)
 	var d := dynasty
 	if d.state != "life" or d.heir == null:
@@ -39,30 +50,7 @@ func _build() -> void:
 	var sc := GameData.enemy_scale(d.gen)
 	# 108 family businesses
 	_heading(_t("biz_heading"), _t("panel_tip"))
-	var any_biz := false
-	for kind in dd["businesses"]["kinds"]:
-		var k := str(kind)
-		var def: Dictionary = dd["businesses"]["kinds"][k]
-		var b := GameEstate.business(d, k)
-		if b.is_empty():
-			_button(_t("biz_found", {"name": def["name"], "gold": GameText.num(int(round(float(def["found"]) * sc)))}), func(): _act(GameEstate.found(d, k)), GameEstate.found_error(d, k), "Found_" + k)
-			continue
-		any_biz = true
-		_line(_t("biz_line", {"name": def["name"], "town": GameWorld.place(str(b["town"])).get("name", b["town"]), "level": GameText.num(int(b["level"])),
-			"max": GameText.num(int(dd["businesses"]["max_level"])), "gold": GameText.num(GameEstate.business_income(d, b)),
-			"pct": GameText.num(int(round(float(b["reinvest"]) * 100.0))), "manager": _t("biz_manager") if bool(b["manager"]) else ""}))
-		_button(_t("biz_upgrade", {"name": def["name"], "gold": GameText.num(GameEstate.upgrade_cost(d, b))}), func(): _act(GameEstate.upgrade(d, k)), GameEstate.upgrade_error(d, k), "Upgrade_" + k)
-		var row := _flow("Reinvest_" + k)
-		for sh in dd["businesses"]["reinvest"]:
-			var share := float(sh)
-			var rb := Kit.button(_t("biz_reinvest", {"pct": GameText.num(int(round(share * 100.0)))}), func(): GameEstate.set_reinvest(d, k, share); _act({"ok": true}), Vector2(0, 44))
-			rb.disabled = is_equal_approx(float(b["reinvest"]), share)
-			row.add_child(rb)
-		var man := bool(b["manager"])
-		row.add_child(Kit.button(_t("biz_manager_off") if man else _t("biz_manager_on", {"gold": GameText.num(int(round(float(dd["businesses"]["manager_wage"]) * sc)))}),
-			func(): GameEstate.set_manager(d, k, not man); _act({"ok": true}), Vector2(0, 44)))
-	if not any_biz:
-		_line(_t("biz_none"), true)
+	_businesses()
 	# 109 caravans
 	_heading(_t("caravan_heading"))
 	var cvs: Array = GameEstate.estate(d).get("caravans", [])
@@ -129,6 +117,9 @@ func _build() -> void:
 	vrow.add_child(all)
 	if vwhy != "":
 		_reason(vwhy)
+	# 79 the family's debt to the bank (the Bloodline panel's too)
+	_heading(_t("bank_heading"))
+	DebtRows.add(self, _body, d)
 	# 113 the will
 	_heading(_t("will_heading"))
 	var share := GameEstate.will_share(d)
@@ -142,6 +133,7 @@ func _build() -> void:
 		var b2 := Kit.button(_t("will_set", {"pct": GameText.num(int(round(s2 * 100.0)))}), func(): _act(GameEstate.make_will(d, s2)), Vector2(0, 44))
 		b2.disabled = is_equal_approx(share, s2)
 		wrow.add_child(b2)
+	_gifts()
 	# 114 the market
 	_heading(_t("market_heading"))
 	if not GameEstate.market_open(d):
@@ -166,6 +158,175 @@ func _build() -> void:
 	_body.add_child(Kit.button(_t("close"), func(): queue_free(), Vector2(0, 48)))
 
 
+func _refocus(node_name: String, hidden: bool) -> void:
+	var b: Control = _body.find_child(node_name, true, false) as Control
+	if b != null and b.is_inside_tree():
+		b.grab_focus(hidden)
+
+
+# ---------------------------------------------------------------- the family's businesses
+
+## Every business in a row of its own, town by town, each with its buttons behind Manage; then what can be founded where the heir stands.
+func _businesses() -> void:
+	var d := dynasty
+	var bd: Dictionary = GameEstate.data()["businesses"]
+	var list := GameEstate.businesses(d)
+	if list.is_empty():
+		_line(_t("biz_none"), true)
+	elif list.size() > 1:
+		var sum := 0
+		for b in list:
+			sum += GameEstate.business_income(d, b)
+		_line(_t("biz_sum", {"n": GameText.num(list.size()), "gold": GameText.num(sum)}))
+	for town in GameTown.towns():
+		for b in list:
+			if str(b["town"]) == str(town):
+				_business(b, list.size() == 1)
+	var here := d.world.location
+	for kind in bd["kinds"]:
+		var k := str(kind)
+		var def: Dictionary = bd["kinds"][k]
+		_button(_t("biz_found", {"name": def["name"], "gold": GameText.num(int(round(float(def["found"]) * GameData.enemy_scale(d.gen))))}), func(): _act(GameEstate.found(d, k)), GameEstate.found_error(d, k), "Found_" + k)
+		var there := GameEstate.count_in(d, k, here)
+		if there > 0 and there < (bd["crowd"] as Array).size():
+			_reason(_t("biz_found_more", {"town": GameWorld.place(here).get("name", here), "n": GameText.num(there), "name": str(def["name"]).to_lower(), "pct": _pct(GameEstate.crowd_share(there))}))
+
+
+func _business(b: Dictionary, alone: bool) -> void:
+	var d := dynasty
+	var bd: Dictionary = GameEstate.data()["businesses"]
+	var id := GameEstate.uid(b)
+	var name := GameEstate.business_name(d, b, true)
+	var watched := GameEstate.watched(d, b)
+	var place := GameEstate.place_mult(d, b) / (1.0 if watched else float(bd["unwatched"]))
+	var words := _t("biz_line", {"name": name, "level": GameText.num(int(b["level"])),
+		"max": GameText.num(int(bd["max_level"])), "gold": GameText.num(GameEstate.business_income(d, b)), "crowd": _t("biz_crowd", {"pct": _pct(place)}) if place < 0.999 else "",
+		"watched": "" if watched else _t("biz_unwatched", {"pct": _pct(float(bd["unwatched"]))}),
+		"pct": _pct(float(b["reinvest"])), "manager": _t("biz_manager") if bool(b["manager"]) else ""})
+	var open := alone or _managed == id
+	if alone:
+		_line(words)
+	else:
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		_body.add_child(head)
+		var l := _wrapped(Kit.label(words, 15))
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(l)
+		var mb := Kit.button(_t("biz_hide") if open else _t("biz_manage"), func(): _manage("" if open else id), Vector2(120, 44))
+		mb.name = "Manage_" + id
+		mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(mb)
+	if not open:
+		return
+	if _selling and _managed == id:
+		_line(_t("biz_sell_ask", {"name": name, "gold": GameText.num(GameEstate.sale_price(b))}))
+		var ask := _flow("SellAsk")
+		var yes := Kit.button(_t("biz_sell_yes"), func(): _sell(id), Vector2(120, 44))
+		yes.name = "SellYes"
+		ask.add_child(yes)
+		var stay := Kit.button(_t("will_no"), func(): _manage(id), Vector2(120, 44))
+		stay.name = "SellNo"
+		ask.add_child(stay)
+		return
+	_button(_t("biz_upgrade", {"gold": GameText.num(GameEstate.upgrade_cost(d, b))}), func(): _act(GameEstate.upgrade(d, id)), GameEstate.upgrade_error(d, id), "Upgrade_" + id)
+	var row := _flow("Reinvest_" + id)
+	for sh in bd["reinvest"]:
+		var share := float(sh)
+		var rb := Kit.button(_t("biz_reinvest", {"pct": _pct(share)}), func(): GameEstate.set_reinvest(d, id, share); _act({"ok": true}), Vector2(0, 44))
+		rb.disabled = is_equal_approx(float(b["reinvest"]), share)
+		row.add_child(rb)
+	var man := bool(b["manager"])
+	row.add_child(Kit.button(_t("biz_manager_off") if man else _t("biz_manager_on", {"gold": GameText.num(int(round(float(bd["manager_wage"]) * GameData.enemy_scale(d.gen))))}),
+		func(): GameEstate.set_manager(d, id, not man); _act({"ok": true}), Vector2(0, 44)))
+	var sell := Kit.button(_t("biz_sell", {"gold": GameText.num(GameEstate.sale_price(b))}), func(): _manage(id, true), Vector2(0, 44))
+	sell.name = "Sell_" + id
+	row.add_child(sell)
+
+
+func _manage(id: String, sell: bool = false) -> void:
+	_focus_next = "SellNo" if sell else "Manage_" + (id if id != "" else _managed)
+	_managed = id
+	_selling = sell
+	_build()
+
+
+func _sell(id: String) -> void:
+	_managed = ""
+	_selling = false
+	_act(GameEstate.sell_business(dynasty, id))
+
+
+# ---------------------------------------------------------------- what the will leaves by name
+
+## The gifts written, each with its way back; then, a step at a time, a thing, a child, and what it means before it is written.
+func _gifts() -> void:
+	var d := dynasty
+	var given := GameEstate.gifts(d)
+	_line(_t("will_things" if not given.is_empty() else "will_things_none"), given.is_empty())
+	for g in given:
+		var what := str(g["what"])
+		var id := str(g["id"])
+		_line(_t("will_gift", {"thing": g["name"], "name": g["child"]}))
+		_button(_t("will_strike", {"thing": g["name"]}), func(): _act(GameEstate.take_back(d, what, id)), "")
+	if GameDebts.behind(d):
+		var l := _wrapped(Kit.label(_t("will_behind"), 15, Kit.bad()))
+		l.name = "WillBehind"
+		_body.add_child(l)
+	var kids := GameEstate.will_children(d)
+	if not _leaving:
+		_button(_t("will_add"), func(): _leave_step(true), _t("will_no_children") if kids.is_empty() else "", "WillAdd")
+		_reason(_t("will_feel"))
+		_reason(_t("will_home"))
+		return
+	if _thing.is_empty():
+		_line(_t("will_pick", {"heir": d.heir.name}))
+		var things := GameEstate.leavable(d)
+		for sort in GameEstate.GIFTS:
+			var some: Array = things.filter(func(t): return t["what"] == sort)
+			if some.is_empty():
+				continue
+			_reason(_t("gift_heading_" + str(sort)))
+			var row := _flow("Leave_" + str(sort))
+			for t in some:
+				var thing: Dictionary = t
+				row.add_child(Kit.button(_t("will_pick_one", {"name": t["name"], "gold": GameText.num(int(t["value"]))}) if sort != "heirloom" else str(t["name"]), func(): _leave_step(true, thing), Vector2(0, 44)))
+	elif _child < 0:
+		_line(_t("will_to", {"thing": _thing["name"]}))
+		var row := _flow("LeaveTo")
+		for c in kids:
+			var kid: GameHeir = c
+			row.add_child(Kit.button(kid.name, func(): _leave_step(true, _thing, kid.id), Vector2(120, 44)))
+	else:
+		var who: Array = kids.filter(func(c): return c.id == _child)
+		if not who.is_empty():
+			_line(_t("will_ask", {"thing": _thing["name"], "name": who[0].name, "heir": d.heir.name}))
+			var yes := Kit.button(_t("will_yes"), _write_gift, Vector2(0, 44))
+			yes.name = "WillYes"
+			_body.add_child(yes)
+	var no := Kit.button(_t("will_no"), func(): _leave_step(false), Vector2(0, 44))
+	no.name = "WillNo"
+	_body.add_child(no)
+
+
+func _leave_step(on: bool, thing: Dictionary = {}, child: int = -1) -> void:
+	_focus_next = "WillNo" if on else "WillAdd"
+	_leaving = on
+	_thing = thing
+	_child = child
+	_build()
+
+
+func _write_gift() -> void:
+	var t := _thing
+	var c := _child
+	_leaving = false
+	_thing = {}
+	_child = -1
+	_focus_next = "WillAdd"
+	_act(GameEstate.give(dynasty, str(t["what"]), str(t["id"]), c))
+
+
 # ---------------------------------------------------------------- helpers
 
 func _act(res: Dictionary) -> void:
@@ -176,6 +337,10 @@ func _act(res: Dictionary) -> void:
 	_build()
 	if not bool(res.get("ok", false)) and str(res.get("message", "")) != "":
 		_body.add_child(_wrapped(Kit.label(str(res["message"]), 14, Kit.bad())))
+
+
+static func _pct(f: float) -> String:
+	return GameText.num(int(round(f * 100.0)))
 
 
 func _button(t: String, f: Callable, why: String, node_name: String = "") -> void:

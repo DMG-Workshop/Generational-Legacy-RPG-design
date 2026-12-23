@@ -10,7 +10,7 @@ class_name GameBloodline
 extends RefCounted
 
 const PATH := "res://data/dynasty/bloodline.json"
-const KEYS := ["motto", "crest", "traditions", "ties", "kin", "hidden", "regent", "debt", "oath", "avengers"]
+const KEYS := ["motto", "crest", "traditions", "ties", "kin", "hidden", "regent", "debt", "credit", "oath", "avengers", "drama"]
 
 static var _cache: Dictionary = {}
 
@@ -74,6 +74,8 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 	for y in range(first, int(floor(end)) + 1):
 		GameKin.on_year(d, y, msgs)
 		GameDebts.on_year(d, y, msgs)
+		GameFamilyDrama.on_year(d, y, msgs)   # weddings, quarrels and slights (only once it has begun)
+	GameDebts.after_years(d, msgs)   # the bank's reminders and what follows them, a step at a time
 
 
 ## The heir has died (the record is the one history keeps): the motto and oath are judged.
@@ -92,6 +94,7 @@ static func on_succession(d: GameDynasty, parent: GameHeir, c: GameHeir, msgs: A
 	_traditions_on_succession(d, parent, c, msgs)
 	GameDebts.on_succession(d, c, msgs)
 	GameKin.on_succession(d, c, msgs)
+	GameFamilyDrama.on_succession(d, c, msgs)
 	tidy(d)
 
 
@@ -389,6 +392,7 @@ static func load_state(v: Variant) -> Dictionary:
 	GameMatches.load_into(v, out)
 	GameKin.load_into(v, out)
 	GameDebts.load_into(v, out)
+	GameFamilyDrama.load_into(v, out)
 	return out
 
 
@@ -440,7 +444,15 @@ static func validate() -> Array:
 			out.append("portrait frame %s has no colour" % str(f))
 	if not d["portrait"]["frame_colors"].has("living"):
 		out.append("portrait frame_colors needs 'living'")
-	for loan in d["settings"]["loans"]:
-		if int(loan) <= 0:
-			out.append("a loan must be above 0")
+	for k in ["loan_base", "loan_min", "loan_worth_share", "loan_kept", "loan_broken", "loan_kept_max", "loan_harms_max", "loan_harm_points", "loan_due_years", "loan_grace_years", "loan_cap"]:
+		if not GameLoad.is_num(d["settings"].get(k)) or float(d["settings"][k]) <= 0.0:
+			return out + ["bloodline setting %s must be above 0" % k]
+	if float(d["settings"]["loan_cap"]) < 1.0 or float(d["settings"]["loan_worth_share"]) >= 1.0:
+		out.append("a loan's interest may not stop below the loan (loan_cap), nor a loan pass what the house owns (loan_worth_share)")
+	if float(d["settings"]["loan_interest"]) <= float(GameEstate.data()["vault"]["interest"]):
+		out.append("a loan must cost more than the vault pays, or borrowing would be free gold")
+	if d["settings"]["loan_shares"].is_empty() or d["settings"]["loan_shares"].any(func(x): return float(x) <= 0.0 or float(x) > 1.0):
+		out.append("loan_shares must each be above 0 and at most 1")
+	if not GameFactions.has(d["settings"].get("loan_faction")):
+		out.append("loan_faction must be a faction")
 	return out

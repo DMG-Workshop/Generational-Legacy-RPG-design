@@ -188,7 +188,7 @@
     "tree": ["chop", "walk"]
   },
   "text": {
-    "selected": "{name} is selected: right click to send them, T Y U O P to give an order.",
+    "selected": "{name} is selected: right click to send them, T Y U O P [ ] \\ to give an order.",
     "deselected": "{name} is no longer selected.",
     "nobody": "There is no one to give that order.",
     "act_character": "Open the character",

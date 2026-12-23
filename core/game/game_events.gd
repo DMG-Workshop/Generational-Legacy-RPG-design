@@ -618,6 +618,8 @@ static func _apply(d: GameDynasty, ev: Dictionary, o: Dictionary, msgs: Array) -
 			fx.append(l)
 	if o.has("relation") and str(d.pending_event.get("rival", "")) != "":   # how the rival house that raids takes it (GameRivals)
 		fx.append_array(GameRivals.shift(d, str(d.pending_event["rival"]), int(o["relation"]), "blood" if int(o["relation"]) < 0 else ""))
+		if o.has("fight"):
+			GameFamilyDrama.ride_out(d, str(d.pending_event["rival"]))
 	if o.has("find"):   # young taken in: the choice's own check was the roll (see GameFinding.take)
 		for line in GameFinding.take(d, o["find"].get("species", []), "event_" + str(ev.get("id", ""))):
 			msgs.append(line)

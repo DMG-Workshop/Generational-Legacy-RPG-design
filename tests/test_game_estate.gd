@@ -62,7 +62,9 @@ func test_businesses() -> void:
 	d.world.visit("hearthmere")
 	var gold := d.heir.gold
 	ok(GameEstate.found(d, "smithy")["ok"] and d.heir.gold < gold, "a smithy is founded for gold")
-	ok(not GameEstate.found(d, "smithy")["ok"], "but only one")
+	ok(GameEstate.found(d, "smithy")["ok"] and GameEstate.uid(GameEstate.businesses(d)[1]) == "smithy_2", "a second beside it is a business of its own (test_game_estate_deeper has the rest)")
+	GameEstate.businesses(d).pop_back()
+	d.heir.gold += GameEstate._gold(d, GameEstate.data()["businesses"]["kinds"]["smithy"]["found"])
 	gold = d.heir.gold
 	_year(d)
 	ok(d.heir.gold > gold, "and earns in a year (%d > %d)" % [d.heir.gold, gold])

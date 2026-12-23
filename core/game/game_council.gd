@@ -8,7 +8,7 @@ class_name GameCouncil
 extends RefCounted
 
 const PATH := "res://data/ui/council.json"
-const PREDICATES := ["wounded", "can_found_family", "debt_overdue", "claim_waiting", "war_open", "no_war_side", "plague_here",
+const PREDICATES := ["wounded", "can_found_family", "debt_overdue", "claim_waiting", "family_matter", "war_open", "no_war_side", "plague_here",
 	"injured", "strained", "heirloom_stolen", "nemesis_open", "legend_here", "idle_gold", "no_house", "no_ambition", "hunted",
 	"no_motto", "second_generation", "can_make_art", "can_mentor", "old", "no_advisor"]
 
@@ -73,6 +73,8 @@ static func holds(d: GameDynasty, p: String) -> bool:
 			return GameDebts.owed(d) > 0 and d.world.year > float(GameDebts.debt(d).get("due", 1 << 30))
 		"claim_waiting":
 			return not GameKin.claims(d).is_empty()
+		"family_matter":
+			return not GameFamilyDrama.matter(d).is_empty()
 		"war_open":
 			return GameSaga.war_open(d)
 		"no_war_side":
