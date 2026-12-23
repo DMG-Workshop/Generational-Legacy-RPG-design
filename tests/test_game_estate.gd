@@ -344,6 +344,7 @@ func test_panel() -> void:
 	d.world.visit("greenvale")
 	p._build()
 	await process_frame
+	ok((p.find_child("Found_inn", true, false) as Button).text.begins_with("Found an Inn here"), "an inn is founded with its right article: %s" % (p.find_child("Found_inn", true, false) as Button).text)
 	ok((p.find_child("Found_inn", true, false) as Button).disabled, "a button that cannot be used is shut, with its reason")
 	host.queue_free()
 	await process_frame
