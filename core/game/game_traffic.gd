@@ -22,6 +22,7 @@ const TOLD_TICKS := 20               # how often (in steps of the open world) th
 
 static var _cache: Dictionary = {}
 static var _ways: Dictionary = {}    # "a|b" -> the place ids along the shortest way by road (the text game's links: no seed)
+const LANES := {"a": Vector2.ZERO, "b": Vector2.ZERO, "box": Rect2()}   # stands in `paved_in`'s list for the lanes of a settlement near by: no road runs through its empty box
 static var _paved: Array = []        # the lines of the built roads, for `_paved_key`
 static var _paved_key: Array = []
 static var _bands: Array = []        # this season's herds with their lines, for `_bands_key`
@@ -387,14 +388,14 @@ static func paved_rev(d: GameDynasty) -> int:
 	return 0 if list.is_empty() else hash(list)
 
 
-## Those of the built roads that cross a rectangle of tiles (a chunk asks once: with none, nothing more is asked of its tiles).
+## Those of the built roads that cross a rectangle of tiles, and LANES where a settlement of the family's lies near (a chunk asks once: with none, nothing more is asked of its tiles).
 static func paved_in(d: GameDynasty, rect: Rect2i) -> Array:
 	var list := paved(d)
 	if list.is_empty():
-		return list
+		return [LANES] if GameTown.own_near(rect) else list
 	var mid := Vector2(rect.position) + Vector2(rect.size) * 0.5
 	var near := Vector2(rect.size).length() * 0.5 + 3.0
-	return list.filter(func(l): return Geometry2D.get_closest_point_to_segment(mid, l["a"], l["b"]).distance_to(mid) <= near)
+	return list.filter(func(l): return Geometry2D.get_closest_point_to_segment(mid, l["a"], l["b"]).distance_to(mid) <= near) + ([LANES] if GameTown.own_near(rect) else [])
 
 
 static func _near(list: Array, x: int, z: int, reach: float) -> bool:
@@ -421,6 +422,9 @@ static func piece_at(d: GameDynasty, list: Array, x: int, z: int) -> String:
 
 ## The glyph a tile of a built road is drawn with: "road_deck", "paved_<mask>" by which neighbours are road, or "".
 static func glyph_at(d: GameDynasty, list: Array, x: int, z: int) -> String:
+	var worn := GameTown.own_lane(x, z)   # a lane of a settlement of the family's
+	if worn >= 0:
+		return "trail_%d" % worn
 	var piece := piece_at(d, list, x, z)
 	if piece != "paved":
 		return "road_deck" if piece == "deck" else ""

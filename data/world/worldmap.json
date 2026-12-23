@@ -30,6 +30,7 @@
     "trial_open": "not yet passed",
     "trial_rumour": "only heard of",
     "kind_town": "Town",
+    "kind_settled": "Raised by the house",
     "kind_city": "City",
     "kind_dungeon": "Dungeon",
     "kind_wilds": "The wilds",

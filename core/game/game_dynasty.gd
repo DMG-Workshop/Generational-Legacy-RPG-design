@@ -100,6 +100,7 @@ var command_round: GameRound = null  # the battle's command round, made on first
 
 static func new_game(p_seed: int, founder_name: String, class_id: String, bloodline_id: String, race_id: String = "human", p_sex: String = GameSex.MALE, p_subclass: String = "", p_hard: Dictionary = {}, p_creative: Dictionary = {}) -> GameDynasty:
 	GameData.load_all()
+	GameSettle.let_go()   # (what another family raised does not stand in this one's world)
 	var d := GameDynasty.new()
 	d.seed_value = p_seed
 	d.rng.seed = p_seed
@@ -1378,6 +1379,7 @@ static func load_town_gen(v: Variant, world_gen_saved: int) -> int:
 
 static func from_dict(d: Dictionary) -> GameDynasty:
 	GameData.load_all()
+	GameSettle.let_go()   # (what another family raised does not stand in this one's world)
 	var g := GameDynasty.new()
 	g.seed_value = GameLoad.whole(d.get("seed"), 0, -9223372036854775807, 9223372036854775807) if typeof(d.get("seed")) == TYPE_INT else int(GameLoad.num(d.get("seed"), 0.0, -9.2e18, 9.2e18))
 	g.rng.seed = g.seed_value

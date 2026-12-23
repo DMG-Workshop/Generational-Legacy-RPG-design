@@ -53,6 +53,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	var s := GameSandbox.new()
 	s.d = dyn
 	GameWorldGen.sync(dyn)   # (the dynasty's own world: its seed and world generation)
+	GameSettle.sync(dyn)   # (and what the family has raised in it)
 	var w := GameSpaces.where(dyn)
 	var t := Vector2i(int(w["x"]), int(w["z"]))
 	if GameWorldGen.is_nowhere(t):
@@ -67,6 +68,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 		t = Vector2i(int(dyn.sandbox_escape["x"]), int(dyn.sandbox_escape["z"]))
 		dyn.sandbox_escape = {}
 		got_away = true
+	t = GameSettle.clear_of(t)   # (a home may have gone up where they stood)
 	GameBoat.settle(dyn, t)   # (a heir aboard on load is on open water, or ashore)
 	s.heir = t
 	s.companions = GameCompanions.agents_for(dyn, float(t.x) + 0.5, float(t.y) + 0.5)
@@ -102,7 +104,7 @@ func _remembered() -> Vector2i:
 	var at := d.sandbox_at
 	if at.is_empty() or int(at["gen"]) != d.gen or str(at["place"]) != str(d.world.location):
 		return GameWorldGen.NOWHERE
-	var t := Vector2i(int(at["x"]), int(at["z"]))
+	var t := GameSettle.clear_of(Vector2i(int(at["x"]), int(at["z"])))
 	GameFarPlaces.follow(d.seed_value, t.x, t.y)   # (the places of the far world there are in the ground before it is walked on)
 	if GameBoat.aboard(d) and GameBoat.sail_ok(d, t.x, t.y):   # (aboard the family's boat: on open water)
 		return t
@@ -211,7 +213,7 @@ func town_here() -> String:
 	var id := town_id()
 	if id == "":
 		return ""
-	return str(GameSpaces.space(GameSpaces.of_place(id)).get("name", "")) if GameFarTravel.is_far_town(id) else str(GameWorld.place(id).get("name", ""))
+	return str(GameSpaces.space(GameSpaces.of_place(id)).get("name", "")) if GameFarTravel.is_far_town(id) or GameSettle.is_own(id) else str(GameWorld.place(id).get("name", ""))
 
 
 ## What the nearby map says under its picture: the place line, else the town the heir is in, else that it is open ground.
@@ -368,7 +370,8 @@ static func in_town(x: int, z: int) -> bool:
 			return true
 	if GameWalls.in_far_ring(x, z, float(setting("spawn_town_margin"))):
 		return true   # a walled far town's ring (GameFarPlaces with town plans)
-	return GameSpaces.at_tile(x, z) != GameSpaces.root_id()
+	var id := GameSpaces.at_tile(x, z)
+	return id != GameSpaces.root_id() and not GameSpaces.open_ground(id)
 
 
 ## The band id of a creature of `level` against the heir (trivial, easy, even, hard or deadly).
@@ -388,6 +391,7 @@ func refresh() -> void:
 	GameFarPlaces.follow(d.seed_value, heir.x, heir.y)   # the far world's places round the heir (nothing at home: only the blocks the heir is in and beside)
 	if not GameWorldGen.in_home(heir.x, heir.y):
 		GameFarTravel.note_visit(d, heir.x, heir.y)   # a far place walked into is the family's to find on the map
+	GameSettle.sync_world(self)   # what has gone up or come down in the family's settlements (one comparison; nothing with no kingdom)
 	GameKingdom.note_at(d, heir.x, heir.y)   # whose prices the heir pays out here (nothing with no kingdom)
 	if storey() == 0:
 		for lm in GameWildsSites.discover_near(d, heir.x, heir.y):
@@ -1193,6 +1197,7 @@ func step(ticks: int = 1) -> void:
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
 		check_landing()
+		GameSettle.sync_world(self)   # (as in refresh: a year may have turned, or a hall been ordered)
 		GameDeadWalk.note(self, false, GameBoat.aboard(d))
 		if tick % GameTraffic.TOLD_TICKS == 0:
 			var word := GameTraffic.news(self)

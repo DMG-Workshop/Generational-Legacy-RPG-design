@@ -30,7 +30,7 @@ static func cleared(d: GameDynasty, id: String) -> bool:
 ## `repeatable`, the generation).
 static func can_trigger(d: GameDynasty, lm: Dictionary, trigger: String) -> bool:
 	var b := block(lm)
-	if b.is_empty() or trigger not in b["triggers"] or cleared(d, str(lm["id"])):
+	if b.is_empty() or trigger not in b["triggers"] or cleared(d, str(lm["id"])) or GameSettle.raised(d, lm):
 		return false
 	var f := fought_info(d, str(lm["id"]))
 	if f.is_empty():
@@ -78,7 +78,7 @@ static func _in_era(d: GameDynasty, creature_id: String) -> bool:
 static func dwellers(d: GameDynasty, lm: Dictionary, hour: float) -> Array:
 	var b := block(lm)
 	var dw: Dictionary = {} if b.is_empty() else b.get("dwell", {})
-	if dw.is_empty() or cleared(d, str(lm["id"])) or not _off_cooldown(d, lm):
+	if dw.is_empty() or GameSettle.raised(d, lm) or cleared(d, str(lm["id"])) or not _off_cooldown(d, lm):
 		return []
 	var out: Array = []
 	var slot := int(floor(hour / float(dw["hours"])))
@@ -104,8 +104,11 @@ static func _off_cooldown(d: GameDynasty, lm: Dictionary) -> bool:
 
 ## What a trigger would start: {foes, ambush (bool), level_mult, text, loot} or {} when it cannot.
 static func plan(d: GameDynasty, lm: Dictionary, trigger: String) -> Dictionary:
-	if not can_trigger(d, lm, trigger):
-		return {}
+	return plan_for(d, lm, trigger) if can_trigger(d, lm, trigger) else {}
+
+
+## The same whether or not its triggers allow it now (a heir who goes in on purpose: GameSettle.fight_plan).
+static func plan_for(d: GameDynasty, lm: Dictionary, trigger: String) -> Dictionary:
 	var b := block(lm)
 	var foes := foes_for(d, lm)
 	if foes.is_empty():

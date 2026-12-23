@@ -79,6 +79,10 @@ static func markers(d: GameDynasty, heir: Vector2i = GameWorldGen.NOWHERE) -> Ar
 			"id": id, "name": str(place.get("name", id)) if known else text("unknown"), "type": str(place.get("type", "")), "kind": kind,
 			"x": int(a["x"]), "z": int(a["z"]), "cell": cell_of(int(a["x"]), int(a["z"])), "visited": visited, "known": known, "here": id == str(d.world.location) and not away,
 		})
+	for h in GameSettle.all(d):   # what the family has raised on the home map
+		if GameWorldGen.in_home(int(h["x"]), int(h["z"])):
+			out.append({"id": str(h["id"]), "name": str(h["name"]), "type": "town", "kind": GameSettle.KIND, "x": int(h["x"]), "z": int(h["z"]), "cell": cell_of(int(h["x"]), int(h["z"])),
+				"visited": true, "known": true, "here": GameSpaces.at_tile(heir.x, heir.y) == GameSpaces.of_place(str(h["id"]))})
 	return out
 
 

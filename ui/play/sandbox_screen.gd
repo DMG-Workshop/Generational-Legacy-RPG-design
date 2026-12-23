@@ -43,6 +43,7 @@ const PackPane := preload("res://ui/play/pack_pane.gd")
 const HousePanel := preload("res://ui/play/house_panel.gd")
 const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
 const KingdomArt := preload("res://ui/play/kingdom_art.gd")
+const SettleArt := preload("res://ui/play/settle_art.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const BattleView := preload("res://ui/play/battle_view.gd")
@@ -1482,10 +1483,12 @@ func _open_popup(panel_script: Script) -> void:
 	_add_pane(panel)
 
 
-## The house's towns, told which town the heir stands in (GameSandbox.town_id: far or home).
-func _open_kingdom() -> void:
+## The house's towns, told which town the heir stands in (GameSandbox.town_id: far or home) and which ruin they could raise (GameSettle).
+func _open_kingdom(site: String = "") -> void:
 	var panel: Control = KingdomPanel.new()
 	panel.place = sb.town_id()
+	panel.site = site if site != "" else GameSettle.offer_beside(sb)
+	panel.sandbox = sb
 	panel.dynasty = app.dynasty
 	panel.on_change = func(): _refresh_status()
 	panel.set_meta("modal", true)
@@ -1526,6 +1529,8 @@ func _use() -> void:
 		_open_service(str(r["open"]), str(r.get("tab", "")), str(r.get("stand_in", "")))
 	elif str(r.get("open", "")) == "merchant":
 		_open_merchant(r["landmark"])
+	elif str(r.get("open", "")) == "kingdom":
+		_open_kingdom(str(r["landmark"]["id"]))
 	elif str(r.get("open", "")) == "trials":
 		_open_trials()
 	elif str(r.get("open", "")) == "gate":
@@ -2106,6 +2111,7 @@ func _festival_glows() -> Array:
 	var spec: Dictionary = GroundArt.light_data()["glow"]["glyphs"]["campfire"]
 	for f in GameTownLife.fires_in(app.dynasty, view3d.visible_tiles):
 		out.append({"pos": Vector2(float(int(f["x"])) + 0.5, float(int(f["z"])) + 0.5), "spec": spec})
+	out.append_array(SettleArt.glows(app.dynasty, view3d.visible_tiles))   # (and a camp of the house's own)
 	return out
 
 
@@ -2165,6 +2171,7 @@ func _props_3d(look: Dictionary) -> Array:
 		out.append({"key": "mast_%s" % m["town"], "kind": "airship", "tex": ml["tex"], "x": float(int(m["x"])) + 0.5, "z": float(int(m["z"])) + 0.9, "h": float(ml["prop_h"]), "tint": tint})
 	out.append_array(World3DView.entrance_props(view, tint))
 	out.append_array(KingdomArt.props(d, view.grow(4), tint))   # the family's banner on the gate towers of its towns (none without one)
+	out.append_array(SettleArt.props(d, view, tint))   # the fire, cart and smoke of its settlements
 	return out
 
 
@@ -2593,6 +2600,7 @@ func _paint_glow(c: Control) -> void:
 	var view := Rect2i(floori(centre.x - half.x), floori(centre.y - half.y), ceili(half.x * 2.0), ceili(half.y * 2.0))
 	var lights := WorldLook.glow_sources(app.dynasty, tile_view, view)
 	lights.append_array(RoadsideArt.glow_sources(sb, heir_off))   # the camp fire
+	lights.append_array(SettleArt.glows(app.dynasty, view))   # and the fire of a camp of the house's own
 	WorldLook.paint_glow(c, lights, look, cell, Vector2(0, BAR), area, centre)
 	SkyLife.paint_glow_halos(c, app.dynasty, view, Vector2(0, BAR), area, centre, cell)   # the glowcaps shine
 
@@ -2637,6 +2645,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	for e in GameDungeonArt.entrances_in(view):
 		items.append([float(e["rect"].end.y) - 0.1, "entrance", e])
 	if sb.storey() == 0:
+		for s in SettleArt.items_in(d, view):   # the fire, cart and smoke of the house's settlements (none without one)
+			items.append([float(s["depth"]), "settle", s])
 		for g in SkyLife.glow_tiles(d, view):   # the night's glowcaps
 			items.append([float(int(g["z"])) + 0.4, "glow", g])
 		for s in GameNightLife.stalls_in(d, view):   # the day's market stalls
@@ -2702,6 +2712,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				DropArt.paint(c, dp, dat, cell, dim, DropArt.clock(), float(dp["until"]) - d.world_seconds)
 			"glow":
 				SkyLife.paint_glowcap(c, it[2], origin, area, centre, cell)
+			"settle":
+				SettleArt.paint(c, it[2], origin, area, centre, cell, dim)
 			"stall":
 				SkyLife.paint_stall(c, it[2], origin, area, centre, cell, dim)
 			"fire":

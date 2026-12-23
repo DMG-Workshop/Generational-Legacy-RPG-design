@@ -504,6 +504,9 @@ static func hint(d: GameDynasty, x: int, z: int) -> String:
 	var lm := near(d, x, z)
 	if lm.is_empty():
 		return ""
+	var own := GameSettle.hint(d, lm)   # a ruin the house has raised, or could (nothing for any other landmark)
+	if own != "":
+		return own
 	var def := _def(str(lm["kind"]))
 	var vals := {"name": name_of(lm), "verb": str(def["verb"]), "done": str(def["done"])}
 	return GameWilds.text("hint" if available(d, str(lm["id"])) else "hint_done", vals)
@@ -532,11 +535,14 @@ static func _stock(def: Dictionary, area: String) -> Array:
 	return stock[area] if stock.has(area) else stock["default"]
 
 
-## Uses a landmark: {ok, text, open?}. A trader opens its merchant panel (`open` "merchant"); anything else plays out an outcome once.
+## Uses a landmark: {ok, text, open?}. A trader opens its merchant panel (`open` "merchant"), a searched ruin the kingdom's (GameSettle); anything else plays out an outcome once.
 static func use(d: GameDynasty, lm: Dictionary) -> Dictionary:
 	var id := str(lm["id"])
 	var def := _def(str(lm["kind"]))
 	var vals := {"heir": d.heir.name, "name": name_of(lm), "legend": legend_name(lm)}
+	var own := GameSettle.use(d, lm)   # a ruin the house has raised, or one searched where a town could stand: the kingdom's panel
+	if not own.is_empty():
+		return own
 	if not available(d, id):
 		var door := door_of(d, lm)   # an explored cave that opens a way leads on to the dungeon's door
 		if not door.is_empty():

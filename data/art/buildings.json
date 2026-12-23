@@ -195,6 +195,33 @@
     "sign"
    ]
   },
+  "settle_hall": {
+   "furniture": [
+    "mapboard",
+    "benches",
+    "hearth"
+   ],
+   "roof": [
+    "#8a6a3a",
+    "#5f4722"
+   ],
+   "wall": [
+    "#d8c7a2",
+    "#a8946c"
+   ],
+   "features": [
+    "chimney",
+    "banner",
+    "round_window",
+    "lantern"
+   ]
+  },
+  "scaffold": {
+   "shape": "scaffold"
+  },
+  "half_built": {
+   "shape": "half_built"
+  },
   "board": {
    "shape": "board"
   },
