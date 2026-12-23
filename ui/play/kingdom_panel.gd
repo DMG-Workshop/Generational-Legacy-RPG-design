@@ -99,7 +99,7 @@ func _here() -> void:
 		_reason(_t("from_none"))
 	var keeper := GameKingdom.keeper(id)
 	if keeper != "":
-		_line(_t("keeper_line", {"faction": GameFactions.name_of(keeper), "rank": GameKingdom.rank_name(GameFactions.rank(d, keeper)), "need": GameKingdom.rank_name(str(GameKingdom.data()["charter"]["rank"]))}), true)
+		_line(_t("keeper_line", {"faction": GameKingdom.sentence(GameFactions.name_of(keeper)), "rank": GameKingdom.rank_name(GameFactions.rank(d, keeper)), "need": GameKingdom.rank_name(str(GameKingdom.data()["charter"]["rank"]))}), true)
 	var side := GameSaga.held_by(d, id)
 	if side != "":
 		_line(_t("war_line", {"side": side}), true)
@@ -132,6 +132,8 @@ func _held() -> void:
 	if list.is_empty():
 		_line(_t("held_none"), true)
 		return
+	if GameKingdom.young_error(d) != "":
+		_line(GameKingdom.young_error(d))
 	_reason(_t("watched_line", {"heir": d.heir.name, "n": GameText.num(GameKingdom.watches(d)), "pct": _pct(float(GameKingdom.data()["watch"]["pay"]))}))
 	for h in list:
 		_card(h)
@@ -193,7 +195,7 @@ func _buttons(h: Dictionary, key: String) -> void:
 		_reason(_t("feast_chest" if GameKingdom.chest_pays(d, h) else "feast_purse", {"heir": d.heir.name}))
 	_button(_t("put", {"gold": GameText.num(GameKingdom.chest_gold(d))}), func(): _act(GameKingdom.put_in(d, id)), GameKingdom.put_error(d, id), "Put_" + key)
 	_reason(_t("put_tip"))
-	_button(_t("give_up"), func(): _ask_first("give_up:" + id), "", "GiveUp_" + key)
+	_button(_t("give_up"), func(): _ask_first("give_up:" + id), GameKingdom.young_error(d), "GiveUp_" + key)
 
 
 func _manage(id: String) -> void:
@@ -264,7 +266,7 @@ static func _pct(f: float) -> String:
 func _choice(row: Control, t: String, node_name: String, on: bool, f: Callable) -> void:
 	var b := Kit.button(t, f, Vector2(0, 44))
 	b.name = node_name
-	b.disabled = on
+	b.disabled = on or GameKingdom.young_error(dynasty) != ""
 	row.add_child(b)
 
 

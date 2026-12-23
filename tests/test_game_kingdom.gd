@@ -6,10 +6,13 @@ extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
 const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
 const KingdomArt := preload("res://ui/play/kingdom_art.gd")
 
 var checks := 0
 var fails := 0
+var _towns: Array = []
+var _cities: Array = []
 
 
 func ok(cond: bool, what: String) -> void:
@@ -27,9 +30,8 @@ func _run() -> void:
 	GameData.load_all()
 	GameDynasty.save_path = "user://test_kingdom.json"
 	UiSettings.path = "user://test_kingdom_settings.cfg"
-	UiSettings.set_reduced_motion(true)
 	for t in ["test_data", "test_none", "test_regard", "test_charter", "test_home_town", "test_money", "test_floor", "test_years", "test_losing", "test_watching",
-			"test_heirs", "test_service", "test_old_systems", "test_no_power", "test_save", "test_damaged", "test_far", "test_voice", "test_marks", "test_parts", "test_long_run"]:
+			"test_heirs", "test_young", "test_service", "test_old_systems", "test_no_power", "test_save", "test_damaged", "test_far", "test_voice", "test_marks", "test_parts", "test_long_run"]:
 		call(t)
 	await test_panel()
 	await test_panel_far()
@@ -42,21 +44,21 @@ func _house(gold: int = 100000, seed_value: int = 7) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
 	d.heir.gold = gold
+	d.heir.age = maxf(d.heir.age, 30.0)
 	return d
 
 
-## `n` far towns of a seed, by id, from blocks round (8, 8).
-func _far(n: int, seed_value: int = 7) -> Array:
-	var out: Array = []
-	for i in 60:
-		var b := Vector2i(8 + i % 8, 8 + i / 8)
-		if GameFarPlaces.exists(b):
-			for p in GameFarPlaces.places_of(seed_value, b):
-				if str(p["type"]) == "town" and str(p["archetype"]) != "kingshold" and out.size() < n:
-					out.append(str(p["id"]))
-		if out.size() >= n:
-			break
-	return out
+## `n` far towns of a new house's world, by id (searched for once).
+func _far(n: int) -> Array:
+	if _towns.is_empty():
+		_house()   # (the world of a new house is in force)
+		for i in 400:
+			for p in GameFarPlaces.places_of(7, Vector2i(-20 + i % 20, -20 + i / 20)):
+				if str(p["type"]) == "town":
+					(_towns if str(p["archetype"]) != "kingshold" else _cities).append(str(p["id"]))
+			if _towns.size() >= 9 and not _cities.is_empty():
+				break
+	return _towns.slice(0, n)
 
 
 ## A town made to trust the house (as gifts and two services would).
@@ -178,13 +180,8 @@ func test_charter() -> void:
 	_own(d, far[1])
 	ok(GameKingdom.price(d, far[2]) == 6750, "and the third again")
 	# a city costs twice as much
-	for i in 60:
-		var b := Vector2i(8 + i % 8, 8 + i / 8)
-		var cities: Array = GameFarPlaces.places_of(7, b).filter(func(p): return str(p.get("archetype", "")) == "kingshold") if GameFarPlaces.exists(b) else []
-		if not cities.is_empty():
-			var c := GameKingdom.town(_house(), str(cities[0]["id"]))
-			ok(bool(c["city"]) and GameKingdom.price(_house(), str(c["id"])) == 6000 and GameKingdom.homes_of(c) == 24, "a far city costs 6000 and has 24 homes")
-			break
+	var c := GameKingdom.town(_house(), _cities[0])
+	ok(bool(c["city"]) and GameKingdom.price(_house(), _cities[0]) == 6000 and GameKingdom.homes_of(c) == 24, "a far city costs 6000 and has 24 homes")
 	# no more than eight
 	var many := _house()
 	var ids := _far(9)
@@ -293,8 +290,10 @@ func test_money() -> void:
 func test_floor() -> void:
 	var d := _house()
 	d.world.location = "ironford"
+	for i in 5:
+		GameSaga._deed(d, "warriors_order", 40.0, "test")
 	var plain := GameItems.price_mult(d)
-	_own(d, "ironford") if GameKingdom.rank_met(d, "ironford") else _force(d, "ironford")
+	_own(d, "ironford")
 	ok(is_equal_approx(GameItems.price_mult(d), plain * 0.95), "the house pays a twentieth less in its own town (%s, %s)" % [plain, GameItems.price_mult(d)])
 	d.far_at = GameKingdom.OUT
 	ok(is_equal_approx(GameItems.price_mult(d), plain), "but not when the heir is out in the far world")
@@ -311,11 +310,11 @@ func test_floor() -> void:
 	d.saga["god"] = {"id": "vesk", "favor": 100}
 	d.heir.traits = d.heir.traits.duplicate()
 	for t in GameData.traits:
-		if GameData.trait_def(str(t)).get("effects", {}).has("persuasion"):
+		if GameData.trait_def(str(t)).get("effects", []).any(func(e): return e["stat"] == "persuasion" and float(e["value"]) > 0.0):
 			d.heir.traits.append(str(t))
 	for i in 5:
 		GameSaga._deed(d, "warriors_order", 40.0, "test")
-	d.saga["estate"] = {"market": {"ironford": 0.6}}
+	d.saga["estate"] = {"market": {"idx": {"ironford": 0.6}, "goods": 0}}
 	d.world_event = {"id": "golden_age", "until": 9999}
 	ok(GameItems.persuasion(d) >= 0.3, "(a charming heir: %s)" % GameItems.persuasion(d))
 	var under: Array = []
@@ -333,7 +332,7 @@ func test_floor() -> void:
 				under.append("%s at %s" % [id, s["id"]])
 	ok(under.is_empty() and clamped > 0, "with every cut together nothing is bought for less than it sells for (%d held at the floor; %s)" % [clamped, str(under.slice(0, 3))])
 	under = []
-	for m in GameMaterials.all_ids() if GameMaterials.has_method("all_ids") else []:
+	for m in GameMaterials.ids():
 		if GameShops.price(d, str(GameShops.data()["shops"][0]["id"]), {"kind": "material", "id": m, "n": 5}) < GameShops.best_material_price(d, m) * 5:
 			under.append(m)
 	ok(under.is_empty(), "nor any material")
@@ -443,9 +442,42 @@ func test_heirs() -> void:
 	_pass_on(d)
 	ok(GameKingdom.holdings(d).size() == 2 and int(GameKingdom.holding(d, far[0])["chest"]) == 321, "the towns pass whole to the next heir")
 	ok(GameKingdom.holdings(d).all(func(h): return int(h["order"]) == 50) and d.far_at == "", "a little less sure of them")
-	ok(d.journal.filter(func(l): return str(l).contains("takes over the house's towns")).size() == 1, "and the journal says so once")
-	# nobody under age rules: whoever is heir is of age, and the panel's buttons are the heir's
-	ok(d.heir.age >= d.heir.adult_age(), "the heir is of age")
+	ok(d.journal.filter(func(l): return str(l).contains("the house's towns") and str(l).contains("order)")).size() == 1, "and the journal says so once")
+
+
+## Nobody under 18 rules: the elders keep the towns as they stand, and no town is lost before the heir is grown.
+func test_young() -> void:
+	var far := _far(2)
+	var d := _house(100000)
+	_own(d, far[0])
+	var h := GameKingdom.holding(d, far[0])
+	h["chest"] = 1000
+	_trust(d, far[1])
+	d.heir.age = 15.0
+	var before := JSON.stringify([d.kingdom, d.heir.gold])
+	for res in [GameKingdom.set_tax(d, far[0], "low"), GameKingdom.set_share(d, far[0], 50), GameKingdom.put_in(d, far[0]), GameKingdom.feast(d, far[0]), GameKingdom.give_up(d, far[0]),
+			GameKingdom.give(d, far[1]), GameKingdom.serve(d, far[1]), GameKingdom.buy(d, far[1])]:
+		ok(not res["ok"] and str(res["message"]).contains("not yet 18"), "a child rules nothing: %s" % res["message"])
+	ok(JSON.stringify([d.kingdom, d.heir.gold]) == before and d.battle == null, "and nothing changed")
+	for i in 90:
+		if GameKingdom.say(d, {"place": far[0]}, i) != "":
+			ok(false, "nobody calls a child lord or lady")
+	h["order"] = 0
+	h["tax"] = "high"
+	for i in 3:
+		d.heir.age += 1.0
+		_years(d, 1.0)
+	ok(GameKingdom.holds(d, far[0]) and int(GameKingdom.holding(d, far[0])["low"]) == 1, "only the year they turn 18 counts toward losing it (%d)" % int(h["low"]))
+	ok(GameKingdom.set_tax(d, far[0], "low")["ok"], "and at 18 they rule")
+	d = _house()
+	_own(d, far[0])
+	d.heir.age = 60.0
+	_years(d, 1.0)
+	_pass_on(d)
+	d.heir.age = 15.0
+	var msgs: Array = []
+	GameKingdom.on_succession(d, d.heir, msgs)
+	ok(str(msgs[0]).contains("elders") and not str(msgs[0]).contains("lord") and not str(msgs[0]).contains("lady"), "a young heir is told of the elders")
 
 
 func test_service() -> void:
@@ -859,6 +891,7 @@ func test_panel_far() -> void:
 	var d: GameDynasty = app.dynasty
 	d.pending_event = {}
 	d.heir.gold = 50000
+	d.heir.age = 30.0
 	app.show_sandbox()
 	for i in 3:
 		await process_frame

@@ -18,6 +18,7 @@ extends RefCounted
 
 const PATH := "res://data/world/kingdom.json"
 const CURRENT := 1
+const ADULT := GameFamilyDrama.ADULT   # nobody younger rules (young_error)
 const KEYS := ["holdings", "regard", "threat", "pacts", "crown", "fight"]   # the order they are saved in (threat, pacts and crown are later stages')
 const GOLD_MAX := 1_000_000_000
 const OUT := "-"   # `d.far_at` when the heir is out in the far world and in no town of the house
@@ -133,6 +134,11 @@ static func town(d: GameDynasty, id: String) -> Dictionary:
 		if p.is_empty():
 			return {}
 		var arch := str(p.get("archetype", GameFarTravel.record(d, id).get("arch", "")))
+		if arch == "":   # (known only by its name and place: its block says what kind of town it is)
+			var q := GameFarTravel.parse(id)
+			for f in GameFarPlaces.places_of(d.seed_value, Vector2i(int(q["bx"]), int(q["bz"]))):
+				if str(f["id"]) == id:
+					arch = str(f.get("archetype", ""))
 		return _town(id, str(p["name"]), int(p["x"]), int(p["z"]), arch)
 	if id not in GameTown.towns():
 		return {}
@@ -194,10 +200,18 @@ static func regard_need(d: GameDynasty, id: String) -> int:
 	return _n("regard", "need_rival" if rival_of(d, id) != "" else "need")
 
 
+## Nobody under 18 rules a town (some families name an heir at 14): until then the house's elders keep its towns as they stand. Nothing
+## is bought, set, given or given up, nobody calls the heir lord or lady, and no year counts toward losing a town. "" once they are grown.
+static func young_error(d: GameDynasty) -> String:
+	return text("too_young", {"heir": d.heir.name, "age": GameText.num(ADULT)}) if d.heir != null and d.heir.age < float(ADULT) else ""
+
+
 ## Why a town cannot be courted at all ("" when it can).
 static func court_error(d: GameDynasty, id: String) -> String:
 	if _busy(d):
 		return text("busy")
+	if young_error(d) != "":
+		return young_error(d)
 	var t := town(d, id)
 	if t.is_empty():
 		return text("no_town")
@@ -288,6 +302,7 @@ static func after_fight(d: GameDynasty, result: String, msgs: Array) -> void:
 	_put(d, "fight", {})
 	if r.is_empty():
 		return
+	r["service"] = _year(d) + _n("regard", "service_years")   # (counted from the end of the fight, whose own time has passed)
 	var line := text("served_not", {"heir": d.heir.name, "town": r["name"]})
 	if result == "victory":
 		r["deeds"] = mini(100, int(r["deeds"]) + _n("regard", "service_points"))
@@ -312,6 +327,11 @@ static func price(d: GameDynasty, id: String) -> int:
 	return _gold(d, base * pow(_f("charter", "price_step"), float(holdings(d).size())))
 
 
+## A name at the head of a sentence ("the Thieves' Guild" with its capital).
+static func sentence(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+
 static func rank_name(rank_id: String) -> String:
 	for r in GameFactions.data()["ranks"]:
 		if str(r["id"]) == rank_id:
@@ -332,6 +352,8 @@ static func trusted(d: GameDynasty, id: String) -> bool:
 static func charter_error(d: GameDynasty, id: String) -> String:
 	if _busy(d):
 		return text("busy")
+	if young_error(d) != "":
+		return young_error(d)
 	var t := town(d, id)
 	if t.is_empty():
 		return text("no_town")
@@ -344,7 +366,7 @@ static func charter_error(d: GameDynasty, id: String) -> String:
 	if regard(d, id) < regard_need(d, id):
 		return text("regard_short", {"n": GameText.num(regard_need(d, id))})
 	if not rank_met(d, id):
-		return text("rank_short", {"faction": GameFactions.name_of(keeper(id)), "rank": rank_name(str(data()["charter"]["rank"]))})
+		return text("rank_short", {"faction": sentence(GameFactions.name_of(keeper(id))), "rank": rank_name(str(data()["charter"]["rank"]))})
 	if d.heir.gold < price(d, id):
 		return text("gold_short", {"gold": GameText.num(price(d, id))})
 	return ""
@@ -385,6 +407,8 @@ static func give_up(d: GameDynasty, id: String) -> Dictionary:
 	var h := holding(d, id)
 	if h.is_empty() or _busy(d):
 		return _no(text("busy"))
+	if young_error(d) != "":
+		return _no(young_error(d))
 	_leave(d, id)
 	d.heir.gold += refund(h)
 	return _ok(d, text("gave_up", {"heir": d.heir.name, "town": h["name"], "gold": GameText.num(refund(h))}))
@@ -446,6 +470,8 @@ static func set_tax(d: GameDynasty, id: String, tax: String) -> Dictionary:
 	var h := holding(d, id)
 	if h.is_empty() or _busy(d) or not data()["tax"].any(func(t): return str(t["id"]) == tax):
 		return _no(text("busy"))
+	if young_error(d) != "":
+		return _no(young_error(d))
 	h["tax"] = tax
 	return _ok(d, text("tax_told", {"town": h["name"], "name": str(tax_def(tax)["name"]).to_lower()}))
 
@@ -455,6 +481,8 @@ static func set_share(d: GameDynasty, id: String, pct: int) -> Dictionary:
 	var h := holding(d, id)
 	if h.is_empty() or _busy(d) or not data()["shares"].any(func(s): return int(s) == pct):
 		return _no(text("busy"))
+	if young_error(d) != "":
+		return _no(young_error(d))
 	h["share"] = pct
 	return {"ok": true, "message": text("share_told", {"town": h["name"]})}
 
@@ -466,6 +494,8 @@ static func chest_gold(d: GameDynasty) -> int:
 static func put_error(d: GameDynasty, id: String) -> String:
 	if _busy(d) or not holds(d, id):
 		return text("busy")
+	if young_error(d) != "":
+		return young_error(d)
 	return "" if d.heir.gold >= chest_gold(d) else text("gold_short", {"gold": GameText.num(chest_gold(d))})
 
 
@@ -493,6 +523,8 @@ static func feast_error(d: GameDynasty, id: String) -> String:
 	var h := holding(d, id)
 	if _busy(d) or h.is_empty():
 		return text("busy")
+	if young_error(d) != "":
+		return young_error(d)
 	if int(h["feast"]) == _year(d):
 		return text("feast_done")
 	if int(h["order"]) >= 100:
@@ -546,7 +578,7 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 			h["order"] = clampi(order, 0, 100)
 			for p in _parts_with("on_year"):
 				p.on_year(d, h, y, told)
-			if has_had_enough(h, told):
+			if d.heir.age - (end - float(y)) >= float(ADULT) and has_had_enough(h, told):   # (the elders' years do not count: see young_error)
 				lost.append(h)
 		for h in lost:
 			_leave(d, str(h["id"]))
@@ -586,7 +618,7 @@ static func on_succession(d: GameDynasty, c: GameHeir, msgs: Array) -> void:
 		return
 	for h in holdings(d):
 		h["order"] = clampi(int(h["order"]) + _n("order", "succession"), 0, 100)
-	var line := text("heir_new", {"heir": c.name, "title": title(c), "n": GameText.num(_n("order", "succession"))})
+	var line := text("heir_new" if c.age >= float(ADULT) else "heir_young", {"age": GameText.num(ADULT), "heir": c.name, "title": title(c), "n": GameText.num(_n("order", "succession"))})
 	msgs.append(line)   # (choose_heir tells the journal)
 	for p in _parts_with("on_succession"):
 		p.on_succession(d, c, msgs)
@@ -612,7 +644,8 @@ static func note_at(d: GameDynasty, x: int, z: int) -> void:
 	d.far_at = OUT
 	var reach := float(GameFarPlaces.data()["kinds"]["town"]["radius"])
 	for h in holdings(d):
-		if bool(GameFarTravel.is_far_town(str(h["id"]))) and Vector2(x - int(h["x"]), z - int(h["z"])).length() <= maxf(reach, GameWalls.radius(str(h["id"]))):
+		var away := Vector2(x - int(h["x"]), z - int(h["z"])).length()
+		if away <= reach or (away <= reach * 2.0 and away <= GameWalls.radius(str(h["id"]))):   # (a planned wall may stand further out)
 			d.far_at = str(h["id"])
 			return
 
@@ -644,7 +677,7 @@ static func fair_price(d: GameDynasty, gold: int, at_best: Callable) -> int:
 ## What a person of a town of the house's adds when the heir talks to them, a hash `h` choosing (GameTalk): "" with no kingdom, in any
 ## other town, and some of the time.
 static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
-	if d.kingdom.is_empty() or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
+	if d.kingdom.is_empty() or young_error(d) != "" or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
 		return ""
 	var t := holding(d, str(who.get("place", "")))
 	if t.is_empty() or h % 100 >= int(data()["say_percent"]):

@@ -917,7 +917,7 @@ func test_every_tooltip_reachable() -> void:
 	_game()
 	app.show_state()
 	await _frames(3)
-	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"], [LegacyPanel, "legacy_panel.gd"], [PhotoPanel, "photo_panel.gd"], [NgPlusPanel, "ng_plus_panel.gd"], [AgeEndPanel, "age_end_panel.gd"], [FrontierPanel, "frontier_panel.gd"], [BeastsPanel, "beasts_panel.gd"], [EstatePanel, "estate_panel.gd"], [CouncilPanel, "council_panel.gd"], [load("res://ui/play/creative_panel.gd"), "creative_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
+	for pair in [[LifePanel, "life_panel.gd"], [SagaPanel, "saga_panel.gd"], [WarPanel, "war_panel.gd"], [LegacyPanel, "legacy_panel.gd"], [PhotoPanel, "photo_panel.gd"], [NgPlusPanel, "ng_plus_panel.gd"], [AgeEndPanel, "age_end_panel.gd"], [FrontierPanel, "frontier_panel.gd"], [BeastsPanel, "beasts_panel.gd"], [EstatePanel, "estate_panel.gd"], [load("res://ui/play/kingdom_panel.gd"), "kingdom_panel.gd"], [CouncilPanel, "council_panel.gd"], [load("res://ui/play/creative_panel.gd"), "creative_panel.gd"]]:   # a living heir's Life and Saga panels (their first headings carry hints)
 		var god := str(pair[1]) == "creative_panel.gd"
 		if god:
 			d.creative = GameCreative.preset()   # the God Tools are probed with a creative house
