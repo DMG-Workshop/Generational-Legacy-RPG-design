@@ -4,6 +4,7 @@
 extends RefCounted
 
 const EventPanel := preload("res://ui/play/event_panel.gd")
+const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const FOE := Color(0.93, 0.26, 0.2)
 const GUARD := Color(0.38, 0.66, 0.98)
@@ -11,10 +12,11 @@ const EDGE := Color(0.08, 0.06, 0.06, 0.9)
 const FLASH_TICKS := 2
 
 
-## Draws the marks. `head` gives the screen point over someone's head: head.call(key, kind, x, z) -> Vector2.
+## Draws the marks. `head` gives the screen point over someone's head: head.call(key, kind, x, z, tall) -> Vector2, `tall` their height
+## in tiles.
 static func paint(c: Control, sb: GameSandbox, cell: float, head: Callable) -> void:
 	for m in GameHomeGuard.marks(sb):
-		var p: Vector2 = head.call(m["key"], m["kind"], m["x"], m["z"])
+		var p: Vector2 = head.call(m["key"], m["kind"], m["x"], m["z"], _tall(m))
 		var r := clampf(cell * 0.2, 5.0, 14.0)
 		var foe: bool = m["foe"]
 		var pts := PackedVector2Array([Vector2(-r, -r), Vector2(r, -r), Vector2(0, r)] if foe else [Vector2(-r, -r), Vector2(r, -r), Vector2(r, 0.1 * r), Vector2(0, r), Vector2(-r, 0.1 * r)])
@@ -30,6 +32,15 @@ static func paint(c: Control, sb: GameSandbox, cell: float, head: Callable) -> v
 				var o := Vector2(0, cell * 0.22 * k)
 				c.draw_line(mid - d + o, mid + d + o, EDGE, maxf(4.0, cell * 0.12))
 				c.draw_line(mid - d + o, mid + d + o, Color(1.0, 0.96, 0.8), maxf(2.0, cell * 0.06))
+
+
+## How tall a figure is drawn, in tiles (as the screen draws a creature or a person).
+static func _tall(m: Dictionary) -> float:
+	var view: Dictionary = GameSandbox.data()["view"]
+	var tex: Texture2D = SpriteArt.creature(str(m["id"])) if m["kind"] == "creature" else null
+	if tex == null:
+		return float(view["figure_tiles"])
+	return minf(float(tex.get_width()) * float(view["creature_pixel"]) / 16.0, float(view["creature_max_tiles"])) * float(tex.get_height()) / float(tex.get_width())
 
 
 ## Whether the raid's event is open over the map.

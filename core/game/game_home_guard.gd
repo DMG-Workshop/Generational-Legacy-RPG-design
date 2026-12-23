@@ -286,14 +286,14 @@ static func figures(sb: GameSandbox) -> Array:
 	return out
 
 
-## What to mark over the fighters while the raid is on: [{key (as the screen draws them), kind, foe, x, z, struck (ticks since they were hit)}].
+## What to mark over the fighters while the raid is on: [{key (as the screen draws them), kind, id (its species), foe, x, z, struck (ticks since they were hit)}].
 static func marks(sb: GameSandbox) -> Array:
 	var out: Array = []
 	var s := sb.standoff
 	if not s.has("n") or s["phase"] == "posts" or sb.space != "world":
 		return out
 	var add := func(a: Dictionary, key: String, kind: String, foe: bool) -> void:
-		out.append({"key": key, "kind": kind, "foe": foe, "x": float(a["at"].x) + 0.5, "z": float(a["at"].y) + 0.5, "struck": int(s["n"]) - int(a["hit"])})
+		out.append({"key": key, "kind": kind, "id": a.get("species", a["id"]), "foe": foe, "x": float(a["at"].x) + 0.5, "z": float(a["at"].y) + 0.5, "struck": int(s["n"]) - int(a["hit"])})
 	for g in s["guards"]:
 		add.call(g, {"companion": "p%s", "walker": "k%s", "home": "cg%s"}[g["kind"]] % g["id"], "companion" if g["kind"] == "companion" else "creature", false)
 	for i in (s["foes"] as Array).size():

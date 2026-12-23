@@ -2442,9 +2442,9 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 		if f.has("creature") and GameSandbox.level_of(f["creature"]) > 0:
 			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
-	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float) -> Vector2:
+	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2:
 		var at := _gpos(key, kind, x, z)
-		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + float(setting("figure_tiles"))))
+		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")))
 	_paint_bubbles(c)
 	if GameDungeons.is_dungeon(sb.space):
 		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
@@ -2794,7 +2794,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for t in tags:
 		_paint_level_tag(c, t[0], t[1], cell)
-	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float) -> Vector2: return origin + (_gpos(key, kind, x, z) - centre) * cell + area * 0.5 - Vector2(0, cell))
+	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2: return origin + (_gpos(key, kind, x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell))
 	_paint_bubbles(c)
 	if sb.storey() == 0:
 		RoadsideArt.paint_tags(c, d, sb.heir_point(), origin, area, centre, cell, zoom)   # a signpost's name tag, once the heir is near
