@@ -48,12 +48,27 @@ static func order_name(order: String) -> String:
 	return str(data()["orders"].get(order, order))
 
 
+## Why a companion cannot be given an order, or "" when they can (`set_order` asks it first; the orders ring greys what it refuses).
+static func why_not(d: GameDynasty, id: String, order: String) -> String:
+	if not d.party.has_member(id):
+		return text("not_in_party", {"id": id})
+	if not ORDERS.has(order):
+		return text("unknown_order", {"order": order})
+	return ""
+
+
+## What an order means, in a line (for a job, what this companion will bring with it; "" for `id` is everyone).
+static func order_tip(d: GameDynasty, id: String, order: String) -> String:
+	var tip := str((data().get("tips", {}) as Dictionary).get(order, ""))
+	var promise := GameCompanionJobs.promise(d, id, order) if id != "" else ""
+	return tip if promise == "" else promise
+
+
 ## Gives an order to a companion in the party: {ok, text}. Follow clears it (a party member saves no order then).
 static func set_order(d: GameDynasty, id: String, order: String) -> Dictionary:
-	if not d.party.has_member(id):
-		return {"ok": false, "text": text("not_in_party", {"id": id})}
-	if not ORDERS.has(order):
-		return {"ok": false, "text": text("unknown_order", {"order": order})}
+	var why := why_not(d, id, order)
+	if why != "":
+		return {"ok": false, "text": why}
 	var m := d.party.member(id)
 	if order == FOLLOW:
 		m.erase("order")
@@ -898,6 +913,8 @@ static func validate() -> Array:
 	for o in ORDERS:
 		if not dat["orders"].has(o):
 			bad.append("companions/world.json: order '%s' has no name" % o)
+		if str((dat.get("tips", {}) as Dictionary).get(o, "")) == "":
+			bad.append("companions/world.json: tips.%s is missing (what the order means)" % o)
 	for o in dat["orders"]:
 		if not ORDERS.has(o):
 			bad.append("companions/world.json: '%s' is not an order the code knows" % o)

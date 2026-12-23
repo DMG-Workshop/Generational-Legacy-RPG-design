@@ -1711,16 +1711,9 @@ func _spell_drives(list: Array, view: Dictionary) -> Array:
 ## fight, with none, and while the cloud already burns here. Draws no dice.
 func use_smoke() -> Dictionary:
 	var h := d.heir
-	if space != "world":
-		return {"ok": false, "text": GameSmoke.text("indoors")}
-	if storey() > 0:
-		return {"ok": false, "text": GameSmoke.text("upstairs")}
-	if d.battle != null:
-		return {"ok": false, "text": GameSmoke.text("fight")}
-	if GameSmoke.count(h) <= 0:
-		return {"ok": false, "text": GameSmoke.text("none", {"heir": h.name})}
-	if GameSmoke.active(d) and GameSmoke.covers(d, heir_point().x, heir_point().y) and GameSmoke.left(d) > float(GameSmoke.data()["seconds"]) * 0.5:
-		return {"ok": false, "text": GameSmoke.text("already", {"left": GameSmoke.clock_text(GameSmoke.left(d))})}
+	var why := GameSlots.smoke(self)
+	if why != "":
+		return {"ok": false, "text": why}
 	GameSmoke.take_one(h)
 	GameSmoke.light(d, heir_point().x, heir_point().y)
 	var line := GameSmoke.text("lit", {"heir": h.name})

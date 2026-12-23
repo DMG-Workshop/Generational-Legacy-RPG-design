@@ -9,6 +9,7 @@ const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
+const QuickRings := preload("res://ui/play/quick_rings.gd")
 const RadialMenu := preload("res://ui/play/radial_menu.gd")
 const ActionSlot := preload("res://ui/play/action_slot.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
@@ -140,6 +141,7 @@ var _save_wait := 0.0
 var selected_companion := ""   # the companion a click chose (a right click then sends them; the order keys give them an order)
 var _radial: Control = null   # the panel ring while it is up
 var _radial_down_ms := 0
+var quick: Node   # the action ring: the bar's slots, the orders and the building tools by pad, finger or key (QuickRings)
 var _walk_press := Vector2.ZERO   # where and when the walk button went down (a quick click opens a thing's menu, a held one walks)
 var _walk_press_ms := 0
 var _press := Vector2.ZERO
@@ -202,8 +204,10 @@ func _ready() -> void:
 	bar.size = Vector2(maxf(0.0, size.x - 16.0), UiSkin.hud("slot_px") if skinned else BAR - 8.0)
 	bar.add_theme_constant_override("separation", 6)
 	add_child(bar)
+	quick = QuickRings.attach(self)
 	if UiSettings.touch():
 		_old_buttons(bar)   # a touch screen keeps its text buttons
+		quick.touch_bar(bar)
 	else:
 		_make_slots(bar)
 	status = Kit.label("", 14, Kit.dim())
@@ -288,7 +292,7 @@ func _process(delta: float) -> void:
 	var look: Vector2 = inp["look"]
 	if look.length() > 0.0:
 		cam += look * float(setting("cam_tiles_per_second")) * delta
-	var mv: Vector2 = inp["move"]
+	var mv: Vector2 = quick.still(inp["move"])
 	if fingers.steering() and fingers.move().length() > 0.0:
 		mv = fingers.move()   # a finger on the stick steers over the keys
 	if in_3d() and bool(World3DView.setting("screen_relative_moves")):
@@ -557,7 +561,7 @@ func _old_buttons(bar: HBoxContainer) -> void:
 	bar.add_child(Kit.button("Forage", func(): _forage(), Vector2(88, BAR - 12)))
 	bar.add_child(Kit.button("Chop", func(): _chop(), Vector2(72, BAR - 12)))
 	bar.add_child(Kit.button("Build", func(): _set_mode("walk" if mode == "build" else "build"), Vector2(88, BAR - 12)))
-	bar.add_child(Kit.button("Orders", func(): _toggle_orders(), Vector2(96, BAR - 12)))
+	bar.add_child(Kit.button("Orders", func(): quick.open("orders"), Vector2(96, BAR - 12)))
 	bar.add_child(Kit.button("Map", func(): _open_world_map(), Vector2(64, BAR - 12)))
 	bar.add_child(Kit.button("Use", func(): _use(), Vector2(64, BAR - 12)))
 	cast_button = Kit.button("Cast", func(): _open_cast(), Vector2(64, BAR - 12))
@@ -1123,6 +1127,7 @@ func pad_ring_up() -> bool:
 func back() -> bool:
 	if _radial != null:
 		_radial_close("")
+		pause_closed_frame = Engine.get_process_frames()   # (the B that closed it does not open the pause screen too)
 		return true
 	return _fight != null and _fight.back()   # (a fight over the map takes back its own steps first)
 
