@@ -57,5 +57,9 @@ One chunk drawn whole, nothing kept, median ms before and after: from above 132 
 
 What cost the time was asking, tile by tile, for what a whole block shares: the nearest places, zones and roads, four lattice points an octave of every
 noise field, and the landmarks of nine cells. `GameLandBlock` picks those once a 16 by 16 block, and the views read what is beyond the
-screen a row at a time (`tiles.fill_ms`, `build_ms`). Faster than about 20 tiles a second (nothing in the game goes so fast) the margin
-is outrun and a chunk is again filled whole as it comes on the screen: a long frame, never a hole.
+screen a row at a time (`tiles.fill_ms`, `build_ms`). In counts, which no load changes: a noise field of four octaves
+asks 84 lattice points for a chunk where 256 tiles one by one ask 4,096, and a tile of the home map is measured against about 11 places and roads.
+
+At the fastest there is (a trained mount at a run on a road, about 23 tiles a second; two seeds, 6 walks each) the view from above went from p95 175, worst
+647 to p95 24, worst 306 ms, 2.5D from p95 66, worst 194 to p95 23, worst 97. There the margin is now and then outrun, and a chunk is filled whole as it
+comes on the screen: a long frame, never a hole.

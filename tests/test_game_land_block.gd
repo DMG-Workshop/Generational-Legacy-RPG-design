@@ -534,5 +534,5 @@ func test_counted_work() -> void:
 	var before := b.looked
 	for i in 256:
 		GameWorldGen._compute_surface(7, 320 + i % 16, 400 + i / 16, {}, b)
-	ok(b.looked - before <= 256 * 60, "and a tile of the home map is measured against %.1f places and roads" % (float(b.looked - before) / 256.0))
-	ok(b.lattice <= 6000, "with %d lattice points for the whole chunk" % b.lattice)
+	ok(b.looked - before <= 256 * 30, "and a tile of the home map is measured against %.1f places and roads" % (float(b.looked - before) / 256.0))
+	ok(b.lattice <= 300, "with %d lattice points for the whole chunk" % b.lattice)
