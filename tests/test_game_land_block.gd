@@ -410,6 +410,19 @@ func test_flat_frames() -> void:
 	ok(holes == 0, "on a walk the screen never shows a chunk that is not there")
 	ok(most == 1, "and a frame reads one row of tiles when its time is up at once: no chunk is ever worked out whole (most %d)" % most)
 	ok(kept <= 3 and fills <= 1, "no more than a few chunks are part read (%d kept, %d filled a frame)" % [kept, fills])
+	# zoomed right out the margin is dozens of chunks: it is there in good time however slow the machine, a share of it a frame
+	var wide := Vector2(80, 44)
+	tv.show_view(at, wide)
+	var margin := tv.waiting
+	calls = 0
+	most = 0
+	while tv.waiting > 0 and calls < 2000:
+		var before := tv.rows_read
+		tv.show_view(at, wide)
+		most = maxi(most, tv.rows_read - before)
+		calls += 1
+	ok(margin > 20 and tv.waiting == 0 and calls <= 2 * TileView.MARGIN_FRAMES, "a wide margin of %d chunks is there in %d frames of the least work" % [margin, calls])
+	ok(most <= margin * 18 / TileView.MARGIN_FRAMES + 1, "and no frame reads more than its share of it (%d rows)" % most)
 	TileView.settings()["fill_ms"] = was
 	for i in 400:
 		tv.show_view(at, half)

@@ -20,6 +20,8 @@ var fills := 0            # chunks filled so far (for tests)
 var fill_budget := 0      # most chunks one show_view may fill (0: no limit); the nearest to the view come first, the rest on the next calls (roadmap item 36)
 var staged := false       # the open world screen's view: what it shows is always filled at once, the margin beyond it is read ahead a few rows a frame (_show_staged)
 var rows_read := 0        # rows of tiles read so far (tests)
+const MARGIN_FRAMES := 60
+var _pace := 0            # rows of the margin (and a fill a chunk) a frame reads at least, whatever its time, so it is all there within two MARGIN_FRAMES
 var _jumped := false      # the staged view is still filling the screen after such a jump
 var _reads := {}          # Vector2i chunk -> what the seed says of its tiles, read so far (_read_rows); let go once the chunk is filled or no longer wanted
 var _cleared := false   # set_interior dropped everything: the next show_view fills the screen whole (else it shows black where no chunk is yet)
@@ -315,6 +317,8 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 ## the frame is spent (twice that for one half way in), and a chunk is filled once its rows are read (at most `fill_budget` a frame, none past the time but the first thing
 ## done). A margin chunk whose land a worker is about to bring is left till it is there. (A view that jumps to where
 ## nothing is kept without being told the heir was set down there, `whole`, comes in `fill_budget` chunks a frame, as it always did.)
+## A wide margin (zoomed right out it is dozens of chunks, over which `fill_ms` alone would take many seconds) is there within two
+## MARGIN_FRAMES all the same: a frame does its share of the rows whatever the time (`_pace`; one row, for the few chunks a walk brings).
 func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -> void:
 	var t0 := Time.get_ticks_usec()
 	waiting = 0
@@ -322,6 +326,7 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -
 		if not missing.has(c):
 			_reads.erase(c)   # (it went out of the view before it was filled)
 	if missing.is_empty():
+		_pace = 0
 		return
 	var mid := chunk_of(floori(centre.x), floori(centre.y))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i): return (a - mid).length_squared() < (b - mid).length_squared())   # nearest the middle first
@@ -359,15 +364,24 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -
 	if gap[rest[0]] < float(settings()["chunk"]) * 0.5:
 		ms *= 2.0   # (a gallop: it is seen within the second, so more of this frame now rather than a whole chunk in one then)
 	var deadline := t0 + int(ms * 1000.0)
-	var made := 0
+	var n := int(settings()["chunk"])
+	var left := 0   # (a chunk's rows, the ring round it, and its layers)
 	for c in rest:
-		if made >= fill_budget or (worked and Time.get_ticks_usec() >= deadline) or land_coming(d.seed_value, c):
+		left += n + 2 - (int(_reads[c]["rows"]) if _reads.has(c) else 0)
+	_pace = maxi(_pace, left / MARGIN_FRAMES)
+	var made := 0
+	var did := 0
+	for c in rest:
+		if made >= fill_budget or (worked and did >= _pace and Time.get_ticks_usec() >= deadline) or land_coming(d.seed_value, c):
 			waiting += 1
 			continue
-		var had := _reads.has(c) and int(_reads[c]["rows"]) > int(settings()["chunk"])   # (read to the end in a frame before)
-		if _read_rows(c, deadline) and ((had and not worked) or Time.get_ticks_usec() < deadline):
+		var from := int(_reads[c]["rows"]) if _reads.has(c) else 0
+		var whole_read := _read_rows(c, deadline, _pace - did)
+		did += int(_reads[c]["rows"]) - from
+		if whole_read and ((from > n and not worked) or did < _pace or Time.get_ticks_usec() < deadline):   # (`from` over `n`: read to the end in a frame before)
 			_fill(c)
 			made += 1
+			did += 1
 		else:
 			waiting += 1   # (the rest of its rows, or its layers, next frame)
 		worked = true
@@ -501,10 +515,10 @@ func place(origin: Vector2, area: Vector2, centre: Vector2, cell: float, light: 
 
 
 ## What the seed says of an open world chunk's tiles, read a row at a time until the clock passes `deadline` (Time.get_ticks_usec; -1
-## none), a row a call at least; true once all of it is read. `tile` (GameWorldGen.tile), `kind` (the ground's look), `step` (the relief's
+## none), `least` rows a call at least; true once all of it is read. `tile` (GameWorldGen.tile), `kind` (the ground's look), `step` (the relief's
 ## alternative of bare ground) and `ground` (what lies on bare ground) of each tile, and in `grid` the ground kinds with the ring of tiles
 ## round the chunk, for the soft edges. What is built, dug, felled or gathered is not in it: `_fill` asks that when it draws.
-func _read_rows(c: Vector2i, deadline: int) -> bool:
+func _read_rows(c: Vector2i, deadline: int, least: int = 1) -> bool:
 	var n := int(settings()["chunk"])
 	var w := n + 2
 	if not _reads.has(c):
@@ -551,7 +565,8 @@ func _read_rows(c: Vector2i, deadline: int) -> bool:
 				ground_a[j] = _ground_decor(x, z, look)
 		r += 1
 		rows_read += 1
-		if deadline >= 0 and Time.get_ticks_usec() >= deadline:
+		least -= 1
+		if least <= 0 and deadline >= 0 and Time.get_ticks_usec() >= deadline:
 			break
 	rd["rows"] = r
 	rd["kind"] = kind_a
