@@ -167,19 +167,20 @@ static func at(x: int, z: int) -> Dictionary:
 	return _own_index.get(GameWorldGen.tile_key(x, z), {}) if not _own_index.is_empty() else {}
 
 
-## The buildings with a tile inside the rectangle (tiles; position and size), the far towns' too.
+## The buildings with a tile inside the rectangle (tiles; position and size), the far towns' and the family's settlements' too.
 static func in_rect(rect: Rect2i) -> Array:
 	var out: Array = []
 	for b in all():
 		if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
 			out.append(b)
-	for id in _far.keys() + _own.keys():
-		var t: Dictionary = _far[id] if _far.has(id) else _own[id]
-		if not (t["rect"] as Rect2i).intersects(rect):
-			continue
-		for b in t["buildings"]:
-			if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
-				out.append(b)
+	for towns in [_far, _own]:
+		for id in towns:
+			var t: Dictionary = towns[id]
+			if not (t["rect"] as Rect2i).intersects(rect):
+				continue
+			for b in t["buildings"]:
+				if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
+					out.append(b)
 	return out
 
 

@@ -1157,7 +1157,10 @@ func _settlement(stage: String) -> void:
 	scr.sb.rest_until = INF
 	scr.zoom = float(_arg("zoom", "0.6"))
 	if stage in ["offer", "card"]:
-		scr._use()
+		if stage == "offer":
+			scr._use()
+		else:   # (Use would speak to whoever passes)
+			scr._open_kingdom()
 		await _frames(3)
 		for c in scr.get_children():
 			if "settle" in c and stage == "offer":

@@ -475,6 +475,7 @@ func test_save() -> void:
 			l[4] = "house"
 			l[5] = 1
 	var size := JSON.stringify(d.kingdom).length()
+	print("eight settlements, every lot built: %d characters" % size)
 	ok(GameKingdom.holdings(d).size() == 8 and size < 12000, "eight of them full take %d characters" % size)
 	ok(not GameSettle.offers(d, _ruins(d, 1)[0]) , "and there is no ninth")
 
