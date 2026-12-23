@@ -1,5 +1,5 @@
 {
-  "note": "Raids and theft on the house (roadmap item 61; core/game/game_raids.gd). A house with something worth taking can be raided as the years pass: animals in the pens, a house that has been built (the Hall, the Yard, the Ranch), or both. Each whole year the world clock crosses rolls on dice keyed on the dynasty seed and the year (never the dynasty's own). The chance rises with the value of what there is (the stock, and part of what the house cost to build) and falls with the guards (GameRanch.guard_cut). A raid is an event the heir settles (events.json, the ones marked raid): trust the guards, ride out and fight, pay, or try a trick. A plain house is raided too once the heir holds plain_min_gold or more at the flat plain_chance a year, so a rich house is not raided every year; with less, and nothing kept or built, nothing is rolled. This was a balance change: the autopilot holds gold, so it meets raids. `defence` (houses founded since family_gen 2) is how much each line of the home's defence counts, summed by GameDefence.strength: guard creatures as before, companions (`per_defender` for each one of plain power, up to `defenders_max`, by `order_mult` for the order they hold), the walls and doors built on the ground (`walls_full` walls give `walls_max`, `gates_full` doors `gates_max` once there are `gate_walls` walls; sturdier wood counts more, a damaged piece `damaged_share`), and the estate's guard captain. Companions who stand are hurt by a share of their health between the two numbers of `hurt_held` or `hurt_taken`, less behind walls. A kind's `force` is how strong it is against that defence; the kind marked `rival` is a rival house's raid, which comes of a quarrel (data/dynasty/rivals.json) and never by weight; `breaks` is how many built pieces it damages when it gets in.",
+  "note": "Raids and theft on the house (roadmap item 61; core/game/game_raids.gd). A house with something worth taking can be raided as the years pass: animals in the pens, a house that has been built (the Hall, the Yard, the Ranch), or both. Each whole year the world clock crosses rolls on dice keyed on the dynasty seed and the year (never the dynasty's own). The chance rises with the value of what there is (the stock, and part of what the house cost to build) and falls with the guards (GameRanch.guard_cut). A raid is an event the heir settles (events.json, the ones marked raid): trust the guards, ride out and fight, pay, or try a trick. A plain house is raided too once the heir holds plain_min_gold or more at the flat plain_chance a year, so a rich house is not raided every year; with less, and nothing kept or built, nothing is rolled. This was a balance change: the autopilot holds gold, so it meets raids. `defence` (houses founded since family_gen 2) is how much each line of the home's defence counts, summed by GameDefence.strength: guard creatures as before, companions (`per_defender` for each one of plain power, up to `defenders_max`, by `order_mult` for the order they hold), the walls and doors built on the ground (`walls_full` walls give `walls_max`, `gates_full` doors `gates_max` once there are `gate_walls` walls; sturdier wood counts more, a damaged piece `damaged_share`), and the estate's guard captain. Companions who stand are hurt by a share of their health between the two numbers of `hurt_held` or `hurt_taken`, less behind walls. A kind's `force` is how strong it is against that defence; the kind marked `rival` is a rival house's raid, which comes of a quarrel (data/dynasty/rivals.json) and never by weight; `breaks` is how many built pieces it damages when it gets in. `field` is how the raid looks on the family's ground in the open world when the heir is there (GameHomeGuard, GameStandoff; it settles nothing): `reach` tiles round the home looked at `tiles_per_tick` a tick, raiders who come in from the edge (from `spawn_min` tiles out where the ground is open) a tile every `march_every` ticks and stop `hold_at` steps from the home or before a door, up to `guards_max` guards, creatures at posts `posts_at` tiles round the home, `gather_ticks` for the rest to come up, `clash_ticks` of blows, `march_max` ticks at most to meet, `linger_ticks` before the guards walk back.",
   "settings": {
     "base_chance": 0.04,
     "per_stock_gold": 0.0002,
@@ -28,6 +28,20 @@
     "hurt_held": [0.05, 0.15],
     "hurt_taken": [0.15, 0.35],
     "order_mult": {"follow": 1.0, "stay": 1.0, "gather": 0.7, "guard": 1.25, "watch": 1.25, "mine": 0.7, "build": 1.0, "tend": 1.0}
+  },
+  "field": {
+    "reach": 14,
+    "tiles_per_tick": 50,
+    "spawn_min": 6,
+    "hold_at": 6,
+    "posts_at": 3,
+    "guards_max": 6,
+    "raiders_max": 4,
+    "march_every": 2,
+    "march_max": 80,
+    "gather_ticks": 6,
+    "clash_ticks": 14,
+    "linger_ticks": 6
   },
   "kinds": {
     "thieves": {
@@ -98,6 +112,13 @@
     "word_fair": "fair",
     "word_strong": "strong",
     "word_great": "very strong",
+    "field_seen": "Raiders on the family's ground: {raiders}! The guards leave their posts to meet them.",
+    "field_met": "The guards have met them, and it comes to blows.",
+    "field_apart": "The guards stand to the wall. {who} cannot come at them, nor they at the raiders.",
+    "field_held": "{who} break and run. The guards go back to their posts.",
+    "field_taken": "{who} break through the guards, and are away again.",
+    "field_parted": "{who} turn and leave. The guards go back to their posts.",
+    "field_fought": "It is over. The guards go back to their posts.",
     "rival_threat": "{house} is gathering riders against your home. {reason} They may come within the year: mend the quarrel, or see to the walls.",
     "rival_stands_down": "{house} has sent its riders home. The quarrel is mended for now.",
     "rival_comes": "The riders have come: {title}.",

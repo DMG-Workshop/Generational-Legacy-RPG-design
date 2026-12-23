@@ -184,13 +184,23 @@ static func defence_line(d: GameDynasty) -> String:
 static func raid_line(d: GameDynasty) -> String:
 	if not new_rules(d) or d.heir == null:
 		return ""
+	var kind := waiting(d)
+	if kind == "":
+		return ""
+	var share := strength(d)
+	if share <= 0.0:
+		return text("raid_none")
+	return text("raid_line", {"word": _word(share), "who": who_stands(d), "pct": str(int(round(beat_off_chance(d, kind) * 100.0)))})
+
+
+## The kind of the raid that is the waiting event, or "".
+static func waiting(d: GameDynasty) -> String:
+	if d.pending_event.is_empty():
+		return ""
 	var id := str(d.pending_event.get("id", ""))
-	for kind in kinds():
+	for kind in data()["kinds"]:
 		if str(data()["kinds"][kind]["event"]) == id:
-			var share := strength(d)
-			if share <= 0.0:
-				return text("raid_none")
-			return text("raid_line", {"word": _word(share), "who": who_stands(d), "pct": str(int(round(beat_off_chance(d, kind) * 100.0)))})
+			return str(kind)
 	return ""
 
 
@@ -351,6 +361,7 @@ static func defend(d: GameDynasty, kind: String) -> Array:
 	var who := str(k["who"]).format({"house": GameRivals.house_of_raid(d)})
 	var stood := who_stands(d) if new_rules(d) else ""
 	var held := r.randf() < beat_off_chance(d, kind)
+	d.raid_end = {"kind": kind, "held": held}   # what the open world shows (GameHomeGuard)
 	var out: Array = []
 	if held:
 		if stood == "" or stood == text("line_guards"):
@@ -456,6 +467,7 @@ static func validate() -> Array:
 		bad.append("raids.json: per_stock_gold and steal_gold_min must be 0 or more")
 	if dat["kinds"].is_empty():
 		bad.append("raids.json: no kinds of raid")
+	bad.append_array(GameHomeGuard.errors(dat))
 	bad.append_array(GameDefence.rule_errors(dat.get("defence"), "raids.json: defence"))
 	var df: Dictionary = dat["defence"] if typeof(dat.get("defence")) == TYPE_DICTIONARY else {}
 	for key in ["sturdy_bonus", "damaged_share"]:
