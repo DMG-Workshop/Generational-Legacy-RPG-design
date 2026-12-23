@@ -175,7 +175,7 @@ static func load_marks(v: Variant) -> Dictionary:
 		var f := {}
 		for id in v["fought"]:
 			var u: Variant = v["fought"][id]
-			if typeof(id) == TYPE_STRING and GameWildsSites.parse_id(id).x >= 0 and typeof(u) == TYPE_DICTIONARY and typeof(u.get("year")) in [TYPE_INT, TYPE_FLOAT] and typeof(u.get("gen")) in [TYPE_INT, TYPE_FLOAT] and typeof(u.get("n")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(u["year"])) and is_finite(float(u["gen"])) and is_finite(float(u["n"])) and f.size() < cap:
+			if typeof(id) == TYPE_STRING and not GameWorldGen.is_nowhere(GameWildsSites.parse_id(id)) and typeof(u) == TYPE_DICTIONARY and typeof(u.get("year")) in [TYPE_INT, TYPE_FLOAT] and typeof(u.get("gen")) in [TYPE_INT, TYPE_FLOAT] and typeof(u.get("n")) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(u["year"])) and is_finite(float(u["gen"])) and is_finite(float(u["n"])) and f.size() < cap:
 				f[id] = {"year": float(u["year"]), "gen": int(u["gen"]), "n": maxi(1, int(u["n"]))}
 		if not f.is_empty():
 			out["fought"] = f
@@ -183,7 +183,7 @@ static func load_marks(v: Variant) -> Dictionary:
 		var c := {}
 		for id in v["cleared"]:
 			var g: Variant = v["cleared"][id]
-			if typeof(id) == TYPE_STRING and GameWildsSites.parse_id(id).x >= 0 and typeof(g) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(g)) and c.size() < cap:
+			if typeof(id) == TYPE_STRING and not GameWorldGen.is_nowhere(GameWildsSites.parse_id(id)) and typeof(g) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(g)) and c.size() < cap:
 				c[id] = int(g)
 		if not c.is_empty():
 			out["cleared"] = c

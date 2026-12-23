@@ -165,6 +165,10 @@ func test_save() -> void:
 	ok(loaded.wilds.is_empty(), "an old save with no landmarks loads clean")
 	for bad in [null, 5, "x", [], {"found": 3}, {"found": ["junk", 4, "lm:a:b"], "used": {"junk": {"gen": 1, "n": 1}}}, {"used": {"lm:5:5": {"gen": "x", "n": 1}}}, {"used": {"lm:5:5": 4}}, {"found": [{"a": 1}]}]:
 		ok(GameWildsSites.load_state(bad).is_empty(), "a damaged value loads as nothing: %s" % str(bad))
+	# the land goes on west and north of the home map: a landmark there is kept like any other
+	var west := {"found": ["lm:-700:30", "lm:700:-30"], "used": {"lm:-700:30": {"gen": 2, "n": 1}},
+		"fought": {"lm:-700:30": {"year": 5.0, "gen": 2, "n": 1}}, "cleared": {"lm:-700:30": 2}}
+	ok(GameWildsSites.load_state(west) == west, "landmarks west and north of home keep what was done there: %s" % str(GameWildsSites.load_state(west)))
 	var mixed := GameWildsSites.load_state({"found": ["lm:5:5", "lm:5:5", "junk"], "used": {"lm:6:6": {"gen": 3, "n": 2}, "lm:7:7": {"gen": NAN, "n": 1}}})
 	ok(mixed.get("found", []) == ["lm:5:5"] and mixed["used"].size() == 1 and mixed["used"]["lm:6:6"]["n"] == 2, "a mixed one keeps what is good and drops the rest")
 	var odd := _fresh()
