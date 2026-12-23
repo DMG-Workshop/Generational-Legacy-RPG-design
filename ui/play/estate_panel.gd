@@ -59,6 +59,7 @@ func _build() -> void:
 	for cv in cvs:
 		_line(_t("caravan_line", {"gold": GameText.num(int(cv["gold"])), "from": GameWorld.place(str(cv["from"])).get("name", ""), "to": GameWorld.place(str(cv["to"])).get("name", ""),
 			"year": GameText.num(int(cv["due"])), "guard": _t("caravan_guarded") if bool(cv["guard"]) else ""}))
+		_line(GameTraffic.where_line(d, cvs.find(cv)), true)   # where it is on the road today
 	var gold := GameEstate.caravan_gold(d)
 	for town in GameTown.towns():
 		var to := str(town)

@@ -8,6 +8,7 @@ const Kit := preload("res://ui/play/ui_kit.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const PATH := "res://data/ui/radial.json"
+const HINT_GAP := 18.0   # between the middle and the hint under it, inside the ring
 
 signal chosen(id: String)   # an item's id, or "" when the ring was closed with nothing chosen
 
@@ -52,8 +53,8 @@ static func slot_at(from: Vector2, i: int, count: int, radius: float) -> Vector2
 
 ## The ring's centre moved so every item stays inside `bounds` (the screen), whatever the mouse is near.
 static func fit(from: Vector2, bounds: Vector2) -> Vector2:
-	var need := setting("radius") + maxf(setting("slot_w"), setting("slot_h")) * 0.5 + setting("margin")
-	return Vector2(clampf(from.x, need, maxf(need, bounds.x - need)), clampf(from.y, need, maxf(need, bounds.y - need)))
+	var need := Vector2.ONE * (setting("radius") + setting("margin")) + Vector2(setting("slot_w"), setting("slot_h")) * 0.5
+	return from.clamp(need, need.max(bounds - need))
 
 
 ## The ring for the panels in the data, at `at` (fitted into `bounds`).
@@ -120,7 +121,7 @@ func _draw() -> void:
 		if str(items[i]["key"]) != "":
 			draw_string(font, box.position + Vector2(0, h - 6.0), str(items[i]["key"]), HORIZONTAL_ALIGNMENT_CENTER, w, 11, Kit.dim())
 	var hint := (text("pad_sticky_hint") if sticky else text("pad_hint")) if by_pad else (text("sticky_hint") if sticky else text("hint"))
-	draw_string(font, centre + Vector2(-120, setting("radius") + h + 18.0), hint, HORIZONTAL_ALIGNMENT_CENTER, 240, 13, Kit.dim())
+	draw_string(font, centre + Vector2(-120, setting("dead_radius") + HINT_GAP + font.get_ascent(13)), hint, HORIZONTAL_ALIGNMENT_CENTER, 240, 13, Kit.dim())
 
 
 ## The ring in the skin: a wooden hub with an ink rim, a parchment plate for each panel (a gold frame on the one pointed at), the key of
@@ -144,7 +145,7 @@ func _draw_skinned() -> void:
 			draw_string(font, box.position + Vector2(0, h - 8.0), str(items[i]["key"]), HORIZONTAL_ALIGNMENT_CENTER, w, 11, UiSkin.pal("ink_dim"))
 	var hint := (text("pad_sticky_hint") if sticky else text("pad_hint")) if by_pad else (text("sticky_hint") if sticky else text("hint"))
 	var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
-	var hbox := Rect2(centre + Vector2(-hs.x * 0.5 - px * 3.0, setting("radius") + h + 4.0), hs + Vector2(px * 6.0, px * 2.0))
+	var hbox := Rect2(centre + Vector2(-hs.x * 0.5 - px * 3.0, setting("dead_radius") + HINT_GAP), hs + Vector2(px * 6.0, px * 2.0))
 	draw_style_box(UiSkin.badge_box(false), hbox)
 	draw_string(font, hbox.position + Vector2(px * 3.0, px + font.get_ascent(13)), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiSkin.pal("parch_hi"))
 

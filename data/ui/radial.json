@@ -1,9 +1,9 @@
 {
-  "note": "The ring of panels the player holds a key to open (ui/play/radial_menu.gd, checked by tools/check_data.gd). Each item is a panel `id` whose key is the action world_panel_<id> in input.json, so the ring and the keys cannot disagree. The ring is drawn round the mouse; holding the key and moving toward an item then releasing opens it, and a quick tap (under tap_seconds) leaves the ring up for a click. dead_radius is the middle where nothing is chosen; slot_w and slot_h are one item's box.",
+  "note": "The ring of panels the player holds a key to open (ui/play/radial_menu.gd, checked by tools/check_data.gd). Each item is a panel `id` whose key is the action world_panel_<id> in input.json, so the ring and the keys cannot disagree. The ring is drawn round the mouse; holding the key and moving toward an item then releasing opens it, and a quick tap (under tap_seconds) leaves the ring up for a click. dead_radius is the middle where nothing is chosen; slot_w and slot_h are one item's box; the radius is wide enough that no two of the ring's boxes overlap and small enough that the ring stands on a small screen (844 by 390; touch has the Panels menu instead) (tests/test_game_panels.gd). The hint is drawn inside the ring, under its middle.",
   "settings": {
-    "radius": 96,
+    "radius": 158,
     "dead_radius": 28,
-    "slot_w": 104,
+    "slot_w": 84,
     "slot_h": 40,
     "tap_seconds": 0.25,
     "margin": 8
@@ -40,6 +40,10 @@
     {
       "id": "gear",
       "label": "Gear"
+    },
+    {
+      "id": "spells",
+      "label": "Spells"
     },
     {
       "id": "trials",

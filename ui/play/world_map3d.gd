@@ -240,7 +240,7 @@ static func _quad(v: PackedVector3Array, nm: PackedVector3Array, cl: PackedColor
 
 ## The known roads as lines draped over the columns.
 func _build_roads() -> void:
-	var links := GameRoads.known_links(d)
+	var links := GameTraffic.map_links(d)
 	if links.is_empty():
 		return
 	var im := ImmediateMesh.new()
@@ -252,16 +252,20 @@ func _build_roads() -> void:
 		var a := Vector2(float(lk["ax"]) + 0.5, float(lk["az"]) + 0.5)
 		var b := Vector2(float(lk["bx"]) + 0.5, float(lk["bz"]) + 0.5)
 		var parts := maxi(1, int(ceil(a.distance_to(b) / (step * 0.5))))
-		var prev := Vector3.ZERO
-		for i in parts + 1:
-			var p := a.lerp(b, float(i) / float(parts))
-			var here := Vector3(p.x, surface_at(p.x, p.y) + lift, p.y)
-			if i > 0:
-				im.surface_set_color(col)
-				im.surface_add_vertex(prev)
-				im.surface_set_color(col)
-				im.surface_add_vertex(here)
-			prev = here
+		var mine := bool(lk.get("paved", false))   # built by the house: pale, and three lines broad
+		var tint := _rgb(GameTraffic.data()["roads"]["map_color"]) if mine else col
+		var aside := (b - a).normalized().orthogonal() * step * 0.5
+		for off in ([-1.0, 0.0, 1.0] if mine else [0.0]):
+			var prev := Vector3.ZERO
+			for i in parts + 1:
+				var p := a.lerp(b, float(i) / float(parts)) + aside * float(off)
+				var here := Vector3(p.x, surface_at(p.x, p.y) + lift, p.y)
+				if i > 0:
+					im.surface_set_color(tint)
+					im.surface_add_vertex(prev)
+					im.surface_set_color(tint)
+					im.surface_add_vertex(here)
+				prev = here
 	im.surface_end()
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

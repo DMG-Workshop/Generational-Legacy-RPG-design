@@ -334,10 +334,11 @@ static func _hunted(d: GameDynasty) -> Array:
 	return v if typeof(v) == TYPE_ARRAY else []
 
 
-static func hunt_error(d: GameDynasty, m: Dictionary) -> String:
+## Why a migration cannot be hunted now ("" when it can). `met`: the heir stands beside it on the map (GameTraffic), which is where it passes.
+static func hunt_error(d: GameDynasty, m: Dictionary, met: bool = false) -> String:
 	if _busy(d):
 		return text("busy")
-	if d.world.location != str(m["place"]):
+	if not met and d.world.location != str(m["place"]):
 		return text("migration_away", {"place": GameWorld.place(str(m["place"])).get("name", m["place"])})
 	if str(m["creature"]) in _hunted(d):
 		return text("migration_done")
@@ -345,12 +346,12 @@ static func hunt_error(d: GameDynasty, m: Dictionary) -> String:
 
 
 ## Hunts a migration where it passes: a fight of the migrating creature (a herd, or one rare beast stronger than its kind).
-static func hunt(d: GameDynasty, i: int) -> Dictionary:
+static func hunt(d: GameDynasty, i: int, met: bool = false) -> Dictionary:
 	var list := migrations(d)
 	if i < 0 or i >= list.size():
 		return {"ok": false, "message": text("busy")}
 	var m: Dictionary = list[i]
-	var why := hunt_error(d, m)
+	var why := hunt_error(d, m, met)
 	if why != "":
 		return {"ok": false, "message": why}
 	var g: Dictionary = data()["migrations"]

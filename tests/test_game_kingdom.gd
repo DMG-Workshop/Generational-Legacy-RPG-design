@@ -880,7 +880,7 @@ func test_panel() -> void:
 	await process_frame
 
 
-## Over the open world, in a far town: F4 opens the panel on the town the heir stands in, not on the text game's.
+## Over the open world, in a far town: F5 opens the panel on the town the heir stands in, not on the text game's.
 func test_panel_far() -> void:
 	var app: Node = GameApp.new()
 	root.add_child(app)

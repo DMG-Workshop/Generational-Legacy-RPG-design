@@ -97,6 +97,7 @@ const SHOTS := [
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
 	["gate_held_25d", DESKTOP, false, "held:world25d_gate"],
 	["world_map_held", DESKTOP, false, "held:worldmap"],
@@ -472,6 +473,7 @@ func _hold_towns() -> void:
 		GameKingdom._put(d, "holdings", GameKingdom.holdings(d) + [at])
 	d.bloodline["crest"] = {"shape": "round", "field": "azure", "charge": "star"}
 	d.world.visit("brinehaven")
+	d.world.weather_id = "clear"   # (arriving rolled its own)
 
 
 func _screen(what: String) -> void:
@@ -621,7 +623,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -1097,7 +1099,7 @@ func _open_world(what: String) -> void:
 		while GameCarry.pace(d.heir) < 1.25:
 			d.heir.inventory.append("iron_mace")
 		d.heir.gear_wear = {"steel_sword": 50, "plate_armor": 20, "sunblade": 60}
-	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
+	var town := what in ["town", "ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)   # (an old save's authored map: the market square, and open ground by the river)
 	if d.world_gen > 0:   # a new game's world: aimed through the data, not by authored coordinates
 		spot = aim_outdoors(d)
@@ -1275,6 +1277,10 @@ func _open_world(what: String) -> void:
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+	if what == "ring":   # (look-only) the panel ring up, in the middle of the screen
+		scr._radial_open(true)
+		scr._radial.sticky = true
+		await _frames(2)
 	if what == "gearworn":
 		scr._refresh_panes()
 		scr._refresh_status()

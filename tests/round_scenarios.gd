@@ -61,6 +61,7 @@ static func drop_sex(v: Variant) -> Variant:
 	if typeof(v) == TYPE_DICTIONARY:
 		v.erase("sex")
 		v.erase("family_gen")  # which family rules the house lives by (GameKin.FAMILY_GEN): a version mark; what the rules do is in the snapshot
+		v.erase("traffic_gen") # the open world's road traffic rules (GameTraffic.GEN): likewise a mark no round reads
 		v.erase("gear_gen")    # whether the gear wears (GameWear.GEAR_GEN): likewise
 		v.erase("delve_gen")   # how the world's dungeons are laid out (GameDungeonPlan): no play reads it, the digests were taken before it
 		v.erase("town_gen")    # how the world's towns are laid out (GameTownPlan): likewise

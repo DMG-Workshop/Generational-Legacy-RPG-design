@@ -876,6 +876,12 @@ func test_autopilot_never_meets_it() -> void:
 		if FileAccess.get_file_as_string("res://core/game/" + f).contains("GameGates"):
 			offenders.append(f)
 	ok(offenders.is_empty(), "no rule of a life, hunt or battle asks for a gate: %s" % str(offenders))
+	# what finds gates from farther off (a chart, a spell that senses) is the player's own doing: only the sandbox and a replay of it cast, only the chart and the spell uncover
+	var callers := {"GameFieldSpells.apply(": ["game_replay.gd", "game_sandbox.gd"], "GameSight.uncover(": ["game_field_spells.gd"]}
+	for call in callers:
+		var who := Array(DirAccess.get_files_at("res://core/game/")).filter(func(f): return f.get_extension() == "gd" and FileAccess.get_file_as_string("res://core/game/" + f).contains(call))
+		who.sort()
+		ok(who == callers[call], "nothing else calls %s): %s" % [call, str(who)])
 	var dyn := FileAccess.get_file_as_string("res://core/game/game_dynasty.gd")
 	var uses := 0
 	for line in dyn.split("\n"):

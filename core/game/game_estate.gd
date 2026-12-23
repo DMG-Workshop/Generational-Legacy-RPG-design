@@ -366,9 +366,25 @@ static func send_caravan(d: GameDynasty, to: String, guard: bool) -> Dictionary:
 	var yrs: Array = c["years"]
 	var r := _dice(d, ["caravan_years", d.world.location, to, int(floor(d.world.year)), list.size()])
 	var due := int(floor(d.world.year)) + r.randi_range(int(yrs[0]), int(yrs[1]))
-	list.append({"from": d.world.location, "to": to, "gold": gold, "due": due, "guard": guard})
+	list.append({"from": d.world.location, "to": to, "gold": gold, "due": due, "guard": guard, "set": GameTraffic.now(d)})   # `set`: the day it set out (GameTraffic shows it on the road)
 	_e(d)["caravans"] = list
 	return _ok(d, text("caravan_sent", {"gold": GameText.num(gold), "to": _place_name(to)}))
+
+
+## Whether bandits will fall on the `i`-th caravan in the year it is due: the very roll `_caravans_year` makes then (its number among those
+## still out in that year), read ahead. A rescued one (GameTraffic.help) is safe, unless the bare roll is asked for.
+static func caravan_doomed(d: GameDynasty, i: int, bare: bool = false) -> bool:
+	var list := _list(d, "caravans")
+	var cv: Dictionary = list[i]
+	if not bare and bool(cv.get("safe", false)):
+		return false
+	var n := 1
+	for k in i:
+		if int(list[k]["due"]) >= int(cv["due"]):
+			n += 1
+	var r := _dice(d, ["caravan", str(cv["from"]), str(cv["to"]), int(cv["due"]), n, int(cv["gold"])])
+	r.randf()   # (its profit)
+	return r.randf() < caravan_risk(d, str(cv["to"]), bool(cv["guard"]))
 
 
 static func _caravans_year(d: GameDynasty, y: int, out: Array) -> void:
@@ -383,7 +399,7 @@ static func _caravans_year(d: GameDynasty, y: int, out: Array) -> void:
 		var r := _dice(d, ["caravan", str(cv["from"]), str(cv["to"]), y, i, int(cv["gold"])])
 		var pr: Array = c["profit"]
 		var back := float(cv["gold"]) * r.randf_range(float(pr[0]), float(pr[1])) * market_index(d, str(cv["to"])) / market_index(d, str(cv["from"]))
-		var robbed := r.randf() < caravan_risk(d, str(cv["to"]), bool(cv["guard"]))
+		var robbed := r.randf() < caravan_risk(d, str(cv["to"]), bool(cv["guard"])) and not bool(cv.get("safe", false))   # (the heir drove the bandits off: GameTraffic)
 		if robbed:
 			var ls: Array = c["loss"]
 			back *= 1.0 - r.randf_range(float(ls[0]), float(ls[1]))
@@ -1098,7 +1114,12 @@ static func load_into(v: Dictionary, out: Dictionary) -> void:
 		var list2: Array = []
 		for cv in e["caravans"]:
 			if typeof(cv) == TYPE_DICTIONARY and str(cv.get("from", "")) in towns and str(cv.get("to", "")) in towns and _num(cv.get("gold")) and _num(cv.get("due")) and int(cv["gold"]) > 0:
-				list2.append({"from": str(cv["from"]), "to": str(cv["to"]), "gold": int(cv["gold"]), "due": int(cv["due"]), "guard": typeof(cv.get("guard")) == TYPE_BOOL and cv["guard"]})
+				var kept := {"from": str(cv["from"]), "to": str(cv["to"]), "gold": int(cv["gold"]), "due": int(cv["due"]), "guard": typeof(cv.get("guard")) == TYPE_BOOL and cv["guard"]}
+				if _num(cv.get("set")) and float(cv["set"]) >= 0.0 and float(cv["set"]) <= float(kept["due"]) + 1.0:   # (none in saves from before: GameTraffic takes the longest trip)
+					kept["set"] = float(cv["set"])
+				if typeof(cv.get("safe")) == TYPE_BOOL and cv["safe"]:
+					kept["safe"] = true
+				list2.append(kept)
 		if not list2.is_empty():
 			clean["caravans"] = list2.slice(0, int(dd["caravans"]["max_out"]))
 	if typeof(e.get("staff")) == TYPE_DICTIONARY:

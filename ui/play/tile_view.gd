@@ -36,6 +36,8 @@ var _all: Array = []      # kinds(), made once
 var _still := false       # whether the water holds its first frame (reduced motion)
 var _heir_tile := Vector2i(-100000, -100000)
 var _roofs_dirty := true
+var _paved_rev := 0       # GameTraffic.paved_rev the kept chunks were drawn with (a road the house built since: drawn again)
+var _road_lines: Array = []   # the house's built roads near the chunk being drawn
 var _land_rev := 0        # GameWorldGen.land_rev() the kept chunks were drawn with (a far block's places loaded later: drawn again)
 
 const JOINS := 16         # a wall's look by which sides have a wall or door beside it (N 1, E 2, S 4, W 8), the tiles after the kinds in the atlas
@@ -63,6 +65,7 @@ static func kinds() -> Array:
 	out.append("snow")   # the high peaks
 	out.append("ford")   # the shallows across a river (GameRelief.kind), walked
 	out.append_array(GameWilds.glyph_ids())   # the look of the wilds: ground tones and decor, tree looks, landmarks (wilds.json)
+	out.append_array(GameTraffic.glyph_ids())   # the paving and the decks of the roads the house builds (traffic.json)
 	out.append_array(GameRoads.glyph_ids())   # the worn trails along the roads and the signpost (roads.json)
 	out.append_array(GameDelve.glyph_ids())   # mines and caves: rock, floors, veins, ladders, chests; head frames and cave mouths (mining.json)
 	return out
@@ -72,6 +75,7 @@ static func kinds() -> Array:
 static func all_glyphs() -> Dictionary:
 	var out: Dictionary = (settings().get("glyphs", {}) as Dictionary).duplicate()
 	out.merge(GameWilds.glyphs())
+	out.merge(GameTraffic.glyphs())
 	out.merge(GameRoads.glyphs())
 	out.merge(GameDelve.glyphs())
 	return out
@@ -233,6 +237,7 @@ static func _paint_glyph(img: Image, x0: int, px: int, glyph: Dictionary) -> voi
 func setup(dyn: GameDynasty) -> void:
 	d = dyn
 	_land_rev = GameWorldGen.land_rev()
+	_paved_rev = GameTraffic.paved_rev(d)
 	tile_set = make_tileset()
 	_still = UiSettings.reduced_motion()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -263,6 +268,11 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 						fills_now += 1
 					break
 		_land_rev = GameWorldGen.land_rev()
+	var paved_now := GameTraffic.paved_rev(d) if interior_id == "" else _paved_rev
+	if paved_now != _paved_rev:   # a road of the house's is finished: what is kept is drawn again
+		_paved_rev = paved_now
+		for c in layers.keys():
+			_drop(c)
 	var missing: Array = []
 	for c in want:
 		if not layers.has(c):
@@ -400,6 +410,7 @@ func _fill(c: Vector2i) -> void:
 	layer.position = chunk_pos(c)
 	add_child(layer)
 	var all := _all_kinds()
+	_road_lines = GameTraffic.paved_in(d, Rect2i(c * n, Vector2i(n, n))) if interior_id == "" else []
 	var over: TileMapLayer = null
 	var under: TileMapLayer = null
 	var rim: TileMapLayer = null
@@ -632,6 +643,10 @@ func _decor_from(tile: Dictionary, built: String, x: int, z: int) -> String:
 	var site := GameWildsSites.glyph_at(d, x, z)
 	if site != "":
 		return site
+	if not _road_lines.is_empty() and interior_id == "":
+		var paving := GameTraffic.glyph_at(d, _road_lines, x, z)   # a road the house built
+		if paving != "":
+			return paving
 	var trail := GameRoads.trail_at(d, x, z) if interior_id == "" else ""
 	if trail != "":
 		return trail   # a road's worn trail lies over the ground's own tones
@@ -665,6 +680,7 @@ func refresh_cell(x: int, z: int, spread: bool = true) -> void:
 	if not layers.has(c):
 		return
 	var n := int(settings()["chunk"])
+	_road_lines = GameTraffic.paved_in(d, Rect2i(x, z, 1, 1)) if interior_id == "" else []
 	var here := _kind_at(x, z)
 	var local := Vector2i(x - c.x * n, z - c.y * n)
 	if here == "":
@@ -767,7 +783,7 @@ static func validate() -> Array:
 	if not glyphs.has("dug"):
 		bad.append("sandbox.json: a dug shaft has no glyph")
 	for k in kinds():
-		if (GameWilds.glyphs().has(k) or GameRoads.glyphs().has(k) or GameDelve.glyphs().has(k)) and not s["colors"].has(k):
+		if (GameWilds.glyphs().has(k) or GameRoads.glyphs().has(k) or GameTraffic.glyphs().has(k) or GameDelve.glyphs().has(k)) and not s["colors"].has(k):
 			continue   # a glyph's kind is clear but for its drawing: it needs no flat colour
 		if not s["colors"].has(k) or typeof(s["colors"][k]) != TYPE_ARRAY or (s["colors"][k] as Array).size() != 3:
 			bad.append("sandbox.json: tiles.colors has no [r, g, b] for '%s'" % k)
