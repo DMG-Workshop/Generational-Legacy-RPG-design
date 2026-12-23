@@ -54,6 +54,10 @@ the background. There is no Quit button on phones and tablets (iOS does not allo
 an app to quit itself; Android apps are left with Home or Back); the desktop's
 title screen keeps it.
 
+In the open world the bar's **More** button opens the action ring (forage, chop, fish, camp, smoke, build, the goal arrow) and **Orders** the
+companions' orders: tap an order to give it, the middle to choose whom, outside to close. At a large text size the bar gives up the buttons
+the ring or the thumb already has, so nothing runs off the screen (`bar_drop` in `data/ui/radial.json`, `tests/test_game_quick_rings.gd`).
+
 ## Party battles
 
 With companions the fight is played a round at a time. A **party strip** shows one chip per
