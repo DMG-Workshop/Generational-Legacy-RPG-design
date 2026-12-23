@@ -22,7 +22,7 @@ static func rules() -> Dictionary:
 
 ## Whether the heir is on the family's ground, out of doors.
 static func here(sb: GameSandbox) -> bool:
-	return sb.space == "world" and sb.d.state == "life" and not GameBoat.aboard(sb.d) and GameBuild.in_claim(sb.d, sb.heir.x, sb.heir.y)
+	return sb.space == "world" and sb.d.state == "life" and GameBuild.in_claim(sb.d, sb.heir.x, sb.heir.y)
 
 
 ## The creatures who come in a raid of this kind: those the heir would meet by riding out (the event's own fight).
@@ -60,12 +60,13 @@ static func guards(sb: GameSandbox) -> Array:
 
 
 ## One tick (GameSandbox.step, before the companions move). Costs a look at two dictionaries when no raid waits and none is being seen off.
-static func tick(sb: GameSandbox) -> void:
+## `afloat`: the heir is aboard the family's boat, so not on the ground.
+static func tick(sb: GameSandbox, afloat: bool = false) -> void:
 	var s := sb.standoff
 	if s.is_empty() and sb.d.pending_event.is_empty():
 		return
 	var kind := GameRaids.waiting(sb.d)
-	if not here(sb):
+	if afloat or not here(sb):
 		stand_down(sb)
 		return
 	if kind != "" and (s.is_empty() or s["phase"] == "posts"):

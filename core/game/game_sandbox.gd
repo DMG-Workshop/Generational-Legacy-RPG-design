@@ -1148,7 +1148,7 @@ func step(ticks: int = 1) -> void:
 			return
 		if _landmark_approach():
 			return
-		GameHomeGuard.tick(self)   # a raid on the home while the heir is there: the guards go out to meet it
+		GameHomeGuard.tick(self, GameBoat.aboard(d))   # a raid on the home while the heir is there: the guards go out to meet it
 		companions = GameCompanions.reconcile(d, companions, heir_point().x, heir_point().y)
 		GamePath.sync(path_cache, d)
 		var ground := GamePath.world_ground(d)
