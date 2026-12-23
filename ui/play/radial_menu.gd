@@ -103,6 +103,25 @@ func _gui_input(event: InputEvent) -> void:
 		chosen.emit(picked() if event.button_index == MOUSE_BUTTON_LEFT else "")
 
 
+## The line under the ring: how to choose, with the names of the pad in use (or the ring's own key).
+func hint_line() -> String:
+	if not by_pad:
+		return text("sticky_hint").format({"key": key_name("world_radial")}) if sticky else text("hint")
+	return text("pad_sticky_hint").format({"ok": glyph("a"), "back": glyph("b")}) if sticky else text("pad_hint")
+
+
+static func key_name(action: String) -> String:
+	var keys: Array = WorldInput.keys_of(action)
+	return str(keys[0]) if not keys.is_empty() else ""
+
+
+## A button's name on the pad in use (the app's PadFocus knows which).
+func glyph(button: String) -> String:
+	var host: Variant = get_parent().get("app") if get_parent() != null else null
+	var pad: Variant = host.get("pad") if host != null else null
+	return GamePadHints.glyph(button, str(pad.style) if pad != null else "")
+
+
 func _draw() -> void:
 	if UiSkin.hud_active(self):
 		_draw_skinned()
@@ -120,7 +139,7 @@ func _draw() -> void:
 		draw_string(font, box.position + Vector2(0, h * 0.5 - 2.0), str(items[i]["label"]), HORIZONTAL_ALIGNMENT_CENTER, w, 15, Kit.TEXT)
 		if str(items[i]["key"]) != "":
 			draw_string(font, box.position + Vector2(0, h - 6.0), str(items[i]["key"]), HORIZONTAL_ALIGNMENT_CENTER, w, 11, Kit.dim())
-	var hint := (text("pad_sticky_hint") if sticky else text("pad_hint")) if by_pad else (text("sticky_hint") if sticky else text("hint"))
+	var hint := hint_line()
 	draw_string(font, centre + Vector2(-120, setting("dead_radius") + HINT_GAP + font.get_ascent(13)), hint, HORIZONTAL_ALIGNMENT_CENTER, 240, 13, Kit.dim())
 
 
@@ -143,7 +162,7 @@ func _draw_skinned() -> void:
 		draw_string(font, box.position + Vector2(0, h * 0.5 - 2.0), str(items[i]["label"]), HORIZONTAL_ALIGNMENT_CENTER, w, 15, UiSkin.pal("crimson_dk") if on else UiSkin.pal("ink"))
 		if str(items[i]["key"]) != "":
 			draw_string(font, box.position + Vector2(0, h - 8.0), str(items[i]["key"]), HORIZONTAL_ALIGNMENT_CENTER, w, 11, UiSkin.pal("ink_dim"))
-	var hint := (text("pad_sticky_hint") if sticky else text("pad_hint")) if by_pad else (text("sticky_hint") if sticky else text("hint"))
+	var hint := hint_line()
 	var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 	var hbox := Rect2(centre + Vector2(-hs.x * 0.5 - px * 3.0, setting("dead_radius") + HINT_GAP), hs + Vector2(px * 6.0, px * 2.0))
 	draw_style_box(UiSkin.badge_box(false), hbox)
@@ -182,4 +201,5 @@ static func validate() -> Array:
 	for k in ["hint", "sticky_hint", "pad_hint", "pad_sticky_hint"]:
 		if not dat["text"].has(k):
 			bad.append("radial.json: text.%s is missing" % k)
+	bad.append_array(load("res://ui/play/choice_ring.gd").check())   # the action ring's pages
 	return bad

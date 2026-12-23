@@ -83,6 +83,16 @@
     "build": "Build",
     "tend": "Tend animals"
   },
+  "tips": {
+    "follow": "Keep close to you, wherever you go.",
+    "stay": "Hold the place where they stand.",
+    "gather": "Bring wood, herbs, bone and ore near them to the stores.",
+    "guard": "Hold a post and go out to meet what comes near it.",
+    "watch": "Rest by day; guard the post by night, and see further.",
+    "mine": "Bring ore to the stores, year by year.",
+    "build": "Mend the home and save materials, year by year.",
+    "tend": "Look after the kept animals, year by year."
+  },
   "text": {
     "set": "{name} will {order}.",
     "not_in_party": "{id} is not in the party.",

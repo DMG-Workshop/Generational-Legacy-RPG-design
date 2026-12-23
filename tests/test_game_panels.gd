@@ -82,7 +82,7 @@ func test_data() -> void:
 		var mid_at := RadialMenu.fit(bounds * 0.5, bounds)
 		var hint_w := 0.0
 		for k in RadialMenu.data()["text"]:
-			hint_w = maxf(hint_w, font.get_string_size(RadialMenu.text(k), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
+			hint_w = maxf(hint_w, font.get_string_size(RadialMenu.text(k).format({"key": "BracketRight", "ok": "Cross", "back": "Circle"}), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
 		var boxes: Array = [Rect2(mid_at + Vector2(-hint_w * 0.5 - 6.0, RadialMenu.setting("dead_radius") + RadialMenu.HINT_GAP), Vector2(hint_w + 12.0, 24.0))]
 		for i in list.size():
 			var box := Rect2(RadialMenu.slot_at(mid_at, i, list.size(), RadialMenu.setting("radius")) - slot * 0.5, slot)

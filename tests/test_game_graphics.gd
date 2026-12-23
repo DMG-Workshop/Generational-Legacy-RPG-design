@@ -44,6 +44,7 @@ func _run() -> void:
 	test_engine()
 	test_particles()
 	await test_menu()
+	await test_sharpness()
 	_wipe()
 	Engine.max_fps = 0
 	OS.low_processor_usage_mode = false
@@ -274,3 +275,32 @@ func test_menu() -> void:
 	fresh.queue_free()
 	GraphicsSettings.set_preset("high")
 	GraphicsSettings.apply()
+
+
+## A preset's pixel is that many real pixels on any screen: the world's picture has more of them on a bigger one, never blocks scaled up
+## with the window. A phone keeps its measured picture.
+func test_sharpness() -> void:
+	var old := root.size
+	GraphicsSettings.set_world_view("25d")
+	app.show_sandbox()
+	for id in ["low", "medium", "high"]:
+		GraphicsSettings.set_preset(id)
+		var want := float(GraphicsSettings.preset_def(id)["pixel_scale"])
+		for wide in [1280, 1920, 2952, 3840]:
+			root.size = Vector2i(wide, wide * 9 / 16)
+			await _frames(3)
+			var v: Control = app.current.view3d
+			var real: float = v.pixel_scale * root.get_final_transform().get_scale().x
+			ok(absf(real - want) < 0.01, "%s at %d wide: a world pixel is %.2f real pixels, not %.2f" % [id, wide, real, want])
+			ok(v.shown.size.x >= v.area.x and v.shown.size.y >= v.area.y and absf(float(v.vp_size.x) * want - wide) <= want * 3.0, "and the picture covers the map (%s)" % str(v.vp_size))
+			var at := Vector2(app.current.sb.heir) + Vector2(0.5, 0.5)
+			var tile: Vector2i = v.pick(v.project(at.x, at.y, v.stand_y(at.x, at.y)))
+			ok(tile == Vector2i(at.floor()), "and a click lands on the tile under it (%s)" % str(tile))
+	UiSettings.force_mobile = 1
+	ok(GraphicsSettings.sharpness(app.current) == 1.0, "a phone keeps the picture its speed was measured with")
+	UiSettings.force_mobile = 0
+	root.size = Vector2i(640, 360)
+	await _frames(2)
+	ok(GraphicsSettings.sharpness(app.current) == 1.0, "a small window draws no more than it did")
+	root.size = old
+	await _frames(2)

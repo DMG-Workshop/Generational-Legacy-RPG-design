@@ -56,8 +56,48 @@
   ],
   "text": {
     "hint": "Move toward one and let go",
-    "sticky_hint": "Click one, or Tab again to close",
+    "sticky_hint": "Click one, or {key} again to close",
     "pad_hint": "Tilt the stick toward one and let go",
-    "pad_sticky_hint": "Tilt toward one and press A, or B to close"
+    "pad_sticky_hint": "Tilt toward one and press {ok}, or {back} to close"
+  },
+  "rings_note": "The action ring (the action world_actions: the left trigger, the ` key, a phone's More button; ui/play/choice_ring.gd draws it, ui/play/quick_rings.gd runs it): three pages of eight, laid as a square round a middle, clockwise from the top, so the stick and the d-pad reach each. `actions` holds the bar's slots that have no gamepad button of their own (Cast is the panel ring's Spells), and the camp, the tree, the rod and the goal arrow; `orders` is GameCompanions.ORDERS in its own order; `build` is the build bar, and takes the place of `actions` while building. An item marked `keep` steps a choice and leaves the ring up; `action` is the key it answers to. cell_w and cell_h are one item's place, gap the space between two, info_w how wide the line under the ring may be. `bar_drop` is what a touch screen's bar gives up, first to last, when it is too narrow for all its buttons: all of it is on the ring or under the thumb.",
+  "rings": {
+    "settings": {"cell_w": 116, "cell_h": 54, "gap": 6, "info_w": 460, "trigger_on": 0.5, "trigger_off": 0.3},
+    "actions": [
+      {"id": "forage", "label": "Forage", "tip": "Gather what grows within reach.", "action": "world_slot_3"},
+      {"id": "chop", "label": "Chop", "tip": "Fell the nearest tree.", "action": "world_chop"},
+      {"id": "goal", "label": "Next goal", "tip": "Point the goal arrow at the next goal.", "action": "world_goal"},
+      {"id": "fish", "label": "Fish", "tip": "Fish from the bank.", "action": "world_fish"},
+      {"id": "orders", "label": "Orders...", "tip": "Tell the companions what to do.", "action": "world_slot_6"},
+      {"id": "camp", "label": "Camp", "tip": "Pitch a camp here, or strike the one that stands.", "action": "world_camp"},
+      {"id": "build", "label": "Build", "tip": "Start building. This ring then holds the building tools.", "action": "world_slot_4"},
+      {"id": "smoke", "label": "Smoke", "tip": "Break a smoke pot: creatures lose sight of you.", "action": "world_slot_9"}
+    ],
+    "build": [
+      {"id": "place", "label": "Place", "tip": "Put the piece on the tile ahead.", "action": "world_build"},
+      {"id": "piece", "label": "Piece", "tip": "The next kind of piece.", "keep": true},
+      {"id": "level", "label": "Level", "tip": "The next storey up, then the ground again.", "keep": true},
+      {"id": "timber", "label": "Wood", "tip": "Which wood pays for it.", "keep": true},
+      {"id": "remove", "label": "Take down", "tip": "Take down the piece ahead."},
+      {"id": "repair", "label": "Repair", "tip": "Mend the piece ahead."},
+      {"id": "house", "label": "House", "tip": "The next size of a whole house.", "keep": true},
+      {"id": "raise", "label": "Raise house", "tip": "Build the whole house, its door on the tile ahead."}
+    ],
+    "bar_drop": ["Use", "Dig", "Smoke", "Forage", "Chop", "Build"],
+    "text": {
+      "actions": "Actions",
+      "build": "Building",
+      "close": "close",
+      "stop": "stop",
+      "everyone": "Everyone",
+      "change": "change",
+      "nobody": "Nobody",
+      "now": "now",
+      "some": "{n} of {of}",
+      "holds": "{name}: {order}",
+      "more": "More",
+      "touch_hint": "Tap one, or outside to close",
+      "touch_orders_hint": "Tap an order. Tap the middle to choose whom."
+    }
   }
 }
