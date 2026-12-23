@@ -26,7 +26,7 @@
     "rivals": {"weight": 6, "force": [85, 135], "rival": true, "foes": ["bandit", "ogre", "abyssal_knight"], "who": "a war band of {house}"}
   },
   "event": "town_invasion",
-  "field": {"reach": 13, "inside": 4, "tiles_per_tick": 50, "spawn_min": 6, "hold_at": 5, "posts_at": 3, "guards_max": 6, "raiders_max": 4, "march_every": 2, "march_max": 80, "gather_ticks": 6, "clash_ticks": 14, "linger_ticks": 6},
+  "field": {"reach": 10, "inside": 4, "tiles_per_tick": 50, "spawn_min": 5, "hold_at": 5, "posts_at": 3, "guards_max": 6, "raiders_max": 4, "march_every": 1, "march_max": 80, "gather_ticks": 6, "clash_ticks": 14, "linger_ticks": 6},
   "drawn": {"max": 8, "see": 70, "square": 3},
   "text": {
     "heading": "The Watch",
@@ -54,6 +54,7 @@
     "dismissed": "{n} of the watch of {town} are let go.",
     "raise": "Raise them to {grade} ({gold} gold more a year)",
     "raise_wait": "After {n} more paid years they can be raised to {grade}.",
+    "raise_wait_one": "After one more paid year they can be raised to {grade}.",
     "raise_top": "They are veterans: there are none better.",
     "raised": "The watch of {town} are {grade} now.",
     "captain": "Appoint a captain ({gold} gold a year)",
@@ -66,7 +67,7 @@
     "unpaid_one": "{town} cannot pay its watch. One of them leaves.",
     "short_warn": "The chest and the year's dues cannot pay this watch next year. Part of it will leave.",
     "threat": "{who} gathers against {town}. It will not come before next year.",
-    "threat_tip": "Hire for the watch, go there, or leave it to those who stand there. As things are they would hold {pct} times in 100.",
+    "threat_tip": "It will not come before next year. Hire for the watch, be there to lead it, or leave it to those who stand there.",
     "threat_card": "{who} is gathering against {town}. As things are the watch would hold {pct} times in 100.",
     "rival_down": "{house} has made its peace with the family. Its riders do not go to {town}.",
     "comes": "{who} has come to {town}. The town waits for the family's word.",

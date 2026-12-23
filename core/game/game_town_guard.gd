@@ -130,11 +130,16 @@ static func fires_in(d: GameDynasty, rect: Rect2i) -> Array:
 ## The buildings with boards over their doors and smoke above them in a town that has fallen: about one in six of its houses.
 static func scars_in(d: GameDynasty, rect: Rect2i) -> Array:
 	var out: Array = []
-	if d.kingdom.is_empty() or not GameKingdom.holdings(d).any(func(h): return GameWatch.scarred(d, h)):
+	if d.kingdom.is_empty():
 		return out
-	for b in GameTown.in_rect(rect):
-		if str(b["kind"]) == "house" and absi(hash("scar" + str(b["id"]))) % 6 == 0 and GameWatch.scarred(d, GameKingdom.holding(d, str(b["place"]))):
-			out.append(b)
+	for h in GameKingdom.holdings(d):
+		if not GameWatch.scarred(d, h):
+			continue
+		var homes: Array = GameTown.buildings(str(h["id"])).filter(func(b): return str(b["kind"]) == "house")
+		homes.sort_custom(func(p, q): return hash("scar" + str(p["id"])) < hash("scar" + str(q["id"])))
+		for b in homes.slice(0, maxi(2, homes.size() / 6)):
+			if rect.intersects(Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))):
+				out.append(b)
 	return out
 
 

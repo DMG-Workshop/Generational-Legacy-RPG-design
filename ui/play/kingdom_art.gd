@@ -75,10 +75,10 @@ static func mark(c: CanvasItem, d: GameDynasty, id: String, foot: Vector2, s: fl
 	crown(c, foot, s, not GameKingdom.rules(d, id))
 	if GameWatch.threatened(d, id):
 		var r := maxf(5.0, s * 0.8)
-		var at := foot + Vector2(maxf(5.0, s * 0.75) + r * 0.6, 0)
+		var at := foot - Vector2(maxf(5.0, s * 0.75) + r * 0.6, 0)   # (the name is on the other side)
 		var ink := Color(0.1, 0.08, 0.14)
 		c.draw_rect(Rect2(at + Vector2(-2.0, -r * 2.0 - 1.0), Vector2(4.0, r * 2.0 + 2.0)), ink)
-		var flag := PackedVector2Array([at + Vector2(0, -r * 2.0), at + Vector2(r * 1.5, -r * 1.45), at + Vector2(0, -r * 0.9)])
+		var flag := PackedVector2Array([at + Vector2(0, -r * 2.0), at + Vector2(-r * 1.5, -r * 1.45), at + Vector2(0, -r * 0.9)])
 		c.draw_colored_polygon(flag, Color(0.93, 0.2, 0.16))
 		flag.append(flag[0])
 		c.draw_polyline(flag, ink, 1.5)

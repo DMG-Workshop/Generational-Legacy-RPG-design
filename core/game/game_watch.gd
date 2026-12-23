@@ -140,7 +140,10 @@ static func captain_name(d: GameDynasty, h: Dictionary) -> String:
 	var i := absi(hash([d.seed_value, "watch_captain", h["id"], int(of(h)["captain"])]))
 	var given: Array = GameData.names["given"]
 	var sur: Array = GameData.names["surnames"]
-	return "%s %s" % [given[i % given.size()], sur[(i / 97) % sur.size()]]
+	var name := str(sur[(i / 97) % sur.size()])
+	if name == d.dynasty_name:   # (no kin of the house)
+		name = str(sur[(i / 97 + 1) % sur.size()])
+	return "%s %s" % [given[i % given.size()], name]
 
 
 ## Why nothing of a town's watch can be changed now, "" when it can.
@@ -228,8 +231,9 @@ static func raise_error(d: GameDynasty, id: String) -> String:
 		return GameKingdom.text("busy")
 	if int(w["grade"]) >= data()["grades"].size() - 1:
 		return text("raise_top")
-	if int(w["paid"]) < _n("watch", "train_years"):
-		return text("raise_wait", {"n": GameText.num(_n("watch", "train_years") - int(w["paid"])), "grade": grade(int(w["grade"]) + 1)["one"]})
+	var wait := _n("watch", "train_years") - int(w["paid"])
+	if wait > 0:
+		return text("raise_wait_one" if wait == 1 else "raise_wait", {"n": GameText.num(wait), "grade": grade(int(w["grade"]) + 1)["one"]})
 	return _can_pay(d, h, raise_gold(d, h))
 
 

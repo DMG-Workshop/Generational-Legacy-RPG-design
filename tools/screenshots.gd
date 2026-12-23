@@ -50,6 +50,7 @@ const SHOTS := [
 	["house", DESKTOP, false, "house"],
 	["trials", DESKTOP, false, "trials"],
 	["kingdom", DESKTOP, false, "held:kingdom"],
+	["kingdom_watch", DESKTOP, false, "told:kingdom"],
 	["looks", DESKTOP, false, "looks"],
 	["skill_tree", DESKTOP, false, "skills"],
 	["chronicle", DESKTOP, false, "chronicle"],
@@ -67,6 +68,7 @@ const SHOTS := [
 	["lake", DESKTOP, false, "lake"],
 	["gate", DESKTOP, false, "gate"],
 	["gate_held", DESKTOP, false, "held:gate"],
+	["gate_host", DESKTOP, false, "host:gate"],
 	["cave_mouth", DESKTOP, false, "mouth"],
 	["town_25d", DESKTOP, false, "world25d"],
 	["gate_25d", DESKTOP, false, "world25d_gate"],
@@ -99,7 +101,13 @@ const SHOTS := [
 const LOOK_SHOTS := [
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
+	["kingdom_watch_phone", PHONE, true, "told:kingdom"],
 	["gate_held_25d", DESKTOP, false, "held:world25d_gate"],
+	["gate_host_25d", DESKTOP, false, "host:world25d_gate"],
+	["town_fallen", DESKTOP, false, "fallen:town"],
+	["town_fallen_25d", DESKTOP, false, "fallen:world25d"],
+	["kingdom_host", DESKTOP, false, "host:kingdom"],
+	["town_host_event", DESKTOP, false, "host:event_kept"],
 	["world_map_held", DESKTOP, false, "held:worldmap"],
 	["world_map_held_25d", DESKTOP, false, "held:worldmap25d"],
 	["jobs", DESKTOP, false, "jobs"],
@@ -256,6 +264,7 @@ var app: Node
 var d: GameDynasty
 var kept := false      # (look-only, `kept:` before a shot's screen) a wolf and an ogre were sent along and come into the interior with the heir
 var held := false      # the shot's house holds towns (`held:<screen>`)
+var town_trouble := "" # and what is the matter in one of them (`told:<screen>`: one is told of, the heir in that town; `host:<screen>`: a host before its gate; `fallen:<screen>`: it has just fallen)
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
 
@@ -368,8 +377,9 @@ func _shoot(shot: Array) -> Image:
 		what = what.trim_prefix("oldsave:")
 	kept = what.begins_with("kept:")
 	what = what.trim_prefix("kept:")
-	held = what.begins_with("held:")   # the house holds towns (GameKingdom)
-	what = what.trim_prefix("held:")
+	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") else ""
+	held = what.begins_with("held:") or town_trouble != ""   # the house holds towns (GameKingdom)
+	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:")
 	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
@@ -393,6 +403,12 @@ func _shoot(shot: Array) -> Image:
 		if held:
 			_hold_towns()
 		await _screen(what)
+		if town_trouble == "host" and app.current != null and "sb" in app.current:
+			_meet_host(app.current)
+		if town_trouble == "fallen" and app.current != null and "sb" in app.current:   # before one of the boarded doors
+			app.current.sb.heir = (GameTownGuard.scars_in(d, Rect2i(0, 0, 2000, 2000))[0]["door"] as Vector2i) + Vector2i(4, 6)
+			app.current._warm_figures()
+			app.current._process(0.0)
 	var cur: Node = app.current
 	if cur != null and "view3d" in cur and cur.view3d != null:
 		cur.view3d.finish()   # (the 2.5D view streams in over a few frames: the shot shows it whole)
@@ -458,7 +474,24 @@ func _game() -> void:
 	d.heir.equipment["armor"] = "chainmail"
 
 
-## The house holds Hearthmere, calm and paying, and Ironford, near its end, and courts Brinehaven, where the heir stands.
+## The host has come down the road to the gate nearest the heir and the watch is at blows with it (GameTownGuard).
+func _meet_host(scr: Control) -> void:
+	scr.sb.heir = aim_gate("hearthmere")["inner"]
+	scr.sb.standoff = {}   # (begun, perhaps, at the gate nearest to where the heir was set down first)
+	for i in 400:
+		scr.sb.creatures = []
+		scr.sb.rest_until = INF
+		scr.sb.step(1)
+		if str(scr.sb.standoff.get("phase", "")) == "clash" and int(scr.sb.standoff["t"]) == 4:
+			break
+	scr.sb.creatures = []
+	scr._warm_figures()
+	scr._process(0.0)
+	scr.queue_redraw()
+	scr.overlay.queue_redraw()
+
+
+## The house holds Hearthmere, calm and paying with a watch, and Ironford, near its end with a host gathering, and courts Brinehaven, where the heir stands.
 func _hold_towns() -> void:
 	d.world.year = 40.0
 	for id in ["hearthmere", "ironford", "brinehaven"]:
@@ -471,8 +504,14 @@ func _hold_towns() -> void:
 		at.merge({"kind": "town", "since": 12 if id == "hearthmere" else 31, "paid": 3000, "homes": GameKingdom.homes_of(t), "order": 66 if id == "hearthmere" else 14, "low": 0 if id == "hearthmere" else 1,
 			"tax": "fair" if id == "hearthmere" else "high", "share": 25, "chest": 420, "feast": -1})
 		GameKingdom._put(d, "holdings", GameKingdom.holdings(d) + [at])
+	d.kingdom_gen = GameKingdom.CURRENT
+	GameWatch._write(GameKingdom.holding(d, "hearthmere"), {"n": 7, "grade": 1, "paid": 2, "captain": 28, "lost": 40 if town_trouble == "fallen" else -1})
+	GameWatch._put_threat(d, "hearthmere" if town_trouble in ["host", "told"] else "ironford", "bandits", "", 110, 39 if town_trouble == "host" else 40, 40 if town_trouble == "host" else -1, 40 if town_trouble == "host" else -1)
+	if town_trouble == "host":
+		GameEvents.begin(d, "town_invasion", "kingdom")
+		d.pending_event.merge({"place": "hearthmere", "town": "Hearthmere", "foe": GameWatch.host(d)}, true)
 	d.bloodline["crest"] = {"shape": "round", "field": "azure", "charge": "star"}
-	d.world.visit("brinehaven")
+	d.world.visit("hearthmere" if town_trouble in ["host", "told"] else "brinehaven")
 	d.world.weather_id = "clear"   # (arriving rolled its own)
 
 
@@ -688,6 +727,8 @@ func _screen(what: String) -> void:
 			d.killer_id = "wolf"
 			d.killer_info = {"id": "wolf", "name": "Elite Wolf", "level": 21, "con": "hard"}
 			d._die("slain in battle")
+			app.show_state()
+		"event_kept":   # (look-only: `host:event_kept`) the event of a host before a town
 			app.show_state()
 		"event":
 			GameEvents.begin(d, "elven_wardens")

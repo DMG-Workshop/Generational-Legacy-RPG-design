@@ -36,19 +36,19 @@ static func smoke() -> Texture2D:
 			for x in 16:
 				var off := absf(float(x) - mid) / r
 				if off < 1.0:
-					img.set_pixel(x, y, Color(0.24 + 0.2 * up, 0.23 + 0.2 * up, 0.25 + 0.2 * up, (1.0 - off * off) * 0.72 * (1.0 - up * 0.85)))
+					img.set_pixel(x, y, Color(0.3 + 0.35 * up, 0.29 + 0.35 * up, 0.31 + 0.35 * up, (1.0 - off * off) * 0.95 * (1.0 - up * 0.8)))
 		_smoke = ImageTexture.create_from_image(img)
 	return _smoke
 
 
 ## One building from above; `at` is the screen's corner of the tile before its door.
 static func paint_scar(c: CanvasItem, b: Dictionary, at: Vector2, cell: float, dim: Color) -> void:
-	c.draw_texture_rect(boards(), Rect2(at + Vector2(0, -cell * 0.92), Vector2(cell, cell * 0.9)), false, dim)
-	c.draw_texture_rect(smoke(), Rect2(at + Vector2(cell * _side(b), -cell * 4.6 - _drift(b) * cell), Vector2(cell * 1.6, cell * 3.2)), false, dim)
+	c.draw_texture_rect(boards(), Rect2(at + Vector2(-cell * 0.3, -cell * 1.6), Vector2(cell * 1.6, cell * 1.5)), false, dim)
+	c.draw_texture_rect(smoke(), Rect2(at + Vector2(cell * _side(b), -cell * 7.0 - _drift(b) * cell), Vector2(cell * 2.4, cell * 4.8)), false, dim)
 
 
 static func _side(b: Dictionary) -> float:
-	return -1.6 if absi(hash(str(b["id"]))) % 2 == 0 else 0.9
+	return -2.2 if absi(hash(str(b["id"]))) % 2 == 0 else 0.9
 
 
 static func _drift(b: Dictionary) -> float:
@@ -60,6 +60,6 @@ static func props(d: GameDynasty, view: Rect2i, tint: Color) -> Array:
 	var out: Array = []
 	for b in GameTownGuard.scars_in(d, view):
 		var door: Vector2i = b["door"]
-		out.append({"key": "scar_%s" % b["id"], "kind": "scar", "tex": boards(), "x": float(door.x) + 0.5, "z": float(door.y) + 0.06, "h": 1.0, "tint": tint})
-		out.append({"key": "smoke_%s" % b["id"], "kind": "scar", "tex": smoke(), "x": float(door.x) + 1.3 + _side(b), "z": float(door.y) - 0.6, "y": 2.0, "h": 3.2, "tint": tint})
+		out.append({"key": "scar_%s" % b["id"], "kind": "scar", "tex": boards(), "x": float(door.x) + 0.5, "z": float(door.y) + 0.06, "h": 1.6, "tint": tint})
+		out.append({"key": "smoke_%s" % b["id"], "kind": "scar", "tex": smoke(), "x": float(door.x) + 1.3 + _side(b), "z": float(door.y) - 0.6, "y": 2.4, "h": 5.0, "tint": tint})
 	return out

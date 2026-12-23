@@ -55,7 +55,7 @@ static func row(p: Control, h: Dictionary) -> void:
 			p._button(_t("decide"), func(): _decide(p), "", "Decide_" + key)
 		else:
 			_bad(p, _t("threat_card", {"who": who, "town": h["name"], "pct": p._pct(GameWatch.threat_odds(d))}), "Threat_" + key)
-			p._reason(_t("threat_tip", {"pct": p._pct(GameWatch.threat_odds(d))}))
+			p._reason(_t("threat_tip"))
 	if p._open == id:
 		_buttons(p, h, key)
 
