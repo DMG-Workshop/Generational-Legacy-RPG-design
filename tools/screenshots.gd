@@ -22,6 +22,7 @@ const Diff := preload("res://tools/screenshot_diff.gd")
 const ShopPanel := preload("res://ui/play/shop_panel.gd")
 const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
 const HousePanel := preload("res://ui/play/house_panel.gd")
+const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
 const TrialsPanel := preload("res://ui/play/trials_panel.gd")
 const RealmsPanel := preload("res://ui/play/realms_panel.gd")
 const LooksPanel := preload("res://ui/play/looks_panel.gd")
@@ -48,6 +49,7 @@ const SHOTS := [
 	["map", DESKTOP, false, "map"],
 	["house", DESKTOP, false, "house"],
 	["trials", DESKTOP, false, "trials"],
+	["kingdom", DESKTOP, false, "held:kingdom"],
 	["looks", DESKTOP, false, "looks"],
 	["skill_tree", DESKTOP, false, "skills"],
 	["chronicle", DESKTOP, false, "chronicle"],
@@ -64,6 +66,7 @@ const SHOTS := [
 	["river", DESKTOP, false, "river"],
 	["lake", DESKTOP, false, "lake"],
 	["gate", DESKTOP, false, "gate"],
+	["gate_held", DESKTOP, false, "held:gate"],
 	["cave_mouth", DESKTOP, false, "mouth"],
 	["town_25d", DESKTOP, false, "world25d"],
 	["gate_25d", DESKTOP, false, "world25d_gate"],
@@ -94,6 +97,11 @@ const SHOTS := [
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["ring", DESKTOP, false, "ring"],
+	["kingdom_phone", PHONE, true, "held:kingdom"],
+	["gate_held_25d", DESKTOP, false, "held:world25d_gate"],
+	["world_map_held", DESKTOP, false, "held:worldmap"],
+	["world_map_held_25d", DESKTOP, false, "held:worldmap25d"],
 	["jobs", DESKTOP, false, "jobs"],
 	["jobs_25d", DESKTOP, false, "world25d_jobs"],
 	["life_house", DESKTOP, false, "life_house"],
@@ -247,6 +255,7 @@ const WILDS_SPOTS := {
 var app: Node
 var d: GameDynasty
 var kept := false      # (look-only, `kept:` before a shot's screen) a wolf and an ogre were sent along and come into the interior with the heir
+var held := false      # the shot's house holds towns (`held:<screen>`)
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
 
@@ -359,6 +368,8 @@ func _shoot(shot: Array) -> Image:
 		what = what.trim_prefix("oldsave:")
 	kept = what.begins_with("kept:")
 	what = what.trim_prefix("kept:")
+	held = what.begins_with("held:")   # the house holds towns (GameKingdom)
+	what = what.trim_prefix("held:")
 	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
@@ -379,6 +390,8 @@ func _shoot(shot: Array) -> Image:
 		_game()
 		if kept:
 			_send_beasts()
+		if held:
+			_hold_towns()
 		await _screen(what)
 	var cur: Node = app.current
 	if cur != null and "view3d" in cur and cur.view3d != null:
@@ -443,6 +456,24 @@ func _game() -> void:
 	d.journal.clear()
 	d.heir.equipment["weapon"] = "steel_sword"
 	d.heir.equipment["armor"] = "chainmail"
+
+
+## The house holds Hearthmere, calm and paying, and Ironford, near its end, and courts Brinehaven, where the heir stands.
+func _hold_towns() -> void:
+	d.world.year = 40.0
+	for id in ["hearthmere", "ironford", "brinehaven"]:
+		var t := GameKingdom.town(d, id)
+		var at := {"id": id, "name": t["name"], "x": t["x"], "z": t["z"], "arch": t["arch"]}
+		if id == "brinehaven":
+			at.merge({"gifts": 30, "year": 40, "given": 10, "deeds": 15, "service": 41})
+			GameKingdom._put(d, "regard", [at])
+			continue
+		at.merge({"kind": "town", "since": 12 if id == "hearthmere" else 31, "paid": 3000, "homes": GameKingdom.homes_of(t), "order": 66 if id == "hearthmere" else 14, "low": 0 if id == "hearthmere" else 1,
+			"tax": "fair" if id == "hearthmere" else "high", "share": 25, "chest": 420, "feast": -1})
+		GameKingdom._put(d, "holdings", GameKingdom.holdings(d) + [at])
+	d.bloodline["crest"] = {"shape": "round", "field": "azure", "charge": "star"}
+	d.world.visit("brinehaven")
+	d.world.weather_id = "clear"   # (arriving rolled its own)
 
 
 func _screen(what: String) -> void:
@@ -592,7 +623,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -764,8 +795,8 @@ func _screen(what: String) -> void:
 			if tab_node is ScrollContainer:
 				(tab_node as ScrollContainer).scroll_vertical = 100000   # down to the Market
 			await _frames(2)
-		"shop", "map", "house", "trials", "looks", "skills", "chronicle", "tavern", "board":
-			var cls = {"shop": ShopPanel, "map": MapPanel, "house": HousePanel, "trials": TrialsPanel, "looks": LooksPanel, "skills": SkillTreePanel, "chronicle": ChroniclePanel, "tavern": TavernPanel, "board": BoardPanel}[what]
+		"shop", "map", "house", "trials", "looks", "skills", "chronicle", "tavern", "board", "kingdom":
+			var cls = {"shop": ShopPanel, "map": MapPanel, "house": HousePanel, "trials": TrialsPanel, "looks": LooksPanel, "skills": SkillTreePanel, "chronicle": ChroniclePanel, "tavern": TavernPanel, "board": BoardPanel, "kingdom": KingdomPanel}[what]
 			if _arg("panel", "") != "":   # (look-only) another panel in the "looks" shot: panel=craft or panel=heirlooms
 				cls = {"craft": CraftPanel, "heirlooms": HeirloomPanel}[_arg("panel", "")]
 				GameCraft.add_material(d, "iron", 6)
@@ -1068,7 +1099,7 @@ func _open_world(what: String) -> void:
 		while GameCarry.pace(d.heir) < 1.25:
 			d.heir.inventory.append("iron_mace")
 		d.heir.gear_wear = {"steel_sword": 50, "plate_armor": 20, "sunblade": 60}
-	var town := what in ["town", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
+	var town := what in ["town", "ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived"]
 	var spot := Vector2i(160, 296) if town else Vector2i(143, 206)   # (an old save's authored map: the market square, and open ground by the river)
 	if d.world_gen > 0:   # a new game's world: aimed through the data, not by authored coordinates
 		spot = aim_outdoors(d)
@@ -1246,6 +1277,10 @@ func _open_world(what: String) -> void:
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+	if what == "ring":   # (look-only) the panel ring up, in the middle of the screen
+		scr._radial_open(true)
+		scr._radial.sticky = true
+		await _frames(2)
 	if what == "gearworn":
 		scr._refresh_panes()
 		scr._refresh_status()

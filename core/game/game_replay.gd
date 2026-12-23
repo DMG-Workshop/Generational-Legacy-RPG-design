@@ -309,6 +309,7 @@ static func fingerprint(d: GameDynasty) -> String:
 	saved.erase("town_gen")
 	saved.erase("world_gen")
 	saved.erase("far_gen")
+	saved.erase("kingdom_gen")
 	return (JSON.stringify(saved, "", true) + "|" + str(d.rng.state)).sha256_text().substr(0, 16)
 
 

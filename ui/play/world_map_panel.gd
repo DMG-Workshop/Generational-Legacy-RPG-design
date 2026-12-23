@@ -20,6 +20,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
 const WorldMap3D := preload("res://ui/play/world_map3d.gd")
+const KingdomArt := preload("res://ui/play/kingdom_art.gd")
 const PLAN_MS := 12   # how long a frame spends finding a walk's route (GameWalkTrip.more)
 
 var dynasty: GameDynasty
@@ -345,6 +346,8 @@ class MapCanvas extends Control:
 				var col: Color = Kit.ACCENT if bool(m["visited"]) else Kit.dim()
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5, Vector2(mpx, mpx)), ink)
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5 + Vector2.ONE, Vector2(mpx, mpx) - Vector2(2, 2)), col)
+			if GameKingdom.holds(d, str(m["id"])):   # a town of the house's own
+				KingdomArt.crown(self, at + Vector2(0, -mpx * 1.15), mpx)
 			if bool(m["here"]):
 				draw_arc(at, mpx * 1.4, 0.0, TAU, 20, Color.WHITE, 2.0)
 			if str(m["id"]) == panel.selected:
@@ -456,6 +459,8 @@ class MapCanvas extends Control:
 			var visited := bool(m["visited"])
 			if kind == "town":
 				_house(at, mpx, ink)
+				if GameKingdom.holds(panel.dynasty, str(m["id"])):
+					KingdomArt.crown(self, at + Vector2(0, -mpx * 1.15), mpx)
 			elif kind == "dungeon":
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5, Vector2(mpx, mpx)), ink)
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5 + Vector2.ONE, Vector2(mpx, mpx) - Vector2(2, 2)), Kit.ACCENT if visited else Kit.dim())
@@ -549,6 +554,8 @@ class MapCanvas extends Control:
 			if str(m["id"]) == panel.selected:
 				draw_arc(at, mpx * 2.2, 0.0, TAU, 28, Kit.ACCENT, 3.0)
 			if bool(m["known"]):
+				if GameKingdom.holds(d, str(m["id"])):
+					KingdomArt.crown(self, at + Vector2(0, -m3.half_w_px(WorldMap3D.icon_of(m)) - 2.0), mpx)
 				var lp := at + Vector2(m3.half_w_px(WorldMap3D.icon_of(m)) + 3.0, 4.0)
 				draw_string_outline(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
 				draw_string(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
@@ -1100,6 +1107,7 @@ func _card_town() -> void:
 	var title := PanelSkin.label(_skin, GameWorldMap.text("card_title", {"name": info["name"], "kind": info["kind"]}), 18, Kit.ACCENT)
 	title.name = "CardTitle"
 	col.add_child(title)
+	_held_line(col, selected)
 	var dist_text := GameWorldMap.text("card_here", {"heir": dynasty.heir.name, "name": info["name"]}) if bool(info["here"]) and not GameWorldGen.is_nowhere(heir_tile) \
 		else GameWorldMap.text("card_distance", {"distance": GameTravel.distance(int(info["tiles"]), str(info["dir"])), "heir": dynasty.heir.name})
 	var dist := PanelSkin.label(_skin, dist_text, 15, Kit.TEXT)
@@ -1349,6 +1357,13 @@ func _chart_far(b: Vector2i) -> void:
 	_show_selection()
 
 
+## A town of the house's own says so on its card (nothing for any other).
+func _held_line(col: Control, id: String) -> void:
+	var h := GameKingdom.holding(dynasty, id)
+	if not h.is_empty():
+		_line(col, GameKingdom.text("map_note", {"order": GameText.num(int(h["order"])), "word": GameKingdom.order_word(int(h["order"]))}), "CardHeld", 15, Kit.TEXT)
+
+
 ## The card of a far place: its name and kind, whether the family has been there, how far, and what can be done from here.
 func _card_far() -> void:
 	var m := GameFarTravel.mark(dynasty, selected_far)
@@ -1359,6 +1374,7 @@ func _card_far() -> void:
 	var from := _from()
 	var at := Vector2i(int(m["x"]), int(m["z"]))
 	_line(col, GameFarTravel.text("far_title", {"name": m["name"], "kind": GameFarTravel.kind_name(str(m["kind"]))}), "CardTitle", 18, Kit.ACCENT)
+	_held_line(col, selected_far)
 	_line(col, GameFarTravel.text("far_distance", {"distance": GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at)), "heir": dynasty.heir.name}), "CardDistance")
 	_line(col, GameFarTravel.text("far_known" if bool(m["visited"]) else ("far_charted" if bool(m["charted"]) else "far_unknown")), "CardState", 15, Kit.dim())
 	var keys := _keys(col)

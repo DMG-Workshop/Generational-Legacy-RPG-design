@@ -21,6 +21,7 @@
     { "id": "family_waits", "advisor": "keeper", "when": ["family_matter"], "text": "The family waits on your word. Hear them before time answers for you (Bloodline)." },
     { "id": "war_sides", "advisor": "marshal", "when": ["war_open", "no_war_side"], "text": "War has broken out. Choose a side and fight for it, or keep out of it (Saga)." },
     { "id": "plague_here", "advisor": "steward", "when": ["plague_here"], "text": "Plague is in this town. Cure it for the church's favour, or move on (Saga)." },
+    { "id": "town_angry", "advisor": "steward", "when": ["town_angry"], "text": "One of our towns is angry. Lower its tax or hold a feast, or it will leave us (Kingdom)." },
     { "id": "treat_injury", "advisor": "marshal", "when": ["injured"], "text": "That wound will not mend by itself. A temple can treat some injuries (Life)." },
     { "id": "ease_strain", "advisor": "keeper", "when": ["strained"], "text": "Your nerve is fraying, {name}. Take up a hobby or seek counsel (Life)." },
     { "id": "stolen_back", "advisor": "loremaster", "when": ["heirloom_stolen"], "text": "Thieves have our heirloom. Go where they fled and take it back (Saga)." },
@@ -31,6 +32,7 @@
     { "id": "motto", "advisor": "keeper", "when": ["no_motto", "second_generation"], "text": "Our house has no motto. Give it words to live by (Bloodline)." },
     { "id": "art", "advisor": "loremaster", "when": ["can_make_art"], "text": "You have mastered your craft. Make one of your feats a Legacy Art (Life)." },
     { "id": "mentor", "advisor": "keeper", "when": ["can_mentor"], "text": "Your children are growing. Spend a year teaching one of them (Life)." },
+    { "id": "town_trusts", "advisor": "steward", "when": ["town_trusts"], "text": "A town trusts us enough to sell its charter. Go there with the gold (Kingdom)." },
     { "id": "step_down", "advisor": "steward", "when": ["old", "no_advisor"], "text": "You grow old, {name}. You could step down and advise your heir (Life)." },
     { "id": "walk_world", "advisor": "loremaster", "when": ["hunted", "second_generation"], "text": "There is more beyond the hunting grounds. Walk the world and see what waits there." }
   ],

@@ -74,10 +74,28 @@ func test_geometry() -> void:
 
 func test_data() -> void:
 	ok(RadialMenu.validate().is_empty(), "the ring's data checks: %s" % str(RadialMenu.validate()))
+	# the ring fits: no box over another, each with its whole label, none off a desktop's screen or a small one's, and the hint clear of them
+	var slot := Vector2(RadialMenu.setting("slot_w"), RadialMenu.setting("slot_h"))
+	var list: Array = RadialMenu.data()["items"]
+	var font := ThemeDB.fallback_font
+	for bounds: Vector2 in [Vector2(1280, 720), Vector2(844, 390)]:
+		var mid_at := RadialMenu.fit(bounds * 0.5, bounds)
+		var hint_w := 0.0
+		for k in RadialMenu.data()["text"]:
+			hint_w = maxf(hint_w, font.get_string_size(RadialMenu.text(k).format({"key": "BracketRight", "ok": "Cross", "back": "Circle"}), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
+		var boxes: Array = [Rect2(mid_at + Vector2(-hint_w * 0.5 - 6.0, RadialMenu.setting("dead_radius") + RadialMenu.HINT_GAP), Vector2(hint_w + 12.0, 24.0))]
+		for i in list.size():
+			var box := Rect2(RadialMenu.slot_at(mid_at, i, list.size(), RadialMenu.setting("radius")) - slot * 0.5, slot)
+			ok(Rect2(Vector2.ZERO, bounds).encloses(box), "%s is on a screen of %s" % [list[i]["id"], bounds])
+			ok(not boxes.any(func(b): return (b as Rect2).intersects(box)), "%s is clear of the others (%s)" % [list[i]["id"], bounds])
+			boxes.append(box)
+	for it in list:
+		ok(font.get_string_size(str(it["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x <= slot.x - 4.0, "%s fits its box" % it["label"])
 	ok(WorldInput.validate().is_empty(), "the input data checks: %s" % str(WorldInput.validate()))
 	ok(WorldInput.keys_of("world_cam_up") == ["Kp 8"] and WorldInput.keys_of("world_cam_left") == ["Kp 4"], "the look keys are on the numpad")
 	ok(WorldInput.key_owner("J") == "world_panel_journal" and WorldInput.key_owner("K") == "world_panel_skills", "so J and K are panels")
 	ok(WorldInput.key_owner("F3") == "world_panel_trials", "F3 is the Trials panel")
+	ok(WorldInput.key_owner("F5") == "world_panel_kingdom" and RadialMenu.data()["items"].any(func(it): return str(it["id"]) == "kingdom"), "F5 is the Kingdom panel, and it is on the ring")
 	ok(RadialMenu.data()["items"].any(func(it): return str(it["id"]) == "trials"), "and the Trials panel is on the ring")
 	ok(WorldInput.keys_of("world_radial") == ["Tab"] and WorldInput.keys_of("world_menu") == ["F10"], "Tab is the ring and F10 the menu")
 	for it in RadialMenu.data()["items"]:
@@ -124,7 +142,7 @@ func test_keys() -> void:
 	var app: Node = both[0]
 	var map: Node = both[1]
 	ok(map is SandboxScreen, "the open world is up")
-	for pair in [[KEY_C, "figure_pane"], [KEY_B, "pack_pane"], [KEY_H, "house_panel"], [KEY_L, "chronicle_panel"], [KEY_K, "skill_tree_panel"], [KEY_G, "shop_panel"], [KEY_F3, "trials_panel"]]:
+	for pair in [[KEY_C, "figure_pane"], [KEY_B, "pack_pane"], [KEY_H, "house_panel"], [KEY_L, "chronicle_panel"], [KEY_K, "skill_tree_panel"], [KEY_G, "shop_panel"], [KEY_F3, "trials_panel"], [KEY_F4, "spell_panel"], [KEY_F5, "kingdom_panel"]]:
 		map._unhandled_input(_key(pair[0]))
 		await _frames(2)
 		ok(_has_pane(map, pair[1]), "%s opens %s" % [OS.get_keycode_string(pair[0]), pair[1]])
@@ -246,10 +264,10 @@ func test_ring() -> void:
 	await _frames(2)
 	ok(_ring(map) == null and not _has_pane(map, "pack_pane") and not _has_pane(map, "figure_pane"), "a click on nothing closes it too")
 	ok(not map._modal_open(), "and the world goes on")
-	# the last item, the Trials, opens from the ring too
+	# the Trials, near the end, opens from the ring too
 	map._unhandled_input(_key(KEY_TAB))
 	map._radial_down_ms -= 1000
-	_ring(map).hover = RadialMenu.data()["items"].size() - 1
+	_ring(map).hover = RadialMenu.data()["items"].map(func(it): return str(it["id"])).find("trials")
 	map._unhandled_input(_key(KEY_TAB, false))
 	await _frames(3)
 	ok(_ring(map) == null and _has_pane(map, "trials_panel"), "letting go on the Trials opens the Trials panel")

@@ -170,9 +170,10 @@ static func price(d: GameDynasty, shop_id: String, e: Dictionary) -> int:
 	var markup := float(def(shop_id).get("markup", 1.0))
 	match str(e["kind"]):
 		"item":
-			return maxi(1, int(round(float(GameItems.item_def(str(e["id"])).get("price", 0)) * markup * GameItems.price_mult(d))))
+			return GameKingdom.fair_price(d, maxi(1, int(round(float(GameItems.item_def(str(e["id"])).get("price", 0)) * markup * GameItems.price_mult(d)))), func(): return best_price(d, str(e["id"])))
 		"material":
-			return maxi(1, int(round(unit_price(str(e["id"])) * int(e["n"]) * markup * float(setting("bundle_markup")) * GameItems.price_mult(d))))
+			return GameKingdom.fair_price(d, maxi(1, int(round(unit_price(str(e["id"])) * int(e["n"]) * markup * float(setting("bundle_markup")) * GameItems.price_mult(d)))),
+				func(): return best_material_price(d, str(e["id"])) * int(e["n"]))
 		"animal":
 			return GameFarm.price(str(e["id"]))
 		"mount":
@@ -274,6 +275,24 @@ static func buys(shop_id: String, id: String) -> bool:
 static func sell_price(d: GameDynasty, shop_id: String, id: String) -> int:
 	var v := float(GameItems.item_def(id).get("price", 0)) * GameData.enemy_scale(d.gen) * float(def(shop_id)["buy"]) * GameSubclass.perk(d.heir, "sell_mult")
 	return maxi(1, int(round(v / ((1.0 + d.echo_total("infamy")) * GameFactions.town_mult(d, "price")))))
+
+
+## The most any shop would pay for an item, or for one of a material (0 when none buys it): no price in a town of the house's own goes
+## below it (GameKingdom.fair_price).
+static func best_price(d: GameDynasty, id: String) -> int:
+	var best := GameItems.sell_price(d, id)
+	for s in data()["shops"]:
+		if buys(str(s["id"]), id):
+			best = maxi(best, sell_price(d, str(s["id"]), id))
+	return best
+
+
+static func best_material_price(d: GameDynasty, material: String) -> int:
+	var best := 0
+	for s in data()["shops"]:
+		if buys_material(str(s["id"]), material):
+			best = maxi(best, material_sell_price(d, str(s["id"]), material))
+	return best
 
 
 ## The pack items a shop would buy, each once.

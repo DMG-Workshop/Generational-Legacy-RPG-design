@@ -81,11 +81,11 @@ func test_remap() -> void:
 	_fresh()
 	var before := _key_events("world_dig")
 	ok(WorldInput.keys_of("world_dig") == WorldInput.data()["actions"]["world_dig"]["keys"], "with nothing changed an action has the data's keys")
-	var r := WorldInput.remap("world_dig", 0, "F5")
-	ok(bool(r["ok"]) and str(r["text"]).contains("F5"), "a free key can be given to an action: %s" % r["text"])
-	ok(WorldInput.keys_of("world_dig")[0] == "F5", "and it is the action's key now")
-	ok(_key_events("world_dig").has("F5") and not _key_events("world_dig").has(before[0]), "and the engine's input map has it at once, and not the old one")
-	ok(WorldInput.key_owner("F5") == "world_dig" and WorldInput.key_owner(before[0]) == "", "the old key is free again")
+	var r := WorldInput.remap("world_dig", 0, "F12")
+	ok(bool(r["ok"]) and str(r["text"]).contains("F12"), "a free key can be given to an action: %s" % r["text"])
+	ok(WorldInput.keys_of("world_dig")[0] == "F12", "and it is the action's key now")
+	ok(_key_events("world_dig").has("F12") and not _key_events("world_dig").has(before[0]), "and the engine's input map has it at once, and not the old one")
+	ok(WorldInput.key_owner("F12") == "world_dig" and WorldInput.key_owner(before[0]) == "", "the old key is free again")
 	# adding a key
 	var n := (WorldInput.keys_of("world_dig") as Array).size()
 	var add := WorldInput.remap("world_dig", n, "F6")
@@ -95,7 +95,7 @@ func test_remap() -> void:
 	# reset
 	var rs := WorldInput.reset("world_dig")
 	ok(bool(rs["ok"]) and WorldInput.keys_of("world_dig") == WorldInput.data()["actions"]["world_dig"]["keys"] and _key_events("world_dig") == before, "reset gives the data's keys back, in the input map too")
-	WorldInput.remap("world_dig", 0, "F5")
+	WorldInput.remap("world_dig", 0, "F12")
 	WorldInput.remap("world_build", 0, "U")
 	WorldInput.reset_all()
 	ok(WorldInput.overrides().is_empty() and _key_events("world_dig") == before, "reset all clears every change")
@@ -110,10 +110,10 @@ func test_refusals() -> void:
 	ok(WorldInput.keys_of("world_dig")[0] == mine, "and nothing changed")
 	ok(not WorldInput.remap("world_dig", 0, "Escape")["ok"] and str(WorldInput.remap("world_dig", 0, "Escape")["text"]).contains("kept to cancel"), "the reserved key is refused as reserved")
 	ok(not WorldInput.remap("world_dig", 0, "NoSuchKey")["ok"], "a key the engine does not know is refused")
-	ok(not WorldInput.remap("world_nothing", 0, "F5")["ok"], "an unknown action is refused")
-	ok(not WorldInput.remap("world_dig", 9, "F5")["ok"], "a slot beyond the next free one is refused")
+	ok(not WorldInput.remap("world_nothing", 0, "F12")["ok"], "an unknown action is refused")
+	ok(not WorldInput.remap("world_dig", 9, "F12")["ok"], "a slot beyond the next free one is refused")
 	var full := WorldInput.keys_of("world_dig").size()
-	for k in ["F5", "F9", "F10", "F11"]:
+	for k in ["F12", "F9", "F10", "F11"]:
 		var slot := (WorldInput.keys_of("world_dig") as Array).size()
 		WorldInput.remap("world_dig", slot, k)
 	ok((WorldInput.keys_of("world_dig") as Array).size() <= int(WorldInput.setting("max_keys")), "an action holds no more than max_keys: %d" % (WorldInput.keys_of("world_dig") as Array).size())
@@ -124,12 +124,12 @@ func test_refusals() -> void:
 
 func test_saved() -> void:
 	_fresh()
-	WorldInput.remap("world_dig", 0, "F5")
-	ok(UiSettings.stored("keys", {}).get("world_dig", []) == ["F5"], "the change is in settings.cfg")
+	WorldInput.remap("world_dig", 0, "F12")
+	ok(UiSettings.stored("keys", {}).get("world_dig", []) == ["F12"], "the change is in settings.cfg")
 	WorldInput.forget_overrides()
-	ok(WorldInput.keys_of("world_dig") == ["F5"], "and is read back the next time")
+	ok(WorldInput.keys_of("world_dig") == ["F12"], "and is read back the next time")
 	WorldInput.install()
-	ok(_key_events("world_dig").has("F5"), "and installed from the file")
+	ok(_key_events("world_dig").has("F12"), "and installed from the file")
 	_fresh()
 	ok(WorldInput.keys_of("world_dig") == WorldInput.data()["actions"]["world_dig"]["keys"], "with no file, the data's keys")
 
@@ -138,18 +138,18 @@ func test_clean() -> void:
 	_fresh()
 	var build_key: String = WorldInput.data()["actions"]["world_build"]["keys"][0]
 	var raw := {
-		"world_dig": ["F5", "NoSuchKey", "Escape", 7, "F5", "F6", "F7", "F8"],
+		"world_dig": ["F12", "NoSuchKey", "Escape", 7, "F12", "F6", "F7", "F8"],
 		"world_nothing": ["Q"],
 		"world_build": "not a list",
 		"world_cancel": [],
 		"world_interact": [build_key],
 	}
 	var c := WorldInput.clean_overrides(raw)
-	ok(c.get("world_dig", []) == ["F5", "F6", "F7"], "dig keeps its good keys, in order, once each, up to max_keys: %s" % str(c.get("world_dig")))
+	ok(c.get("world_dig", []) == ["F12", "F6", "F7"], "dig keeps its good keys, in order, once each, up to max_keys: %s" % str(c.get("world_dig")))
 	ok(not c.has("world_nothing") and not c.has("world_build") and not c.has("world_cancel"), "an unknown action, a non-list and an empty list are dropped")
 	ok(not c.has("world_interact"), "a key an untouched action keeps by default is not up for grabs")
 	ok(WorldInput.clean_overrides("junk").is_empty() and WorldInput.clean_overrides(null).is_empty() and WorldInput.clean_overrides([]).is_empty(), "something that is not a table is nothing")
-	var clash := WorldInput.clean_overrides({"world_dig": ["F5"], "world_interact": ["F5"]})
+	var clash := WorldInput.clean_overrides({"world_dig": ["F12"], "world_interact": ["F12"]})
 	var first: String = WorldInput.actions()[mini(WorldInput.actions().find("world_dig"), WorldInput.actions().find("world_interact"))]
 	ok(clash.size() == 1 and clash.has(first), "a key given to two actions stays with the first in the data's order (%s)" % first)
 	# a settings file with that damage loads and plays
@@ -158,7 +158,7 @@ func test_clean() -> void:
 	cf.save(UiSettings.path)
 	WorldInput.forget_overrides()
 	WorldInput.install()
-	ok(_key_events("world_dig").has("F5") and not _key_events("world_dig").has("Escape"), "the installed map has the good keys only")
+	ok(_key_events("world_dig").has("F12") and not _key_events("world_dig").has("Escape"), "the installed map has the good keys only")
 	for action in WorldInput.actions():
 		ok(not _key_events(action).is_empty() or (WorldInput.data()["actions"][action].get("keys", []) as Array).is_empty(), "%s still has a key" % action)
 
@@ -229,11 +229,11 @@ func test_panel() -> void:
 	await process_frame
 	ok(panel.waiting == "world_dig" and (panel.find_child("Change_world_dig", true, false) as Button).text.contains("Press"), "Change waits for a key and says so")
 	var ev := InputEventKey.new()
-	ev.keycode = KEY_F5
+	ev.keycode = KEY_F12
 	ev.pressed = true
 	panel._input(ev)
 	await process_frame
-	ok(WorldInput.keys_of("world_dig")[0] == "F5" and panel.waiting == "", "the next key is the action's key: %s" % panel.said.text)
+	ok(WorldInput.keys_of("world_dig")[0] == "F12" and panel.waiting == "", "the next key is the action's key: %s" % panel.said.text)
 	ok(not (panel.find_child("Reset_world_dig", true, false) as Button).disabled, "and Reset opens")
 	# a clash says so and keeps waiting
 	panel.find_child("Change_world_dig", true, false).pressed.emit()
@@ -250,7 +250,7 @@ func test_panel() -> void:
 	esc.pressed = true
 	panel._input(esc)
 	await process_frame
-	ok(panel.waiting == "" and WorldInput.keys_of("world_dig")[0] == "F5", "Escape stops waiting and changes nothing")
+	ok(panel.waiting == "" and WorldInput.keys_of("world_dig")[0] == "F12", "Escape stops waiting and changes nothing")
 	(panel.find_child("Reset_world_dig", true, false) as Button).pressed.emit()
 	await process_frame
 	ok(WorldInput.overrides().is_empty(), "Reset on a row gives its keys back")

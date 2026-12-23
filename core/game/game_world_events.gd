@@ -43,6 +43,8 @@ static func mult(d: GameDynasty, key: String) -> float:
 	var m := 1.0 if id == "" else float(event(id).get("effects", {}).get(key, 1.0))
 	if not d.saga.is_empty():   # towns grown, a plague, a war's holds, an office, a patron god (GameSaga); 1 for a house with none
 		m *= GameSaga.mult(d, key)
+	if not d.kingdom.is_empty():   # a town of the house's own (GameKingdom); 1 in any other
+		m *= GameKingdom.mult(d, key)
 	return m
 
 

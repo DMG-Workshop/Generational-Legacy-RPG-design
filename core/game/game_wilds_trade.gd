@@ -61,7 +61,7 @@ static func _mark_sold(d: GameDynasty, lm: Dictionary, key: String) -> void:
 
 ## The price of a ware: the item's price times the trade's markup and the world's prices.
 static func price_of(d: GameDynasty, item: String) -> int:
-	return maxi(1, int(round(float(GameItems.item_def(item).get("price", 0)) * float(GameWilds.setting("markup")) * GameItems.price_mult(d))))
+	return GameKingdom.fair_price(d, maxi(1, int(round(float(GameItems.item_def(item).get("price", 0)) * float(GameWilds.setting("markup")) * GameItems.price_mult(d)))), func(): return GameShops.best_price(d, item))
 
 
 ## What the trader has for sale now, less what the family has bought: [{key, id, price}] (the generated wares, then the find).

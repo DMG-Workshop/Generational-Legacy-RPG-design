@@ -28,6 +28,7 @@ const AgeEndPanel := preload("res://ui/play/age_end_panel.gd")
 const FrontierPanel := preload("res://ui/play/frontier_panel.gd")
 const BeastsPanel := preload("res://ui/play/beasts_panel.gd")
 const EstatePanel := preload("res://ui/play/estate_panel.gd")
+const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
 const LooksPanel := preload("res://ui/play/looks_panel.gd")
 const LootPanel := preload("res://ui/play/loot_panel.gd")
 const Cooldown := preload("res://ui/play/autopilot_cooldown.gd")
@@ -450,6 +451,8 @@ func _build_actions() -> void:
 	beasts.tooltip_text = "Study the kept creatures' temperaments, enter them in shows and races, bond a familiar, and hunt the season's migrations."
 	var estate := _act("Estate", func(): _open(EstatePanel))
 	estate.tooltip_text = "Family businesses, caravans, servants, gardens, the vault, a will, the market ledger and house decoration."
+	var kingdom := _act(GameKingdom.text("button"), func(): _open(KingdomPanel))
+	kingdom.tooltip_text = GameKingdom.text("button_tip")
 	var saga := _act("Saga", func(): _open(SagaPanel))
 	saga.tooltip_text = "A nemesis, the Long Blade, the oracle, old ruins, towns, plague, war, offices and a patron god."
 	var blood := _act("Bloodline", func(): _open(BloodlinePanel))

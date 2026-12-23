@@ -170,7 +170,7 @@ static func price_mult(d: GameDynasty) -> float:
 
 
 static func price(d: GameDynasty, id: String) -> int:
-	return maxi(1, int(round(float(item_def(id).get("price", 0)) * price_mult(d))))
+	return GameKingdom.fair_price(d, maxi(1, int(round(float(item_def(id).get("price", 0)) * price_mult(d)))), func(): return GameShops.best_price(d, id))
 
 
 ## What a merchant pays for an item: a fraction of its value, less for an infamous house.
