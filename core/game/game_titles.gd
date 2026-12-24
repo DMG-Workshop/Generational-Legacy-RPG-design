@@ -14,7 +14,7 @@ extends RefCounted
 
 ## What a condition may count, by the names the data uses.
 const STATS := ["level", "battles_won", "kills", "gold", "children", "clean_streak", "age", "age_share", "party", "gen",
-	"age_number", "bosses_slain", "house_hall", "house_yard", "world_year", "feats", "spells", "heirlooms"]
+	"age_number", "bosses_slain", "house_hall", "house_yard", "world_year", "feats", "spells", "heirlooms", "crowned"]
 const KINDS := ["personal", "house"]
 ## The condition keys that name one test, besides the combinators all, any and not.
 const TESTS := ["stat", "boss", "boss_by_heir", "flag", "trait", "class", "race", "family", "achievement", "faction", "trials_realm"]
@@ -94,6 +94,8 @@ static func stat(d: GameDynasty, key: String) -> float:
 			return float(h.spells.size())
 		"heirlooms":
 			return float(d.heirlooms.size())
+		"crowned":
+			return 1.0 if GameCrown.crowned(d) else 0.0
 	return 0.0
 
 

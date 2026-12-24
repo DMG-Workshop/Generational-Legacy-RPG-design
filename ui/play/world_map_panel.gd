@@ -321,6 +321,7 @@ class MapCanvas extends Control:
 		var mpx := float(GameWorldMap.setting("marker_px"))
 		var font := ThemeDB.fallback_font
 		var ink := Color(0.1, 0.08, 0.14)
+		KingdomArt.realm(self, d, _tile)
 		if v.is_home():
 			for l in GameTraffic.map_links(d):   # the roads out of the places the family has been to, under the markers, and the house's own
 				var ra := _at(GameWorldMap.cell_of(int(l["ax"]), int(l["az"])))
@@ -542,6 +543,7 @@ class MapCanvas extends Control:
 		m3.sync_marks(GameTravel.pin_tile(d) if GameTravel.has_pin(d) else GameTravel.NONE)
 		draw_rect(Rect2(Vector2.ZERO, size), WorldMap3D._rgb(WorldMap3D.setting("background")))
 		draw_texture_rect(m3.texture(), m3.picture_rect(), false)
+		KingdomArt.realm(self, d, _tile)
 		var mpx := float(GameWorldMap.setting("marker_px"))
 		var font := ThemeDB.fallback_font
 		var ink := Color(0.1, 0.08, 0.14)
@@ -1362,6 +1364,9 @@ func _held_line(col: Control, id: String) -> void:
 		var more := GameWatch.map_note(dynasty, h)   # a host gathering against it, or holding it
 		if more != "":
 			_line(col, more, "CardThreat", 15, Kit.bad())
+	var realm := GameCrown.map_note(dynasty, id)   # what it is in the realm: its capital, sworn to it, or held back from the heir
+	if realm != "":
+		_line(col, realm, "CardRealm", 15, Kit.bad() if GameCrown.is_back(dynasty, id) else Kit.ACCENT)
 	var pact := GameLeague.map_note(dynasty, id)   # a town the house deals with
 	if pact != "":
 		_line(col, pact, "CardPact", 15, Kit.TEXT)

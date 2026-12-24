@@ -83,6 +83,7 @@
     "why_order_high": "the place is content: {n}",
     "why_order_low": "the place is restless: {n}",
     "why_road": "a road is near: {n}",
+    "why_law": "the law keeps the roads open: {n}",
     "home": "Build a home ({gold} gold, {timber} timber, {stone} stone)",
     "home_chest": "The town chest pays the gold; the timber and stone come from the family's stores.",
     "home_purse": "{heir}'s purse pays the gold; the timber and stone come from the family's stores.",

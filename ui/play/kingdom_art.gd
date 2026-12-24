@@ -50,10 +50,10 @@ static func flies(d: GameDynasty, p: Dictionary) -> bool:
 
 
 ## The banner over a gate tower whose picture fills `tower`, from above: its foot on the battlements.
-static func paint(c: CanvasItem, d: GameDynasty, tower: Rect2, tint: Color) -> void:
+static func paint(c: CanvasItem, d: GameDynasty, tower: Rect2, tint: Color, big: float = 1.0) -> void:
 	var tex := banner(d)
 	var px := tower.size.x / 16.0
-	c.draw_texture_rect(tex, Rect2(tower.position + Vector2(6.0, 6.0 - float(H)) * px, Vector2(W, H) * px), false, tint)
+	c.draw_texture_rect(tex, Rect2(tower.position + Vector2(6.0, 6.0 - float(H) * big) * px, Vector2(W, H) * px * big), false, tint)
 
 
 ## The banners on the towers in `view` for the 2.5D picture, as its props (`y` lifts one to the tower's top).
@@ -65,8 +65,47 @@ static func props(d: GameDynasty, view: Rect2i, tint: Color) -> Array:
 	for p in GameWalls.pieces_in(view):
 		if flies(d, p):
 			out.append({"key": "house_%d_%d" % [int(p["x"]), int(p["z"])], "kind": "house_banner", "tex": banner(d), "x": float(int(p["x"])) + 0.5, "z": float(int(p["z"])) + 0.5,
-				"y": top - 0.1, "h": float(H) / 16.0, "tint": tint})
+				"y": top - 0.1, "h": float(H) / 16.0 * grand(d, p), "tint": tint})
 	return out
+
+
+## The realm on the world map (GameCrown.realm), under the marks: a wash of the house's colour round each of its towns with a line about it, a
+## fainter one round a sworn town, and the realm's name over the capital. `at_tile` puts a tile on the picture, flat or in relief. At most a
+## dozen circles, and nothing at all without a crown.
+static func realm(c: Control, d: GameDynasty, at_tile: Callable) -> void:
+	if not d.kingdom.has("crown"):
+		return
+	var tint: Dictionary = GameCrown.data()["tint"]
+	var col := field_color(d)
+	var reach := int(float(tint["radius"]) * float(GameWorldGen.home_size()))
+	var named := Vector2.INF
+	for t in GameCrown.realm(d):
+		var tile := Vector2i(int(t["x"]), int(t["z"]))
+		var at: Vector2 = at_tile.call(tile)
+		var r := maxf(15.0, at.distance_to(at_tile.call(tile + Vector2i(reach, 0))))
+		var flat := clampf(at.distance_to(at_tile.call(tile + Vector2i(0, reach))) / r, 0.35, 1.0)   # (a circle lies down on the relief)
+		if not Rect2(Vector2.ZERO, c.size).grow(r).has_point(at):
+			continue
+		var own := not bool(t["sworn"])
+		c.draw_set_transform(at, 0.0, Vector2(1.0, flat))
+		c.draw_circle(Vector2.ZERO, r, Color(col, float(tint["alpha"]) * (1.0 if own else 0.5)))
+		c.draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(col.lightened(0.35), float(tint["edge"]) * (1.0 if own else 0.55)), 2.0 if own else 1.0)
+		if str(t["id"]) == GameCrown.capital(d):
+			named = at - Vector2(0, r * flat + 5.0)
+	c.draw_set_transform(Vector2.ZERO)
+	if named == Vector2.INF:
+		return
+	var font := ThemeDB.fallback_font
+	var name := GameCrown.name_of(d)
+	var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var pos := Vector2(clampf(named.x - w * 0.5, 4.0, maxf(4.0, c.size.x - w - 4.0)), clampf(named.y, 16.0, c.size.y - 6.0))
+	c.draw_string_outline(font, pos, name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0.1, 0.08, 0.14))
+	c.draw_string(font, pos, name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col.lightened(0.6))
+
+
+## How large the banner of a town is: half as large again over the capital of a realm.
+static func grand(d: GameDynasty, p: Dictionary) -> float:
+	return 1.5 if d.kingdom.has("crown") and GameCrown.capital(d) == str(p.get("town", p["p"])) else 1.0
 
 
 ## What stands over a town on the world map: the house's own (`mark`), or one it has a pact with (`clasp`); nothing over any other.

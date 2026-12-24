@@ -248,6 +248,16 @@
    }
   },
   {
+   "id": "crowned_house",
+   "name": "of the Crowned House",
+   "kind": "house",
+   "about": "Raise a crown over the house's towns.",
+   "when": {
+    "stat": "crowned",
+    "gte": 1
+   }
+  },
+  {
    "id": "house_second_age",
    "name": "Heir of the Second Age",
    "kind": "house",

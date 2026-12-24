@@ -188,6 +188,11 @@ static func timeline(d: GameDynasty) -> Array:
 		if not by_gen.has(gen):
 			by_gen[gen] = []
 		by_gen[gen].append({"gen": gen, "kind": "passed", "text": text("tl_passed", {"name": r.get("name", "")})})
+	var crowned := GameCrown.first_raised(d)   # the year the house became more than a house (GameCrown)
+	if crowned > 0:
+		if not by_gen.has(crowned):
+			by_gen[crowned] = []
+		by_gen[crowned].append({"gen": crowned, "kind": "crown", "text": GameCrown.text("timeline")})
 	var gens := by_gen.keys()
 	gens.sort()
 	var out: Array = []

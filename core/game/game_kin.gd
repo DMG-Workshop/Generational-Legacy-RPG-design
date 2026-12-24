@@ -96,6 +96,33 @@ static func candidate_note(d: GameDynasty, i: int) -> String:
 
 # ---------------------------------------------------------------- siblings (71) and hidden heirs (72)
 
+## The way `c`, a child of the house, takes when candidate `chosen` is named instead: promised (their own wedding is near), twin or parted (as
+## the player says of a twin: `bond`), against, helper, wanderer, or "" (they stay a rival, as GameGrudges makes them). Keyed dice, so it can be
+## asked before the choice (GameCrown.trial) and comes out the same.
+static func way(d: GameDynasty, chosen: int, c: GameHeir, bond: bool = true) -> String:
+	var heir_c: GameHeir = d.candidates[chosen]
+	var takes := GameFamilyDrama.takes_it(d, c, heir_c)   # what was between them (GameFamilyDrama; "" for a house without it)
+	if takes == "promised":
+		return takes
+	if c == twin_of(d, d.heir, heir_c):
+		return "twin" if bond else "parted"
+	if takes != "":
+		return takes
+	var r := GameBloodline.dice(d, ["sibling", c.id]).randf()
+	if r < float(GameBloodline.setting("helper_chance")):
+		return "helper"
+	return "wanderer" if r < float(GameBloodline.setting("helper_chance")) + float(GameBloodline.setting("wanderer_chance")) else ""
+
+
+## A passed-over relative (an entry of `d.rivals`) lets their grudge go and stands by the house (GameCrown: a town held back, and mended).
+static func stand_by(d: GameDynasty, rival: Dictionary) -> void:
+	_drop_rival(d, str(rival["name"]))
+	var kin := GameBloodline.list(d, "kin")
+	kin.append({"name": rival["name"], "race_id": rival["race_id"], "class_id": rival["class_id"], "gen": rival["gen"], "role": "helper"})
+	while kin.size() > int(GameBloodline.setting("kin_max")):
+		kin.pop_front()
+
+
 ## The succession screen has named candidate `chosen` (call after GameGrudges.note_passed_over, before choose_heir). Each other
 ## child of the house is given a way; a twin stays close when `bond` (else leaves at the strongest grudge). The dead heir may have
 ## left a hidden child. Returns the lines told.
@@ -104,39 +131,32 @@ static func note_siblings(d: GameDynasty, chosen: int, bond: bool = true) -> Arr
 	if d.state != "succession" or chosen < 0 or chosen >= d.candidates.size():
 		return out
 	var heir_c: GameHeir = d.candidates[chosen]
-	var twin := twin_of(d, d.heir, heir_c)
 	var kin := GameBloodline.list(d, "kin")
 	for i in d.candidates.size():
 		var c: GameHeir = d.candidates[i]
 		if i == chosen or not GameGrudges.is_child(c) or is_fostered(c):
 			continue
-		var role := ""
-		var takes := GameFamilyDrama.takes_it(d, c, heir_c)   # what was between them (GameFamilyDrama; "" for a house without it)
-		if takes == "promised":
-			_drop_rival(d, c.full_name())
-			continue
-		if c == twin:
-			if bond:
-				role = "twin"
-				out.append(GameBloodline.text("twin_bonded", {"name": c.name, "heir": heir_c.name}))
-			else:
+		var role := way(d, chosen, c, bond)
+		match role:
+			"promised":
+				_drop_rival(d, c.full_name())
+				continue
+			"parted":
 				_set_grudge(d, c.full_name(), GameHall.setting("grudge_max"))
 				out.append(GameBloodline.text("twin_parted", {"name": c.name}))
 				continue
-		elif takes == "against":
-			_set_grudge(d, c.full_name(), GameHall.setting("grudge_max"))
-			out.append(GameFamilyDrama.text("sibling_against", {"name": c.name, "heir": heir_c.name}))
-			continue
-		elif takes == "helper":
-			role = "helper"
-			out.append(GameFamilyDrama.text("sibling_stands", {"name": c.name, "heir": heir_c.name}))
-		else:
-			var r := GameBloodline.dice(d, ["sibling", c.id]).randf()
-			if r < float(GameBloodline.setting("helper_chance")):
-				role = "helper"
-				out.append(GameBloodline.text("kin_becomes_helper", {"name": c.name}))
-			elif r < float(GameBloodline.setting("helper_chance")) + float(GameBloodline.setting("wanderer_chance")):
-				role = "wanderer"
+			"against":
+				_set_grudge(d, c.full_name(), GameHall.setting("grudge_max"))
+				out.append(GameFamilyDrama.text("sibling_against", {"name": c.name, "heir": heir_c.name}))
+				continue
+			"twin":
+				out.append(GameBloodline.text("twin_bonded", {"name": c.name, "heir": heir_c.name}))
+			"helper":
+				if GameFamilyDrama.takes_it(d, c, heir_c) == "helper":
+					out.append(GameFamilyDrama.text("sibling_stands", {"name": c.name, "heir": heir_c.name}))
+				else:
+					out.append(GameBloodline.text("kin_becomes_helper", {"name": c.name}))
+			"wanderer":
 				out.append(GameBloodline.text("kin_becomes_wanderer", {"name": c.name}))
 		if role == "":
 			continue   # stays a rival, as GameGrudges made them

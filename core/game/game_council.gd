@@ -11,7 +11,7 @@ const PATH := "res://data/ui/council.json"
 const PREDICATES := ["wounded", "can_found_family", "debt_overdue", "claim_waiting", "family_matter", "war_open", "no_war_side", "plague_here",
 	"injured", "strained", "heirloom_stolen", "nemesis_open", "legend_here", "idle_gold", "no_house", "no_ambition", "hunted",
 	"no_motto", "second_generation", "can_make_art", "can_mentor", "old", "no_advisor", "town_angry", "town_trusts",
-	"town_threatened", "town_taken", "ally_asks", "ally_ready"]
+	"town_threatened", "town_taken", "town_held_back", "ally_asks", "ally_ready", "crown_ready"]
 
 static var _cache: Dictionary = {}
 
@@ -121,6 +121,10 @@ static func holds(d: GameDynasty, p: String) -> bool:
 			return not GameWatch.threat(d).is_empty()
 		"town_taken":
 			return GameKingdom.holdings(d).any(func(t): return GameWatch.occupied(t))
+		"town_held_back":
+			return not GameCrown.back(d).is_empty()
+		"crown_ready":
+			return not GameKingdom.holdings(d).is_empty() and GameCrown.raise_error(d) == ""
 		"ally_asks":
 			return GameLeague.waiting(d) != ""
 		"ally_ready":

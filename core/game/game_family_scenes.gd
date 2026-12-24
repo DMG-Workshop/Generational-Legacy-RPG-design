@@ -46,6 +46,21 @@ static func keep_wedding(d: GameDynasty, id: String) -> Dictionary:
 	return {"ok": true, "lines": lines}
 
 
+## The coronation of a crowned house's heir (GameCrown.raise; ui/play/coronation_scene.gd): {title, caption, lines, cast}, the heir first and
+## those who stand by the throne after: the spouse and the grown children at home. {} for a house with no crown. It changes nothing.
+static func coronation(d: GameDynasty) -> Dictionary:
+	if d.heir == null or not GameCrown.crowned(d):
+		return {}
+	var kin: Array = [d.heir.spouse] if d.heir.spouse != null else []
+	kin += GameFamilyDrama.at_home(d).filter(func(c): return GameFamilyDrama.is_grown(d, c)).slice(0, 5)
+	var vals := {"heir": d.heir.name, "name": GameCrown.name_of(d), "capital": GameCrown.town_name(d, GameCrown.capital(d)), "law": GameCrown.law(d)["name"], "names": ", ".join(kin.map(func(u): return u.name))}
+	var lines: Array = [GameCrown.text("scene_line", vals)]
+	if not kin.is_empty():
+		lines.append(GameCrown.text("scene_kin_one" if kin.size() == 1 else "scene_kin", vals))
+	lines.append(GameCrown.text("scene_law", vals))
+	return {"title": GameCrown.text("scene_title", vals), "caption": GameCrown.text("scene_caption", vals), "lines": lines, "cast": [d.heir] + kin}
+
+
 ## One child's choices, each {id, label, blurb}: only those the child can use (a hidden trait to wake, a curse to quiet).
 static func child_options(c: GameHeir) -> Array:
 	var out: Array = []

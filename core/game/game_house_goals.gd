@@ -11,6 +11,7 @@ extends RefCounted
 
 const PATH := "res://data/dynasty/goals.json"
 const NEED_KINDS := ["faction", "count"]
+const OWN := ["holdings", "crown"]   # counts of the kingdom, asked for here only: the towns held, and 1 while a crown is worn
 const CONTESTS := ["legend", "town", "guild"]
 
 static var _cache: Dictionary = {}
@@ -79,7 +80,7 @@ static func pick(d: GameDynasty, id: String) -> Dictionary:
 	var base := {}
 	for n in g["needs"]:
 		if str(n["what"]) == "count":
-			base[str(n["count"])] = GameAchievements.count(d, str(n["count"]))
+			base[str(n["count"])] = count(d, str(n["count"]))
 	d.house_goals["active"] = {"id": id, "gen": d.gen, "base": base, "base_legends": d.slain_bosses.keys(), "claimed": []}
 	var line := text("picked", {"heir": d.heir.name, "name": str(g["name"])})
 	d._say(line)
@@ -99,6 +100,16 @@ static func drop(d: GameDynasty) -> Dictionary:
 
 # ---------------------------------------------------------------- progress
 
+## One count about the dynasty: the milestones' (GameAchievements), or one of the kingdom's.
+static func count(d: GameDynasty, key: String) -> float:
+	match key:
+		"holdings":
+			return float(GameKingdom.holdings(d).size())
+		"crown":
+			return 1.0 if GameCrown.crowned(d) else 0.0
+	return GameAchievements.count(d, key)
+
+
 ## How far one need is: {share (0 to 1), text}.
 static func need_progress(d: GameDynasty, a: Dictionary, n: Dictionary) -> Dictionary:
 	if str(n["what"]) == "faction":
@@ -117,7 +128,7 @@ static func need_progress(d: GameDynasty, a: Dictionary, n: Dictionary) -> Dicti
 		var b: Variant = a.get("base", {}).get(key, 0.0)
 		base = float(b) if typeof(b) in [TYPE_INT, TYPE_FLOAT] else 0.0
 	var goal_n := float(n["goal"])
-	var got := clampf(GameAchievements.count(d, key) - base, 0.0, goal_n)
+	var got := clampf(count(d, key) - base, 0.0, goal_n)
 	return {"share": clampf(got / goal_n, 0.0, 1.0),
 		"text": text("need_count", {"label": str(data()["labels"].get(key, key)), "have": GameText.num(int(got)), "goal": GameText.num(int(goal_n))})}
 
@@ -288,7 +299,7 @@ static func load_state(v: Variant) -> Dictionary:
 		if typeof(a.get("base")) == TYPE_DICTIONARY:
 			for k in a["base"]:
 				var n: Variant = a["base"][k]
-				if str(k) in GameAchievements.COUNTS and typeof(n) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(n)):
+				if str(k) in GameAchievements.COUNTS + OWN and typeof(n) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(n)):
 					base[str(k)] = float(n)
 		var legends: Array = []
 		if typeof(a.get("base_legends")) == TYPE_ARRAY:
@@ -347,7 +358,7 @@ static func validate() -> Array:
 					elif int(GameFactions.data()["ranks"][ranks.find(str(n["rank"]))]["min"]) <= 0:
 						bad.append("goal %s: the rank '%s' is not one a house climbs to" % [id, n["rank"]])
 				else:
-					if str(n.get("count", "")) not in GameAchievements.COUNTS:
+					if str(n.get("count", "")) not in GameAchievements.COUNTS + OWN:
 						bad.append("goal %s: '%s' is not something the house counts" % [id, n.get("count", "")])
 					if typeof(n.get("goal")) not in [TYPE_INT, TYPE_FLOAT] or float(n["goal"]) <= 0.0:
 						bad.append("goal %s: a count need needs a goal above 0" % id)

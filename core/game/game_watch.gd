@@ -130,9 +130,9 @@ static func _pay(d: GameDynasty, n: int, g: int, captain: bool) -> int:
 	return 0 if base <= 0.0 else GameKingdom._gold(d, base)
 
 
-## What a holding's watch costs a year.
+## What a holding's watch costs a year, less what the law of the realm takes off it (GameCrown).
 static func wages(d: GameDynasty, h: Dictionary) -> int:
-	return _pay(d, int(of(h)["n"]), int(of(h)["grade"]), int(of(h)["captain"]) >= 0)
+	return roundi(float(_pay(d, int(of(h)["n"]), int(of(h)["grade"]), int(of(h)["captain"]) >= 0)) * GameCrown.wage_mult(d))
 
 
 ## How many people of a grade make a full watch for a town (more add nothing).
@@ -432,7 +432,7 @@ static func _roll(d: GameDynasty, y: int, told: Array) -> void:
 	var dice: RandomNumberGenerator = null
 	for h in GameKingdom.holdings(d):
 		var c := chance(h, y)
-		if c <= 0.0 or y - int(h["since"]) < _n("invasion", "grace"):
+		if c <= 0.0 or y - int(h["since"]) < _n("invasion", "grace") or GameCrown.is_back(d, str(h["id"])):   # (no host against a town held back: one trouble at a time)
 			continue
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([d.seed_value, "invasion", h["id"], y])
@@ -600,6 +600,8 @@ static func _held(d: GameDynasty, h: Dictionary, how: String) -> Array:
 	var by := _n("outcome", "held_order")
 	h["order"] = clampi(int(h["order"]) + by, 0, 100)
 	_write(h, {"bought": 0})
+	if how == "led":
+		GameCrown.note_led(d)
 	var out := [{"t": text(how, {"town": h["name"], "heir": d.heir.name, "who": GameKingdom.sentence(host(d)), "order": GameText.num(by)}), "k": "good"}]
 	return out + _settle(d, int(GameRivals.setting("raid_held_feel")), {"kind": "town", "held": true, "led": how == "led"})
 

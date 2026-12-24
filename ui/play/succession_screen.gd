@@ -108,6 +108,10 @@ func _card(i: int, c: GameHeir, width: float) -> Control:
 		var wl := _wrapped(Kit.label(leaves, 14, Kit.bad()))
 		wl.name = "WillNote"
 		v.add_child(wl)
+	for line in GameCrown.foretell(d, i):   # what the governors of a crowned house would do, whoever would hold a town back first
+		var gl := _wrapped(Kit.label(str(line["text"]), 14, Kit.bad() if bool(line["bad"]) else Kit.dim()))
+		gl.name = "RealmBack" if bool(line["bad"]) else "RealmNote"
+		v.add_child(gl)
 	v.add_child(_wrapped(Kit.label("Fate Value: %d%% (lifetime chance of major failure)" % int(round(c.fate_value * 100.0)), 15, Kit.bad() if c.fate_value > 0.2 else Kit.TEXT)))
 	v.add_child(_wrapped(Kit.label("Expected lifespan: ~%d years" % int(c.lifespan), 15)))
 	v.add_child(_wrapped(Kit.label(GameSkillTree.preview_text(d.heir, c), 14, Kit.dim())))
