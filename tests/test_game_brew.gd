@@ -102,6 +102,12 @@ func test_saving() -> void:
 	ok(not _fresh().to_dict().has("stores") or not _fresh().to_dict()["stores"].has("brewed"), "a house that has brewed nothing keeps no count")
 
 
+## The workshop's first Brew key, or null (the tab page the brews are on has the same name).
+func _brew_key(panel: Node) -> Button:
+	var keys := panel.find_children("Brew", "Button", true, false)
+	return keys[0] if not keys.is_empty() else null
+
+
 func test_panel() -> void:
 	var d := _fresh()
 	d.world.location = "whisperwood"
@@ -112,7 +118,7 @@ func test_panel() -> void:
 	panel.forge = "home"
 	root.add_child(panel)
 	await process_frame
-	var b: Button = panel.find_child("Brew", true, false)
+	var b := _brew_key(panel)
 	ok(b != null and not b.disabled, "the panel offers Brew at the family's forge")
 	var potions := d.heir.potions
 	if b != null:
@@ -125,6 +131,6 @@ func test_panel() -> void:
 	away.on_change = func(): pass
 	root.add_child(away)
 	await process_frame
-	var b2: Button = away.find_child("Brew", true, false)
+	var b2 := _brew_key(away)
 	ok(b2 != null and b2.disabled, "away from any forge the button is shut")
 	away.queue_free()
