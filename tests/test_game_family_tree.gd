@@ -155,10 +155,11 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
+## The words of a drawn tab, one line for each label.
 func _tab_text(panel: Node, tab: String) -> String:
 	for c in _all(panel):
-		if c is RichTextLabel and c.name == tab:
-			return (c as RichTextLabel).text
+		if c is ScrollContainer and c.name == tab:
+			return "\n".join(_all(c).filter(func(n): return n is Label).map(func(l): return l.text))
 	return ""
 
 

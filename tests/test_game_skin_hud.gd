@@ -176,7 +176,7 @@ func test_old_look() -> void:
 	var tip := TutorialTip.make({"text": "A tip.", "highlight": []}, 400.0, func(): pass)
 	map.add_child(tip)
 	await _frames(2)
-	ok(not (tip.get_theme_stylebox("panel") is StyleBoxTexture), "the tip strip keeps its old look")
+	ok(tip.get_theme_stylebox("panel") is StyleBoxTexture, "the tip strip is a parchment plate, on a touch screen too")
 	UiSettings.force_touch = -1
 	app.queue_free()
 	await _frames(2)

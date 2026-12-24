@@ -5,6 +5,7 @@ extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const SkinScreen := preload("res://ui/play/skin_screen.gd")
 const Clipboard := preload("res://ui/play/clipboard.gd")
 const FilePicker := preload("res://ui/play/file_picker.gd")
 const ReportEnv := preload("res://ui/play/report_env.gd")
@@ -20,6 +21,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_meta("back_close", func(): queue_free())
 	z_index = 100   # above the menu, battle or panel it was opened from
+	SkinScreen.apply(self, false)   # dressed like the menu it is opened from
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.7)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -33,17 +35,15 @@ func _ready() -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.style(Color("#1a1828"), 8, Kit.ACCENT))
 	p.custom_minimum_size = Vector2(minf(560.0, UiSettings.room(self).x - 24.0), 0)
 	center.add_child(p)
+	Kit.scroll_sheet(self, p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	var t := Kit.label("Report a problem", 22, Kit.ACCENT)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
+	top.add_child(Kit.scroll_title(self, "Report a problem"))
 	top.add_child(Kit.button("Back", func(): queue_free(), Vector2(100, 34)))
 	var never := Kit.label(GameReport.text("never_sent"), 15, Kit.TEXT)
 	never.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -4,6 +4,7 @@
 extends HFlowContainer
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 
 var _sig := ""
 
@@ -42,6 +43,7 @@ func _build(context: String, style: String) -> void:
 	Kit.clear(self)
 	var size := int(GamePadHints.setting("font_size"))
 	for h in GamePadHints.hints(context, style):
+		var skinned := UiSkin.screen_active(self)
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 4)
@@ -52,8 +54,15 @@ func _build(context: String, style: String) -> void:
 		box.content_margin_bottom = 1
 		box.content_margin_left = 7
 		box.content_margin_right = 7
-		badge.add_theme_stylebox_override("panel", box)
-		var g := Kit.label(str(h["glyph"]), size, Kit.ACCENT)
+		if skinned:   # a small parchment plate with the button's name in ink
+			var plate := UiSkin.plate_box(false).duplicate() as StyleBoxTexture
+			for side in ["left", "right", "top", "bottom"]:
+				plate.set("content_margin_" + side, maxf(float(box.get("content_margin_" + side)), 4.0 if side in ["top", "bottom"] else 7.0))
+			badge.add_theme_stylebox_override("panel", plate)
+			badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		else:
+			badge.add_theme_stylebox_override("panel", box)
+		var g := Kit.label(str(h["glyph"]), size, UiSkin.pal("ink") if skinned else Kit.ACCENT)
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.add_child(g)
 		row.add_child(badge)

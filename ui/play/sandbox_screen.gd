@@ -2968,7 +2968,7 @@ func _paint_tag_at(c: Control, at: Vector2, text: String) -> void:
 	var font := ThemeDB.fallback_font
 	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
 	var box := Rect2(at + Vector2(-sz.x * 0.5 - 6.0, -sz.y - 4.0), sz + Vector2(12.0, 6.0))
-	if skinned:
+	if UiSkin.screen_active(self):
 		c.draw_style_box(UiSkin.plate_box(true), box.grow(5.0))
 		c.draw_string(font, box.position + Vector2(6.0, sz.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiSkin.pal("ink"))
 	else:

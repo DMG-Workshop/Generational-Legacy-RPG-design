@@ -1,13 +1,13 @@
 ## The interface skin (docs/ART_DIRECTION.md; data/ui/skin.json): parchment panels with ink lines and gold studs, crimson ribbon
 ## titles, segmented bars, inset slots, a wooden frame and header, all made in code at one pixel size and drawn at whole multiples
-## with no smoothing. It skins the panes over the open world on a desktop-sized window (`active`); a touch screen or a compact
-## window keeps the older dark look, and so do the full-screen overlays. Every texture is built once and kept in `_memo`: a
+## with no smoothing. It skins the panes over the open world on a desktop-sized window and every window that covers the screen, on every
+## device (`active`: a parchment scroll, `window_box`). Every texture is built once and kept in `_memo`: a
 ## texture made while drawing and let go is freed before the frame shows, and draws white. Rendering only: no dynasty access.
 extends RefCounted
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PATH := "res://data/ui/skin.json"
-const PIECES := ["panel", "frame", "ribbon", "inset", "bar", "header", "plate", "badge", "button", "tab", "scroll"]
+const PIECES := ["panel", "frame", "ribbon", "inset", "bar", "header", "plate", "badge", "button", "tab", "scroll", "window"]
 const HUD_KEYS := ["slot_px", "glyph_pixels", "gap", "badge_size", "dim_alpha", "wash", "header_tile", "bar_y", "plate_text"]
 const PALETTE_KEYS := ["ink", "brown", "parch", "parch_hi", "parch_lo", "wood", "wood_hi", "wood_lo", "gold", "gold_dk", "gold_hi",
 		"crimson", "crimson_hi", "crimson_dk", "slot_bg", "slot_lo", "track", "bar_text", "ink_dim", "ink_good", "ink_bad", "ink_blue",
@@ -30,9 +30,25 @@ static func data() -> Dictionary:
 	return _cache
 
 
+static var _options := {}
+static var _options_of := ""   # the file, its revision and the frame `_options` was read in
+
+
+## One of the player's yes or no options (UiSettings.access_on), read from the settings file at most once a frame: the skin asks for
+## it with every colour, and a window of a hundred controls would read the file a thousand times.
+static func option(key: String) -> bool:
+	var now := "%s|%d|%d" % [UiSettings.path, UiSettings.revision, Engine.get_process_frames()]
+	if now != _options_of:
+		_options_of = now
+		_options = {}
+	if not _options.has(key):
+		_options[key] = UiSettings.access_on(key)
+	return _options[key]
+
+
 ## The palette the accessibility options pick: the high-contrast one or the standard one.
 static func variant() -> String:
-	return "high_contrast" if UiSettings.high_contrast() else "standard"
+	return "high_contrast" if option("high_contrast") else "standard"
 
 
 static func pal(key: String) -> Color:
@@ -47,10 +63,15 @@ static func piece(name: String) -> Dictionary:
 	return data()["pieces"][name]
 
 
-## Whether the skin is used for what is drawn under `host`: a panel opened as a pane (it carries the meta `pane`) on a window that is
-## wide and has a mouse. Anywhere else the older look stays.
+const SCROLL_META := "scroll_window"   # a window that is a parchment scroll over the screen (Kit.scroll_sheet)
+
+
+## Whether the skin is used for what is drawn under `host`: a window that is a scroll over the screen (any device), or a panel opened as
+## a pane (the meta `pane`) on a window that is wide and has a mouse.
 static func active(host: Control) -> bool:
-	return host != null and host.has_meta("pane") and not UiSettings.compact(host) and not UiSettings.touch()
+	if host == null:
+		return false
+	return host.has_meta(SCROLL_META) or (host.has_meta("pane") and not UiSettings.compact(host) and not UiSettings.touch())
 
 
 ## Whether the pieces over the open world (action bar, header, ring, thing menu) wear the skin: a wide window with a mouse. They are
@@ -64,11 +85,11 @@ static func hud(key: String) -> float:
 	return float(data()["hud"][key])
 
 
-## The pane a control is in, or null.
+## The pane or scroll window a control is in, or null.
 static func pane_of(n: Node) -> Control:
 	var p := n
 	while p != null:
-		if p is Control and p.has_meta("pane"):
+		if p is Control and (p.has_meta("pane") or p.has_meta(SCROLL_META)):
 			return p
 		p = p.get_parent()
 	return null
@@ -89,6 +110,23 @@ static func pixel() -> int:
 		if absf(screen - roundf(screen)) < 0.001:
 			return s
 	return base
+
+
+## Whether one UI unit is a whole number of screen pixels at the player's text size, so words can be drawn unsmoothed.
+static func whole_pixels() -> bool:
+	return is_equal_approx(UiSettings.get_scale(), roundf(UiSettings.get_scale()))
+
+
+## False where the art is drawn at double size (UI scales with a quarter in them: every phone at 125%): detail set close to words then
+## lies under them, so it is left out.
+static func fine() -> bool:
+	return pixel() <= 2
+
+
+## Words drawn at a part of a pixel lose whole rows with the skin's nearest filter: they are smoothed instead.
+static func smooth(n: Control) -> void:
+	if not whole_pixels() and n.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE:
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 ## The face a pane has: "parch" or "wood".
@@ -119,10 +157,11 @@ static func on_face(c: Color, face: String = "parch") -> Color:
 	var hex := "#" + c.to_html(false)
 	if m.has(hex):
 		return pal(str(m[hex]))
-	var bg := pal("parch" if face == "parch" else "wood")
+	var bg := pal("parch" if face == "parch" else ("slot_bg" if face == "slot" else "wood"))
+	var need := 7.0 if option("high_contrast") else 4.5
 	var out := c
 	for i in 16:
-		if contrast(out, bg) >= 4.5:
+		if contrast(out, bg) >= need:
 			break
 		out = out.darkened(0.12) if face == "parch" else out.lightened(0.12)
 	return out
@@ -170,9 +209,17 @@ static func _key(kind: String, extra: String) -> String:
 	return "%s|%s|%d|%s" % [kind, variant(), pixel(), extra]
 
 
+## The two colours of the paper's grain, light and dark; `strength` 1 is the palette's own, less is fainter (small print is read on it). The white
+## paper of high contrast has none.
+static func _grain(strength: float) -> Array:
+	if option("high_contrast"):
+		return [pal("parch"), pal("parch")]
+	return [pal("parch").lerp(pal("parch_hi"), strength), pal("parch").lerp(pal("parch_lo"), strength)]
+
+
 ## A panel: parchment with fibres, an inner bevel, a brown and an ink border and a gold stud in each corner.
-static func panel_tex(w: int, h: int) -> ImageTexture:
-	var k := _key("panel", "%d,%d" % [w, h])
+static func panel_tex(w: int, h: int, studs: bool = true) -> ImageTexture:
+	var k := _key("panel", "%d,%d,%s" % [w, h, studs])
 	if _memo.has(k):
 		return _memo[k]
 	var p := piece("panel")
@@ -181,13 +228,14 @@ static func panel_tex(w: int, h: int) -> ImageTexture:
 	var i := _img(lw, lh, pal("parch"))
 	var r := CosmeticRng.keyed("skin_panel_%d_%d" % [lw, lh])
 	var rate := float(p["speck"])
+	var grain := _grain(1.0 if fine() else float(piece("window")["speck_strength"]))
 	for y in lh:
 		for x in lw:
 			var q := r.randf()
 			if q < rate:
-				i.set_pixel(x, y, pal("parch_hi"))
+				i.set_pixel(x, y, grain[0])
 			elif q < rate * 2.0:
-				i.set_pixel(x, y, pal("parch_lo"))
+				i.set_pixel(x, y, grain[1])
 	var b := int(p["bevel"])
 	_rect(i, b, b, lw - 2 * b, 1, pal("parch_hi"))
 	_rect(i, b, b, 1, lh - 2 * b, pal("parch_hi"))
@@ -197,7 +245,7 @@ static func panel_tex(w: int, h: int) -> ImageTexture:
 	_ring(i, 0, pal("ink"))
 	var st := int(p["stud"])
 	var at := int(p["stud_at"])
-	for pt in [Vector2i(at, at), Vector2i(lw - at - st, at), Vector2i(at, lh - at - st), Vector2i(lw - at - st, lh - at - st)]:
+	for pt in ([Vector2i(at, at), Vector2i(lw - at - st, at), Vector2i(at, lh - at - st), Vector2i(lw - at - st, lh - at - st)] if studs else []):
 		_rect(i, pt.x, pt.y, st, st, pal("ink"))
 		_rect(i, pt.x + 1, pt.y + 1, st - 2, st - 2, pal("gold"))
 		i.set_pixel(pt.x + st - 2, pt.y + st - 2, pal("gold_dk"))
@@ -235,7 +283,7 @@ static func ribbon_tex(w: int, h: int) -> ImageTexture:
 	_rect(i, 1, 1, lw - 2, 1, pal("crimson_hi"))
 	_rect(i, 1, lh - 2, lw - 2, 1, pal("crimson_dk"))
 	var at := int(p["stitch_at"])
-	for x in range(at, lw - at, int(p["stitch_every"])):
+	for x in range(at, lw - at if fine() else 0, int(p["stitch_every"])):   # (at double size the stitches would run through the words)
 		i.set_pixel(x, at, pal("gold"))
 		i.set_pixel(x, lh - 1 - at, pal("gold"))
 	_ring(i, 0, pal("ink"))
@@ -363,6 +411,60 @@ static func scroll_tex(w: int, h: int) -> ImageTexture:
 			_rect(i, x + 1, top + 2, knob - 1, 1, pal("wood_hi"))
 	_rect(i, side + 1, roll, lw - side * 2 - 2, 1, pal("parch_lo"))   # the shade under the upper roll
 	return _keep(k, _tex(i))
+
+
+## A window's scroll, `roll` logical pixels to a roll (thin on a small window): the sheet with the fibres of a panel, a brown and an ink
+## edge, and at either end a rounded roll with a turned wooden knob and a gold band. Drawn as a nine patch (`window_box`), so one picture
+## serves a window of any size.
+static func window_tex(roll: int) -> ImageTexture:
+	var k := _key("window", str(roll))
+	if _memo.has(k):
+		return _memo[k]
+	var p := piece("window")
+	var knob := window_knob(roll)
+	var side := knob + 1
+	var tile := int(p["tile"])
+	var lw := 2 * (side + int(p["edge"])) + tile
+	var lh := 2 * (roll + 1) + tile
+	var i := _img(lw, lh, Color(0, 0, 0, 0))
+	_rect(i, side, 1, lw - side * 2, lh - 2, pal("ink"))
+	_rect(i, side + 1, 1, lw - side * 2 - 2, lh - 2, pal("brown"))
+	_rect(i, side + 2, 1, lw - side * 2 - 4, lh - 2, pal("parch"))
+	var r := CosmeticRng.keyed("skin_window")
+	var rate := float(p["speck"])
+	var grain := _grain(float(p["speck_strength"]))
+	for y in tile:
+		for x in range(side + 2, lw - side - 2):
+			var q := r.randf()
+			if q < rate:
+				i.set_pixel(x, roll + 1 + y, grain[0])
+			elif q < rate * 2.0:
+				i.set_pixel(x, roll + 1 + y, grain[1])
+	_rect(i, side + 1, roll, lw - side * 2 - 2, 1, pal("brown"))   # the shade the upper roll throws on the sheet
+	for top in [0, lh - roll]:
+		_rect(i, knob, top, lw - knob * 2, roll, pal("ink"))
+		for y in range(1, roll - 1):   # a cylinder lit from above: bright, plain, shaded, dark
+			var at := float(y) / float(maxi(1, roll - 1))
+			var c := pal("parch_hi") if at < 0.35 else (pal("parch") if at < 0.6 else pal("parch_lo"))
+			if roll >= 7 and y == roll - 2:
+				c = pal("brown")
+			_rect(i, knob + 1, top + y, lw - knob * 2 - 2, 1, c)
+		for x in [0, lw - knob - 1]:   # the knobs, a pixel shorter than the roll at either edge
+			var h := maxi(3, roll - 2)
+			_rect(i, x, top + 1, knob + 1, h, pal("ink"))
+			if h > 2:
+				_rect(i, x + 1, top + 2, knob - 1, h - 2, pal("wood"))
+				_rect(i, x + 1, top + 2, knob - 1, 1, pal("wood_hi"))
+				if h > 4:
+					_rect(i, x + 1, top + h - 1, knob - 1, 1, pal("wood_lo"))
+		for x in [knob + 1, lw - knob - 2]:   # a gold band where the paper meets the knob
+			_rect(i, x, top + 1, 1, maxi(1, roll - 2), pal("gold"))
+	return _keep(k, _tex(i))
+
+
+## How far a window's knobs stand out past its sheet, in logical pixels, for rolls of `roll`.
+static func window_knob(roll: int) -> int:
+	return clampi(roll - int(piece("window")["knob_less"]), 2, int(piece("window")["knob_max"]))
 
 
 ## A small ink badge for light text (a key, the gold in the header): ink with a wooden line inside it, a gold one when lit.
@@ -517,6 +619,14 @@ static func panel_box() -> StyleBoxTexture:
 	return _nine("panel", panel_tex(int(b[0]) * pixel(), int(b[1]) * pixel()), int(p["margin"]), [p["content"], p["content"]])
 
 
+## A card on a sheet of parchment (a chronicle section, an heir of the family tree): the panel without its corner studs, which would lie
+## under the words of so small a box.
+static func card_box() -> StyleBoxTexture:
+	var p := piece("panel")
+	var b: Array = p["base"]
+	return _nine("panel", panel_tex(int(b[0]) * pixel(), int(b[1]) * pixel(), false), int(p["margin"]), [p["content"], p["content"]], "card")
+
+
 static func frame_box() -> StyleBoxTexture:
 	var p := piece("frame")
 	var b: Array = p["base"]
@@ -545,6 +655,41 @@ static func scroll_box() -> StyleBoxTexture:
 	var p := piece("scroll")
 	var b: Array = p["base"]
 	return _nine("scroll", scroll_tex(int(b[0]) * pixel(), int(b[1]) * pixel()), int(p["margin"]), p["content"])
+
+
+## The scroll of a whole window as a nine patch. `reach`: how far (UI units) its rolls and knobs may be drawn outside the panel it is put
+## on, into the gap round it; `inner`: the panel's content margins. The rolls are as thick as the two leave room for (`roll_min` to
+## `roll_max`), so a window gains the scroll without its contents losing room. With no reach (a menu in a scrolling list, which would cut
+## it off) the content margins grow to clear the rolls. `ghost` is the same shape in shadow.
+static func window_box(reach: Vector2, inner: Vector2, ghost: bool = false) -> StyleBoxTexture:
+	var k := _key("box_window", "%s,%s,%s" % [reach, inner, ghost])
+	if _memo.has(k):
+		return _memo[k]
+	var p := piece("window")
+	var s := pixel()
+	var roll := clampi(int((reach.y + inner.y - 2.0) / float(s)), int(p["roll_min"]), int(p["roll_max"]))
+	var side := window_knob(roll) + 1 + int(p["edge"])
+	var sb := StyleBoxTexture.new()
+	sb.texture = window_tex(roll)
+	sb.texture_margin_left = side * s
+	sb.texture_margin_right = side * s
+	sb.texture_margin_top = (roll + 1) * s
+	sb.texture_margin_bottom = (roll + 1) * s
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	var out := Vector2(minf(reach.x, float(side * s)), minf(reach.y, float(roll * s)))
+	sb.expand_margin_left = out.x
+	sb.expand_margin_right = out.x
+	sb.expand_margin_top = out.y
+	sb.expand_margin_bottom = out.y
+	var clear := Vector2(float(side * s) - out.x + 2.0, float(roll * s) - out.y + 2.0)   # the words clear the edge and the rolls
+	sb.content_margin_left = maxf(inner.x, clear.x)
+	sb.content_margin_right = maxf(inner.x, clear.x)
+	sb.content_margin_top = maxf(inner.y, clear.y)
+	sb.content_margin_bottom = maxf(inner.y, clear.y)
+	if ghost:
+		sb.modulate_color = Color(0, 0, 0, float(data()["shadow"]["alpha"]))
+	return _keep(k, sb)
 
 
 static func badge_box(lit: bool = false) -> StyleBoxTexture:
@@ -602,8 +747,9 @@ static func button_focus() -> StyleBoxTexture:
 	var p: Dictionary = piece("button")["focus"]
 	var b: Array = p["base"]
 	var sb := _nine("focus", button_focus_tex(int(b[0]) * pixel(), int(b[1]) * pixel()), int(p["margin"]), [0, 0])
-	sb.draw_center = false
-	sb.set_expand_margin_all(float(int(p["expand"]) * pixel()))
+	if sb.draw_center:   # (new: setting a shared box again would lay out every button that wears it)
+		sb.draw_center = false
+		sb.set_expand_margin_all(float(int(p["expand"]) * pixel()))
 	return sb
 
 
@@ -647,6 +793,12 @@ static func dress_title(l: Label) -> void:
 ## wood button already carries is read as the kit's light-on-dark one and put on wood. The tests and `ui/play/skin_screen.gd`,
 ## `battle_skin.gd` and `panel_skin.gd` call this.
 static func dress_button(b: Button, face: String = "slot") -> void:
+	b.begin_bulk_theme_override()   # one change of theme, not sixteen: each would lay the button out again
+	_dress_button(b, face)
+	b.end_bulk_theme_override()
+
+
+static func _dress_button(b: Button, face: String) -> void:
 	if face != "parch" and face != "wood":
 		b.add_theme_stylebox_override("normal", inset_box(false))
 		b.add_theme_stylebox_override("hover", inset_box(true))
@@ -700,46 +852,106 @@ static func shadow(host: Control) -> Panel:
 	return s
 
 
-## Whether `n` sits in a box with a dark or a pictured face of its own (a Kit.panel, a button, a slot) between it and `host`: its
-## colours were chosen for that and stay.
-static func in_dark_box(n: Node, host: Node) -> bool:
+## The box between `n` and `host` whose face its words lie on: "slot" for an inset row, "own" for a box that chose its own colours (a dark
+## picture frame, a button, a coloured card), "" for none (the window's own face).
+static func box_of(n: Node, host: Node) -> String:
 	var p := n.get_parent()
 	while p != null and p != host:
 		if p is BaseButton:
-			return true
-		if p is Container and p is PanelContainer and not p.has_meta("skin_face") and p.has_theme_stylebox_override("panel"):
+			return "own"
+		if p.has_meta("skin_face"):
+			return ""
+		if p is PanelContainer and p.has_theme_stylebox_override("panel"):
 			var sb: StyleBox = p.get_theme_stylebox("panel")
 			if sb is StyleBoxTexture:
-				return true
+				return "slot" if p.has_meta("skin_slot") else "own"
 			if sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.a > 0.3 and luminance((sb as StyleBoxFlat).bg_color) < 0.2:
-				return true
+				return "own"
 		p = p.get_parent()
-	return false
+	return ""
 
 
-## Makes one control read on the pane's face: labels get the colours of the skin, a kit button becomes a slot.
+## Whether `n` sits in a box with a face of its own between it and `host`.
+static func in_dark_box(n: Node, host: Node) -> bool:
+	return box_of(n, host) != ""
+
+
+## Keeps a label's colour readable on `face`, now and whenever the panel sets another one.
+static func _keep_read(n: Control, key: String, face: String) -> void:
+	if not n.has_theme_color_override(key):
+		return
+	var c := n.get_theme_color(key)
+	var want := on_face(c, face)
+	if not want.is_equal_approx(c):
+		n.add_theme_color_override(key, want)
+
+
+## Makes one control read on the pane's face: labels get the colours of the skin, a kit button becomes a slot (in a scroll window a
+## parchment key), a kit panel an inset slot; in a scroll window also text boxes, dropdowns, tick boxes and rules.
 static func dress(n: Node, host: Control, face: String) -> void:
+	if n is Label or n is RichTextLabel:
+		smooth(n)
 	if not (n is Control) or n.has_meta("skin_done"):
 		return
 	if (n as Control).theme_type_variation == &"TooltipLabel":   # (a tooltip is a child of what it tells of, but lies on its own scroll: Kit.tooltip_theme)
 		return
 	if n is Label or n is RichTextLabel:
 		n.set_meta("skin_done", true)
-		if in_dark_box(n, host):
+		var on := box_of(n, host)
+		if on == "own":
 			return
+		if on == "slot":
+			face = "slot"
 		var key := "font_color" if n is Label else "default_color"
-		var c: Color = n.get_theme_color(key) if n.has_theme_color_override(key) else (pal("ink") if face == "parch" else pal("wood_text"))
-		if n.has_theme_color_override(key):
-			c = on_face(c, face)
-		n.add_theme_color_override(key, c)
+		n.begin_bulk_theme_override()
+		if not n.has_theme_color_override(key):
+			n.add_theme_color_override(key, pal({"parch": "ink", "slot": "parch_hi"}.get(face, "wood_text")))
+		_keep_read(n, key, face)
+		n.theme_changed.connect(func(): _keep_read(n, key, face))   # (a colour the panel gives it later is put on the face too)
 		if face == "wood" and n is Label:
 			outline(n)
 		if n is Label:
 			dress_heading(n)
+		n.end_bulk_theme_override()
 		if n is RichTextLabel:   # BBCode colours in its text are made to read too, whenever the text is set
 			(n as RichTextLabel).draw.connect(func(): _retint_bb.call_deferred(n, face))
+	elif n is PanelContainer and n.has_meta("kit_panel") and not n.has_meta("skin_face") and face == "parch":
+		_dress_box(n)
 	elif n is Button and n.has_meta("tap_base") and not n.has_meta("skin_keep"):
-		dress_button(n)
+		dress_button(n, "parch" if host.has_meta(SCROLL_META) else "slot")
+	elif host.has_meta(SCROLL_META) or face == "parch":
+		if n is CheckBox or n is CheckButton:
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+				n.add_theme_color_override(k, pal("ink"))
+			n.add_theme_color_override("font_disabled_color", pal("ink_dim"))
+			n.set_meta("skin_done", true)
+		elif n is OptionButton:
+			dress_button(n, "parch")
+			dress_popup((n as OptionButton).get_popup())
+		elif n is LineEdit:
+			dress_field(n)
+			n.set_meta("skin_done", true)
+		elif n is HSeparator:
+			n.add_theme_stylebox_override("separator", rule_box())
+
+
+## A dark kit panel under a pane or a scroll window: an inset slot with the kit's margins, so its light words keep a dark box to lie on.
+static func _dress_box(p: PanelContainer) -> void:
+	var sb: StyleBox = p.get_theme_stylebox("panel")
+	if not (sb is StyleBoxFlat) or luminance((sb as StyleBoxFlat).bg_color) >= 0.2:
+		return
+	p.add_theme_stylebox_override("panel", slot_box(sb))
+	p.set_meta("skin_slot", true)
+	p.set_meta("skin_done", true)
+
+
+## An inset slot with the content margins of `like`, at least clear of the slot's edge.
+static func slot_box(like: StyleBox) -> StyleBoxTexture:
+	var out: StyleBoxTexture = inset_box(false).duplicate()
+	var least := float(2 * pixel() + 2)
+	for side in ["left", "right", "top", "bottom"]:
+		out.set("content_margin_" + side, maxf(float(like.get("content_margin_" + side)), least))
+	return out
 
 
 ## The `[color=#rrggbb]` tags in a rich label's text, put on the pane's face. Only text not yet seen is looked at, and a colour already
@@ -982,7 +1194,7 @@ static func font_block() -> Dictionary:
 
 ## Whether the pixel font is in use at all: switched on in the data, and not turned off by the Plain font option.
 static func font_on() -> bool:
-	return bool(font_block().get("enabled", false)) and not UiSettings.plain_font()
+	return bool(font_block().get("enabled", false)) and not option("plain_font")
 
 
 ## One of the font files ("regular" or "bold"), loaded once; null when the data names none or the file is missing.
@@ -1013,7 +1225,7 @@ static func font_role(role: String) -> Dictionary:
 ## The face a role is drawn in: its own, or the high-contrast one when that palette is on.
 static func font_face(role: String) -> String:
 	var face := str(font_role(role).get("face", "regular"))
-	if UiSettings.high_contrast() and str(font_block().get("high_contrast_face", "")) in FONT_FACES:
+	if option("high_contrast") and str(font_block().get("high_contrast_face", "")) in FONT_FACES:
 		face = str(font_block()["high_contrast_face"])
 	return face
 
@@ -1173,6 +1385,12 @@ static func validate(dat: Dictionary = {}) -> Array:
 		bad.append("skin.json: pieces.scroll needs a roll of 5 or more, a knob of 2 or more, and a margin that holds both")
 	if typeof(sc.get("content")) != TYPE_ARRAY or (sc["content"] as Array).size() != 2 or int(sc["content"][0]) < int(sc.get("knob", 0)) + 3 or int(sc["content"][1]) <= int(sc.get("roll", 0)):
 		bad.append("skin.json: pieces.scroll.content must keep the words inside the sheet and between the rolls")
+	var win: Dictionary = d["pieces"]["window"]
+	for f in ["tile", "edge", "roll_min", "roll_max", "knob_less", "knob_max", "speck", "speck_strength"]:
+		if typeof(win.get(f)) not in [TYPE_INT, TYPE_FLOAT] or float(win.get(f, -1)) < 0.0:
+			bad.append("skin.json: pieces.window.%s must be a number, 0 or more" % f)
+	if int(win.get("roll_min", 0)) < 4 or int(win.get("roll_max", 0)) < int(win.get("roll_min", 0)) or int(win.get("tile", 0)) < 8 or int(win.get("edge", 0)) < 2 or int(win.get("knob_max", 0)) < 2:
+		bad.append("skin.json: pieces.window needs a roll_min of 4 or more, a roll_max no smaller, a tile of 8 or more, an edge and a knob_max of 2 or more")
 	for k in d["faces"]:
 		if str(d["faces"][k]) not in ["parch", "wood"]:
 			bad.append("skin.json: faces.%s must be parch or wood" % k)

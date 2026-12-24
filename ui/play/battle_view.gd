@@ -1974,21 +1974,17 @@ func _list_panel(title: String, close: Callable) -> Array:
 			close.call())
 	root.add_child(dim)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.style(Color("#1a1828"), 8, Kit.ACCENT))
-	if skinned:
-		BattleSkin.parchment(p)
 	var room := size if size.x > 0.0 else UiSettings.room(self)
 	p.size = Vector2(minf(980.0, room.x - 24.0), minf(470.0, room.y - 24.0))
 	p.position = Vector2((room.x - p.size.x) * 0.5, clampf(48.0, 12.0, room.y - p.size.y - 12.0))
 	root.add_child(p)
+	Kit.scroll_sheet(root, p, Vector2(12, 12))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	var t := Kit.label(title, 20, Kit.ACCENT)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(BattleSkin.ribbon(t, 18, 3) if skinned else t)
+	top.add_child(Kit.scroll_title(root, title))
 	top.add_child(Kit.button("Close", close, Vector2(100, 34)))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2243,12 +2239,13 @@ func _open_feats() -> void:
 		return
 	_arm_guard()
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.style(Color("#1a1828"), 8, Kit.ACCENT))
 	p.z_index = 5
 	var room := _feat_list_room()
 	p.position = room.position
 	p.custom_minimum_size = Vector2(room.size.x, 0)
 	add_child(p)
+	Kit.scroll_sheet(p, p)
+	var inside := room.size.x - p.get_theme_stylebox("panel").get_minimum_size().x
 	feat_list = p
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
@@ -2256,11 +2253,7 @@ func _open_feats() -> void:
 	var top := HBoxContainer.new()
 	v.add_child(top)
 	var u := b.unit(active_by)
-	var t := Kit.label("Feats  -  no MP, each waits out its cooldown" if not _party() else "%s's feats  -  no MP, a cooldown each" % u.name, 18, Kit.ACCENT)
-	t.clip_text = true   # a long name is cut, not run past the Close button
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
+	top.add_child(Kit.scroll_title(p, "Feats  -  no MP, each waits out its cooldown" if not _party() else "%s's feats  -  no MP, a cooldown each" % u.name, 18))   # (a long name is cut, not run past the Close button)
 	top.add_child(Kit.button("Close", _close_feats, Vector2(90, 32)))
 	var scroll := ScrollContainer.new()   # a short arena cannot show four readied feats whole
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2270,14 +2263,14 @@ func _open_feats() -> void:
 	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
 	for row in _group(cmd_round.menu(active_by), "feat"):
-		list.add_child(_feat_row(row, room.size.x - 14.0))
+		list.add_child(_feat_row(row, inside + 6.0))
 	var rec := int(GameFeats.setting("recovery_turns"))
 	var note := "Feats are learned and readied in a town or right after a rest."
 	if rec > 0:
 		note = "After any feat %s catches breath for %s before the next. %s" % [u.name, "a turn" if rec == 1 else "%d turns" % rec, note]
 	var foot := Kit.label(note, 13, Kit.dim())
 	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	foot.custom_minimum_size = Vector2(room.size.x - 24.0, 0)
+	foot.custom_minimum_size = Vector2(inside - 4.0, 0)
 	v.add_child(foot)
 	_fit_feat_list.call_deferred(scroll, room.size.y)
 
@@ -3058,8 +3051,7 @@ func _show_result() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
 	var p := Kit.panel(Color("#221f30"))
-	if skinned:
-		BattleSkin.parchment(p)
+	Kit.scroll_sheet(overlay, p)
 	p.custom_minimum_size = Vector2(560, 0)
 	center.add_child(p)
 	var outer := VBoxContainer.new()
@@ -3067,7 +3059,7 @@ func _show_result() -> void:
 	p.add_child(outer)
 	var title: String = {"victory": "VICTORY", "defeat": "DEFEAT", "fled": "ESCAPED"}.get(b.result, "")
 	var head := Kit.label(title, 36, Kit.good() if b.result == "victory" else (Kit.bad() if b.result == "defeat" else Kit.ACCENT))
-	if skinned:   # a ribbon: gold for a win or an escape, the wood-face red for a defeat
+	if UiSkin.active(overlay):   # a ribbon: gold for a win or an escape, the wood-face red for a defeat
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		outer.add_child(BattleSkin.ribbon(head, 32, 3))

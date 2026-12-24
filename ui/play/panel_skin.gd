@@ -1,7 +1,7 @@
 ## The skin for the big management panels (house, chronicle, shops and the like; docs/ART_DIRECTION.md): rows as inset slots, costs
 ## with a gold coin, wooden tabs with a gold-lit open one, raised parchment buttons, and the family tree's node cards. Every helper
-## takes the panel (`host`) and returns the panel's old look when it is not skinned (`UiSkin.active`: a pane on a wide window with a
-## mouse), so a compact window, a touch screen and the full-screen overlays are drawn as they were. Rendering only.
+## takes the panel (`host`); it is skinned (`UiSkin.active`) in a pane and in a window over the whole screen, on every device, and the plain
+## dark look is what is left without the skin's data. Rendering only.
 extends RefCounted
 
 const Kit := preload("res://ui/play/ui_kit.gd")
@@ -34,6 +34,7 @@ static func row(host: Control, color: Color = Kit.PANEL) -> PanelContainer:
 	sb.content_margin_bottom = float(c[1] * s) + 2.0
 	p.add_theme_stylebox_override("panel", sb)
 	p.set_meta("skin_row", true)
+	p.set_meta("skin_slot", true)
 	p.ready.connect(func(): retint(host, p))   # whatever was put in it, once it is all there
 	return p
 
@@ -119,6 +120,14 @@ static func tabs(host: Control, tc: TabContainer) -> void:
 	tc.add_theme_constant_override("outline_size", 2)
 	tc.add_theme_constant_override("side_margin", 0)
 	UiSkin.dress_font(tc, "tab")
+	if UiSettings.touch():   # a fingertip tall, as the buttons are
+		var line := tc.get_theme_font("font").get_height(tc.get_theme_font_size("font_size"))
+		var pad := (UiSettings.tap_h(0.0) - line) * 0.5
+		for st in ["tab_unselected", "tab_hovered", "tab_selected", "tab_disabled"]:
+			var sb: StyleBox = tc.get_theme_stylebox(st).duplicate()   # (the skin's own box is shared)
+			sb.content_margin_top = maxf(sb.content_margin_top, pad)
+			sb.content_margin_bottom = maxf(sb.content_margin_bottom, pad)
+			tc.add_theme_stylebox_override(st, sb)
 
 
 ## A toggle button that is a tab (the shops' row of shops): wood, and the open one lit.
@@ -154,7 +163,11 @@ static func heading(host: Control, text: String, size: int = 18) -> Control:
 	if not on(host):
 		return Kit.label(text, size, Kit.ACCENT)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiSkin.ribbon_box())
+	var rsb: StyleBoxTexture = UiSkin.ribbon_box().duplicate()   # (room for the stitching over and under the words)
+	if UiSkin.fine():
+		rsb.content_margin_top = 5.0
+		rsb.content_margin_bottom = 5.0
+	p.add_theme_stylebox_override("panel", rsb)
 	p.set_meta("skin_heading", true)
 	var l := Kit.label(text, size)
 	UiSkin.dress_title(l)
@@ -190,7 +203,7 @@ static func section(host: Control, parent: Control, title: String, size: int = 1
 		parent.add_child(Kit.label(title, size + 2, Kit.ACCENT))
 		return parent as VBoxContainer
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiSkin.panel_box())
+	card.add_theme_stylebox_override("panel", UiSkin.card_box())
 	card.set_meta("skin_face", true)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := VBoxContainer.new()

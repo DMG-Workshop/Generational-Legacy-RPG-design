@@ -8,6 +8,7 @@ extends PanelContainer
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const LessonPanel := preload("res://ui/play/lesson_panel.gd")
 const FreeSpot := preload("res://ui/play/free_spot.gd")
 
@@ -55,7 +56,10 @@ func _ready() -> void:
 	z_index = 40   # over the screens and their panes, under the Report button
 	var dat: Dictionary = GameLessons.data()["settings"]
 	var a := GameLessons.teller(lesson)
-	add_theme_stylebox_override("panel", Kit.style(Kit.BG, 8, Color.html(str(a.get("color", "#e0b341"))).lightened(0.25)))
+	if UiSkin.screen_active(self):   # a small scroll of its own
+		Kit.scroll_sheet(self, self)
+	else:
+		add_theme_stylebox_override("panel", Kit.style(Kit.BG, 8, Color.html(str(a.get("color", "#e0b341"))).lightened(0.25)))
 	var width := minf(float(dat["card_width"]), UiSettings.room(self).x - 24.0)
 	custom_minimum_size = Vector2(width, 0)
 	var row := HBoxContainer.new()

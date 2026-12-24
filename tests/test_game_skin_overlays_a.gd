@@ -1,7 +1,7 @@
 ## The interface skin on the workshop, heirlooms, trials and looks panels (PanelSkin; docs/ART_DIRECTION.md): the workshop's wooden tabs,
 ## slot rows and coin prices, a shut key's reason as readable text, the heirlooms' slots with a level bar and a coin, the trials as slots with
 ## the hours as a segmented bar, the looks panel's wooden tabs and slots with the shirt colours kept, the high-contrast variant, and the
-## old look kept on a compact window.
+## same look on a compact window, where the panels are scrolls over the whole screen.
 ## Run: godot --headless --path . -s res://tests/test_game_skin_overlays_a.gd
 extends SceneTree
 
@@ -45,7 +45,7 @@ func _run() -> void:
 	test_helpers()
 	await test_skinned()
 	await test_high_contrast()
-	await test_old_look()
+	await test_compact()
 	DirAccess.remove_absolute(UiSettings.path)
 	print("skin overlays a tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -223,7 +223,7 @@ func test_high_contrast() -> void:
 	UiSettings.set_access("high_contrast", false)
 
 
-func test_old_look() -> void:
+func test_compact() -> void:
 	UiSettings.set_scale(1.5)
 	UiSettings.apply(root)
 	await _frames(2)
@@ -237,9 +237,10 @@ func test_old_look() -> void:
 	await _frames(3)
 	for s in [CraftPanel, HeirloomPanel, TrialsPanel]:
 		var p := _pane_of(map, s)
-		ok(p != null and _rows(p).is_empty() and _all(p, []).all(func(n): return not (n is TabContainer) and not (n is ProgressBar and n.has_meta("skin_bar"))), "a compact window keeps the old look (%s)" % str(s.resource_path.get_file()))
+		ok(p != null and p.has_meta(UiSkin.SCROLL_META) and _slot_reads(p), "a compact window shows it as a scroll that reads (%s)" % str(s.resource_path.get_file()))
+	ok(not _rows(_pane_of(map, TrialsPanel)).is_empty(), "with its slot rows")
 	var craft := _pane_of(map, CraftPanel)
-	ok(craft.find_child("MakeButton", true, false) != null and craft.find_child("FormPick", true, false) != null, "and the workshop is the one long list it was")
+	ok(craft.find_child("MakeButton", true, false) != null and craft.find_child("FormPick", true, false) != null, "and the workshop has its keys")
 	app.queue_free()
 	await _frames(2)
 	UiSettings.set_scale(1.0)

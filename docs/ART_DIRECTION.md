@@ -105,7 +105,7 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   button with it. The status pane has segmented heart, gem and pouch bars (`ui/play/skin_bar.gd`), the minimap an ink and gold edge round
   the ground, the character and pack panes inset slots (`item_slot.gd`). Panel code is unchanged: labels and kit buttons added under a
   pane are dressed as they are added (`UiSkin.watch`), with light-on-dark colours turned to inks, so every panel that opens as a pane
-  reads on parchment. A compact window, a touch screen and the full-screen overlays keep the old dark look.
+  reads on parchment. Every other window is a scroll in the same skin (**Every window a scroll**, below).
 - **Step 3, the header, slots and ring (desktop only):** the action bar sits on a wooden strip (`UiSkin.header_strip`, the header texture
   tiled by whole planks), each slot an inset square (`ActionSlot` skinned) that is gold-lit when its mode is on or the mouse is over it,
   with a gold wash while on, its 8 by 8 picture at 2 skin pixels with a one-pixel ink outline, its key in a small light-on-ink badge
@@ -120,8 +120,8 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   (`ui/play/panel_skin.gd`) when they are a skinned pane: each row or card is an inset slot with its text on the slot's brown (palette `slot_dim`,
   `slot_good`, `slot_bad`, the `slot` text map, contrast pairs in `skin.json`), prices carry the gold coin, the chronicle's tabs and the
   shops' tabs are wood with the open one lit in gold (`tab` piece), action keys are parchment keys (the button family, below), the house's levels are segmented bars, a row that cannot be bought keeps its reason line in readable ink, and the family tree
-  is drawn as parchment cards with crimson name ribbons joined by ink lines (`family_tree_view.gd`; the old text stays on a compact window or a
-  touch screen). Not yet: the skill tree's canvas, and bars in the tavern and quest board.
+  is drawn as parchment cards with crimson name ribbons joined by ink lines (`family_tree_view.gd`), on
+  every device. Not yet: the skill tree's canvas, and bars in the tavern and quest board.
 - **Step 2, the overlay panels (workshop, heirlooms, trials, looks):** the same look as the house and shops, when the panel is a skinned pane.
   The workshop's Make, Brew, calling's Works and Break up sections are wooden tabs (the open one is kept over a rebuild), each with a crimson
   ribbon heading (`PanelSkin.heading`) and its lines as inset slots; the fee of a piece, brew or work carries a gold coin before its key, a
@@ -130,8 +130,7 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   the master's portrait in an inset frame (`PanelSkin.frame`) and the hours spent a segmented bar; the looks panel's people are wooden tabs
   (the chosen one lit), the figure and the shirt swatches sit in slots (the swatches keep their own colours, `skin_keep`) and a shut Random says
   why. Opened from a house that is a pane, the workshop, heirlooms and trials open as panes too (`HousePanel._open_over`). Every key is a
-  raised parchment key; a compact window, a touch screen and the full-screen overlays keep the old look and the old rich layout exactly
-  (the workshop stays one long list). `tests/test_game_skin_overlays_a.gd` checks.
+  raised parchment key; a compact window, a touch screen and the full-screen overlays show the same rows and tabs on a scroll. `tests/test_game_skin_overlays_a.gd` checks.
 - **Step 2, overlays part B:** the chronicle's Statistics and Ages tabs are stacks of parchment cards, each with a small crimson ribbon heading
   and inset rows (name at the left, numbers right-aligned in a column, a segmented bar for causes of death and gold); the Creatures tab has an
   inset slot per creature and raised keys (and the market's); the tavern's Hire, Skill tree and Dismiss keys are raised and a member's health and
@@ -139,7 +138,7 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   node cards (a lit gold-edged plate for a node open to buy or taken, tinted gold once taken; a plain plate when open but not affordable; a dimmed
   one when locked; a crimson ribbon with light words for a keystone) and ink right-angled links (heavy crimson where learned); the wooden tabs
   and keys match the other panels, and the side column's key to the cards is reworded for the new colours. Node tints are in `skin.json` `tree`
-  and checked by `UiSkin.validate` (ink on the tinted card 4.5 to 1, 7 to 1 in high contrast). Compact windows and touch keep the old look.
+  and checked by `UiSkin.validate` (ink on the tinted card 4.5 to 1, 7 to 1 in high contrast). Compact windows and touch wear it too.
   Not done: the smithy, ranch pens, hatchery and nursery screens named in the brief do not exist as panels in this tree (shops and the chronicle's
   creature tab were already slot rows); the night-sky option for the tree.
 - **The battle screen's frame:** `ui/play/battle_skin.gd` puts the skin on what is round the battle view (the figures, effects and
@@ -150,7 +149,7 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   pointed at, a gold ring for the keyboard or a pad, flat and dim when not available). The rows of a list are inset slots. The log is ink
   on parchment with the newest line on a gold highlight (ink on gold, not gold on parchment, which cannot be read). The bars on the
   plates and the party strip's chips are slim segmented bars, red for health and blue for mana (no picture at this size: the numbers are
-  on the plate). A compact window or a touch screen keeps the older dark look, as the panes do. Not done: the party strip's chip faces
+  on the plate). A compact window or a touch screen keeps the older dark frame round the fight; its lists and the result are scrolls there too. Not done: the party strip's chip faces
   (they keep their state colours as edges on a slot-coloured face), the top bar's title and Auto-battle row, the foe name plates.
 - **Step 2, the full-screen text screens:** the title, the life screen, the succession and ending screens and the menu and controls panels wear the
   skin on every device (`SkinScreen.apply`, `UiSkin.screen_active`, the data's `screens`): a night-sky backdrop (colour bands, a tile of stars, a
@@ -158,13 +157,26 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   button family (a gold frame when pointed at, crimson when chosen, flat and dark when shut, a gold ring for the keyboard or a pad), light text fields,
   segmented bars for health, mana and experience, and a dark well for the journal. A phone gets it as well, with whole-pixel art at 4 screen pixels
   at 125%; the buttons keep their fingertip height. The contrast of headings on the sky, coloured news on the well and the text of planks and
-  fields is checked in both palettes by `UiSkin.validate`. The overlay panels opened from the life screen (shops, the chronicle, the house) keep
-  their own look until they are done.
+  fields is checked in both palettes by `UiSkin.validate`. The overlay panels opened from the life screen (shops, the chronicle, the house)
+  are scrolls (below).
+- **Every window a scroll:** a window that was black with a gold border is a parchment sheet between an upper and a lower roll with wooden
+  knobs, the tooltip's scroll at window size, over the dimmed screen, on every device. `Kit.overlay` makes it for the panels and
+  `Kit.scroll_sheet` for the windows that build their own box (menu, controls, about, pause, saves, report, map, world map, a fight's lists and
+  result). The picture is a nine patch (`UiSkin.window_box`, `window` in `skin.json`): one small texture for each roll size, whatever the window.
+  Rolls and shadow are drawn outside the panel, in the gap to the screen's edge, and are thin where the gap is, so lists keep their height on a
+  phone. Titles are ribbons, keys and tabs the button family's, headings crimson; the paper's grain is faint under small print and absent in high
+  contrast. Toasts, the name box, the goal line, the tutorial tip, the pad hints, the lesson offer and the "Saved" note are plates or small
+  scrolls. Panes over the open world keep their studded frame: they can be moved and sized by their edges and stand side by side, where rolls
+  would lie over the neighbour. **Dark for a reason:** the minimap and the world map's picture, the battle scene and its frame on touch, bars,
+  inset slots and wells, the action bar and party strip, the wooden header, the touch ring, loot chips and sound captions.
+  `tests/test_game_scroll_windows.gd` opens every window (desktop, phone, high contrast of both, panes, both colour-blind palettes, Plain font, small and very large text) and measures the
+  contrast of every word on the box really behind it.
 - **Not built yet:** icon outlines for items and creatures, panel buttons in the header (the ring and the Menu slot open the panels), a
-  touch version of the skin, and the parts each step above lists as not done. Built since the earlier lists: the title and life screens,
+  touch version of the skin for the world's controls and the battle frame, and the parts each step above lists as not done. Built since the earlier lists: the title and life screens,
   the header and action bar, the ring and thing menu, the overlay panels and the pixel font.
 
-The touch layout keeps its current interface until a touch version of the skin is designed (`docs/MOBILE.md`).
+The touch controls (stick, buttons, ring) and the battle frame keep their current look until a touch version is designed
+(`docs/MOBILE.md`); the windows opened over them are scrolls.
 
 ## Open questions
 

@@ -180,7 +180,7 @@ func _refresh() -> void:
 	_said.text = line if hint == "" else ("%s\n%s" % [line, hint] if line != "" else hint)
 	_reel_button.visible = stage == "bite"
 	_cast_button.visible = stage in ["ready", "done"]
-	_cast_button.text = GameFishing.text("cast_again") if stage == "done" else GameFishing.text("cast")
+	_cast_button.text = GameFishing.text("cast_again" if stage == "done" else "cast", {"heir": dynasty.heir.name, "water": GameFishing.water_name(str(spot.get("body", "")))})
 	_cast_button.disabled = GameFishing.rod_count(dynasty.heir) <= 0
 	_scene.queue_redraw()
 

@@ -182,7 +182,59 @@ static func overlay_room(host: Control) -> float:
 	return UiSettings.room(host).x - 2.0 * overlay_margin(host).x - 20.0
 
 
-## A modal overlay on `host`: dimmed backdrop, bordered panel, title row with Close.
+## The box of a window as a parchment scroll: the sheet between an upper and a lower roll, with a shadow, and everything put under `host`
+## from now on made to read on it (UiSkin.watch). `p` is the box, already in the tree; `gap` the free room round it that the rolls may
+## be drawn in (nothing for a box in a scrolling list, which would cut them off: its margins then grow to hold them). Every window with a
+## dimmed backdrop asks this, on every device; without the skin's data it is the plain dark box.
+static func scroll_sheet(host: Control, p: PanelContainer, gap: Vector2 = Vector2.ZERO) -> void:
+	if not UiSkin.screen_active(host):
+		p.add_theme_stylebox_override("panel", style(Color("#1a1828"), 8, ACCENT))
+		return
+	var small := UiSettings.compact(host)
+	var reach := gap if small or gap == Vector2.ZERO else gap - Vector2(4, 4)   # a wide window keeps a sliver of the dimmed screen round it
+	var inner := Vector2(10, 8) if small or gap != Vector2.ZERO else Vector2(18, 12)
+	p.add_theme_stylebox_override("panel", UiSkin.window_box(reach, inner))
+	p.set_meta("skin_face", true)
+	p.set_meta("skin_done", true)
+	p.set_meta("skin_screen_done", true)
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if not UiSkin.whole_pixels():   # the paper stays sharp; words drawn at a part of a pixel would not
+		p.child_entered_tree.connect(func(n: Node):
+			if n is Control and n.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE:
+				n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR)
+	if not small:   # (a small window reaches the edges of the screen: there is nothing for a shadow to fall on)
+		var ghost := Node2D.new()   # (not a Control, which the container would lay out)
+		ghost.show_behind_parent = true
+		var off: Array = UiSkin.data()["shadow"]["offset"]
+		ghost.draw.connect(func(): ghost.draw_style_box(UiSkin.window_box(reach, inner, true), Rect2(Vector2(float(off[0]), float(off[1])), p.size)))
+		p.resized.connect(ghost.queue_redraw)
+		p.add_child(ghost, false, Node.INTERNAL_MODE_BACK)
+	if not host.has_meta(UiSkin.SCROLL_META):
+		host.set_meta(UiSkin.SCROLL_META, true)
+		host.add_to_group(UiSkin.SCROLL_META)   # (the Report button is told by it that it lies on paper)
+		if not host.has_meta("skin_screen"):   # (SkinScreen dresses the menus by itself)
+			UiSkin.watch(host, "parch")
+
+
+## The title of a scroll window: gold on a crimson ribbon that takes the row, cut with dots where the row is too narrow for it.
+static func scroll_title(host: Control, text: String, size: int = 20) -> Control:
+	var t := label(text, 22, ACCENT)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if not UiSkin.active(host):
+		return t
+	var rib := PanelContainer.new()
+	rib.add_theme_stylebox_override("panel", UiSkin.ribbon_box())
+	rib.set_meta("skin_face", true)
+	rib.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiSkin.dress_title(t)
+	UiSkin.dress_font(t, "title", size)
+	rib.add_child(t)
+	return rib
+
+
+## A modal overlay on `host`: dimmed backdrop, a parchment scroll, title row with Close.
 ## Returns the content box; the overlay itself is `box.get_meta("overlay")`.
 static func overlay(host: Control, title: String) -> VBoxContainer:
 	if PaneKit.available(host):   # opened over the open world on a desktop-sized window: a window of its own
@@ -193,7 +245,6 @@ static func overlay(host: Control, title: String) -> VBoxContainer:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	host.add_child(dim)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", style(Color("#1a1828"), 8, ACCENT))
 	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var m := overlay_margin(host)
 	p.offset_left = m.x
@@ -201,14 +252,13 @@ static func overlay(host: Control, title: String) -> VBoxContainer:
 	p.offset_top = m.y
 	p.offset_bottom = -m.y
 	host.add_child(p)
+	scroll_sheet(host, p, m)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	var t := label(title, 22, ACCENT)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
+	top.add_child(scroll_title(host, title))
 	top.add_child(button("Close", func(): host.queue_free(), Vector2(100, 34)))
 	host.set_meta("back_close", func(): host.queue_free())
 	v.set_meta("overlay", host)

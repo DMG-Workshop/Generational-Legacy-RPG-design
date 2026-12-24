@@ -1,6 +1,6 @@
 ## The interface skin on the big management panels (PanelSkin, FamilyTreeView; docs/ART_DIRECTION.md): the new pieces (raised button,
 ## wooden tab) and palette (slot text), rows as inset slots with a coin price, a disabled row's reason in readable ink, wooden tabs
-## with the open one lit, the family tree drawn as cards, the high-contrast variant, and the old look kept on a compact window.
+## with the open one lit, the family tree drawn as cards, the high-contrast variant, and the same look on a compact window.
 ## Run: godot --headless --path . -s res://tests/test_game_skin_panels.gd
 extends SceneTree
 
@@ -42,7 +42,7 @@ func _run() -> void:
 	test_pieces()
 	await test_skinned()
 	await test_high_contrast()
-	await test_old_look()
+	await test_compact()
 	DirAccess.remove_absolute(UiSettings.path)
 	print("skin panels tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -168,7 +168,7 @@ func test_skinned() -> void:
 	var heirs := 0
 	for e in GameFamilyTree.tree(d)["generations"]:
 		heirs += (e["heirs"] as Array).size()
-	var cards := _all(tree, []).filter(func(n): return n is PanelContainer and n.get_theme_stylebox("panel") == UiSkin.panel_box() and n.has_meta("skin_face"))
+	var cards := _all(tree, []).filter(func(n): return n is PanelContainer and n.get_theme_stylebox("panel") == UiSkin.card_box() and n.has_meta("skin_face"))
 	ok(view != null and cards.size() == heirs and heirs >= 3, "one parchment card per heir: %d of %d" % [cards.size(), heirs])
 	var ink_ok := true
 	for n in _all(tree, []):
@@ -216,7 +216,7 @@ func test_high_contrast() -> void:
 	UiSettings.set_access("high_contrast", false)
 
 
-func test_old_look() -> void:
+func test_compact() -> void:
 	UiSettings.set_scale(1.5)
 	UiSettings.apply(root)
 	await _frames(2)
@@ -228,9 +228,9 @@ func test_old_look() -> void:
 	await _frames(3)
 	var house := _pane_of(map, HousePanel)
 	var chron := _pane_of(map, ChroniclePanel)
-	ok(_rows(house).is_empty() and _all(house, []).all(func(n): return not (n is Button) or n.get_theme_stylebox("normal") != UiSkin.button_box("normal")), "a compact window has no slots and no parchment keys")
+	ok(house.has_meta(UiSkin.SCROLL_META) and _rows(house).size() == GameHouse.TRACKS.size() and _slot_reads(house), "a compact window shows a scroll with the slots, and they read")
 	var tree := chron.find_child("Family Tree", true, false)
-	ok(tree is RichTextLabel, "and the family tree stays the text it was")
+	ok(tree is ScrollContainer, "and the family tree is drawn")
 	app.queue_free()
 	await _frames(2)
 	UiSettings.set_scale(1.0)
