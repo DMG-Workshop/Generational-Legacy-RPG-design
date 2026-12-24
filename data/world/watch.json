@@ -28,6 +28,7 @@
   "event": "town_invasion",
   "field": {"reach": 10, "inside": 4, "tiles_per_tick": 50, "spawn_min": 5, "hold_at": 5, "posts_at": 3, "guards_max": 6, "raiders_max": 4, "march_every": 1, "march_max": 80, "gather_ticks": 6, "clash_ticks": 14, "linger_ticks": 6},
   "drawn": {"max": 8, "see": 70, "square": 3},
+  "held": {"boards": 0.5, "fires": 0.4, "banners": {"bandits": "#8f2420", "beasts": "#4d5a2c", "dead": "#3f5e57", "rivals": "#1f3d66"}},
   "text": {
     "heading": "The Watch",
     "none": "{town} has no watch. Its walls and its people are all that stand for it.",

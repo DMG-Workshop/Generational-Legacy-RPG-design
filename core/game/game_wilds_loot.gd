@@ -109,11 +109,11 @@ static func give(d: GameDynasty, id: String) -> Dictionary:
 	var def := GameItems.item_def(id)
 	var nm := str(def.get("name", id))
 	if not GameCarry.can_carry(d.heir, id):
-		var heavy := GameCarry.sell_find(d, id, "a " + nm)
+		var heavy := GameCarry.sell_find(d, id, GameText.a_an(nm))
 		d._say(heavy)
 		return {"name": nm, "line": heavy}
 	d.heir.inventory.append(id)
-	return {"name": nm, "line": GameLoot.text("find", {"h": d.heir.name, "name": nm, "a": "a"})}
+	return {"name": nm, "line": GameLoot.text("find", {"h": d.heir.name, "name": nm, "a": "an" if GameText.uses_an(nm) else "a"})}
 
 
 static func validate() -> Array:

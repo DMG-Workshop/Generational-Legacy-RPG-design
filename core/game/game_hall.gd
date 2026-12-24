@@ -22,7 +22,7 @@ static func setting(key: String) -> float:
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:
-	return str(data()["text"].get(key, "[%s]" % key)).format(vals)
+	return GameText.fill(str(data()["text"].get(key, "[%s]" % key)), vals)
 
 
 ## --------------------------------------------------------------- the hall

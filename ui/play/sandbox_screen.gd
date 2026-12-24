@@ -2315,7 +2315,7 @@ func _props_3d(look: Dictionary) -> Array:
 	out.append_array(WatchArt.props(d, view.grow(4), tint))   # boards and smoke in a town of the house's that has fallen
 	out.append_array(KingdomArt.props(d, view.grow(4), tint))   # the family's banner on the gate towers of its towns (none without one)
 	out.append_array(SettleArt.props(d, view, tint))   # the fire, cart and smoke of its settlements
-	out.append_array(WorksArt.props(d, view, tint))   # and their wells
+	out.append_array(WorksArt.props(d, view, tint))   # and their wells, granaries and way-houses
 	for p in out:
 		if str(p["kind"]) == "caravan":   # (drawn going east, or flipped west: which of the two is left on the screen is the view's)
 			p["flip"] = view3d.goes_left(Vector2(-1.0 if bool(p["flip"]) else 1.0, 0.0))
@@ -2802,6 +2802,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(s["depth"]), "settle", s])
 		for w in WorksArt.wells_in(d, view):   # the wells of its towns
 			items.append([float(w.y) + 0.7, "well", w])
+		for y in GameWorksYard.seen(d, view):   # their granaries and way-houses
+			items.append([float((y["rect"] as Rect2i).end.y) - 0.05, "yard", y])
 		for g in SkyLife.glow_tiles(d, view):   # the night's glowcaps
 			items.append([float(int(g["z"])) + 0.4, "glow", g])
 		for s in GameNightLife.stalls_in(d, view):   # the day's market stalls
@@ -2844,6 +2846,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(a["z"]) + 0.5, "companion", a])
 	for b in GameTownGuard.scars_in(d, view):   # a town of the house's that has fallen: boards over doors, and smoke
 		items.append([float(b["z"] + b["h"]) + 0.05, "scar", b])
+	for f in GameTownGuard.banners_in(d, view):   # and the banners of a host that holds a settlement
+		items.append([float(f["z"]) + 0.8, "flag", f])
 	for a in sb.followers():   # the kept creatures sent along and the raised dead
 		if not a.has("aboard"):
 			items.append([float(a["z"]) + 0.5, "kept", a])
@@ -2866,6 +2870,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				c.draw_texture_rect(BuildingArt.texture(str(b["kind"]), int(b["style"]), int(b["w"]), int(b["h"]), GameVillagers.door_scale(b)), box, false, Color(dim.r, dim.g, dim.b, lid) if inside != null else dim)
 			"scar":
 				WatchArt.paint_scar(c, it[2], origin + (Vector2(it[2]["door"]) - centre) * cell + area * 0.5, cell, dim)
+			"flag":
+				WatchArt.paint_flag(c, it[2], origin, area, centre, cell, dim)
 			"drop":
 				var dp: Dictionary = it[2]
 				var dat := origin + (Vector2(float(dp["x"]), float(dp["z"])) - centre) * cell + area * 0.5
@@ -2876,6 +2882,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				SettleArt.paint(c, it[2], origin, area, centre, cell, dim)
 			"well":
 				WorksArt.paint(c, it[2], origin, area, centre, cell, dim)
+			"yard":
+				WorksArt.paint_yard(c, it[2], origin, area, centre, cell, dim)
 			"stall":
 				SkyLife.paint_stall(c, it[2], origin, area, centre, cell, dim)
 			"fire":

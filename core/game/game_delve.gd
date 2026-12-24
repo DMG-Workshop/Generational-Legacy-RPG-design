@@ -45,7 +45,7 @@ static func site() -> String:
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:
-	return str(data()["delve_text"][key]).format(vals)
+	return GameText.fill(str(data()["delve_text"][key]), vals)
 
 
 ## Lets the cave mouths worked out so far go (a far dungeon came or went: GameFarPlaces); they come back, the same.
@@ -1020,7 +1020,7 @@ static func _give_item(d: GameDynasty, id: String) -> String:
 		return GameLoot._give(d, id)
 	var def := GameItems.item_def(id)
 	if not GameCarry.can_carry(d.heir, id):
-		var heavy := GameCarry.sell_find(d, id, "a " + str(def.get("name", id)))
+		var heavy := GameCarry.sell_find(d, id, GameText.a_an(str(def.get("name", id))))
 		d._say(heavy)
 		return heavy
 	d.heir.inventory.append(id)

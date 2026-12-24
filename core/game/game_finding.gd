@@ -20,7 +20,7 @@ static func setting(key: String) -> Variant:
 
 
 static func text(key: String, vals: Dictionary) -> String:
-	return str(data()["text"][key]).format(vals)
+	return GameText.fill(str(data()["text"][key]), vals)
 
 
 ## The chance that one dead foe of this species left young, for this heir, at this kind of place.

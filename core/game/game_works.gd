@@ -106,11 +106,17 @@ static func market_gold(d: GameDynasty, h: Dictionary) -> int:
 	return GameKingdom.dues_at(d, h, int(data()["market"]["per_home"]))
 
 
-## The settlements of the house's where a market is held (the towns' calendar): none of them held against it.
+## The towns the house has granted a market that the towns' calendar does not know by itself: its settlements and its chartered towns of the
+## far world, these while they stand there to hold one (GameFarPlaces raises a town as the heir comes near). None held against the house.
 static func market_places(d: GameDynasty) -> Array:
 	if d.kingdom.is_empty():
 		return []
-	return GameSettle.all(d).filter(func(h): return market(h) and not GameWatch.occupied(h)).map(func(h): return str(h["id"]))
+	return GameKingdom.holdings(d).filter(func(h): return market(h) and keeps_days(h) and not GameWatch.occupied(h) and (h.has("site") or GameFarPlaces.raised(str(h["id"])))).map(func(h): return str(h["id"]))
+
+
+## Whether a granted market has days of its own on the towns' calendar (a home town has kept its days all along).
+static func keeps_days(h: Dictionary) -> bool:
+	return h.has("site") or GameFarTravel.is_far_town(str(h["id"]))
 
 
 ## Whether a town is held against the house: no market is held there and its shops are shut.
@@ -383,7 +389,7 @@ static func _lower(s: String) -> String:
 
 ## What of a settlement's works is seen, for GameSettle to compare: nothing drawn again while this is the same.
 static func mark(h: Dictionary, year: int) -> int:
-	return hash([walls(h), has(h, "well"), market(h), doors(h, year), _far_roads(h)]) if h.has("works") or not shops(h).is_empty() else 0
+	return hash([walls(h), has(h, "well"), market(h), doors(h, year), _far_roads(h)] + ([GameWorksYard.ids().map(func(id): return has(h, id) or str(of(h)["doing"].get("id", "")) == id)] if GameWorksYard.any(h) else [])) if h.has("works") or not shops(h).is_empty() else 0
 
 
 ## Grows when a road can have come near a ring that stands (a far block loaded); 0 while none does.
@@ -427,9 +433,10 @@ static func taken(h: Dictionary) -> Dictionary:
 	return out
 
 
-## What a settlement keeps clear of stalls: what is spoken for, its well, and a few tiles within each gate.
+## What a settlement keeps clear of stalls: what is spoken for, its well, its granary and way-house, and a few tiles within each gate.
 static func kept_clear(d: GameDynasty, h: Dictionary) -> Dictionary:
 	var out := taken(h)
+	out.merge(GameWorksYard.tiles(d, h))
 	var w := well(d, h)
 	for dz in [-1, 0, 1]:
 		for dx in [-1, 0, 1]:
@@ -444,8 +451,11 @@ static func kept_clear(d: GameDynasty, h: Dictionary) -> Dictionary:
 
 ## Where a settlement's well stands, once it has one: by the green, on open ground of nobody's. NOWHERE for none.
 static func well(d: GameDynasty, h: Dictionary) -> Vector2i:
-	if not h.has("site") or not has(h, "well"):
-		return GameWorldGen.NOWHERE
+	return well_place(d, h) if h.has("site") and has(h, "well") else GameWorldGen.NOWHERE
+
+
+## Where a settlement's well stands or would stand.
+static func well_place(d: GameDynasty, h: Dictionary) -> Vector2i:
 	var key := "%d|%s|%d|%d" % [d.seed_value, h["id"], int(of(h)["more"]), GameTown.own_mark(str(h["id"]))]
 	if _wells.has(key):
 		return _wells[key]
@@ -553,6 +563,7 @@ static func validate() -> Array:
 		out.append("works.json: ring needs a margin of 2 or more (a walker goes round every house), a cut of 0 or more and towers of 1 or more")
 	if int(d["ground"]["reach"]) < 0 or int(d["ground"]["reach"]) > 4 or int(d["ground"]["lots"]) < 1 or most > 24:
 		out.append("works.json: ground.reach is 0 to 4 and lots 1 or more, 24 in all at most")
+	out.append_array(GameWorksYard.errors(d["works"]))
 	if int(d["well_near"]) < 3:
 		out.append("works.json: well_near is 3 or more")
 	return out

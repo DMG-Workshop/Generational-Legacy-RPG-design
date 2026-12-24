@@ -20,7 +20,7 @@ static func setting(key: String) -> Variant:
 
 
 static func text(key: String, vals: Dictionary) -> String:
-	return str(data()["text"][key]).format(vals)
+	return GameText.fill(str(data()["text"][key]), vals)
 
 
 static func family_of(species: String) -> String:
