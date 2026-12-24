@@ -10,7 +10,7 @@
 ## hold a town back is worked out from what GameKin and GameGrudges would make of each child (`trial`), so the choosing screen tells it
 ## before the heir is chosen, and `before_heir` does exactly what was told.
 ## WHAT CAN BE LOST: one town a succession, never the capital, never the last, never one a host holds or is marching on, and only after
-## `trial.years` years a grown heir let pass. Under an heir who is not grown nothing is held back and no year counts.
+## `trial.years` years a grown heir let pass: the years of one who is not grown yet do not count.
 ## MONEY: raising costs `raise.gold` each time and its glory comes once. What sworn towns pay goes into the capital's dues, before the
 ## house's share, so it reaches the purse as every town's gold does: by half at most.
 class_name GameCrown
@@ -292,12 +292,13 @@ static func _key(g: Dictionary) -> String:
 	return "%d:%d:%s" % [int(g["id"]), int(g["gen"]), g["name"] if int(g["id"]) == 0 else ""]
 
 
-## A brother or sister is as old as the heir, as the game counts a new heir's years, unless the crown knew them for a child when the last one died.
+## Whether one of GameKin's is grown: the elders are; so is a brother or sister who has governed already, or who is as old as a grown heir (as the
+## game counts a new heir's years), unless the crown knew them for a child when the last one died.
 static func _kin_grown(d: GameDynasty, k: Dictionary) -> bool:
 	var y := GameKingdom._year(d)
 	if (_of(d, "young") as Array).any(func(c): return c["name"] == str(k["name"]) and y < int(c["year"])):
 		return false
-	return int(k["gen"]) < d.gen or d.heir.age >= float(GameKingdom.ADULT)
+	return int(k["gen"]) < d.gen or d.heir.age >= float(GameKingdom.ADULT) or governors(d).any(func(g): return int(g["id"]) == 0 and g["name"] == str(k["name"]) and int(g["gen"]) == int(k["gen"]))
 
 
 static func governors(d: GameDynasty) -> Array:
@@ -462,7 +463,7 @@ static func trial(d: GameDynasty, i: int, bond: bool = true) -> Array:
 					var way := GameKin.way(d, i, x, bond)
 					if way in ["helper", "twin"]:
 						r["how"] = "stays"
-					elif way in ["against", ""] and c.adult_age() >= float(GameKingdom.ADULT) and _may_be_held(d, str(g["town"])):
+					elif way in ["against", ""] and _may_be_held(d, str(g["town"])):
 						var grudge := GameHall.setting("grudge_max") if way == "against" else GameGrudges.grudge_for(x, GameHall.score(c))
 						if grudge >= worst and (rebel < 0 or grudge > worst):
 							worst = grudge

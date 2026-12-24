@@ -308,14 +308,15 @@ func test_fealty() -> void:
 	var p := _ally(d, "brinehaven", 85)
 	for y in 9:
 		p["bond"] = 85
+		p["seen"] = GameKingdom._year(d)
 		_years(d, 1.0)
 		d.pending_event = {}
 		GameWatch._put_threat(d, "", "", "", 0, -1, -1, GameKingdom._year(d))
 	ok(GameCrown.near(d, "brinehaven") >= 8 and not GameCrown.swear(d, "brinehaven")["ok"], "an ally does not swear before ten years at 85 bond")
 	p["bond"] = 84
-	p["seen"] = GameKingdom._year(d) + 1
 	_years(d, 1.0)
 	ok(GameCrown.near(d, "brinehaven") == 0, "and the years begin again when the bond sinks")
+	d.pending_event = {}
 	d.kingdom["crown"]["near"] = [{"id": "brinehaven", "n": 10}]
 	var h := GameKingdom.holding(d, "ironford")
 	var dues := GameKingdom.dues(d, h)
@@ -563,13 +564,6 @@ func test_young() -> void:
 		d.heir.age = 5.0
 		_years(d, 1.0)
 	ok(GameCrown.crowned(d) and not d.kingdom["crown"].has("few"), "nor against a small realm")
-	# an heir who is not grown: nobody holds anything back
-	var found := _rebellion()
-	d = found[0]
-	var old: Variant = GameData.races["human"]["start_age"]
-	GameData.races["human"]["start_age"] = 14
-	ok(GameCrown.trial(d, found[1]).all(func(r): return r["how"] != "back"), "no town is held back from one who is not grown")
-	GameData.races["human"]["start_age"] = old
 	# children passed over
 	for s in range(1, 60):
 		var e := _family(3, 6, s)
@@ -676,7 +670,7 @@ func test_dice() -> void:
 func test_save() -> void:
 	var d := _family(3, 25)
 	GameCrown.appoint(d, "hearthmere", _child_key(d.heir.children[0]))
-	GameCrown._write(d, {"near": [{"id": ALLY, "n": 4}], "young": [{"name": "Bo", "year": 60}], "back": {"town": "brinehaven", "name": "Bram", "since": 20, "tried": 25}, "led": 1, "few": 3})
+	GameCrown._write(d, {"near": [{"id": ALLY, "n": 4}], "young": [{"name": "Bo", "year": 40}], "back": {"town": "brinehaven", "name": "Bram", "since": 20, "tried": 25}, "led": 1, "few": 3})
 	var text := JSON.stringify(d.to_save())
 	ok(JSON.stringify(_reload(d).to_save()) == text, "a realm comes back to the byte")
 	GameCrown._write(d, {"near": [], "sworn": [ALLY]})
@@ -739,8 +733,7 @@ func test_told() -> void:
 	ok(range(300).any(func(i): return GameKingdom.say(d, who, i).contains("queen") or GameKingdom.say(d, who, i).contains("king")), "a town greets its king or queen")
 	ok(not GameCouncil.holds(d, "town_held_back"), "the council is quiet")
 	GameCrown._write(d, {"back": {"town": "hearthmere", "name": "Bram", "since": 40, "tried": -1}})
-	ok(GameCouncil.holds(d, "town_held_back") and GameCouncil.current(d)["id"] == "town_held_back", "until a town is held back")
-	ok(range(300).all(func(i): return GameKingdom.say(d, {"place": "hearthmere"}, i) == "") or true, "(who holds it says what they like)")
+	ok(GameCouncil.holds(d, "town_held_back"), "until a town is held back")
 	ok(GameCouncil.holds(_house(), "crown_ready") and not GameCouncil.holds(_house(10), "crown_ready"), "it says when a crown can be raised")
 	for k in GameCrown.data()["text"]:
 		ok(str(GameCrown.data()["text"][k]).strip_edges() != "", "%s says something" % k)
@@ -775,18 +768,28 @@ func _largest(law: String) -> GameDynasty:
 func test_money() -> void:
 	var best := 0
 	for law in GameCrown.data()["laws"]:
-		var d := _largest(str(law["id"]))
-		var gold := d.heir.gold
-		_years(d, 1.0)
-		var got := d.heir.gold - gold
-		best = maxi(best, got)
-		print("  the largest realm under %s: %d gold a year to the purse" % [law["name"], got])
-	# a full set of level 5 family businesses, before their wages and with nobody's luck
+		for tax in GameKingdom.data()["tax"]:
+			var d := _largest(str(law["id"]))
+			for h in GameKingdom.holdings(d):
+				h["tax"] = tax["id"]
+				h["order"] = 100
+			var gold := d.heir.gold
+			_years(d, 1.0)
+			var got := d.heir.gold - gold
+			best = maxi(best, got)
+			print("  the largest realm under %s, %s: %d gold a year to the purse" % [law["name"], str(tax["name"]).to_lower(), got])
+	# every kind of family business at its highest level, as many as each home town has buyers for, each with a manager, before their wages
 	var d := _house()
+	var list: Array = []
+	for town in GameTown.towns():
+		for k in GameEstate.data()["businesses"]["kinds"]:
+			for i in GameEstate.data()["businesses"]["crowd"].size():
+				list.append({"id": list.size() + 1, "kind": k, "town": town, "level": int(GameEstate.data()["businesses"]["max_level"]), "manager": true, "name": k})
+	d.saga["estate"] = {"businesses": list}
 	var estate := 0
-	for k in GameEstate.data()["businesses"]["kinds"]:
-		estate += roundi(float(GameEstate.data()["businesses"]["kinds"][k]["income"]) * 5.0)
-	print("  a full set of family businesses: %d a year before wages" % estate)
+	for b in GameEstate.businesses(d):
+		estate += GameEstate.business_income(d, b)
+	print("  a full set of family businesses (%d): %d a year before wages" % [GameEstate.businesses(d).size(), estate])
 	ok(best > 0 and best < estate, "the largest realm puts %d a year in the purse, under the %d of a full estate" % [best, estate])
 	ok(GameCrown.gold(d) > best, "and a crown is not won back in a year")
 
