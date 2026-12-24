@@ -194,6 +194,13 @@ func _labels_read(scr: Node) -> bool:
 	return good
 
 
+## Whether a panel's face is a window's scroll: the sheet between two rolls.
+func _scroll(p: Control) -> bool:
+	var sb := p.get_theme_stylebox("panel") as StyleBoxTexture
+	var w: Dictionary = UiSkin.piece("window")
+	return sb != null and range(int(w["roll_min"]), int(w["roll_max"]) + 1).any(func(r): return sb.texture == UiSkin.window_tex(r))
+
+
 func _boxes(scr: Node, kind: String) -> Array:
 	return _all(scr, []).filter(func(n): return n is PanelContainer and n.has_meta(kind))
 
@@ -278,8 +285,8 @@ func test_screens() -> void:
 	var m: Control = app.open_menu()
 	await _frames(3)
 	ok(m is MenuPanel and m.get_child(0) is ColorRect, "the menu keeps its dimmed backdrop, with no sky over it")
-	var mp := _boxes(m, "kit_panel")
-	ok(mp.size() == 1 and mp[0].get_theme_stylebox("panel") == UiSkin.panel_box(), "the menu is a parchment panel")
+	var mp := _boxes(m, "skin_face").filter(_scroll)
+	ok(mp.size() == 1, "the menu is a parchment scroll")
 	ok(_boxes(m, "skin_ribbon").size() == 1, "with a ribbon title")
 	ok(_labels_read(m), "its labels read in ink")
 	var size100 := _find(m, "100%")
@@ -290,7 +297,7 @@ func test_screens() -> void:
 	await _frames(2)
 	var cp: Control = app.open_controls()
 	await _frames(3)
-	ok(cp is ControlsPanel and _boxes(cp, "kit_panel").size() == 1 and _boxes(cp, "kit_panel")[0].get_theme_stylebox("panel") == UiSkin.panel_box(), "the controls panel is parchment")
+	ok(cp is ControlsPanel and _boxes(cp, "skin_face").filter(_scroll).size() == 1, "the controls panel is a parchment scroll")
 	ok(_labels_read(cp) and _find(cp, "Change") != null and _find(cp, "Change").get_theme_stylebox("normal") == UiSkin.button_box("normal", "wood"), "its text reads and its buttons are planks")
 	cp.queue_free()
 	await _frames(2)

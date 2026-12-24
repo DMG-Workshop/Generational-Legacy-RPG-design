@@ -784,16 +784,6 @@ func _press(from: Node, prefix: String) -> bool:
 	return true
 
 
-func _find_rich(n: Node, tab: String) -> RichTextLabel:
-	if n is RichTextLabel and n.name == tab:
-		return n
-	for c in n.get_children():
-		var r := _find_rich(c, tab)
-		if r != null:
-			return r
-	return null
-
-
 func test_ui_life_and_chronicle(app: Control) -> void:
 	var d := _new(21)
 	for i in 30:
@@ -810,8 +800,8 @@ func test_ui_life_and_chronicle(app: Control) -> void:
 	ok(await _press(app.current, "Chronicle"), "the Chronicle opens")
 	var chron: Node = app.current.get_children().back()
 	ok(chron.get_script() == ChroniclePanel, "the Chronicle is on top")
-	var ages := _find_rich(chron, "Ages")
-	ok(ages != null and ages.text.contains("[b]Age 1[/b]  generations 1-30") and ages.text.contains("Age 910"), "the Ages tab tells Age 1 and the current Age")
+	var told := chron.find_child("Ages", true, false).find_children("*", "Label", true, false).map(func(l): return l.text)   # (drawn: a card for each Age)
+	ok(told.has("Age 1") and told.has("Generations 1 to 30") and told.has("Age 910"), "the Ages tab tells Age 1 and the current Age")
 	await _press(chron, "Close")
 
 

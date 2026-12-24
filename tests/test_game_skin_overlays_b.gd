@@ -1,7 +1,7 @@
 ## The interface skin on the chronicle's Statistics, Ages and Creatures tabs, the tavern, the quest board and the skill tree's canvas
 ## (PanelSkin.section/figure, SkillTreePanel._dress_node; docs/ART_DIRECTION.md): cards with ribbons and inset figure rows with segmented
 ## bars, creature rows as slots, raised keys, slim bars, the tree's bed, plate cards and ink links, the contrast of the card tints, and
-## the old look kept (a plain RichTextLabel, flat boxes) when a panel is not a skinned pane.
+## the same pages and cards when the panel is a scroll over the whole screen, not a pane.
 ## Run: godot --headless --path . -s res://tests/test_game_skin_overlays_b.gd
 extends SceneTree
 
@@ -42,7 +42,7 @@ func _run() -> void:
 	test_data()
 	await test_skinned()
 	await test_high_contrast()
-	await test_old_look()
+	await test_full_screen()
 	DirAccess.remove_absolute(UiSettings.path)
 	print("skin overlays b tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -112,7 +112,7 @@ func test_skinned() -> void:
 	var stats := _tab(chron, "Statistics")
 	var ages := _tab(chron, "Ages")
 	ok(stats is ScrollContainer and ages is ScrollContainer, "Statistics and Ages are drawn pages, not text")
-	var cards := _all(stats, []).filter(func(n): return n is PanelContainer and n.get_theme_stylebox("panel") == UiSkin.panel_box())
+	var cards := _all(stats, []).filter(func(n): return n is PanelContainer and n.get_theme_stylebox("panel") == UiSkin.card_box())
 	ok(cards.size() >= 5, "Statistics is a stack of parchment cards: %d" % cards.size())
 	var ribbons := _all(stats, []).filter(func(n): return n is PanelContainer and n.get_theme_stylebox("panel").texture == UiSkin.ribbon_box().texture)
 	ok(ribbons.size() == cards.size(), "each card has its heading ribbon: %d of %d" % [ribbons.size(), cards.size()])
@@ -132,7 +132,7 @@ func test_skinned() -> void:
 			if n is Label and str(n.text) != "" and UiSkin.contrast(n.get_theme_color("font_color"), bg) < 4.5:
 				reads = false
 	ok(reads, "the words in the rows read on the slot")
-	var age_cards := _all(ages, []).filter(func(n): return n is PanelContainer and n.get_theme_stylebox("panel") == UiSkin.panel_box())
+	var age_cards := _all(ages, []).filter(func(n): return n is PanelContainer and n.get_theme_stylebox("panel") == UiSkin.card_box())
 	ok(age_cards.size() >= 1, "each Age is a card: %d" % age_cards.size())
 	# the creatures: a slot and raised keys for each
 	var cre := _tab(chron, "Creatures")
@@ -220,15 +220,15 @@ func test_high_contrast() -> void:
 	UiSettings.set_access("high_contrast", false)
 
 
-func test_old_look() -> void:
+func test_full_screen() -> void:
 	var g := await _game()
 	var map: Node = g[1]
 	var d: GameDynasty = g[2]
-	# not a pane: the plain text and flat boxes stay
+	# not a pane: a scroll over the screen, with the same drawn pages
 	var chron := _open(map, d, ChroniclePanel, false)
 	var tree := _open(map, d, SkillTreePanel, false)
 	await _frames(3)
-	ok(_tab(chron, "Statistics") is RichTextLabel and _tab(chron, "Ages") is RichTextLabel, "outside a skinned pane Statistics and Ages stay rich text")
-	ok(tree.boxes.size() > 0 and tree.boxes.values().all(func(b): return b.get_theme_stylebox("normal") is StyleBoxFlat), "and the tree's nodes stay flat boxes")
+	ok(chron.has_meta(UiSkin.SCROLL_META) and _tab(chron, "Statistics") is ScrollContainer and _tab(chron, "Ages") is ScrollContainer, "outside a pane Statistics and Ages are drawn pages too")
+	ok(tree.boxes.size() > 0 and tree.boxes.values().all(func(b): return b.get_theme_stylebox("normal") is StyleBoxTexture), "and the tree's nodes are cards of the skin")
 	(g[0] as Node).queue_free()
 	await _frames(2)

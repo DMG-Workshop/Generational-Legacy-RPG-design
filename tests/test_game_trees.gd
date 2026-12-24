@@ -11,7 +11,7 @@ extends SceneTree
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
-const Kit := preload("res://ui/play/ui_kit.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const FIXTURES := "res://tests/fixtures/"
 
 var fails := 0
@@ -1162,8 +1162,8 @@ func _labels_text(n: Node, out: Array = []) -> Array:
 	return out
 
 
-## The four looks on screen, each its own: taken (gold), open (green), waiting (open but not now:
-## a green outline on the dim fill) and locked (dim), and the side box telling why a waiting node
+## The four looks on screen, each its own: taken (tinted gold), open (gold-lit), waiting (open but not now:
+## a plain card) and locked (dim), and the side box telling why a waiting node
 ## cannot be bought now. With no points left, then mid-fight with points.
 ## Each node's style on screen by look, keystones apart ("waiting/key"): every node of a look is
 ## drawn the same, and as `want` says when it has that look (e.g. the heir's, for a companion).
@@ -1176,9 +1176,11 @@ func _styles(panel: Control, d: GameDynasty, want: Dictionary = {}) -> Dictionar
 		var b: Button = panel.boxes[id]
 		var lk: String = b.get_meta("look")
 		ok(lk == SkillTreePanel.look(d, u, id), "%s: %s is drawn as %s" % [u.name, id, SkillTreePanel.look(d, u, id)])
-		var st: StyleBoxFlat = b.get_theme_stylebox("normal")
+		var st: StyleBoxTexture = b.get_theme_stylebox("normal")
 		var key := lk + ("/key" if GameSkillTree.is_keystone(id) else "")
-		var pair := [st.border_color, st.bg_color]
+		var pair := [st.texture, st.modulate_color]
+		if GameSkillTree.is_keystone(id):
+			pair.append(b.get_theme_color("font_color"))
 		if out.has(key):
 			ok(out[key] == pair, "%s: every %s node looks the same (%s)" % [u.name, key, id])
 		else:
@@ -1188,12 +1190,9 @@ func _styles(panel: Control, d: GameDynasty, want: Dictionary = {}) -> Dictionar
 	return out
 
 
-func _violet(c: Color) -> bool:
-	return c.r > c.g and c.b > c.g
-
-
-func _green(c: Color) -> bool:
-	return c.g > c.r and c.g > c.b
+## Whether a node's card is lit (a gold edge): a plate for a node, a crimson one for a keystone.
+func _lit(pair: Array) -> bool:
+	return pair[0] in [UiSkin.plate_box(true).texture, UiSkin.button_box("on").texture]
 
 
 func _four_looks(panel: Control, d: GameDynasty) -> void:
@@ -1202,8 +1201,8 @@ func _four_looks(panel: Control, d: GameDynasty) -> void:
 	ok(keys.has("waiting/key") and keys.has("locked/key"), "with no points the tree shows waiting and locked keystones: %s" % str(keys.keys()))
 	if keys.has("waiting/key") and keys.has("locked/key"):
 		ok(keys["waiting/key"] != keys["locked/key"], "a waiting keystone does not look locked")
-		ok(_green(keys["waiting/key"][0]), "a waiting keystone has a green outline")
-		ok(_violet(keys["locked/key"][0]), "a locked keystone has a violet outline")
+		ok(keys["waiting/key"][0] == UiSkin.ribbon_box().texture and keys["waiting/key"][1] == Color.WHITE, "a waiting keystone is a crimson ribbon")
+		ok(keys["locked/key"][0] == UiSkin.ribbon_box().texture and keys["locked/key"][1].v < 0.8, "a locked keystone is a dim one")
 	var by_look := {}
 	for id in panel.boxes:
 		var b: Button = panel.boxes[id]
@@ -1215,12 +1214,12 @@ func _four_looks(panel: Control, d: GameDynasty) -> void:
 	ok(not by_look.has("open"), "and nothing open to buy")
 	var looks := {}
 	for lk in by_look:
-		var st: StyleBoxFlat = (by_look[lk] as Button).get_theme_stylebox("normal")
-		looks[lk] = [st.border_color, st.bg_color]
+		var st: StyleBoxTexture = (by_look[lk] as Button).get_theme_stylebox("normal")
+		looks[lk] = [st.texture, st.modulate_color]
 	if by_look.has("waiting") and by_look.has("locked") and by_look.has("taken"):
 		ok(looks["waiting"] != looks["locked"] and looks["waiting"] != looks["taken"], "a waiting node does not look locked or taken")
-		ok(looks["waiting"][0].g > looks["waiting"][0].r and looks["waiting"][0].g > looks["waiting"][0].b, "its outline is green")
-		ok(looks["waiting"][1] == looks["locked"][1], "on the dim fill of a locked one")
+		ok(not _lit(looks["waiting"]) and looks["waiting"][1] == Color.WHITE, "it is a plain card, not a lit one")
+		ok(looks["locked"][1].v < 0.8, "and a locked one is dim")
 		var wid := ""
 		for id in panel.boxes:
 			if panel.boxes[id] == by_look["waiting"]:
@@ -1231,7 +1230,7 @@ func _four_looks(panel: Control, d: GameDynasty) -> void:
 		ok(text.find("cannot be bought now") >= 0 and text.find("skill point") >= 0, "choosing it says why not now: too few points")
 		var learn := _button(panel, "Learn rank", false)
 		ok(learn != null and learn.disabled, "and Learn is shut")
-		ok(text.find("Green outline on a dark fill") < 0, "(the legend is the resting side box)")
+		ok(text.find("Plain card: open") < 0, "(the legend is the resting side box)")
 		# Mid-fight with points to spend: the open nodes wait, spend_block says why.
 		d.heir.tree_points = 5
 		d.start_hunt("hunt")
@@ -1248,14 +1247,14 @@ func _four_looks(panel: Control, d: GameDynasty) -> void:
 		fight._build()
 		await _frames()
 		ft = " ".join(PackedStringArray(_labels_text(fight)))
-		ok(ft.find("Green outline on a dark fill: open, but not to be bought now (too few points, or mid-fight)") >= 0, "the legend names the waiting look and its reasons")
+		ok(ft.find("Plain card: open, but not to be bought now (too few points, or mid-fight)") >= 0, "the legend names the waiting look and its reasons")
 		fight.queue_free()
 		d.battle = null
 		d.heir.tree_points = 0
 		panel.selected = ""
 		panel._build()
 		await _frames()
-	# With points, open nodes show green on their own fill.
+	# With points, open nodes are lit.
 	d.heir.tree_points = 3
 	panel._build()
 	await _frames()
@@ -1265,8 +1264,7 @@ func _four_looks(panel: Control, d: GameDynasty) -> void:
 			open_b = panel.boxes[id]
 	ok(open_b != null, "with points some nodes are open to buy")
 	if open_b != null and looks.has("waiting"):
-		var st: StyleBoxFlat = open_b.get_theme_stylebox("normal")
-		ok(st.border_color == Kit.GOOD and st.bg_color != looks["waiting"][1], "open: the bright green outline on a green fill, unlike waiting")
+		ok(_lit([open_b.get_theme_stylebox("normal").texture]), "open: a gold-lit card, unlike waiting")
 	var with_pts := _styles(panel, d)
 	for k in with_pts:
 		keys[k] = with_pts[k]
@@ -1288,7 +1286,7 @@ func _four_looks(panel: Control, d: GameDynasty) -> void:
 	if four.all(func(k): return keys.has(k)):
 		var pairs := four.map(func(k): return keys[k])
 		ok(four.all(func(k): return pairs.count(keys[k]) == 1), "and all four keystone looks differ: %s" % str(pairs))
-		ok(_green(keys["open/key"][0]) and keys["mastered/key"][0] == Kit.ACCENT, "open keystones are outlined green, mastered ones gold")
+		ok(_lit(keys["open/key"]) and _lit(keys["mastered/key"]) and keys["mastered/key"][2] == UiSkin.pal("gold_hi"), "open keystones are framed in gold, mastered ones have gold words too")
 	# A companion's tree draws every look as the heir's does.
 	panel._pick_unit(d.party.members[0]["id"])
 	await _frames()
@@ -1304,7 +1302,7 @@ func _ui_tests() -> void:
 	var real := GameDynasty.save_path
 	GameDynasty.save_path = "user://test_trees_ui_save.json"
 	root.size = Vector2i(1280, 720)
-	UiSettings.force_touch = 1   # the plain overlays: the tree's node colours are checked unskinned (the skinned pane has its own look)
+	UiSettings.force_touch = 1   # the overlays over the whole screen
 	var app = GameApp.new()
 	root.add_child(app)
 	await _frames()

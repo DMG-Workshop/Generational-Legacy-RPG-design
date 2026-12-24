@@ -341,6 +341,7 @@ func test_screens() -> void:
 	await _frames(3)
 	var brews: Array = []
 	_all(p3, "Brew", brews)
+	brews = brews.filter(func(n): return n is Button)   # (the page of the tab has the name too)
 	ok(brews.size() == 3, "an Alchemist's workshop has three brews: the potion, the sailor's stew and the elixir (%d)" % brews.size())
 	# the Chronicle's tab
 	var c := ChroniclePanel.new()
