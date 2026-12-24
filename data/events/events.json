@@ -1945,6 +1945,38 @@
         {"text": "Lead the defence", "outcomes": {"always": {"text": "{heir} goes out to stand in front of {town}, with whoever will follow.", "defend_town": "lead"}}},
         {"text": "Buy them off", "outcomes": {"always": {"text": "Chests are carried out under a white cloth. They are counted twice.", "defend_town": "pay"}}}
       ]
+    },
+    {
+      "id": "ally_gold",
+      "title": "An Envoy from {town}",
+      "text": "An envoy of {town} stands in the hall with road dust on both boots. The year has been a bad one there, and an oath is an oath. {town} asks House {house} for {ask}.",
+      "kingdom": true,
+      "choices": [
+        {"text": "Send the gold", "outcomes": {"always": {"text": "The envoy counts it once, out of courtesy, and rides before dark.", "aid_ally": "gold"}}},
+        {"text": "Send the envoy home with nothing", "outcomes": {"always": {"text": "The envoy bows a little less deeply than before.", "aid_ally": "refuse"}}}
+      ]
+    },
+    {
+      "id": "ally_grain",
+      "title": "Empty Barns in {town}",
+      "text": "An envoy of {town} puts a handful of black wheat on the table. It rotted where it stood, and winter will not wait. {town} asks House {house} for {ask}.",
+      "kingdom": true,
+      "choices": [
+        {"text": "Send wheat from the stores", "outcomes": {"always": {"text": "The carts go out under sacking, and nobody on the road is told what they carry.", "aid_ally": "goods"}}},
+        {"text": "Send gold to buy it", "outcomes": {"always": {"text": "The envoy knows a miller who will sell. The envoy also knows what the miller is.", "aid_ally": "gold"}}},
+        {"text": "Send the envoy home with nothing", "outcomes": {"always": {"text": "The envoy leaves the wheat on the table.", "aid_ally": "refuse"}}}
+      ]
+    },
+    {
+      "id": "ally_fight",
+      "title": "{town} Calls on Its Friends",
+      "text": "The envoy of {town} will not sit down. Something is loose on the roads there, three carts are gone, and those who went to look have not come back. {town} asks House {house} for {ask}.",
+      "kingdom": true,
+      "choices": [
+        {"text": "Pay for hired swords", "outcomes": {"always": {"text": "There are always swords for hire. The envoy takes the best of them along.", "aid_ally": "gold"}}},
+        {"text": "Go and fight", "outcomes": {"always": {"text": "{heir} calls for a horse. The envoy, for the first time, smiles.", "aid_ally": "ride"}}},
+        {"text": "Send the envoy home with nothing", "outcomes": {"always": {"text": "The envoy looks at the swords on the wall for a while, and goes.", "aid_ally": "refuse"}}}
+      ]
     }
   ]
 }

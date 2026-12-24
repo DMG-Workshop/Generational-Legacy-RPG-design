@@ -88,6 +88,8 @@ static func last(d: GameDynasty) -> int:
 
 
 static func _put_threat(d: GameDynasty, id: String, foe: String, rival: String, force: int, year: int, come: int, last_year: int) -> void:
+	if id == "":
+		GameLeague.riders_home(d)
 	GameKingdom._put(d, "threat", {} if id == "" and last_year < 0 else {"id": id, "foe": foe, "rival": rival, "force": force, "year": year, "come": come, "last": last_year})
 
 
@@ -314,8 +316,14 @@ static func defence_of(h: Dictionary) -> Dictionary:
 	}, r)
 
 
+## The strength of its own a town has; `stood` is what a host meets.
 static func strength(h: Dictionary) -> float:
 	return float(defence_of(h)["share"])
+
+
+## How a town stands against the host that is after it: its own defence and any allies' riders beside it (GameLeague).
+static func stood(d: GameDynasty, h: Dictionary) -> Dictionary:
+	return GameLeague.stand(d, h, defence_of(h))
 
 
 static func word(share: float) -> String:
@@ -324,12 +332,16 @@ static func word(share: float) -> String:
 
 ## The chance that a town left to its watch beats off a host of `force` (hundredths).
 static func odds(h: Dictionary, force: int) -> float:
-	return GameDefence.against(strength(h), float(force) / 100.0) * _f("outcome", "beat_max")
+	return _odds(strength(h), force)
+
+
+static func _odds(share: float, force: int) -> float:
+	return GameDefence.against(share, float(force) / 100.0) * _f("outcome", "beat_max")
 
 
 ## The odds against the host told of or come, for the town it is after.
 static func threat_odds(d: GameDynasty) -> float:
-	return odds(GameKingdom.holding(d, str(threat(d)["id"])), int(threat(d)["force"]))
+	return _odds(float(stood(d, GameKingdom.holding(d, str(threat(d)["id"])))["share"]), int(threat(d)["force"]))
 
 
 # ---------------------------------------------------------------- the years
@@ -500,7 +512,8 @@ static func event_line(d: GameDynasty) -> String:
 	if id == "":
 		return ""
 	var h := GameKingdom.holding(d, id)
-	return text("event_line", {"town": h["name"], "word": word(strength(h)), "pct": _pct(strength(h)), "odds": _pct(threat_odds(d))})
+	var share := float(stood(d, h)["share"])
+	return text("event_line", {"town": h["name"], "word": word(share), "pct": _pct(share), "odds": _pct(threat_odds(d))})
 
 
 ## What a choice of the event says after its words: the odds, the ride or the price.
@@ -634,6 +647,7 @@ static func begin_fight(d: GameDynasty) -> Array:
 		return []
 	var h := GameKingdom.holding(d, str(t["id"]))
 	var n := clampi(roundi(float(t["force"]) / 100.0 * _f("lead", "foes") * (1.0 - _f("lead", "shrink") * strength(h))), 1, _n("lead", "foes_max"))
+	n = maxi(1, n - GameLeague.riders(d, str(h["id"])).size())   # (each ally's riders take one of them on)
 	if not _fight(d, h, band(d, str(t["foe"]), n), _f("lead", "level_mult"), "lead"):
 		return []
 	d.battle_kind = "event"
@@ -710,8 +724,10 @@ static func on_leave(d: GameDynasty, id: String) -> void:
 		GameKingdom._put(d, "threat", {})
 
 
-## The new laws are adopted (GameKingdom.adopt): the same years of peace as after an invasion.
-static func on_adopt(d: GameDynasty, _from: int) -> void:
+## The new laws are adopted (GameKingdom.adopt): the same years of peace as after an invasion, for a house that had no Watch.
+static func on_adopt(d: GameDynasty, from: int) -> void:
+	if from >= LAWS:
+		return
 	_put_threat(d, "", "", "", 0, -1, -1, maxi(0, GameKingdom._year(d)))
 
 
@@ -805,6 +821,7 @@ static func mend_years(d: GameDynasty) -> void:
 	for k in ["year", "come", "last"]:
 		if t.has(k):
 			t[k] = mini(int(t[k]), now)
+	GameLeague.mend_years(d, now)
 
 
 static func validate() -> Array:

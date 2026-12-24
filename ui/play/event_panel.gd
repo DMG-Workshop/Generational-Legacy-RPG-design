@@ -63,7 +63,7 @@ func _build() -> void:
 
 
 func _build_choices() -> void:
-	var stand := GameRaids.raid_line(dynasty) + GameWatch.event_line(dynasty)   # a raid on the home, or a host before a town: who stands in its way, and how often they hold ("" for any other event)
+	var stand := GameRaids.raid_line(dynasty) + GameWatch.event_line(dynasty) + GameLeague.event_line(dynasty)   # a raid on the home, or a host before a town: who stands in its way, and how often they hold ("" for any other event)
 	if stand != "":
 		var l := _wrapped(stand, 15, Kit.dim())
 		l.name = "Defence"

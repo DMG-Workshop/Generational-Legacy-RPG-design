@@ -752,7 +752,7 @@ class Part:
 func test_parts() -> void:
 	var d := _house()
 	_own(d, _far(1)[0])
-	ok(GameKingdom.PARTS == [GameSettle, GameWatch], "the later stages stand in PARTS: the settlements and the Watch")
+	ok(GameKingdom.PARTS == [GameSettle, GameWatch, GameLeague], "the later stages stand in PARTS: the settlements and the Watch")
 	GameKingdom.PARTS.append(Part)
 	_years(d, 2.0)
 	GameKingdom.on_succession(d, d.heir, [])

@@ -346,8 +346,7 @@ class MapCanvas extends Control:
 				var col: Color = Kit.ACCENT if bool(m["visited"]) else Kit.dim()
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5, Vector2(mpx, mpx)), ink)
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5 + Vector2.ONE, Vector2(mpx, mpx) - Vector2(2, 2)), col)
-			if GameKingdom.holds(d, str(m["id"])):   # a town of the house's own
-				KingdomArt.mark(self, d, str(m["id"]), at + Vector2(0, -mpx * 1.15), mpx)
+			KingdomArt.town_mark(self, d, str(m["id"]), at + Vector2(0, -mpx * 1.15), mpx)
 			if bool(m["here"]):
 				draw_arc(at, mpx * 1.4, 0.0, TAU, 20, Color.WHITE, 2.0)
 			if str(m["id"]) == panel.selected:
@@ -459,8 +458,7 @@ class MapCanvas extends Control:
 			var visited := bool(m["visited"])
 			if kind == "town" or kind == GameSettle.KIND:
 				_house(at, mpx, ink)
-				if GameKingdom.holds(panel.dynasty, str(m["id"])):
-					KingdomArt.mark(self, panel.dynasty, str(m["id"]), at + Vector2(0, -mpx * 1.15), mpx)
+				KingdomArt.town_mark(self, panel.dynasty, str(m["id"]), at + Vector2(0, -mpx * 1.15), mpx)
 			elif kind == "dungeon":
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5, Vector2(mpx, mpx)), ink)
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5 + Vector2.ONE, Vector2(mpx, mpx) - Vector2(2, 2)), Kit.ACCENT if visited else Kit.dim())
@@ -554,8 +552,7 @@ class MapCanvas extends Control:
 			if str(m["id"]) == panel.selected:
 				draw_arc(at, mpx * 2.2, 0.0, TAU, 28, Kit.ACCENT, 3.0)
 			if bool(m["known"]):
-				if GameKingdom.holds(d, str(m["id"])):
-					KingdomArt.mark(self, d, str(m["id"]), at + Vector2(0, -m3.half_w_px(WorldMap3D.icon_of(m)) - 2.0), mpx)
+				KingdomArt.town_mark(self, d, str(m["id"]), at + Vector2(0, -m3.half_w_px(WorldMap3D.icon_of(m)) - 2.0), mpx)
 				var lp := at + Vector2(m3.half_w_px(WorldMap3D.icon_of(m)) + 3.0, 4.0)
 				draw_string_outline(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
 				draw_string(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
@@ -1365,6 +1362,9 @@ func _held_line(col: Control, id: String) -> void:
 		var more := GameWatch.map_note(dynasty, h)   # a host gathering against it, or holding it
 		if more != "":
 			_line(col, more, "CardThreat", 15, Kit.bad())
+	var pact := GameLeague.map_note(dynasty, id)   # a town the house deals with
+	if pact != "":
+		_line(col, pact, "CardPact", 15, Kit.TEXT)
 
 
 ## The card of a far place: its name and kind, whether the family has been there, how far, and what can be done from here.

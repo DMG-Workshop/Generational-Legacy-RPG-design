@@ -9,7 +9,8 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SettlePanel := preload("res://ui/play/settle_rows.gd")
 const Watch := preload("res://ui/play/kingdom_watch.gd")
-const SECTIONS: Array = [Watch]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
+const League := preload("res://ui/play/kingdom_league.gd")
+const SECTIONS: Array = [Watch, League]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
 
 var dynasty: GameDynasty
 var on_change: Callable
@@ -19,7 +20,8 @@ var settle := {}        # what is being decided about it
 var sandbox: GameSandbox   # the open world the panel is over, null in the text game
 var _body: VBoxContainer
 var _open := ""         # the holding whose buttons are shown
-var _asking := ""       # what is asked before it is done: "charter", "drop:<id>" or "give_up:<id>"
+var _deal := ""         # the town of the league whose buttons are shown (kingdom_league.gd)
+var _asking := ""       # what is asked before it is done: "charter", "drop:<id>", "give_up:<id>" or "break:<id>"
 var _focus_next := ""   # the button that has the focus once it is drawn again, when not the one pressed
 
 
@@ -69,6 +71,7 @@ func _build() -> void:
 		elif not GameKingdom.holds(d, place):
 			_here()
 		_held()
+		League.section(self)
 		_courted()
 	var close := Kit.button(_t("close"), func(): queue_free(), Vector2(0, 48))
 	close.name = "CloseKingdom"

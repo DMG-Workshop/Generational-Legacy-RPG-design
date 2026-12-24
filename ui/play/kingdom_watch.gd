@@ -17,13 +17,16 @@ static func _num(n: int) -> String:
 ## Over the list of towns: the new laws, while the house has not adopted them.
 static func laws(p: Control) -> void:
 	var d: GameDynasty = p.dynasty
-	if GameWatch.laws(d) or GameKingdom.holdings(d).is_empty():
+	if d.kingdom_gen >= GameKingdom.CURRENT or GameKingdom.holdings(d).is_empty():
 		return
-	p._line(_t("laws"))
+	var old := not GameWatch.laws(d)   # (a house without the Watch is told of both)
+	if old:
+		p._line(_t("laws"))
+	p._line(GameLeague.text("laws"))
 	if p._asking == "adopt":
-		p._ask(_t("adopt_ask", {"n": _num(int(GameWatch.data()["invasion"]["rest"]) - 1)}), func(): p._asking = ""; p._act(GameKingdom.adopt(d)), "Adopt")
+		p._ask(_t("adopt_ask", {"n": _num(int(GameWatch.data()["invasion"]["rest"]) - 1)}) if old else GameLeague.text("adopt_ask"), func(): p._asking = ""; p._act(GameKingdom.adopt(d)), "Adopt")
 	else:
-		p._button(_t("adopt"), func(): p._ask_first("adopt"), GameKingdom.young_error(d), "Adopt")
+		p._button(_t("adopt") if old else GameLeague.text("adopt"), func(): p._ask_first("adopt"), GameKingdom.young_error(d), "Adopt")
 
 
 static func row(p: Control, h: Dictionary) -> void:
@@ -44,8 +47,10 @@ static func row(p: Control, h: Dictionary) -> void:
 			"captain": _t("with_captain", {"name": GameWatch.captain_name(d, h)}) if int(w["captain"]) >= 0 else ""}))
 		if GameKingdom.dues(d, h) - GameKingdom.reeve_of(d, h) + int(h["chest"]) < GameWatch.wages(d, h):
 			_bad(p, _t("short_warn"), "Short_" + key)
-	var st := GameWatch.defence_of(h)
+	var st := GameWatch.stood(d, h)
 	var parts: Array = GameDefence.LINES.filter(func(l): return float(st["lines"][l]) > 0.0).map(func(l): return _t("part_" + str(l), {"pct": p._pct(float(st["lines"][l]))}))
+	if float(st["lines"].get("allies", 0.0)) > 0.0:
+		parts.append(GameLeague.text("part_allies", {"pct": p._pct(float(st["lines"]["allies"]))}))
 	p._reason(_t("defence", {"word": GameWatch.word(float(st["share"])), "pct": p._pct(float(st["share"])), "what": ", ".join(parts)}))
 	var threat := GameWatch.threat(d)
 	if str(threat.get("id", "")) == id:
