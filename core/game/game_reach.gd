@@ -25,7 +25,7 @@ static func kind_at(x: int, z: int, shut: bool, probe: Callable = Callable()) ->
 	var k := GameWalls.kind_at(x, z)
 	if k in GameWalls.SOLID:
 		return k
-	if k == "gate" and shut:
+	if shut and GameWalls.shuts(x, z):
 		return "gate_shut"
 	if GameTown.blocks(x, z) or GameDungeonArt.blocks(x, z):
 		return "building"

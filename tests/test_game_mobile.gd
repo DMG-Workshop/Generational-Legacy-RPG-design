@@ -997,9 +997,17 @@ func _probe_settlement() -> void:
 	ok(not lm.is_empty(), "a ruin with room for a town is found")
 	var id := str(lm["id"])
 	d.wilds = {"found": [id], "used": {id: {"gen": d.gen, "n": 1}}, "cleared": {id: d.gen}}
-	for card in [false, true]:
-		if card:
+	for step in 3:   # the offer, the camp, and the town that asks for a market, a shop and works (kingdom_works.gd)
+		var card := step > 0
+		if step == 1:
 			ok(bool(GameSettle.raise_hall(d, lm, "Stonewick")["ok"]), "and one is raised there")
+		if step == 2:
+			var h := GameKingdom.holding(d, GameSettle.id_of(lm))
+			h["site"]["lots"][0][5] = 0
+			h["homes"] = 6
+			h["chest"] = 5000
+			GameWorks._write(h, {"doing": {"id": "well", "year": 9999}})
+			GameSettle.changed()
 		var pn: Control = load("res://ui/play/kingdom_panel.gd").new()
 		pn.dynasty = d
 		if card:
@@ -1013,6 +1021,10 @@ func _probe_settlement() -> void:
 			var field := pn.find_child("TownName", true, false) as Control
 			ok(field != null and field.tooltip_text != "" and TouchHint.tooltip_at(app.hints.pick(_center(field)), _center(field))["owner"] == field, "a finger on the name's field finds its tip")
 		await _probe(pn, "settle_rows.gd")
+		if step == 2:
+			for start in ["Market_", "Shop_", "Stop_"]:
+				var b := pn.find_children(start + "*", "Button", true, false)
+				ok(b.size() == 1 and not b[0].disabled and b[0].size.y >= 40.0 and b[0].focus_mode == Control.FOCUS_ALL, "%s has room for a finger and takes the focus" % start)
 		pn.queue_free()
 		await _frames(2)
 	d.wilds = keep["wilds"]

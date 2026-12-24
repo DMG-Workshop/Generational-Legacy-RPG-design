@@ -70,7 +70,7 @@ static func spots(h: Dictionary, d: GameDynasty = null) -> Dictionary:
 	var side: Array = []   # below the square, for one who waits there
 	for i in r + 1:
 		side.append_array([mid + Vector2i(i, r + 1), mid + Vector2i(-i, r + 1)])
-	_spots[key] = {"wait": side.filter(func(t): return _open(t) and (not own or _stand(world, t))), "posts": posts.filter(func(p): return _open(p["at"])), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
+	_spots[key] = {"wait": side.filter(func(t): return _open(t) and (not own or _stand(world, t))), "posts": posts.filter(func(p): return _open(p["at"]) and (not own or _stand(world, p["at"]))), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
 	return _spots[key]
 
 

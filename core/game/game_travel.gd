@@ -230,7 +230,7 @@ static func walk(sb: GameSandbox, id: String) -> Dictionary:
 static func walk_stop(sb: GameSandbox) -> Vector2i:
 	var goal: Vector2i = sb.walk_goal
 	var place := sb.walk_place
-	if goal == NONE or place == "" or place.begins_with("gate:") or not GameWalls.shut_now(sb.d):
+	if goal == NONE or place == "" or place.begins_with("gate:") or GameSettle.is_own(place) or not GameWalls.shut_now(sb.d):
 		return goal
 	if GameWalls.inside(place, sb.heir):
 		return goal   # already inside

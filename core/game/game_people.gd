@@ -65,6 +65,8 @@ static func talk(d: GameDynasty, space_id: String, p: Dictionary) -> Dictionary:
 		p = GameFarPlaces.person_of(space_id, p)
 	if not here or service == "" or (not far and not d.world.has_service(service)):
 		return {"ok": true, "text": text("only_talk", {"name": str(p["name"])}), "open": "", "tab": ""}
+	if GameWorks.closed_line(d) != "":   # (a town of the house's held by another)
+		return {"ok": true, "text": GameWorks.closed_line(d), "open": "", "tab": ""}
 	if GameShops.is_shop(service) and not GameShops.is_open(d, service):
 		return {"ok": true, "text": text("shut", {"name": str(p["name"]), "shop": GameShops.name_of(service), "open": GameShops.opens_text(service)}), "open": "", "tab": ""}
 	var out := {"ok": true, "text": text("talk", {"greet": str(p["greet"])}), "open": str(p["open"]), "tab": str(p["tab"])}

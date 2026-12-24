@@ -27,6 +27,7 @@ const OUT := "-"   # `d.far_at` when the heir is out in the far world and in no 
 static var PARTS: Array = [
 	GameSettle,   # stage 2: a town raised at a ruin
 	GameWatch,   # stage 3: the watch, and the hosts that come
+	GameWorks,   # stage 4: the market, the shops and the works
 	GameLeague,   # stage 5: pacts with other towns, and what allies ask (after the Watch: a host comes first)
 ]   # the later stages' scripts, each a line here
 static var _heard: Dictionary = {}   # a hook's name -> the parts that have it (`_parts_with`)
@@ -493,12 +494,17 @@ static func dues(d: GameDynasty, h: Dictionary) -> int:
 	return gold + GameLeague.trade_gold(d, h, gold)
 
 
-## What a holding's homes pay in a year.
+## What a holding's homes pay in a year, a market's gold with it (trade takes its share of both: goods change hands where there is a market).
 static func own_dues(d: GameDynasty, h: Dictionary) -> int:
+	return dues_at(d, h, _n("dues", "per_home") + GameWorks.per_home(h))
+
+
+## What a holding's homes pay in a year at `rate` gold each (GameWorks: what a market adds).
+static func dues_at(d: GameDynasty, h: Dictionary, rate: int) -> int:
 	if GameWatch.occupied(h):
 		return 0
 	var m := minf(_f("dues", "order_top"), _f("dues", "order_base") + float(h["order"]) / 100.0)
-	return int(round(_f("dues", "per_home") * float(h["homes"]) * float(tax_def(str(h["tax"]))["dues"]) * m * (1.0 if watched(d, h) else _f("watch", "pay")) * GameData.enemy_scale(d.gen)))
+	return int(round(float(rate) * float(h["homes"]) * float(tax_def(str(h["tax"]))["dues"]) * m * (1.0 if watched(d, h) else _f("watch", "pay")) * GameData.enemy_scale(d.gen)))
 
 
 static func reeve(d: GameDynasty) -> int:
@@ -512,7 +518,7 @@ static func reeve_of(d: GameDynasty, h: Dictionary) -> int:
 
 ## The order a holding will have after another year like this one.
 static func order_after(d: GameDynasty, h: Dictionary) -> int:
-	var o := int(move_toward(float(h["order"]), _f("order", "rest"), _f("order", "drift")))
+	var o := int(move_toward(float(h["order"]), _f("order", "rest") + float(GameWorks.total(h, "rest")), _f("order", "drift")))
 	o += int(tax_def(str(h["tax"]))["order"])
 	if not watched(d, h):
 		o += _n("watch", "order")
@@ -642,7 +648,7 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 				h["chest"] = int(h["chest"]) + left
 			else:
 				h["chest"] = 0
-				order -= _n("dues", "short_order")
+				order -= _n("dues", "short_order") if GameWorks.total(h, "stores") == 0 else 0   # (a granary feeds it: GameWorks)
 				told.append(text("year_short", {"town": h["name"]}))
 			h["order"] = clampi(order, 0, 100)
 			for p in _parts_with("on_year"):
@@ -777,7 +783,18 @@ static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
 	return str(lines[(h / 100) % lines.size()]).format({"title": title(d.heir), "town": t["name"]})
 
 
-# ---------------------------------------------------------------- loading
+# ---------------------------------------------------------------- saving and loading
+
+## The state as it is saved: the later stages' parts of each holding in one order, whichever was written first.
+static func saved(state: Dictionary) -> Dictionary:
+	for h in state.get("holdings", []):
+		if h.has("watch") and h.has("works"):
+			var w: Dictionary = h["works"]
+			h.erase("works")
+			h["works"] = w
+	return state
+
+
 
 ## A saved `kingdom_gen` made safe; a house that holds a town is never without one.
 static func load_gen(v: Variant, state: Dictionary) -> int:
