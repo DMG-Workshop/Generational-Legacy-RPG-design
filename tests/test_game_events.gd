@@ -270,7 +270,13 @@ func _setup_for(ev: Dictionary, ci: int) -> GameDynasty:
 		d.kingdom_gen = GameKingdom.CURRENT
 		var a := GameWorldGen.anchor("ironford")
 		d.kingdom = {"holdings": [{"id": "ironford", "kind": "town", "name": "Ironford", "x": int(a["x"]), "z": int(a["z"]), "arch": "ironford", "since": 0, "paid": 0, "homes": 10, "order": 60, "low": 0, "tax": "fair", "share": 0, "chest": 100, "feast": -1}]}
-		GameWatch._put_threat(d, "ironford", "bandits", "", 100, 0, 1, 1)
+		if GameLeague.data()["requests"].has(ev["id"]):   # or an ally's envoy
+			var b := GameWorldGen.anchor("brinehaven")
+			d.kingdom["pacts"] = [{"id": "brinehaven", "name": "Brinehaven", "x": int(b["x"]), "z": int(b["z"]), "arch": "brinehaven"}.merged(GameLeague.BLANK.merged({"kind": "ally", "bond": 80}, true))]
+			d.kingdom["request"] = {"id": "brinehaven", "event": ev["id"], "n": 40, "year": 1, "last": 1}
+			GameCraft.add_material(d, str(GameLeague.data()["grain"]), 60)
+		else:
+			GameWatch._put_threat(d, "ironford", "bandits", "", 100, 0, 1, 1)
 	return d
 
 
@@ -321,7 +327,7 @@ func _test_every_outcome() -> void:
 					_check(d.flags.has(o["flag"]), "%s sets flag" % where)
 				if o.has("years") and d.state == "life":
 					_check(_near(h.age - age_before, float(o["years"])), "%s passes %s years" % [where, str(o["years"])])
-				if o.has("fight") or str(o.get("defend_town", "")) == "lead":   # (a host before a town: GameWatch picks who comes)
+				if o.has("fight") or str(o.get("defend_town", "")) == "lead" or str(o.get("aid_ally", "")) == "ride":   # (a host before a town: GameWatch picks who comes)
 					if d.state == "life":
 						_check(d.battle != null, "%s starts a battle" % where)
 						_check(d.battle_kind == "event", "%s battle kind is event" % where)

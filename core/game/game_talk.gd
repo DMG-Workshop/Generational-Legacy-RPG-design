@@ -176,6 +176,7 @@ static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 	if str(who["creature"]) == "" and not bool(who.get("asleep", false)):
 		parts.append(GameUndeadWelcome.say(d, who, _h(base + ["undead"])))   # the town's word on the dead of the house (nothing for a house with none)
 		parts.append(GameKingdom.say(d, who, _h(base + ["kingdom"])))   # the town's word to its lord or lady (nothing in a town the house does not hold)
+		parts.append(GameLeague.say(d, who, _h(base + ["league"])))   # the word of a town the house has a pact with (nothing in any other)
 		parts.append(GameTownLife.say(d, who, _h(base + ["town"])))   # the town's festival or market, or a deed of the family's (GameTownLife)
 	var said := " ".join(parts.filter(func(p): return p != ""))
 	return {"ok": true, "text": text("format.say", {"job": str(who["job"]), "text": said}), "bare": said, "who": who, "choices": choices_of(who)}

@@ -142,7 +142,7 @@ func test_laws() -> void:
 	var text := JSON.stringify(e.to_save())
 	var back := GameDynasty.from_dict(JSON.parse_string(text))
 	ok(back.kingdom_gen == 1 and JSON.stringify(back.to_save()) == text, "and it saves and loads to the byte")
-	ok(GameKingdom.adopt(e)["ok"] and e.kingdom_gen == 2 and GameWatch.hire(e, id)["ok"], "until the new ones are adopted")
+	ok(GameKingdom.adopt(e)["ok"] and e.kingdom_gen == GameKingdom.CURRENT and GameWatch.hire(e, id)["ok"], "until the new ones are adopted")
 
 
 # ---------------------------------------------------------------- hosts

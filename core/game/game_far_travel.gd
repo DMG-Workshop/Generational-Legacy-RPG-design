@@ -255,6 +255,11 @@ static func marks(d: GameDynasty, rect: Rect2i) -> Array:
 		if (is_far_town(str(h["id"])) or (h.has("site") and not GameWorldGen.in_home(at.x, at.y))) and not seen.has(str(h["id"])) and rect.has_point(at):
 			seen[str(h["id"])] = true
 			out.append({"id": str(h["id"]), "name": str(h["name"]), "type": "town", "kind": str(h["kind"]), "x": at.x, "z": at.y, "visited": true, "known": true, "charted": false})
+	for p in GameLeague.pacts(d):   # so does one it deals with
+		var at := Vector2i(int(p["x"]), int(p["z"]))
+		if is_far_town(str(p["id"])) and not seen.has(str(p["id"])) and rect.has_point(at):
+			seen[str(p["id"])] = true
+			out.append({"id": str(p["id"]), "name": str(p["name"]), "type": "town", "kind": "town", "x": at.x, "z": at.y, "visited": true, "known": true, "charted": false})
 	if GameFarPlaces.seed_now() == d.seed_value:
 		for p in GameFarPlaces.loaded_places():
 			var at := Vector2i(int(p["x"]), int(p["z"]))
