@@ -10,7 +10,7 @@
 ##   once opened (GameDungeons.container_open); a **trap** only once it is found or sprung (GameDungeons.trap_sprung: a hidden one is
 ##   never drawn).
 ## - **The rooms' roles** as set pieces (`roles`: banners, a throne and bones in a lair, coffins in a crypt, an altar in a shrine, bars in
-##   a prison, a pool in a cistern, a hearth in a forge...), on the north wall's face or flat on free floor, never solid.
+##   a prison, a pool in a cistern, a hearth in a forge...), on the far walls' faces (the north's and the west's, unless the player has turned the view) or flat on free floor, never solid.
 ## - **The dark**: every face takes GameDungeonArt.darkness of its cell for the heir's tile (the darkness of the view from above, cell
 ##   for cell), and `tint_at` gives the screen the same for the figures. The heir's lamp and the shining props are OmniLight3Ds up to the
 ##   graphics preset's light cap (the heir's first), every shining prop a halo; the lights flicker only with motion on.
@@ -333,8 +333,13 @@ func rebuild() -> void:
 	_halos()
 
 
+## Whether a wall stands between the camera and the floor (world3d_rooms.gd's `cut`, for where the camera is).
+func _cut(c: Vector2i) -> bool:
+	return Rooms.cut(cells, c.x, c.y, view.camera_side())
+
+
 func _wall_h(c: Vector2i) -> float:
-	return float(setting("stub_tiles")) if Rooms.cut(cells, c.x, c.y) else float(setting("wall_tiles"))
+	return float(setting("stub_tiles")) if _cut(c) else float(setting("wall_tiles"))
 
 
 func _wall(st: SurfaceTool, c: Vector2i) -> void:
@@ -359,7 +364,7 @@ func _wall(st: SurfaceTool, c: Vector2i) -> void:
 			view._box_side(st, lo, hi, s, y0, y1, _rows(face, 1.0 - (y1 - floorf(y0)), 1.0 - (y0 - floorf(y0))), col * Color(0.85, 0.85, 0.85) if s.x != 0 else col)
 			y0 = y1
 	solids[c] = [Vector3(0.0, h, 0.0)]
-	faces["cut" if Rooms.cut(cells, c.x, c.y) else "wall"] += 1
+	faces["cut" if _cut(c) else "wall"] += 1
 
 
 func _floor(st: SurfaceTool, c: Vector2i, kind: String) -> void:
@@ -377,16 +382,16 @@ func _floor(st: SurfaceTool, c: Vector2i, kind: String) -> void:
 		var lin := float(setting("lintel"))
 		var lo := Vector3(x, lin, z + 0.25) if along_x else Vector3(x + 0.25, lin, z)
 		var hi := Vector3(x + 1, wall_h, z + 0.75) if along_x else Vector3(x + 0.75, wall_h, z + 1)
-		if not Rooms.cut(cells, c.x, c.y):
+		if not _cut(c):
 			view._tbox(st, lo, hi, uv("wall_face"), col)
 		faces["door"] += 1
 		if kind == "locked":   # the shut door: its leaf across the doorway and the padlock on it
 			var t := float(setting("leaf_depth")) * 0.5
-			var top := lin if not Rooms.cut(cells, c.x, c.y) else float(setting("stub_tiles")) + 0.6
+			var top := lin if not _cut(c) else float(setting("stub_tiles")) + 0.6
 			var llo := Vector3(x, 0, z + 0.5 - t) if along_x else Vector3(x + 0.5 - t, 0, z)
 			var lhi := Vector3(x + 1, top, z + 0.5 + t) if along_x else Vector3(x + 0.5 + t, top, z + 1)
 			view._tbox(st, llo, lhi, uv("door"), col)
-			view._card(st, Vector3(x + 0.5, top * 0.35, z + 0.5 + t + 0.03), 0.5, uv("lock"), col)
+			view._card(st, Vector3(x + 0.5, top * 0.35, z + 0.5 + (t + 0.03) * float(view.camera_side().y)), 0.5, uv("lock"), col)
 			solids[c] = [Vector3(0.0, top, 0.0)]
 
 
@@ -406,10 +411,12 @@ func _things(st: SurfaceTool) -> void:
 		var col := _shade(float(dark[c]))
 		faces["thing"] += 1
 		if (pd["wall"] as Dictionary).has(name) or bool(defs.get(name, {}).get("on_wall", false)):
-			# on the face of the wall north of the room (only a wall standing whole: a stub has no face to hang it on)
-			if Rooms.cut(cells, c.x, c.y):
-				continue
+			# on the face of the wall north of the room (only a wall standing whole: a stub has no face to hang it on; a light is shown on the stub's top)
 			var w: Array = pd["wall"].get(name, [1.4, 0.8])
+			if _cut(c):
+				if view.camera_side().y < 0 and float(defs.get(name, {}).get("light", 0.0)) > 0.0:   # (the view is turned: this wall is the near one now)
+					_flat(st, c, uv(name), _wall_h(c) + lift, col)
+				continue
 			var mid := float(w[0])
 			var sz := float(w[1])
 			var fc := _shade(float(dark.get(c + Vector2i(0, 1), dark[c])))
@@ -477,8 +484,8 @@ func _block(st: SurfaceTool, lo: Vector3, hi: Vector3, r: Rect2, col: Color) -> 
 			y0 = y1
 
 
-## The free cells along a room's north and west walls (a whole wall with nothing hung on it, both seen by the camera, its floor cell
-## plain floor away from a door) and
+## The free cells along a room's two far walls (north and west for the camera in the south-east: a whole wall with nothing hung on it, both
+## seen by the camera, its floor cell plain floor away from a door) and
 ## the plain floor cells of the room with nothing on them, each sorted by a hash of the dungeon, the room and the cell.
 func _spots(room: Dictionary) -> Dictionary:
 	var rect: Array = room["rect"]
@@ -491,6 +498,9 @@ func _spots(room: Dictionary) -> Dictionary:
 			var p := GameInterior._parse(str(k))
 			for a in AROUND + [Vector2i.ZERO]:
 				near_door[p + a] = true
+	var to: Vector2i = view.camera_side()
+	var far_z := 0 if to.y > 0 else int(rect[3]) - 1   # the room's row and column along its far walls
+	var far_x := 0 if to.x > 0 else int(rect[2]) - 1
 	var wall: Array = []
 	var west: Array = []
 	var flr: Array = []
@@ -500,21 +510,21 @@ func _spots(room: Dictionary) -> Dictionary:
 			if str(cells.get(_k(c.x, c.y), "")) != "floor" or near_door.has(c) or props.has(_k(c.x, c.y)) or lay["reserved"].has(_k(c.x, c.y)):
 				continue
 			flr.append(c)
-			var w := c + Vector2i(0, -1)
-			if dz == 0 and str(cells.get(_k(w.x, w.y), "")) == "wall" and not props.has(_k(w.x, w.y)) and not Rooms.cut(cells, w.x, w.y):
+			var w := c - Vector2i(0, to.y)
+			if dz == far_z and str(cells.get(_k(w.x, w.y), "")) == "wall" and not props.has(_k(w.x, w.y)) and not _cut(w):
 				wall.append(c)
-			var ww := c + Vector2i(-1, 0)
-			if dx == 0 and str(cells.get(_k(ww.x, ww.y), "")) == "wall" and not props.has(_k(ww.x, ww.y)) and not Rooms.cut(cells, ww.x, ww.y):
+			var ww := c - Vector2i(to.x, 0)
+			if dx == far_x and str(cells.get(_k(ww.x, ww.y), "")) == "wall" and not props.has(_k(ww.x, ww.y)) and not _cut(ww):
 				west.append(c)
 	var by := func(a: Vector2i, b: Vector2i) -> bool: return GameDungeons._hash([place, room["id"], "set", a.x, a.y]) < GameDungeons._hash([place, room["id"], "set", b.x, b.y])
 	wall.sort_custom(by)
 	west.sort_custom(by)
 	flr.sort_custom(by)
-	var on_walls: Array = []   # [floor cell, the way its picture faces]: the north wall's face first, then the west wall's
+	var on_walls: Array = []   # [floor cell, the way its picture faces]: the north or south wall's face first, then the west or east wall's
 	for c in wall:
-		on_walls.append([c, Vector2i(0, 1)])
+		on_walls.append([c, Vector2i(0, to.y)])
 	for c in west:
-		on_walls.append([c, Vector2i(1, 0)])
+		on_walls.append([c, Vector2i(to.x, 0)])
 	return {"wall": on_walls, "floor": flr}
 
 
@@ -535,12 +545,14 @@ func _set_pieces(st: SurfaceTool, wst: SurfaceTool) -> void:
 					var sz := float(p["tiles"])
 					var wd := minf(sz, 1.4) * 0.5
 					var col := _shade(float(dark.get(c, 0.0)))
-					if side == Vector2i(0, 1):   # on the north wall's face
+					if side.x == 0:   # on the north wall's face (the south wall's, seen from the north)
 						var x := float(c.x) + 0.5
-						view._vface(st, side, x - wd, float(c.y) + 0.03, x + wd, float(c.y) + 0.03, 0.0, sz, uv("set_" + str(p["glyph"])), col)
-					else:   # on the west wall's face
+						var fz := float(c.y) + (0.03 if side.y > 0 else 0.97)
+						view._vface(st, side, x - wd, fz, x + wd, fz, 0.0, sz, uv("set_" + str(p["glyph"])), col)
+					else:   # on the west wall's face (or the east wall's)
 						var z := float(c.y) + 0.5
-						view._vface(st, side, float(c.x) + 0.03, z - wd, float(c.x) + 0.03, z + wd, 0.0, sz, uv("set_" + str(p["glyph"])), col * Color(0.85, 0.85, 0.85))
+						var fx := float(c.x) + (0.03 if side.x > 0 else 0.97)
+						view._vface(st, side, fx, z - wd, fx, z + wd, 0.0, sz, uv("set_" + str(p["glyph"])), col * Color(0.85, 0.85, 0.85))
 					faces["set"] += 1
 			elif mount == "floor":
 				var free: Array = spots["floor"]
@@ -548,18 +560,20 @@ func _set_pieces(st: SurfaceTool, wst: SurfaceTool) -> void:
 					var c: Vector2i = free.pop_front()   # each piece on a cell of its own (the room's pieces share the list)
 					_flat(st, c, uv("set_" + str(p["glyph"])), float(setting("lift")) * 0.66, _shade(float(dark.get(c, 0.0))))
 					faces["set"] += 1
-			elif mount == "bars":   # an iron grill before the north wall, across the whole room
+			elif mount == "bars":   # an iron grill before the far wall (the north one, or the south one seen from the north), across the whole room
 				var gap := float(p["gap"])
 				var h := float(p["tiles"])
-				var z := float(rect[1]) + 0.12
+				var from_n: bool = view.camera_side().y > 0
+				var bar_row := int(rect[1]) if from_n else int(rect[1]) + int(rect[3]) - 1
+				var z := float(rect[1]) + 0.12 if from_n else float(int(rect[1]) + int(rect[3])) - 0.12
 				var x := float(rect[0]) + gap * 0.5
 				var ic := _rgb(p["color"])
 				while x < float(rect[0]) + float(rect[2]):
-					var c := Vector2i(floori(x), int(rect[1]))
+					var c := Vector2i(floori(x), bar_row)
 					var col := ic * _shade(float(dark.get(c, 0.0)))
 					view._tbox(st, Vector3(x - 0.03, 0, z - 0.03), Vector3(x + 0.03, h, z + 0.03), uv("white"), col)
 					x += gap
-				var mc := ic * _shade(float(dark.get(Vector2i(int(rect[0]), int(rect[1])), 0.0)))
+				var mc := ic * _shade(float(dark.get(Vector2i(int(rect[0]), bar_row), 0.0)))
 				for y in [h * 0.5, h - 0.08]:
 					view._tbox(st, Vector3(float(rect[0]), y - 0.04, z - 0.04), Vector3(float(rect[0]) + float(rect[2]), y + 0.04, z + 0.04), uv("white"), mc)
 				faces["set"] += 1
@@ -586,8 +600,8 @@ func _halos() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 0
-	var right: Vector3 = view.view_basis.x
-	var up: Vector3 = view.view_basis.y
+	var right: Vector3 = view.side_basis.x
+	var up: Vector3 = view.side_basis.y
 	var list: Array = []
 	for s in _sources:
 		list.append([Vector3(float(s["x"]) + 0.5, float(ld["height"]) * 0.6, float(s["z"]) + 0.5), float(s["r"]) * float(ld["halo_tiles"]) / 4.0, col * float(ld["halo_alpha"])])
@@ -603,7 +617,7 @@ func _halos() -> void:
 		var v := [p - right * r + up * r, p + right * r + up * r, p + right * r - up * r, p - right * r - up * r]
 		var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 		st.set_color(c)
-		st.set_normal(-view.view_basis.z)
+		st.set_normal(-view.side_basis.z)
 		for i in [0, 1, 2, 0, 2, 3]:
 			st.set_uv(uvs[i])
 			st.add_vertex(v[i])

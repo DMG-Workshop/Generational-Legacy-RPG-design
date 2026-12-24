@@ -167,7 +167,7 @@ func _glow() -> void:
 	# the halos: one mesh of quads turned to the camera, built again only when the sources change
 	halo.visible = night > 0.0 and not src.is_empty()
 	if halo.visible:
-		var key := _src_key
+		var key := "%s|%s" % [_src_key, view.turned_deg]
 		if key != _halo_key:
 			_halo_key = key
 			var st := SurfaceTool.new()

@@ -3,8 +3,8 @@
 ## and digs on) and draws, from the same data and rules as the view from above:
 ##
 ## - **Rock** (mine_rock, a vein's `vein_<material>`, a vault's wall) as blocks `wall_tiles` tall, only where open ground lies within a
-##   tile (deeper rock is never seen), cut to `stub_tiles` where open ground lies north, west or north-west of them (between the camera
-##   and the floor), a vein showing its own colour on its top and its sides.
+##   tile (deeper rock is never seen), cut to `stub_tiles` where they stand between the camera and the floor (open ground north, west or
+##   north-west of them for the camera in the south-east; World3DView.camera_side says where it is), a vein showing its own colour on its top and its sides.
 ## - **Floors** (mine, cave and vault floors, the way out, the ladders) as the mine's own glyphs flat on the ground; a stalagmite, a chest
 ##   (shut or open) and a pool on a cave floor, as a block or a flat picture (`things` in data/art/mine3d.json).
 ## - **The dark**: every cell takes the darkness of the view from above (the lamp's `light_radius`, the same ramp), toward black, for the
@@ -78,9 +78,10 @@ func _is_rock(kind: String) -> bool:
 	return kind in (setting("rock_kinds") as Array) or kind.begins_with("vein_")
 
 
-## The wall between the camera and the floor: open ground north, west or north-west of it.
+## The wall between the camera and the floor: open ground beyond it, straight or cornerwise (as world3d_rooms.gd's `cut`).
 func _cut(x: int, z: int) -> bool:
-	return _open(x, z - 1) or _open(x - 1, z) or _open(x - 1, z - 1)
+	var to: Vector2i = view.camera_side()
+	return _open(x, z - to.y) or _open(x - to.x, z) or _open(x - to.x, z - to.y)
 
 
 func _height(c: Vector2i) -> float:

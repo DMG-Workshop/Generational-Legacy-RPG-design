@@ -1,8 +1,8 @@
 ## An interior drawn as a room in the 2.5D world view (batch 3; ui/play/world3d_view.gd's `set_room`): the cells of GameInterior.cells
 ## (floor, door, exit, wall, person) as a floor of planks, walls of stone a tile thick and `rooms.wall_tiles` tall, a doorway's lintel
 ## over each door, and the way out marked in the exit's colour. A realm's arrival ground (GameGates.arrival_cells) takes its realm's own
-## colours (GameGates.look). The walls between the camera and the floor (those south or east of a floor cell, since the camera looks
-## from the south-east) are cut down to `rooms.stub_tiles`, so the whole room is seen, as the doll houses outside are. The people and
+## colours (GameGates.look). The walls between the camera and the floor (those south or east of a floor cell while the camera looks from
+## the south-east, as it does unless the player has turned the view: World3DView.camera_side) are cut down to `rooms.stub_tiles`, so the whole room is seen, as the doll houses outside are. The people and
 ## creatures are the screen's figures, standing on the floor (y 0).
 ##
 ## Rendering only: it reads the cells and draws, never changes anything, draws no die.
@@ -20,9 +20,10 @@ static func _open(cells: Dictionary, x: int, z: int) -> bool:
 	return k != "" and k != "wall"
 
 
-## Whether a wall stands between the camera and the room: a floor (or door, exit, person) lies north, west or north-west of it.
-static func cut(cells: Dictionary, x: int, z: int) -> bool:
-	return _open(cells, x, z - 1) or _open(cells, x - 1, z) or _open(cells, x - 1, z - 1)
+## Whether a wall stands between the camera and the room: a floor (or door, exit, person) lies beyond it, straight or cornerwise, `toward` being
+## the way to the camera (World3DView.camera_side: (1, 1) the south-east, so north, west or north-west of the wall).
+static func cut(cells: Dictionary, x: int, z: int, toward := Vector2i(1, 1)) -> bool:
+	return _open(cells, x, z - toward.y) or _open(cells, x - toward.x, z) or _open(cells, x - toward.x, z - toward.y)
 
 
 ## The room's meshes and what a click meets: {node (Node3D with Floor, Walls), solids {Vector2i: [Vector3(lo, hi, 0)]}, faces {floor,
@@ -37,6 +38,7 @@ static func build(view, space: String, cells: Dictionary) -> Dictionary:
 	var wall_uv: Rect2 = view._glyph_uv("wall")
 	var door_uv: Rect2 = view._glyph_uv("door")
 	var white: Rect2 = view._glyph_uv(view.WHITE)
+	var toward: Vector2i = view.camera_side()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var solids := {}
@@ -47,7 +49,7 @@ static func build(view, space: String, cells: Dictionary) -> Dictionary:
 		var x := float(t.x)
 		var z := float(t.y)
 		if kind == "wall":
-			var front := cut(cells, t.x, t.y)
+			var front := cut(cells, t.x, t.y, toward)
 			var h := stub if front else wall_h
 			var wc: Color = lk.get("wall", Color.WHITE) if realm != "" else Color.WHITE
 			if realm != "":
@@ -70,7 +72,7 @@ static func build(view, space: String, cells: Dictionary) -> Dictionary:
 			var along_x := str(cells.get(GameInterior.key(t.x - 1, t.y), "")) == "wall" or str(cells.get(GameInterior.key(t.x + 1, t.y), "")) == "wall"
 			var lo := Vector3(x, wall_h - 0.5, z + 0.3) if along_x else Vector3(x + 0.3, wall_h - 0.5, z)
 			var hi := Vector3(x + 1, wall_h, z + 0.7) if along_x else Vector3(x + 0.7, wall_h, z + 1)
-			if not cut(cells, t.x, t.y):
+			if not cut(cells, t.x, t.y, toward):
 				view._tbox(st, lo, hi, door_uv, Color.WHITE)
 			faces["door"] += 1
 	var node := Node3D.new()

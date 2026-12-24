@@ -146,7 +146,7 @@ func _process(_delta: float) -> void:
 		if not _inside(get_viewport().gui_get_focus_owner(), layer()):
 			refocus()
 	if is_instance_valid(bar) and bar.is_inside_tree():
-		bar.show_for(context() if used else "", style, used)
+		bar.show_for(hints_of() if used else "", style, used)
 
 
 ## Whether the open world has the pad: its screen says so when nothing is over the map (no panel, popup or fight), the panel ring
@@ -169,6 +169,12 @@ func context() -> String:
 	if fight != null:
 		return fight.pad_context()
 	return "world" if _world_free() else "panel"
+
+
+## The list of hints for it: the context's own, but for the action ring's first page, where the shoulders turn the 2.5D view while it shows.
+func hints_of() -> String:
+	var c := context()
+	return "ring_actions_turn" if c == "ring_actions" and app.current.has_method("in_3d") and app.current.in_3d() else c
 
 
 func _focus_changed(c: Control) -> void:

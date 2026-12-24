@@ -1,6 +1,7 @@
 ## The minimap pane (docs/PLAYER_INTERFACE.md, slice 3): the ground round the heir, a tile a pixel and scaled up, in the tile view's
 ## colours (GameMiniMap), with the heir, the creatures and the companions as dots. Indoors it says so. The sandbox screen calls
-## `refresh` a few times a second; the ground is only made again when the heir has moved. Rendering only.
+## `refresh` a few times a second. North is always at its top: with the 2.5D world view, which can be turned, an N says so and a fan from the
+## heir shows the way the view looks (`view_way`; none from above, where the view has north at its top too). The ground is only made again when the heir has moved. Rendering only.
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
@@ -10,6 +11,7 @@ const GoalView := preload("res://ui/play/goal_view.gd")
 var dynasty: GameDynasty
 var sb: GameSandbox
 var radius := 20
+var view_way := Vector2.ZERO   # the way the 2.5D view looks (World3DView.looking: east, south); zero from above
 var _image: TextureRect
 var _dots: Control
 var _note: Label
@@ -28,6 +30,7 @@ class Dots extends Control:
 		var cell := size / n
 		var c: Dictionary = GameSandbox.data()["colors"]
 		var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
+		_view()
 		for g in GameMiniMap.gates(pane.dynasty, sb.heir.x, sb.heir.y, pane.radius):   # a waygate the family knows: a diamond in its state's colour
 			var go := (Vector2(float(g["x"]) + 0.5, float(g["z"]) + 0.5) - centre) * cell + size * 0.5
 			var gq := 4.0
@@ -59,6 +62,30 @@ class Dots extends Control:
 		_dot(centre, centre, cell, n, _rgb(c["heir"]), 3.0)
 		_pin(sb)
 		GoalView.paint_minimap(self, size, pane.radius, GoalView.bearing(pane.dynasty, sb.heir, pane.radius))   # the goal (a map pin wins over it)
+
+	## North, and the way the turned view looks: up the screen is where the fan opens.
+	func _view() -> void:
+		var way: Vector2 = pane.view_way
+		if way == Vector2.ZERO:
+			return
+		var side := minf(size.x, size.y)
+		var mid := size * 0.5
+		var ink := Color(0.05, 0.04, 0.08)
+		var fan := PackedVector2Array([mid])
+		for i in 9:
+			fan.append(mid + way.rotated(deg_to_rad(-32.0 + 8.0 * float(i))) * side * 0.3)
+		draw_colored_polygon(fan, Color(1.0, 0.95, 0.75, 0.22))
+		draw_polyline(PackedVector2Array([fan[1], mid, fan[9]]), Color(1.0, 0.95, 0.75, 0.55), 1.0)
+		var tip := mid + way * side * 0.3
+		var across := Vector2(-way.y, way.x)
+		draw_colored_polygon(PackedVector2Array([tip + way * 6.0, tip - way * 5.0 + across * 7.0, tip - way * 5.0 - across * 7.0]), ink)
+		draw_colored_polygon(PackedVector2Array([tip + way * 4.0, tip - way * 3.5 + across * 4.5, tip - way * 3.5 - across * 4.5]), Color(1.0, 0.95, 0.75))
+		var top := mid - Vector2(side, side) * 0.5 + Vector2(13, 2)   # (in the corner: the goal and the pin have the middle of the edge when they lie to the north)
+		draw_colored_polygon(PackedVector2Array([top + Vector2(0, 2), top + Vector2(6, 9), top + Vector2(-6, 9)]), ink)
+		draw_colored_polygon(PackedVector2Array([top + Vector2(0, 4), top + Vector2(4, 8), top + Vector2(-4, 8)]), Color.WHITE)
+		var font := get_theme_default_font()
+		draw_string_outline(font, top + Vector2(-8, 22), "N", HORIZONTAL_ALIGNMENT_CENTER, 16, 13, 4, ink)
+		draw_string(font, top + Vector2(-8, 22), "N", HORIZONTAL_ALIGNMENT_CENTER, 16, 13, Color.WHITE)
 
 	## The map pin: a flag where it stands when it is in the picture, else an arrow at the picture's edge pointing the way to it
 	## (GameMiniMap.pin_bearing says which, and the angle: the arrow turns with the bearing, nothing is random).

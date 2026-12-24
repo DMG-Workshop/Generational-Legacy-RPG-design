@@ -107,6 +107,12 @@ const SHOTS := [
 	["succession_crown", DESKTOP, false, "crown:succession"],
 	["world_map_crown", DESKTOP, false, "crown:worldmap"],
 	["world_map_crown_25d", DESKTOP, false, "crown:worldmap25d"],
+	["town_turned", DESKTOP, false, "turn1:world25d"],
+	["gate_turned", DESKTOP, false, "turn1:world25d_gate"],
+	["river_turned", DESKTOP, false, "turn2:world25d_river"],
+	["night_turned", DESKTOP, false, "turn2:world25d_night"],
+	["dungeon_turned", DESKTOP, false, "turn3:oldsave:world25d_dungeon:hollow_barrow:0,3:all,open"],
+	["town_turned_phone", PHONE, true, "turn3:world25d"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -414,6 +420,10 @@ func _shoot(shot: Array) -> Image:
 	await _frames(3)
 	app.closed_badly = false   # a run of this tool that was killed is not something to draw on the title
 	var what: String = shot[3]
+	var turn := int(_arg("turn", "0"))   # (look-only: `turn=1` to 3 draws a shot with the 2.5D view turned; a stored one says so itself, `turn1:<screen>`)
+	if what.begins_with("turn") and what.substr(5, 1) == ":":
+		turn = int(what.substr(4, 1))
+		what = what.substr(6)
 	old_save = what.begins_with("oldsave:")
 	if old_save:
 		what = what.trim_prefix("oldsave:")
@@ -456,6 +466,8 @@ func _shoot(shot: Array) -> Image:
 			app.current._process(0.0)
 	var cur: Node = app.current
 	if cur != null and "view3d" in cur and cur.view3d != null:
+		if turn != 0:
+			_turn_view(cur, turn)
 		cur.view3d.finish()   # (the 2.5D view streams in over a few frames: the shot shows it whole)
 	_hush_saved()
 	await _frames(8)
@@ -463,6 +475,19 @@ func _shoot(shot: Array) -> Image:
 	await _frames(1)
 	await RenderingServer.frame_post_draw
 	return root.get_texture().get_image()
+
+
+## Turns the 2.5D view of a sandbox screen `turn` quarters round, at once (nothing is stored: the next shot is as it always was), and
+## holds the world still, so a stored picture is the same however many frames the machine makes meanwhile.
+func _turn_view(scr: Control, turn: int) -> void:
+	scr.camera.turns = turn
+	scr.view3d.turn_to(turn, true)
+	scr.sb.d.world_seconds = floorf((scr.sb.d.world_seconds + 0.01) / 5.0) * 5.0   # (every shot is set to a whole five seconds; the frames since ran the clock on a little)
+	scr.sb.d.clock_carry = 0.0
+	scr._warm_figures()
+	scr._process(0.0)
+	scr._refresh_panes()
+	scr.set_process(false)
 
 
 ## (look-only) The title (its menu, or the founding page) or the life screen with the 2.5D backdrop: `title`, `title_new`, or

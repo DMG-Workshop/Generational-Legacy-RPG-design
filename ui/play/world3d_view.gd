@@ -40,6 +40,7 @@ static var _glyph_at: Dictionary = {}   # glyph id -> its column in the glyph at
 static var _looks: Dictionary = {}      # a town building's look (kind, style, size, door) -> its texture and rectangles (building_look)
 static var _wall_atlas: Dictionary = {} # the town walls' pictures in one texture (wall_atlas)
 static var _cut_shader: Shader = null
+static var _turn_shader: Shader = null
 static var _tiles: Dictionary = {}      # "seed|cx|cz" -> what the seed says of a chunk's tiles (_tiles_of), kept across views
 static var _tiles_src: Dictionary = {}  # the data they were read with
 static var _tiles_rev := 0              # GameWorldGen.land_rev() they were read at (a far block's places loaded since: the chunks it reaches read again)
@@ -76,6 +77,31 @@ void fragment() {
 	ROUGHNESS = 1.0;
 }
 """
+
+## The upright pictures (trees, herbs, signposts) of a view turned away from the data's yaw: the chunks' meshes are always built facing the
+## data's camera, and each corner of a picture carries in UV2 how far it lies from its picture's middle across the view (x) and how
+## far it was moved along the line of sight (y, `_apart`), so the pictures are turned to face the camera here, by `side` and `away` (the
+## camera's two directions less the data's), and no chunk is built again for a turn. Else what the materials of the unturned view draw.
+const TURN_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform sampler2D tex : source_color, filter_nearest;
+uniform vec3 side = vec3(0.0);
+uniform vec3 away = vec3(0.0);
+uniform float shade = 1.0;
+void vertex() {
+	VERTEX += side * UV2.x + away * UV2.y;
+}
+void fragment() {
+	vec4 c = texture(tex, UV);
+	if (c.a * COLOR.a < 0.5) {
+		discard;
+	}
+	ALBEDO = c.rgb * COLOR.rgb * shade;
+	ROUGHNESS = 1.0;
+}
+"""
+const TURN_MARGIN := 4.0   # how far (tiles) a turned picture may stand out of the box its mesh was built in
 
 var d: GameDynasty
 var viewport: SubViewport
@@ -116,6 +142,14 @@ var area := Vector2(2, 2)       # the map area, in screen pixels
 var px_per_unit := 16.0         # screen pixels a world unit covers
 var pixel_scale := 3.0          # layout pixels a rendered pixel covers: the preset's real pixels over GraphicsSettings.sharpness
 var view_basis := Basis()       # the camera's turn: yaw about the vertical, then the pitch down
+var home_basis := Basis()       # the same at the data's own yaw: what the chunks' upright pictures are built facing
+var side_basis := Basis()       # the same at the quarter the walls, rooms and mounds are drawn for (`quarter`)
+var quarter := 0                # the quarter turn (0 to 3) nearest to where the camera is: which walls are cut to stubs, which side a mound stands on
+var turns := 0                  # the quarter turns asked for (any whole number: 4 is once round; the camera goes there the way it was asked)
+var turned_deg := 0.0           # how far the camera is turned from the data's yaw now (degrees; eased toward turns * 90)
+var _turn_from := 0.0           # where the turn under way began, and how much of it is done (0 to 1; 1: standing)
+var _turn_done := 1.0
+var _side_works := 0            # times the things drawn for one side were made for another (tests)
 var vp_size := Vector2i(2, 2)   # the SubViewport's size in rendered pixels
 var shift := Vector2.ZERO       # what the pixel snap took off, put back on the shown picture (screen pixels)
 var visible_tiles := Rect2i()   # the tiles the camera sees (within view_depth of the focus), for the screen's lists of what is near
@@ -139,6 +173,8 @@ var _perf := {}                      # the performance settings in force (perf()
 var frame_ms := 0.0                  # the last frames' time, eased (the debug line)
 var _mat_water: StandardMaterial3D
 var _mat_nodes: StandardMaterial3D
+var _mat_nodes_turned: ShaderMaterial   # the upright pictures' while the view is turned (TURN_SHADER)
+var _mat_trees_turned: ShaderMaterial
 var _mat_walls: ShaderMaterial    # the town walls (the stippling shader, the walls' pictures)
 var _mat_pieces: ShaderMaterial   # the family's pieces (the stippling shader, the glyphs)
 var _mat_lift: StandardMaterial3D # the family's storeys and roofs while they lift (see-through, the glyphs)
@@ -436,6 +472,18 @@ func setup(dyn: GameDynasty) -> void:
 	_mat_nodes.roughness = 1.0
 	_mat_nodes.metallic_specular = 0.0
 	_mat_nodes.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _turn_shader == null:
+		_turn_shader = Shader.new()
+		_turn_shader.code = TURN_SHADER
+	_mat_nodes_turned = ShaderMaterial.new()
+	_mat_nodes_turned.shader = _turn_shader
+	_mat_nodes_turned.set_shader_parameter("tex", _mat_nodes.albedo_texture)
+	_mat_trees_turned = ShaderMaterial.new()
+	_mat_trees_turned.shader = _turn_shader
+	_mat_trees_turned.set_shader_parameter("tex", _mat_trees.albedo_texture)
+	for m in [_mat_nodes_turned, _mat_trees_turned]:
+		(m as ShaderMaterial).set_shader_parameter("side", Vector3.ZERO)
+		(m as ShaderMaterial).set_shader_parameter("away", Vector3.ZERO)
 	markers.material_override = _mat_plain
 	_mat_blink = _mat_plain.duplicate() as StandardMaterial3D
 	_mat_blink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -485,7 +533,9 @@ func setup(dyn: GameDynasty) -> void:
 	family_lifting.name = "Lifting"
 	family_lifting.material_override = _mat_lift
 	fam.add_child(family_lifting)
-	view_basis = basis_of(float(setting("yaw")), float(setting("pitch")))
+	home_basis = basis_of(float(setting("yaw")), float(setting("pitch")))
+	view_basis = home_basis
+	side_basis = home_basis
 	sky = SkyNode.new()
 	sky.name = "Sky"
 	world.add_child(sky)
@@ -539,6 +589,7 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 		_started = true
 	else:
 		focus = focus.lerp(goal, 1.0 - exp(-dt / follow))
+	_ease_turn(dt)
 	_place_camera()
 	_light(look)
 	if indoor == "":
@@ -595,6 +646,148 @@ func _place_camera() -> void:
 	shown.size = Vector2(vp_size) * pixel_scale
 	shown.position = area * 0.5 - shown.size * 0.5 + shift
 	visible_tiles = _visible_box()
+	if turning():   # what the camera will see when it stands is kept meanwhile: a turn frees no chunk it needs again
+		var now := view_basis
+		view_basis = basis_at(turns)
+		var pl := view_basis.inverse() * focus
+		var was := _plane
+		_plane = Vector2(pl.x, pl.y)
+		visible_tiles = visible_tiles.merge(_visible_box())
+		view_basis = now
+		_plane = was
+
+
+# ---------------------------------------------------------------- the turn (quarter turns about the vertical)
+
+## The camera's basis `n` quarter turns from the data's yaw (the data's own exactly at 0, 4, -4...).
+func basis_at(n: int) -> Basis:
+	var q := posmod(n, 4)
+	return home_basis if q == 0 else basis_of(float(setting("yaw")) + 90.0 * float(q), float(setting("pitch")))
+
+
+## Asks for the view `n` quarter turns from the data's yaw (WorldCamera.turns: a whole number, 1 more is the camera one place round to the
+## right). The next syncs swing it there over `turn_seconds`, or it stands there at once with `at_once`, before the first view and with
+## reduced motion.
+func turn_to(n: int, at_once: bool = false) -> void:
+	if n == turns and not (at_once and turning()):
+		return
+	turns = n
+	_turn_from = turned_deg
+	_turn_done = 0.0
+	if at_once or not _started:
+		_stand()
+
+
+## Whether the camera is on its way round.
+func turning() -> bool:
+	return _turn_done < 1.0
+
+
+func _stand() -> void:
+	_turn_done = 1.0
+	turned_deg = 90.0 * float(turns)
+	_set_yaw()
+
+
+## One frame of the swing: eased at both ends; the walls and rooms change sides as the camera passes the halfway point.
+func _ease_turn(dt: float) -> void:
+	if not turning():
+		return
+	var secs := float(setting("turn_seconds")) if motion else 0.0
+	_turn_done = 1.0 if secs <= 0.0 else minf(1.0, _turn_done + minf(dt, secs * 0.25) / secs)   # (a slow frame never jumps the swing whole)
+	if _turn_done >= 1.0:
+		_stand()
+		return
+	turned_deg = lerpf(_turn_from, 90.0 * float(turns), smoothstep(0.0, 1.0, _turn_done))
+	_set_yaw()
+
+
+## Everything that follows the camera's yaw, at `turned_deg`: the basis, the sun (it keeps its place beside the camera, so every side is lit as the
+## first is), the upright pictures' facing and, when another quarter is the nearest, what is drawn for one side only (`_change_sides`).
+func _set_yaw() -> void:
+	view_basis = basis_of(float(setting("yaw")) + turned_deg, float(setting("pitch"))) if turning() else basis_at(turns)
+	var l: Dictionary = setting("light")
+	var home := view_basis == home_basis
+	sun.rotation_degrees = Vector3(float(l["sun_pitch"]), float(l["sun_yaw"]) + (0.0 if home else turned_deg), 0.0)
+	for m in [_mat_nodes_turned, _mat_trees_turned]:
+		(m as ShaderMaterial).set_shader_parameter("side", _flat_right(view_basis) - _flat_right(home_basis))
+		(m as ShaderMaterial).set_shader_parameter("away", view_basis.z - home_basis.z)
+	for c in chunks:
+		_face_cards(chunks[c])
+	var q := posmod(roundi(turned_deg / 90.0), 4)
+	if q != quarter:
+		quarter = q
+		side_basis = basis_at(q)
+		_change_sides()
+
+
+## The way the camera looks over the ground (up the screen), where the turn asked for will stand: (east, south), of length 1.
+func looking() -> Vector2:
+	var b := basis_at(turns)
+	return -Vector2(b.z.x, b.z.z).normalized()
+
+
+## The camera's right hand along the ground.
+static func _flat_right(b: Basis) -> Vector3:
+	return Vector3(b.x.x, 0.0, b.x.z).normalized()
+
+
+## Gives a chunk's upright pictures the material that turns them to the camera while the view is turned, and their own at the data's yaw.
+func _face_cards(chunk: Node3D) -> void:
+	var home := view_basis == home_basis
+	for part in ["Nodes", "Trees"]:
+		var mi := chunk.get_node_or_null(part) as MeshInstance3D
+		if mi != null:
+			mi.material_override = (_mat_nodes if part == "Nodes" else _mat_trees) if home else (_mat_nodes_turned if part == "Nodes" else _mat_trees_turned)
+			mi.extra_cull_margin = 0.0 if home else TURN_MARGIN
+
+
+## What is drawn for one side of the view only is made for the new `quarter`: a room's walls (cut to stubs between the camera and the floor), the
+## mounds behind the ways down, the drops' beams and glints, the family's storeys in view. Nothing else is built again for a turn.
+func _change_sides() -> void:
+	_side_works += 1
+	for c in chunks:
+		if bool((chunks[c] as Node3D).get_meta("sided", false)):
+			_dirty[c] = true
+	_marker_key = ""
+	_glint_mesh = null
+	_family_dirty = true
+	if room != null:
+		if room.has_method("rebuild"):
+			room.rebuild()
+		else:
+			_make_room()
+
+
+## A direction or a step over the ground as the data's camera would see it: at the data's yaw itself, a quarter turn on the one that shows
+## the same way on the screen there as `v` does here. So "it faces left when its x is below 0" holds for every turn.
+func unturned(v: Vector2) -> Vector2:
+	match quarter:
+		1:
+			return Vector2(-v.y, v.x)
+		2:
+			return Vector2(-v.x, -v.y)
+		3:
+			return Vector2(v.y, -v.x)
+	return v
+
+
+## The other way: an offset over the ground given for the data's camera (a thing in front of another) as it lies for this turn.
+func as_turned(v: Vector2) -> Vector2:
+	match quarter:
+		1:
+			return Vector2(v.y, -v.x)
+		2:
+			return Vector2(-v.x, -v.y)
+		3:
+			return Vector2(-v.y, v.x)
+	return v
+
+
+## Whether a thing going along `v` over the ground goes left on the screen.
+func goes_left(v: Vector2) -> bool:
+	var h := unturned(v)
+	return h.x < 0.0 if absf(h.x) > 0.001 else h.y > 0.001
 
 
 ## Where a world point (x and z in tiles, y in world units) shows in the map area, in screen pixels.
@@ -696,17 +889,25 @@ func set_room(id: String, cells: Dictionary) -> void:
 	markers.visible = id == ""
 	_started = false   # a new place: the camera is put there at once
 	if id != "":
-		var r: Dictionary
-		if id.begins_with(GameDelve.SPACE):
-			r = Mine.build(self, id, cells)   # a mine or cave: rock blocks, floors, the lamp's dark (world3d_mine.gd)
-		elif GameDungeons.is_dungeon(id):
-			r = Dungeon.build(self, id, cells)   # a dungeon: its theme, things and dark (world3d_dungeon.gd)
-		else:
-			r = Rooms.build(self, id, cells)
-		room = r["node"]
-		room.set_meta("faces", r["faces"])
-		world.add_child(room)
-		_room_solids = r["solids"]
+		_make_room(cells)
+
+
+## Builds the room shown for the quarter the camera is in (a plain room again when the view turns: a mine and a dungeon rebuild themselves).
+func _make_room(cells: Dictionary = room_cells) -> void:
+	if room != null:
+		world.remove_child(room)
+		room.queue_free()
+	var r: Dictionary
+	if indoor.begins_with(GameDelve.SPACE):
+		r = Mine.build(self, indoor, cells)   # a mine or cave: rock blocks, floors, the lamp's dark (world3d_mine.gd)
+	elif GameDungeons.is_dungeon(indoor):
+		r = Dungeon.build(self, indoor, cells)   # a dungeon: its theme, things and dark (world3d_dungeon.gd)
+	else:
+		r = Rooms.build(self, indoor, cells)
+	room = r["node"]
+	room.set_meta("faces", r["faces"])
+	world.add_child(room)
+	_room_solids = r["solids"]
 
 
 ## A wall of a room as blocks of the wall's glyph a tile at a time up its height, with no side where another wall stands beside it.
@@ -771,8 +972,9 @@ func pick_point(p: Vector2) -> Vector2:
 func screen_to_world(v: Vector2) -> Vector2:
 	if v == Vector2.ZERO:
 		return v
-	var right := Vector2(view_basis.x.x, view_basis.x.z).normalized()
-	var up := Vector2(view_basis.y.x, view_basis.y.z).normalized()
+	var b := basis_at(turns)   # (where a turn under way will stand, so a held key walks one straight line through it)
+	var right := Vector2(b.x.x, b.x.z).normalized()
+	var up := Vector2(b.y.x, b.y.z).normalized()
 	return right * v.x - up * v.y
 
 
@@ -1076,6 +1278,9 @@ func _build(c: Vector2i) -> void:
 	node.set_meta("solids", meshes["solids"])
 	node.set_meta("glows", meshes["glows"])
 	node.set_meta("lite", bool(meshes["lite"]))
+	node.set_meta("sided", int(meshes["faces"]["mouth"]) > 0)   # (built for the quarter the camera is in: `_change_sides`)
+	if view_basis != home_basis:
+		_face_cards(node)
 
 
 ## A town building's meshes put in the chunk: its walls, its roof (with the chimney, cross, banner and the rest) and what shows when
@@ -1355,8 +1560,10 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	water.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cards := SurfaceTool.new()   # what stands upright: herbs, bones, outcrops, standing decor, signposts
 	cards.begin(Mesh.PRIMITIVE_TRIANGLES)
+	cards.set_uv2(Vector2.ZERO)   # (each upright picture's corners set their own: `_stand_card`)
 	var trees := SurfaceTool.new()
 	trees.begin(Mesh.PRIMITIVE_TRIANGLES)
+	trees.set_uv2(Vector2.ZERO)
 	var flat := SurfaceTool.new()    # what lies on the ground: tones, decoration, trails, landmarks
 	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var holes := SurfaceTool.new()
@@ -1491,7 +1698,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				continue
 			# what lies on the ground (a landmark's glyph, a road's trail, a signpost, the wilds' own tones and decoration)
 			if has_post:
-				_card(cards, mid + _apart(z), float(standing["signpost"]), _glyph_uv("signpost"), Color.WHITE)
+				_stand_card(cards, mid, z, float(standing["signpost"]), _glyph_uv("signpost"), Color.WHITE)
 				faces["stand"] += 1
 			if not road_lines.is_empty() and (glyph == "" or thin or glyph.begins_with("trail_")):   # (dynasty state, so asked here and not cached)
 				var paving := GameTraffic.glyph_at(d, road_lines, x, z)
@@ -1508,7 +1715,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				if glyph == str(house["door"]):
 					faces["house"] += _house(cards, house, x, z)
 			elif standing.has(glyph):
-				_card(cards, mid + _apart(z), float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
+				_stand_card(cards, mid, z, float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
 				faces["stand"] += 1
 			else:
 				var ly := surf + lift
@@ -1598,7 +1805,7 @@ func _mouths(st: SurfaceTool, rect: Rect2i, origin: Vector2i, surf_a: PackedFloa
 			made += _tbox(st, Vector3(c.x - half, foot - 0.05, c.z - half), Vector3(c.x + half, hi, c.z + half), _glyph_uv(WHITE), rock)
 			made += _tbox(st, Vector3(c.x - half * 0.55, hi - 0.05, c.z - half * 0.55), Vector3(c.x + half * 0.5, surf + float(b[1]) * 1.4, c.z + half * 0.45), _glyph_uv(WHITE), rock.lightened(0.12))
 			top = maxf(top, surf + float(b[1]) * 1.4)
-		_card(st, mid + _apart(t.y), float(nd["tiles"]), _glyph_uv(str(nd["glyph"])), Color.WHITE)
+		_stand_card(st, mid, t.y, float(nd["tiles"]), _glyph_uv(str(nd["glyph"])), Color.WHITE)
 		made += 1
 		_add_solid(solids, t.x, t.y, surf - 0.01, top, false)
 	return made
@@ -1648,9 +1855,9 @@ static func mouth_look(kind: String) -> Dictionary:
 	return out
 
 
-## The tile-step toward the camera along the ground (the way a picture standing upright faces): (1, 1) for the isometric diagonal.
+## The tile-step toward the camera along the ground, for the quarter drawn (the way a picture standing upright faces): (1, 1) for the isometric diagonal.
 func camera_side() -> Vector2i:
-	return Vector2i(signi(roundi(view_basis.z.x * 2.0)), signi(roundi(view_basis.z.z * 2.0)))
+	return Vector2i(signi(roundi(side_basis.z.x * 2.0)), signi(roundi(side_basis.z.z * 2.0)))
 
 
 ## The side a way down at (x, z) opens toward: of the steps toward the camera (`toward`, then each of its two halves), the first whose
@@ -1681,8 +1888,9 @@ static func _add_solid(solids: Dictionary, x: int, z: int, lo: float, hi: float,
 
 ## A picture standing upright on `mid` across the camera's view (as a billboard turned to the camera, but in the chunk's one mesh):
 ## `h` tall and as wide as the picture's own shape (`aspect`, width over height), with the texture rectangle `uv`.
+## Across the view of the quarter drawn (`side_basis`): for a room, which is built again for each. A chunk's are `_stand_card`.
 func _card(st: SurfaceTool, mid: Vector3, h: float, uv: Rect2, color: Color, aspect := 1.0) -> void:
-	var right := Vector3(view_basis.x.x, 0.0, view_basis.x.z).normalized()
+	var right := Vector3(side_basis.x.x, 0.0, side_basis.x.z).normalized()
 	var half := right * h * aspect * 0.5
 	var v := [mid - half + Vector3.UP * h, mid + half + Vector3.UP * h, mid + half, mid - half]
 	var uvs := _corners(uv)
@@ -1693,12 +1901,35 @@ func _card(st: SurfaceTool, mid: Vector3, h: float, uv: Rect2, color: Color, asp
 		st.add_vertex(v[i])
 
 
+## A chunk's upright picture on `mid`, on row `z` (the world's): as `_card` at the data's yaw, moved by `_apart`, each corner with what
+## TURN_SHADER needs to turn it (UV2; nothing at the data's yaw reads it).
+func _stand_card(st: SurfaceTool, mid: Vector3, z: int, h: float, uv: Rect2, color: Color, aspect := 1.0) -> void:
+	mid += _apart(z)
+	var right := Vector3(home_basis.x.x, 0.0, home_basis.x.z).normalized()
+	var reach := h * aspect * 0.5
+	var half := right * h * aspect * 0.5
+	var along := _apart_by(z)
+	var v := [mid - half + Vector3.UP * h, mid + half + Vector3.UP * h, mid + half, mid - half]
+	var uvs := _corners(uv)
+	st.set_color(color)
+	st.set_normal(Vector3.UP)   # lit as the ground it stands on is, whichever way the sun falls
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_uv(uvs[i])
+		st.set_uv2(Vector2(reach if i == 1 or i == 2 else -reach, along))
+		st.add_vertex(v[i])
+	st.set_uv2(Vector2.ZERO)   # (what else goes in the mesh stands as it is)
+
+
 ## How far an upright picture on row `z` (the world's) is moved toward the camera, along its line of sight, so it shows at the same pixels: every
 ## tile of a diagonal across the view (x + z alike) stands in one plane, and two pictures in one plane that overlap (trees are over three tiles
 ## wide) are drawn in whatever order their chunks were built, so a chunk built again swapped a tree at its edge with its neighbour's. A step a row
 ## puts the southern one in front, as in one chunk's mesh; the steps start over every 2 * CARD_HALF rows and stay far under the space between two diagonals.
 func _apart(z: int) -> Vector3:
-	return view_basis.z * CARD_STEP * float(posmod(z, 2 * CARD_HALF) - CARD_HALF)
+	return home_basis.z * CARD_STEP * float(posmod(z, 2 * CARD_HALF) - CARD_HALF)
+
+
+static func _apart_by(z: int) -> float:
+	return CARD_STEP * float(posmod(z, 2 * CARD_HALF) - CARD_HALF)
 
 
 ## A cottage of the wilds (a farm's, a hermit's), standing on its door tile (x, z): its picture (`decor.house.rows`, the glyphs the view
@@ -1736,6 +1967,14 @@ func _house(st: SurfaceTool, spec: Dictionary, x: int, z: int) -> int:
 		_tquad(st, [Vector3(float(e[2]), ridge, back), Vector3(float(e[2]), ridge, front), Vector3(wx, eave, front), Vector3(wx, eave, back)], roof, Vector3(float(e[1]), 1, 0).normalized(), shade)
 		made += 2
 	_tquad(st, [Vector3(x0 + 1.0, ridge, back), Vector3(x1 - 1.0, ridge, back), Vector3(x1 - 1.0, ridge, front), Vector3(x0 + 1.0, ridge, front)], roof, Vector3.UP, Color.WHITE)
+	# the back, seen when the view is turned: boards under the gable (a hair inside the roof's edge, so it never shows past it from the front)
+	var bz := back + 0.03
+	var tall := ridge - 0.03
+	for i in wide:
+		var at := x0 + float(i)
+		for j in walls:
+			_tquad(st, [Vector3(at + 1.0, base + h * float(j + 1), bz), Vector3(at, base + h * float(j + 1), bz), Vector3(at, base + h * float(j), bz), Vector3(at + 1.0, base + h * float(j), bz)], side, Vector3(0, 0, -1), Color.WHITE)
+	_tquad(st, [Vector3(x1 - 1.0, tall, bz), Vector3(x0 + 1.0, tall, bz), Vector3(x0 + 0.03, eave, bz), Vector3(x1 - 0.03, eave, bz)], side, Vector3(0, 0, -1), Color(0.92, 0.92, 0.92))
 	return made + 1
 
 
@@ -1748,7 +1987,7 @@ func _stand_node(cards: SurfaceTool, trees: SurfaceTool, look: String, mid: Vect
 		var sz: Vector2 = ta["size"][look]
 		var k := 1.0 + (float(GroundArt.mix(x, z, 31) & 0xffff) / 65536.0 - 0.5) * 2.0 * float(td["jitter"])
 		var shade := 0.9 + 0.1 * float(GroundArt.mix(x, z, 37) & 0xff) / 255.0
-		_card(trees, mid + Vector3(0, -0.05, 0) + _apart(z), sz.y * k, ta["uv"][look], Color(shade, shade, shade), sz.x / sz.y)
+		_stand_card(trees, mid + Vector3(0, -0.05, 0), z, sz.y * k, ta["uv"][look], Color(shade, shade, shade), sz.x / sz.y)
 		return "tree"
 	var nd: Dictionary = setting("nodes").get(look, {})
 	if nd.has("block"):   # an outcrop: a low lump of its rock
@@ -1758,7 +1997,7 @@ func _stand_node(cards: SurfaceTool, trees: SurfaceTool, look: String, mid: Vect
 		_tbox(cards, mid + Vector3(-half * 0.4, float(b[1]) - 0.05, -half * 0.6), mid + Vector3(half * 0.6, float(b[1]) * 1.45, half * 0.3), _glyph_uv(look), Color(0.9, 0.9, 0.9))
 		return "node"
 	var h := float(nd.get("tiles", setting("placeholders")["node_tiles"]))
-	_card(cards, mid + _apart(z), h, _glyph_uv(look), Color.WHITE)
+	_stand_card(cards, mid, z, h, _glyph_uv(look), Color.WHITE)
 	return "node"
 
 
@@ -2039,6 +2278,7 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	_vface(walls, Vector2i(0, -1), x0, z0, x1, z0, base, top, Rect2(plain.position, Vector2(pw * w, plain.size.y)), Color.WHITE)
 	_vface(walls, Vector2i(1, 0), x1, z0, x1, z1, base, top, Rect2(plain.position, Vector2(pw * h, plain.size.y)), Color.WHITE)
 	_vface(walls, Vector2i(-1, 0), x0, z0, x0, z1, base, top, Rect2(plain.position, Vector2(pw * h, plain.size.y)), Color.WHITE)
+	_far_windows(walls, look, x0, z0, x1, z1, base, wall_h)
 	# the roof
 	var roof := SurfaceTool.new()
 	roof.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2081,8 +2321,63 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 		_quad(glow, Vector3(xa, yb, z1 + 0.02), Vector3(xb, yb, z1 + 0.02), Vector3(xb, ya, z1 + 0.02), Vector3(xa, ya, z1 + 0.02), Vector3.BACK, pair[1])
 		out["glows"] += 1
 	if int(out["glows"]) > 0:
+		if not bool(b.get("dark", false)):
+			_far_windows(glow, look, x0, z0, x1, z1, base, wall_h, _rgb(gd["window"]))
 		out["glow"] = glow.commit()
 	return out
+
+
+## The windows of the two walls the data's camera never sees (the north and the west), seen when the view is turned: the front's own
+## windows, their pictures laid a hair out from the boards, on the west as many as fit its length. With `light` they are the lit ones,
+## flat in that colour, a hair further out.
+static func _far_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: float, x1: float, z1: float, base: float, wall_h: float, light := Color.TRANSPARENT) -> void:
+	var px: Dictionary = look["px"]
+	var crop: Rect2i = px["crop"]
+	var asz: Vector2 = px["atlas"]
+	var fr: Rect2i = px["front"]
+	var lit := light.a > 0.0
+	var out := 0.03 if lit else 0.005   # (the walls keep the size of the building: test_game_world3d_build)
+	var windows: Array = look["lay"]["windows"]
+	if windows.is_empty():
+		return
+	# the picture of one window for all: the lowest of the column farthest from the door, where no sign or awning hangs before it
+	var clean: Rect2i = windows[0]
+	var dcx := int(look["lay"]["dcx"])
+	for wr in windows:
+		var far := absi((wr as Rect2i).get_center().x - dcx) - absi(clean.get_center().x - dcx)
+		if far > 1 or ((wr as Rect2i).position.x == clean.position.x and (wr as Rect2i).position.y > clean.position.y):
+			clean = wr
+	var pic := clean.grow(1).intersection(crop)   # (its frame with it)
+	var uv := Rect2(Vector2(fr.position + pic.position - crop.position) / asz, Vector2(pic.size) / asz)
+	# the west wall is as long as the building is deep: the columns that fit, in its middle
+	var depth := z1 - z0
+	var last := 0.0
+	var first := INF
+	for wr in windows:
+		var b := _front_x(look, x0, (wr as Rect2i).end.x) - x0
+		if b < depth - 0.2:
+			last = maxf(last, b)
+			first = minf(first, _front_x(look, x0, (wr as Rect2i).position.x) - x0)
+	var shift := (depth - last - first) * 0.5 if last > 0.0 else 0.0
+	for wr in windows:
+		var r: Rect2i = (wr as Rect2i) if lit else Rect2i((wr as Rect2i).position + pic.position - clean.position, pic.size)
+		var ya := _front_y(look, base, wall_h, r.end.y)
+		var yb := _front_y(look, base, wall_h, r.position.y)
+		var xa := _front_x(look, x0, r.position.x)
+		var xb := _front_x(look, x0, r.end.x)
+		var inward := ((x0 + x1) * 0.5 - (xa + xb) * 0.5) * 0.1   # (a little nearer the middle than on the front, whose outer columns touch the corners)
+		xa += inward
+		xb += inward
+		var faces: Array = [[Vector2i(0, -1), x0 + x1 - xb, z0 - out, x0 + x1 - xa, z0 - out]]   # (as one sees them walking round: the other way about)
+		if _front_x(look, x0, (wr as Rect2i).end.x) - x0 <= last:
+			faces.append([Vector2i(-1, 0), x0 - out, z0 + xa - inward - x0 + shift, x0 - out, z0 + xb - inward - x0 + shift])
+		for f in faces:
+			if lit:
+				var p := Vector3(f[1], 0, f[2])
+				var q := Vector3(f[3], 0, f[4])
+				_quad(st, p + Vector3.UP * yb, q + Vector3.UP * yb, q + Vector3.UP * ya, p + Vector3.UP * ya, Vector3(f[0].x, 0, f[0].y), light)
+			else:
+				_vface(st, f[0], f[1], f[2], f[3], f[4], ya, yb, uv, Color.WHITE)
 
 
 ## The stones under a building from its lowest ground up to its floor (nothing where the ground is level).
@@ -2647,6 +2942,8 @@ func _set_shade(s: float) -> void:
 	var c := Color(s, s, s)
 	for m in [_mat_ground, _mat_nodes, _mat_trees, _mat_plain, _mat_decal]:
 		(m as StandardMaterial3D).albedo_color = c
+	for m in [_mat_nodes_turned, _mat_trees_turned]:
+		(m as ShaderMaterial).set_shader_parameter("shade", s)
 	_mat_water.albedo_color = Color(s, s, s, 1.0)
 	for k in _bmats:
 		(_bmats[k] as StandardMaterial3D).albedo_color = c
@@ -2880,15 +3177,15 @@ func _glint_of(node: MeshInstance3D, want: bool) -> MeshInstance3D:
 	if g == null:
 		g = MeshInstance3D.new()
 		g.name = "Glint"
-		g.mesh = _glint_mesh
 		g.material_override = _mat_glint
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(g)
+	g.mesh = _glint_mesh
 	var dd: Dictionary = setting("drops")
 	var gd: Dictionary = dd["glint"]
 	var gem: Dictionary = dd["shapes"]["gem"]
 	var k := float(dd["scale"])
-	g.position = Vector3(0.0, (float(gem["hover"]) + float(gem["h"]) * float(gd["at"])) * k, 0.0) + view_basis.z * float(gd["toward"]) * k
+	g.position = Vector3(0.0, (float(gem["hover"]) + float(gem["h"]) * float(gd["at"])) * k, 0.0) + side_basis.z * float(gd["toward"]) * k
 	g.visible = true
 	return g
 
@@ -2897,12 +3194,12 @@ func _glint_of(node: MeshInstance3D, want: bool) -> MeshInstance3D:
 ## glint's `width` over its `size`, so the node's scale (`size` times `drops.scale` times how open it is) sizes it.
 func _glint_made() -> ArrayMesh:
 	var gd: Dictionary = setting("drops")["glint"]
-	var right := view_basis.x
-	var up := view_basis.y
+	var right := side_basis.x
+	var up := side_basis.y
 	var t := float(gd["width"]) / float(gd["size"]) * 0.5
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(view_basis.z)
+	st.set_normal(side_basis.z)
 	for sign_ in [1.0, -1.0]:
 		var along: Vector3 = (right + up * sign_).normalized()
 		var across: Vector3 = (up - right * sign_).normalized()
@@ -3041,8 +3338,8 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, normal: Ve
 ## `beam.alpha` fading to nothing.
 func _beam_faces(st: SurfaceTool, foot: Vector3, rarity: Color) -> void:
 	var bd: Dictionary = setting("drops")["beam"]
-	var right := Vector3(view_basis.x.x, 0.0, view_basis.x.z).normalized()
-	foot -= Vector3(view_basis.z.x, 0.0, view_basis.z.z).normalized() * float(bd["back"])
+	var right := Vector3(side_basis.x.x, 0.0, side_basis.x.z).normalized()
+	foot -= Vector3(side_basis.z.x, 0.0, side_basis.z.z).normalized() * float(bd["back"])
 	var w := float(bd["width"]) * float(setting("drops")["scale"])
 	var up := Vector3.UP * float(GameDrops.setting("beam_tiles"))
 	var low := Color(rarity, float(bd["alpha"]))
@@ -3061,7 +3358,7 @@ static func validate() -> Array:
 	var bad: Array = []
 	var dat := data()
 	for k in ["pixel_scale", "use_graphics_scale", "yaw", "pitch", "distance", "far", "cell_scale", "height_step", "height_unit", "chunk", "keep",
-			"builds_per_frame", "build_ms", "screen_ms", "first_depth", "cache_chunks", "view_depth", "follow_seconds", "snap_tiles", "screen_relative_moves", "pick", "ground", "water", "light", "figures", "placeholders"]:
+			"builds_per_frame", "build_ms", "screen_ms", "first_depth", "cache_chunks", "view_depth", "follow_seconds", "turn_seconds", "snap_tiles", "screen_relative_moves", "pick", "ground", "water", "light", "figures", "placeholders"]:
 		if not dat.has(k):
 			bad.append("world3d.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -3082,6 +3379,8 @@ static func validate() -> Array:
 		bad.append("world3d.json: the camera's far plane must lie beyond its distance")
 	if float(dat["follow_seconds"]) < 0.0 or float(dat["view_depth"]) <= 0.0 or float(dat["snap_tiles"]) <= 0.0:
 		bad.append("world3d.json: follow_seconds must be 0 or more, view_depth and snap_tiles above 0")
+	if float(dat["turn_seconds"]) < 0.0 or float(dat["turn_seconds"]) > 2.0 or not is_equal_approx(fposmod(float(dat["yaw"]), 90.0), 45.0):
+		bad.append("world3d.json: turn_seconds must be from 0 to 2 and yaw on a diagonal (45, 135...: the quarter turns show two sides of every wall)")
 	for k in ["above", "below", "max_cells"]:
 		if not (dat["pick"] as Dictionary).has(k) or float(dat["pick"][k]) <= 0.0:
 			bad.append("world3d.json: pick.%s must be above 0" % k)

@@ -4,7 +4,7 @@ class_name GamePadHints
 extends RefCounted
 
 const PATH := "res://data/ui/pad_hints.json"
-const CONTEXTS := ["world", "ring", "ring_actions", "ring_orders", "ring_build", "panel", "pack", "battle", "battle_party", "battle_ally"]
+const CONTEXTS := ["world", "ring", "ring_actions", "ring_actions_turn", "ring_orders", "ring_build", "panel", "pack", "battle", "battle_party", "battle_ally"]
 const BATTLE_TEXT := {"target": ["{name}", "{prev}", "{next}"], "aim": ["{ability}", "{prev}", "{next}", "{ok}", "{verb}"], "ally": ["{ability}", "{prev}", "{next}", "{ok}"]}   # the fight's lines and what each must name
 
 static var _cache: Dictionary = {}
