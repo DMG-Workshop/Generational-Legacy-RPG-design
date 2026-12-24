@@ -21,6 +21,9 @@ var fill_budget := 0      # most chunks one show_view may fill (0: no limit); th
 var staged := false       # the open world screen's view: what it shows is always filled at once, the margin beyond it is read ahead a few rows a frame (_show_staged)
 var rows_read := 0        # rows of tiles read so far (tests)
 const MARGIN_FRAMES := 60
+const AHEAD := 12.0        # tiles on the way the view is going a margin chunk is judged by
+var _going := Vector2.ZERO  # the way the view has been going, 1 long at a steady pace
+var _centre_was := Vector2.ZERO
 var _pace := 0            # rows of the margin (and a fill a chunk) a frame reads at least, whatever its time, so it is all there within two MARGIN_FRAMES
 var _jumped := false      # the staged view is still filling the screen after such a jump
 var _reads := {}          # Vector2i chunk -> what the seed says of its tiles, read so far (_read_rows); let go once the chunk is filled or no longer wanted
@@ -262,6 +265,11 @@ func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 		_still = UiSettings.reduced_motion()   # the option changed: the water plays or holds
 		GroundArt.set_still(tile_set.get_source(1), kinds(), _still)
 	var want := wanted(centre, half, int(settings()["keep"]))
+	var gone := centre - _centre_was
+	_going = Vector2.ZERO if gone.length() > 4.0 else _going.lerp(gone.normalized(), 0.2)
+	if _going.length() < 0.05:
+		_going = Vector2.ZERO
+	_centre_was = centre
 	var fills_now := 0
 	if _land_rev != GameWorldGen.land_rev():   # the places changed (a far block loaded): the kept chunks they reach are drawn again, now
 		var n := int(settings()["chunk"])
@@ -355,14 +363,17 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -
 	_jumped = false
 	if rest.is_empty():
 		return
-	var gap := {}   # how many tiles beyond the screen each begins: the first to be seen is read first
+	var gap := {}   # how many tiles beyond the screen each begins, and will once the view has gone on as it goes: the first to be seen is read first
 	for c in rest:
-		gap[c] = tiles_beyond(c, centre, half)
+		gap[c] = minf(tiles_beyond(c, centre, half), tiles_beyond(c, centre + _going * AHEAD, half))
 	rest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return gap[a] < gap[b] if gap[a] != gap[b] else (a - mid).length_squared() < (b - mid).length_squared())
 	var ms := float(settings().get("fill_ms", 0.0))
-	if gap[rest[0]] < float(settings()["chunk"]) * 0.5:
-		ms *= 2.0   # (a gallop: it is seen within the second, so more of this frame now rather than a whole chunk in one then)
+	var near := tiles_beyond(rest[0], centre, half) / float(settings()["chunk"])
+	if gap[rest[0]] <= 0.0 and _going != Vector2.ZERO:
+		ms *= clampf(3.0 - 2.0 * near, 1.0, 3.0)   # (a gallop: it is seen within the second, so more of this frame now, the more the nearer it is, rather than a whole chunk in one then)
+	elif near < 0.5:
+		ms *= 2.0
 	var deadline := t0 + int(ms * 1000.0)
 	var n := int(settings()["chunk"])
 	var left := 0   # (a chunk's rows, the ring round it, and its layers)

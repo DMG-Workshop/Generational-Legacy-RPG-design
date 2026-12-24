@@ -2631,7 +2631,7 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2:
 		var at := _gpos(key, kind, x, z)
-		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")))
+		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")), _tag_font().y + 4.0)
 	_paint_bubbles(c)
 	if GameDungeons.is_dungeon(sb.space):
 		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
@@ -3027,12 +3027,18 @@ static func band_color(id: String) -> Color:
 	return Kit.TEXT
 
 
+## A level tag's letters: their size, and how many pixels high a line of them is.
+func _tag_font() -> Vector2i:
+	var fs := clampi(int(round(11.0 * maxf(zoom, 0.8))), 10, 15)
+	return Vector2i(fs, ceili(ThemeDB.fallback_font.get_height(fs)))
+
+
 ## "Lv 12 =" over a creature, coloured by its band (grey, green, white, yellow, red for trivial to deadly) with the band's mark after it,
 ## so the colour is never the only cue, on a dark chip so it reads on any ground.
 func _paint_level_tag(c: Control, at: Vector2, a: Dictionary, cell: float) -> void:
 	var id := sb.con(GameSandbox.level_of(a))
 	var text := "Lv %s %s" % [GameText.num(GameSandbox.level_of(a)), GameLevels.mark(id)]
-	var fs := clampi(int(round(11.0 * maxf(zoom, 0.8))), 10, 15)
+	var fs := _tag_font().x
 	var font := ThemeDB.fallback_font
 	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var top := at + Vector2(0, -cell * 0.75)

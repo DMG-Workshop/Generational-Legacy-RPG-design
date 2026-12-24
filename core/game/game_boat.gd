@@ -22,6 +22,7 @@
 class_name GameBoat
 extends RefCounted
 
+const DOCK_LOOKS := 24   # tiles of the way to a harbour asked for a frame
 const PATH := "res://data/world/boats.json"
 const NONE := GameWorldGen.NOWHERE
 
@@ -692,6 +693,15 @@ static func _towns_by(x: int, z: int) -> Array:
 ## stays there. A harbour not known yet takes tens of milliseconds to find, so one is looked for every third call (a frame) and no more.
 static var _docks: Array = [[], [], []]
 static var _dock_calls := 0
+static var _dock_look := []   # [the harbour looked for, how far the land it is searched over has been asked for (GameSeaLanes.look_ahead)]
+
+
+## Asks for `DOCK_LOOKS` more of the tiles a home town's harbour is searched over; true once they are all known.
+static func _look_ahead(d: GameDynasty, id: String, at: Vector2i) -> bool:
+	var key := [_harbour_key(d, id, at), GameWorldGen.land_rev()]
+	if _dock_look.is_empty() or _dock_look[0] != key:
+		_dock_look = [key, {}]
+	return GameSeaLanes.look_ahead(d.seed_value, at, int(setting("voyage")["home_reach"]), _dock_look[1], DOCK_LOOKS)
 
 
 static func _look_for_docks(d: GameDynasty, c: Vector2i) -> void:
@@ -704,12 +714,16 @@ static func _look_for_docks(d: GameDynasty, c: Vector2i) -> void:
 	var left: Array = []
 	_dock_calls += 1
 	var may := _dock_calls % 3 == 0
+	var looked := false
 	for t in _docks[1]:
 		if not _harbours.has(_harbour_key(d, str(t["id"]), t["at"])):
-			if not may:
+			if looked:
 				left.append(t)
 				continue
-			may = false
+			looked = true
+			if not _look_ahead(d, str(t["id"]), t["at"]) or not may:   # (the land it looks at is asked for a little a frame, the search itself is then short)
+				left.append(t)
+				continue
 		var h := harbour(d, str(t["id"]), t["at"])
 		if bool(h["found"]):
 			_docks[2].append({"id": str(t["id"]), "shore": h["shore"], "water": h["water"]})

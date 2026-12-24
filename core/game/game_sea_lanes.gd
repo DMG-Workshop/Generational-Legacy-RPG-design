@@ -12,6 +12,8 @@
 class_name GameSeaLanes
 extends RefCounted
 
+const HOME_HOP := 5.0      # tiles between the looks for a home town's harbour, along each way
+const HARBOUR_TRIES := 4   # ways that meet the sea a harbour is tried for on
 const NONE := GameWorldGen.NOWHERE
 const KEEP := 60000   # (the deep looks and the bridge lists kept before they are let go)
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
@@ -287,12 +289,12 @@ static func harbour(seed_value: int, at: Vector2i, reach: int) -> Dictionary:
 	var f := GameFarLand.settings()
 	var home := GameWorldGen.in_home(at.x, at.y)
 	var c := Vector2(at)
-	var hop := 5.0 if home else 32.0
+	var hop := HOME_HOP if home else 32.0
 	var level := (-3.5 / float(f["sea_floor"]))   # (where the smooth lie of the land meets the sea)
 	var ways: Array = []   # the ways not yet at the sea
 	for k in 16:
 		ways.append(Vector2.RIGHT.rotated(TAU * float(k) / 16.0))
-	var tries := 4
+	var tries := HARBOUR_TRIES
 	var r := hop
 	while r <= float(reach) and tries > 0 and not ways.is_empty():
 		for way in ways.duplicate():
@@ -315,6 +317,31 @@ static func harbour(seed_value: int, at: Vector2i, reach: int) -> Dictionary:
 				break
 		r += hop
 	return {"found": false}
+
+
+## Asks for the tiles `harbour` will look at round a place of the home map, at most `most` of them, from where `at_look` ({i, wet}, {} to
+## begin) had come to: the land keeps what it was asked, so the search itself is short once this says true (it changes nothing of the answer).
+static func look_ahead(seed_value: int, at: Vector2i, reach: int, at_look: Dictionary, most: int) -> bool:
+	if not GameWorldGen.in_home(at.x, at.y):
+		return true
+	if at_look.is_empty():
+		at_look.merge({"i": 0, "wet": {}})
+	var wet: Dictionary = at_look["wet"]
+	var asked := 0
+	while asked < most:
+		var i := int(at_look["i"])
+		var r := HOME_HOP * float(1 + i / 16)
+		if r > float(reach) or wet.size() >= HARBOUR_TRIES:
+			return true
+		var k := i % 16
+		at_look["i"] = i + 1
+		if wet.has(k):
+			continue
+		var p := Vector2(at) + Vector2.RIGHT.rotated(TAU * float(k) / 16.0) * r
+		asked += 1
+		if water_body(seed_value, floori(p.x), floori(p.y)) == "sea":
+			wet[k] = true
+	return false
 
 
 ## The water's edge met walking from a point along a way, at most `most` tiles: {shore (the last dry tile), water (the first of the sea)}, {} for

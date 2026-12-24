@@ -106,6 +106,7 @@ func _run() -> void:
 	scr.sb.refresh()
 	print("riding: %s, pace %.2f" % [str(GameMount.mounted(d).get("name", "nothing")), GameMount.pace(scr.sb)])
 	GameChunkStream.mode = GameChunkStream.Mode.THREADED   # (headless turns the workers off by itself; the game has them)
+	app.sound.force_threads = true   # (and so are the sounds made)
 	scr.set_process(false)
 	Engine.max_fps = 0
 	Input.action_press("world_run")

@@ -44,6 +44,7 @@ func _run() -> void:
 	test_minimap_changes()
 	test_spawns()
 	test_trips()
+	test_harbours()
 	app = GameApp.new()
 	root.add_child(app)
 	await process_frame
@@ -258,6 +259,29 @@ func test_trips() -> void:
 		while not s.advance(7):
 			pass
 		ok(s.result() == GamePath.find(ground, Vector3i(a.x, -1, a.y), Vector3i(to.x, -1, to.y), "walker", 700), "a search cut up finds what it finds whole (to %s)" % to)
+
+
+## The land a town's harbour is searched over is asked for a little a frame first; the harbours are the ones found in one go.
+func test_harbours() -> void:
+	var d := _fresh()
+	GameWorldGen.sync(d)
+	var reach := int(GameBoat.setting("voyage")["home_reach"])
+	for t in GameTown.towns():
+		var at := GameTravel.anchor_tile(str(t))
+		var whole := GameSeaLanes.harbour(d.seed_value, at, reach)
+		var look := {}
+		var calls := 0
+		var most := 0
+		var before := 0
+		while calls < 1000:
+			calls += 1
+			var done := GameSeaLanes.look_ahead(d.seed_value, at, reach, look, GameBoat.DOCK_LOOKS)
+			most = maxi(most, int(look["i"]) - before)
+			before = int(look["i"])
+			if done:
+				break
+		ok(calls > 1 and calls < 60 and GameSeaLanes.harbour(d.seed_value, at, reach) == whole, "%s: its harbour's land is asked for over %d frames, and it is the same harbour" % [t, calls])
+		ok(most <= GameBoat.DOCK_LOOKS + 3 * (GameBoat.DOCK_LOOKS / 13 + 1), "%s: at most %d looks a frame" % [t, GameBoat.DOCK_LOOKS])
 
 
 ## A ride at full gallop, a sixtieth of a second a frame: every chunk the screen shows is there in every frame, the minimap reads no more than

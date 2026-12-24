@@ -13,15 +13,15 @@ const FLASH_TICKS := 2
 
 
 ## Draws the marks. `head` gives the screen point over someone's head: head.call(key, kind, x, z, tall) -> Vector2, `tall` their height
-## in tiles.
-static func paint(c: Control, sb: GameSandbox, cell: float, head: Callable) -> void:
+## in tiles. `lift` is how many pixels higher a raider's mark goes, where their level stands right over the head (the 2.5D view).
+static func paint(c: Control, sb: GameSandbox, cell: float, head: Callable, lift: float = 0.0) -> void:
 	for m in GameHomeGuard.marks(sb):
 		var p: Vector2 = head.call(m["key"], m["kind"], m["x"], m["z"], _tall(m))
 		var r := clampf(cell * 0.2, 5.0, 14.0)
 		var foe: bool = m["foe"]
 		var pts := PackedVector2Array([Vector2(-r, -r), Vector2(r, -r), Vector2(0, r)] if foe else [Vector2(-r, -r), Vector2(r, -r), Vector2(r, 0.1 * r), Vector2(0, r), Vector2(-r, 0.1 * r)])
 		for i in pts.size():
-			pts[i] += p - Vector2(0, r + 3.0)
+			pts[i] += p - Vector2(0, r + 3.0 + (lift if foe else 0.0))
 		c.draw_colored_polygon(pts, FOE if foe else GUARD)
 		pts.append(pts[0])
 		c.draw_polyline(pts, EDGE, 1.5)
