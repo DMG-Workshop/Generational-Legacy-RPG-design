@@ -459,6 +459,8 @@ func _shoot(shot: Array) -> Image:
 		cur.view3d.finish()   # (the 2.5D view streams in over a few frames: the shot shows it whole)
 	_hush_saved()
 	await _frames(8)
+	app.place_report()   # (the Report button looks for its corner every fifth of a second: here at once, so the shot does not hang on the machine's speed)
+	await _frames(1)
 	await RenderingServer.frame_post_draw
 	return root.get_texture().get_image()
 

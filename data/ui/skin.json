@@ -19,6 +19,7 @@
     "bar": { "height": 11, "segment_every": 6, "segment_at": 7, "icon_scale": 1, "text_size": 13 },
     "header": { "plank": 36, "speck": 0.07, "height": 28 },
     "plate": { "base": [16, 16], "margin": 3, "content": [3, 2] },
+    "scroll": { "base": [24, 24], "margin": 9, "roll": 8, "knob": 4, "content": [10, 10] },
     "badge": { "base": [8, 8], "margin": 2, "content": [2, 1] },
     "button": {
       "note": "The one button family: a key with a lit top and left, an ink outline and corner studs, in two faces (parch for a button on parchment, wood for a button on wood or the night sky) and the states normal, hover, pressed, disabled and on (chosen), with a focus ring. `text` is the colour of the label on each face and state, with the contrast it must keep [fg, bg, min, min_hc] in both palettes.",
