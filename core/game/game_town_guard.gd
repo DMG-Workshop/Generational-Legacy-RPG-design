@@ -65,7 +65,7 @@ static func spots(h: Dictionary, d: GameDynasty = null) -> Dictionary:
 		ring.append(mid + Vector2i(r - i, r))
 	for i in r * 2:
 		ring.append(mid + Vector2i(-r, r - i))
-	_spots[key] = {"posts": posts.filter(func(p): return _open(p["at"])), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
+	_spots[key] = {"posts": posts.filter(func(p): return _open(p["at"]) and (not own or _stand(world, p["at"]))), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
 	return _spots[key]
 
 

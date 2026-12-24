@@ -2,7 +2,7 @@
 ## was searched and cleared can be raised again: the ground is paced out once, on asking (`survey`), a hall goes up on its first lot, homes
 ## are paid for one by one, and people come by themselves, a few in a year (`on_year`, a part of GameKingdom.PARTS).
 ## THE STATE is a holding of `GameDynasty.kingdom` like any other, of the kind "settled", with one thing more: `site`, always in the order
-## {lots, green, road, came, v}. `lots` is an Array of [x, z, w, h, kind, done, lane]: the kind "" (free), "hall" or "house"; the year it is
+## {lots, green, road, came, v}. `lots` is an Array of [x, z, w, h, kind, done, lane]: the kind "" (free), "hall", "house" or a shop's (GameWorks); the year it is
 ## done in (0 while free); and the lane from its doorstep to the green as a string of N, E, S and W. The ground is never judged again.
 ## `green` is [x, z], where the lanes meet; `road` 1 with a road near; `came` the last year settlers came. The id is "ruin:x:z", the ruin's
 ## tile. `homes` is how many homes are lived in: always the first ones built.
@@ -178,8 +178,20 @@ static func room_error(found: Dictionary) -> String:
 	return "" if n >= _s("lots_min") else text("no_room", {"n": GameText.num(n), "min": GameText.num(_s("lots_min"))})
 
 
-static func _judge(d: GameDynasty, rx: int, rz: int, lm_id: String) -> Dictionary:
-	var reach := _s("reach")
+## More lots for a settlement whose ground is paced out again (GameWorks: a palisade is staked out): up to `n` of them, up to `further` tiles
+## past the first reach, beside what stands or is laid out already. They are free lots like the others. Returns how many were found.
+static func more_lots(d: GameDynasty, h: Dictionary, n: int, further: int) -> int:
+	surveys += 1
+	var found: Array = _judge(d, int(h["x"]), int(h["z"]), "lm:%d:%d" % [h["x"], h["z"]], h["site"], n, further)["lots"]
+	for l in found:
+		_lots(h).append([l[0], l[1], l[2], l[3], "", 0, l[4]])
+	changed()
+	return found.size()
+
+
+## `site` {}: a ruin nobody has built at. Else that settlement's: its lots and lanes are kept clear, its green stays, and `most` more are looked for.
+static func _judge(d: GameDynasty, rx: int, rz: int, lm_id: String, site: Dictionary = {}, most_lots: int = 0, further: int = 0) -> Dictionary:
+	var reach := _s("reach") + further
 	var half := reach + 3
 	var n := half * 2 + 1
 	var x0 := rx - half
@@ -212,7 +224,20 @@ static func _judge(d: GameDynasty, rx: int, rz: int, lm_id: String) -> Dictionar
 	var g := -1
 	var comp := PackedByteArray()
 	var most := 0
-	for off in [Vector2i(0, 2), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, -2), Vector2i(1, 2), Vector2i(-1, 2)]:
+	var old: Array = []   # what is laid out already
+	for l in site.get("lots", []):
+		var r := Rect2i(int(l[0]) - x0, int(l[1]) - z0, int(l[2]), int(l[3]))
+		old.append({"rect": r})
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				walk[y * n + x] = 0
+				good[y * n + x] = 0
+		for t in lane_of(l):
+			good[(t.y - z0) * n + t.x - x0] = 0
+	if not site.is_empty():
+		g = (int(site["green"][1]) - z0) * n + int(site["green"][0]) - x0
+		comp = _flood(walk, high, n, g)
+	for off in [] if not site.is_empty() else [Vector2i(0, 2), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, -2), Vector2i(1, 2), Vector2i(-1, 2)]:
 		var k: int = (half + (off as Vector2i).y) * n + half + (off as Vector2i).x
 		if walk[k] == 0 or no.has(Vector2i(rx, rz) + (off as Vector2i)):
 			continue
@@ -232,8 +257,8 @@ static func _judge(d: GameDynasty, rx: int, rz: int, lm_id: String) -> Dictionar
 	var sizes: Array = data()["survey"]["home_sizes"]
 	var spots := {}   # a size -> where it could stand
 	var salt := hash([d.seed_value, lm_id])
-	var picked: Array = []
-	while picked.size() < _s("lots_max"):
+	var picked: Array = old.duplicate()
+	while picked.size() < (_s("lots_max") if site.is_empty() else old.size() + most_lots):
 		var best := {}
 		for size in (halls if picked.is_empty() else [sizes[absi(hash([salt, picked.size()])) % sizes.size()]] + sizes):
 			if not spots.has(size):
@@ -249,7 +274,7 @@ static func _judge(d: GameDynasty, rx: int, rz: int, lm_id: String) -> Dictionar
 			for x in range(int(best["i"]), int(best["i"]) + int(best["w"])):
 				walk[y * n + x] = 0
 	var from := _ways(walk, high, n, g)
-	for b in picked:
+	for b in picked.slice(old.size()):
 		var lane := ""
 		var k: int = b["door"]
 		while k != g and from[k] >= 0 and lane.length() < LANE_MAX:
@@ -429,15 +454,18 @@ static func home_gold(d: GameDynasty) -> int:
 	return GameKingdom._gold(d, float(data()["home"]["gold"]))
 
 
-## What the materials of a part ("hall" or "home") would be paid with (GameWoods.pay): the stores' own timber, whatever its wood.
-static func _pay(d: GameDynasty, part: String) -> Dictionary:
-	var c: Dictionary = data()[part]
+## What the materials of a cost {timber, stone} would be paid with (GameWoods.pay): the stores' own timber, whatever its wood.
+static func _pay(d: GameDynasty, c: Dictionary) -> Dictionary:
 	return GameWoods.pay(d, {str(data()["timber"]): int(c["timber"]), str(data()["stone"]): int(c["stone"])})
 
 
 static func materials_error(d: GameDynasty, part: String) -> String:
-	var c: Dictionary = data()[part]
-	var p := _pay(d, part)
+	return stores_error(d, data()[part])
+
+
+## Why the family's stores cannot pay {timber, stone} ("" when they can).
+static func stores_error(d: GameDynasty, c: Dictionary) -> String:
+	var p := _pay(d, c)
 	if not bool(p["ok"]):
 		var most := 0
 		for m in GameWoods.sources(str(data()["timber"])) + [str(data()["timber"])]:
@@ -449,7 +477,11 @@ static func materials_error(d: GameDynasty, part: String) -> String:
 
 
 static func _spend(d: GameDynasty, part: String) -> void:
-	var cost: Dictionary = _pay(d, part)["cost"]
+	spend_stores(d, data()[part])
+
+
+static func spend_stores(d: GameDynasty, c: Dictionary) -> void:
+	var cost: Dictionary = _pay(d, c)["cost"]
 	for m in cost:
 		GameCraft.add_material(d, str(m), -int(cost[m]))
 
@@ -617,6 +649,8 @@ static func chance_parts(h: Dictionary) -> Array:
 		out.append(["order_low", int(c["order_low_add"])])
 	if int(h["site"]["road"]) == 1:
 		out.append(["road", int(c["road_add"])])
+	if GameWorks.total(h, "settlers") > 0 and int(h["order"]) >= int(c["order_low"]):   # (nobody stays the night in a restless place)
+		out.append(["way", GameWorks.total(h, "settlers")])
 	return out
 
 
@@ -645,7 +679,7 @@ static func on_year(d: GameDynasty, h: Dictionary, y: int, told: Array) -> void:
 	var was := int(h["homes"])
 	var empty := int(homes(h, y)["built"]) - was
 	if int(h["order"]) < int(data()["leave_below"]):
-		if was > 0 and d.heir.age - (d.world.year - float(y)) >= float(GameKingdom.ADULT):   # (not in the elders' years: GameKingdom.young_error)
+		if was > 0 and GameWorks.total(h, "stores") == 0 and d.heir.age - (d.world.year - float(y)) >= float(GameKingdom.ADULT):   # (not in the elders' years: GameKingdom.young_error)
 			h["homes"] = was - 1
 			told.append(text("left", {"town": name}))
 		return
@@ -683,7 +717,7 @@ static func on_leave(_d: GameDynasty, _id: String) -> void:
 static func sync(d: GameDynasty) -> bool:
 	if d.kingdom.is_empty() and GameTown.own_count() == 0:
 		return false
-	var sig := [d.get_instance_id(), _rev, floori(d.world.year * 2.0)]
+	var sig := [d.get_instance_id(), _rev, floori(d.world.year * 2.0), GameWorks.land_mark()]
 	if sig == _sig:
 		return false
 	_sig = sig
@@ -700,24 +734,27 @@ static func sync(d: GameDynasty) -> bool:
 	for id in want:
 		var h: Dictionary = want[id]
 		var list := buildings_of(d, h)
-		var mark := hash([list.map(func(b): return [b["id"], b["kind"], b["x"], b["z"], b["dark"], (b["people"] as Array).size()]), h["name"], h["site"]["green"]])
+		var mark := hash([list.map(func(b): return [b["id"], b["kind"], b["x"], b["z"], b["dark"], (b["people"] as Array).size()]), h["name"], h["site"]["green"], GameWorks.mark(h, y)])
 		if GameTown.own_mark(str(id)) == mark:
 			continue
 		GameTown.add_own(str(id), list, lane_tiles(h, y), mark)
-		GameSpaces.add_own(str(id), str(h["name"]), int(h["x"]), int(h["z"]), int(data()["ground"]), int(h["homes"]) >= int(data()["tiers"][1]["homes"]))
+		GameSpaces.add_own(str(id), str(h["name"]), int(h["x"]), int(h["z"]), int(data()["ground"]), int(h["homes"]) >= int(data()["tiers"][1]["homes"]), GameWorks.doors(h, y))
+		GameWorks.raise(d, h)
 		GameWorldGen.note_drawn(_region(Vector2i(int(h["x"]), int(h["z"]))))
 		moved = true
+	_sig[3] = GameWorks.land_mark()   # (a first ring stands now: from here on it is asked for when a road comes near)
 	return moved
 
 
 static func _region(at: Vector2i) -> Rect2i:
-	var r := _s("reach") + 4
+	var r := _s("reach") + 9   # (as far as a ring may run)
 	return Rect2i(at.x - r, at.y - r, 2 * r + 1, 2 * r + 1)
 
 
 static func _take_down(id: String) -> void:
 	GameTown.remove_own(id)
 	GameSpaces.remove_own(id)
+	GameWalls.remove_own(id)
 	GameWorldGen.note_drawn(_region(tile_of(id)))
 
 
@@ -748,13 +785,13 @@ static func sync_world(sb: GameSandbox) -> void:
 			if to != at:
 				a["x"] = float(to.x) + 0.5
 				a["z"] = float(to.y) + 0.5
-	if not sb.camp.is_empty() and GameTown.own_at(int(sb.camp["x"]), int(sb.camp["z"])):
+	if not sb.camp.is_empty() and clear_of(Vector2i(int(sb.camp["x"]), int(sb.camp["z"]))) != Vector2i(int(sb.camp["x"]), int(sb.camp["z"])):
 		sb.camp = {}
 
 
-## The tile itself, or, inside a building of a settlement, the doorstep of that building.
+## The tile itself, or, inside a building of a settlement, the doorstep of that building; under its wall, the nearest open tile within.
 static func clear_of(t: Vector2i) -> Vector2i:
-	return GameTown.at(t.x, t.y)["door"] if GameTown.own_at(t.x, t.y) else t
+	return GameTown.at(t.x, t.y)["door"] if GameTown.own_at(t.x, t.y) else GameWalls.step_in(t)
 
 
 ## The buildings of a settlement as GameTown's: a lot being built shows as `scaffold` until half a year before it is done, then as
@@ -775,6 +812,8 @@ static func buildings_of(d: GameDynasty, h: Dictionary) -> Array:
 			elif str(l[4]) == "hall":
 				b["kind"] = "settle_hall"
 				b["dark"] = lived == 0
+			elif GameWorks.is_shop(str(l[4])):   # (its door leads into the shop: GameWorks.doors)
+				b["dark"] = int(h["homes"]) == 0 or GameWatch.occupied(h)
 			elif lived > 0:
 				lived -= 1
 				b["dark"] = false
@@ -822,13 +861,13 @@ static func load_site(e: Dictionary) -> Dictionary:
 	var lots: Array = []
 	var taken: Array = [Rect2i(at.x - 1, at.y - 1, 3, 3)]
 	for v in GameLoad.arr(s.get("lots")):
-		if typeof(v) != TYPE_ARRAY or v.size() != 7 or lots.size() >= _s("lots_max") or not v.slice(0, 4).all(GameLoad.is_num):
+		if typeof(v) != TYPE_ARRAY or v.size() != 7 or lots.size() >= _s("lots_max") + int(GameWorks.data()["ground"]["lots"]) or not v.slice(0, 4).all(GameLoad.is_num):
 			continue
 		var r := Rect2i(GameLoad.whole(v[0]), GameLoad.whole(v[1]), GameLoad.whole(v[2], 0, 0, most), GameLoad.whole(v[3], 0, 0, most))
 		var kind := GameLoad.text(v[4])
 		if r.size.x < 3 or r.size.y < 2 or not Rect2i(at.x - reach, at.y - reach, 2 * reach + 1, 2 * reach + 1).encloses(r) or taken.any(func(t): return (t as Rect2i).intersects(r)):
 			continue
-		if kind not in ["", "hall", "house"] or (kind == "hall") != lots.is_empty():
+		if (kind not in ["", "hall", "house"] and (not GameWorks.is_shop(kind) or lots.any(func(l): return l[4] == kind))) or (kind == "hall") != lots.is_empty():
 			continue
 		taken.append(r)
 		lots.append([r.position.x, r.position.y, r.size.x, r.size.y, kind, 0 if kind == "" else GameLoad.whole(v[5], 0, 0), _load_lane(v[6])])
@@ -888,12 +927,13 @@ static func validate() -> Array:
 	if not GameWoods.is_timber(str(d["timber"])) or not GameMaterials.has(str(d["stone"])):
 		out.append("settle.json: timber must be a wood and stone a material")
 	var c: Dictionary = d["settlers"]
-	var top := int(c["base"]) + int(c["order_high_add"]) + int(c["road_add"])
+	var way := int(GameWorks.def("wayhouse").get("settlers", 0))
+	var top := int(c["base"]) + int(c["order_high_add"]) + int(c["road_add"]) + way
 	for t in GameKingdom.data()["tax"]:
 		if not (c["tax"] as Dictionary).has(str(t["id"])):
 			out.append("settle.json: settlers.tax has no '%s'" % t["id"])
 		else:
-			top = maxi(top, int(c["base"]) + int(c["tax"][str(t["id"])]) + int(c["order_high_add"]) + int(c["road_add"]))
+			top = maxi(top, int(c["base"]) + int(c["tax"][str(t["id"])]) + int(c["order_high_add"]) + int(c["road_add"]) + way)
 	if int(c["base"]) < 1 or top > 100 or int(c["most"]) < 1 or int(c["most"]) > 4:
 		out.append("settle.json: the settlers' chance must start above 0 and never pass 100, and most be 1 to 4")
 	if int(c["base"]) + int((c["tax"] as Dictionary).get("high", 0)) + int(c["order_low_add"]) > 0:

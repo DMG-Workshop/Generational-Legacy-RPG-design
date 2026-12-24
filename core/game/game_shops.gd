@@ -69,7 +69,7 @@ static func open_at(id: String, hour: float) -> bool:
 
 
 static func is_open(d: GameDynasty, id: String) -> bool:
-	return open_at(id, GameDay.hour(d))
+	return GameWorks.closed_line(d) == "" and open_at(id, GameDay.hour(d))
 
 
 static func opens_text(id: String) -> String:
@@ -84,6 +84,8 @@ static func closes_text(id: String) -> String:
 ## opens. A shop shuts at its closing hour and not before (no grace is given after it); `closing_soon` warns in the last
 ## `last_call_hours` before. The day is `GameDay`'s; the calendar has no days of the week, so hours are all there is.
 static func shut_line(d: GameDynasty, id: String) -> String:
+	if GameWorks.closed_line(d) != "":   # (a town of the house's held by another)
+		return GameWorks.closed_line(d)
 	if not is_shop(id) or is_open(d, id):
 		return ""
 	return text("not_open", {"shop": name_of(id), "opens": opens_text(id), "closes": closes_text(id)})
@@ -121,12 +123,12 @@ static func _period(d: GameDynasty) -> String:
 
 ## Whether the family has bought this entry of the shelf already this season.
 static func sold_out(d: GameDynasty, shop_id: String, key: String) -> bool:
-	var rec: Variant = d.shop_sold.get("%s|%s" % [d.world.location, shop_id])
+	var rec: Variant = d.shop_sold.get("%s|%s" % [d.world.stock_place(), shop_id])
 	return rec != null and str((rec as Dictionary)["period"]) == _period(d) and (rec as Dictionary)["keys"].has(key)
 
 
 static func _mark_sold(d: GameDynasty, shop_id: String, key: String) -> void:
-	var rk := "%s|%s" % [d.world.location, shop_id]
+	var rk := "%s|%s" % [d.world.stock_place(), shop_id]
 	var period := _period(d)
 	for k in d.shop_sold.keys():   # a season on, the old record is forgotten (the shelf has filled again)
 		if str(k).begins_with(GameWildsTrade.PREFIX):
@@ -272,26 +274,36 @@ static func buys(shop_id: String, id: String) -> bool:
 	return false
 
 
-static func sell_price(d: GameDynasty, shop_id: String, id: String) -> int:
+static func sell_price(d: GameDynasty, shop_id: String, id: String, town: float = -1.0) -> int:
 	var v := float(GameItems.item_def(id).get("price", 0)) * GameData.enemy_scale(d.gen) * float(def(shop_id)["buy"]) * GameSubclass.perk(d.heir, "sell_mult")
-	return maxi(1, int(round(v / ((1.0 + d.echo_total("infamy")) * GameFactions.town_mult(d, "price")))))
+	return maxi(1, int(round(v / ((1.0 + d.echo_total("infamy")) * (GameFactions.town_mult(d, "price") if town < 0.0 else town)))))
 
 
-## The most any shop would pay for an item, or for one of a material (0 when none buys it): no price in a town of the house's own goes
+## What the kindest faction of the home towns does to prices for the heir: what is bought here may be sold there.
+static func _kindest(d: GameDynasty) -> float:
+	var least := 1.0
+	for f in GameFactions.data()["towns"].values():
+		least = minf(least, float(GameFactions.data()["town_effects"].get(GameFactions.rank(d, str(f)), {}).get("price", 1.0)))
+	return least
+
+
+## The most any shop in any town would pay for an item, or for one of a material (0 when none buys it): no price in a town of the house's own goes
 ## below it (GameKingdom.fair_price).
 static func best_price(d: GameDynasty, id: String) -> int:
 	var best := GameItems.sell_price(d, id)
+	var town := _kindest(d)
 	for s in data()["shops"]:
 		if buys(str(s["id"]), id):
-			best = maxi(best, sell_price(d, str(s["id"]), id))
+			best = maxi(best, sell_price(d, str(s["id"]), id, town))
 	return best
 
 
 static func best_material_price(d: GameDynasty, material: String) -> int:
 	var best := 0
+	var town := _kindest(d)
 	for s in data()["shops"]:
 		if buys_material(str(s["id"]), material):
-			best = maxi(best, material_sell_price(d, str(s["id"]), material))
+			best = maxi(best, material_sell_price(d, str(s["id"]), material, town))
 	return best
 
 
@@ -349,9 +361,9 @@ static func sellable_materials(d: GameDynasty, shop_id: String) -> Array:
 	return out
 
 
-static func material_sell_price(d: GameDynasty, shop_id: String, material: String) -> int:
+static func material_sell_price(d: GameDynasty, shop_id: String, material: String, town: float = -1.0) -> int:
 	var v := unit_price(material) * GameData.enemy_scale(d.gen) * float(def(shop_id)["buy"])
-	return maxi(1, int(round(v / ((1.0 + d.echo_total("infamy")) * GameFactions.town_mult(d, "price")))))
+	return maxi(1, int(round(v / ((1.0 + d.echo_total("infamy")) * (GameFactions.town_mult(d, "price") if town < 0.0 else town)))))
 
 
 static func sell_material(d: GameDynasty, shop_id: String, material: String, n: int) -> String:

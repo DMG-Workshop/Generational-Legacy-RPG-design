@@ -15,7 +15,7 @@ const RARITY_ORDER := ["common", "fine", "rare", "epic", "legendary", "mythic"]
 static func stock(d: GameDynasty, shop_id: String) -> Array:
 	if d == null or d.world == null or not d.world.has_service(shop_id):
 		return []
-	return build(d.seed_value, d.gen, d.world.location, int(d.world.here().get("shop_tier", 1)), shop_id, int(floor(d.world.year)), str(d.world.season()["id"]))
+	return build(d.seed_value, d.gen, d.world.stock_place(), int(d.world.here().get("shop_tier", 1)), shop_id, int(floor(d.world.year)), str(d.world.season()["id"]))
 
 
 ## The shelf of `shop_id` in `place` (a town of shop tier `tier`) in a year and season, for a dynasty of that seed and generation.

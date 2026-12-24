@@ -21,6 +21,7 @@ static var _gates: Dictionary = {}    # place -> [gate]
 static var _clear: Dictionary = {}    # "x,z" -> true: the wall's tiles and the ground in front of and behind each gate
 static var _pieces: Array = []        # every tile of every wall as {x, z, k, s, i, a (a gate's axis), p (the place)}, for the screen
 static var _far: Dictionary = {}      # a far town's place id -> {x, z, radius, rect, tiles, gates, pieces, keys, clear} (GameFarPlaces; runtime only)
+static var _own: Dictionary = {}      # the family's settlement's place id -> {GameWalls' tile: the open tile inside it (GameTownRing)}: its ring is in _far with the rest
 static var _far_kinds: Dictionary = {}   # GameWorldGen.tile_key -> the record of a far wall's tile
 static var _far_clear: Dictionary = {}   # GameWorldGen.tile_key -> how many far walls keep the tile clear
 
@@ -182,6 +183,12 @@ static func shut_now(d: GameDynasty) -> bool:
 	return bool(setting("shut_at_night")) and GameDay.is_night(d)
 
 
+## Whether a tile is a passage whose gate is shut by night: every town's but a settlement's of the family's, whose gates stand open.
+static func shuts(x: int, z: int) -> bool:
+	var r: Variant = _rec(x, z)
+	return r != null and str((r as Dictionary)["k"]) == "gate" and not bool((r as Dictionary).get("open", false))
+
+
 ## Whether a tile stops a blow or a reach (not just a step): a wall or tower, or a gate's passage while the gates are shut. A tree does not
 ## (a creature can strike past one); a building's body is `GameTown.blocks`, which the caller asks too.
 static func stops_reach(x: int, z: int, gates_shut: bool) -> bool:
@@ -189,7 +196,7 @@ static func stops_reach(x: int, z: int, gates_shut: bool) -> bool:
 	if r == null:
 		return false
 	var k := str((r as Dictionary)["k"])
-	return k in SOLID or (k == "gate" and gates_shut)
+	return k in SOLID or (k == "gate" and gates_shut and not bool((r as Dictionary).get("open", false)))
 
 
 ## Whether a straight line from `a` to `b` (points in tiles) is clear of everything that stops a reach (`stops_reach`, a town building):
@@ -426,10 +433,49 @@ static func remove_far(place: String) -> void:
 	_far.erase(place)
 
 
-static func clear_far() -> void:
-	_far = {}
-	_far_kinds = {}
-	_far_clear = {}
+static func clear_far() -> void:   # (the settlements' rings are not the far world's: they stay)
+	for place in _far.keys():
+		if not _own.has(place):
+			remove_far(place)
+
+
+# ---------------------------------------------------------------- the rings of the family's settlements
+
+## Raises the ring of a settlement (GameWorks.raise) from its plan (GameTownRing.plan): a far town's wall in every way but these: nothing is
+## cleared for it, so no tree or tile of the land changes; its gates stand open by night; and nobody but the house's watch keeps them.
+static func add_own(place: String, x: int, z: int, plan: Dictionary) -> void:
+	add_far(place, x, z, plan, place)
+	var f: Dictionary = _far[place]
+	for k in f["clear"]:
+		var left := int(_far_clear.get(k, 0)) - 1
+		if left <= 0:
+			_far_clear.erase(k)
+		else:
+			_far_clear[k] = left
+	f["clear"] = []
+	for p in f["pieces"]:
+		p["open"] = true
+	for g in f["gates"]:
+		g["own"] = true
+	_own[place] = plan["safe"]
+
+
+static func own_count() -> int:
+	return _own.size()
+
+
+static func remove_own(place: String) -> void:
+	if _own.has(place):
+		remove_far(place)
+		_own.erase(place)
+
+
+## The tile itself, or, under the wall of a settlement, the nearest open tile inside it.
+static func step_in(t: Vector2i) -> Vector2i:
+	for place in _own:
+		if _own[place].has(t):
+			return _own[place][t]
+	return t
 
 
 ## The far towns walled now (their place ids).

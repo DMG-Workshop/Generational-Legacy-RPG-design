@@ -103,7 +103,7 @@ static func fly_ok(d: GameDynasty, x: int, z: int) -> bool:
 		return false
 	if GameTown.blocks(x, z) or GameWalls.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z):
 		return false
-	return not (GameWalls.shut_now(d) and GameWalls.kind_at(x, z) == "gate")
+	return not (GameWalls.shut_now(d) and GameWalls.shuts(x, z))
 
 
 ## One step ridden: the mount learns a little (`train_per_step`, times the heir's `train_mult`). Returns true when it changed.

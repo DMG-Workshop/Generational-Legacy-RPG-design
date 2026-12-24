@@ -2307,6 +2307,9 @@ static func wall_atlas() -> Dictionary:
 		var banner := Color.html(str(GameVillagers.data()["guards"]["colors"].get(place, "#b8403a")))
 		for v in 2:
 			pieces.append(["jamb:%d:%s" % [v, place], "jamb", v, banner])
+	for k in ["pale", "pale_tower", "pale_beam"]:   # a settlement's palisade (GameTownRing)
+		for v in 2:
+			pieces.append(["%s:%d" % [k, v], k, v, Color.WHITE])
 	var T := WallArt.TILE
 	var tall := int(round(float(WallArt.data()["tower_tiles"]) * T))
 	var img := Image.create_empty(T * pieces.size(), tall, false, Image.FORMAT_RGBA8)
@@ -2341,10 +2344,12 @@ func _wall_span(p: Dictionary, x: int, z: int) -> Array:
 	if k == "gate":
 		var lo := base + float(WallArt.data()["lintel_height"])
 		var tall := WallArt.tiles_tall("arch")
-		return [lo, lo + tall - mt, tall, ("arch:%d" % int(p["i"])) if str(p.get("a", "ns")) == "ns" else ("beam:%d" % v)]
+		return [lo, lo + tall - mt, tall, ("pale_beam:%d" % v) if p.has("m") else (("arch:%d" % int(p["i"])) if str(p.get("a", "ns")) == "ns" else ("beam:%d" % v))]
 	var tall2 := WallArt.tiles_tall(k)
 	var key := "%s:%d" % [k, v]
-	if k == "jamb":
+	if p.has("open"):
+		key = "%s:%d" % [WallArt.own_kind(p), v]
+	elif k == "jamb":
 		key = "jamb:%d:%s" % [v, str(p.get("p", ""))]
 	return [base, base + tall2 - mt, tall2, key]
 
@@ -2382,7 +2387,7 @@ func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dic
 				cover = Vector2(float(ns[0]), float(ns[1]))
 			var face_key := key
 			if k == "gate" and str(p.get("a", "ns")) == "ns" and s.x != 0:
-				face_key = "wall:%d" % ((x + z) % 2)   # the arch shows across the passage, plain courses toward the towers
+				face_key = "%s:%d" % ["wall" if not p.has("m") else "pale", (x + z) % 2]   # the arch shows across the passage, plain courses toward the towers
 			for pv in [Vector2(lo, minf(hi, cover.x)), Vector2(maxf(lo, cover.y), hi)]:
 				var part: Vector2 = pv
 				if part.y - part.x < 0.01:
@@ -2416,6 +2421,8 @@ func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dic
 	var ld := float(wd["leaf_depth"])
 	var lh := float(WallArt.data()["lintel_height"])
 	for g in GameWalls.gates_in(rect):   # (a far town's too)
+		if g.has("own"):   # (a settlement's stand open by night)
+			continue
 		var dir: Vector2i = g["dir"]
 		var centre: Vector2i = g["centre"]
 		for t in g["tiles"]:

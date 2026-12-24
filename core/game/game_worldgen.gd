@@ -31,6 +31,7 @@ static var _batch := 0                       # nested `begin_places_change` call
 static var _batch_rects: Array = []          # what the open change does: the tiles whose surface it can change (Rect2i each)
 static var _batch_all := false               # or the whole surface
 static var _batch_views: Array = []          # the tiles where what is drawn can change (the land log, `land_changes_since`)
+static var _places_rev := 0                  # how often the runtime places and roads changed (`places_rev`)
 static var _land_rev := 0                    # bumped by every change of the places (`land_rev`)
 static var _land_log: Array = []             # [rev, Rect2i] of the last LAND_LOG changes
 const LAND_LOG := 64
@@ -572,6 +573,11 @@ static func runtime_places() -> Array:
 	return _extra_places
 
 
+## A number that grows whenever a far block's places and roads are loaded or let go (GameWorks: a ring runs round a road that came to be).
+static func places_rev() -> int:
+	return _places_rev
+
+
 ## The runtime roads now.
 static func runtime_roads() -> Array:
 	return _extra_roads
@@ -615,6 +621,7 @@ static func end_places_change() -> void:
 	if _batch > 0:
 		return
 	_batch = 0
+	_places_rev += 1
 	GameChunkStream.release(_batch_rects, _batch_all)
 	if _batch_all:
 		clear_surface()

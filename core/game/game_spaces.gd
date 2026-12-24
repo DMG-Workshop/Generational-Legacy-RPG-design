@@ -26,6 +26,7 @@ static var _spaces: Dictionary = {}   # id -> record
 static var _order: Array = []
 static var _own: Dictionary = {}   # the grounds of the family's settlements (GameSettle.sync; runtime, never saved): id -> space
 static var _far: Dictionary = {}       # id -> record of a space of a town of the far world (GameFarPlaces): never in `ids()`, never saved
+static var _own_doors: Dictionary = {} # tile_key of the door tile of one of their shops -> its id
 static var _far_doors: Dictionary = {} # tile_key of a far interior's door tile on the open world -> its id
 static var _doors: Dictionary = {}     # the same for the authored interiors (the first of an id order wins), built when first asked
 static var _doors_built := false
@@ -269,22 +270,35 @@ static func at_tile(x: int, z: int) -> String:
 	if best == root_id() and not _own.is_empty():
 		for id in _own:   # a settlement of the family's (never near a town: GameSettle.place_error)
 			var o: Dictionary = _own[id]
-			if Vector2(x - int(o["door"]["x"]), z - int(o["door"]["z"])).length() <= float(o["radius"]):
+			if str(o["kind"]) == "area" and Vector2(x - int(o["door"]["x"]), z - int(o["door"]["z"])).length() <= float(o["radius"]):
 				return id
 	return best
 
 
 ## Opens the ground of a settlement of the family's (GameSettle.sync): an `area` with its own name. `calm`: no creature appears on it.
-## Runtime only: not in `ids()`, never saved, and a far town's in every other way (`far`: no place of the text game).
-static func add_own(place: String, name: String, x: int, z: int, radius: int, calm: bool) -> void:
+## Runtime only: not in `ids()`, never saved, and a far town's in every other way (`far`: no place of the text game). `doors`: its shops,
+## service -> {door (the tile on the open world), stand_in (the authored town it is laid out and run as)} (GameWorks.doors).
+static func add_own(place: String, name: String, x: int, z: int, radius: int, calm: bool, doors: Dictionary = {}) -> void:
 	_build()
+	remove_own(place)
 	var id := root_id() + "/" + place
 	_own[id] = {"id": id, "kind": "area", "name": name, "parent": root_id(), "place": place, "door": {"space": root_id(), "x": x, "z": z}, "radius": radius,
 		"layout": "", "far": true, "own": true, "calm": calm}
+	for service in doors:
+		var t: Vector2i = doors[service]["door"]
+		var sid := id + "/" + str(service)
+		_own[sid] = {"id": sid, "kind": "interior", "name": str(data()["service_names"].get(str(service), str(service).capitalize())), "parent": id, "place": place, "service": str(service),
+			"door": {"space": id, "x": t.x, "z": t.y}, "radius": 0, "layout": str(service), "far": true, "own": true, "calm": true, "stand_in": str(doors[service]["stand_in"])}
+		_own_doors[GameWorldGen.tile_key(t.x, t.y)] = sid
 
 
 static func remove_own(place: String) -> void:
-	_own.erase(root_id() + "/" + place)
+	for id in _own.keys():
+		if str(_own[id]["place"]) == place:
+			_own.erase(id)
+	for k in _own_doors.keys():
+		if not _own.has(_own_doors[k]):
+			_own_doors.erase(k)
 
 
 ## Whether creatures appear on the ground of an area all the same: a camp of the family's, too few people yet to keep them off.
@@ -312,7 +326,7 @@ static func interior_at(x: int, z: int) -> String:
 				if not _doors.has(k):
 					_doors[k] = id
 	var key := GameWorldGen.tile_key(x, z)
-	return str(_doors.get(key, _far_doors.get(key, "")))
+	return str(_doors.get(key, _far_doors.get(key, _own_doors.get(key, ""))))
 
 
 ## Opens the spaces of a town of the far world: its ground (an `area`) and an interior behind each of its `services` doors (`doors`:

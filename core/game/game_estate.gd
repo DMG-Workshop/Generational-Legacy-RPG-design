@@ -181,6 +181,8 @@ static func business_income(d: GameDynasty, b: Dictionary) -> int:
 	var m := float(data()["businesses"]["manager_mult"]) if bool(b.get("manager", false)) else manage_mult(d)
 	m *= 1.0 + float(data()["staff"]["steward_bonus"]) * staff_effect(d, "steward")
 	m *= place_mult(d, b)
+	if not d.kingdom.is_empty() and GameKingdom.rules(d, str(b["town"])):   # (in a town the house holds)
+		m *= float(data()["businesses"]["owned_town"])
 	return int(round(float(def["income"]) * float(b["level"]) * m * _scale(d)))
 
 
@@ -1201,6 +1203,8 @@ static func validate() -> Array:
 		out.append("businesses: the heir must be able to watch over one of each kind (heir_watches), as before there could be more")
 	if float(d["businesses"]["unwatched"]) <= 0.0 or float(d["businesses"]["unwatched"]) > 1.0:
 		out.append("businesses: unwatched must be above 0 and at most 1")
+	if float(d["businesses"].get("owned_town", 0.0)) < 1.0 or float(d["businesses"]["owned_town"]) > 1.1:
+		out.append("businesses: owned_town (a business in a town the house holds) is 1 to 1.1")
 	for role in ROLES:
 		if not d["staff"]["roles"].has(role):
 			out.append("staff role %s is missing" % role)

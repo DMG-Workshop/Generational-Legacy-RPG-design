@@ -298,6 +298,8 @@ static func _at(pts: Array, target: float, forward: bool) -> Dictionary:
 ## on), dx}]. A guard's race comes from their town's races by the id; the colour is the town's (a far town's, the authored town whose
 ## banner it flies: GameWalls.banner_of). No dice.
 static func guards(g: Dictionary) -> Array:
+	if g.has("own"):   # (a settlement of the house's: only its watch keeps it, GameTownGuard)
+		return []
 	var gd: Dictionary = data()["guards"]
 	var place := str(g["place"])
 	var kin := GameWalls.banner_of(place)

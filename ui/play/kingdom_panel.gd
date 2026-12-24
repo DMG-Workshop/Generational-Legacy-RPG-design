@@ -9,7 +9,8 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SettlePanel := preload("res://ui/play/settle_rows.gd")
 const Watch := preload("res://ui/play/kingdom_watch.gd")
-const SECTIONS: Array = [Watch]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
+const Works := preload("res://ui/play/kingdom_works.gd")
+const SECTIONS: Array = [Watch, Works]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
 
 var dynasty: GameDynasty
 var on_change: Callable
