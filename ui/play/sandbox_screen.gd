@@ -2617,6 +2617,8 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	var cell: float = v.px_per_unit
 	for t in sb.route:
 		var rt: Vector2i = t
+		if not v.visible_tiles.has_point(rt):   # (a long way: the ground of the tiles off the screen is not asked for)
+			continue
 		c.draw_circle(origin + v.project(float(rt.x) + 0.5, float(rt.y) + 0.5, v.stand_y(float(rt.x) + 0.5, float(rt.y) + 0.5)), maxf(2.0, cell * 0.12), _rgb(colors["route"]))
 	if move_marker.active:
 		var mt := Vector2(move_marker.tile) + Vector2(0.5, 0.5)
@@ -2692,6 +2694,8 @@ func _paint(c: Control) -> void:
 	var outdoors := sb.space == "world"   # indoors none of the open world's route, creatures or companions is on this floor
 	for i in range(sb.route.size() if outdoors else 0):
 		var rp := origin + (Vector2(sb.route[i]) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+		if not Rect2(origin, area).grow(cell).has_point(rp):
+			continue
 		c.draw_circle(rp, maxf(2.0, cell * 0.12), _rgb(colors["route"]))
 	if outdoors and move_marker.active:
 		move_marker.paint(c, origin + (Vector2(move_marker.tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell, _rgb(colors["route"]))   # where a click walks to

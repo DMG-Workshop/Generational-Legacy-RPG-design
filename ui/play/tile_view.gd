@@ -702,7 +702,7 @@ func _set_ground(layer: TileMapLayer, local: Vector2i, kind: String, x: int, z: 
 
 ## The ground kind a tile is drawn as, whatever is built on it.
 func _ground_kind(x: int, z: int) -> String:
-	return GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.tile(d, x, z)))
+	return GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.ground(d, x, z)))
 
 
 ## Sets (or clears) a tile's soft edge from the ground kinds round it, clockwise from the north: n, ne, e, se, s, sw, w, nw.

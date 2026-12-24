@@ -7,6 +7,7 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
+const Ground := preload("res://ui/play/minimap_ground.gd")
 
 var dynasty: GameDynasty
 var sb: GameSandbox
@@ -17,6 +18,7 @@ var _dots: Control
 var _note: Label
 var _pin_note: Label   # "Kingshold: 212 tiles NE" under the picture, while a pin is set
 var _at := Vector2i(-99999, -99999)
+var _ground: Ground = null   # the colours of the tiles round the heir, kept from step to step
 
 
 class Dots extends Control:
@@ -181,6 +183,13 @@ static func make_image(d: GameDynasty, cx: int, cz: int, r: int) -> Image:
 	return img
 
 
+## The ground ahead of the heir is read a few tiles a frame (sandbox.json `view.minimap_reads`, within `minimap_ms`), so that a ride never waits for it.
+func _process(_delta: float) -> void:
+	if _ground != null and sb != null and sb.space == "world" and is_visible_in_tree():
+		var v: Dictionary = GameSandbox.data()["view"]
+		_ground.pump(int(v["minimap_reads"]), float(v["minimap_ms"]))
+
+
 func refresh() -> void:
 	if sb == null:
 		return
@@ -193,8 +202,15 @@ func refresh() -> void:
 		return
 	if sb.heir != _at:
 		_at = sb.heir
-		_image.texture = ImageTexture.create_from_image(make_image(dynasty, sb.heir.x, sb.heir.y, radius))
 		_note.text = sb.ground_line()
+	if _ground == null or _ground.d != dynasty:
+		_ground = Ground.new()
+		_ground.setup(dynasty, radius)
+	var img := _ground.picture(sb.heir)
+	if img != null:
+		_image.texture = ImageTexture.create_from_image(img)
+	elif _image.texture == null:   # (out again from indoors, onto the very tile the heir went in from)
+		_image.texture = ImageTexture.create_from_image(make_image(dynasty, sb.heir.x, sb.heir.y, radius))
 	var b := GameMiniMap.pin_bearing(dynasty, sb.heir, radius)
 	_pin_note.visible = not b.is_empty()
 	if not b.is_empty():
