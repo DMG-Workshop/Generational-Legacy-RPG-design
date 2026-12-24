@@ -7,7 +7,7 @@ extends RefCounted
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PATH := "res://data/ui/skin.json"
-const PIECES := ["panel", "frame", "ribbon", "inset", "bar", "header", "plate", "badge", "button", "tab"]
+const PIECES := ["panel", "frame", "ribbon", "inset", "bar", "header", "plate", "badge", "button", "tab", "scroll"]
 const HUD_KEYS := ["slot_px", "glyph_pixels", "gap", "badge_size", "dim_alpha", "wash", "header_tile", "bar_y", "plate_text"]
 const PALETTE_KEYS := ["ink", "brown", "parch", "parch_hi", "parch_lo", "wood", "wood_hi", "wood_lo", "gold", "gold_dk", "gold_hi",
 		"crimson", "crimson_hi", "crimson_dk", "slot_bg", "slot_lo", "track", "bar_text", "ink_dim", "ink_good", "ink_bad", "ink_blue",
@@ -336,6 +336,35 @@ static func plate_tex(w: int, h: int, lit: bool = false) -> ImageTexture:
 	return _keep(k, _tex(i))
 
 
+## A scroll (every tooltip, and the bubble of a held finger): a parchment sheet hung between two rolls, each a lit cylinder with a wooden
+## knob at either end. Outside the sheet and the knobs nothing is drawn.
+static func scroll_tex(w: int, h: int) -> ImageTexture:
+	var k := _key("scroll", "%d,%d" % [w, h])
+	if _memo.has(k):
+		return _memo[k]
+	var p := piece("scroll")
+	var roll := int(p["roll"])
+	var knob := int(p["knob"])
+	var lw := maxi(_logical(w), 2 * int(p["margin"]) + 1)
+	var lh := maxi(_logical(h), 2 * int(p["margin"]) + 1)
+	var i := _img(lw, lh, Color(0, 0, 0, 0))
+	var side := knob + 1   # the sheet is a little narrower than its rolls
+	_rect(i, side, 1, lw - side * 2, lh - 2, pal("ink"))
+	_rect(i, side + 1, 1, lw - side * 2 - 2, lh - 2, pal("parch_lo"))
+	_rect(i, side + 2, 1, lw - side * 2 - 4, lh - 2, pal("parch"))
+	for top in [0, lh - roll]:
+		_rect(i, knob, top, lw - knob * 2, roll, pal("ink"))
+		_rect(i, knob + 1, top + 1, lw - knob * 2 - 2, roll - 2, pal("parch"))
+		_rect(i, knob + 1, top + 1, lw - knob * 2 - 2, 1, pal("parch_hi"))
+		_rect(i, knob + 1, top + roll - 2, lw - knob * 2 - 2, 1, pal("parch_lo"))
+		for x in [0, lw - knob - 1]:   # the knobs, a pixel shorter than the roll at either edge
+			_rect(i, x, top + 1, knob + 1, roll - 2, pal("ink"))
+			_rect(i, x + 1, top + 2, knob - 1, roll - 4, pal("wood"))
+			_rect(i, x + 1, top + 2, knob - 1, 1, pal("wood_hi"))
+	_rect(i, side + 1, roll, lw - side * 2 - 2, 1, pal("parch_lo"))   # the shade under the upper roll
+	return _keep(k, _tex(i))
+
+
 ## A small ink badge for light text (a key, the gold in the header): ink with a wooden line inside it, a gold one when lit.
 static func badge_tex(w: int, h: int, lit: bool = false) -> ImageTexture:
 	var k := _key("badge", "%d,%d,%s" % [w, h, lit])
@@ -512,6 +541,12 @@ static func plate_box(lit: bool = false) -> StyleBoxTexture:
 	return _nine("plate", plate_tex(int(b[0]) * pixel(), int(b[1]) * pixel(), lit), int(p["margin"]), p["content"], str(lit))
 
 
+static func scroll_box() -> StyleBoxTexture:
+	var p := piece("scroll")
+	var b: Array = p["base"]
+	return _nine("scroll", scroll_tex(int(b[0]) * pixel(), int(b[1]) * pixel()), int(p["margin"]), p["content"])
+
+
 static func badge_box(lit: bool = false) -> StyleBoxTexture:
 	var p := piece("badge")
 	var b: Array = p["base"]
@@ -685,6 +720,8 @@ static func in_dark_box(n: Node, host: Node) -> bool:
 ## Makes one control read on the pane's face: labels get the colours of the skin, a kit button becomes a slot.
 static func dress(n: Node, host: Control, face: String) -> void:
 	if not (n is Control) or n.has_meta("skin_done"):
+		return
+	if (n as Control).theme_type_variation == &"TooltipLabel":   # (a tooltip is a child of what it tells of, but lies on its own scroll: Kit.tooltip_theme)
 		return
 	if n is Label or n is RichTextLabel:
 		n.set_meta("skin_done", true)
@@ -1124,13 +1161,18 @@ static func validate(dat: Dictionary = {}) -> Array:
 			bad.append("skin.json: pieces.%s is missing" % name)
 	if not bad.is_empty():
 		return bad
-	for name in ["panel", "frame", "ribbon", "inset", "plate", "badge"]:
+	for name in ["panel", "frame", "ribbon", "inset", "plate", "badge", "scroll"]:
 		var pc: Dictionary = d["pieces"][name]
 		var b: Variant = pc.get("base")
 		if typeof(b) != TYPE_ARRAY or (b as Array).size() != 2 or float(b[0]) != floorf(float(b[0])) or float(b[1]) != floorf(float(b[1])):
 			bad.append("skin.json: pieces.%s.base must be [width, height] in whole pixels" % name)
 		elif float(pc.get("margin", 0)) * 2.0 + 1.0 > minf(float(b[0]), float(b[1])):
 			bad.append("skin.json: pieces.%s.margin leaves no middle in its base" % name)
+	var sc: Dictionary = d["pieces"]["scroll"]
+	if int(sc.get("roll", 0)) < 5 or int(sc.get("knob", 0)) < 2 or int(sc.get("margin", 0)) <= maxi(int(sc.get("roll", 0)), int(sc.get("knob", 0)) + 2):
+		bad.append("skin.json: pieces.scroll needs a roll of 5 or more, a knob of 2 or more, and a margin that holds both")
+	if typeof(sc.get("content")) != TYPE_ARRAY or (sc["content"] as Array).size() != 2 or int(sc["content"][0]) < int(sc.get("knob", 0)) + 3 or int(sc["content"][1]) <= int(sc.get("roll", 0)):
+		bad.append("skin.json: pieces.scroll.content must keep the words inside the sheet and between the rolls")
 	for k in d["faces"]:
 		if str(d["faces"][k]) not in ["parch", "wood"]:
 			bad.append("skin.json: faces.%s must be parch or wood" % k)
