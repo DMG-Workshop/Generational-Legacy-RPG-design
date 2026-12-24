@@ -1934,6 +1934,17 @@
           "crit_failure": {"text": "Your words make it worse. A thrown stone opens your brow as the gate is barred.", "xp": 3, "hp_pct": -0.1, "relation": -5, "defend": "rivals"}
         }}
       ]
+    },
+    {
+      "id": "town_invasion",
+      "title": "A Host before {town}",
+      "text": "Smoke stands on the road, and the bells of {town} have not stopped since dawn. {foe} has come for the town, as it was said they would. The gates are barred, and everyone looks to {heir}.",
+      "kingdom": true,
+      "choices": [
+        {"text": "Trust the watch", "outcomes": {"always": {"text": "The word goes to the walls: hold.", "defend_town": "trust"}}},
+        {"text": "Lead the defence", "outcomes": {"always": {"text": "{heir} goes out to stand in front of {town}, with whoever will follow.", "defend_town": "lead"}}},
+        {"text": "Buy them off", "outcomes": {"always": {"text": "Chests are carried out under a white cloth. They are counted twice.", "defend_town": "pay"}}}
+      ]
     }
   ]
 }

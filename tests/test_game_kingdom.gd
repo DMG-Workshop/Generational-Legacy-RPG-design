@@ -348,6 +348,7 @@ func test_years() -> void:
 				_own(d, far[i])
 				GameKingdom.set_tax(d, far[i], tax)
 				GameKingdom.set_share(d, far[i], 25 * i)
+			d.kingdom_gen = 1   # (the Charter's own laws; the Watch's hosts are test_game_watch.gd's)
 		var one := _years(a, 20.0)
 		var many: Array = []
 		for y in 20:
@@ -401,6 +402,7 @@ func test_losing() -> void:
 	var f := _house(0)
 	_own(f, id)
 	GameKingdom.set_tax(f, id, "high")
+	f.kingdom_gen = 1   # (by its order alone: no host ever comes)
 	var n := 0
 	while GameKingdom.holds(f, id) and n < 200:
 		_years(f, 1.0)
@@ -585,6 +587,7 @@ func test_save() -> void:
 	for id in far:
 		_own(d, id)
 	_trust(d, "brinehaven")
+	d.kingdom_gen = 1
 	_years(d, 30.0)
 	var text := JSON.stringify(d.to_save())
 	var back := GameDynasty.from_dict(JSON.parse_string(text))
@@ -749,15 +752,14 @@ class Part:
 func test_parts() -> void:
 	var d := _house()
 	_own(d, _far(1)[0])
-	var parts: Array = GameKingdom.PARTS.duplicate()
-	ok(parts.has(GameSettle) and not parts.has(Part), "the settlements are a part of it, and the test's own is not yet")
+	ok(GameKingdom.PARTS == [GameSettle, GameWatch], "the later stages stand in PARTS: the settlements and the Watch")
 	GameKingdom.PARTS.append(Part)
 	_years(d, 2.0)
 	GameKingdom.on_succession(d, d.heir, [])
 	GameKingdom.load_state(d.kingdom)
 	ok(Part.heard == ["year", "year", "heir", "load"], "a later stage is called by each hook: %s" % str(Part.heard))
 	ok(GameKingdom.mult(d, "work_gold_mult") == 1.25 and GameKingdom.mult(d, "price_mult") == 0.95, "its numbers count, and no price falls more than a twentieth for it")
-	GameKingdom.PARTS.assign(parts)
+	GameKingdom.PARTS.erase(Part)
 
 
 func test_long_run() -> void:
@@ -868,7 +870,7 @@ func test_panel() -> void:
 	GameKingdom.PARTS.append(Part)
 	p = await _panel(d)
 	ok("row" in Part.heard, "a later stage's section is on the card")
-	GameKingdom.PARTS.assign(parts)
+	GameKingdom.PARTS.erase(Part)
 	p.queue_free()
 	d.world.location = "whispering_woods"
 	d.kingdom = {}

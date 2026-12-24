@@ -1499,6 +1499,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 		g._restore_battle(str(d["battle"]))
 	if g.battle == null and g.kingdom.has("fight"):   # (the fight a town asked for did not come back with the save)
 		g.kingdom.erase("fight")
+	GameWatch.mend_years(g)
 	return g
 
 

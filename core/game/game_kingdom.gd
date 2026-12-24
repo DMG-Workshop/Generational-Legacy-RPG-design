@@ -12,18 +12,23 @@
 ## MONEY: the chest is one-way; the purse gets only the house's share of a year's surplus; a lean year is paid by the chest, then by order,
 ## never by the purse; nothing here counts in GameEstate.worth or can be pledged; giving up returns part of what was paid, never more.
 ## LATER STAGES add their script to PARTS and may have any of: `load_part(saved, holding)`, `on_year(d, holding, year, told)`,
+## `on_realm_year(d, year, first, told)` (once a year for the whole kingdom), `on_leave(d, id)`, `on_adopt(d, from)` (the new laws),
 ## `on_succession(d, heir, msgs)`, `mult(d, key) -> float`, `row(panel, holding)` (a section on the holding's card), `validate()`.
 class_name GameKingdom
 extends RefCounted
 
 const PATH := "res://data/world/kingdom.json"
-const CURRENT := 1
+const CURRENT := 2   # 1 the Charter, 2 the Watch (GameWatch.LAWS): a house on a lower number keeps its rules until it adopts the new ones (`adopt`)
 const ADULT := GameFamilyDrama.ADULT   # nobody younger rules (young_error)
 const KEYS := ["holdings", "regard", "threat", "pacts", "crown", "fight"]   # the order they are saved in (threat, pacts and crown are later stages')
 const GOLD_MAX := 1_000_000_000
 const OUT := "-"   # `d.far_at` when the heir is out in the far world and in no town of the house
 
-static var PARTS: Array = [GameSettle]   # the later stages' scripts, each a line here
+static var PARTS: Array = [
+	GameSettle,   # stage 2: a town raised at a ruin
+	GameWatch,   # stage 3: the watch, and the hosts that come
+]   # the later stages' scripts, each a line here
+static var _heard: Dictionary = {}   # a hook's name -> the parts that have it (`_parts_with`)
 static var _cache: Dictionary = {}
 
 
@@ -67,7 +72,11 @@ static func _no(why: String) -> Dictionary:
 
 
 static func _parts_with(method: String) -> Array:
-	return PARTS.filter(func(p): return (p as Script).get_script_method_list().any(func(m): return str(m["name"]) == method))
+	var known: Dictionary = _heard.get(method, {})   # (asking a script for its methods is slow: once for each list of parts)
+	if known.is_empty() or known["of"] != PARTS:
+		known = {"of": PARTS.duplicate(), "list": PARTS.filter(func(p): return (p as Script).get_script_method_list().any(func(m): return str(m["name"]) == method))}
+		_heard[method] = known
+	return known["list"]
 
 
 # ---------------------------------------------------------------- the state
@@ -206,6 +215,31 @@ static func young_error(d: GameDynasty) -> String:
 	return text("too_young", {"heir": d.heir.name, "age": GameText.num(ADULT)}) if d.heir != null and d.heir.age < float(ADULT) else ""
 
 
+## Why nothing of a holding can be ordered now: a heir too young, or a town held against the house (GameWatch). "" when it can.
+static func shut_error(d: GameDynasty, h: Dictionary) -> String:
+	if GameWatch.occupied(h):
+		return GameWatch.text("taken_shut", {"town": h["name"]})
+	return young_error(d)
+
+
+## Whether a town obeys the house: held, and by nobody else.
+static func rules(d: GameDynasty, id: String) -> bool:
+	return holds(d, id) and not GameWatch.occupied(holding(d, id))
+
+
+## Takes on the laws of the later stages (the panel asks first): what they bring starts from now.
+static func adopt(d: GameDynasty) -> Dictionary:
+	if _busy(d) or holdings(d).is_empty() or d.kingdom_gen >= CURRENT:
+		return _no(text("busy"))
+	if young_error(d) != "":
+		return _no(young_error(d))
+	var from := d.kingdom_gen
+	d.kingdom_gen = CURRENT
+	for p in _parts_with("on_adopt"):
+		p.on_adopt(d, from)
+	return _ok(d, GameWatch.text("adopted", {"house": d.dynasty_name}))
+
+
 ## Why a town cannot be courted at all ("" when it can).
 static func court_error(d: GameDynasty, id: String) -> String:
 	if _busy(d):
@@ -298,8 +332,12 @@ static func serve(d: GameDynasty, id: String) -> Dictionary:
 static func after_fight(d: GameDynasty, result: String, msgs: Array) -> void:
 	if not d.kingdom.has("fight"):
 		return
-	var r := courting(d, str(d.kingdom["fight"]["id"]))
+	var f: Dictionary = d.kingdom["fight"]
 	_put(d, "fight", {})
+	if f.has("for"):   # a fight for a town of the house's
+		GameWatch.after_fight(d, f, result, msgs)
+		return
+	var r := courting(d, str(f["id"]))
 	if r.is_empty():
 		return
 	r["service"] = _year(d) + _n("regard", "service_years")   # (counted from the end of the fight, whose own time has passed)
@@ -407,8 +445,8 @@ static func give_up(d: GameDynasty, id: String) -> Dictionary:
 	var h := holding(d, id)
 	if h.is_empty() or _busy(d):
 		return _no(text("busy"))
-	if young_error(d) != "":
-		return _no(young_error(d))
+	if shut_error(d, h) != "":
+		return _no(shut_error(d, h))
 	_leave(d, id)
 	d.heir.gold += refund(h)
 	if h.has("site"):
@@ -420,7 +458,8 @@ static func _leave(d: GameDynasty, id: String) -> void:
 	_put(d, "holdings", holdings(d).filter(func(h): return str(h["id"]) != id))
 	if d.far_at == id:
 		d.far_at = OUT
-	GameSettle.changed()   # (a settlement's buildings go with it)
+	for p in _parts_with("on_leave"):
+		p.on_leave(d, id)
 
 
 # ---------------------------------------------------------------- holding a town
@@ -444,6 +483,8 @@ static func watched(d: GameDynasty, h: Dictionary) -> bool:
 
 ## What a holding's homes pay in a year, and what its reeve costs.
 static func dues(d: GameDynasty, h: Dictionary) -> int:
+	if GameWatch.occupied(h):
+		return 0
 	var m := minf(_f("dues", "order_top"), _f("dues", "order_base") + float(h["order"]) / 100.0)
 	return int(round(_f("dues", "per_home") * float(h["homes"]) * float(tax_def(str(h["tax"]))["dues"]) * m * (1.0 if watched(d, h) else _f("watch", "pay")) * GameData.enemy_scale(d.gen)))
 
@@ -478,8 +519,8 @@ static func set_tax(d: GameDynasty, id: String, tax: String) -> Dictionary:
 	var h := holding(d, id)
 	if h.is_empty() or _busy(d) or not data()["tax"].any(func(t): return str(t["id"]) == tax):
 		return _no(text("busy"))
-	if young_error(d) != "":
-		return _no(young_error(d))
+	if shut_error(d, h) != "":
+		return _no(shut_error(d, h))
 	h["tax"] = tax
 	return _ok(d, text("tax_told", {"town": h["name"], "name": str(tax_def(tax)["name"]).to_lower()}))
 
@@ -489,8 +530,8 @@ static func set_share(d: GameDynasty, id: String, pct: int) -> Dictionary:
 	var h := holding(d, id)
 	if h.is_empty() or _busy(d) or not data()["shares"].any(func(s): return int(s) == pct):
 		return _no(text("busy"))
-	if young_error(d) != "":
-		return _no(young_error(d))
+	if shut_error(d, h) != "":
+		return _no(shut_error(d, h))
 	h["share"] = pct
 	return {"ok": true, "message": text("share_told", {"town": h["name"]})}
 
@@ -502,8 +543,8 @@ static func chest_gold(d: GameDynasty) -> int:
 static func put_error(d: GameDynasty, id: String) -> String:
 	if _busy(d) or not holds(d, id):
 		return text("busy")
-	if young_error(d) != "":
-		return young_error(d)
+	if shut_error(d, holding(d, id)) != "":
+		return shut_error(d, holding(d, id))
 	return "" if d.heir.gold >= chest_gold(d) else text("gold_short", {"gold": GameText.num(chest_gold(d))})
 
 
@@ -531,8 +572,8 @@ static func feast_error(d: GameDynasty, id: String) -> String:
 	var h := holding(d, id)
 	if _busy(d) or h.is_empty():
 		return text("busy")
-	if young_error(d) != "":
-		return young_error(d)
+	if shut_error(d, h) != "":
+		return shut_error(d, h)
 	if int(h["feast"]) == _year(d):
 		return text("feast_done")
 	if int(h["order"]) >= 100:
@@ -564,15 +605,23 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 		return
 	var told: Array = []
 	var end := d.world.year
-	for y in range(int(floor(end - years)) + 1, int(floor(end)) + 1):
+	var first := int(floor(end - years)) + 1
+	for y in range(first, int(floor(end)) + 1):
 		var purse := 0
 		var lost: Array = []
 		var minded := {}   # who is looked after this year, settled before any town leaves
 		for h in holdings(d):
 			minded[str(h["id"])] = [dues(d, h), order_after(d, h)]
 		for h in holdings(d):
+			if GameWatch.occupied(h):   # (it pays nothing, costs nothing and hears nobody)
+				continue
 			var left: int = int(minded[str(h["id"])][0]) - reeve_of(d, h)
 			var order: int = minded[str(h["id"])][1]
+			var wage := GameWatch.wages(d, h)   # the watch is paid before the house has its share
+			if wage > 0:
+				var met := left + int(h["chest"]) >= wage
+				left -= wage if met else 0
+				GameWatch.paid(h, met, told)
 			if left >= 0:
 				var share := left * int(h["share"]) / 100
 				purse += share
@@ -591,6 +640,8 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 		for h in lost:
 			_leave(d, str(h["id"]))
 			told.append(worded(h, "lost", {"town": h["name"], "house": d.dynasty_name}))
+		for p in _parts_with("on_realm_year"):
+			p.on_realm_year(d, y, first, told)
 		if purse > 0:
 			d.heir.gold += purse
 			told.append(text("year_share", {"gold": GameText.num(purse)}))
@@ -652,6 +703,10 @@ static func note_at(d: GameDynasty, x: int, z: int) -> void:
 	if d.kingdom.is_empty():
 		return
 	d.far_at = ""
+	for h in holdings(d):   # (a settlement of the house's own is a place too, on the home map as well)
+		if h.has("site") and Vector2(x - int(h["x"]), z - int(h["z"])).length() <= float(GameSettle.data()["ground"]):
+			d.far_at = str(h["id"])
+			return
 	if GameWorldGen.in_home(x, z):
 		return
 	d.far_at = OUT
@@ -670,7 +725,7 @@ static func mult(d: GameDynasty, key: String) -> float:
 		return 1.0
 	var m := 1.0
 	var off := float(data()["discount"])
-	if key == "price_mult" and holds(d, price_place(d)):
+	if key == "price_mult" and rules(d, price_place(d)):
 		m = 1.0 - off
 	for p in _parts_with("mult"):
 		m *= float(p.mult(d, key))
@@ -680,7 +735,7 @@ static func mult(d: GameDynasty, key: String) -> float:
 ## A price in a town of the house's, never below what a shop there would pay for the same thing: the owner's discount on top of every
 ## other one opens no trade with itself. `at_best` is asked only then. Any other price is left as it is.
 static func fair_price(d: GameDynasty, gold: int, at_best: Callable) -> int:
-	if d.kingdom.is_empty() or not holds(d, price_place(d)):
+	if d.kingdom.is_empty() or not rules(d, price_place(d)):
 		return gold
 	return maxi(gold, int(at_best.call()))
 
@@ -693,14 +748,16 @@ static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
 	if d.kingdom.is_empty() or young_error(d) != "" or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
 		return ""
 	var t := holding(d, str(who.get("place", "")))
-	if t.is_empty() or h % 100 >= int(data()["say_percent"]):
+	if t.is_empty() or GameWatch.occupied(t) or h % 100 >= int(data()["say_percent"]):
 		return ""
 	var word := "greet"
 	if int(t["order"]) < _n("order", "restless"):
 		word = "greet_low"
 	elif int(t["order"]) >= _n("order", "content"):
 		word = "greet_high"
-	var lines: Array = data()[word]
+	var lines: Array = GameWatch.talk(d, t)
+	if lines.is_empty():
+		lines = data()[word]
 	return str(lines[(h / 100) % lines.size()]).format({"title": title(d.heir), "town": t["name"]})
 
 
@@ -746,6 +803,12 @@ static func load_state(v: Variant) -> Dictionary:
 		out["holdings"] = held
 	if not regards.is_empty():
 		out["regard"] = regards
+	var threat := GameWatch.load_threat(v.get("threat"), held)
+	if not threat.is_empty():
+		out["threat"] = threat
+	var watch_fight := GameWatch.load_fight(GameLoad.dict(v.get("fight")), held)
+	if not watch_fight.is_empty():
+		out["fight"] = watch_fight
 	var fight := GameLoad.text(GameLoad.dict(v.get("fight")).get("id"))
 	if regards.any(func(r): return r["id"] == fight):
 		out["fight"] = {"id": fight}

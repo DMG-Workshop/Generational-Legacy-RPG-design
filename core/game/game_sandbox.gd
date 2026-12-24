@@ -1221,7 +1221,8 @@ func step(ticks: int = 1) -> void:
 			return
 		if _landmark_approach():
 			return
-		GameHomeGuard.tick(self, GameBoat.aboard(d))   # a raid on the home while the heir is there: the guards go out to meet it
+		if not GameTownGuard.tick(self, GameBoat.aboard(d)):   # a host before a town of the house's while the heir is by: its watch goes out to meet it
+			GameHomeGuard.tick(self, GameBoat.aboard(d))   # a raid on the home while the heir is there: the guards go out to meet it
 		companions = GameCompanions.reconcile(d, companions, heir_point().x, heir_point().y)
 		GamePath.sync(path_cache, d)
 		var ground := GamePath.world_ground(d)
@@ -1851,7 +1852,8 @@ func after_fight() -> void:
 		return
 	if not fight_site.is_empty():
 		_after_landmark_fight()
-	GameHomeGuard.after_fight(self)
+	if not GameTownGuard.after_fight(self):
+		GameHomeGuard.after_fight(self)
 	if d.sandbox_escape.is_empty():
 		return
 	heir = Vector2i(int(d.sandbox_escape["x"]), int(d.sandbox_escape["z"]))

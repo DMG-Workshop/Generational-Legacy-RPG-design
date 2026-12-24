@@ -26,7 +26,7 @@ static func items_in(d: GameDynasty, view: Rect2i) -> Array:
 		if str(GameSettle.tier(int(h["homes"]))["name"]) == str(GameSettle.data()["tiers"][0]["name"]):
 			out.append({"what": "fire", "x": gx, "z": gz, "depth": float(gz) + 0.8, "lit": GameDay.is_night(d) or hour < 9.0})
 		var ch: Array = GameSettle.data()["cart_hours"]
-		if int(s["came"]) == y and hour >= float(ch[0]) and hour < float(ch[1]):
+		if int(s["came"]) == y and not GameWatch.occupied(h) and hour >= float(ch[0]) and hour < float(ch[1]):
 			out.append({"what": "cart", "x": float(gx) + 1.6, "z": float(gz) + 0.9, "dx": -1.0, "still": true, "index": 0, "depth": float(gz) + 1.3})
 		var sh: Array = GameSettle.data()["smoke_hours"]
 		if hour < float(sh[0]) or hour >= float(sh[1]):

@@ -563,8 +563,8 @@ static func home_error(d: GameDynasty, id: String) -> String:
 	var h := GameKingdom.holding(d, id)
 	if GameKingdom._busy(d) or not h.has("site"):
 		return GameKingdom.text("busy")
-	if GameKingdom.young_error(d) != "":
-		return GameKingdom.young_error(d)
+	if GameKingdom.shut_error(d, h) != "":   # (nobody of age, or held by a host: GameWatch)
+		return GameKingdom.shut_error(d, h)
 	var y := GameKingdom._year(d)
 	if not hall_done(h, y):
 		return text("home_hall")
@@ -673,6 +673,11 @@ static func changed() -> void:
 	_rev += 1
 
 
+## A holding left the house (GameKingdom._leave): a settlement's buildings go with it.
+static func on_leave(_d: GameDynasty, _id: String) -> void:
+	changed()
+
+
 ## Fills the registries from the state of the dynasty being played: the buildings, lanes and ground of its settlements. One comparison when
 ## nothing changed since; nothing at all for a house with no kingdom. Returns whether what stands in the world changed.
 static func sync(d: GameDynasty) -> bool:
@@ -758,7 +763,7 @@ static func buildings_of(d: GameDynasty, h: Dictionary) -> Array:
 	var out: Array = []
 	var id := str(h["id"])
 	var y := GameKingdom._year(d)
-	var lived := int(h["homes"])
+	var lived := int(h["homes"]) if not GameWatch.occupied(h) else 0   # (held by a host: dark, and nobody out of doors)
 	var i := 0
 	for l in _lots(h):
 		if str(l[4]) != "":

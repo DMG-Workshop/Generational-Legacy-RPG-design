@@ -51,6 +51,7 @@ const BattleStage3D := preload("res://ui/play/battle_stage3d.gd")
 const SceneryArt := preload("res://ui/play/scenery_art.gd")
 const MapFight := preload("res://ui/play/map_fight.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
+const WatchArt := preload("res://ui/play/watch_art.gd")
 const RaidArt := preload("res://ui/play/raid_art.gd")
 const SpriteMotion := preload("res://ui/play/sprite_motion.gd")
 const Glide := preload("res://ui/play/glide.gd")
@@ -2110,7 +2111,7 @@ func _figures_3d_dungeon() -> Array:
 func _festival_glows() -> Array:
 	var out: Array = []
 	var spec: Dictionary = GroundArt.light_data()["glow"]["glyphs"]["campfire"]
-	for f in GameTownLife.fires_in(app.dynasty, view3d.visible_tiles):
+	for f in GameTownLife.fires_in(app.dynasty, view3d.visible_tiles) + GameTownGuard.fires_in(app.dynasty, view3d.visible_tiles):
 		out.append({"pos": Vector2(float(int(f["x"])) + 0.5, float(int(f["z"])) + 0.5), "spec": spec})
 	out.append_array(SettleArt.glows(app.dynasty, view3d.visible_tiles))   # (and a camp of the house's own)
 	return out
@@ -2144,7 +2145,7 @@ func _props_3d(look: Dictionary) -> Array:
 		out.append({"key": "stall%d" % i, "kind": "stall", "tex": World3DView.Art.stall_texture(), "x": sx, "z": sz + 0.15, "h": float(pd["stall"]) * 0.8, "tint": tint})
 		out.append({"key": "stall%d_trader" % i, "kind": "stall", "tex": SpriteArt.hero("human", "rogue", Color(0.8, 0.55, 0.2)), "x": sx, "z": sz - 0.2, "h": float(pd["trader"]), "tint": tint})
 		i += 1
-	for f in GameTownLife.fires_in(d, view):
+	for f in GameTownLife.fires_in(d, view) + GameTownGuard.fires_in(d, view):
 		out.append({"key": "fest%d_%d" % [int(f["x"]), int(f["z"])], "kind": "fire", "tex": RoadsideArt.glyph_texture("campfire"), "x": float(int(f["x"])) + 0.5, "z": float(int(f["z"])) + 0.5, "h": float(pd["fire"]) * 1.4})
 	for t in GameTrials.sites(d):
 		if not view.has_point(Vector2i(int(t["x"]), int(t["z"]))):
@@ -2171,6 +2172,7 @@ func _props_3d(look: Dictionary) -> Array:
 		var ml := AirshipArt.at_mast(d, str(m["town"]))
 		out.append({"key": "mast_%s" % m["town"], "kind": "airship", "tex": ml["tex"], "x": float(int(m["x"])) + 0.5, "z": float(int(m["z"])) + 0.9, "h": float(ml["prop_h"]), "tint": tint})
 	out.append_array(World3DView.entrance_props(view, tint))
+	out.append_array(WatchArt.props(d, view.grow(4), tint))   # boards and smoke in a town of the house's that has fallen
 	out.append_array(KingdomArt.props(d, view.grow(4), tint))   # the family's banner on the gate towers of its towns (none without one)
 	out.append_array(SettleArt.props(d, view, tint))   # the fire, cart and smoke of its settlements
 	return out
@@ -2316,7 +2318,7 @@ func _figures_3d(look: Dictionary) -> Array:
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
 	var wr := view3d.view_radius()
 	_warm_trips(centre, wr)
-	for w in GameVillagers.walkers_near(d, centre.x, centre.y, wr, GameDay.hour(d)):
+	for w in GameVillagers.walkers_near(d, centre.x, centre.y, wr, GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, wr):
 		var vtex := _villager_tex(w)
 		if vtex == null:
 			continue
@@ -2641,7 +2643,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		items.append([float(int(p["z"]) + 1) + (0.5 if str(p["k"]) == "gate" else 0.0), "wall", p])
 	for b in GameTown.in_rect(view):
 		items.append([float(b["z"] + b["h"]), "building", b])
-	for w in GameVillagers.walkers_near(d, centre.x, centre.y, half.length(), GameDay.hour(d)):
+	for w in GameVillagers.walkers_near(d, centre.x, centre.y, half.length(), GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, half.length()):
 		items.append([float(w["z"]), "villager", w])
 	for e in GameDungeonArt.entrances_in(view):
 		items.append([float(e["rect"].end.y) - 0.1, "entrance", e])
@@ -2654,7 +2656,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(int(s["z"])) + 0.9, "stall", s])
 		for s in GameTownLife.stalls_in(d, view):   # a town's market day: its stalls in the square
 			items.append([float(int(s["z"])) + 0.9, "stall", s])
-		for f in GameTownLife.fires_in(d, view):   # a town's festival: the feast fire
+		for f in GameTownLife.fires_in(d, view) + GameTownGuard.fires_in(d, view):   # a town's festival: the feast fire; a threatened town's watch fires
 			items.append([float(int(f["z"])) + 0.8, "fire", f])
 		for sq in GameTownLife.squares_in_bunting(d):   # and the bunting across its square
 			for j in 2:
@@ -2687,6 +2689,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	for a in sb.companions:
 		if not a.has("aboard"):   # (those in the boat are drawn with the heir: `_crew`)
 			items.append([float(a["z"]) + 0.5, "companion", a])
+	for b in GameTownGuard.scars_in(d, view):   # a town of the house's that has fallen: boards over doors, and smoke
+		items.append([float(b["z"] + b["h"]) + 0.05, "scar", b])
 	for a in sb.followers():   # the kept creatures sent along and the raised dead
 		if not a.has("aboard"):
 			items.append([float(a["z"]) + 0.5, "kept", a])
@@ -2707,6 +2711,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_texture_rect(inside, box, false, dim)
 					_paint_residents(c, b, at, cell, dim)
 				c.draw_texture_rect(BuildingArt.texture(str(b["kind"]), int(b["style"]), int(b["w"]), int(b["h"]), GameVillagers.door_scale(b)), box, false, Color(dim.r, dim.g, dim.b, lid) if inside != null else dim)
+			"scar":
+				WatchArt.paint_scar(c, it[2], origin + (Vector2(it[2]["door"]) - centre) * cell + area * 0.5, cell, dim)
 			"drop":
 				var dp: Dictionary = it[2]
 				var dat := origin + (Vector2(float(dp["x"]), float(dp["z"])) - centre) * cell + area * 0.5
@@ -3242,6 +3248,9 @@ func _warm_frames() -> void:
 		SpriteArt.creature_frames(str(a["id"]))
 	for a in sb.landmark_dwellers() + GameHomeGuard.figures(sb):
 		SpriteArt.creature_frames(str(a["id"]))
+	for w in GameTownGuard.walkers(sb, float(sb.heir.x), float(sb.heir.y), 80.0):   # the watch of the house's towns (none without one)
+		_villager_tex(w)
+		_villager_frames(w)
 
 
 ## What a follower of sb.followers() is drawn by: its key, its picture (a raised one drained and pale) and its frames.

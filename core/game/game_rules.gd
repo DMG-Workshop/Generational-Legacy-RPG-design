@@ -661,7 +661,7 @@ static func effect_problems(who: String, e: Variant) -> Array:
 				var ev := GameEvents.event_def(str(v))
 				if ev.is_empty():
 					return ["%s: no event '%s' in data/events/events.json" % [who, v]]
-				if bool(ev.get("raid", false)):
+				if bool(ev.get("raid", false)) or bool(ev.get("kingdom", false)):
 					return ["%s: the event '%s' is a raid, which comes by its own rules" % [who, v]]
 		"item":
 			if typeof(v) != TYPE_STRING:
