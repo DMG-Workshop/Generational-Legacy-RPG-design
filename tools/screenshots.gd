@@ -113,6 +113,9 @@ const SHOTS := [
 	["night_turned", DESKTOP, false, "turn2:world25d_night"],
 	["dungeon_turned", DESKTOP, false, "turn3:oldsave:world25d_dungeon:hollow_barrow:0,3:all,open"],
 	["town_turned_phone", PHONE, true, "turn3:world25d"],
+	["settle_yard", DESKTOP, false, "settle:yard"],
+	["settle_held_25d", DESKTOP, false, "world25d_settle:held"],
+	["far_market", DESKTOP, false, "far_town_market"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -136,7 +139,10 @@ const LOOK_SHOTS := [
 	["settle_watch", DESKTOP, false, "settle:watch"],
 	["settle_watch_25d", DESKTOP, false, "world25d_settle:watch"],
 	["settle_held", DESKTOP, false, "settle:held"],
-	["settle_held_25d", DESKTOP, false, "world25d_settle:held"],
+	["settle_yard_25d", DESKTOP, false, "world25d_settle:yard"],
+	["settle_yard_begun", DESKTOP, false, "settle:yard_begun"],
+	["settle_yard_begun_25d", DESKTOP, false, "world25d_settle:yard_begun"],
+	["far_market_25d", DESKTOP, false, "far_town_market25d"],
 	["kingdom_watch_phone", PHONE, true, "told:kingdom"],
 	["kingdom_allies_phone", PHONE, true, "ally:kingdom"],
 	["gate_allies", DESKTOP, false, "ally:gate"],
@@ -432,7 +438,7 @@ func _shoot(shot: Array) -> Image:
 	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") or what.begins_with("ally:") or what.begins_with("crown:") else ""
 	held = what.begins_with("held:") or town_trouble != ""   # the house holds towns (GameKingdom)
 	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:").trim_prefix("ally:").trim_prefix("crown:")
-	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
+	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what in ["far_town25d", "far_town_market25d"] or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
 	if what.begins_with("screens25d:"):   # (look-only) the title and the life screen with their 2.5D backdrops
@@ -795,7 +801,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_wilds":
+		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -1286,7 +1292,7 @@ func _dead_wait(town: String) -> void:
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 ## The house's own settlement at a ruin of its world, from above or in 2.5D: `begun` (scaffolding), `half` (the walls up, the roofs bare), `village` (nine homes, two
 ## of them waiting for people, the settlers' cart on the green), `night`, `card` (its card in the Kingdom panel), `map`, or `watch` (its guards about), `held` (by a host), or `offer` (the panel at the ruin before
-## anything is raised, the ground paced out), or `town` and `pale` (grown, on its market day, within a wall or a palisade), `works` (that town's card). Look-only: ruin=N takes another ruin, slope=2 one with a lot two steps high, zoom=Z.
+## anything is raised, the ground paced out), or `yard` (with a granary and a way-house; `yard_begun` one of them in its scaffolding), or `town` and `pale` (grown, on its market day, within a wall or a palisade), `works` (that town's card). Look-only: ruin=N takes another ruin, slope=2 one with a lot two steps high, zoom=Z.
 func _settlement(stage: String) -> void:
 	var n := int(_arg("ruin", "0"))
 	var lm := {}
@@ -1328,7 +1334,7 @@ func _settlement(stage: String) -> void:
 			GameWatch._write(h, {"n": 8, "grade": 1, "captain": y})
 		elif stage == "held":
 			GameWatch._write(h, {"lost": y, "taken": y, "foe": "bandits"})
-		elif stage in ["town", "pale", "works"]:   # grown: a market, shops, a well and a palisade or a wall
+		elif stage in ["town", "pale", "works", "yard", "yard_begun"]:   # grown: a market, shops, a well and a palisade or a wall
 			GameSettle.more_lots(d, h, 6, 2)
 			lots = h["site"]["lots"]
 			var shops := ["store", "forge", "tavern", "bakery"].slice(0, 4 if stage == "town" else 2)
@@ -1340,6 +1346,8 @@ func _settlement(stage: String) -> void:
 			h["homes"] = 10
 			h["chest"] = 420
 			GameWorks._write(h, {"market": y, "list": ["well", "palisade", "wall"].slice(0, 3 if stage == "town" else 2), "more": 12})
+			if stage.begins_with("yard"):   # a granary and a way-house too, or the way-house still in its scaffolding
+				GameWorks._write(h, {"list": ["well", "granary", "palisade"] if stage == "yard_begun" else ["well", "granary", "wayhouse", "palisade"], "doing": {"id": "wayhouse", "year": y + 1} if stage == "yard_begun" else {}})
 			GameWatch._write(h, {"n": 6, "grade": 1})
 		GameSettle.changed()
 	var stand := Vector2i(int(lm["x"]), int(lm["z"]) + 2)
@@ -1350,7 +1358,7 @@ func _settlement(stage: String) -> void:
 	var hour := float(GameDay.setting("day_seconds")) * fposmod((0.0 if stage == "night" else 0.46) - float(GameDay.setting("start_phase")), 1.0)
 	d.world_seconds = hour
 	for i in 4:   # (a town with a market is seen on its market day)
-		if stage in ["town", "pale"] and not GameTownLife.market_today(d, GameSettle.id_of(lm)):
+		if stage in ["town", "pale", "yard", "yard_begun"] and not GameTownLife.market_today(d, GameSettle.id_of(lm)):
 			hour += float(GameDay.setting("day_seconds"))
 			d.world_seconds = hour
 	app.show_sandbox()
@@ -1364,7 +1372,7 @@ func _settlement(stage: String) -> void:
 	scr.sb.companions = GameCompanions.agents_for(d, float(scr.sb.heir.x) + 0.5, float(scr.sb.heir.y) + 0.5)
 	scr._warm_figures()
 	scr.sb.rest_until = INF
-	scr.zoom = float(_arg("zoom", "0.4" if stage in ["town", "pale"] else "0.6"))
+	scr.zoom = float(_arg("zoom", "0.4" if stage in ["town", "pale", "yard", "yard_begun"] else "0.6"))
 	scr._process(0.0)   # (the view takes the zoom before a panel opens over it and holds it)
 	await _frames(2)
 	if stage in ["offer", "card", "works"]:
@@ -1477,6 +1485,12 @@ func _open_world(what: String) -> void:
 		var p: Dictionary = far["place"]
 		var g: Dictionary = far["gate"]
 		spot = Vector2i(int(p["x"]), int(p["z"])) + (Vector2i(0, 4) if g.is_empty() else (g["inner"] as Vector2i) - (g["dir"] as Vector2i) * 5)
+		if what.begins_with("far_town_market"):   # held by the house, on its market day, with a granary
+			var held := GameKingdom.town(d, str(p["id"]))
+			GameKingdom._put(d, "holdings", [{"id": held["id"], "kind": "town", "name": held["name"], "x": held["x"], "z": held["z"], "arch": held["arch"], "since": 1, "paid": 3000, "homes": 16, "order": 66, "low": 0, "tax": "fair", "share": 25, "chest": 420, "feast": -1,
+				"works": {"market": 1, "list": ["granary"], "doing": {}, "more": 0}}])
+			d.kingdom_gen = GameKingdom.CURRENT
+			spot = Vector2i(int(p["x"]), int(p["z"])) + Vector2i(0, 3)
 	d.world.visit("hearthmere")
 	app.show_sandbox()
 	await _frames(3)
@@ -1489,6 +1503,12 @@ func _open_world(what: String) -> void:
 		var ground := GamePath.world_ground(d)
 		spot = GameFarTravel.free_near(spot, 24, func(c: Vector2i) -> bool: return GameFarTravel.standable(ground, c))
 		GameTravel.set_down(scr.sb, spot, "")
+		if what.begins_with("far_town_market"):
+			d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.46 - float(GameDay.setting("start_phase")), 1.0)
+			for i in 4:
+				if not GameTownLife.market_today(d, str(GameKingdom.holdings(d)[0]["id"])):
+					d.world_seconds += float(GameDay.setting("day_seconds"))
+			scr._greet_wait = INF
 	else:
 		scr.sb.heir = spot
 	scr.sb.creatures.clear()
@@ -1553,7 +1573,7 @@ func _open_world(what: String) -> void:
 		d.world_seconds = 5.0
 	if what == "turned":   # the heir faces left (the art faces right): a turned figure must stand on its shadow, as an unturned one does
 		scr.facing_dir = Vector2i(-1, 0)
-	scr.zoom = 2.6 if what.begins_with("boat") else 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else 2.4 if what == "mouth" or what == "mouth_mine" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else ((1.0 if GraphicsSettings.world_view() == "25d" else 1.5) if what == "gate" else 0.75)))
+	scr.zoom = 0.75 if what.begins_with("far_town_market") else 2.6 if what.begins_with("boat") else 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else 2.4 if what == "mouth" or what == "mouth_mine" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else ((1.0 if GraphicsSettings.world_view() == "25d" else 1.5) if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
 	if what.begins_with("far_") or what == "river" or d.world_gen > 0:   # (the river is far from where the screen opened: its tiles are filled a few a frame; so is every place of a new game's world)

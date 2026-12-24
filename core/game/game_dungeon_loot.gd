@@ -245,7 +245,7 @@ static func _give_item(d: GameDynasty, id: String) -> String:
 	if def.is_empty():
 		return ""
 	if not GameCarry.can_carry(d.heir, id):
-		return GameCarry.sell_find(d, id, "a " + str(def["name"]))
+		return GameCarry.sell_find(d, id, GameText.a_an(str(def["name"])))
 	d.heir.inventory.append(id)
 	var rarity := str(def.get("rarity", ""))
 	var key := "find"
@@ -254,7 +254,7 @@ static func _give_item(d: GameDynasty, id: String) -> String:
 	elif rarity in ["epic", "legendary"]:
 		key = "find_rare"
 	var rn := str(GameLoot.data()["_rarity"].get(rarity, {}).get("name", "")).to_lower()
-	return GameLoot.text(key, {"h": d.heir.name, "name": str(def["name"]), "rarity": rn, "a": "a"})
+	return GameLoot.text(key, {"h": d.heir.name, "name": str(def["name"]), "rarity": rn, "a": "an" if GameText.uses_an(rn if key == "find_rare" else str(def["name"])) else "a"})
 
 
 # ---------------------------------------------------------------- the data

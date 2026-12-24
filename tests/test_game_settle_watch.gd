@@ -7,6 +7,7 @@ extends SceneTree
 const GameApp := preload("res://ui/play/game_app.gd")
 const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
 const SettleArt := preload("res://ui/play/settle_art.gd")
+const WatchArt := preload("res://ui/play/watch_art.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 
 var checks := 0
@@ -306,7 +307,8 @@ func test_taken() -> void:
 	var chest := int(h["chest"])
 	for y in 5:
 		_years(d, 1.0)
-		ok(GameTownGuard.scars_in(d, view).size() == 2, "its doors stay boarded")
+		ok(GameTownGuard.scars_in(d, view).size() == 5, "half its nine doors are boarded, and stay so")
+	_looks_held(d, h, view)
 	ok(int(h["homes"]) == lived and d.heir.gold == purse and int(h["chest"]) == chest and GameKingdom.dues(d, h) == 0, "no settlers and no tax")
 	ok(GameKingdom.holding(d, id) == h and not GameKingdom.give_up(d, id)["ok"], "nor can it be given up")
 	var res := GameWatch.win_back(d, id)
@@ -314,8 +316,51 @@ func test_taken() -> void:
 	d.battle = null
 	GameKingdom.after_fight(d, "victory", [])
 	GameSettle.sync(d)
+	ok(GameTownGuard.banners_in(d, view).is_empty() and GameTownGuard.fires_in(d, view).is_empty(), "won back, their banners and fires are gone")
 	ok(GameKingdom.rules(d, id) and GameTown.buildings(id).any(func(b): return not bool(b["dark"])) and GameTown.buildings(id).any(func(b): return not (b["people"] as Array).is_empty()), "won back, its windows are lit and its people about")
 	ok(int(h["homes"]) == lived and GameSettle.homes(h, GameKingdom._year(d))["built"] == 9, "with the homes it had")
+
+
+## A place a host holds looks it, and only looks it.
+func _looks_held(d: GameDynasty, h: Dictionary, view: Rect2i) -> void:
+	var saved := JSON.stringify(d.to_dict())
+	var state := d.rng.state
+	var fires := GameTownGuard.fires_in(d, view)
+	var flags := GameTownGuard.banners_in(d, view)
+	ok(fires.size() >= 3 and flags.size() >= 2, "the host's fires burn round it and its banners stand (%d, %d)" % [fires.size(), flags.size()])
+	var no := GameWorks.taken(h)
+	for f in fires + flags:
+		var t := Vector2i(int(f["x"]), int(f["z"]))
+		ok(not no.has(t) and not GameTown.blocks(t.x, t.y) and not GameWalls.blocks(t.x, t.y) and not GameWorldGen.tile(d, t.x, t.y)["water"], "off its houses, doorsteps, lanes and walls: %s" % t)
+	var props := WatchArt.props(d, view, Color.WHITE)
+	ok(props.size() == 5 * 2 + flags.size(), "boards, smoke and banners in 2.5D too (%d)" % props.size())
+	ok(props.map(func(p): return p["key"]).all(func(k): return props.filter(func(p): return p["key"] == k).size() == 1), "each once")
+	ok(GameTownGuard.banners_in(d, Rect2i(view.position + Vector2i(500, 0), view.size)).is_empty() and GameTownGuard.fires_in(d, Rect2i(view.position + Vector2i(500, 0), view.size)).is_empty(), "none seen from afar")
+	var colors := {}
+	var by := str(GameWatch.of(h)["foe"])
+	for foe in GameWatch.data()["foes"]:
+		GameWatch._write(h, {"foe": foe})
+		colors[GameTownGuard.banners_in(d, view)[0]["color"]] = true
+	GameWatch._write(h, {"foe": by})
+	ok(colors.size() == (GameWatch.data()["foes"] as Dictionary).size(), "each kind of host has its own colour")
+	# a hamlet shows less of it than a village, a large one more
+	var kinds: Array = (h["site"]["lots"] as Array).map(func(l): return l[4])
+	for n in [2, 4, 9]:
+		for i in range(1, (h["site"]["lots"] as Array).size()):
+			h["site"]["lots"][i][4] = "house" if i <= n else ""
+		GameSettle.changed()
+		GameSettle.sync(d)
+		ok(GameTownGuard.scars_in(d, view).size() == maxi(2, ceili(n * 0.5)) and GameTownGuard.fires_in(d, view).size() <= maxi(2, ceili(n * 0.4)), "%d homes: %d doors boarded, %d fires" % [n, GameTownGuard.scars_in(d, view).size(), GameTownGuard.fires_in(d, view).size()])
+	for i in kinds.size():
+		h["site"]["lots"][i][4] = kinds[i]
+	GameSettle.changed()
+	GameSettle.sync(d)
+	var good := GameWatch.data()["held"] as Dictionary
+	for bad in [{"boards": 0}, {"fires": 2}, {"banners": {"bandits": "red-ish"}}]:
+		GameWatch.data()["held"] = good.merged(bad, true)
+		ok(not GameWatch.validate().is_empty(), "%s is caught" % str(bad))
+	GameWatch.data()["held"] = good
+	ok(GameWatch.validate().is_empty() and JSON.stringify(d.to_dict()) == saved and d.rng.state == state, "and nothing of it is saved or rolled")
 
 
 func test_gone() -> void:

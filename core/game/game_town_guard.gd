@@ -1,7 +1,8 @@
 ## A town's watch as the open world shows it (GameWatch reckons, this only shows). Two things, both of towns the house holds:
 ## THE WATCH ITSELF: part of its people stand inside the gates, a pair walks the square, and fires burn by the gates while a host is
 ## gathering (`walkers`, `fires_in`), drawn by the screen like any villager and festival fire. A town that has fallen has boards over some of
-## its doors and smoke over them until the year after (`scars_in`).
+## its doors and smoke over them until the year after (`scars_in`). A settlement of the house's that a host holds looks it: half its doors are
+## boarded, the host's fires burn round it and its banners stand by them and by the old stones (`held_ground`).
 ## ITS GUESTS (GameLeague): the riders an ally has sent stand with it at the gates in their own town's colour, and an ally's envoy waits on the
 ## square of the town of the house's nearest to theirs, until they are answered.
 ## THE HOST BEFORE THE GATE: while one waits for its answer and the heir is by that town, it comes down the road to the gate nearest them and
@@ -15,6 +16,7 @@ extends RefCounted
 const GREEN := 8   # how far from the middle of a town without walls its watch stands
 
 static var _spots: Dictionary = {}   # "town|gates" -> where its watch stands, and the way round its square
+static var _held: Dictionary = {}    # a held settlement and what stands there -> `held_ground`
 
 
 static func rules() -> Dictionary:
@@ -70,6 +72,9 @@ static func spots(h: Dictionary, d: GameDynasty = null) -> Dictionary:
 	var side: Array = []   # below the square, for one who waits there
 	for i in r + 1:
 		side.append_array([mid + Vector2i(i, r + 1), mid + Vector2i(-i, r + 1)])
+	if own:   # (nor over the granary or the way-house, which are seen and stand on open ground)
+		var yard := GameWorksYard.tiles(d, h)
+		posts = posts.filter(func(p): return not yard.has(p["at"]))
 	_spots[key] = {"wait": side.filter(func(t): return _open(t) and (not own or _stand(world, t))), "posts": posts.filter(func(p): return _open(p["at"]) and (not own or _stand(world, p["at"]))), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
 	return _spots[key]
 
@@ -152,9 +157,67 @@ static func walkers(sb: GameSandbox, x: float, z: float, radius: float) -> Array
 	return out
 
 
-## The fires by the gates of the town a host is gathering against, in the shape of a festival's feast fires.
+## Where the host that holds a settlement has its fires and its banners ({fires, banners}, tiles): in the open round it, spread evenly, off its
+## lots, doorsteps and lanes, and one banner by the old stones. More of both the larger the place. Worked out once for each change of it.
+static func held_ground(d: GameDynasty, h: Dictionary) -> Dictionary:
+	var id := str(h["id"])
+	var key := "%d|%s|%d|%d" % [d.seed_value, id, GameTown.own_mark(id), GameWalls.gates(id).size()]
+	if _held.has(key):
+		return _held[key]
+	if _held.size() > 16:
+		_held.clear()
+	var s: Dictionary = GameWatch.data()["held"]
+	var no := GameWorks.kept_clear(d, h)
+	var world := GamePath.world_ground(d)
+	var mid := Vector2i(int(h["x"]), int(h["z"]))
+	var free := func(t: Vector2i) -> bool: return not no.has(t) and _stand(world, t) and GameTownRing._dry(d, t)
+	var homes := GameTown.buildings(id).filter(func(b): return str(b["kind"]) == "house").size()
+	var n := clampi(ceili(float(homes) * float(s["fires"])), 2, 6)
+	var out := {"fires": [], "banners": []}
+	for r in 2:   # the tiles beside the old stones, those below them first
+		for t in [Vector2i(2, 2 + r), Vector2i(-2, 2 + r), Vector2i(3 + r, 0), Vector2i(-3 - r, 0), Vector2i(2, -2 - r), Vector2i(-2, -2 - r)]:
+			if (out["banners"] as Array).is_empty() and free.call(mid + t):
+				out["banners"].append(mid + t)
+	for i in n:
+		var v := Vector2.from_angle(TAU * (float(i) + 0.25) / float(n))
+		for far in range(GREEN - 1, GREEN + 7):
+			var t := mid + Vector2i((v * float(far)).round())
+			if not free.call(t):
+				continue
+			out["fires"].append(t)
+			for side in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(1, -1), Vector2i(-1, -1)]:
+				if free.call(t + side) and i % 2 == 0:
+					out["banners"].append(t + side)
+					break
+			break
+	_held[key] = out
+	return out
+
+
+## The settlements of the house's that a host holds, near `rect`.
+static func _held_near(d: GameDynasty, rect: Rect2i) -> Array:
+	return [] if d.kingdom.is_empty() else GameKingdom.holdings(d).filter(func(h): return h.has("site") and GameWatch.occupied(h) and rect.grow(24).has_point(Vector2i(int(h["x"]), int(h["z"]))))
+
+
+## The banners of whoever holds a settlement of the house's: [{x, z, color}].
+static func banners_in(d: GameDynasty, rect: Rect2i) -> Array:
+	var out: Array = []
+	for h in _held_near(d, rect):
+		var color := str(GameWatch.data()["held"]["banners"].get(str(GameWatch.of(h)["foe"]), GameWatch.data()["held"]["banners"]["bandits"]))
+		for t in held_ground(d, h)["banners"]:
+			if rect.has_point(t):
+				out.append({"x": t.x, "z": t.y, "color": color})
+	return out
+
+
+## The fires by the gates of the town a host is gathering against, and those of a host that holds a settlement, in the shape of a festival's
+## feast fires.
 static func fires_in(d: GameDynasty, rect: Rect2i) -> Array:
 	var out: Array = []
+	for held in _held_near(d, rect):
+		for t in held_ground(d, held)["fires"]:
+			if rect.has_point(t):
+				out.append({"x": t.x, "z": t.y, "lit": true, "place": held["id"], "name": ""})
 	if d.kingdom.is_empty() or GameWatch.threat(d).is_empty():
 		return out
 	var h := GameKingdom.holding(d, str(GameWatch.threat(d)["id"]))
@@ -168,7 +231,8 @@ static func fires_in(d: GameDynasty, rect: Rect2i) -> Array:
 	return out
 
 
-## The buildings with boards over their doors and smoke above them in a town that has fallen: about one in six of its houses.
+## The buildings with boards over their doors and smoke above them in a town that has fallen: about one in six of its houses, and half of those
+## of a settlement while a host holds it.
 static func scars_in(d: GameDynasty, rect: Rect2i) -> Array:
 	var out: Array = []
 	if d.kingdom.is_empty():
@@ -178,7 +242,10 @@ static func scars_in(d: GameDynasty, rect: Rect2i) -> Array:
 			continue
 		var homes: Array = GameTown.buildings(str(h["id"])).filter(func(b): return str(b["kind"]) == "house")
 		homes.sort_custom(func(p, q): return hash("scar" + str(p["id"])) < hash("scar" + str(q["id"])))
-		for b in homes.slice(0, maxi(2, homes.size() / 6)):
+		var n := homes.size() / 6
+		if h.has("site") and GameWatch.occupied(h):
+			n = ceili(float(homes.size()) * float(GameWatch.data()["held"]["boards"]))
+		for b in homes.slice(0, maxi(2, n)):
 			if rect.intersects(Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))):
 				out.append(b)
 	return out
@@ -363,6 +430,14 @@ static func errors(dat: Dictionary) -> Array:
 	for k in ["max", "see", "square"]:
 		if not GameLoad.is_num(dat["drawn"].get(k)) or float(dat["drawn"][k]) < 1.0:
 			bad.append("watch.json: drawn.%s must be 1 or more" % k)
+	var held: Dictionary = GameLoad.dict(dat.get("held"))
+	for k in ["boards", "fires"]:
+		if not GameLoad.is_num(held.get(k)) or float(held[k]) <= 0.0 or float(held[k]) > 1.0:
+			bad.append("watch.json: held.%s is a share of a settlement's homes, above 0 and to 1" % k)
+	for f_id in dat["foes"]:
+		var c: Variant = GameLoad.dict(held.get("banners")).get(f_id)
+		if typeof(c) != TYPE_STRING or not Color.html_is_valid(str(c)):
+			bad.append("watch.json: held.banners needs a colour for '%s'" % f_id)
 	for k in ["field_seen", "field_met", "field_apart", "field_held", "field_taken", "field_parted", "field_fought"]:
 		if not (dat["text"] as Dictionary).has(k):
 			bad.append("watch.json: text.%s is missing" % k)

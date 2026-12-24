@@ -27,7 +27,9 @@ static func text(catalog: String, key: String, vars: Dictionary = {}) -> String:
 	if not lines.has(key):
 		problems.append("no message '%s' in %s" % [key, catalog])
 		return "[%s]" % key
-	return fill(GameLocale.text(catalog, key, str(lines[key])), vars, key)
+	var src := str(lines[key])
+	var said := GameLocale.text(catalog, key, src)
+	return fill(GameText.articles(said, vars) if said == src else said, vars, key)   # (a translation's "a" is its own)
 
 
 ## Fills {placeholder}s of `template` from `vars`; `where` names the message for the problem list.

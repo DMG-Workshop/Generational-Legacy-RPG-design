@@ -376,16 +376,17 @@ static func after_legend(d: GameDynasty, result: String, enemies: Array) -> Arra
 static func _give(d: GameDynasty, id: String) -> String:
 	var def := build(id)
 	if not GameCarry.can_carry(d.heir, id):
-		var heavy := GameCarry.sell_find(d, id, "a " + str(def["name"]))
+		var heavy := GameCarry.sell_find(d, id, GameText.a_an(str(def["name"])))
 		d._say(heavy)
 		return heavy
 	d.heir.inventory.append(id)
-	var vals := {"h": d.heir.name, "name": str(def["name"]), "rarity": str(data()["_rarity"][def["rarity"]]["name"]).to_lower(), "a": "a"}
+	var vals := {"h": d.heir.name, "name": str(def["name"]), "rarity": str(data()["_rarity"][def["rarity"]]["name"]).to_lower()}
 	var key := "find"
 	if def["rarity"] == "mythic":
 		key = "find_mythic"
 	elif def["rarity"] in ["epic", "legendary"]:
 		key = "find_rare"
+	vals["a"] = "an" if GameText.uses_an(vals["rarity"] if key == "find_rare" else vals["name"]) else "a"
 	var line := text(key, vals)
 	d._say(line)
 	return line

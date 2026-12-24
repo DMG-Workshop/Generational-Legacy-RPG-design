@@ -21,7 +21,7 @@ static var _stall_cache: Dictionary = {}   # _key -> the town's stalls as landma
 ## The key of a town's stalls and fire worked out: the seed's, and the town plans' in use (GameTownPlan lays a new game's towns out by
 ## its seed; an old save keeps the authored ones), so a town laid out again is worked out again.
 static func _key(d: GameDynasty, place: String) -> String:
-	return "%d|%d|%d|%d|%d|%s" % [d.seed_value, GameTownPlan.seed_now(), GameTownPlan.gen_now(), GameWorldGen.world_seed(), GameWorldGen.world_gen(), place] + ("|%d|%d" % [d.world_gen, GameTown.own_mark(place)] if GameSettle.is_own(place) else "")   # (and where the town is: GameWorldGen.use_world)
+	return "%d|%d|%d|%d|%d|%s" % [d.seed_value, GameTownPlan.seed_now(), GameTownPlan.gen_now(), GameWorldGen.world_seed(), GameWorldGen.world_gen(), place] + ("|%d|%d" % [d.world_gen, GameTown.own_mark(place)] if GameSettle.is_own(place) else "|%d|%d" % [d.far_gen, GameTown.buildings(place).size()] if GameFarTravel.is_far_town(place) else "")   # (and where the town is: GameWorldGen.use_world)
 
 
 static func data() -> Dictionary:
@@ -55,7 +55,7 @@ static func festival_def(place: String) -> Dictionary:
 	return data()["towns"].get(place, {}).get("festival", {})
 
 
-## The towns whose market days come round for a dynasty: the four of the home map, and the settlements the house has granted one (GameWorks).
+## The towns whose market days come round for a dynasty: the four of the home map, and the settlements and far towns the house has granted one (GameWorks).
 static func markets(d: GameDynasty) -> Array:
 	return towns() + GameWorks.market_places(d)
 
@@ -73,7 +73,7 @@ static func market_today(d: GameDynasty, place: String) -> bool:
 
 ## Whether a town holds a market at all: none does while another holds it against the house (GameWatch).
 static func _keeps_market(d: GameDynasty, place: String) -> bool:
-	return (data()["towns"].has(place) and not GameWorks.closed_town(d, place)) or (GameSettle.is_own(place) and place in GameWorks.market_places(d))
+	return (data()["towns"].has(place) and not GameWorks.closed_town(d, place)) or ((GameSettle.is_own(place) or GameFarTravel.is_far_town(place)) and place in GameWorks.market_places(d))
 
 
 static func _market_day(place: String) -> int:
@@ -124,11 +124,14 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 		var h := GameKingdom.holding(d, place)
 		a = {"x": h["site"]["green"][0], "z": h["site"]["green"][1]} if h.has("site") else {}
 		no = GameWorks.kept_clear(d, h) if h.has("site") else {}
+	elif GameFarTravel.is_far_town(place):   # (a chartered town of the far world, asked for while it is raised: GameWorks.market_places)
+		var h := GameKingdom.holding(d, place)
+		a = {"x": h["x"], "z": h["z"]} if not h.is_empty() else a
 	if not a.is_empty():
 		var ax := int(a["x"])
 		var az := int(a["z"])
 		var doors: Array = GameTown.buildings(place).map(func(b): return b["door"])
-		var mast := GameTownPlan.kept_open(place)   # (a planned town's mooring mast and the tile where the heir is set down)
+		var mast := GameTownPlan.kept_open(place) if not GameFarTravel.is_far_town(place) else GameTownPlan.far_mast_tiles(d.seed_value, place).map(func(t: Vector2i) -> Vector2i: return t + Vector2i(ax, az))   # (a planned town's mooring mast and the tile where the heir is set down)
 		var cands: Array = []
 		var rmax := int(setting("ring_max"))
 		for dz in range(-rmax, rmax + 1):
@@ -242,8 +245,8 @@ static func fires_in(d: GameDynasty, rect: Rect2i) -> Array:
 static func squares_in_bunting(d: GameDynasty) -> Array:
 	var out: Array = []
 	for id in GameWorks.market_places(d):   # (a settlement hangs it out for its market days)
-		if market_open(d, str(id)):
-			var h := GameKingdom.holding(d, str(id))
+		var h := GameKingdom.holding(d, str(id))
+		if h.has("site") and market_open(d, str(id)):
 			out.append({"place": id, "x": int(h["site"]["green"][0]), "z": int(h["site"]["green"][1]), "name": h["name"], "half": 3, "off": 2})
 	for f in fires(d):
 		var a := GameWorldGen.anchor(str(f["place"]))
@@ -367,7 +370,7 @@ static func _speaks(d: GameDynasty, place: String) -> bool:
 
 
 static func _called(d: GameDynasty, place: String) -> String:
-	return str(GameKingdom.holding(d, place).get("name", place)) if GameSettle.is_own(place) else town_name(place)
+	return str(GameKingdom.holding(d, place).get("name", place)) if GameSettle.is_own(place) or GameFarTravel.is_far_town(place) else town_name(place)
 
 
 static func _vals(d: GameDynasty, place: String, festival: String = "") -> Dictionary:
