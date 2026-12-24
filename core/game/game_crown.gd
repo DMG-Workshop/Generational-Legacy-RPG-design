@@ -576,11 +576,13 @@ static func visit(d: GameDynasty) -> Dictionary:
 	var vals := back_vals(d)
 	var gen := _peace(d, str(b["name"]))
 	_write(d, {"back": {}})
+	var key := "visited_home"   # (peace was made with them before, or no crown is worn: the town comes home and nobody governs it)
 	if gen > 0 and crowned(d):
 		var row := {"town": str(b["town"]), "id": 0, "name": str(b["name"]), "gen": gen}
 		if relatives(d).any(func(r): return r["key"] == _key(row)):
 			_write(d, {"governors": governors(d) + [row]})
-	return GameKingdom._ok(d, text("visited", vals))
+			key = "visited"
+	return GameKingdom._ok(d, text(key, vals))
 
 
 ## The grudge of `name` is over and they stand by the house: the generation they are of, 0 when nobody remembers one.

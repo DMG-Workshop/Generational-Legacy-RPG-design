@@ -507,7 +507,7 @@ func test_twenty() -> void:
 
 
 func test_mend() -> void:
-	for how in ["visit", "pay", "fight", "lose"]:
+	for how in ["visit", "peace", "pay", "fight", "lose"]:
 		var found := _rebellion(30)
 		var d: GameDynasty = found[0]
 		var name := str(found[2]["name"])
@@ -534,6 +534,13 @@ func test_mend() -> void:
 				h["order"] = 50
 				var res := GameCrown.visit(d)
 				ok(res["ok"] and GameCrown.governor(d, town).get("name", "") == name and not d.rivals.any(func(r): return r["name"] == name), "in a calm one they kneel, and govern it: %s" % str(res))
+			"peace":   # peace was made in the Family Hall first: the visit wins the town, and does not claim a governor nobody has
+				h["order"] = 50
+				for i in range(d.rivals.size() - 1, -1, -1):
+					if d.rivals[i]["name"] == name:
+						ok(GameGrudges.make_peace(d, i)["ok"], "peace is made with them")
+				var res := GameCrown.visit(d)
+				ok(res["ok"] and GameCrown.governor(d, town).is_empty() and not str(res["message"]).contains("governs"), "the town comes home with no governor, and the words say so: %s" % str(res))
 			"pay":
 				ok(GameCrown.pay(d)["ok"] and d.heir.gold < gold and GameCrown.governor(d, town).is_empty() and not d.rivals.any(func(r): return r["name"] == name), "for gold they leave, and the quarrel is over")
 			_:

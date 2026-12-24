@@ -111,6 +111,7 @@
     "visit_tip": "They will listen once {town} is calm. Afterwards they kneel, and govern it for {heir}.",
     "visit_calm": "{town} is too restless for talk ({n} order, it needs {need}). It grows calmer by itself.",
     "visited": "{heir} sits down with {name} in {town}. They talk until morning. {name} kneels, and governs the town for the family.",
+    "visited_home": "{heir} sits down with {name} in {town}. They talk until morning. {name} gives the town back to the house and goes their own way.",
     "pay": "Buy the town back ({gold} gold)",
     "pay_tip": "{name} takes the gold and leaves {town}. The quarrel is over.",
     "paid": "{heir} pays {name} {gold} gold. They leave {town} to the house, and the quarrel is over.",
