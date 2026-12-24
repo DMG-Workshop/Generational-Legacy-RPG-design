@@ -266,6 +266,11 @@ func _setup_for(ev: Dictionary, ci: int) -> GameDynasty:
 		if GameEvents.place_matches(ev, l):
 			d.world.visit(l["id"])
 			break
+	if ev.get("kingdom", false):   # a town of the house's, and the host that has come to it
+		d.kingdom_gen = GameKingdom.CURRENT
+		var a := GameWorldGen.anchor("ironford")
+		d.kingdom = {"holdings": [{"id": "ironford", "kind": "town", "name": "Ironford", "x": int(a["x"]), "z": int(a["z"]), "arch": "ironford", "since": 0, "paid": 0, "homes": 10, "order": 60, "low": 0, "tax": "fair", "share": 0, "chest": 100, "feast": -1}]}
+		GameWatch._put_threat(d, "ironford", "bandits", "", 100, 0, 1, 1)
 	return d
 
 
@@ -316,11 +321,11 @@ func _test_every_outcome() -> void:
 					_check(d.flags.has(o["flag"]), "%s sets flag" % where)
 				if o.has("years") and d.state == "life":
 					_check(_near(h.age - age_before, float(o["years"])), "%s passes %s years" % [where, str(o["years"])])
-				if o.has("fight"):
+				if o.has("fight") or str(o.get("defend_town", "")) == "lead":   # (a host before a town: GameWatch picks who comes)
 					if d.state == "life":
 						_check(d.battle != null, "%s starts a battle" % where)
 						_check(d.battle_kind == "event", "%s battle kind is event" % where)
-						_check(d.battle.enemies.size() == (o["fight"]["foes"] as Array).size(), "%s foe count" % where)
+						_check(d.battle.enemies.size() == (o["fight"]["foes"] as Array).size() if o.has("fight") else d.battle.enemies.size() > 0, "%s foe count" % where)
 						for e in d.battle.enemies:
 							_check(not e["boss"], "%s no bosses in event fights" % where)
 						GameEvents.dismiss(d)

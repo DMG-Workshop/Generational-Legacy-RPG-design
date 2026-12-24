@@ -51,7 +51,7 @@ static func field(links: Dictionary, goal: Vector2i) -> Dictionary:
 
 ## Begins one. `spec`: ground, links, doors {tile: true} (attackers stop before one), home (the tile kept), guards [{key, at, post or
 ## null (no post here: they are let go at the end)}, more keys are kept], foes [any], roll (what the dice are keyed on), rules (the
-## `field` settings of raids.json). {} when no guard can walk from where they stand to the home.
+## `field` settings of raids.json), side (optional: the angle they come from, else the dice name it). {} when no guard can walk from where they stand to the home.
 static func make(spec: Dictionary) -> Dictionary:
 	var s := spec.duplicate()
 	s["home_field"] = field(s["links"], s["home"])
@@ -82,7 +82,8 @@ static func _muster(s: Dictionary) -> void:
 		var outside: Array = (s["ground"] as Dictionary).keys().filter(func(t): return not near_home.has(t))
 		if far.call(outside) > far.call(inside):
 			pool = outside
-	var side := Vector2.from_angle(_dice(s["roll"], ["side"]).randf() * TAU)
+	var turn := _dice(s["roll"], ["side"]).randf()
+	var side := Vector2.from_angle(float(s["side"]) + turn - 0.5 if s.has("side") else turn * TAU)
 	var spawn := home
 	var best := -INF
 	for t in pool:

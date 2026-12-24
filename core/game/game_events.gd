@@ -10,7 +10,7 @@
 ## race, class, item (one or a list), flag (+ reason), min_level, min_gold, any, reason},
 ## check {attr, dc, bonus_if [{race|class|trait, value}]}, outcomes {crit_success, success,
 ## failure, crit_failure} or {always}. Outcome: EFFECT_KEYS. Texts may use {heir} {house} {place}
-## {founder} {generations} (since the founder) {ancestor}, and on a rival house's raid {rival} and {reason}. validate() lists anything wrong with the data.
+## {founder} {generations} (since the founder) {ancestor}, on a rival house's raid {rival} and {reason}, and on a town's event (`kingdom`, GameWatch) {town} and {foe}. validate() lists anything wrong with the data.
 class_name GameEvents
 extends RefCounted
 
@@ -68,7 +68,7 @@ static func attr_label(attr: String) -> String:
 
 
 const ATTR_IDS := ["str", "mag", "agi", "vit", "persuasion", "stealth", "theft", "intimidation", "luck", "prophecy_strength", "healing_power", "glamour_sight", "divine_magic_power", "dark_magic_power", "element_power", "craft_quality"]   # the checks an event may roll (their labels are in the catalog, attr_label)
-const EFFECT_KEYS := ["text", "gold", "xp", "hp_pct", "potions", "add_trait", "remove_trait", "flag", "item", "echo", "fate", "years", "fight", "find", "defend", "gate", "relation"]
+const EFFECT_KEYS := ["text", "gold", "xp", "hp_pct", "potions", "add_trait", "remove_trait", "flag", "item", "echo", "fate", "years", "fight", "find", "defend", "gate", "relation", "defend_town"]
 const SEEN := "event_seen_"   # once-only events: generation they were last seen
 const LAST := "event_last_"   # repeatable events: generation they last happened
 
@@ -96,6 +96,8 @@ static func fill(d: GameDynasty, text: String) -> String:
 	var founder: String = str(d.history[0]["name"]) if not d.history.is_empty() else d.heir.full_name()
 	if text.contains("{rival}") or text.contains("{reason}"):   # a rival house's raid (GameRaids)
 		text = text.replace("{rival}", GameRivals.house_of_raid(d)).replace("{reason}", str(d.pending_event.get("reason", GameRivals.text("why_envy"))))
+	if text.contains("{town}") or text.contains("{foe}"):   # a town of the house's (GameWatch)
+		text = text.replace("{town}", str(d.pending_event.get("town", ""))).replace("{foe}", GameKingdom.sentence(str(d.pending_event.get("foe", ""))))
 	return text.replace("{heir}", d.heir.name).replace("{house}", d.dynasty_name).replace("{founder}", founder) \
 		.replace("{generations}", GameAges.count(d.gen - 1, "generation")) \
 		.replace("{place}", str(place.get("name", ""))).replace("{ancestor}", str(d.pending_event.get("ancestor", GameMessages.text("life", "your_forebears"))))
@@ -127,7 +129,7 @@ static func place_matches(ev: Dictionary, place: Dictionary) -> bool:
 
 
 static func is_eligible(d: GameDynasty, ev: Dictionary) -> bool:
-	if ev.get("raid", false):   # a raid comes with the years (GameRaids), never while exploring
+	if ev.get("raid", false) or ev.get("kingdom", false):   # a raid or a town's trouble comes with the years (GameRaids, GameWatch), never while exploring
 		return false
 	if not place_matches(ev, d.world.here()):
 		return false
@@ -209,7 +211,7 @@ static func _ancestor_name(d: GameDynasty) -> String:
 static func drop_stale(d: GameDynasty) -> void:
 	if d.pending_event.is_empty():
 		return
-	if int(d.pending_event.get("heir", -1)) != d.heir.id or current(d).is_empty():
+	if int(d.pending_event.get("heir", -1)) != d.heir.id or current(d).is_empty() or GameWatch.stale(d):
 		d.pending_event = {}
 	elif stage(d) not in ["choose", "result"]:
 		d.pending_event["stage"] = "choose"
@@ -306,6 +308,10 @@ static func _names(table: Dictionary, ids: Array) -> String:
 ## Whether the heir may take a choice: {ok, reason ("Requires: The Sight"), tag (what opened it)}.
 ## Gates in "requires" must all pass, or any one of them with "any": true.
 static func choice_status(d: GameDynasty, c: Dictionary) -> Dictionary:
+	var town := str(outcome_for(c, "always").get("defend_town", ""))   # what can be answered to a host before a town of the house's (GameWatch)
+	if town != "":
+		var no := GameWatch.choice_error(d, town)
+		return {"ok": no == "", "reason": no, "tag": ""}
 	var r: Dictionary = c.get("requires", {})
 	if r.is_empty():
 		return {"ok": true, "reason": "", "tag": ""}
@@ -381,6 +387,8 @@ static func choice_label(d: GameDynasty, i: int) -> String:
 			extra.append(GameMessages.text("life", "years_one" if years == 1 else "years_many", {"n": years}))
 		if o.has("fight"):
 			extra.append(GameMessages.text("life", "battle_label"))
+		if o.has("defend_town"):
+			extra.append(GameWatch.choice_note(d, str(o["defend_town"])))
 	return text if extra.is_empty() else GameMessages.text("life", "choice_extra", {"text": text, "extra": GameMessages.text("life", "list_comma").join(extra)})
 
 
@@ -571,6 +579,16 @@ static func _resolve(d: GameDynasty, choice: int, forced: String) -> Array:
 		for m in msgs:
 			d._say(m)
 	var fight_names: Array = []
+	if str(outcome.get("defend_town", "")) == "lead":   # the heir rides to a town of the house's and stands before it (GameWatch)
+		var h := GameKingdom.holding(d, GameWatch.waiting(d))
+		var ride := GameWatch.ride(d, h)
+		if ride > 0.0:
+			d.pending_event["riding"] = true
+			fx.append({"t": GameWatch.text("lead_ride", {"time": GameWatch.ride_words(d, h)}), "k": "info"})
+			msgs.append_array(d.pass_time(ride))
+		fight_names = GameWatch.begin_fight(d)
+		if not fight_names.is_empty():
+			fx.append({"t": GameMessages.text("life", "battle_names", {"names": GameMessages.text("life", "list_comma").join(fight_names)}), "k": "bad"})
 	if d.state == "life" and outcome.has("fight"):
 		var foes := _build_foes(d, outcome["fight"])
 		d._begin_battle(foes, "event")
@@ -614,6 +632,10 @@ static func _apply(d: GameDynasty, ev: Dictionary, o: Dictionary, msgs: Array) -
 			fx.append({"t": GameMessages.text("life", "gold_amount", {"amount": GameText.signed(g)}), "k": "good" if g > 0 else "bad"})
 	if o.has("defend"):   # the heir trusts the guards (see GameRaids.defend)
 		for l in GameRaids.defend(d, str(o["defend"])):
+			msgs.append(str(l["t"]))
+			fx.append(l)
+	if o.has("defend_town"):   # a host before a town of the house's: the watch is trusted, or it is paid (GameWatch; leading comes after the ride)
+		for l in GameWatch.answer(d, str(o["defend_town"])):
 			msgs.append(str(l["t"]))
 			fx.append(l)
 	if o.has("relation") and str(d.pending_event.get("rival", "")) != "":   # how the rival house that raids takes it (GameRivals)
@@ -783,6 +805,8 @@ static func outcome_value(d: GameDynasty, o: Dictionary) -> float:
 				break
 	if o.has("echo"):
 		v += float(o["echo"]["strength"]) * (200.0 if o["echo"]["kind"] == "glory" else -200.0)
+	if str(o.get("defend_town", "")) == "trust":   # the autopilot leaves a town to its watch
+		v += 100.0
 	if o.has("fight"):
 		v += 10.0 if float(h.hp) >= float(h.max_hp()) * 0.75 else -80.0
 	return v
@@ -912,6 +936,8 @@ static func validate() -> Array:
 					errs.append("%s/%s: gate names '%s', which is not a realm with a gate" % [where, k, o["gate"]])
 				if o.has("defend") and not GameRaids.data()["kinds"].has(str(o["defend"])):
 					errs.append("%s/%s: defend names '%s', which is not a kind of raid" % [where, k, o["defend"]])
+				if o.has("defend_town") and (str(o["defend_town"]) not in GameWatch.HOWS or not ev.get("kingdom", false) or k != "always"):
+					errs.append("%s/%s: defend_town is trust, lead or pay, always, on an event marked kingdom" % [where, k])
 				if o.has("relation") and (not GameLoad.is_num(o["relation"]) or not ev.get("raid", false)):
 					errs.append("%s/%s: relation is a number, on a rival house's raid" % [where, k])
 				if o.has("find"):

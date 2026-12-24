@@ -6,6 +6,8 @@
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const Watch := preload("res://ui/play/kingdom_watch.gd")
+const SECTIONS: Array = [Watch]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
 
 var dynasty: GameDynasty
 var on_change: Callable
@@ -135,6 +137,7 @@ func _held() -> void:
 	if GameKingdom.young_error(d) != "":
 		_line(GameKingdom.young_error(d))
 	_reason(_t("watched_line", {"heir": d.heir.name, "n": GameText.num(GameKingdom.watches(d)), "pct": _pct(float(GameKingdom.data()["watch"]["pay"]))}))
+	Watch.laws(self)
 	for h in list:
 		_card(h)
 
@@ -151,6 +154,9 @@ func _card(h: Dictionary) -> void:
 	var l := _wrapped(Kit.label(_t("card_line", {"town": h["name"], "homes": GameText.num(int(h["homes"])), "year": GameText.num(int(h["since"]))}), 16))
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(l)
+	if GameWatch.occupied(h):   # (held against the house: there is nothing to manage but winning it back)
+		Watch.row(self, h)
+		return
 	var mb := Kit.button(_t("hide" if open else "manage"), func(): _manage("" if open else id), Vector2(120, 44))
 	mb.name = "Manage_" + key
 	mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -167,7 +173,7 @@ func _card(h: Dictionary) -> void:
 		var w := _wrapped(Kit.label(warn, 15, Kit.bad()))
 		w.name = "Warning_" + key
 		_body.add_child(w)
-	for p in GameKingdom.PARTS:   # the later stages' sections (none yet)
+	for p in GameKingdom.PARTS + SECTIONS:   # the later stages' sections
 		if (p as Script).get_script_method_list().any(func(m): return str(m["name"]) == "row"):
 			p.row(self, h)
 	if open:
@@ -195,7 +201,7 @@ func _buttons(h: Dictionary, key: String) -> void:
 		_reason(_t("feast_chest" if GameKingdom.chest_pays(d, h) else "feast_purse", {"heir": d.heir.name}))
 	_button(_t("put", {"gold": GameText.num(GameKingdom.chest_gold(d))}), func(): _act(GameKingdom.put_in(d, id)), GameKingdom.put_error(d, id), "Put_" + key)
 	_reason(_t("put_tip"))
-	_button(_t("give_up"), func(): _ask_first("give_up:" + id), GameKingdom.young_error(d), "GiveUp_" + key)
+	_button(_t("give_up"), func(): _ask_first("give_up:" + id), GameKingdom.shut_error(d, h), "GiveUp_" + key)
 
 
 func _manage(id: String) -> void:
