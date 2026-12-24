@@ -63,3 +63,42 @@ asks 84 lattice points for a chunk where 256 tiles one by one ask 4,096, and a t
 At the fastest there is (a trained mount at a run on a road, about 23 tiles a second; two seeds, 6 walks each) the view from above went from p95 175, worst
 647 to p95 24, worst 306 ms, 2.5D from p95 66, worst 194 to p95 23, worst 97. There the margin is now and then outrun, and a chunk is filled whole as it
 comes on the screen: a long frame, never a hole.
+
+# Long frames at a full gallop
+
+`tools/gallop_bench.gd` rides a trained horse at a full run for 60 seconds (3,600 frames, 728 tiles of fresh ground, two towns on the way), feeding the
+way a screen's length at a time as a player's clicks do, and prints the median, p95, p99 and the ten worst frames with what each did. A frame is the main
+thread's own processor time (Linux tells it), so other work on the machine moves it little. First `plan=FILE` (finds the way), then
+`way=FILE view=top|25d seconds=60`. The workers are on, as in a window. Headless: **what the graphics card does is not in these figures**, and neither is
+sending it what was made; a hitch that is left on a real machine and not here is that.
+
+Three runs each, the same way, on a loaded machine of four cores; ms a frame:
+
+| View | | Median | p95 | p99 | Worst |
+|---|---|---|---|---|---|
+| From above | before | 20.0, 22.5, 20.5 | 120, 133, 125 | 419, 490, 420 | 989, 966, 994 |
+| | after | 22.0, 21.4, 22.1 | 35, 35, 37 | 43, 42, 46 | 56, 77, 82 |
+| 2.5D | before | 19.7, 22.2, 20.8 | 126, 143, 128 | 444, 471, 413 | 855, 833, 505 |
+| | after | 20.8, 21.4, 20.7 | 35, 36, 34 | 43, 43, 41 | 73, 72, 87 |
+
+The usual frame costs the same or a little more: the work is spread over it, not less of it done. What the long frames were:
+
+- **The minimap** drew its whole picture again four times a second (about 340 ms each on new ground). `ui/play/minimap_ground.gd` keeps the picture, wraps it
+  round as the heir moves, and reads the tiles about to come in, at most `minimap_reads` a frame within `minimap_ms` (`sandbox.json` `view`).
+- **The ways of a town's people** were all worked out in the frame the town came into view (about 960 ms). `GamePath.Search` is the same search cut up;
+  `GameVillagers.trip_ahead` does `trip_cells` cells of it a frame for people within `trip_warm_tiles` of the screen. The ways are the same.
+- **Looking for a creature to come** asked for the kind of every tile before the hash that thins them out (about 40 ms a step, 141 at worst). The hash is
+  asked first; who comes, and where, is the same.
+- **The dots of the way** were placed in 2.5D for tiles far off the screen.
+- **A chunk outrun**: a margin chunk is now judged by where the view will be, and gets up to three times `fill_ms` as it nears. What the screen shows
+  is still filled whole, whatever it takes: never a hole.
+- **A town's harbour** (up to 120 ms, once a town) asks for its land `DOCK_LOOKS` tiles a frame first.
+
+`tests/test_game_gallop.gd` holds these in counts, not in time: reads a frame, cells a frame, looks a frame, no blank tile in the minimap on a ride, and
+the same creatures, ways and harbours as when done in one go.
+
+# The 2.5D world map on a big screen
+
+It was drawn at half the window's 1280-wide layout whatever the screen (261 x 261 stretched 4 times at 2560 x 1440), from columns of 8 tiles. It is
+drawn now for the screen's own pixels (`worldmap3d.json` `real_pixels`; a phone's at `phone_pixels`), and once open its model is made again at twice the
+detail (`fine_split`) by the workers, a few pieces a frame, and kept for the next time. A phone keeps the first model.

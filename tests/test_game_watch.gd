@@ -752,6 +752,11 @@ func test_field() -> void:
 		if n > 0:
 			ok(int(sb.standoff["met"]) > 0 and GameHomeGuard.marks(sb).any(func(m): return m["foe"]) and GameHomeGuard.marks(sb).any(func(m): return str(m["key"]).begins_with("vwatch:")), "they have come to blows, and are marked")
 			ok(GameHomeGuard.figures(sb).size() == 4 and GameTownGuard.walkers(sb, float(sb.heir.x), float(sb.heir.y), 30.0).size() == 6, "four raiders and six of the watch, each once")
+			var level := GameWatch.host_level(d, _town(d))
+			ok(GameHomeGuard.raiders(sb).size() == 4 and GameHomeGuard.raiders(sb).all(func(a): return int(a["level"]) == level) and GameHomeGuard.about(sb).contains(str(_town(d)["name"])), "each raider has a name, a level and a line (%s)" % GameHomeGuard.about(sb))
+			var led := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_save())))
+			GameWatch.begin_fight(led)
+			ok(led.battle != null and led.battle.enemies.all(func(e): return absf(float(e["level"]) - float(level)) <= 0.1 * float(level) + 1.0), "and leading the defence meets foes of about that level (%d)" % level)
 		var twin := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_save())))
 		_answer(twin, "trust")
 		_answer(d, "trust")

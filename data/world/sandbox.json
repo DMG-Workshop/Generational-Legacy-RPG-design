@@ -86,6 +86,8 @@
     "cell_px": 16.0,
     "name_seconds": 2.5,
     "minimap_radius": 30,
+    "minimap_reads": 40,
+    "minimap_ms": 3.0,
     "journal_lines": 14,
     "walk_deadzone_cells": 0.6,
     "cam_tiles_per_second": 12.0,
@@ -99,7 +101,8 @@
     "creature_max_tiles": 3.0,
     "shadow_alpha": 0.3,
     "night_dim": 0.45,
-    "trip_warm_tiles": 16
+    "trip_warm_tiles": 96,
+    "trip_cells": 12
   },
   "colors": {
     "water": [0.12, 0.27, 0.42],
@@ -176,6 +179,7 @@
   "thing_menu": {
     "heir": ["character", "pack", "camp"],
     "creature": ["walk"],
+    "raider": ["stand", "walk"],
     "companion": ["walk"],
     "person": ["talk", "walk"],
     "landmark": ["use", "walk"],
@@ -201,6 +205,7 @@
     "act_walk": "Walk there",
     "act_watch": "Watch them pass",
     "act_hunt": "Hunt them",
+    "act_stand": "Stand with the guards",
     "act_talk": "Go and talk",
     "act_use": "Go there and use it",
     "act_fish": "Fish from the bank",

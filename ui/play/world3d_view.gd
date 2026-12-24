@@ -947,24 +947,31 @@ func pick(p: Vector2) -> Vector2i:
 ## The point of the open world (x, z in tiles, fractions kept) a point of the map area shows: the feet of a figure whose picture is
 ## under it (the one nearest the camera), else where the ray meets the ground.
 func pick_point(p: Vector2) -> Vector2:
+	var key := pick_figure(p)
+	if key != "":
+		var f: Sprite3D = sprites[key]
+		return Vector2(f.position.x + float(org.x), f.position.z + float(org.y))
+	var hit: Dictionary = pick_hit(p)
+	var pt: Vector3 = hit["point"]
+	var tile: Vector2i = hit["tile"]   # (the point is the world's, float32 far out: kept inside its tile, which is exact)
+	return Vector2(clampf(pt.x, float(tile.x), float(tile.x) + 0.999), clampf(pt.z, float(tile.y), float(tile.y) + 0.999))
+
+
+## The key (`set_figures`) of the figure whose picture is under a point of the map area, the one nearest the camera; "" with none.
+func pick_figure(p: Vector2) -> String:
 	var best := -INF
-	var at := Vector2.INF
+	var found := ""
 	for k in sprites:
 		var s: Sprite3D = sprites[k]
 		if not s.visible:
 			continue
 		var feet := project(s.position.x + float(org.x), s.position.z + float(org.y), s.position.y)
-		var h := float(s.get_meta("h", 1.0)) * px_per_unit
+		var h := feet.y - project(s.position.x + float(org.x), s.position.z + float(org.y), s.position.y + float(s.get_meta("h", 1.0))).y   # (it stands upright, seen from above)
 		var w := float(s.get_meta("w", 1.0)) * px_per_unit
 		if Rect2(feet - Vector2(w * 0.5, h), Vector2(w, h)).has_point(p) and feet.y > best:
 			best = feet.y
-			at = Vector2(s.position.x + float(org.x), s.position.z + float(org.y))
-	if at != Vector2.INF:
-		return at
-	var hit: Dictionary = pick_hit(p)
-	var pt: Vector3 = hit["point"]
-	var tile: Vector2i = hit["tile"]   # (the point is the world's, float32 far out: kept inside its tile, which is exact)
-	return Vector2(clampf(pt.x, float(tile.x), float(tile.x) + 0.999), clampf(pt.z, float(tile.y), float(tile.y) + 0.999))
+			found = str(k)
+	return found
 
 
 ## A direction on the screen (x right, y down; the keys and the stick) as a direction over the ground (x east, y south), the same

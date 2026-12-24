@@ -26,6 +26,7 @@ static var _tcz := 0
 static var _queue: Array = []        # Vector2i chunks still to work out, nearest the heir first
 static var _qi := 0
 static var _jobs: Dictionary = {}    # tile_key of the chunk -> Job on a worker
+static var _side: Array = []         # Jobs of others that read the land on a worker (`side`)
 static var _held := false            # between `hold` and `release`: every job is finished and no new one starts (the places are changing)
 static var installed := 0            # chunks taken into the store (tests)
 static var forgotten := 0            # chunks let go for distance (tests)
@@ -129,6 +130,44 @@ static func _work(job: Job) -> void:
 	job.values = GameWorldGen.surface_chunk_values(job.seed_value, job.cx, job.cz, job.going, job.memo)
 
 
+## Runs `work` on a worker thread for whoever wants land that is not the store's (the world map's finer model): it is called with its Job and
+## returns an Array (`values`), [] when it stopped because `going` said no. The rules of `surface_chunk_values` bind it: it reads the land by
+## GameWorldGen._compute_surface alone and writes no static. Null where there are no threads, or the places are changing. The owner asks
+## `side_done` each frame; a change of the places stops the job as it does the stream's own, and the owner starts it again.
+static func side(work: Callable) -> Job:
+	if effective() != Mode.THREADED or _held:
+		return null
+	GameWorldGen.prepare_threads()
+	_ensure_guard()
+	var job := Job.new()
+	job.task = WorkerThreadPool.add_task(_side_work.bind(job, work), false, "land for a view")
+	_side.append(job)
+	return job
+
+
+static func _side_work(job: Job, work: Callable) -> void:
+	job.values = work.call(job)
+
+
+## Whether a job of `side` is finished (its `values` can be read then: [] when it was stopped). Never blocks.
+static func side_done(job: Job) -> bool:
+	if not job.waited:
+		if not WorkerThreadPool.is_task_completed(job.task):
+			return false
+		job.wait()
+	_side.erase(job)
+	return true
+
+
+## Stops the jobs of `side` at their next row and waits for them.
+static func _stop_side() -> void:
+	for job in _side:
+		(job as Job).stop()
+	for job in _side:
+		(job as Job).wait()
+	_side = []
+
+
 ## Takes the finished jobs into the store (a result for another seed is dropped). Returns how many were kept. Never blocks.
 static func poll() -> int:
 	var kept := 0
@@ -152,6 +191,7 @@ static func drain() -> void:
 		(_jobs[key] as Job).stop()
 	for key in _jobs.keys():
 		(_jobs[key] as Job).wait()
+	_stop_side()
 	if not _jobs.is_empty():
 		_qi = 0
 	_jobs.clear()
@@ -168,6 +208,7 @@ static func hold() -> void:
 			job.stop()
 	for key in _jobs.keys():
 		(_jobs[key] as Job).wait()
+	_stop_side()
 	_held = true
 
 

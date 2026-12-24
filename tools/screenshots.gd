@@ -564,6 +564,7 @@ func _meet_host(scr: Control) -> void:
 			break
 	scr.sb.creatures = []
 	scr._warm_figures()
+	scr._hud_wait = 0.0   # (the minimap marks them as they stand now)
 	scr._process(0.0)
 	scr.queue_redraw()
 	scr.overlay.queue_redraw()
@@ -1674,6 +1675,8 @@ func _open_world(what: String) -> void:
 		await _frames(3)
 		for c in scr.get_children():
 			if c.has_method("select"):
+				if c.map3d != null:
+					c.map3d.finish_fine()   # (the finer model comes from the workers when it comes: here at once, so every picture has it)
 				c.select(_arg("town", "ironford"))
 				if _arg("zoom", "") != "":   # (look-only) zoom=N: the map zoomed in on the heir
 					c.view.zoom = float(_arg("zoom", "1"))

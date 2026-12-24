@@ -438,7 +438,7 @@ static func errors(dat: Dictionary) -> Array:
 		var c: Variant = GameLoad.dict(held.get("banners")).get(f_id)
 		if typeof(c) != TYPE_STRING or not Color.html_is_valid(str(c)):
 			bad.append("watch.json: held.banners needs a colour for '%s'" % f_id)
-	for k in ["field_seen", "field_met", "field_apart", "field_held", "field_taken", "field_parted", "field_fought"]:
+	for k in ["field_seen", "field_met", "field_apart", "field_held", "field_taken", "field_parted", "field_fought", "raider_about", "raider_over"]:
 		if not (dat["text"] as Dictionary).has(k):
 			bad.append("watch.json: text.%s is missing" % k)
 	return bad

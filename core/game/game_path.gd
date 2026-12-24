@@ -245,47 +245,82 @@ static func find(ground: Dictionary, start: Vector3i, goal: Vector3i, mover_name
 
 ## `find` for a mover given as its rules ({max_climb, max_drop, water, ignore_blocks, fly}).
 static func _search(ground: Dictionary, start: Vector3i, goal: Vector3i, mover: Dictionary, max_nodes: int = -1) -> Dictionary:
-	var limit := int(setting("max_nodes")) if max_nodes < 0 else max_nodes
-	var best: Dictionary = {start: 0.0}
+	var s := Search.new(ground, start, goal, mover, max_nodes)
+	s.advance()
+	return s.result()
+
+
+## A search that can be put down and taken up again (`find` does it in one go): `advance(n)` looks at up to `n` more cells and says whether it
+## is over, `result` is what `find` returns. However it is cut up the answer is the same, on ground that does not change meanwhile.
+class Search extends RefCounted:
+	var ground: Dictionary
+	var goal: Vector3i
+	var mover: Dictionary
+	var limit := 0
+	var best: Dictionary
 	var came := {}
 	var closed := {}
 	var heap: Array = []
 	var counter := 0
-	var fc := _floor_cost(ground)
-	_push(heap, [_heuristic(start, goal, fc), counter, start])
-	var nearest := start
-	var nearest_h := _heuristic(start, goal, fc)
+	var fc := 0.0
+	var nearest: Vector3i
+	var nearest_h := 0.0
 	var expanded := 0
 	var found := false
-	while not heap.is_empty() and expanded < limit:
-		var top: Array = _pop(heap)
-		var c: Vector3i = top[2]
-		if closed.has(c):
-			continue
-		closed[c] = true
-		expanded += 1
-		if c == goal:
-			found = true
-			nearest = c
-			break
-		var h := _heuristic(c, goal, fc)
-		if h < nearest_h:
-			nearest_h = h
-			nearest = c
-		for nb in neighbours(ground, c, mover):
-			var n: Vector3i = nb[0]
-			if closed.has(n):
+
+	func _init(on: Dictionary, start: Vector3i, to: Vector3i, kind: Dictionary, max_nodes: int = -1) -> void:
+		ground = on
+		goal = to
+		mover = kind
+		limit = int(GamePath.setting("max_nodes")) if max_nodes < 0 else max_nodes
+		best = {start: 0.0}
+		fc = GamePath._floor_cost(ground)
+		nearest = start
+		nearest_h = GamePath._heuristic(start, goal, fc)
+		GamePath._push(heap, [nearest_h, counter, start])
+
+	func over() -> bool:
+		return found or heap.is_empty() or expanded >= limit
+
+	## Looks at up to `cells` more cells (-1: to the end). True when the search is over.
+	func advance(cells: int = -1) -> bool:
+		if over():
+			return true
+		_look(limit if cells < 0 else mini(limit, expanded + cells))
+		return over()
+
+	func result() -> Dictionary:
+		var path: Array = [nearest]
+		while came.has(path[0]):
+			path.push_front(came[path[0]])
+		return {"found": found, "path": path, "cost": float(best.get(nearest, 0.0)), "expanded": expanded, "partial": not found}
+
+	func _look(upto: int) -> void:
+		while not heap.is_empty() and expanded < upto:
+			var top: Array = GamePath._pop(heap)
+			var c: Vector3i = top[2]
+			if closed.has(c):
 				continue
-			var g: float = float(best[c]) + float(nb[1])
-			if not best.has(n) or g < float(best[n]):
-				best[n] = g
-				came[n] = c
-				counter += 1
-				_push(heap, [g + _heuristic(n, goal, fc), counter, n])
-	var path: Array = [nearest]
-	while came.has(path[0]):
-		path.push_front(came[path[0]])
-	return {"found": found, "path": path, "cost": float(best.get(nearest, 0.0)), "expanded": expanded, "partial": not found}
+			closed[c] = true
+			expanded += 1
+			if c == goal:
+				found = true
+				nearest = c
+				break
+			var h := GamePath._heuristic(c, goal, fc)
+			if h < nearest_h:
+				nearest_h = h
+				nearest = c
+			for nb in GamePath.neighbours(ground, c, mover):
+				var n: Vector3i = nb[0]
+				if closed.has(n):
+					continue
+				var g: float = float(best[c]) + float(nb[1])
+				if not best.has(n) or g < float(best[n]):
+					best[n] = g
+					came[n] = c
+					counter += 1
+					GamePath._push(heap, [g + GamePath._heuristic(n, goal, fc), counter, n])
 
 
 ## Whether there is water a walker keeps off (the surface's `water`) within `r` tiles of a surface cell, the cell itself included.

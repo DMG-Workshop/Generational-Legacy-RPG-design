@@ -191,6 +191,7 @@ static func _places_moved() -> void:
 	GameWilds._rings = {}
 	GameWilds._areas = []
 	GameVillagers._trips = {}
+	GameVillagers._ahead = {}
 	GameWorldMap._tiles = {}
 	GameNightLife._glow_seed = -1
 	GameNightLife._stalls = {}
@@ -1305,17 +1306,27 @@ static func grown_at(d: GameDynasty, x: int, z: int, biome: String, water: bool)
 
 ## One tile of the world: {x, z, biome, height, water, node, place}. Outside the world is ocean.
 static func tile(d: GameDynasty, x: int, z: int) -> Dictionary:
+	var out := ground(d, x, z)
+	if is_open_sea(x, z):
+		out["node"] = {}
+		out["place"] = ""
+		return out
+	_ensure_ids()
+	out["node"] = node_at(d, x, z, out["biome"], out["water"])
+	out["place"] = str(_anchor_at.get(tile_key(x, z), ""))
+	return out
+
+
+## The land of a tile alone, {x, z, biome, height, water, body, depth}: `tile` without what grows or stands on it, which costs far more to
+## say (an outcrop asks the ore under it). For whoever only draws the ground (GameRelief, the minimap).
+static func ground(d: GameDynasty, x: int, z: int) -> Dictionary:
 	if d.world_gen != _gen or (_gen >= 1 and d.seed_value != _gen_seed) or d.far_gen != GameFarLand.gen_now():
 		sync(d)
 	if is_open_sea(x, z):
-		return {"x": x, "z": z, "biome": "ocean", "height": int(setting("sea_level")) - 8, "water": true, "body": "sea", "depth": 8, "node": {}, "place": ""}
+		return {"x": x, "z": z, "biome": "ocean", "height": int(setting("sea_level")) - 8, "water": true, "body": "sea", "depth": 8}
 	var here := _surface(d.seed_value, x, z)
-	var h := int(here[1])
 	var body := str(here[2])
-	var water := is_water(body)
-	_ensure_ids()
-	var place: String = _anchor_at.get(tile_key(x, z), "")
-	return {"x": x, "z": z, "biome": str(here[0]), "height": h, "water": water, "body": body, "depth": int(here[3]), "node": node_at(d, x, z, str(here[0]), water), "place": place}
+	return {"x": x, "z": z, "biome": str(here[0]), "height": int(here[1]), "water": is_water(body), "body": body, "depth": int(here[3])}
 
 
 ## A square of tiles: {cx, cz, size, tiles (rows of z, each a row of x), summary {biomes, nodes, water}}.

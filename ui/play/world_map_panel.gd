@@ -20,6 +20,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const WorldMap3D := preload("res://ui/play/world_map3d.gd")
 const KingdomArt := preload("res://ui/play/kingdom_art.gd")
 const PLAN_MS := 12   # how long a frame spends finding a walk's route (GameWalkTrip.more)
@@ -92,6 +93,12 @@ class MapCanvas extends Control:
 	func _init() -> void:
 		clip_contents = true
 		focus_mode = Control.FOCUS_ALL
+		set_notify_transform(true)
+
+	## The model lies on whole pixels of the screen (WorldMap3D.fit): scrolled with the panel, it is laid on them again.
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSFORM_CHANGED and panel != null and panel.map3d != null:
+			queue_redraw()
 
 	func _view() -> GameMapView:
 		return panel.view
@@ -540,7 +547,8 @@ class MapCanvas extends Control:
 	func _draw_3d() -> void:
 		var d: GameDynasty = panel.dynasty
 		var m3 = panel.map3d
-		m3.set_view(_view(), size)
+		var on_screen := get_window().get_final_transform() * get_global_transform_with_canvas()   # (the layout is stretched to the window: the model is drawn for the window's own pixels)
+		m3.set_view(_view(), size, on_screen.get_scale().x, on_screen.origin)
 		m3.sync_marks(GameTravel.pin_tile(d) if GameTravel.has_pin(d) else GameTravel.NONE)
 		draw_rect(Rect2(Vector2.ZERO, size), WorldMap3D._rgb(WorldMap3D.setting("background")))
 		draw_texture_rect(m3.texture(), m3.picture_rect(), false)
@@ -713,6 +721,7 @@ func _ready() -> void:
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	canvas.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # a square, whatever the room beside it
 	left.add_child(canvas)
+	GraphicsSettings.on_sharpness(canvas, canvas.queue_redraw)   # (a window made larger in the same shape moves nothing here, but has more pixels to draw the model in)
 	if map3d != null:
 		canvas.add_child(map3d)
 	left.add_child(_zoom_row(side))

@@ -344,6 +344,10 @@ static func validate() -> Array:
 			bad.append("sandbox.json: settings.%s must be a number of 0 or more" % k)
 	bad.append_array(GameLevels.validate())
 	bad.append_array(GameSmoke.validate())
+	for k in ["minimap_radius", "minimap_reads", "minimap_ms", "trip_warm_tiles", "trip_cells"]:
+		var v: Variant = (data()["view"] as Dictionary).get(k)
+		if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) <= 0.0:
+			bad.append("sandbox.json: view.%s must be a number above 0" % k)
 	var mm: Variant = data().get("minimap")
 	if typeof(mm) != TYPE_DICTIONARY:
 		bad.append("sandbox.json: minimap (the colours of a town's buildings, wall and gates) is missing")
@@ -384,6 +388,9 @@ static func level_of(a: Dictionary) -> int:
 	return int(a.get("level", 0))
 
 
+var spawn_asks := 0   # tiles whose land was asked for a creature so far (tests: the work of a step)
+
+
 ## Spawns the creatures the world has in the square round the heir and lets go of those far behind.
 func refresh() -> void:
 	if space != "world":
@@ -422,6 +429,7 @@ func refresh() -> void:
 		return   # a full crowd, or the breather after a fight: nothing new comes
 	var found: Array = []   # [roll, x, z, id]
 	var shut_now := GameWalls.shut_now(d)
+	var keep_roll := RandomNumberGenerator.new()
 	for dz in range(-radius, radius + 1):
 		for dx in range(-radius, radius + 1):
 			var x := heir.x + dx
@@ -431,13 +439,13 @@ func refresh() -> void:
 				continue
 			if Vector2(dx, dz).length() < safe:
 				continue
-			var id := GameSpawn.spawn_at(d, x, -1, z, 0, night)
-			if id == "":
-				continue
-			var keep_roll := RandomNumberGenerator.new()
-			keep_roll.seed = hash([d.seed_value, "spawn_share", x, z])
+			keep_roll.seed = hash([d.seed_value, "spawn_share", x, z])   # (the thinning first: it is a hash of the tile, and asking the land what it holds costs a hundred times as much)
 			var r := keep_roll.randf()
 			if r >= share:
+				continue
+			spawn_asks += 1
+			var id := GameSpawn.spawn_at(d, x, -1, z, 0, night)
+			if id == "":
 				continue
 			if not bool(GameBehaviour.params(id)["flier"]) and not GameBehaviour.ground_walkable(d, x, z, shut_now, true):
 				continue   # a ground creature does not start inside a tree, a wall or a building it could never walk out of
@@ -988,6 +996,8 @@ func name_at(fx: float, fz: float) -> Dictionary:
 			if str(c["id"]) == str(a["id"]):
 				def = c
 		consider.call("creature", str(def.get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a))
+	for a in GameHomeGuard.raiders(self):   # those come to raid the home, or a town of the house's
+		consider.call("raider", str(GameHomeGuard.named(self, a)["name"]), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a))
 	for a in companions:
 		var nm := ""
 		for m in d.party.members:

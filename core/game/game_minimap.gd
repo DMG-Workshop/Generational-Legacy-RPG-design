@@ -53,10 +53,15 @@ static func kinds(d: GameDynasty, cx: int, cz: int, radius: int) -> Array:
 	for z in range(cz - radius, cz + radius + 1):
 		var row: Array = []
 		for x in range(cx - radius, cx + radius + 1):
-			var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
-			row.append(built if built != "" else _standing(x, z, GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.tile(d, x, z)))))
+			row.append(kind_of(d, x, z))
 		rows.append(row)
 	return rows
+
+
+## The kind of one tile of the minimap.
+static func kind_of(d: GameDynasty, x: int, z: int) -> String:
+	var built := GameBuild.kind_at(d, x, GameBuild.SURFACE, z)
+	return built if built != "" else _standing(x, z, GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.ground(d, x, z))))
 
 
 ## Where the map pin is from a tile, for the minimap (`radius` tiles each way is its picture; the sandbox's `minimap_radius` when -1): {} for no pin,

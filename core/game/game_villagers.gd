@@ -10,12 +10,16 @@ const SpriteArtRef := preload("res://ui/play/sprite_art.gd")   # (only asked whe
 const PATH := "res://data/world/villagers.json"
 
 static var _cache: Dictionary = {}
+static var _ahead: Dictionary = {}   # the same key -> the trip being worked out a little at a time (`trip_ahead`): {ground, legs: "from>to" -> its search}
+static var _short := -1              # cells the searches of `trip_ahead` may still look at (-1: no limit: a trip asked for is worked out whole)
+static var _put_off := false         # it ran out in the middle of a way
 static var _trips: Dictionary = {}   # "seed|building|i" -> the day's trip (the way is worked out once)
 
 
 ## Lets the worked-out trips go (the towns were laid out again: GameTownPlan).
 static func reset_layout() -> void:
 	_trips = {}
+	_ahead = {}
 
 
 static func data() -> Dictionary:
@@ -173,6 +177,7 @@ static func job_of(b: Dictionary, i: int) -> Dictionary:
 ## each way), hours (the shift), work (the job's place: a service's name, "field" or "patrol")}, or {} when they stay in (no work to
 ## go to, a service person, or no way there). A service shift is spent inside the building, a field's standing in the field, and a
 ## patrol on foot along the streets.
+## The way is looked for on foot, up to some hundreds of milliseconds of it: `trip_ahead` works it out a little a frame before it is needed.
 static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 	if str(b["kind"]) != "house":
 		return {}
@@ -188,7 +193,9 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 		var id := str(residents(b)[i]["id"])
 		var from: Vector2i = b["door"]
 		var anchor := GameWorldGen.anchor(str(b["place"]))
-		var ground := GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false)
+		if not _ahead.has(key):
+			_ahead[key] = {"ground": GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false), "legs": {}}
+		var kept: Dictionary = _ahead[key]
 		var legs: Array = []   # the places the way runs through, after the home door
 		var work := str(job["work"])
 		if work == "field":
@@ -198,7 +205,9 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 				var spot := Vector2i(int(round(float(anchor["x"]) + cos(ang) * r)), int(round(float(anchor["z"]) + sin(ang) * r)))
 				if GameWorldGen.in_world(spot.x, spot.y):
 					legs = [spot]
-					if _route(ground, [from, spot], int(w["max_nodes"])).is_empty():
+					if _route(kept, [from, spot], int(w["max_nodes"])).is_empty():
+						if _put_off:
+							return {}   # (not known yet)
 						legs = []
 					else:
 						break
@@ -217,7 +226,9 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 		if not legs.is_empty():
 			var stops: Array = [from]
 			stops.append_array(legs)
-			var pts := _route(ground, stops, int(w["max_nodes"]))
+			var pts := _route(kept, stops, int(w["max_nodes"]))
+			if _put_off:
+				return {}
 			if not pts.is_empty():
 				var length := 0.0
 				for k in range(1, pts.size()):
@@ -230,16 +241,46 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 						hours = float(j["hours"])
 				trip = {"leave": leave, "back": leave + 2.0 * walk_h + hours, "path": pts, "length": length, "walk": walk_h, "hours": hours, "work": work}
 	_trips[key] = trip
+	_ahead.erase(key)
 	return trip
 
 
-## The points of the way through the `stops` (tiles; a way found by `GamePath` between each pair), or [] if one cannot be found.
-static func _route(ground: Dictionary, stops: Array, max_nodes: int) -> Array:
+## Works on the trip of resident `i` ahead of need, looking at no more than `cells` cells of the ways it runs: true once it is known (`trip_of`
+## then costs a lookup). The trip is the one `trip_of` finds, which takes it up from here if it is asked for first.
+static func trip_ahead(d: GameDynasty, b: Dictionary, i: int, cells: int) -> bool:
+	_short = maxi(1, cells)
+	_put_off = false
+	trip_of(d, b, i)
+	var done := not _put_off
+	_short = -1
+	_put_off = false
+	return done
+
+
+## The points of the way on foot through the `stops` (tiles) over a GamePath ground, looked for whole and at once; [] if there is none.
+static func way_through(ground: Dictionary, stops: Array, max_nodes: int) -> Array:
+	return _route({"ground": ground, "legs": {}}, stops, max_nodes)
+
+
+## The points of the way through the `stops` (tiles; a way found by `GamePath` between each pair), or [] if one cannot be found, or
+## (`_put_off`) not yet. `kept` holds the ground and the searches between the stops, begun or done.
+static func _route(kept: Dictionary, stops: Array, max_nodes: int) -> Array:
 	var pts: Array = []
 	for k in range(1, stops.size()):
 		var a: Vector2i = stops[k - 1]
 		var z: Vector2i = stops[k]
-		var found := GamePath.find(ground, Vector3i(a.x, GamePath.SURFACE, a.y), Vector3i(z.x, GamePath.SURFACE, z.y), "walker", max_nodes)
+		var leg := "%d,%d>%d,%d" % [a.x, a.y, z.x, z.y]
+		if not (kept["legs"] as Dictionary).has(leg):
+			kept["legs"][leg] = GamePath.Search.new(kept["ground"], Vector3i(a.x, GamePath.SURFACE, a.y), Vector3i(z.x, GamePath.SURFACE, z.y), GamePath.data()["movers"]["walker"], max_nodes)
+		var search: GamePath.Search = kept["legs"][leg]
+		var was := search.expanded
+		var over := search.advance(_short)
+		if _short >= 0:
+			_short = maxi(0, _short - (search.expanded - was))
+		if not over:
+			_put_off = true
+			return []
+		var found := search.result()
 		if not bool(found.get("found", false)):
 			return []
 		for c in found["path"]:

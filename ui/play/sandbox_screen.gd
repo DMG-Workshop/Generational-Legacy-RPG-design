@@ -140,6 +140,8 @@ var pause_closed_frame := -1   # the frame the pause screen was put away in: tha
 var toast: Control        # the toast layer over everything (Toast)
 var _walk_wait := 0.0
 var _greet_wait := 0.0
+var _hover := {}          # the raider under the pointer (GameHomeGuard.figures), named over it while it is there
+var _pointer := Vector2(-1, -1)   # where the mouse last was over the map (this screen's own pixels)
 var _name_tag := {}       # what a click just named: {text, point (tiles), until (msec)}; drawn over it for a moment
 var _hud_wait := 0.0       # seconds to the next refresh of the panes that show the heir and the ground
 var _use_when_there := false   # a double click on something out of reach: use it when the walk gets there
@@ -399,7 +401,10 @@ func _process(delta: float) -> void:
 	_refresh_status()
 	_update_camera(delta, stepped)
 	_sync_tiles()
+	if sb.space == "world" and not in_3d():   # (the 2.5D view asks as it lists its figures)
+		_warm_trips(Vector2(sb.heir) + cam, (Vector2(size.x, size.y - BAR) / (2.0 * _cell()) + Vector2(3, 3)).length())
 	SpriteArt.begin_batch()
+	_hover_raider()
 	_warm_frames()   # a creature that has just come into the world: its frames are made before the draw, never in it
 	SpriteArt.end_batch()
 	overlay.queue_redraw()
@@ -522,6 +527,8 @@ func _lift(key: String, cell: float) -> float:
 
 func _gui_input(event: InputEvent) -> void:
 	var area_size := Vector2(size.x, size.y - BAR)
+	if event is InputEventMouseMotion:
+		_pointer = (event as InputEventMouseMotion).position
 	fingers.home = TouchControls.home_for(area_size) if UiSettings.touch() else Vector2.INF   # a phone layout has its stick at rest where the thumb is
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
@@ -726,6 +733,10 @@ func _thing_menu(p: Vector2, area: Vector2, at: Vector2) -> void:
 		return
 	var point := _point_at(p, area)
 	var named := sb.name_at(point.x, point.y)
+	var raider := _raider_at(p, area)
+	if not raider.is_empty():
+		named = GameHomeGuard.named(sb, raider)
+		point = _raider_point(raider)
 	if selected_companion != "" and _send_selected(named, point):
 		return
 	var acts := sb.thing_actions(named)
@@ -769,6 +780,8 @@ func _thing_act(named: Dictionary, action: String, tile: Vector2i) -> void:
 				last_line = str(sb.tame(str(named.get("id", "")))["text"])
 		"dismount":
 			last_line = str(sb.dismount()["text"])
+		"stand":
+			_stand_with_guards()
 		"chop":
 			_chop_tree(named, tile)
 		"fish":
@@ -852,6 +865,9 @@ func _double_click(p: Vector2, area: Vector2) -> void:
 		return
 	var tile := _tile_under(p, area)
 	var named := sb.name_at(_point_at(p, area).x, _point_at(p, area).y)
+	if not _raider_at(p, area).is_empty() or str(named.get("kind", "")) == "raider":
+		_stand_with_guards()   # nothing to use on a raider: the way to have a hand in it is to stand with those who meet them
+		return
 	if named.is_empty():
 		_tap(p, area)   # bare ground: a double click only walks there, like a click
 		return
@@ -875,12 +891,97 @@ func _double_click(p: Vector2, area: Vector2) -> void:
 	queue_redraw()
 
 
+## The raider (GameHomeGuard.figures) whose picture is under a point of the map area, {} with none. In 2.5D the figure nearest the camera
+## there is asked (World3DView.pick_figure, whichever way the view is turned); from above it is the box `_paint_standing` draws it in, the
+## nearest the front first, unless somebody else is drawn in front of it there.
+func _raider_at(p: Vector2, area: Vector2) -> Dictionary:
+	if sb.standoff.is_empty() or p.y < 0.0 or p.y > area.y:
+		return {}
+	var best := {}
+	if in_3d():
+		var key := view3d.pick_figure(p)
+		for a in GameHomeGuard.raiders(sb):
+			if key == "c%s" % a["uid"]:
+				best = a
+		return best
+	var cell := _cell()
+	for a in GameHomeGuard.raiders(sb):
+		if tile_view.covered(floori(float(a["x"])), floori(float(a["z"]))):
+			continue
+		var tex: Texture2D = SpriteArt.creature(str(a["id"]))
+		var w := minf(tex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) if tex != null else 0.6
+		var h := w * float(tex.get_height()) / float(tex.get_width()) if tex != null else 0.6
+		var feet := (_raider_point(a) - Vector2(sb.heir) - cam) * cell + area * 0.5 + Vector2(0.0, cell * 0.3)
+		if Rect2(feet - Vector2(w * 0.5, h) * cell, Vector2(w, h) * cell).has_point(p) and (best.is_empty() or float(a["z"]) >= float(best["z"])):
+			best = a
+	if not best.is_empty():
+		var pt := _point_at(p, area)
+		var other := sb.name_at(pt.x, pt.y)
+		if str(other.get("kind", "")) in ["heir", "companion"] and pt.y > float(best["z"]):
+			return {}
+	return best
+
+
+## Where a raider is drawn, in tiles (it glides from tile to tile).
+func _raider_point(a: Dictionary) -> Vector2:
+	return _gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"]))
+
+
+## Names a raider over its head, with its level, and says in the status line who they are and what can be done.
+func _name_raider(a: Dictionary) -> void:
+	_name_tag = {"text": _named_text(GameHomeGuard.named(sb, a)), "point": _raider_point(a), "raider": str(a["uid"]), "until": Time.get_ticks_msec() + int(float(setting("name_seconds")) * 1000.0)}
+	last_line = GameHomeGuard.about(sb)
+	_refresh_status()
+	queue_redraw()
+
+
+## Walks the heir up beside the guard nearest them, out to meet the raiders.
+func _stand_with_guards() -> void:
+	var at := GameHomeGuard.nearest_guard(sb)
+	last_line = GameHomeGuard.about(sb)
+	if not GameWorldGen.is_nowhere(at) and maxi(absi(at.x - sb.heir.x), absi(at.y - sb.heir.y)) > 1:
+		var planned := sb.route_beside(at)
+		if planned["ok"]:
+			_walk_wait = 0.0
+		else:
+			last_line = str(planned["why"])
+	cam = Vector2.ZERO
+	_refresh_status()
+	queue_redraw()
+
+
+## The raider under the mouse while there are any (never on a touch screen, or with something over the map there).
+func _hover_raider() -> void:
+	_hover = {}
+	if sb.standoff.is_empty() or UiSettings.touch() or mode != "walk":
+		return
+	var over := get_viewport().gui_get_hovered_control()
+	if over == self or over == overlay or over == map:
+		_hover = _raider_at(_pointer - Vector2(0, BAR), Vector2(size.x, size.y - BAR))
+
+
+## The name over the raider under the pointer, and a named one's tag kept over them as they come on. `at` gives the screen point a tile's point is named at.
+func _paint_raider_name(c: Control, at: Callable) -> void:
+	if _name_tag.has("raider"):
+		for a in GameHomeGuard.raiders(sb):
+			if str(a["uid"]) == str(_name_tag["raider"]):
+				_name_tag["point"] = _raider_point(a)
+	if not _hover.is_empty() and str(_name_tag.get("raider", "")) != str(_hover["uid"]):
+		_paint_tag_at(c, at.call(_raider_point(_hover)), _named_text(GameHomeGuard.named(sb, _hover)))
+
+
 func _tap(p: Vector2, area: Vector2) -> void:
 	if p.y < 0.0 or p.y > area.y:
 		return
 	_use_when_there = false
 	var tile := _tile_under(p, area)
-	if mode == "walk" and not UiSettings.touch():   # with a mouse, a click on a thing names it, over it, and goes no further
+	var raider := _raider_at(p, area) if mode == "walk" else {}
+	if not raider.is_empty():   # one of those come to raid: who they are, and in a line what the heir can do about them
+		_name_raider(raider)
+		if not UiSettings.touch():
+			return
+		tile = Vector2i(_raider_point(raider).floor())   # (a tap walks to a creature, and so to a raider)
+	elif mode == "walk" and not UiSettings.touch():   # with a mouse, a click on a thing names it, over it, and goes no further
 		var point := _point_at(p, area)
 		var named := sb.name_at(point.x, point.y)
 		if not named.is_empty():
@@ -947,7 +1048,7 @@ func _send_selected(named: Dictionary, point: Vector2) -> bool:
 	var r: Dictionary
 	if named.is_empty():
 		r = sb.send_order(selected_companion, "stay", spot.x, spot.y)
-	elif str(named["kind"]) == "creature":
+	elif str(named["kind"]) in ["creature", "raider"]:
 		r = sb.send_order(selected_companion, "guard", float(point.x), float(point.y))
 	elif str(named["kind"]) == "heir":
 		r = sb.send_order(selected_companion, GameCompanions.FOLLOW, 0.0, 0.0)
@@ -2417,8 +2518,8 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 ## The towns' walkers (GameVillagers.walkers_near) need the daily trip of every resident of a town (GameVillagers.trip_of, a way
 ## GamePath finds, worked out the first time it is asked and kept): asked all at once, the first time a town came within the walkers'
 ## `radius` of `centre`, they took seconds in one frame (2.6 s in the 2.5D view, which sees further than the view from above, at the
-## family plot in the phone layout). So while a town is within `trip_warm_tiles` more than that, one more of its trips is worked out
-## each frame, ahead of need. It only reads (no die, nothing saved), and once a town's trips are all known it costs nothing.
+## family plot in the phone layout). So while a town is within `trip_warm_tiles` more than that, its trips are worked out one after
+## another ahead of need, `trip_cells` cells of the way looked at a frame (one way can be hundreds). It only reads (no die, nothing saved), and once a town's trips are all known it costs nothing.
 func _warm_trips(centre: Vector2, radius: float) -> void:
 	var d: GameDynasty = app.dynasty
 	var reach := radius + float(GameTown.setting("max_reach")) + float(setting("trip_warm_tiles"))
@@ -2436,8 +2537,8 @@ func _warm_trips(centre: Vector2, radius: float) -> void:
 				var key := "%s|%s|%d" % [tk, b["id"], i]
 				if _trips_warm.has(key):
 					continue
-				_trips_warm[key] = true
-				GameVillagers.trip_of(d, b, i)
+				if GameVillagers.trip_ahead(d, b, i, int(setting("trip_cells"))):
+					_trips_warm[key] = true
 				return
 		_trips_warm[tk] = true   # every trip of this town is known
 
@@ -2518,6 +2619,8 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	var cell: float = v.px_per_unit
 	for t in sb.route:
 		var rt: Vector2i = t
+		if not v.visible_tiles.has_point(rt):   # (a long way: the ground of the tiles off the screen is not asked for)
+			continue
 		c.draw_circle(origin + v.project(float(rt.x) + 0.5, float(rt.y) + 0.5, v.stand_y(float(rt.x) + 0.5, float(rt.y) + 0.5)), maxf(2.0, cell * 0.12), _rgb(colors["route"]))
 	if move_marker.active:
 		var mt := Vector2(move_marker.tile) + Vector2(0.5, 0.5)
@@ -2528,7 +2631,7 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2:
 		var at := _gpos(key, kind, x, z)
-		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")))
+		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")), _tag_font().y + 4.0)
 	_paint_bubbles(c)
 	if GameDungeons.is_dungeon(sb.space):
 		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
@@ -2548,12 +2651,13 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 		if house_preview:
 			var sz: Array = sb.house_sizes()[house_size]
 			_paint_cell_3d(c, origin, sb.house_rect(int(sz[0]), int(sz[1]), facing_dir.x, facing_dir.y), lift, Color(0.95, 0.85, 0.3, 0.9), false)
+	var name_at := func(pt: Vector2) -> Vector2: return origin + v.project(pt.x, pt.y, v.stand_y(pt.x, pt.y) + float(setting("figure_tiles"))) - Vector2(0, 6.0)
+	_paint_raider_name(c, name_at)
 	if not _name_tag.is_empty():
 		if int(_name_tag["until"]) < Time.get_ticks_msec():
 			_name_tag = {}
 		else:
-			var pt: Vector2 = _name_tag["point"]
-			_paint_tag_at(c, origin + v.project(pt.x, pt.y, v.stand_y(pt.x, pt.y) + float(setting("figure_tiles"))) - Vector2(0, 6.0), str(_name_tag["text"]))
+			_paint_tag_at(c, name_at.call(_name_tag["point"]), str(_name_tag["text"]))
 			queue_redraw()
 
 
@@ -2592,6 +2696,8 @@ func _paint(c: Control) -> void:
 	var outdoors := sb.space == "world"   # indoors none of the open world's route, creatures or companions is on this floor
 	for i in range(sb.route.size() if outdoors else 0):
 		var rp := origin + (Vector2(sb.route[i]) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+		if not Rect2(origin, area).grow(cell).has_point(rp):
+			continue
 		c.draw_circle(rp, maxf(2.0, cell * 0.12), _rgb(colors["route"]))
 	if outdoors and move_marker.active:
 		move_marker.paint(c, origin + (Vector2(move_marker.tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell, _rgb(colors["route"]))   # where a click walks to
@@ -2929,12 +3035,18 @@ static func band_color(id: String) -> Color:
 	return Kit.TEXT
 
 
+## A level tag's letters: their size, and how many pixels high a line of them is.
+func _tag_font() -> Vector2i:
+	var fs := clampi(int(round(11.0 * maxf(zoom, 0.8))), 10, 15)
+	return Vector2i(fs, ceili(ThemeDB.fallback_font.get_height(fs)))
+
+
 ## "Lv 12 =" over a creature, coloured by its band (grey, green, white, yellow, red for trivial to deadly) with the band's mark after it,
 ## so the colour is never the only cue, on a dark chip so it reads on any ground.
 func _paint_level_tag(c: Control, at: Vector2, a: Dictionary, cell: float) -> void:
 	var id := sb.con(GameSandbox.level_of(a))
 	var text := "Lv %s %s" % [GameText.num(GameSandbox.level_of(a)), GameLevels.mark(id)]
-	var fs := clampi(int(round(11.0 * maxf(zoom, 0.8))), 10, 15)
+	var fs := _tag_font().x
 	var font := ThemeDB.fallback_font
 	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var top := at + Vector2(0, -cell * 0.75)
@@ -2954,13 +3066,14 @@ func _paint_smoke(c: Control, origin: Vector2, area: Vector2, centre: Vector2, c
 
 ## What a click just named, over the thing for a moment.
 func _paint_name(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float) -> void:
+	var name_at := func(pt: Vector2) -> Vector2: return origin + (pt - Vector2(0.0, 0.5) - centre) * cell + area * 0.5 - Vector2(0, cell * 0.9)   # (over the middle of what was clicked)
+	_paint_raider_name(c, name_at)
 	if _name_tag.is_empty():
 		return
 	if int(_name_tag["until"]) < Time.get_ticks_msec():
 		_name_tag = {}
 		return
-	var at: Vector2 = origin + (Vector2(_name_tag["point"]) - Vector2(0.5, 0.5) - centre) * cell + area * 0.5 - Vector2(0, cell * 0.9)
-	_paint_tag_at(c, at, str(_name_tag["text"]))
+	_paint_tag_at(c, name_at.call(_name_tag["point"]), str(_name_tag["text"]))
 
 
 ## A name tag whose bottom middle is at `at`.
