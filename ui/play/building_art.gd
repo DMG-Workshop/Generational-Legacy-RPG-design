@@ -45,9 +45,16 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 	var def: Dictionary = data()["kinds"].get(kind, {})
 	if def.is_empty():
 		return img
-	if str(def.get("shape", "")) == "board":
-		_board(img)
-		return _outline(img)
+	match str(def.get("shape", "")):
+		"board":
+			_board(img)
+			return _outline(img)
+		"scaffold":
+			_scaffold(img)
+			return _outline(img)
+		"half_built":
+			_half_built(img)
+			return _outline(img)
 	var pal: Dictionary = def
 	if bool(def.get("styled", false)):
 		var styles: Array = data()["styles"]
@@ -241,11 +248,11 @@ static func _feature(img: Image, f: String, def: Dictionary, wall_d: Color, roof
 
 
 ## What a building looks like with its roof off, seen from above: planks, a wall round, its door, and the furniture of its kind
-## (`furniture` in buildings.json), laid out to its size (`w` by `h` tiles). Nobody is drawn in it. Null for the notice board, which
-## has no inside. Painted once and kept.
+## (`furniture` in buildings.json), laid out to its size (`w` by `h` tiles). Nobody is drawn in it. Null for the notice board and
+## a building still going up, which have no inside. Painted once and kept.
 static func inside(kind: String, style: int = 0, w: int = 3, h: int = 2) -> Texture2D:
 	var def: Dictionary = data()["kinds"].get(kind, {})
-	if def.is_empty() or str(def.get("shape", "")) == "board":
+	if def.is_empty() or str(def.get("shape", "")) != "":
 		return null
 	var k := "in:%s:%dx%d" % [kind, w, h]
 	if not _cache.has(k):
@@ -492,6 +499,73 @@ static func _board(img: Image) -> void:
 		_dot(img, n[0] + n[2] / 2, n[1], _col("flag"))
 
 
+## A building just begun (a family's settlement: GameSettle): the ground pegged out with sills, posts in them, a pole scaffold with one deck of
+## planks, a ladder and the timber waiting. The ground shows between.
+static func _scaffold(img: Image) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var wood := _col("wood")
+	var dark := _col("wood_dark")
+	var pale := _col("crate").lightened(0.2)
+	_r(img, 3, h - 6, w - 6, 4, _col("stone"))   # the footing
+	_r(img, 3, h - 3, w - 6, 1, _col("stone_dark"))
+	_r(img, 3, h - 9, w - 6, 3, wood)
+	_r(img, 3, h - 9, w - 6, 1, pale)
+	for x in range(4, w - 4, TILE):   # posts
+		_r(img, x, 12, 3, h - 18, wood)
+		_r(img, x, 12, 1, h - 18, pale)
+		_r(img, x + 2, 12, 1, h - 18, dark)
+	_r(img, w - 7, 12, 3, h - 18, wood)
+	_r(img, 2, h / 2, w - 4, 4, pale)   # the deck
+	_r(img, 2, h / 2 + 3, w - 4, 1, dark)
+	for x in range(8, w - 4, 9):
+		_r(img, x, h / 2, 1, 3, wood)
+	_r(img, 2, 18, w - 4, 2, dark)   # the rail over it
+	for i in h / 2 - 8:   # a brace
+		_r(img, 8 + i, h - 10 - i, 2, 2, dark)
+	var lx := w - 20
+	_r(img, lx, h / 2 - 6, 2, h / 2 + 3, pale)
+	_r(img, lx + 7, h / 2 - 6, 2, h / 2 + 3, pale)
+	for y in range(h / 2 - 3, h - 5, 5):
+		_r(img, lx + 2, y, 5, 1, pale)
+	for k in 3:   # logs waiting
+		_r(img, w / 2 - 10 + k * 3, h - 14 + (k % 2) * 3, 18, 3, wood)
+		_r(img, w / 2 - 10 + k * 3, h - 14 + (k % 2) * 3, 2, 3, pale)
+
+
+## The same half a year on: the walls stand to their plates, with the holes for the door and windows, and the rafters are bare.
+static func _half_built(img: Image) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var wood := _col("wood")
+	var dark := _col("wood_dark")
+	var pale := _col("crate").lightened(0.25)
+	var top := h / 2 - 2
+	_r(img, 3, top, w - 6, h - 2 - top, pale)
+	for y in range(top + 4, h - 4, 5):
+		_r(img, 3, y, w - 6, 1, wood)
+	for x in range(3, w - 4, TILE):
+		_r(img, x, top, 2, h - 2 - top, wood)
+	_r(img, w - 5, top, 2, h - 2 - top, wood)
+	_r(img, 3, h - 5, w - 6, 3, _col("stone"))
+	var dcx := (((w / TILE) - 1) / 2) * TILE + TILE / 2
+	_r(img, dcx - 6, h - 24, 12, 22, dark)
+	_r(img, dcx - 5, h - 23, 10, 21, dark.darkened(0.45))
+	for x in range(dcx % TILE + TILE - 5, w - 12, TILE * 2):
+		if absi(x + 5 - dcx) > TILE / 2 + 5:
+			_r(img, x, top + 7, 10, 9, dark)
+			_r(img, x + 1, top + 8, 8, 7, dark.darkened(0.45))
+	_r(img, 1, top - 2, w - 2, 3, wood)   # the plate
+	_r(img, 1, top - 2, w - 2, 1, pale)
+	_r(img, 3, 4, w - 6, 3, wood)   # the ridge
+	_r(img, 3, 4, w - 6, 1, pale)
+	for x in range(3, w - 4, 8):   # rafters
+		_r(img, x, 6, 2, top - 7, wood)
+		_r(img, x + 1, 6, 1, top - 7, dark)
+	_r(img, 3, 7, (w - 6) / 3, 5, _col("shutter").lerp(pale, 0.6))   # the first of the roof is on
+	_r(img, 3, 11, (w - 6) / 3, 1, dark)
+
+
 static func _outline(img: Image) -> Image:
 	var line := Color.html(str(data()["outline"]))
 	var out := img.duplicate()
@@ -551,7 +625,9 @@ static func validate() -> Array:
 	var features := ["chimney", "glow", "anvil", "cross", "round_window", "awning", "crate", "sign", "banner", "gold_trim", "lantern", "sign_icon", "barrels", "sails", "pole"]
 	for kind in dat["kinds"]:
 		var def: Dictionary = dat["kinds"][kind]
-		if str(def.get("shape", "")) == "board":
+		if str(def.get("shape", "")) != "":
+			if str(def["shape"]) not in ["board", "scaffold", "half_built"]:
+				bad.append("buildings.json: '%s' has the unknown shape '%s'" % [kind, def["shape"]])
 			continue
 		if not bool(def.get("styled", false)):
 			for part in ["roof", "wall"]:

@@ -25,11 +25,16 @@ static func _open(t: Vector2i) -> bool:
 	return not GameWalls.blocks(t.x, t.y) and not GameTown.blocks(t.x, t.y)
 
 
+static func _stand(world: Dictionary, t: Vector2i) -> bool:
+	return _open(t) and GameHomeGuard._height(world, t) != null
+
+
 ## Where a town's watch stands ({posts: [{at, dir}], round: [tiles in order]}), worked out once.
-static func spots(h: Dictionary) -> Dictionary:
+static func spots(h: Dictionary, d: GameDynasty = null) -> Dictionary:
 	var id := str(h["id"])
 	var gates := GameWalls.gates(id)
-	var key := "%s|%d|%s,%s" % [id, gates.size(), h["x"], h["z"]]
+	var own := h.has("site") and d != null
+	var key := "%s|%d|%s,%s|%d|%s" % [id, gates.size(), h["x"], h["z"], GameTown.own_mark(id), own]   # (a settlement grows: its watch gives way to a new building)
 	if _spots.has(key):
 		return _spots[key]
 	if _spots.size() > 40:
@@ -41,11 +46,16 @@ static func spots(h: Dictionary) -> Dictionary:
 			for g in gates:
 				if i < (g["posts"] as Array).size():
 					posts.append({"at": (g["posts"][i] as Vector2i) - (g["dir"] as Vector2i) * int(deep), "dir": g["dir"]})
+	var world := GamePath.world_ground(d) if own else {}
 	if gates.is_empty():
 		for i in 8:
 			var v := Vector2.from_angle(TAU * float(i * 3 % 8) / 8.0)
-			posts.append({"at": mid + Vector2i((v * GREEN).round()), "dir": Vector2i(v.round())})
-	var r := int(GameWatch.data()["drawn"]["square"])
+			for far in ([GREEN, GREEN + 1, GREEN - 1, GREEN + 2, GREEN - 2, GREEN + 3] if own else [GREEN]):   # (between the lots of a settlement, on ground one can stand on)
+				var t := mid + Vector2i((v * float(far)).round())
+				if not own or _stand(world, t):
+					posts.append({"at": t, "dir": Vector2i(v.round())})
+					break
+	var r := int(GameWatch.data()["drawn"]["square"]) if not own else 2   # (round the old stones: the green is kept clear of lots)
 	var ring: Array = []
 	for i in r * 2:
 		ring.append(mid + Vector2i(-r + i, -r))
@@ -55,7 +65,7 @@ static func spots(h: Dictionary) -> Dictionary:
 		ring.append(mid + Vector2i(r - i, r))
 	for i in r * 2:
 		ring.append(mid + Vector2i(-r, r - i))
-	_spots[key] = {"posts": posts.filter(func(p): return _open(p["at"])), "round": ring.filter(_open)}
+	_spots[key] = {"posts": posts.filter(func(p): return _open(p["at"])), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
 	return _spots[key]
 
 
@@ -66,7 +76,7 @@ static func posted(d: GameDynasty, h: Dictionary) -> Array:
 	var out: Array = []
 	if n <= 0:
 		return out
-	var s := spots(h)
+	var s := spots(h, d)
 	var ring: Array = s["round"]
 	var races: Array = GameVillagers.data()["races"].get(GameWalls.banner_of(str(h["id"])), ["human"])
 	var g := GameWatch.grade(int(GameWatch.of(h)["grade"]))
@@ -133,7 +143,7 @@ static func scars_in(d: GameDynasty, rect: Rect2i) -> Array:
 	if d.kingdom.is_empty():
 		return out
 	for h in GameKingdom.holdings(d):
-		if not GameWatch.scarred(d, h):
+		if not GameWatch.scarred(d, h) and not (h.has("site") and GameWatch.occupied(h)):   # (a settlement has no banner to lose: its doors stay boarded while it is held)
 			continue
 		var homes: Array = GameTown.buildings(str(h["id"])).filter(func(b): return str(b["kind"]) == "house")
 		homes.sort_custom(func(p, q): return hash("scar" + str(p["id"])) < hash("scar" + str(q["id"])))

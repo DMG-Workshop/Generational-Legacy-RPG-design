@@ -1898,7 +1898,7 @@ static func building_look(b: Dictionary) -> Dictionary:
 	var ch := h * T
 	var art: Image = BuildingArt.image(kind, int(b["style"]), w, h, ds)
 	var lay := BuildingArt.layout(kind, int(b["style"]), w, h, ds)
-	var board := str(BuildingArt.data()["kinds"].get(kind, {}).get("shape", "")) == "board"
+	var board := str(BuildingArt.data()["kinds"].get(kind, {}).get("shape", "")) != ""   # (or a building still going up)
 	var front := Rect2i(0, 0, cw, ch) if board else Rect2i(3, int(lay["roof_end"]), cw - 6, ch - 2 - int(lay["roof_end"]))
 	var big := maxi(w, h)
 	var plain := Image.create_empty(big * T, maxi(front.size.y, 8), false, Image.FORMAT_RGBA8)
@@ -1983,7 +1983,7 @@ static func wall_height(look: Dictionary, kind: String) -> float:
 ## wall; the other sides plain boards; the roof pitched along the building or hipped; the cut is the inside's floor and stub walls.
 func building_meshes(b: Dictionary) -> Dictionary:
 	var look := building_look(b)
-	var key := "%d|%s|%s|%d|%d|%d|%d" % [d.seed_value, str(b["id"]), str(look["key"]), int(b["x"]), int(b["z"]), org.x, org.y]   # (drawn where it stands, at the origin it was made for)
+	var key := "%d|%s|%s|%d|%d|%d|%d|%s" % [d.seed_value, str(b["id"]), str(look["key"]), int(b["x"]), int(b["z"]), org.x, org.y, "d" if bool(b.get("dark", false)) else ""]   # (drawn where it stands, at the origin it was made for)
 	if not _bmeshes.has(key):
 		_bmeshes[key] = _building_meshes(b, look)   # (a pure function of the seed and the building: made once, shared by every view)
 	return _bmeshes[key]
@@ -1999,6 +1999,16 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	var x1 := x0 + float(w)
 	var z1 := z0 + float(h)
 	var base := float(column(d.seed_value, int(b["x"]) + w / 2, int(b["z"]) + h - 1)["top"])
+	var foot := base
+	var sill := base   # the ground before the door
+	if bool(b.get("own", false)):   # (in a settlement of the family's the ground is left as it lies: level with its highest tile, on a footing down to the lowest)
+		sill = float(column(d.seed_value, (b["door"] as Vector2i).x, (b["door"] as Vector2i).y)["top"])
+		base = maxf(base, sill)
+		for bz in h:
+			for bx in w:
+				var ct := float(column(d.seed_value, int(b["x"]) + bx, int(b["z"]) + bz)["top"])
+				base = maxf(base, ct)
+				foot = minf(foot, ct)
 	var wall_h := wall_height(look, kind)
 	var top := base + wall_h
 	var out := {"id": str(b["id"]), "kind": kind, "rect": Rect2i(int(b["x"]), int(b["z"]), w, h), "base": base, "top": top, "ridge": top, "look": look,
@@ -2008,6 +2018,12 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var zc := z0 + float(h) * 0.5
+		if str(BuildingArt.data()["kinds"][kind]["shape"]) != "board":   # one still going up: its frame seen from every side, the ground between
+			_footing(st, white, x0, z0, x1, z1, minf(foot, sill), base)
+			for f in [[Vector2i(0, 1), x0, z1, x1, z1, 1.0], [Vector2i(0, -1), x0, z0, x1, z0, 0.75], [Vector2i(1, 0), x1, z0, x1, z1, 0.88], [Vector2i(-1, 0), x0, z0, x0, z1, 0.88]]:
+				_vface(st, f[0], f[1], f[2], f[3], f[4], base, top, look["front"], Color(f[5], f[5], f[5]))
+			out["walls"] = st.commit()
+			return out
 		_vface(st, Vector2i(0, 1), x0, zc, x1, zc, base, base + wall_h, look["front"], Color.WHITE)
 		_vface(st, Vector2i(0, -1), x0, zc - 0.02, x1, zc - 0.02, base, base + wall_h, look["front"], Color(0.8, 0.8, 0.8))
 		out["walls"] = st.commit()
@@ -2017,6 +2033,8 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var plain: Rect2 = look["plain"]
 	var pw := plain.size.x / float(maxi(w, h))   # one tile of the plain wall
+	_footing(walls, white, x0, z0, x1, z1, minf(foot, sill), base)
+	_steps(walls, white, x0 + float((w - 1) / 2), z1, sill, base)
 	_vface(walls, Vector2i(0, 1), x0, z1, x1, z1, base, top, look["front"], Color.WHITE)
 	_vface(walls, Vector2i(0, -1), x0, z0, x1, z0, base, top, Rect2(plain.position, Vector2(pw * w, plain.size.y)), Color.WHITE)
 	_vface(walls, Vector2i(1, 0), x1, z0, x1, z1, base, top, Rect2(plain.position, Vector2(pw * h, plain.size.y)), Color.WHITE)
@@ -2033,6 +2051,8 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	var cut := SurfaceTool.new()
 	cut.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fy := base + float(bd["floor_lift"])
+	_footing(cut, white, x0, z0, x1, z1, minf(foot, sill), base)
+	_steps(cut, white, x0 + float((w - 1) / 2), z1, sill, base)
 	_tquad(cut, [Vector3(x0, fy, z0), Vector3(x1, fy, z0), Vector3(x1, fy, z1), Vector3(x0, fy, z1)], _corners(look["inside"]), Vector3.UP, Color.WHITE)
 	var stub := minf(float(bd["cut_tiles"]), wall_h)
 	var e := 0.03
@@ -2048,7 +2068,7 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	var gd: Dictionary = setting("glow")
 	var lay: Dictionary = look["lay"]
 	var rects: Array = []
-	for wr in lay["windows"]:
+	for wr in lay["windows"] if not bool(b.get("dark", false)) else []:   # (dark: nobody lives in it yet)
 		rects.append([wr, _rgb(gd["window"])])
 	if (BuildingArt.data()["kinds"].get(kind, {}).get("features", []) as Array).has("glow"):
 		rects.append([Rect2i(int(lay["dcx"]) - int(lay["dw"]) / 2, int(lay["dy"]), int(lay["dw"]), int(lay["dh"])), _rgb(gd["door"])])
@@ -2063,6 +2083,26 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	if int(out["glows"]) > 0:
 		out["glow"] = glow.commit()
 	return out
+
+
+## The stones under a building from its lowest ground up to its floor (nothing where the ground is level).
+static func _footing(st: SurfaceTool, white: Rect2, x0: float, z0: float, x1: float, z1: float, lo: float, hi: float) -> void:
+	if hi - lo < 0.01:
+		return
+	var c := _rgb(setting("buildings")["footing"])
+	_vface(st, Vector2i(0, 1), x0, z1, x1, z1, lo, hi, white, c)
+	_vface(st, Vector2i(0, -1), x0, z0, x1, z0, lo, hi, white, c)
+	_vface(st, Vector2i(1, 0), x1, z0, x1, z1, lo, hi, white, c)
+	_vface(st, Vector2i(-1, 0), x0, z0, x0, z1, lo, hi, white, c)
+
+
+## The steps up to a door that lies higher than the ground before it (none where it is level), on the doorstep's own tile.
+static func _steps(st: SurfaceTool, white: Rect2, x: float, z: float, lo: float, hi: float) -> void:
+	if hi - lo < 0.01:
+		return
+	var c := _rgb(setting("buildings")["footing"]).lightened(0.12)
+	for i in 3:
+		_tbox(st, Vector3(x + 0.05, lo, z), Vector3(x + 0.95, hi - (hi - lo) * 0.25 * float(i + 1), z + 0.28 * float(i + 1)), white, c.darkened(0.06 * float(i)))
 
 
 ## The world x of a column of pixels of a building's picture on its front (the front is the picture's wall, stretched to the width).

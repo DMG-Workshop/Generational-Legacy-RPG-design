@@ -2,16 +2,21 @@
 ## holds (a card each, its buttons behind Manage), and the towns being courted. It draws what GameKingdom reads and calls its actions; it
 ## computes nothing. A button that cannot be used now is disabled, with its reason as text under it.
 ## `place` is the id of the town the heir stands in ("" in none), given by whoever opens the panel: the open world knows it, and in the text
-## game it is GameKingdom.place_in. A later stage adds a section to each card with a `row(panel, holding)` of its own (GameKingdom.PARTS).
+## game it is GameKingdom.place_in. A later stage adds a section to each card with a `row(panel, holding)` of its own (GameKingdom.PARTS); a
+## settlement's is settle_rows.gd's, and so is the section for a ruin that could be raised (`site`).
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
+const SettlePanel := preload("res://ui/play/settle_rows.gd")
 const Watch := preload("res://ui/play/kingdom_watch.gd")
 const SECTIONS: Array = [Watch]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
 
 var dynasty: GameDynasty
 var on_change: Callable
 var place := "?"        # "?": nobody said, so the text game's own
+var site := ""           # the ruin the heir stands by, when a town could be raised there (its landmark id: settle_rows.gd)
+var settle := {}        # what is being decided about it
+var sandbox: GameSandbox   # the open world the panel is over, null in the text game
 var _body: VBoxContainer
 var _open := ""         # the holding whose buttons are shown
 var _asking := ""       # what is asked before it is done: "charter", "drop:<id>" or "give_up:<id>"
@@ -37,6 +42,9 @@ func _ready() -> void:
 		_open = str(GameKingdom.holdings(dynasty)[0]["id"])
 	elif GameKingdom.holds(dynasty, place):
 		_open = place
+	if site != "" and GameKingdom.holds(dynasty, GameSettle.id_of(GameWildsSites.get_landmark(dynasty, site))):   # (the old stones of a place already raised)
+		_open = GameSettle.id_of(GameWildsSites.get_landmark(dynasty, site))
+		site = ""
 	_build()
 
 
@@ -56,7 +64,9 @@ func _build() -> void:
 	Kit.clear(_body)
 	var d := dynasty
 	if d.state == "life" and d.heir != null:
-		if not GameKingdom.holds(d, place):
+		if site != "" and not GameKingdom.holds(d, place):
+			SettlePanel.offer(self)
+		elif not GameKingdom.holds(d, place):
 			_here()
 		_held()
 		_courted()
@@ -151,7 +161,7 @@ func _card(h: Dictionary) -> void:
 	head.name = "Card_" + key
 	head.add_theme_constant_override("separation", 8)
 	_body.add_child(head)
-	var l := _wrapped(Kit.label(_t("card_line", {"town": h["name"], "homes": GameText.num(int(h["homes"])), "year": GameText.num(int(h["since"]))}), 16))
+	var l := _wrapped(Kit.label(SettlePanel.title(d, h) if h.has("site") else _t("card_line", {"town": h["name"], "homes": GameText.num(int(h["homes"])), "year": GameText.num(int(h["since"]))}), 16))
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(l)
 	if GameWatch.occupied(h):   # (held against the house: there is nothing to manage but winning it back)
@@ -161,9 +171,9 @@ func _card(h: Dictionary) -> void:
 	mb.name = "Manage_" + key
 	mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(mb)
-	var left := GameKingdom.dues(d, h) - GameKingdom.reeve(d)
+	var left := GameKingdom.dues(d, h) - GameKingdom.reeve_of(d, h)
 	_line(_t("card_order", {"n": GameText.num(int(h["order"])), "word": GameKingdom.order_word(int(h["order"])), "next": GameText.num(GameKingdom.order_after(d, h))}))
-	_line(_t("card_money", {"gross": GameText.num(GameKingdom.dues(d, h)), "reeve": GameText.num(GameKingdom.reeve(d)), "heir": d.heir.name,
+	_line(SettlePanel.money(d, h) if GameSettle.no_reeve(h) else _t("card_money", {"gross": GameText.num(GameKingdom.dues(d, h)), "reeve": GameText.num(GameKingdom.reeve(d)), "heir": d.heir.name,
 		"share": _t("share_none") if int(h["share"]) == 0 or left <= 0 else _t("share_some", {"pct": GameText.num(int(h["share"]))})}))
 	_line(_t("card_chest", {"gold": GameText.num(int(h["chest"])), "town": h["name"]}))
 	if not GameKingdom.watched(d, h):
@@ -173,6 +183,7 @@ func _card(h: Dictionary) -> void:
 		var w := _wrapped(Kit.label(warn, 15, Kit.bad()))
 		w.name = "Warning_" + key
 		_body.add_child(w)
+	SettlePanel.row(self, h)   # (a settlement's homes and people: nothing for a chartered town)
 	for p in GameKingdom.PARTS + SECTIONS:   # the later stages' sections
 		if (p as Script).get_script_method_list().any(func(m): return str(m["name"]) == "row"):
 			p.row(self, h)
@@ -184,8 +195,9 @@ func _buttons(h: Dictionary, key: String) -> void:
 	var d := dynasty
 	var id := str(h["id"])
 	if _asking == "give_up:" + id:
-		_ask(_t("give_up_ask", {"town": h["name"], "gold": GameText.num(GameKingdom.refund(h)), "paid": GameText.num(int(h["paid"]))}), func(): _asking = ""; _act(GameKingdom.give_up(d, id)), "GiveUp_" + key)
+		_ask(GameKingdom.worded(h, "give_up_ask", {"town": h["name"], "gold": GameText.num(GameKingdom.refund(h)), "paid": GameText.num(int(h["paid"]))}), func(): _asking = ""; _act(GameKingdom.give_up(d, id)), "GiveUp_" + key)
 		return
+	SettlePanel.orders(self, h, key)
 	_reason(_t("tax_row"))
 	var taxes := _flow("Tax_" + key)
 	for t in GameKingdom.data()["tax"]:
@@ -201,7 +213,7 @@ func _buttons(h: Dictionary, key: String) -> void:
 		_reason(_t("feast_chest" if GameKingdom.chest_pays(d, h) else "feast_purse", {"heir": d.heir.name}))
 	_button(_t("put", {"gold": GameText.num(GameKingdom.chest_gold(d))}), func(): _act(GameKingdom.put_in(d, id)), GameKingdom.put_error(d, id), "Put_" + key)
 	_reason(_t("put_tip"))
-	_button(_t("give_up"), func(): _ask_first("give_up:" + id), GameKingdom.shut_error(d, h), "GiveUp_" + key)
+	_button(GameKingdom.worded(h, "give_up", {}), func(): _ask_first("give_up:" + id), GameKingdom.shut_error(d, h), "GiveUp_" + key)
 
 
 func _manage(id: String) -> void:

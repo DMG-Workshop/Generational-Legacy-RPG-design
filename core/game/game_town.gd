@@ -13,6 +13,8 @@ static var _index: Dictionary = {}   # "x,z" -> index into _all, for each tile o
 static var _far: Dictionary = {}     # a far town's place id -> its {rect: Rect2i (its ground), buildings: Array} (GameFarPlaces; runtime, never saved)
 static var _far_index: Dictionary = {}   # GameWorldGen.tile_key of a tile of a far body -> the building
 static var _streets: Dictionary = {}     # GameWorldGen.tile_key -> true: a planned town's streets, squares and lanes (GameTownPlan; none for the authored towns)
+static var _own: Dictionary = {}      # the family's settlements (GameSettle.sync; runtime, never saved): place id -> {rect, buildings, lanes (Vector2i -> true), mark}
+static var _own_index: Dictionary = {}   # GameWorldGen.tile_key of a tile of one of their bodies -> the building
 static var _far_streets: Dictionary = {} # a far town's place id -> [tile keys of its streets]
 
 
@@ -70,6 +72,8 @@ static func street_at(x: int, z: int) -> bool:
 static func buildings(place_id: String) -> Array:
 	if _far.has(place_id):
 		return _far[place_id]["buildings"]
+	if _own.has(place_id):
+		return _own[place_id]["buildings"]
 	var out: Array = []
 	for b in all():
 		if str(b["place"]) == place_id:
@@ -149,7 +153,7 @@ static func _add(place: String, kind: String, x: int, z: int, w: int, h: int, do
 ## Whether a tile is inside a building (a walker cannot stand there).
 static func blocks(x: int, z: int) -> bool:
 	all()
-	return _index.has("%d,%d" % [x, z]) or (not _far_index.is_empty() and _far_index.has(GameWorldGen.tile_key(x, z)))
+	return _index.has("%d,%d" % [x, z]) or (not _far_index.is_empty() and _far_index.has(GameWorldGen.tile_key(x, z))) or (not _own_index.is_empty() and _own_index.has(GameWorldGen.tile_key(x, z)))
 
 
 ## The building a tile is inside, or {}.
@@ -158,24 +162,25 @@ static func at(x: int, z: int) -> Dictionary:
 	var i: Variant = _index.get("%d,%d" % [x, z])
 	if i != null:
 		return _all[int(i)]
-	if not _far_index.is_empty():
-		return _far_index.get(GameWorldGen.tile_key(x, z), {})
-	return {}
+	if not _far_index.is_empty() and _far_index.has(GameWorldGen.tile_key(x, z)):
+		return _far_index[GameWorldGen.tile_key(x, z)]
+	return _own_index.get(GameWorldGen.tile_key(x, z), {}) if not _own_index.is_empty() else {}
 
 
-## The buildings with a tile inside the rectangle (tiles; position and size), the far towns' too.
+## The buildings with a tile inside the rectangle (tiles; position and size), the far towns' and the family's settlements' too.
 static func in_rect(rect: Rect2i) -> Array:
 	var out: Array = []
 	for b in all():
 		if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
 			out.append(b)
-	for id in _far:
-		var t: Dictionary = _far[id]
-		if not (t["rect"] as Rect2i).intersects(rect):
-			continue
-		for b in t["buildings"]:
-			if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
-				out.append(b)
+	for towns in [_far, _own]:
+		for id in towns:
+			var t: Dictionary = towns[id]
+			if not (t["rect"] as Rect2i).intersects(rect):
+				continue
+			for b in t["buildings"]:
+				if Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])).intersects(rect):
+					out.append(b)
 	return out
 
 
@@ -268,6 +273,70 @@ static func far_buildings(place: String) -> Array:
 
 static func far_count() -> int:
 	return _far.size()
+
+
+# ---------------------------------------------------------------- the family's settlements
+
+## What stands in a settlement of the family's (GameSettle.sync), in place of what stood there before: its buildings as the others are, with
+## `own` true, and the worn ground of its lanes. `mark` is kept for whoever fills it, to know what it holds. Runtime only.
+static func add_own(place: String, list: Array, lanes: Dictionary, mark: int) -> void:
+	remove_own(place)
+	var rect := Rect2i()
+	for b in list:
+		var r := Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))
+		rect = r if rect.size == Vector2i.ZERO else rect.merge(r)
+		for dz in r.size.y:
+			for dx in r.size.x:
+				_own_index[GameWorldGen.tile_key(r.position.x + dx, r.position.y + dz)] = b
+	_own[place] = {"rect": rect.grow(1), "buildings": list, "lanes": lanes, "mark": mark}
+
+
+static func remove_own(place: String) -> void:
+	for b in _own.get(place, {}).get("buildings", []):
+		for dz in int(b["h"]):
+			for dx in int(b["w"]):
+				_own_index.erase(GameWorldGen.tile_key(int(b["x"]) + dx, int(b["z"]) + dz))
+	_own.erase(place)
+
+
+static func own_places() -> Array:
+	return _own.keys()
+
+
+static func own_count() -> int:
+	return _own.size()
+
+
+static func own_mark(place: String) -> int:
+	return int(_own.get(place, {}).get("mark", 0))
+
+
+static func own_at(x: int, z: int) -> bool:
+	return not _own_index.is_empty() and _own_index.has(GameWorldGen.tile_key(x, z))
+
+
+## Whether a settlement's ground lies near a rectangle of tiles (a chunk asks once before it asks for its lanes).
+static func own_near(rect: Rect2i) -> bool:
+	for id in _own:
+		if (_own[id]["rect"] as Rect2i).grow(4).intersects(rect):
+			return true
+	return false
+
+
+## Which of a lane tile's four neighbours are lane or doorstep too (N 1, E 2, S 4, W 8), -1 for a tile that is no lane.
+static func own_lane(x: int, z: int) -> int:
+	for id in _own:
+		var lanes: Dictionary = _own[id]["lanes"]
+		if not lanes.has(Vector2i(x, z)):
+			continue
+		var m := 0
+		var bit := 1
+		for o in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+			if lanes.has(Vector2i(x, z) + o):
+				m |= bit
+			bit <<= 1
+		return m
+	return -1
 
 
 static func clear_far() -> void:

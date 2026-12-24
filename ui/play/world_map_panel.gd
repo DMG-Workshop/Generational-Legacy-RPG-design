@@ -335,10 +335,10 @@ class MapCanvas extends Control:
 			var at := _mark(m)
 			if not _near_screen(at):
 				continue
-			if not v.is_home() and v.zoom < 2.0 and v.tile_span() >= 20000.0 and str(m["kind"]) not in ["town", "city"]:
+			if not v.is_home() and v.zoom < 2.0 and v.tile_span() >= 20000.0 and str(m["kind"]) not in ["town", "city", GameSettle.KIND]:
 				continue   # (a window of the whole land: the home map is a dot, only its towns)
 			var kind := str(m["kind"])
-			if kind == "town":
+			if kind == "town" or kind == GameSettle.KIND:
 				_house(at, mpx, ink)
 			elif kind == "city":
 				_castle(at, mpx, ink)
@@ -457,7 +457,7 @@ class MapCanvas extends Control:
 				continue
 			var kind := str(m["kind"])
 			var visited := bool(m["visited"])
-			if kind == "town":
+			if kind == "town" or kind == GameSettle.KIND:
 				_house(at, mpx, ink)
 				if GameKingdom.holds(panel.dynasty, str(m["id"])):
 					KingdomArt.mark(self, panel.dynasty, str(m["id"]), at + Vector2(0, -mpx * 1.15), mpx)
@@ -1361,7 +1361,7 @@ func _chart_far(b: Vector2i) -> void:
 func _held_line(col: Control, id: String) -> void:
 	var h := GameKingdom.holding(dynasty, id)
 	if not h.is_empty():
-		_line(col, GameKingdom.text("map_note", {"order": GameText.num(int(h["order"])), "word": GameKingdom.order_word(int(h["order"]))}), "CardHeld", 15, Kit.TEXT)
+		_line(col, GameKingdom.worded(h, "map_note", {"order": GameText.num(int(h["order"])), "word": GameKingdom.order_word(int(h["order"])), "homes": GameText.num(int(h["homes"])), "tier": GameSettle.tier(int(h["homes"]))["name"]}), "CardHeld", 15, Kit.TEXT)
 		var more := GameWatch.map_note(dynasty, h)   # a host gathering against it, or holding it
 		if more != "":
 			_line(col, more, "CardThreat", 15, Kit.bad())

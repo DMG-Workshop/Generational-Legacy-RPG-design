@@ -24,6 +24,7 @@ const PLACE_KINDS := ["area", "interior"]
 static var _cache: Dictionary = {}
 static var _spaces: Dictionary = {}   # id -> record
 static var _order: Array = []
+static var _own: Dictionary = {}   # the grounds of the family's settlements (GameSettle.sync; runtime, never saved): id -> space
 static var _far: Dictionary = {}       # id -> record of a space of a town of the far world (GameFarPlaces): never in `ids()`, never saved
 static var _far_doors: Dictionary = {} # tile_key of a far interior's door tile on the open world -> its id
 static var _doors: Dictionary = {}     # the same for the authored interiors (the first of an id order wins), built when first asked
@@ -171,7 +172,7 @@ static func ids() -> Array:
 
 static func has(id: String) -> bool:
 	_build()
-	return _spaces.has(id) or _far.has(id)
+	return _spaces.has(id) or _far.has(id) or _own.has(id)
 
 
 ## A space: {id, kind (world, area, interior, underworld or realm), name, parent, place, door: {space, x, z}, radius,
@@ -179,7 +180,7 @@ static func has(id: String) -> bool:
 static func space(id: String) -> Dictionary:
 	_build()
 	var far: Variant = _far.get(id)
-	return far if far != null else _spaces.get(id, {})
+	return far if far != null else _spaces.get(id, _own.get(id, {}))
 
 
 static func kind(id: String) -> String:
@@ -265,7 +266,30 @@ static func at_tile(x: int, z: int) -> String:
 				var id := root_id() + "/" + str(a["id"])
 				if _far.has(id):
 					return id
+	if best == root_id() and not _own.is_empty():
+		for id in _own:   # a settlement of the family's (never near a town: GameSettle.place_error)
+			var o: Dictionary = _own[id]
+			if Vector2(x - int(o["door"]["x"]), z - int(o["door"]["z"])).length() <= float(o["radius"]):
+				return id
 	return best
+
+
+## Opens the ground of a settlement of the family's (GameSettle.sync): an `area` with its own name. `calm`: no creature appears on it.
+## Runtime only: not in `ids()`, never saved, and a far town's in every other way (`far`: no place of the text game).
+static func add_own(place: String, name: String, x: int, z: int, radius: int, calm: bool) -> void:
+	_build()
+	var id := root_id() + "/" + place
+	_own[id] = {"id": id, "kind": "area", "name": name, "parent": root_id(), "place": place, "door": {"space": root_id(), "x": x, "z": z}, "radius": radius,
+		"layout": "", "far": true, "own": true, "calm": calm}
+
+
+static func remove_own(place: String) -> void:
+	_own.erase(root_id() + "/" + place)
+
+
+## Whether creatures appear on the ground of an area all the same: a camp of the family's, too few people yet to keep them off.
+static func open_ground(id: String) -> bool:
+	return not _own.is_empty() and _own.has(id) and not bool(_own[id]["calm"])
 
 
 ## Whether a tile is inside the wall of a town laid out by its plan (GameTownPlan): a plan's wall may reach a few tiles past the town's

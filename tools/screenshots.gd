@@ -18,6 +18,7 @@ const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const World3DDungeon := preload("res://ui/play/world3d_dungeon.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
+const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const Diff := preload("res://tools/screenshot_diff.gd")
 const ShopPanel := preload("res://ui/play/shop_panel.gd")
 const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
@@ -70,9 +71,12 @@ const SHOTS := [
 	["gate_held", DESKTOP, false, "held:gate"],
 	["gate_host", DESKTOP, false, "host:gate"],
 	["cave_mouth", DESKTOP, false, "mouth"],
+	["settlement", DESKTOP, false, "settle:village"],
+	["settle_offer", DESKTOP, false, "settle:offer"],
 	["town_25d", DESKTOP, false, "world25d"],
 	["gate_25d", DESKTOP, false, "world25d_gate"],
 	["river_25d", DESKTOP, false, "world25d_river"],
+	["settlement_25d", DESKTOP, false, "world25d_settle:village"],
 	["far_town", DESKTOP, false, "far_town"],
 	["old_save_town", DESKTOP, false, "oldsave:town"],
 	["old_save_gate", DESKTOP, false, "oldsave:gate"],
@@ -101,6 +105,19 @@ const SHOTS := [
 const LOOK_SHOTS := [
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
+	["settle_offer_phone", PHONE, true, "settle:offer"],
+	["settle_card", DESKTOP, false, "settle:card"],
+	["settle_begun", DESKTOP, false, "settle:begun"],
+	["settle_begun_25d", DESKTOP, false, "world25d_settle:begun"],
+	["settle_half", DESKTOP, false, "settle:half"],
+	["settle_half_25d", DESKTOP, false, "world25d_settle:half"],
+	["settle_night", DESKTOP, false, "settle:night"],
+	["settle_night_25d", DESKTOP, false, "world25d_settle:night"],
+	["settle_map", DESKTOP, false, "settle:map"],
+	["settle_watch", DESKTOP, false, "settle:watch"],
+	["settle_watch_25d", DESKTOP, false, "world25d_settle:watch"],
+	["settle_held", DESKTOP, false, "settle:held"],
+	["settle_held_25d", DESKTOP, false, "world25d_settle:held"],
 	["kingdom_watch_phone", PHONE, true, "told:kingdom"],
 	["gate_held_25d", DESKTOP, false, "held:world25d_gate"],
 	["gate_host_25d", DESKTOP, false, "host:world25d_gate"],
@@ -304,6 +321,10 @@ func _run() -> void:
 	TouchHint.finger = false
 	LessonOffer.enabled = false   # no advisor's offer in a stored image
 	UiSettings.set_access("reduced_motion", true)
+	# Every sprite a texture of its own here (a page too small for any), not a place on a page shared with those drawn before it: at a scale that is no whole
+	# number a pixel can fall on the very edge between two of a sprite's, and its place on the page then decides which it shows, so a picture would hang on the
+	# pictures drawn before it. (The shared pages are test_game_art_style's.)
+	SpriteArt._atlas = TextureAtlas.new(16, 0)
 	var made: Array = []
 	var screen := DisplayServer.screen_get_size()
 	for shot in (STORE_SHOTS if mode == "store" else SHOTS + (LOOK_SHOTS if mode == "render" and not names.is_empty() else [])):
@@ -529,6 +550,9 @@ func _screen(what: String) -> void:
 		return
 	if what.begins_with("world25d_mine:"):   # (look-only) a mine in 2.5D: `world25d_mine:<levels down>`, tunnels cut east from the way down
 		await _mine(int(what.get_slice(":", 1)))
+		return
+	if what.begins_with("settle:") or what.begins_with("world25d_settle:"):   # a ruin the house has raised (GameSettle), or could: `settle:<stage>`
+		await _settlement(what.get_slice(":", 1))
 		return
 	if what.begins_with("interior:"):
 		await _interior(what)
@@ -1133,6 +1157,97 @@ func _dead_wait(town: String) -> void:
 
 
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
+## The house's own settlement at a ruin of its world, from above or in 2.5D: `begun` (scaffolding), `half` (the walls up, the roofs bare), `village` (nine homes, two
+## of them waiting for people, the settlers' cart on the green), `night`, `card` (its card in the Kingdom panel), `map`, or `watch` (its guards about), `held` (by a host), or `offer` (the panel at the ruin before
+## anything is raised, the ground paced out). Look-only: ruin=N takes another ruin, slope=2 one with a lot two steps high, zoom=Z.
+func _settlement(stage: String) -> void:
+	var n := int(_arg("ruin", "0"))
+	var lm := {}
+	var mid := GameWorldGen.home_bounds().get_center()
+	for l in GameWildsSites.within(d, float(mid.x), float(mid.y), 320.0):
+		if str(l["kind"]) != "ruin" or GameSettle.place_error(d, l) != "":
+			continue
+		var found := GameSettle.survey(d, l)
+		var steep: bool = (found["lots"] as Array).any(func(q): return _rise(q) >= 2)
+		if (found["lots"] as Array).size() < 11 or (steep != (_arg("slope", "") == "2")):
+			continue
+		n -= 1
+		if n < 0:
+			lm = l
+			break
+	var id := str(lm["id"])
+	d.wilds["found"] = [id]
+	d.wilds["used"] = {id: {"gen": d.gen, "n": 1}}
+	d.wilds["cleared"] = {id: d.gen}
+	d.heir.gold = 5000
+	GameCraft.add_material(d, "oak", 60)
+	GameCraft.add_material(d, "stone", 60)
+	if stage != "offer":
+		GameSettle.raise_hall(d, lm, "Stonewick")
+		var h := GameKingdom.holding(d, GameSettle.id_of(lm))
+		d.world.year = floorf(d.world.year) + (0.7 if stage == "half" else 0.1)
+		var y := int(floorf(d.world.year))
+		var lots: Array = h["site"]["lots"]
+		var going: bool = stage in ["begun", "half"]
+		lots[0][5] = y + (1 if going else 0)
+		for i in range(1, 3 if going else 11):
+			lots[i][4] = "house"
+			lots[i][5] = y + (1 if going or i == 10 else 0)
+		h["homes"] = 0 if going else 7
+		h["order"] = 74
+		h["chest"] = 310
+		h["site"]["came"] = -1 if going else y
+		if stage == "watch":
+			GameWatch._write(h, {"n": 8, "grade": 1, "captain": y})
+		elif stage == "held":
+			GameWatch._write(h, {"lost": y, "taken": y, "foe": "bandits"})
+		GameSettle.changed()
+	var stand := Vector2i(int(lm["x"]), int(lm["z"]) + 2)
+	if _arg("stand", "") != "" and stage != "offer":   # (look-only) the heir by the first home: beside, behind or door
+		var b: Dictionary = GameSettle.buildings_of(d, GameKingdom.holding(d, GameSettle.id_of(lm)))[1]
+		stand = {"beside": Vector2i(int(b["x"]) - 1, int(b["z"]) + 1), "behind": Vector2i(int(b["x"]) + 1, int(b["z"]) - 1)}.get(_arg("stand", ""), GameSettle.door_of([b["x"], b["z"], b["w"], b["h"]]))
+	d.sandbox_at = {"x": stand.x, "z": stand.y, "gen": d.gen, "place": str(d.world.location)}
+	var hour := float(GameDay.setting("day_seconds")) * fposmod((0.0 if stage == "night" else 0.46) - float(GameDay.setting("start_phase")), 1.0)
+	d.world_seconds = hour
+	app.show_sandbox()
+	await _frames(4)
+	var scr: Control = app.current
+	scr.set_process(false)   # nothing moves: the picture is the same every time
+	d.world_seconds = hour   # (the few frames above ran the world clock, and with it whoever walks about, by as much as the machine took over them)
+	d.clock_carry = 0.0
+	scr.sb.creatures.clear()
+	scr.sb.companions = GameCompanions.agents_for(d, float(scr.sb.heir.x) + 0.5, float(scr.sb.heir.y) + 0.5)
+	scr._warm_figures()
+	scr.sb.rest_until = INF
+	scr.zoom = float(_arg("zoom", "0.6"))
+	scr._process(0.0)   # (the view takes the zoom before a panel opens over it and holds it)
+	await _frames(2)
+	if stage in ["offer", "card"]:
+		if stage == "offer":
+			scr._use()
+		else:   # (Use would speak to whoever passes)
+			scr._open_kingdom()
+		await _frames(3)
+		for c in scr.get_children():
+			if "settle" in c and stage == "offer":
+				load("res://ui/play/settle_rows.gd")._pace(c, lm)
+	elif stage == "map":
+		scr._open_world_map()
+	scr._process(0.0)
+	await _frames(6)
+	scr.overlay.queue_redraw()
+	await _frames(3)
+
+
+## How far the ground under a surveyed lot rises.
+func _rise(q: Array) -> int:
+	var hs: Array = []
+	for dz in int(q[3]):
+		for dx in int(q[2]):
+			hs.append(GameWorldGen.height_at(d.seed_value, int(q[0]) + dx, int(q[1]) + dz))
+	return int(hs.max()) - int(hs.min())
+
+
 func _open_world(what: String) -> void:
 	if what.begins_with("gear"):   # (look-only) a heavy pack and worn gear: what the panes say of it, or the forge's keys to mend it
 		d.heir.equipment = {"weapon": "steel_sword", "armor": "plate_armor", "trinket": ""}

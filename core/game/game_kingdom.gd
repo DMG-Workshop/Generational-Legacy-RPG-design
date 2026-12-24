@@ -25,6 +25,7 @@ const GOLD_MAX := 1_000_000_000
 const OUT := "-"   # `d.far_at` when the heir is out in the far world and in no town of the house
 
 static var PARTS: Array = [
+	GameSettle,   # stage 2: a town raised at a ruin
 	GameWatch,   # stage 3: the watch, and the hosts that come
 ]   # the later stages' scripts, each a line here
 static var _heard: Dictionary = {}   # a hook's name -> the parts that have it (`_parts_with`)
@@ -448,6 +449,8 @@ static func give_up(d: GameDynasty, id: String) -> Dictionary:
 		return _no(shut_error(d, h))
 	_leave(d, id)
 	d.heir.gold += refund(h)
+	if h.has("site"):
+		return _ok(d, GameSettle.text("gave_up", {"heir": d.heir.name, "town": h["name"], "gold": GameText.num(refund(h))}))
 	return _ok(d, text("gave_up", {"heir": d.heir.name, "town": h["name"], "gold": GameText.num(refund(h))}))
 
 
@@ -488,6 +491,11 @@ static func dues(d: GameDynasty, h: Dictionary) -> int:
 
 static func reeve(d: GameDynasty) -> int:
 	return _gold(d, _f("dues", "reeve"))
+
+
+## What a holding's own reeve costs in a year: none while a settlement is too small to keep one (GameSettle).
+static func reeve_of(d: GameDynasty, h: Dictionary) -> int:
+	return 0 if GameSettle.no_reeve(h) else reeve(d)
 
 
 ## The order a holding will have after another year like this one.
@@ -607,7 +615,7 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 		for h in holdings(d):
 			if GameWatch.occupied(h):   # (it pays nothing, costs nothing and hears nobody)
 				continue
-			var left: int = int(minded[str(h["id"])][0]) - reeve(d)
+			var left: int = int(minded[str(h["id"])][0]) - reeve_of(d, h)
 			var order: int = minded[str(h["id"])][1]
 			var wage := GameWatch.wages(d, h)   # the watch is paid before the house has its share
 			if wage > 0:
@@ -631,7 +639,7 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 				lost.append(h)
 		for h in lost:
 			_leave(d, str(h["id"]))
-			told.append(text("lost", {"town": h["name"], "house": d.dynasty_name}))
+			told.append(worded(h, "lost", {"town": h["name"], "house": d.dynasty_name}))
 		for p in _parts_with("on_realm_year"):
 			p.on_realm_year(d, y, first, told)
 		if purse > 0:
@@ -651,7 +659,7 @@ static func has_had_enough(h: Dictionary, told: Array) -> bool:
 	h["low"] = int(h["low"]) + 1
 	if int(h["low"]) >= _n("order", "lost_after"):
 		return true
-	told.append(text("year_low", {"town": h["name"], "n": GameText.num(int(h["low"])), "max": GameText.num(_n("order", "lost_after"))}))
+	told.append(worded(h, "year_low", {"town": h["name"], "n": GameText.num(int(h["low"])), "max": GameText.num(_n("order", "lost_after"))}))
 	return false
 
 
@@ -659,7 +667,7 @@ static func has_had_enough(h: Dictionary, told: Array) -> bool:
 static func warning(h: Dictionary) -> String:
 	if int(h["order"]) >= _n("order", "low") and int(h["low"]) == 0:
 		return ""
-	return text("card_warn" if int(h["low"]) > 0 else "card_warn_first", {"town": h["name"], "low": GameText.num(_n("order", "low")), "n": GameText.num(int(h["low"])), "max": GameText.num(_n("order", "lost_after"))})
+	return worded(h, "card_warn" if int(h["low"]) > 0 else "card_warn_first", {"town": h["name"], "low": GameText.num(_n("order", "low")), "n": GameText.num(int(h["low"])), "max": GameText.num(_n("order", "lost_after"))})
 
 
 ## A new heir (GameDynasty.choose_heir): every holding passes whole, a little less sure of its lord.
@@ -673,6 +681,11 @@ static func on_succession(d: GameDynasty, c: GameHeir, msgs: Array) -> void:
 	msgs.append(line)   # (choose_heir tells the journal)
 	for p in _parts_with("on_succession"):
 		p.on_succession(d, c, msgs)
+
+
+## A line of the losing rule for a holding, in a settlement's own words where it has them.
+static func worded(h: Dictionary, key: String, vals: Dictionary) -> String:
+	return GameSettle.text(key, vals) if h.has("site") and GameSettle.data()["text"].has(key) else text(key, vals)
 
 
 static func title(c: GameHeir) -> String:
@@ -690,6 +703,10 @@ static func note_at(d: GameDynasty, x: int, z: int) -> void:
 	if d.kingdom.is_empty():
 		return
 	d.far_at = ""
+	for h in holdings(d):   # (a settlement of the house's own is a place too, on the home map as well)
+		if h.has("site") and Vector2(x - int(h["x"]), z - int(h["z"])).length() <= float(GameSettle.data()["ground"]):
+			d.far_at = str(h["id"])
+			return
 	if GameWorldGen.in_home(x, z):
 		return
 	d.far_at = OUT
@@ -761,19 +778,22 @@ static func load_state(v: Variant) -> Dictionary:
 	var seen := {}
 	for e in GameLoad.dicts(v.get("holdings")):
 		var h := _load_place(e, seen)
-		if h.is_empty() or held.size() >= _n("limits", "holdings") or GameLoad.text(e.get("kind")) != "town":
+		var site := GameSettle.load_site(e)   # ({} for anything but a settlement whole enough to keep)
+		if h.is_empty() or held.size() >= _n("limits", "holdings") or GameLoad.text(e.get("kind")) != (GameSettle.KIND if not site.is_empty() else "town") or GameSettle.is_own(h["id"]) == site.is_empty():
 			continue
 		seen[h["id"]] = true
-		held.append({"id": h["id"], "kind": "town", "name": h["name"], "x": h["x"], "z": h["z"], "arch": h["arch"], "since": GameLoad.whole(e.get("since"), 0, 0), "paid": GameLoad.whole(e.get("paid"), 0, 0, GOLD_MAX),
-			"homes": GameLoad.whole(e.get("homes"), _n("charter", "homes"), 1, 200), "order": GameLoad.whole(e.get("order"), _n("order", "start"), 0, 100),
+		held.append({"id": h["id"], "kind": "town" if site.is_empty() else GameSettle.KIND, "name": h["name"], "x": h["x"], "z": h["z"], "arch": h["arch"], "since": GameLoad.whole(e.get("since"), 0, 0), "paid": GameLoad.whole(e.get("paid"), 0, 0, GOLD_MAX),
+			"homes": GameLoad.whole(e.get("homes"), _n("charter", "homes"), 1, 200) if site.is_empty() else GameLoad.whole(e.get("homes"), 0, 0, GameSettle.homes_max(site)), "order": GameLoad.whole(e.get("order"), _n("order", "start"), 0, 100),
 			"low": GameLoad.whole(e.get("low"), 0, 0, _n("order", "lost_after") - 1), "tax": str(tax_def(GameLoad.text(e.get("tax")))["id"]), "share": _load_share(e.get("share")),
 			"chest": GameLoad.whole(e.get("chest"), 0, 0, GOLD_MAX), "feast": GameLoad.whole(e.get("feast"), -1, -1)})
+		if not site.is_empty():
+			held[-1]["site"] = site
 		for p in _parts_with("load_part"):
 			p.load_part(e, held[-1])
 	var regards: Array = []
 	for e in GameLoad.dicts(v.get("regard")):
 		var r := _load_place(e, seen)
-		if r.is_empty() or regards.size() >= _n("limits", "courted"):
+		if r.is_empty() or regards.size() >= _n("limits", "courted") or GameSettle.is_own(r["id"]):
 			continue
 		seen[r["id"]] = true
 		regards.append({"id": r["id"], "name": r["name"], "x": r["x"], "z": r["z"], "arch": r["arch"], "gifts": GameLoad.whole(e.get("gifts"), 0, 0, _n("regard", "gift_max")),
@@ -800,6 +820,12 @@ static func _load_place(e: Dictionary, seen: Dictionary) -> Dictionary:
 	var id := GameLoad.text(e.get("id"))
 	if seen.has(id) or id in data()["not_for_sale"]:
 		return {}
+	if GameSettle.is_own(id):   # (its tile is its id's, whatever the save says)
+		var at := GameSettle.tile_of(id)
+		if GameWorldGen.is_nowhere(at) or not GameWorldGen.in_world(at.x, at.y) or id != GameSettle.id_of({"x": at.x, "z": at.y}):
+			return {}
+		var own := GameSettle.clean_name(GameLoad.text(e.get("name")))
+		return {"id": id, "name": own if own != "" else GameSettle.text("unnamed"), "x": at.x, "z": at.y, "arch": ""}
 	if not GameFarTravel.is_far_town(id):
 		if id not in GameTown.towns():
 			return {}

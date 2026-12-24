@@ -53,6 +53,8 @@ static func count_for(area: int) -> int:
 static func residents(b: Dictionary) -> Array:
 	var out: Array = []
 	var kind := str(b["kind"])
+	if b.has("people"):   # (a settlement of the family's, or a far town it holds: GameSettleFolk)
+		return b["people"]
 	if kind == "family" or kind == "board" or bool(b.get("far", false)):   # (a far town's buildings hold nobody yet: no walkers, trips or talk there)
 		return out
 	if kind == "house":
@@ -140,6 +142,8 @@ static func job_of(b: Dictionary, i: int) -> Dictionary:
 	var who := residents(b)
 	if i < 0 or i >= who.size():
 		return {}
+	if (who[i] as Dictionary).has("job"):
+		return who[i]["job"]
 	var service := str(who[i]["service"])
 	if service != "":
 		return {"id": service, "name": str(data()["service_jobs"].get(service, service.capitalize())), "work": service}
@@ -172,6 +176,8 @@ static func job_of(b: Dictionary, i: int) -> Dictionary:
 static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 	if str(b["kind"]) != "house":
 		return {}
+	if b.has("trips"):
+		return b["trips"][i]
 	var key := "%d|%s|%d" % [d.seed_value, b["id"], i]
 	if _trips.has(key):
 		return _trips[key]
@@ -347,6 +353,7 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 		for r in guards_on(g, hour):
 			out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": "", "scale": r["scale"], "x": r["x"], "z": r["z"], "dx": r["dx"],
 				"job": r["job"], "job_id": r["job_id"], "place": r["place"], "gate": r["gate"]})
+	out.append_array(GameSettleFolk.walkers_near(d, x, z, radius, hour))   # (nobody without a kingdom)
 	for b in GameTown.all():
 		if str(b["kind"]) != "house":
 			continue

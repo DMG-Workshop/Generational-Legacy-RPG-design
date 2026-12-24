@@ -33,6 +33,11 @@ static func text(key: String, vals: Dictionary = {}) -> String:
 	return str(data()["text"][key]).format(vals)
 
 
+## The same said of one holding: a settlement has no gates, so some lines have words of their own for it (`<key>_open`).
+static func told_of(h: Dictionary, key: String, vals: Dictionary = {}) -> String:
+	return text(key + "_open" if h.has("site") and data()["text"].has(key + "_open") else key, vals)
+
+
 static func _n(part: String, key: String) -> int:
 	return int(data()[part][key])
 
@@ -64,6 +69,7 @@ static func _write(h: Dictionary, changes: Dictionary) -> void:
 		h.erase("watch")
 	else:
 		h["watch"] = w
+	GameSettle.changed()   # (a settlement's buildings show it when it falls and when it is freed)
 
 
 ## Whether a town is held against the house: it pays nothing and hears nobody until it is freed.
@@ -438,7 +444,7 @@ static func _roll(d: GameDynasty, y: int, told: Array) -> void:
 ## Which kind of host it is: by weight, the land round the town and the era; a rival house only while one is hostile and has not already set
 ## out against the home.
 static func _kind(d: GameDynasty, h: Dictionary, r: RandomNumberGenerator) -> String:
-	var land: Array = GameWorld.place(str(h["arch"])).get("biomes", [])
+	var land: Array = GameWorld.place(str(h["arch"])).get("biomes", []) if not h.has("site") else ["ruins"]   # (a settlement stands among old stones)
 	var ids: Array = []
 	var weights: Array = []
 	var total := 0.0
@@ -590,7 +596,7 @@ static func _lost(d: GameDynasty, h: Dictionary, y: int) -> Array:
 	var w := of(h)
 	var t := threat(d)
 	var gold := int(ceil(float(h["chest"]) * float(o["lost_chest"])))
-	var homes := clampi(int(ceil(float(h["homes"]) * float(o["lost_homes"]))), 0, int(h["homes"]) - 1)
+	var homes := clampi(int(ceil(float(h["homes"]) * float(o["lost_homes"]))), 0, maxi(0, int(h["homes"]) - 1))
 	var watch := ceili(float(w["n"]) * float(o["lost_watch"]))
 	h["chest"] = int(h["chest"]) - gold
 	h["homes"] = int(h["homes"]) - homes
@@ -659,7 +665,7 @@ static func win_back(d: GameDynasty, id: String) -> Dictionary:
 	if why != "":
 		return GameKingdom._no(why)
 	var h := GameKingdom.holding(d, id)
-	d._say(text("freeing", {"heir": d.heir.name, "town": h["name"]}))
+	d._say(told_of(h, "freeing", {"heir": d.heir.name, "town": h["name"]}))
 	var years := ride(d, h)
 	if years > 0.0:
 		d.pass_time(years)
@@ -668,7 +674,7 @@ static func win_back(d: GameDynasty, id: String) -> Dictionary:
 	_write(h, {"tried": GameKingdom._year(d)})
 	if not _fight(d, h, band(d, str(of(h)["foe"]), _n("free", "foes")), _f("free", "level_mult"), "free"):
 		return GameKingdom._no(GameKingdom.text("busy"))
-	return {"ok": true, "message": text("freeing", {"heir": d.heir.name, "town": h["name"]})}
+	return {"ok": true, "message": told_of(h, "freeing", {"heir": d.heir.name, "town": h["name"]})}
 
 
 ## A fight for a town is over (GameKingdom.after_fight, which has let the note of it go).
@@ -739,7 +745,7 @@ static func map_note(d: GameDynasty, h: Dictionary) -> String:
 	if occupied(h):
 		return text("map_taken", {"who": holder(d, h), "n": GameText.num(years_left(h, GameKingdom._year(d)))})
 	if threatened(d, str(h["id"])):
-		return text("map_waiting" if waiting(d) != "" else "map_threat", {"who": GameKingdom.sentence(host(d))})
+		return told_of(h, "map_waiting" if waiting(d) != "" else "map_threat", {"who": GameKingdom.sentence(host(d))})
 	return ""
 
 
@@ -752,7 +758,7 @@ static func load_part(saved: Dictionary, h: Dictionary) -> void:
 	var n := GameLoad.whole(v.get("n"), 0, 0, _n("watch", "max"))
 	var w := {"n": n, "grade": GameLoad.whole(v.get("grade"), 0, 0, data()["grades"].size() - 1) if n > 0 else 0, "paid": GameLoad.whole(v.get("paid"), 0, 0, 99) if n > 0 else 0,
 		"captain": GameLoad.whole(v.get("captain"), -1, -1) if n >= _n("watch", "captain_min") else -1, "hired": GameLoad.whole(v.get("hired"), 0, 0, _n("watch", "hire_year")), "year": GameLoad.whole(v.get("year"), -1, -1),
-		"lost": GameLoad.whole(v.get("lost"), -1, -1), "taken": GameLoad.whole(v.get("taken"), -1, -1), "tried": GameLoad.whole(v.get("tried"), -1, -1), "gone": GameLoad.whole(v.get("gone"), 0, 0, 200), "bought": GameLoad.whole(v.get("bought"), 0, 0, _n("outcome", "pay_top"))}
+		"lost": GameLoad.whole(v.get("lost"), -1, -1), "taken": GameLoad.whole(v.get("taken"), -1, -1), "tried": GameLoad.whole(v.get("tried"), -1, -1), "gone": GameLoad.whole(v.get("gone"), 0, 0, 200) if not h.has("site") else 0, "bought": GameLoad.whole(v.get("bought"), 0, 0, _n("outcome", "pay_top"))}
 	if int(w["taken"]) >= 0:
 		w.merge(_load_foe(v))
 	_write(h, w)

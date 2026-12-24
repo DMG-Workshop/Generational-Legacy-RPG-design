@@ -322,6 +322,8 @@ static func icon_of(m: Dictionary) -> String:
 	var kind := str(m["kind"])
 	if kind == "town" or kind == "city":
 		return kind
+	if kind == GameSettle.KIND:   # (raised by the house)
+		return "town"
 	return "place" if bool(m["visited"]) else "place_unknown"
 
 

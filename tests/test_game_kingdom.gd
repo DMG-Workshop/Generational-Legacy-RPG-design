@@ -752,7 +752,7 @@ class Part:
 func test_parts() -> void:
 	var d := _house()
 	_own(d, _far(1)[0])
-	ok(GameKingdom.PARTS == [GameWatch], "the later stages stand in PARTS: the Watch")
+	ok(GameKingdom.PARTS == [GameSettle, GameWatch], "the later stages stand in PARTS: the settlements and the Watch")
 	GameKingdom.PARTS.append(Part)
 	_years(d, 2.0)
 	GameKingdom.on_succession(d, d.heir, [])
@@ -866,6 +866,7 @@ func test_panel() -> void:
 	# every part draws in a panel, with a later stage's row on the card
 	_put_holding(d, "ironford")
 	Part.heard = []
+	var parts: Array = GameKingdom.PARTS.duplicate()
 	GameKingdom.PARTS.append(Part)
 	p = await _panel(d)
 	ok("row" in Part.heard, "a later stage's section is on the card")

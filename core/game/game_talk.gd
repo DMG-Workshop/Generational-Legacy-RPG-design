@@ -129,7 +129,7 @@ static func beside(d: GameDynasty, tile: Vector2i, hour: float) -> Dictionary:
 
 static func _vals(d: GameDynasty, who: Dictionary) -> Dictionary:
 	var place := str(who.get("place", ""))
-	var town := str(GameWorldGen.anchor(place).get("name", place))
+	var town := str(GameWorldGen.anchor(place).get("name", GameSpaces.space(GameSpaces.of_place(place)).get("name", place)))   # (a far town's or a settlement's name is its ground's)
 	var faction := str(GameFactions.data().get("towns", {}).get(place, ""))
 	var gate := GameWalls.all_gates().filter(func(g): return str(g["id"]) == str(who.get("gate", "")))
 	var vals := {"heir": str(d.heir.name), "house": str(d.dynasty_name), "town": town, "faction": GameFactions.name_of(faction) if faction != "" else town, "job": str(who["job"]), "dest": "", "gate": ""}

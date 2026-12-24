@@ -42,7 +42,7 @@ static func row(p: Control, h: Dictionary) -> void:
 	else:
 		p._line(_t("line", {"n": _num(n), "grade": GameWatch.grade(int(w["grade"]))["one"], "town": h["name"], "pay": _num(GameWatch.wages(d, h)),
 			"captain": _t("with_captain", {"name": GameWatch.captain_name(d, h)}) if int(w["captain"]) >= 0 else ""}))
-		if GameKingdom.dues(d, h) - GameKingdom.reeve(d) + int(h["chest"]) < GameWatch.wages(d, h):
+		if GameKingdom.dues(d, h) - GameKingdom.reeve_of(d, h) + int(h["chest"]) < GameWatch.wages(d, h):
 			_bad(p, _t("short_warn"), "Short_" + key)
 	var st := GameWatch.defence_of(h)
 	var parts: Array = GameDefence.LINES.filter(func(l): return float(st["lines"][l]) > 0.0).map(func(l): return _t("part_" + str(l), {"pct": p._pct(float(st["lines"][l]))}))
@@ -91,7 +91,7 @@ static func _occupied(p: Control, h: Dictionary, key: String) -> void:
 	_bad(p, _t("taken_card_one" if left <= 1 else "taken_card", {"town": h["name"], "who": GameWatch.holder(d, h), "n": _num(left)}), "Taken_" + key)
 	if GameKingdom.young_error(d) != "":
 		p._reason(_t("taken_young", {"heir": d.heir.name, "age": _num(GameKingdom.ADULT)}))
-	p._button(_t("free", {"town": h["name"]}) if GameWatch.ride(d, h) <= 0.0 else _t("free_ride", {"town": h["name"], "years": GameWatch.ride_words(d, h)}), func(): p._act(GameWatch.win_back(d, id)), GameWatch.win_back_error(d, id), "Free_" + key)
+	p._button(GameWatch.told_of(h, "free", {"town": h["name"]}) if GameWatch.ride(d, h) <= 0.0 else GameWatch.told_of(h, "free_ride", {"town": h["name"], "time": GameWatch.ride_words(d, h)}), func(): p._act(GameWatch.win_back(d, id)), GameWatch.win_back_error(d, id), "Free_" + key)
 
 
 static func _bad(p: Control, words: String, node_name: String) -> void:

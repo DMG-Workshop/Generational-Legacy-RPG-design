@@ -155,8 +155,9 @@ func test_buildings() -> void:
 	for k in kinds:
 		var sz := GameTown.size_of(k)
 		var tex: Texture2D = BuildingArt.inside(k, 0, sz.x, sz.y)
-		if str(kinds[k].get("shape", "")) == "board":
-			ok(tex == null, "the notice board has no inside")
+		var shape := str(kinds[k].get("shape", ""))
+		if shape in ["board", "scaffold", "half_built"]:   # the notice board, and a building still going up in either of its two states: named one by one, so a new shape has to say which it is
+			ok(tex == null, "'%s' (%s) has no inside" % [k, shape])
 			continue
 		ok(tex != null and tex.get_width() == sz.x * BuildingArt.TILE and tex.get_height() == sz.y * BuildingArt.TILE, "'%s' has an inside as big as its outside" % k)
 		var img := BuildingArt.inside_image(k, sz.x, sz.y)

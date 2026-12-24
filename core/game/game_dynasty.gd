@@ -100,6 +100,7 @@ var command_round: GameRound = null  # the battle's command round, made on first
 
 static func new_game(p_seed: int, founder_name: String, class_id: String, bloodline_id: String, race_id: String = "human", p_sex: String = GameSex.MALE, p_subclass: String = "", p_hard: Dictionary = {}, p_creative: Dictionary = {}) -> GameDynasty:
 	GameData.load_all()
+	GameSettle.let_go()   # (what another family raised does not stand in this one's world)
 	var d := GameDynasty.new()
 	d.seed_value = p_seed
 	d.rng.seed = p_seed
@@ -1636,6 +1637,7 @@ static func has_save() -> bool:
 
 ## The saved dynasty, or null. A missing or damaged file falls back to the ".bak" the last save kept.
 static func load_from_disk() -> GameDynasty:
+	GameSettle.let_go()   # (what another family raised does not stand in this one's world; not in from_dict, which also makes copies of the house being played)
 	var d := GameSaves.load_file(save_path)
 	if d == null:
 		d = GameSaves.load_file(save_path + ".bak")
