@@ -18,7 +18,7 @@ class_name GameKingdom
 extends RefCounted
 
 const PATH := "res://data/world/kingdom.json"
-const CURRENT := 3   # 1 the Charter, 2 the Watch (GameWatch.LAWS), 3 the league (GameLeague.LAWS): a house on a lower number keeps its rules until it adopts the new ones (`adopt`)
+const CURRENT := 4   # 1 the Charter, 2 the Watch (GameWatch.LAWS), 3 the league (GameLeague.LAWS), 4 the crown (GameCrown.LAWS): a house on a lower number keeps its rules until it adopts the new ones (`adopt`)
 const ADULT := GameFamilyDrama.ADULT   # nobody younger rules (young_error)
 const KEYS := ["holdings", "regard", "threat", "pacts", "request", "crown", "fight"]   # the order they are saved in (threat, pacts, request and crown are later stages')
 const GOLD_MAX := 1_000_000_000
@@ -29,6 +29,7 @@ static var PARTS: Array = [
 	GameWatch,   # stage 3: the watch, and the hosts that come
 	GameWorks,   # stage 4: the market, the shops and the works
 	GameLeague,   # stage 5: pacts with other towns, and what allies ask (after the Watch: a host comes first)
+	GameCrown,   # stage 6: the crown, its governors and oaths
 ]   # the later stages' scripts, each a line here
 static var _heard: Dictionary = {}   # a hook's name -> the parts that have it (`_parts_with`)
 static var _cache: Dictionary = {}
@@ -217,16 +218,19 @@ static func young_error(d: GameDynasty) -> String:
 	return text("too_young", {"heir": d.heir.name, "age": GameText.num(ADULT)}) if d.heir != null and d.heir.age < float(ADULT) else ""
 
 
-## Why nothing of a holding can be ordered now: a heir too young, or a town held against the house (GameWatch). "" when it can.
+## Why nothing of a holding can be ordered now: a heir too young, or a town held against the house (GameWatch) or
+## back from the heir (GameCrown). "" when it can.
 static func shut_error(d: GameDynasty, h: Dictionary) -> String:
 	if GameWatch.occupied(h):
 		return GameWatch.text("taken_shut", {"town": h["name"]})
+	if GameCrown.is_back(d, str(h["id"])):
+		return GameCrown.text("back_shut", {"name": GameCrown.back(d)["name"], "town": h["name"]})
 	return young_error(d)
 
 
 ## Whether a town obeys the house: held, and by nobody else.
 static func rules(d: GameDynasty, id: String) -> bool:
-	return holds(d, id) and not GameWatch.occupied(holding(d, id))
+	return holds(d, id) and not GameWatch.occupied(holding(d, id)) and not GameCrown.is_back(d, id)
 
 
 ## Takes on the laws of the later stages (the panel asks first): what they bring starts from now.
@@ -239,8 +243,11 @@ static func adopt(d: GameDynasty) -> Dictionary:
 	d.kingdom_gen = CURRENT
 	for p in _parts_with("on_adopt"):
 		p.on_adopt(d, from)
-	var said := GameLeague.text("adopted", {"house": d.dynasty_name})
-	return _ok(d, said if from >= GameWatch.LAWS else GameWatch.text("adopted", {"house": d.dynasty_name}) + " " + said)
+	var said: Array = []
+	for p in [GameWatch, GameLeague, GameCrown]:
+		if from < p.LAWS:
+			said.append(p.text("adopted", {"house": d.dynasty_name}))
+	return _ok(d, " ".join(said))
 
 
 ## Why a town cannot be courted at all ("" when it can).
@@ -340,6 +347,8 @@ static func after_fight(d: GameDynasty, result: String, msgs: Array) -> void:
 	if f.has("for"):   # a fight for a town of the house's
 		if str(f["for"]) in GameLeague.FIGHTS:
 			GameLeague.after_fight(d, f, result, msgs)
+		elif str(f["for"]) in GameCrown.FIGHTS:
+			GameCrown.after_fight(d, f, result, msgs)
 		else:
 			GameWatch.after_fight(d, f, result, msgs)
 		return
@@ -483,15 +492,20 @@ static func watches(d: GameDynasty) -> int:
 	return _n("watch", "base") + _n("watch", "per_hall") * GameHouse.level(d, "hall")
 
 
-## Whether the heir looks after a holding: the ones held longest first.
+## Whether a holding is looked after: by a governor of the family (GameCrown), or by the heir, who minds the others held longest first.
 static func watched(d: GameDynasty, h: Dictionary) -> bool:
-	return holdings(d).find(h) < watches(d)
+	if not d.kingdom.has("crown"):
+		return holdings(d).find(h) < watches(d)
+	if GameCrown.governed(d, str(h["id"])):
+		return true
+	return holdings(d).filter(func(t): return t == h or not GameCrown.governed(d, str(t["id"]))).find(h) < watches(d)
 
 
-## What a holding pays in a year: its homes' dues, and what trade with other towns brings it (GameLeague).
+## What a holding pays in a year: its homes' dues, what trade with other towns brings it (GameLeague), and in the capital what the towns sworn
+## to the crown pay (GameCrown).
 static func dues(d: GameDynasty, h: Dictionary) -> int:
 	var gold := own_dues(d, h)
-	return gold + GameLeague.trade_gold(d, h, gold)
+	return gold + GameLeague.trade_gold(d, h, gold) + GameCrown.tribute(d, h)
 
 
 ## What a holding's homes pay in a year, a market's gold with it (trade takes its share of both: goods change hands where there is a market).
@@ -504,7 +518,7 @@ static func dues_at(d: GameDynasty, h: Dictionary, rate: int) -> int:
 	if GameWatch.occupied(h):
 		return 0
 	var m := minf(_f("dues", "order_top"), _f("dues", "order_base") + float(h["order"]) / 100.0)
-	return int(round(float(rate) * float(h["homes"]) * float(tax_def(str(h["tax"]))["dues"]) * m * (1.0 if watched(d, h) else _f("watch", "pay")) * GameData.enemy_scale(d.gen)))
+	return int(round(float(rate) * float(h["homes"]) * float(tax_def(str(h["tax"]))["dues"]) * m * (1.0 if watched(d, h) else _f("watch", "pay")) * GameCrown.dues_mult(d) * GameData.enemy_scale(d.gen)))
 
 
 static func reeve(d: GameDynasty) -> int:
@@ -518,10 +532,12 @@ static func reeve_of(d: GameDynasty, h: Dictionary) -> int:
 
 ## The order a holding will have after another year like this one.
 static func order_after(d: GameDynasty, h: Dictionary) -> int:
-	var o := int(move_toward(float(h["order"]), _f("order", "rest") + float(GameWorks.total(h, "rest")), _f("order", "drift")))
+	var o := int(move_toward(float(h["order"]), _f("order", "rest") + float(GameWorks.total(h, "rest") + GameCrown.rest(d)), _f("order", "drift")))
 	o += int(tax_def(str(h["tax"]))["order"])
 	if not watched(d, h):
 		o += _n("watch", "order")
+	elif GameCrown.governed(d, str(h["id"])):
+		o += int(GameCrown.data()["governor"]["order"])
 	return clampi(o, 0, 100)
 
 
@@ -550,6 +566,8 @@ static func set_share(d: GameDynasty, id: String, pct: int) -> Dictionary:
 		return _no(text("busy"))
 	if shut_error(d, h) != "":
 		return _no(shut_error(d, h))
+	if pct > GameCrown.share_top(d):
+		return _no(GameCrown.text("law_share", {"law": GameCrown.law(d)["name"], "pct": GameText.num(GameCrown.share_top(d))}))
 	h["share"] = pct
 	return {"ok": true, "message": text("share_told", {"town": h["name"]})}
 
@@ -641,7 +659,7 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 				left -= wage if met else 0
 				GameWatch.paid(h, met, told)
 			if left >= 0:
-				var share := left * int(h["share"]) / 100
+				var share := left * GameCrown.share_of(d, h) / 100
 				purse += share
 				h["chest"] = mini(GOLD_MAX, int(h["chest"]) + left - share)
 			elif int(h["chest"]) + left >= 0:
@@ -653,7 +671,7 @@ static func on_years(d: GameDynasty, years: float, msgs: Array) -> void:
 			h["order"] = clampi(order, 0, 100)
 			for p in _parts_with("on_year"):
 				p.on_year(d, h, y, told)
-			if d.heir.age - (end - float(y)) >= float(ADULT) and has_had_enough(h, told):   # (the elders' years do not count: see young_error)
+			if d.heir.age - (end - float(y)) >= float(ADULT) and not GameCrown.is_back(d, str(h["id"])) and has_had_enough(h, told):   # (the elders' years do not count: see young_error; nor do those of a town held back)
 				lost.append(h)
 		for h in lost:
 			_leave(d, str(h["id"]))
@@ -780,7 +798,7 @@ static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
 	var lines: Array = GameWatch.talk(d, t)
 	if lines.is_empty():
 		lines = data()[word]
-	return str(lines[(h / 100) % lines.size()]).format({"title": title(d.heir), "town": t["name"]})
+	return str(lines[(h / 100) % lines.size()]).format({"title": GameCrown.title(d) if GameCrown.crowned(d) else title(d.heir), "town": t["name"]})
 
 
 # ---------------------------------------------------------------- saving and loading
@@ -851,6 +869,12 @@ static func load_state(v: Variant) -> Dictionary:
 	var league_fight := GameLeague.load_fight(GameLoad.dict(v.get("fight")), pacts)
 	if not league_fight.is_empty():
 		out["fight"] = league_fight
+	var crown := GameCrown.load_crown(v.get("crown"), held, pacts)
+	if not crown.is_empty():
+		out["crown"] = crown
+	var crown_fight := GameCrown.load_fight(GameLoad.dict(v.get("fight")), crown)
+	if not crown_fight.is_empty():
+		out["fight"] = crown_fight
 	var fight := GameLoad.text(GameLoad.dict(v.get("fight")).get("id"))
 	if not out.has("fight") and regards.any(func(r): return r["id"] == fight):
 		out["fight"] = {"id": fight}

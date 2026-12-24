@@ -545,7 +545,7 @@ func test_laws() -> void:
 			ok(GameKingdom.adopt(d)["ok"] and JSON.stringify(d.kingdom) == before, "adopting changes nothing the Watch has")
 		else:
 			ok(GameKingdom.adopt(d)["ok"] and not d.kingdom.has("pacts"), "both sets are adopted at once")
-		ok(d.kingdom_gen == 3 and GameLeague.envoy(d, ALLY)["ok"], "then an envoy goes")
+		ok(d.kingdom_gen == GameKingdom.CURRENT and GameLeague.envoy(d, ALLY)["ok"], "then an envoy goes")
 
 
 ## A house that deals with nobody: the same years, saves and digests as under laws 2.
@@ -781,7 +781,7 @@ func test_panel() -> void:
 	ok(_words(p).contains("laws of the league") and p.find_child("OtherTowns", true, false) == null, "on older laws there is only the offer")
 	await _press(p, "Adopt")
 	await _press(p, "AskYes")
-	ok(d.kingdom_gen == 3 and _words(p).contains("Neighbours and allies"), "adopted, the house has neighbours")
+	ok(d.kingdom_gen == GameKingdom.CURRENT and _words(p).contains("Neighbours and allies"), "adopted, the house has neighbours")
 	await _press(p, "OtherTowns")
 	ok(_words(p).contains("Brinehaven"), "the towns it knows are listed")
 	await _press(p, "First_brinehaven")

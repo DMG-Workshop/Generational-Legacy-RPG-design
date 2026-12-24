@@ -19,14 +19,13 @@ static func laws(p: Control) -> void:
 	var d: GameDynasty = p.dynasty
 	if d.kingdom_gen >= GameKingdom.CURRENT or GameKingdom.holdings(d).is_empty():
 		return
-	var old := not GameWatch.laws(d)   # (a house without the Watch is told of both)
-	if old:
-		p._line(_t("laws"))
-	p._line(GameLeague.text("laws"))
+	var news := [GameWatch, GameLeague, GameCrown].filter(func(r): return d.kingdom_gen < r.LAWS)   # (each stage it has not adopted yet)
+	for r in news:
+		p._line(r.text("laws"))
 	if p._asking == "adopt":
-		p._ask(_t("adopt_ask", {"n": _num(int(GameWatch.data()["invasion"]["rest"]) - 1)}) if old else GameLeague.text("adopt_ask"), func(): p._asking = ""; p._act(GameKingdom.adopt(d)), "Adopt")
+		p._ask(_t("adopt_ask", {"n": _num(int(GameWatch.data()["invasion"]["rest"]) - 1)}) if news[0] == GameWatch else news[-1].text("adopt_ask"), func(): p._asking = ""; p._act(GameKingdom.adopt(d)), "Adopt")
 	else:
-		p._button(_t("adopt") if old else GameLeague.text("adopt"), func(): p._ask_first("adopt"), GameKingdom.young_error(d), "Adopt")
+		p._button(_t("adopt") if news.size() > 1 else news[0].text("adopt"), func(): p._ask_first("adopt"), GameKingdom.young_error(d), "Adopt")
 
 
 static func row(p: Control, h: Dictionary) -> void:

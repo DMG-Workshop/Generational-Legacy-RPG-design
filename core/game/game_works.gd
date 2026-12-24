@@ -318,7 +318,7 @@ static func start(d: GameDynasty, id: String, work: String) -> Dictionary:
 	var w := def(work)
 	_pay(d, h, w)
 	var line := text("work_told", {"town": h["name"], "work": str(w["name"]).to_lower()})
-	var to := {"doing": {"id": work, "year": GameSettle.done_year(d) - 1 + int(w["years"])}}
+	var to := {"doing": {"id": work, "year": GameSettle.done_year(d) - 1 + GameCrown.works_years(d, int(w["years"]))}}   # (a law may slow it)
 	if int(w.get("walls", 0)) > 0 and int(of(h)["more"]) == 0:
 		var had: int = (h["site"]["lots"] as Array).size()
 		var n := GameSettle.more_lots(d, h, int(data()["ground"]["lots"]), int(data()["ground"]["reach"]))

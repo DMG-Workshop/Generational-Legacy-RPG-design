@@ -2950,7 +2950,7 @@ func _paint_wall(c: Control, p: Dictionary, origin: Vector2, area: Vector2, cent
 	var at := origin + (Vector2(float(x), top) - centre) * cell + area * 0.5
 	c.draw_texture_rect(tex, Rect2(at, Vector2(cell, tex.get_height() * cell / 16.0)), false, Color(dim.r, dim.g, dim.b, a))
 	if KingdomArt.flies(app.dynasty, p):   # a town of the house's: the family's banner over it
-		KingdomArt.paint(c, app.dynasty, Rect2(at, Vector2(cell, tex.get_height() * cell / 16.0)), Color(dim.r, dim.g, dim.b, a))
+		KingdomArt.paint(c, app.dynasty, Rect2(at, Vector2(cell, tex.get_height() * cell / 16.0)), Color(dim.r, dim.g, dim.b, a), KingdomArt.grand(app.dynasty, p))
 
 
 func _banner(place: String) -> Color:

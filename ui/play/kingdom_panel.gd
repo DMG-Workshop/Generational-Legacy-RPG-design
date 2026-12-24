@@ -11,7 +11,8 @@ const SettlePanel := preload("res://ui/play/settle_rows.gd")
 const Watch := preload("res://ui/play/kingdom_watch.gd")
 const Works := preload("res://ui/play/kingdom_works.gd")
 const League := preload("res://ui/play/kingdom_league.gd")
-const SECTIONS: Array = [Watch, Works, League]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
+const Crown := preload("res://ui/play/kingdom_crown.gd")
+const SECTIONS: Array = [Crown, Watch, Works, League]   # the later stages' parts of a town's card (`row(panel, holding)`), beside any of GameKingdom.PARTS
 
 var dynasty: GameDynasty
 var on_change: Callable
@@ -19,10 +20,11 @@ var place := "?"        # "?": nobody said, so the text game's own
 var site := ""           # the ruin the heir stands by, when a town could be raised there (its landmark id: settle_rows.gd)
 var settle := {}        # what is being decided about it
 var sandbox: GameSandbox   # the open world the panel is over, null in the text game
+var crown := {}         # the crown being planned: {name, capital, law} (kingdom_crown.gd)
 var _body: VBoxContainer
 var _open := ""         # the holding whose buttons are shown
-var _deal := ""         # the town of the league whose buttons are shown (kingdom_league.gd)
-var _asking := ""       # what is asked before it is done: "charter", "drop:<id>", "give_up:<id>" or "break:<id>"
+var _deal := ""         # the town of the league whose buttons are shown (kingdom_league.gd), or what of the crown's is open: "crown", "law", "post:<id>"
+var _asking := ""       # what is asked before it is done: "charter", "drop:<id>", "give_up:<id>", "break:<id>", "raise_crown", "law:<id>" or "lay"
 var _focus_next := ""   # the button that has the focus once it is drawn again, when not the one pressed
 
 
@@ -71,7 +73,12 @@ func _build() -> void:
 			SettlePanel.offer(self)
 		elif not GameKingdom.holds(d, place):
 			_here()
-		_held()
+		if GameCrown.crowned(d):   # (the realm over its towns; a crown to raise under them)
+			Crown.section(self)
+			_held()
+		else:
+			_held()
+			Crown.section(self)
 		League.section(self)
 		_courted()
 	var close := Kit.button(_t("close"), func(): queue_free(), Vector2(0, 48))
@@ -171,6 +178,9 @@ func _card(h: Dictionary) -> void:
 	if GameWatch.occupied(h):   # (held against the house: there is nothing to manage but winning it back)
 		Watch.row(self, h)
 		return
+	if GameCrown.is_back(d, id):   # (held back by one of the family: the same)
+		Crown.back_row(self, h)
+		return
 	var mb := Kit.button(_t("hide" if open else "manage"), func(): _manage("" if open else id), Vector2(120, 44))
 	mb.name = "Manage_" + key
 	mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -178,7 +188,7 @@ func _card(h: Dictionary) -> void:
 	var left := GameKingdom.dues(d, h) - GameKingdom.reeve_of(d, h)
 	_line(_t("card_order", {"n": GameText.num(int(h["order"])), "word": GameKingdom.order_word(int(h["order"])), "next": GameText.num(GameKingdom.order_after(d, h))}))
 	_line(SettlePanel.money(d, h) if GameSettle.no_reeve(h) else _t("card_money", {"gross": GameText.num(GameKingdom.dues(d, h)), "reeve": GameText.num(GameKingdom.reeve(d)), "heir": d.heir.name,
-		"share": _t("share_none") if int(h["share"]) == 0 or left <= 0 else _t("share_some", {"pct": GameText.num(int(h["share"]))})}))
+		"share": _t("share_none") if GameCrown.share_of(d, h) == 0 or left <= 0 else _t("share_some", {"pct": GameText.num(GameCrown.share_of(d, h))})}))
 	_line(_t("card_chest", {"gold": GameText.num(int(h["chest"])), "town": h["name"]}))
 	if not GameKingdom.watched(d, h):
 		_reason(_t("card_unwatched", {"heir": d.heir.name, "pct": _pct(float(GameKingdom.data()["watch"]["pay"])), "n": GameText.num(-int(GameKingdom.data()["watch"]["order"]))}))
@@ -211,7 +221,10 @@ func _buttons(h: Dictionary, key: String) -> void:
 	var shares := _flow("Share_" + key)
 	for s in GameKingdom.data()["shares"]:
 		var pct := int(s)
-		_choice(shares, _t("share_set", {"pct": GameText.num(pct)}), "Share_%d_%s" % [pct, key], int(h["share"]) == pct, func(): _act(GameKingdom.set_share(d, id, pct)))
+		if pct <= GameCrown.share_top(d):
+			_choice(shares, _t("share_set", {"pct": GameText.num(pct)}), "Share_%d_%s" % [pct, key], GameCrown.share_of(d, h) == pct, func(): _act(GameKingdom.set_share(d, id, pct)))
+	if GameCrown.share_top(d) < 50:
+		_reason(GameCrown.text("law_share", {"law": GameCrown.law(d)["name"], "pct": GameText.num(GameCrown.share_top(d))}))
 	_button(_t("feast", {"gold": GameText.num(GameKingdom.feast_gold(d)), "n": GameText.num(int(GameKingdom.data()["order"]["feast"]))}), func(): _act(GameKingdom.feast(d, id)), GameKingdom.feast_error(d, id), "Feast_" + key)
 	if GameKingdom.feast_error(d, id) == "":
 		_reason(_t("feast_chest" if GameKingdom.chest_pays(d, h) else "feast_purse", {"heir": d.heir.name}))

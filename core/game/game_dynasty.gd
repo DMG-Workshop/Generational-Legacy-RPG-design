@@ -1152,6 +1152,7 @@ func choose_heir(index: int) -> Array:
 		return msgs
 	var parent := heir
 	var c: GameHeir = candidates[index]
+	var realm := GameCrown.before_heir(self, index)   # the governors of a crowned house kneel, go, or hold a town back
 	gen += 1
 	if era_gen() == 1:
 		GameAges.begin_age(self, msgs)
@@ -1213,6 +1214,7 @@ func choose_heir(index: int) -> Array:
 		GameEstate.on_succession(self, c, msgs)   # the will is read, the vault passes less its tax, the staff serve on
 		GameArts.on_succession(self, c, msgs)
 	GameKingdom.on_succession(self, c, msgs)   # the house's towns pass whole (nothing with none)
+	msgs.append_array(realm)
 	GameMount.sync(self)   # the mount stays with the house
 	GameCreative.sync(self)   # a creative house's god-tool switches ride with the new heir (nothing for any other house)
 	GameTrials.on_succession(self, c)   # legacy gains pass down; a trial under way is lost
@@ -1500,6 +1502,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	if g.battle == null and g.kingdom.has("fight"):   # (the fight a town asked for did not come back with the save)
 		g.kingdom.erase("fight")
 	GameWatch.mend_years(g)
+	GameCrown.settle(g, maxi(0, floori(g.world.year)))
 	return g
 
 

@@ -642,7 +642,7 @@ static func build_home(d: GameDynasty, id: String) -> Dictionary:
 # ---------------------------------------------------------------- the people
 
 ## The chance in 100 that settlers come in a year, as what it is made of: [[what, points], ...] (`text` why_<what>).
-static func chance_parts(h: Dictionary) -> Array:
+static func chance_parts(h: Dictionary, by_law: int = 0) -> Array:
 	var c: Dictionary = data()["settlers"]
 	var out: Array = [["base", int(c["base"])]]
 	var tax := int((c["tax"] as Dictionary).get(str(h["tax"]), 0))
@@ -656,12 +656,14 @@ static func chance_parts(h: Dictionary) -> Array:
 		out.append(["road", int(c["road_add"])])
 	if GameWorks.total(h, "settlers") > 0 and int(h["order"]) >= int(c["order_low"]):   # (nobody stays the night in a restless place)
 		out.append(["way", GameWorks.total(h, "settlers")])
+	if by_law != 0:   # (the law of the realm: GameCrown.settlers)
+		out.append(["law", by_law])
 	return out
 
 
-static func chance(h: Dictionary) -> int:
+static func chance(h: Dictionary, by_law: int = 0) -> int:
 	var n := 0
-	for p in chance_parts(h):
+	for p in chance_parts(h, by_law):
 		n += int(p[1])
 	return clampi(n, 0, 100)
 
@@ -688,7 +690,7 @@ static func on_year(d: GameDynasty, h: Dictionary, y: int, told: Array) -> void:
 			h["homes"] = was - 1
 			told.append(text("left", {"town": name}))
 		return
-	if empty <= 0 or not hall_done(h, y) or _roll(d, h, y, "settlers") >= chance(h):
+	if empty <= 0 or not hall_done(h, y) or _roll(d, h, y, "settlers") >= chance(h, GameCrown.settlers(d)):
 		return
 	var n := mini(empty, 1 + _roll(d, h, y, "carts") % int(data()["settlers"]["most"]))
 	h["homes"] = was + n

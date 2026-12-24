@@ -28,7 +28,9 @@
     "house": "House levels bought",
     "crafted": "Pieces made",
     "built": "Pieces built",
-    "heirlooms": "Heirlooms kept"
+    "heirlooms": "Heirlooms kept",
+    "holdings": "Towns held",
+    "crown": "Crown raised"
   },
   "goals": [
     {
@@ -102,6 +104,18 @@
       "stages": [
         {"at": 0.5, "reward": {"gold": 80, "xp": 10}},
         {"at": 1.0, "reward": {"gold": 300, "potions": 2, "xp": 30}}
+      ]
+    },
+    {
+      "id": "found_kingdom", "name": "Found a kingdom",
+      "about": "Hold three towns and raise a crown over them. Charters, allies and a great deed come first.",
+      "needs": [
+        {"what": "count", "count": "holdings", "goal": 3, "since": false},
+        {"what": "count", "count": "crown", "goal": 1, "since": false}
+      ],
+      "stages": [
+        {"at": 0.5, "reward": {"gold": 200, "xp": 15}},
+        {"at": 1.0, "reward": {"gold": 600, "potions": 3, "xp": 60}}
       ]
     }
   ]

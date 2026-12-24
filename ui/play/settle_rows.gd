@@ -145,8 +145,8 @@ static func row(p: Control, h: Dictionary) -> void:
 	if empty <= 0:
 		p._reason(_t("no_empty"))
 	else:
-		var why := ", ".join(GameSettle.chance_parts(h).map(func(c): return _t("why_" + str(c[0]), {"n": ("+" if int(c[1]) > 0 else "-") + _n(absi(int(c[1])))})))
-		p._reason(_t("chance" if GameSettle.chance(h) > 0 else "chance_none", {"pct": _n(GameSettle.chance(h)), "why": why}))
+		var why := ", ".join(GameSettle.chance_parts(h, GameCrown.settlers(d)).map(func(c): return _t("why_" + str(c[0]), {"n": ("+" if int(c[1]) > 0 else "-") + _n(absi(int(c[1])))})))
+		p._reason(_t("chance" if GameSettle.chance(h, GameCrown.settlers(d)) > 0 else "chance_none", {"pct": _n(GameSettle.chance(h, GameCrown.settlers(d))), "why": why}))
 	var next := GameSettle.next_tier(int(h["homes"]))
 	if not next.is_empty() and int(n["built"]) + int(n["building"]) + int(n["free"]) >= int(next["homes"]):
 		p._reason(_t("next_tier", {"n": _n(next["homes"]), "tier": next["name"]}))

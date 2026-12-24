@@ -22,6 +22,7 @@
     { "id": "war_sides", "advisor": "marshal", "when": ["war_open", "no_war_side"], "text": "War has broken out. Choose a side and fight for it, or keep out of it (Saga)." },
     { "id": "plague_here", "advisor": "steward", "when": ["plague_here"], "text": "Plague is in this town. Cure it for the church's favour, or move on (Saga)." },
     { "id": "town_taken", "advisor": "marshal", "when": ["town_taken"], "text": "One of our towns is held against us. Free it before the ten years run out (Kingdom)." },
+    { "id": "town_held_back", "advisor": "steward", "when": ["town_held_back"], "text": "One of the family holds a town back. Visit them, pay or fight before the ten years run out (Kingdom)." },
     { "id": "ally_asks", "advisor": "steward", "when": ["ally_asks"], "text": "The envoy of an ally waits for an answer. Give one before the year is out (Kingdom)." },
     { "id": "ally_ready", "advisor": "marshal", "when": ["town_threatened", "ally_ready"], "text": "A host gathers against one of our towns, and an ally's riders would come. Send for them (Kingdom)." },
     { "id": "town_threatened", "advisor": "marshal", "when": ["town_threatened"], "text": "A host gathers against one of our towns. Look to its watch before it comes (Kingdom)." },
@@ -36,6 +37,7 @@
     { "id": "motto", "advisor": "keeper", "when": ["no_motto", "second_generation"], "text": "Our house has no motto. Give it words to live by (Bloodline)." },
     { "id": "art", "advisor": "loremaster", "when": ["can_make_art"], "text": "You have mastered your craft. Make one of your feats a Legacy Art (Life)." },
     { "id": "mentor", "advisor": "keeper", "when": ["can_mentor"], "text": "Your children are growing. Spend a year teaching one of them (Life)." },
+    { "id": "crown_ready", "advisor": "steward", "when": ["crown_ready"], "text": "We have the towns, the ally, the deed and the gold. The house may raise a crown (Kingdom)." },
     { "id": "town_trusts", "advisor": "steward", "when": ["town_trusts"], "text": "A town trusts us enough to sell its charter. Go there with the gold (Kingdom)." },
     { "id": "step_down", "advisor": "steward", "when": ["old", "no_advisor"], "text": "You grow old, {name}. You could step down and advise your heir (Life)." },
     { "id": "walk_world", "advisor": "loremaster", "when": ["hunted", "second_generation"], "text": "There is more beyond the hunting grounds. Walk the world and see what waits there." }
