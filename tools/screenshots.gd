@@ -18,6 +18,7 @@ const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const World3DDungeon := preload("res://ui/play/world3d_dungeon.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
+const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const Diff := preload("res://tools/screenshot_diff.gd")
 const ShopPanel := preload("res://ui/play/shop_panel.gd")
 const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
@@ -307,6 +308,10 @@ func _run() -> void:
 	TouchHint.finger = false
 	LessonOffer.enabled = false   # no advisor's offer in a stored image
 	UiSettings.set_access("reduced_motion", true)
+	# Every sprite a texture of its own here (a page too small for any), not a place on a page shared with those drawn before it: at a scale that is no whole
+	# number a pixel can fall on the very edge between two of a sprite's, and its place on the page then decides which it shows, so a picture would hang on the
+	# pictures drawn before it. (The shared pages are test_game_art_style's.)
+	SpriteArt._atlas = TextureAtlas.new(16, 0)
 	var made: Array = []
 	var screen := DisplayServer.screen_get_size()
 	for shot in (STORE_SHOTS if mode == "store" else SHOTS + (LOOK_SHOTS if mode == "render" and not names.is_empty() else [])):
