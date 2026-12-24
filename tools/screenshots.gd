@@ -1164,7 +1164,7 @@ func _settlement(stage: String) -> void:
 		await _frames(3)
 		for c in scr.get_children():
 			if "settle" in c and stage == "offer":
-				load("res://ui/play/settle_panel.gd")._pace(c, lm)
+				load("res://ui/play/settle_rows.gd")._pace(c, lm)
 	elif stage == "map":
 		scr._open_world_map()
 	scr._process(0.0)

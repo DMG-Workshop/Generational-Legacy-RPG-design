@@ -3,16 +3,16 @@
 ## computes nothing. A button that cannot be used now is disabled, with its reason as text under it.
 ## `place` is the id of the town the heir stands in ("" in none), given by whoever opens the panel: the open world knows it, and in the text
 ## game it is GameKingdom.place_in. A later stage adds a section to each card with a `row(panel, holding)` of its own (GameKingdom.PARTS); a
-## settlement's is settle_panel.gd's, and so is the section for a ruin that could be raised (`site`).
+## settlement's is settle_rows.gd's, and so is the section for a ruin that could be raised (`site`).
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
-const SettlePanel := preload("res://ui/play/settle_panel.gd")
+const SettlePanel := preload("res://ui/play/settle_rows.gd")
 
 var dynasty: GameDynasty
 var on_change: Callable
 var place := "?"        # "?": nobody said, so the text game's own
-var site := ""           # the ruin the heir stands by, when a town could be raised there (its landmark id: settle_panel.gd)
+var site := ""           # the ruin the heir stands by, when a town could be raised there (its landmark id: settle_rows.gd)
 var settle := {}        # what is being decided about it
 var sandbox: GameSandbox   # the open world the panel is over, null in the text game
 var _body: VBoxContainer

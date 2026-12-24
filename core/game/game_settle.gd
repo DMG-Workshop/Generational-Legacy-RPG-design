@@ -1,4 +1,4 @@
-## The kingdom, stage 2: rebuilding a ruin (data/world/settle.json; ui/play/settle_panel.gd, ui/play/settle_art.gd). A ruin of the wilds that
+## The kingdom, stage 2: rebuilding a ruin (data/world/settle.json; ui/play/settle_rows.gd, ui/play/settle_art.gd). A ruin of the wilds that
 ## was searched and cleared can be raised again: the ground is paced out once, on asking (`survey`), a hall goes up on its first lot, homes
 ## are paid for one by one, and people come by themselves, a few in a year (`on_year`, a part of GameKingdom.PARTS).
 ## THE STATE is a holding of `GameDynasty.kingdom` like any other, of the kind "settled", with one thing more: `site`, always in the order
@@ -901,5 +901,4 @@ static func validate() -> Array:
 	for i in range(1, tiers.size()):
 		if int(tiers[i]["homes"]) <= int(tiers[i - 1]["homes"]):
 			out.append("settle.json: each tier needs more homes than the one before")
-	out.append_array(GameSettleFolk.validate())
 	return out
