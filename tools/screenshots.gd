@@ -101,6 +101,12 @@ const SHOTS := [
 	["forge_inside", DESKTOP, false, "interior:hearthmere/forge"],
 	["phone_life", PHONE, true, "life"],
 	["phone_battle", PHONE, true, "battle:kingshold"],
+	["kingdom_crown", DESKTOP, false, "crown:kingdom"],
+	["kingdom_crown_phone", PHONE, true, "crown:kingdom"],
+	["coronation", DESKTOP, false, "crown:coronation"],
+	["succession_crown", DESKTOP, false, "crown:succession"],
+	["world_map_crown", DESKTOP, false, "crown:worldmap"],
+	["world_map_crown_25d", DESKTOP, false, "crown:worldmap25d"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -134,12 +140,6 @@ const LOOK_SHOTS := [
 	["world_map_allies", DESKTOP, false, "ally:worldmap"],
 	["world_map_allies_25d", DESKTOP, false, "ally:worldmap25d"],
 	["gate_held_25d", DESKTOP, false, "held:world25d_gate"],
-	["kingdom_crown", DESKTOP, false, "crown:kingdom"],
-	["kingdom_crown_phone", PHONE, true, "crown:kingdom"],
-	["coronation", DESKTOP, false, "crown:coronation"],
-	["succession_crown", DESKTOP, false, "crown:succession"],
-	["world_map_crown", DESKTOP, false, "crown:worldmap"],
-	["world_map_crown_25d", DESKTOP, false, "crown:worldmap25d"],
 	["gate_host_25d", DESKTOP, false, "host:world25d_gate"],
 	["town_fallen", DESKTOP, false, "fallen:town"],
 	["town_fallen_25d", DESKTOP, false, "fallen:world25d"],
@@ -591,7 +591,7 @@ func _raise_crown() -> void:
 	for i in mini(towns.size(), d.heir.children.size()):
 		GameCrown.appoint(d, towns[i], "%d:0:" % d.heir.children[i].id)
 	if not shot_kind in ["coronation", "succession"]:
-		GameCrown._write(d, {"governors": GameCrown.governors(d).slice(0, 1), "back": {"town": "ironford", "name": "Berin " + d.dynasty_name, "since": 37, "tried": -1}})
+		GameCrown._write(d, {"since": 24, "governors": GameCrown.governors(d).slice(0, 1), "back": {"town": "ironford", "name": "Berin " + d.dynasty_name, "since": 37, "tried": -1}})
 
 
 ## Brinehaven is an ally, its riders with Hearthmere and its envoy waiting for gold; Kingshold trades (GameLeague).
