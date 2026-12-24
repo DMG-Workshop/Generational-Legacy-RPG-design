@@ -363,7 +363,7 @@ static func errors(dat: Dictionary) -> Array:
 	for k in ["max", "see", "square"]:
 		if not GameLoad.is_num(dat["drawn"].get(k)) or float(dat["drawn"][k]) < 1.0:
 			bad.append("watch.json: drawn.%s must be 1 or more" % k)
-	for k in ["field_seen", "field_met", "field_apart", "field_held", "field_taken", "field_parted", "field_fought"]:
+	for k in ["field_seen", "field_met", "field_apart", "field_held", "field_taken", "field_parted", "field_fought", "raider_about", "raider_over"]:
 		if not (dat["text"] as Dictionary).has(k):
 			bad.append("watch.json: text.%s is missing" % k)
 	return bad

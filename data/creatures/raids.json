@@ -119,6 +119,8 @@
     "field_taken": "{who} break through the guards, and are away again.",
     "field_parted": "{who} turn and leave. The guards go back to their posts.",
     "field_fought": "It is over. The guards go back to their posts.",
+    "raider_about": "{who}, come to raid the home. You cannot take them on one by one: stand with the guards, and the choice is yours once they meet.",
+    "raider_over": "{who}, on their way out. The raid is settled.",
     "rival_threat": "{house} is gathering riders against your home. {reason} They may come within the year: mend the quarrel, or see to the walls.",
     "rival_stands_down": "{house} has sent its riders home. The quarrel is mended for now.",
     "rival_comes": "The riders have come: {title}.",

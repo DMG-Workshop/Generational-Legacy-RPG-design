@@ -176,6 +176,7 @@
   "thing_menu": {
     "heir": ["character", "pack", "camp"],
     "creature": ["walk"],
+    "raider": ["stand", "walk"],
     "companion": ["walk"],
     "person": ["talk", "walk"],
     "landmark": ["use", "walk"],
@@ -201,6 +202,7 @@
     "act_walk": "Walk there",
     "act_watch": "Watch them pass",
     "act_hunt": "Hunt them",
+    "act_stand": "Stand with the guards",
     "act_talk": "Go and talk",
     "act_use": "Go there and use it",
     "act_fish": "Fish from the bank",

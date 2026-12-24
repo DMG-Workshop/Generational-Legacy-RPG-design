@@ -988,6 +988,8 @@ func name_at(fx: float, fz: float) -> Dictionary:
 			if str(c["id"]) == str(a["id"]):
 				def = c
 		consider.call("creature", str(def.get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a))
+	for a in GameHomeGuard.raiders(self):   # those come to raid the home, or a town of the house's
+		consider.call("raider", str(GameHomeGuard.named(self, a)["name"]), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a))
 	for a in companions:
 		var nm := ""
 		for m in d.party.members:

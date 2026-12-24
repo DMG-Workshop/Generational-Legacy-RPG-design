@@ -736,11 +736,15 @@ static func is_harmful_trait(id: String) -> bool:
 	return def.get("category", "") == "curse" or float(def.get("fate_modifier", 0.0)) > 0.0
 
 
+## The level the foes of an event's fight have, now.
+static func fight_level(d: GameDynasty, f: Dictionary) -> int:
+	return maxi(1, int(round(float(d.heir.level) * float(f.get("level", 1.0)) * float(d.world.here().get("danger", 1.0)))))
+
+
 ## Foes for an event fight, built like hunt foes. A creature that does not roam in this era (or
 ## "local") is replaced by one that lives here now.
 static func _build_foes(d: GameDynasty, f: Dictionary) -> Array:
-	var danger := float(d.world.here().get("danger", 1.0))
-	var level := maxi(1, int(round(float(d.heir.level) * float(f.get("level", 1.0)) * danger)))
+	var level := fight_level(d, f)
 	var power := float(f.get("power", GameData.bal("event_fight_power")))
 	var reward := float(f.get("reward", GameData.bal("event_fight_reward")))
 	var foes: Array = []

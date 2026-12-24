@@ -120,7 +120,9 @@
     "field_held": "They break and run from {town}.",
     "field_taken": "They push past the watch and into {town}.",
     "field_parted": "They turn and leave {town}.",
-    "field_fought": "The field before {town} is empty again."
+    "field_fought": "The field before {town} is empty again.",
+    "raider_about": "{who}, come against {town}. You cannot take them on one by one: stand with the watch, and the choice is yours once they meet.",
+    "raider_over": "{who}, on their way out. It is settled."
   },
   "talk_threat": [
     "They say a host is coming, my {title}. Will you stand with us?",

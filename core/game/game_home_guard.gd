@@ -27,11 +27,16 @@ static func here(sb: GameSandbox) -> bool:
 
 ## The creatures who come in a raid of this kind: those the heir would meet by riding out (the event's own fight).
 static func band(kind: String) -> Array:
+	return (_fight_of(kind).get("foes", []) as Array).slice(0, int(rules()["raiders_max"]))
+
+
+## The fight of riding out against a raid of this kind, as its event has it ({} for one that has none).
+static func _fight_of(kind: String) -> Dictionary:
 	for c in GameEvents.event_def(str(GameRaids.data()["kinds"][kind]["event"])).get("choices", []):
 		for o in (c["outcomes"] as Dictionary).values():
 			if o.has("fight"):
-				return o["fight"]["foes"].slice(0, int(rules()["raiders_max"]))
-	return []
+				return o["fight"]
+	return {}
 
 
 ## The guards who can go: [{key, kind ("companion", "walker" or "home"), id, species, at, post}]; `at` and `post` of a creature at home are
@@ -281,10 +286,49 @@ static func figures(sb: GameSandbox) -> Array:
 		if g["kind"] == "home":
 			out.append({"uid": g["key"], "id": g["species"], "x": float(g["at"].x) + 0.5, "z": float(g["at"].y) + 0.5})
 	var foes: Array = sb.standoff["foes"]
+	var level := raider_level(sb)
 	for i in foes.size():
 		if not bool(foes[i]["gone"]):
-			out.append({"uid": "raid%d" % i, "id": foes[i]["id"], "x": float(foes[i]["at"].x) + 0.5, "z": float(foes[i]["at"].y) + 0.5})
+			out.append({"uid": "raid%d" % i, "id": foes[i]["id"], "x": float(foes[i]["at"].x) + 0.5, "z": float(foes[i]["at"].y) + 0.5, "raider": true, "level": level})
 	return out
+
+
+## The level of those who come: what the heir would meet by riding out (the event's own fight), or by leading the town's defence.
+static func raider_level(sb: GameSandbox) -> int:
+	var s := sb.standoff
+	if s.has("town"):
+		return GameWatch.host_level(sb.d, GameKingdom.holding(sb.d, str(s["town"])))
+	return GameEvents.fight_level(sb.d, _fight_of(str(s["kind"])))
+
+
+## The raiders the heir can see now (none lost in the fog), as `figures` gives them: what a click names and the minimap shows.
+static func raiders(sb: GameSandbox) -> Array:
+	if sb.standoff.is_empty():
+		return []
+	return figures(sb).filter(func(a): return a.has("raider") and GameWeatherFx.seen_by_heir(sb.d, sb.heir_point(), float(a["x"]), float(a["z"])))
+
+
+## What a raider is, as GameSandbox.name_at names a creature: {kind "raider", name, id, uid, level, con}.
+static func named(sb: GameSandbox, a: Dictionary) -> Dictionary:
+	return {"kind": "raider", "name": str(GameCombat.creature_def(str(a["id"])).get("name", a["id"])), "id": str(a["id"]), "uid": str(a["uid"]), "level": int(a["level"]), "con": sb.con(int(a["level"]))}
+
+
+## One line on who they are and what the heir can do about them: they are not fought one by one, their event asks once they are met.
+static func about(sb: GameSandbox) -> String:
+	var s := sb.standoff
+	var key := "raider_over" if str(s.get("phase", "")) == "end" else "raider_about"
+	if s.has("town"):
+		return GameWatch.text(key, {"who": GameKingdom.sentence(str(s["who"])), "town": s["name"]})
+	return GameRaids.text(key, {"who": GameText.cap_first(str(s["who"]))})
+
+
+## Where one of the guards nearest the heir stands (GameWorldGen.NOWHERE with none): where to go to stand with them.
+static func nearest_guard(sb: GameSandbox) -> Vector2i:
+	var best := GameWorldGen.NOWHERE
+	for g in sb.standoff.get("guards", []):
+		if GameWorldGen.is_nowhere(best) or ((g["at"] as Vector2i) - sb.heir).length_squared() < (best - sb.heir).length_squared():
+			best = g["at"]
+	return best
 
 
 ## What to mark over the fighters while the raid is on: [{key (as the screen draws them), kind, id (its species), foe, x, z, struck (ticks since they were hit)}].
@@ -314,7 +358,7 @@ static func errors(dat: Dictionary) -> Array:
 			bad.append("raids.json: field.%s must be a whole number of 1 or more" % k)
 	if bad.is_empty() and (int(f["reach"]) > 24 or int(f["tiles_per_tick"]) > 200 or int(f["guards_max"]) > 12 or int(f["raiders_max"]) > 8):
 		bad.append("raids.json: field asks for too much a tick (reach to 24, tiles_per_tick to 200, guards_max to 12, raiders_max to 8)")
-	for k in ["field_seen", "field_met", "field_apart", "field_held", "field_taken", "field_parted", "field_fought"]:
+	for k in ["field_seen", "field_met", "field_apart", "field_held", "field_taken", "field_parted", "field_fought", "raider_about", "raider_over"]:
 		if not (dat["text"] as Dictionary).has(k):
 			bad.append("raids.json: text.%s is missing" % k)
 	return bad

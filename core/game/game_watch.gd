@@ -658,6 +658,15 @@ static func begin_fight(d: GameDynasty) -> Array:
 	return d.battle.enemies.map(func(e): return e["name"])
 
 
+## The level of the host before a town as the heir would meet it by leading the defence: the middle of what the fight rolls
+## (GameDynasty.start_encounter gives each foe a tenth more or less).
+static func host_level(d: GameDynasty, h: Dictionary) -> int:
+	var cfg: Dictionary = GameData.bal("hunt_rewards")["hunt"]
+	var at := str(h.get("arch", ""))
+	var danger := float(GameWorld.place(at if at in GameTown.towns() else "hearthmere").get("danger", 1.0))
+	return maxi(1, int(round(float(d.heir.level) * (float(cfg["level_min"]) + float(cfg["level_max"])) * 0.5 * danger * _f("lead", "level_mult"))))
+
+
 static func _fight(d: GameDynasty, h: Dictionary, foes: Array, level: float, why: String) -> bool:
 	var at := str(h["arch"])
 	if d.start_encounter(foes, at if at in GameTown.towns() else "hearthmere", level) == null:   # (as dangerous as a town, wherever the heir set out from)
