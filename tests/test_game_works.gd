@@ -272,6 +272,13 @@ func test_doors() -> void:
 	var p: Dictionary = GamePeople.data()["people"].filter(func(x): return str(x["layout"]) == str(lot[4]))[0]
 	var shut: Dictionary = GamePeople.talk(d, sb2.space, p)
 	ok(str(shut["open"]) == "" and str(shut["text"]).contains("Stonewick"), "in a town held against the house nobody trades: %s" % shut["text"])
+	ok(sb2.space != "world" and bool(GameSettle.sync(d)) == false and bool(sb2.leave()["ok"]) and sb2.heir == GameSettle.door_of(lot), "and one can go out again")
+	# the place given up from inside one of its shops
+	GameWatch._write(h, {"lost": -1, "taken": -1, "foe": ""})
+	sb2.enter()
+	ok(sb2.space != "world" and bool(GameKingdom.give_up(d, id)["ok"]), "(the town is given up from within a shop)")
+	sb2.step(3)
+	ok(not sb2.interior.is_empty() and bool(sb2.leave()["ok"]) and sb2.space == "world" and GameTown.own_count() == 0 and GameSpaces.at_tile(sb2.heir.x, sb2.heir.y) == GameSpaces.root_id(), "whoever was in one of its shops walks out into the open")
 
 
 ## A settlement's shelves are its own: other goods than the town it is run as, and what is bought there is gone from there alone.
@@ -694,7 +701,7 @@ func _cheap(d: GameDynasty, town: String) -> void:
 ## In every shop of every kind of town the house can hold, and at the stalls of its market day: never below what the best shop anywhere pays.
 func test_prices() -> void:
 	var held := 0
-	var sellers := GameSubclass.defs().filter(func(c): return (c.get("perks", {}) as Dictionary).has("sell_mult"))
+	var sellers := GameSubclass.defs().filter(func(c): return ["sell_mult", "buy_mult"].any(func(k): return (c.get("perks", {}) as Dictionary).has(k)))
 	ok(not sellers.is_empty(), "(a calling that sells dearer)")
 	for calling in [""] + sellers.map(func(c): return str(c["id"])):
 		var d := _house()

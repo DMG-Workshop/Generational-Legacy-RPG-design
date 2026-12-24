@@ -28,7 +28,6 @@
     "market_told": "{heir} grants {town} a market.",
     "market_on": "A market is held in {town}: {gold} gold more a year with things as they are.",
     "market_day": "A market is held in {town} every {every} days, next on day {day}: {gold} gold more a year with things as they are.",
-    "market_done": "{town} has its market.",
     "market_why": "{n} homes must be lived in first.",
     "shop_ask": "{who} asks for a place in {town}.",
     "shop_wait": "{who} will ask for a place once {n} homes are lived in.",

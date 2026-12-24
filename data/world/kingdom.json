@@ -75,7 +75,7 @@
     "card_line": "{town}: {homes} homes, held since the year {year}.",
     "card_order": "Order {n} of 100 ({word}). Next year: {next}.",
     "card_money": "It brings in {gross} gold a year; the reeve costs {reeve}. {share} of what is left goes to {heir}'s purse, the rest to the town chest.",
-    "card_chest": "Town chest: {gold} gold. It is spent only in {town}: on feasts, and on lean years.",
+    "card_chest": "Town chest: {gold} gold. It is spent only in {town}: on feasts, on what is built there, and on lean years.",
     "card_unwatched": "{heir} has more towns than one can watch over: this one pays {pct}% and loses {n} order a year.",
     "card_warn": "{town} is close to taking its charter back: order has been below {low} for {n} of {max} years. Lower the tax or hold a feast.",
     "card_warn_first": "Order is below {low}. If it stays there for {max} years running, {town} takes its charter back.",

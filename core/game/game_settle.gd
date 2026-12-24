@@ -217,7 +217,7 @@ static func _judge(d: GameDynasty, rx: int, rz: int, lm_id: String, site: Dictio
 			high[k] = int(t["height"])
 			if str(t["body"]) == "" and (t["node"] as Dictionary).is_empty() and maxi(absi(x - rx), absi(z - rz)) <= reach and not no.has(Vector2i(x, z)) \
 					and not GameRoads.on_road(d, x, z) and not GameRoads.home_way(d, x, z) and not GameRoads.far_way(x, z) and not GameWorldGen.in_anchor_ground(x, z) \
-					and not GameWalls.cleared(x, z) and not GameGates.claims(d, x, z) and GameBuild.kind_at(d, x, GameBuild.SURFACE, z) == "":
+					and not GameWalls.cleared(x, z) and not waygate_at(d, x, z) and GameBuild.kind_at(d, x, GameBuild.SURFACE, z) == "":
 				good[k] = 1
 	var out := {"lots": [], "green": [rx, rz + 2], "road": 1 if GameWorldGen.road_distance(float(rx), float(rz)) <= float(_s("road")) else 0}
 	# the green: the open tile by the ruin that most of the ground round it can be reached from
@@ -304,6 +304,11 @@ static func _reserved(d: GameDynasty, rect: Rect2i, lm_id: String) -> Dictionary
 		if rect.grow(4).has_point(Vector2i(int(t["x"]), int(t["z"]))):
 			_mark(no, Vector2i(int(t["x"]), int(t["z"])), 4)
 	return no
+
+
+## Whether a waygate stands on a tile: no lot, and nothing of a ring (GameTownRing), goes there.
+static func waygate_at(d: GameDynasty, x: int, z: int) -> bool:
+	return GameGates.claims(d, x, z)
 
 
 static func _mark(no: Dictionary, at: Vector2i, pad: int) -> void:

@@ -73,10 +73,12 @@ const SHOTS := [
 	["cave_mouth", DESKTOP, false, "mouth"],
 	["settlement", DESKTOP, false, "settle:village"],
 	["settle_offer", DESKTOP, false, "settle:offer"],
+	["settle_town", DESKTOP, false, "settle:town"],
 	["town_25d", DESKTOP, false, "world25d"],
 	["gate_25d", DESKTOP, false, "world25d_gate"],
 	["river_25d", DESKTOP, false, "world25d_river"],
 	["settlement_25d", DESKTOP, false, "world25d_settle:village"],
+	["settle_town_25d", DESKTOP, false, "world25d_settle:town"],
 	["far_town", DESKTOP, false, "far_town"],
 	["old_save_town", DESKTOP, false, "oldsave:town"],
 	["old_save_gate", DESKTOP, false, "oldsave:gate"],
@@ -107,6 +109,10 @@ const LOOK_SHOTS := [
 	["kingdom_phone", PHONE, true, "held:kingdom"],
 	["settle_offer_phone", PHONE, true, "settle:offer"],
 	["settle_card", DESKTOP, false, "settle:card"],
+	["settle_pale", DESKTOP, false, "settle:pale"],
+	["settle_pale_25d", DESKTOP, false, "world25d_settle:pale"],
+	["settle_works", DESKTOP, false, "settle:works"],
+	["settle_works_phone", PHONE, true, "settle:works"],
 	["settle_begun", DESKTOP, false, "settle:begun"],
 	["settle_begun_25d", DESKTOP, false, "world25d_settle:begun"],
 	["settle_half", DESKTOP, false, "settle:half"],
@@ -1159,7 +1165,7 @@ func _dead_wait(town: String) -> void:
 ## The open world with the party in it: the home town with its buildings and two creatures near, or a river with its fords.
 ## The house's own settlement at a ruin of its world, from above or in 2.5D: `begun` (scaffolding), `half` (the walls up, the roofs bare), `village` (nine homes, two
 ## of them waiting for people, the settlers' cart on the green), `night`, `card` (its card in the Kingdom panel), `map`, or `watch` (its guards about), `held` (by a host), or `offer` (the panel at the ruin before
-## anything is raised, the ground paced out). Look-only: ruin=N takes another ruin, slope=2 one with a lot two steps high, zoom=Z.
+## anything is raised, the ground paced out), or `town` and `pale` (grown, on its market day, within a wall or a palisade), `works` (that town's card). Look-only: ruin=N takes another ruin, slope=2 one with a lot two steps high, zoom=Z.
 func _settlement(stage: String) -> void:
 	var n := int(_arg("ruin", "0"))
 	var lm := {}
@@ -1201,6 +1207,19 @@ func _settlement(stage: String) -> void:
 			GameWatch._write(h, {"n": 8, "grade": 1, "captain": y})
 		elif stage == "held":
 			GameWatch._write(h, {"lost": y, "taken": y, "foe": "bandits"})
+		elif stage in ["town", "pale", "works"]:   # grown: a market, shops, a well and a palisade or a wall
+			GameSettle.more_lots(d, h, 6, 2)
+			lots = h["site"]["lots"]
+			var shops := ["store", "forge", "tavern", "bakery"].slice(0, 4 if stage == "town" else 2)
+			for i in lots.size():
+				if i > 10 and i <= 10 + shops.size():
+					lots[i][4] = shops[i - 11]
+					lots[i][5] = y
+			lots[10][5] = y
+			h["homes"] = 10
+			h["chest"] = 420
+			GameWorks._write(h, {"market": y, "list": ["well", "palisade", "wall"].slice(0, 3 if stage == "town" else 2), "more": 12})
+			GameWatch._write(h, {"n": 6, "grade": 1})
 		GameSettle.changed()
 	var stand := Vector2i(int(lm["x"]), int(lm["z"]) + 2)
 	if _arg("stand", "") != "" and stage != "offer":   # (look-only) the heir by the first home: beside, behind or door
@@ -1209,6 +1228,10 @@ func _settlement(stage: String) -> void:
 	d.sandbox_at = {"x": stand.x, "z": stand.y, "gen": d.gen, "place": str(d.world.location)}
 	var hour := float(GameDay.setting("day_seconds")) * fposmod((0.0 if stage == "night" else 0.46) - float(GameDay.setting("start_phase")), 1.0)
 	d.world_seconds = hour
+	for i in 4:   # (a town with a market is seen on its market day)
+		if stage in ["town", "pale"] and not GameTownLife.market_today(d, GameSettle.id_of(lm)):
+			hour += float(GameDay.setting("day_seconds"))
+			d.world_seconds = hour
 	app.show_sandbox()
 	await _frames(4)
 	var scr: Control = app.current
@@ -1219,10 +1242,10 @@ func _settlement(stage: String) -> void:
 	scr.sb.companions = GameCompanions.agents_for(d, float(scr.sb.heir.x) + 0.5, float(scr.sb.heir.y) + 0.5)
 	scr._warm_figures()
 	scr.sb.rest_until = INF
-	scr.zoom = float(_arg("zoom", "0.6"))
+	scr.zoom = float(_arg("zoom", "0.4" if stage in ["town", "pale"] else "0.6"))
 	scr._process(0.0)   # (the view takes the zoom before a panel opens over it and holds it)
 	await _frames(2)
-	if stage in ["offer", "card"]:
+	if stage in ["offer", "card", "works"]:
 		if stage == "offer":
 			scr._use()
 		else:   # (Use would speak to whoever passes)
@@ -1231,6 +1254,9 @@ func _settlement(stage: String) -> void:
 		for c in scr.get_children():
 			if "settle" in c and stage == "offer":
 				load("res://ui/play/settle_rows.gd")._pace(c, lm)
+		if stage == "works":   # down to what is asked and built
+			for c in scr.find_children("*", "ScrollContainer", true, false):
+				c.scroll_vertical = int(_arg("scroll", "470"))
 	elif stage == "map":
 		scr._open_world_map()
 	scr._process(0.0)

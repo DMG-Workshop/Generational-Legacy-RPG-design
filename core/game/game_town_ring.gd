@@ -136,7 +136,7 @@ static func _raisable(d: GameDynasty, t: Vector2i, no: Dictionary) -> bool:
 	if no.has(t) or GameWorldGen.in_anchor_ground(t.x, t.y) or GameWalls.cleared(t.x, t.y) or GameTown.blocks(t.x, t.y):
 		return false
 	return _dry(d, t) and not GameRoads.on_road(d, t.x, t.y) and not GameRoads.home_way(d, t.x, t.y) and not GameRoads.far_way(t.x, t.y) \
-			and not GameGates.claims(d, t.x, t.y) and GameBuild.kind_at(d, t.x, GameBuild.SURFACE, t.y) == ""
+			and not GameSettle.waygate_at(d, t.x, t.y) and GameBuild.kind_at(d, t.x, GameBuild.SURFACE, t.y) == ""
 
 
 ## Whether a tile has neither water nor anything growing or lying on it.
