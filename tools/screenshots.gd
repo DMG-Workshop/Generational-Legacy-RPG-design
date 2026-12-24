@@ -1269,8 +1269,9 @@ func _settlement(stage: String) -> void:
 			hour += float(GameDay.setting("day_seconds"))
 			d.world_seconds = hour
 	app.show_sandbox()
-	await _frames(4)
 	var scr: Control = app.current
+	scr._greet_wait = INF   # (nobody calls out: their words would hang in the air for some seconds of the machine's own clock)
+	await _frames(4)
 	scr.set_process(false)   # nothing moves: the picture is the same every time
 	d.world_seconds = hour   # (the few frames above ran the world clock, and with it whoever walks about, by as much as the machine took over them)
 	d.clock_carry = 0.0
