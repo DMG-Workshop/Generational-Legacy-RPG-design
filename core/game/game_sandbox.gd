@@ -344,7 +344,7 @@ static func validate() -> Array:
 			bad.append("sandbox.json: settings.%s must be a number of 0 or more" % k)
 	bad.append_array(GameLevels.validate())
 	bad.append_array(GameSmoke.validate())
-	for k in ["minimap_radius", "minimap_reads", "minimap_ms"]:
+	for k in ["minimap_radius", "minimap_reads", "minimap_ms", "trip_warm_tiles", "trip_cells"]:
 		var v: Variant = (data()["view"] as Dictionary).get(k)
 		if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) <= 0.0:
 			bad.append("sandbox.json: view.%s must be a number above 0" % k)

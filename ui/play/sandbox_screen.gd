@@ -401,6 +401,8 @@ func _process(delta: float) -> void:
 	_refresh_status()
 	_update_camera(delta, stepped)
 	_sync_tiles()
+	if sb.space == "world" and not in_3d():   # (the 2.5D view asks as it lists its figures)
+		_warm_trips(Vector2(sb.heir) + cam, (Vector2(size.x, size.y - BAR) / (2.0 * _cell()) + Vector2(3, 3)).length())
 	SpriteArt.begin_batch()
 	_hover_raider()
 	_warm_frames()   # a creature that has just come into the world: its frames are made before the draw, never in it
@@ -2516,8 +2518,8 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 ## The towns' walkers (GameVillagers.walkers_near) need the daily trip of every resident of a town (GameVillagers.trip_of, a way
 ## GamePath finds, worked out the first time it is asked and kept): asked all at once, the first time a town came within the walkers'
 ## `radius` of `centre`, they took seconds in one frame (2.6 s in the 2.5D view, which sees further than the view from above, at the
-## family plot in the phone layout). So while a town is within `trip_warm_tiles` more than that, one more of its trips is worked out
-## each frame, ahead of need. It only reads (no die, nothing saved), and once a town's trips are all known it costs nothing.
+## family plot in the phone layout). So while a town is within `trip_warm_tiles` more than that, its trips are worked out one after
+## another ahead of need, `trip_cells` cells of the way looked at a frame (one way can be hundreds). It only reads (no die, nothing saved), and once a town's trips are all known it costs nothing.
 func _warm_trips(centre: Vector2, radius: float) -> void:
 	var d: GameDynasty = app.dynasty
 	var reach := radius + float(GameTown.setting("max_reach")) + float(setting("trip_warm_tiles"))
@@ -2535,8 +2537,8 @@ func _warm_trips(centre: Vector2, radius: float) -> void:
 				var key := "%s|%s|%d" % [tk, b["id"], i]
 				if _trips_warm.has(key):
 					continue
-				_trips_warm[key] = true
-				GameVillagers.trip_of(d, b, i)
+				if GameVillagers.trip_ahead(d, b, i, int(setting("trip_cells"))):
+					_trips_warm[key] = true
 				return
 		_trips_warm[tk] = true   # every trip of this town is known
 

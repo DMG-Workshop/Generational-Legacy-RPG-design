@@ -43,6 +43,7 @@ func _run() -> void:
 	test_minimap_ground()
 	test_minimap_changes()
 	test_spawns()
+	test_trips()
 	app = GameApp.new()
 	root.add_child(app)
 	await process_frame
@@ -206,6 +207,57 @@ func _the_long_way(sb: GameSandbox) -> Array:
 			found.append([r, x, z, id])
 	found.sort_custom(func(p, q): return p[0] < q[0])
 	return found
+
+
+## The trips of a town's people worked out a few cells a frame before the town is in sight are the ones worked out in one go.
+func test_trips() -> void:
+	var d := _fresh()
+	GameWorldGen.sync(d)
+	var cells := int(GameSandbox.data()["view"]["trip_cells"])
+	GameVillagers.reset_layout()
+	var whole: Array = []
+	var calls := 0
+	var over := 0
+	var known := true
+	for pass_no in 2:
+		var k := 0
+		for b in GameTown.buildings("ironford"):
+			if str(b["kind"]) != "house":
+				continue
+			for i in GameVillagers.residents(b).size():
+				if pass_no == 0:
+					whole.append(GameVillagers.trip_of(d, b, i))
+					continue
+				if k % 3 == 2:   # (asked for when it is half known)
+					GameVillagers.trip_ahead(d, b, i, cells)
+				else:
+					var before := -1
+					while true:
+						var done := GameVillagers.trip_ahead(d, b, i, cells)
+						calls += 1
+						var looked := 0
+						for v in GameVillagers._ahead.values():
+							for leg in (v["legs"] as Dictionary).values():
+								looked += (leg as GamePath.Search).expanded
+						if not done and before >= 0 and looked - before > cells:
+							over += 1
+						before = looked
+						if done or calls > 5000:
+							break
+				known = known and GameVillagers.trip_of(d, b, i) == whole[k]
+				k += 1
+		if pass_no == 0:
+			GameVillagers.reset_layout()
+	ok(known and whole.size() > 5, "every trip of a town's %d people is the one worked out in one go" % whole.size())
+	ok(over == 0 and calls > whole.size(), "never more than %d cells of a way in a frame (%d frames)" % [cells, calls])
+	ok(GameVillagers._ahead.is_empty() and GameVillagers._short == -1, "and nothing half done is left")
+	var ground := GamePath.world_ground(d)
+	var a: Vector2i = GameTown.buildings("ironford")[0]["door"]
+	for to in [Vector2i(a.x + 25, a.y + 14), Vector2i(a.x - 30, a.y - 8), Vector2i(-4000, -4000)]:
+		var s := GamePath.Search.new(ground, Vector3i(a.x, -1, a.y), Vector3i(to.x, -1, to.y), GamePath.data()["movers"]["walker"], 700)
+		while not s.advance(7):
+			pass
+		ok(s.result() == GamePath.find(ground, Vector3i(a.x, -1, a.y), Vector3i(to.x, -1, to.y), "walker", 700), "a search cut up finds what it finds whole (to %s)" % to)
 
 
 ## A ride at full gallop, a sixtieth of a second a frame: every chunk the screen shows is there in every frame, the minimap reads no more than
