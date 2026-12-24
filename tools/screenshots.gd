@@ -107,6 +107,12 @@ const SHOTS := [
 	["succession_crown", DESKTOP, false, "crown:succession"],
 	["world_map_crown", DESKTOP, false, "crown:worldmap"],
 	["world_map_crown_25d", DESKTOP, false, "crown:worldmap25d"],
+	["town_turned", DESKTOP, false, "turn1:world25d"],
+	["gate_turned", DESKTOP, false, "turn1:world25d_gate"],
+	["river_turned", DESKTOP, false, "turn2:world25d_river"],
+	["night_turned", DESKTOP, false, "turn2:world25d_night"],
+	["dungeon_turned", DESKTOP, false, "turn3:oldsave:world25d_dungeon:hollow_barrow:0,3:all,open"],
+	["town_turned_phone", PHONE, true, "turn3:world25d"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap

@@ -2336,7 +2336,7 @@ static func _far_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: float
 	var asz: Vector2 = px["atlas"]
 	var fr: Rect2i = px["front"]
 	var lit := light.a > 0.0
-	var out := 0.03 if lit else 0.008   # (the walls keep the size of the building: test_game_world3d_build)
+	var out := 0.03 if lit else 0.005   # (the walls keep the size of the building: test_game_world3d_build)
 	var windows: Array = look["lay"]["windows"]
 	if windows.is_empty():
 		return
@@ -2365,9 +2365,12 @@ static func _far_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: float
 		var yb := _front_y(look, base, wall_h, r.position.y)
 		var xa := _front_x(look, x0, r.position.x)
 		var xb := _front_x(look, x0, r.end.x)
+		var inward := ((x0 + x1) * 0.5 - (xa + xb) * 0.5) * 0.1   # (a little nearer the middle than on the front, whose outer columns touch the corners)
+		xa += inward
+		xb += inward
 		var faces: Array = [[Vector2i(0, -1), x0 + x1 - xb, z0 - out, x0 + x1 - xa, z0 - out]]   # (as one sees them walking round: the other way about)
 		if _front_x(look, x0, (wr as Rect2i).end.x) - x0 <= last:
-			faces.append([Vector2i(-1, 0), x0 - out, z0 + xa - x0 + shift, x0 - out, z0 + xb - x0 + shift])
+			faces.append([Vector2i(-1, 0), x0 - out, z0 + xa - inward - x0 + shift, x0 - out, z0 + xb - inward - x0 + shift])
 		for f in faces:
 			if lit:
 				var p := Vector3(f[1], 0, f[2])
