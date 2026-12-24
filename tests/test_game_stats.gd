@@ -118,8 +118,8 @@ func _panel_for(d: GameDynasty) -> Control:
 
 func _tab_text(panel: Node, tab: String) -> String:
 	for c in _all(panel):
-		if c is RichTextLabel and c.name == tab:
-			return (c as RichTextLabel).text
+		if c is ScrollContainer and c.name == tab:   # (a drawn page)
+			return "\n".join(_all(c).filter(func(n): return n is Label).map(func(l): return l.text))
 	return ""
 
 

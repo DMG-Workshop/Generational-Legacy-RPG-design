@@ -1,7 +1,8 @@
 ## The interface skin (UiSkin, data/ui/skin.json; docs/ART_DIRECTION.md): the data and its validator (and that each kind of break is
 ## found), the textures (made, kept alive across frames, whole multiples of the pixel size, the same one handed back), the pixel at
 ## the player's UI scale, the contrast figures of the brief, the high-contrast variant, the colours a label gets on parchment and
-## wood, and that panes wear the skin on a desktop-sized window while a compact window or a touch screen keeps the old look.
+## wood, that panes wear the skin on a desktop-sized window, and that a panel on a
+## compact window or a touch screen is a parchment scroll in the same skin (tests/test_game_scroll_windows.gd reads every window).
 ## Run: godot --headless --path . -s res://tests/test_game_skin.gd
 extends SceneTree
 
@@ -53,7 +54,7 @@ func _run() -> void:
 	test_text_colours()
 	test_variants()
 	await test_panes()
-	await test_old_look()
+	await test_small_and_touch()
 	DirAccess.remove_absolute(UiSettings.path)
 	print("skin tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -307,8 +308,8 @@ func test_panes() -> void:
 	await _frames(2)
 
 
-func test_old_look() -> void:
-	# a compact window (a larger scale holds fewer UI units) keeps the old dark overlay look
+func test_small_and_touch() -> void:
+	# a compact window (a larger scale holds fewer UI units) opens a panel as a scroll over the whole screen
 	root.size = Vector2i(1280, 720)
 	UiSettings.set_scale(1.5)
 	UiSettings.apply(root)
@@ -319,12 +320,12 @@ func test_old_look() -> void:
 	map._open_popup(HousePanel)
 	await _frames(3)
 	var house := _pane_of(map, HousePanel)
-	ok(house != null and not UiSkin.active(house), "a compact window does not use the skin")
+	ok(house != null and UiSkin.active(house) and house.has_meta(UiSkin.SCROLL_META), "a panel on a compact window is a scroll")
 	var textured := 0
 	for n in _all(house, []):
 		if n is PanelContainer and n.has_theme_stylebox_override("panel") and n.get_theme_stylebox("panel") is StyleBoxTexture:
 			textured += 1
-	ok(textured == 0, "and no parchment, ribbon or frame is drawn")
+	ok(textured > 2, "with the parchment, ribbon and slots of the skin: %d" % textured)
 	ok(Kit.dim() == Kit.DIM and Kit.TEXT == Color("#e8e4f0"), "the kit's colours are what they were")
 	app.queue_free()
 	await _frames(2)
@@ -338,18 +339,28 @@ func test_old_look() -> void:
 	map2._open_popup(HousePanel)
 	await _frames(3)
 	var h2 := _pane_of(map2, HousePanel)
-	ok(h2 != null and not UiSkin.active(h2), "a touch screen does not use the skin")
+	ok(h2 != null and UiSkin.active(h2) and h2.has_meta(UiSkin.SCROLL_META), "a panel on a touch screen is a scroll too")
 	var skinned := 0
 	for n in _all(map2, []):
+		if (h2 != null and (n == h2 or h2.is_ancestor_of(n))) or str(n.name).ends_with("Tip"):   # (the tip strip is a parchment plate on every device)
+			continue
 		if (n is PanelContainer and n.has_theme_stylebox_override("panel") and n.get_theme_stylebox("panel") is StyleBoxTexture) or n.has_meta("skin_bar"):
 			skinned += 1
-	ok(skinned == 0, "nothing on a touch screen is dressed in the skin: %d" % skinned)
+	ok(skinned == 0, "the touch controls under it are dressed as they were: %d" % skinned)
 	var plain: Control = HousePanel.new()   # a panel that did not ask to be a pane
 	plain.dynasty = GameDynasty.new_game(3, "A", "warrior", "faetouched", "human")
 	root.add_child(plain)
 	await _frames(2)
-	ok(not UiSkin.active(plain), "a panel that is not a pane is never skinned")
+	ok(UiSkin.active(plain) and plain.has_meta(UiSkin.SCROLL_META), "a panel that is not a pane is a scroll over the screen")
 	UiSettings.force_touch = -1
+	UiSkin.data()["screens"]["enabled"] = false
+	var off: Control = HousePanel.new()
+	off.dynasty = GameDynasty.new_game(3, "A", "warrior", "faetouched", "human")
+	root.add_child(off)
+	await _frames(2)
+	ok(not UiSkin.active(off), "and with the screens switched off in the data it is the old dark box")
+	UiSkin.data()["screens"]["enabled"] = true
+	off.queue_free()
 	app2.queue_free()
 	plain.queue_free()
 	await _frames(2)

@@ -6,6 +6,7 @@ extends SceneTree
 
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const ChroniclePanel := preload("res://ui/play/chronicle_panel.gd")
 const LifeScreen := preload("res://ui/play/life_screen.gd")
@@ -116,14 +117,15 @@ func _run() -> void:
 	ok(life._colorize("Victory over the wolves").find("6fcf6f") >= 0, "and the standard green and red with the options off")
 	life.free()
 
-	# The chronicle's quiet text follows high contrast on its Statistics tab.
+	# The chronicle's quiet text follows high contrast on its Statistics tab (drawn on the scroll: quiet ink, not the kit's grey).
 	var cd := GameDynasty.new_game(64, "Tess", "warrior", "faetouched", "human")
 	cd.pending_event = {}
 	var panel: Control = ChroniclePanel.new()
 	panel.dynasty = cd
 	root.add_child(panel)
 	await _frames(2)
-	ok(_tab_text(panel, "Statistics").find("8d88a0") >= 0, "the Statistics tab uses the standard quiet grey with the options off")
+	var quiet := Color(str(UiSkin.data()["variants"]["standard"]["ink_dim"]))
+	ok(quiet in _tab_colours(panel, "Statistics"), "the Statistics tab uses the standard quiet ink with the options off")
 	UiSettings.set_access("high_contrast", true)
 	panel.queue_free()
 	await _frames(2)
@@ -131,7 +133,8 @@ func _run() -> void:
 	panel.dynasty = cd
 	root.add_child(panel)
 	await _frames(2)
-	ok(_tab_text(panel, "Statistics").find("8d88a0") < 0 and _tab_text(panel, "Statistics").find(Kit.DIM_HC.to_html(false)) >= 0, "high contrast brightens the Statistics tab's quiet text")
+	var strong := Color(str(UiSkin.data()["variants"]["high_contrast"]["ink_dim"]))
+	ok(quiet not in _tab_colours(panel, "Statistics") and strong in _tab_colours(panel, "Statistics"), "high contrast darkens the Statistics tab's quiet text")
 	panel.queue_free()
 	UiSettings.set_access("high_contrast", false)
 	UiSettings.set_access("colour_blind", false)
@@ -165,11 +168,12 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func _tab_text(panel: Node, tab: String) -> String:
-	for c in _all(panel):
-		if c is RichTextLabel and c.name == tab:
-			return (c as RichTextLabel).text
-	return ""
+## The colours of the words on a drawn page of the chronicle.
+func _tab_colours(p: Control, tab: String) -> Array:
+	return p.find_child(tab, true, false).find_children("*", "Label", true, false).map(func(l): return l.get_theme_color("font_color"))
+
+
+
 
 
 func _all(n: Node, out: Array = []) -> Array:

@@ -6,6 +6,7 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const MenuKit := preload("res://ui/play/menu_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 
 var dynasty: GameDynasty
 var label: Label
@@ -55,7 +56,7 @@ func _process(delta: float) -> void:
 func _show(bad: bool) -> void:
 	failed = bad
 	label.text = "Save failed" if bad else "Saved"
-	label.add_theme_color_override("font_color", Kit.bad() if bad else Kit.good())
+	label.add_theme_color_override("font_color", colour())
 	visible = true
 	modulate.a = 1.0
 	_left = float(MenuKit.save_icon("failed_seconds" if bad else "seconds"))
@@ -63,8 +64,16 @@ func _show(bad: bool) -> void:
 	queue_redraw()
 
 
-func _draw() -> void:
+## Ink on a small parchment plate, as the notices are (whatever is under it, a scroll or the night sky, it reads).
+func colour() -> Color:
 	var c := Kit.bad() if failed else Kit.good()
+	return UiSkin.on_face(c) if UiSkin.screen_active(self) else c
+
+
+func _draw() -> void:
+	var c := colour()
+	if UiSkin.screen_active(self):
+		draw_style_box(UiSkin.plate_box(), Rect2(-6, -6, 34 + label.get_minimum_size().x, 28))
 	if failed:   # a cross
 		draw_line(Vector2(2, 2), Vector2(14, 14), c, 2.5)
 		draw_line(Vector2(14, 2), Vector2(2, 14), c, 2.5)

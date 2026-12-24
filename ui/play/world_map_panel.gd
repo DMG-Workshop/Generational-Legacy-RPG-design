@@ -18,6 +18,7 @@ const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const WorldMap3D := preload("res://ui/play/world_map3d.gd")
@@ -48,7 +49,7 @@ var canvas: Control
 var card: VBoxContainer
 var image: Image
 var texture: ImageTexture
-var _skin: Control                  # a hidden stand-in for a pane, so the skin's helpers dress the card as they dress the house's rows
+var _skin: Control                  # a hidden stand-in for the window, so the skin's helpers dress the card as they dress the house's rows
 var map3d: Node = null              # the relief model when the World view is 2.5D (WorldMap3D), else none: the flat picture
 
 
@@ -662,7 +663,7 @@ func _ready() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	_skin = Control.new()
-	_skin.set_meta("pane", "world_map_panel")
+	_skin.set_meta(UiSkin.SCROLL_META, true)
 	_skin.visible = false
 	add_child(_skin)
 	if not GameWorldGen.is_nowhere(heir_tile) and not GameWorldGen.in_home(heir_tile.x, heir_tile.y):   # the heir is in the far world: the map looks round them
@@ -670,7 +671,6 @@ func _ready() -> void:
 	if not (WorldMap3D.wanted() and view.is_home()):   # (the flat picture; in 2.5D the relief model is drawn instead, on the home map)
 		_rebuild_texture()
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", Kit.style(Color("#1a1828"), 8, Kit.ACCENT))
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var m := Kit.overlay_margin(self)
 	frame.offset_left = m.x
@@ -678,14 +678,13 @@ func _ready() -> void:
 	frame.offset_top = m.y
 	frame.offset_bottom = -m.y
 	add_child(frame)
+	Kit.scroll_sheet(self, frame, m)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	frame.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	var t := Kit.label(GameWorldMap.text("title"), 22, Kit.ACCENT)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
+	top.add_child(Kit.scroll_title(self, GameWorldMap.text("title")))
 	var close := Kit.button("Close", func(): queue_free(), Vector2(100, 34))
 	close.name = "Close"
 	top.add_child(close)

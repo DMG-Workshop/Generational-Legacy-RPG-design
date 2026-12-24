@@ -3,6 +3,7 @@ extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 
 const BOX := Vector2(88, 28)
 const SIDE_W := 300
@@ -47,32 +48,50 @@ class MapCanvas extends Control:
 		var span := Vector2(maxf(0.0, size.x - half.x * 2.0), maxf(0.0, size.y - half.y * 2.0))
 		return half + Vector2(p.x / maxf(grid.x, 1.0) * span.x, p.y / maxf(grid.y, 1.0) * span.y)
 
+	## The map's colours: ink on a paper bed in a scroll window (gold paper for a town, a crimson ring where the heir is), light on dark
+	## without the skin.
+	static func colours(skinned: bool) -> Dictionary:
+		if skinned:
+			return {"road": UiSkin.pal("brown"), "sealed": UiSkin.pal("brown"), "wild": UiSkin.pal("parch_hi"), "town": UiSkin.pal("gold"), "seen": UiSkin.pal("slot_bg"),
+				"rim": UiSkin.pal("ink"), "here": UiSkin.pal("crimson"), "ink": UiSkin.pal("ink"), "quiet": UiSkin.pal("wood_text"), "lair": UiSkin.pal("crimson")}
+		return {"road": Color("#5a5470"), "sealed": Color("#3a2a3a"), "wild": Color("#4a4466"), "town": Color("#6a5a2a"), "seen": Color("#2e2a42"),
+			"rim": Kit.dim(), "here": Kit.ACCENT, "ink": Kit.TEXT, "quiet": Kit.dim(), "lair": Kit.bad()}
+
 	func _draw() -> void:
 		var font := get_theme_default_font()
+		var skinned := UiSkin.in_skin(self)
+		var c := colours(skinned)
+		if skinned:
+			draw_rect(Rect2(Vector2.ZERO, size), UiSkin.pal("parch_lo"))
+			draw_rect(Rect2(Vector2.ZERO, size).grow(-1.0), UiSkin.pal("ink"), false, 2.0)
 		for l in GameData.world["locations"]:
 			if world.knowledge(l["id"]) == "unknown":
 				continue
 			for link in l["links"]:
 				if world.knowledge(link["to"]) == "unknown" or link["to"] < l["id"]:
 					continue
-				draw_line(_pos(l["id"]), _pos(link["to"]), Color("#3a2a3a") if sealed(link, flags) else Color("#5a5470"), 2.0)
+				var shut := sealed(link, flags)
+				if shut and skinned:   # (a closed road is a broken line: ink has no second strength to tell it by)
+					draw_dashed_line(_pos(l["id"]), _pos(link["to"]), c["sealed"], 2.0, 6.0)
+				else:
+					draw_line(_pos(l["id"]), _pos(link["to"]), c["sealed"] if shut else c["road"], 2.0)
 		for l in GameData.world["locations"]:
 			var k := world.knowledge(l["id"])
 			if k == "unknown":
 				continue
 			var p := _pos(l["id"])
 			var here: bool = l["id"] == world.location
-			var fill := Color("#2e2a42")
+			var fill: Color = c["seen"]
 			if k == "visited":
-				fill = Color("#4a4466") if l["type"] != "town" else Color("#6a5a2a")
+				fill = c["wild"] if l["type"] != "town" else c["town"]
 			var r := Rect2(p - BOX * 0.5, BOX)
 			draw_rect(r, fill)
-			draw_rect(r, Kit.ACCENT if here else Kit.dim(), false, 2.0 if here else 1.0)
+			draw_rect(r, c["here"] if here else c["rim"], false, (3.0 if skinned else 2.0) if here else 1.0)
 			var label: String = "?" if k == "seen" else str(l["name"])
-			var col := Kit.TEXT if k == "visited" else Kit.dim()
+			var col: Color = c["ink"] if k == "visited" else c["quiet"]
 			draw_string(font, p + Vector2(-BOX.x * 0.5, 4), label, HORIZONTAL_ALIGNMENT_CENTER, BOX.x, name_size(font, label), col)
 			if l.has("lair") and k != "seen":
-				draw_circle(p + Vector2(40, -12), 4, Kit.bad())
+				draw_circle(p + Vector2(40, -12), 4, c["lair"])
 
 
 func _ready() -> void:
@@ -83,25 +102,22 @@ func _ready() -> void:
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var p := Kit.panel(Color("#1a1828"))
+	var p := PanelContainer.new()
 	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var gap := Kit.overlay_margin(self)
 	p.offset_left = gap.x
 	p.offset_right = -gap.x
 	p.offset_top = gap.y
 	p.offset_bottom = -gap.y
-	p.add_theme_stylebox_override("panel", Kit.style(Color("#1a1828"), 8, Kit.ACCENT))
 	add_child(p)
+	Kit.scroll_sheet(self, p, gap)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
 	var w := dynasty.world
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	var title := Kit.label("Map of House %s  -  %s  -  %s" % [dynasty.dynasty_name, w.date_text(), w.weather()["name"]], 20, Kit.ACCENT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.clip_text = true
+	var title := Kit.scroll_title(self, "Map of House %s  -  %s  -  %s" % [dynasty.dynasty_name, w.date_text(), w.weather()["name"]])
 	top.add_child(title)
 	top.add_child(Kit.button("Close", func(): queue_free(), Vector2(100, 34)))
 

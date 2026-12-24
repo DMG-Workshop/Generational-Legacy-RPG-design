@@ -162,12 +162,12 @@ func test_frame() -> void:
 	ok(bv.skill_list != null, "the skills list opens")
 	var panel: Node = null
 	for n in _all(bv.skill_list, []):
-		if n is PanelContainer and n.has_meta("battle_face"):
+		if n is PanelContainer and n.has_meta("skin_face") and panel == null:
 			panel = n
-	ok(panel != null and panel.get_theme_stylebox("panel") is StyleBoxTexture, "a list is a parchment panel")
+	ok(panel != null and panel.get_theme_stylebox("panel") is StyleBoxTexture, "a list is a parchment scroll")
 	var ribbons := 0
 	for n in _all(panel if panel != null else bv, []):
-		if n is PanelContainer and n.get_theme_stylebox("panel") == UiSkin.ribbon_box():
+		if n is PanelContainer and n.get_theme_stylebox("panel") is StyleBoxTexture and n.get_theme_stylebox("panel").texture == UiSkin.ribbon_box().texture:
 			ribbons += 1
 	ok(ribbons == 1, "with a ribbon title")
 	var close := _button(bv.skill_list, "Close")

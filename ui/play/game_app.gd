@@ -8,6 +8,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const MenuPanel := preload("res://ui/play/menu_panel.gd")
 const ReportPanel := preload("res://ui/play/report_panel.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const ControlsPanel := preload("res://ui/play/controls_panel.gd")
 const PadFocus := preload("res://ui/play/pad_focus.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
@@ -32,6 +33,7 @@ var boot_in_world := false   # set by main.gd for the real game: launch straight
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
 var current: Control
+const REPORT_TAB := Color(0.05, 0.04, 0.08, 0.6)
 var report_button: Button   # on every screen, over the panels: Report a problem (the report holds the save, a fight in progress included)
 var _report: Control        # the report panel while it is open
 var bg: ColorRect
@@ -393,7 +395,7 @@ func _make_report_button() -> void:
 	report_button.flat = false   # (a flat button draws no tab)
 	report_button.modulate = Color(1, 1, 1, 0.7)
 	var back := StyleBoxFlat.new()   # a dark tab, so the word reads over parchment, the map or a fight alike
-	back.bg_color = Color(0.05, 0.04, 0.08, 0.6)
+	back.bg_color = REPORT_TAB
 	back.set_corner_radius_all(4)
 	back.content_margin_left = 6
 	back.content_margin_right = 6
@@ -417,6 +419,9 @@ func place_report() -> void:
 	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
 		report_button.visible = false
 		return
+	var on_paper := get_tree().get_first_node_in_group(UiSkin.SCROLL_META) != null   # faint over the world, plain over a parchment window
+	report_button.modulate.a = 1.0 if on_paper else 0.7
+	(report_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(REPORT_TAB, 0.85) if on_paper else REPORT_TAB
 	report_button.custom_minimum_size = Vector2(56, UiSettings.tap_h(22))
 	var sz := report_button.get_combined_minimum_size()
 	report_button.size = sz

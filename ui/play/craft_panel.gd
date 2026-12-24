@@ -19,7 +19,7 @@ var confirm_salvage: String = ""   # a fine piece waiting for a second tap befor
 var _body: VBoxContainer
 var _column := WIDE
 var note: Label
-var _tabs: TabContainer   # the sections as wooden tabs, in the skinned pane look only
+var _tabs: TabContainer   # the sections as wooden tabs, in the skin's look only
 var _tab := 0
 
 
