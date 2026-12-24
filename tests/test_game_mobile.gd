@@ -931,6 +931,7 @@ func test_every_tooltip_reachable() -> void:
 		if god:
 			d.creative = {}
 	await _probe_settlement()
+	await _probe_league()
 	# The Chronicle's Creatures tab: a grown horse and no spare saddle, so each companion's Give key is shut with its reason as a tooltip.
 	d.house[GameHouse.RANCH] = maxi(1, int(d.house.get(GameHouse.RANCH, 0)))
 	d.heir.inventory.erase("saddle")
@@ -1033,6 +1034,45 @@ func _probe_settlement() -> void:
 	d.heir.age = keep["age"]
 	d.stores = keep["stores"]
 	GameSettle.let_go()
+
+
+## The Kingdom panel's section of the league (kingdom_league.gd): an ally's card with its buttons, its waiting envoy, and the other towns the family knows.
+func _probe_league() -> void:
+	var keep := {"kingdom": d.kingdom.duplicate(true), "gen": d.kingdom_gen, "gold": d.heir.gold, "age": d.heir.age, "event": d.pending_event.duplicate(true), "year": d.world.year, "visited": d.world.visited.duplicate()}
+	d.heir.gold = 100000
+	d.heir.age = 30.0
+	d.world.year = maxf(d.world.year, 20.0)
+	d.kingdom_gen = GameKingdom.CURRENT
+	d.pending_event = {}
+	var t := GameKingdom.town(d, "ironford")
+	d.kingdom = {"holdings": [{"id": "ironford", "kind": "town", "name": t["name"], "x": t["x"], "z": t["z"], "arch": t["arch"], "since": 0, "paid": 0, "homes": 10, "order": 60, "low": 0, "tax": "fair", "share": 0, "chest": 100, "feast": -1}]}
+	d.world.visited.append_array(["brinehaven", "kingshold"].filter(func(i): return i not in d.world.visited))
+	GameLeague._open(d, "brinehaven").merge({"kind": "ally", "bond": 80}, true)
+	var y := GameKingdom._year(d)
+	GameLeague._put_request(d, "brinehaven", "ally_gold", 100, y, y)
+	GameLeague._come(d, GameLeague.pact(d, "brinehaven"), [])
+	for open in ["brinehaven", "?", "brinehaven"]:
+		var pn: Control = load("res://ui/play/kingdom_panel.gd").new()
+		pn.dynasty = d
+		pn._deal = open
+		pn.place = "ironford"
+		if open == "?":   # (once with the envoy waiting, once answered)
+			d.pending_event = {}
+		app.current.add_child(pn)
+		await _frames(3)
+		for b in pn._body.find_children("*", "Button", true, false):
+			ok((b as Button).size.y >= 44.0 and (b as Button).get_global_rect().end.x <= pn.size.x + 0.5, "%s is big enough for a finger and on the screen" % b.name)
+		ok(pn.find_child(("HearEnvoy" if GameLeague.waiting(d) != "" else "Envoy_brinehaven") if open != "?" else "First_kingshold", true, false) != null, "the league's rows are there")
+		await _probe(pn, "kingdom_league.gd")
+		pn.queue_free()
+		await _frames(2)
+	d.kingdom = keep["kingdom"]
+	d.kingdom_gen = keep["gen"]
+	d.heir.gold = keep["gold"]
+	d.heir.age = keep["age"]
+	d.pending_event = keep["event"]
+	d.world.year = keep["year"]
+	d.world.visited = keep["visited"]
 
 
 func _probe(host: Control, script_file: String) -> void:

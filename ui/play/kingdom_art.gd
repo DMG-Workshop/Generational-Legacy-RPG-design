@@ -69,6 +69,49 @@ static func props(d: GameDynasty, view: Rect2i, tint: Color) -> Array:
 	return out
 
 
+## What stands over a town on the world map: the house's own (`mark`), or one it has a pact with (`clasp`); nothing over any other.
+static func town_mark(c: CanvasItem, d: GameDynasty, id: String, foot: Vector2, s: float) -> void:
+	if d.kingdom.is_empty():
+		return
+	if GameKingdom.holds(d, id):
+		mark(c, d, id, foot, s)
+	else:
+		clasp(c, str(GameLeague.pact(d, id).get("kind", "")), foot, s)
+
+
+## Two hands clasped over a town of the league (GameLeague): on a blue disc for trade, on a green shield with a gold rim for an ally, and
+## apart on a grey disc for a broken word. Nothing for a town that has promised nothing.
+static func clasp(c: CanvasItem, kind: String, foot: Vector2, s: float) -> void:
+	if kind not in ["trade", "ally", "broken"]:
+		return
+	var r := maxf(7.0, s * 0.95)
+	var at := foot - Vector2(0, r)
+	var ink := Color(0.1, 0.08, 0.14)
+	var gold := Color.html(str(GameKingdom.data()["banner"]["metal"]))
+	if kind == "ally":
+		c.draw_colored_polygon(_shield(at, r + 2.0), ink)
+		c.draw_colored_polygon(_shield(at, r + 0.5), gold)
+		c.draw_colored_polygon(_shield(at, r - 1.5), Color(0.16, 0.45, 0.27))
+	else:
+		c.draw_circle(at, r + 1.5, ink)
+		c.draw_circle(at, r, Color(0.86, 0.88, 0.92) if kind == "trade" else Color(0.55, 0.53, 0.55))
+		c.draw_circle(at, r - 1.5, Color(0.2, 0.36, 0.6) if kind == "trade" else Color(0.34, 0.32, 0.35))
+	var gap := r * 0.3 if kind == "broken" else 0.0
+	var w := maxf(2.5, r * 0.34)
+	for side in [-1.0, 1.0]:   # an arm from each side, its cuff, and the hand in the middle
+		var hand := at + Vector2(side * gap, -r * 0.08 + gap * 0.6)
+		var cuff := at + Vector2(side * r * 0.62, r * 0.2)
+		c.draw_line(cuff, hand, Color(0.97, 0.84, 0.68) if side < 0.0 else Color(0.78, 0.56, 0.4), w)
+		c.draw_line(cuff - Vector2(0, w * 0.75), cuff + Vector2(0, w * 0.75), Color.WHITE if side < 0.0 else gold, maxf(1.5, w * 0.5))
+	if gap == 0.0:   # the fingers of the one over the other
+		c.draw_circle(at + Vector2(0, -r * 0.1), w * 0.72, Color(0.97, 0.84, 0.68))
+		c.draw_line(at + Vector2(w * 0.1, -r * 0.1 - w * 0.6), at + Vector2(w * 0.1, -r * 0.1 + w * 0.6), Color(0.5, 0.34, 0.25), 1.0)
+
+
+static func _shield(at: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([at + Vector2(-r, -r), at + Vector2(r, -r), at + Vector2(r, r * 0.25), at + Vector2(0, r * 1.15), at + Vector2(-r, r * 0.25)])
+
+
 ## What stands over a town of the house's on the world map: the crown (grey while another holds the town), and a red flag beside it while a
 ## host is gathering against it (GameWatch).
 static func mark(c: CanvasItem, d: GameDynasty, id: String, foot: Vector2, s: float) -> void:

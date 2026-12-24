@@ -18,9 +18,9 @@ class_name GameKingdom
 extends RefCounted
 
 const PATH := "res://data/world/kingdom.json"
-const CURRENT := 2   # 1 the Charter, 2 the Watch (GameWatch.LAWS): a house on a lower number keeps its rules until it adopts the new ones (`adopt`)
+const CURRENT := 3   # 1 the Charter, 2 the Watch (GameWatch.LAWS), 3 the league (GameLeague.LAWS): a house on a lower number keeps its rules until it adopts the new ones (`adopt`)
 const ADULT := GameFamilyDrama.ADULT   # nobody younger rules (young_error)
-const KEYS := ["holdings", "regard", "threat", "pacts", "crown", "fight"]   # the order they are saved in (threat, pacts and crown are later stages')
+const KEYS := ["holdings", "regard", "threat", "pacts", "request", "crown", "fight"]   # the order they are saved in (threat, pacts, request and crown are later stages')
 const GOLD_MAX := 1_000_000_000
 const OUT := "-"   # `d.far_at` when the heir is out in the far world and in no town of the house
 
@@ -28,6 +28,7 @@ static var PARTS: Array = [
 	GameSettle,   # stage 2: a town raised at a ruin
 	GameWatch,   # stage 3: the watch, and the hosts that come
 	GameWorks,   # stage 4: the market, the shops and the works
+	GameLeague,   # stage 5: pacts with other towns, and what allies ask (after the Watch: a host comes first)
 ]   # the later stages' scripts, each a line here
 static var _heard: Dictionary = {}   # a hook's name -> the parts that have it (`_parts_with`)
 static var _cache: Dictionary = {}
@@ -238,7 +239,8 @@ static func adopt(d: GameDynasty) -> Dictionary:
 	d.kingdom_gen = CURRENT
 	for p in _parts_with("on_adopt"):
 		p.on_adopt(d, from)
-	return _ok(d, GameWatch.text("adopted", {"house": d.dynasty_name}))
+	var said := GameLeague.text("adopted", {"house": d.dynasty_name})
+	return _ok(d, said if from >= GameWatch.LAWS else GameWatch.text("adopted", {"house": d.dynasty_name}) + " " + said)
 
 
 ## Why a town cannot be courted at all ("" when it can).
@@ -336,7 +338,10 @@ static func after_fight(d: GameDynasty, result: String, msgs: Array) -> void:
 	var f: Dictionary = d.kingdom["fight"]
 	_put(d, "fight", {})
 	if f.has("for"):   # a fight for a town of the house's
-		GameWatch.after_fight(d, f, result, msgs)
+		if str(f["for"]) in GameLeague.FIGHTS:
+			GameLeague.after_fight(d, f, result, msgs)
+		else:
+			GameWatch.after_fight(d, f, result, msgs)
 		return
 	var r := courting(d, str(f["id"]))
 	if r.is_empty():
@@ -423,6 +428,7 @@ static func buy(d: GameDynasty, id: String) -> Dictionary:
 	_put(d, "regard", courted(d).filter(func(r): return str(r["id"]) != id))
 	_put(d, "holdings", holdings(d) + [{"id": id, "kind": "town", "name": t["name"], "x": t["x"], "z": t["z"], "arch": t["arch"], "since": _year(d), "paid": cost,
 		"homes": homes_of(t), "order": _n("order", "start"), "low": 0, "tax": "fair", "share": 0, "chest": 0, "feast": -1}])
+	GameLeague.on_held(d, id)
 	if d.kingdom_gen <= 0:
 		d.kingdom_gen = CURRENT
 	if bool(t["far"]):
@@ -482,8 +488,14 @@ static func watched(d: GameDynasty, h: Dictionary) -> bool:
 	return holdings(d).find(h) < watches(d)
 
 
-## What a holding's homes pay in a year, and what its reeve costs.
+## What a holding pays in a year: its homes' dues, and what trade with other towns brings it (GameLeague).
 static func dues(d: GameDynasty, h: Dictionary) -> int:
+	var gold := own_dues(d, h)
+	return gold + GameLeague.trade_gold(d, h, gold)
+
+
+## What a holding's homes pay in a year, a market's gold with it (trade takes its share of both: goods change hands where there is a market).
+static func own_dues(d: GameDynasty, h: Dictionary) -> int:
 	return dues_at(d, h, _n("dues", "per_home") + GameWorks.per_home(h))
 
 
@@ -703,8 +715,8 @@ static func price_place(d: GameDynasty) -> String:
 	return d.far_at if d.far_at != "" else d.world.location
 
 
-## The open world tells where the heir is (GameSandbox.refresh, each step; at most eight distances): `far_at` is the far holding they stand
-## in, OUT anywhere else in the far world, "" at home. Never saved.
+## The open world tells where the heir is (GameSandbox.refresh, each step; at most fourteen distances): `far_at` is the far town of the house's,
+## or one it deals with, they stand in, OUT anywhere else in the far world, "" at home. Never saved.
 static func note_at(d: GameDynasty, x: int, z: int) -> void:
 	if d.kingdom.is_empty():
 		return
@@ -721,6 +733,10 @@ static func note_at(d: GameDynasty, x: int, z: int) -> void:
 		var away := Vector2(x - int(h["x"]), z - int(h["z"])).length()
 		if away <= reach or (away <= reach * 2.0 and away <= GameWalls.radius(str(h["id"]))):   # (a planned wall may stand further out)
 			d.far_at = str(h["id"])
+			return
+	for p in GameLeague.pacts(d):   # (a far town the house deals with: whoever calls there has no ride to make)
+		if GameFarTravel.is_far_town(str(p["id"])) and Vector2(x - int(p["x"]), z - int(p["z"])).length() <= reach:
+			d.far_at = str(p["id"])
 			return
 
 
@@ -826,16 +842,25 @@ static func load_state(v: Variant) -> Dictionary:
 	var watch_fight := GameWatch.load_fight(GameLoad.dict(v.get("fight")), held)
 	if not watch_fight.is_empty():
 		out["fight"] = watch_fight
+	var pacts := GameLeague.load_pacts(v.get("pacts"), held)
+	if not pacts.is_empty():
+		out["pacts"] = pacts
+	var asked := GameLeague.load_request(v.get("request"), pacts)
+	if not asked.is_empty():
+		out["request"] = asked
+	var league_fight := GameLeague.load_fight(GameLoad.dict(v.get("fight")), pacts)
+	if not league_fight.is_empty():
+		out["fight"] = league_fight
 	var fight := GameLoad.text(GameLoad.dict(v.get("fight")).get("id"))
-	if regards.any(func(r): return r["id"] == fight):
+	if not out.has("fight") and regards.any(func(r): return r["id"] == fight):
 		out["fight"] = {"id": fight}
 	return out
 
 
-## The place of a saved entry: {id, name, x, z, arch}, {} when it is no town of the world, already there, or one never sold.
-static func _load_place(e: Dictionary, seen: Dictionary) -> Dictionary:
+## The place of a saved entry: {id, name, x, z, arch}, {} when it is no town of the world, already there, or one never sold (unless `any`).
+static func _load_place(e: Dictionary, seen: Dictionary, any: bool = false) -> Dictionary:
 	var id := GameLoad.text(e.get("id"))
-	if seen.has(id) or id in data()["not_for_sale"]:
+	if seen.has(id) or (id in data()["not_for_sale"] and not any):
 		return {}
 	if GameSettle.is_own(id):   # (its tile is its id's, whatever the save says)
 		var at := GameSettle.tile_of(id)

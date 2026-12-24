@@ -22,6 +22,8 @@
     { "id": "war_sides", "advisor": "marshal", "when": ["war_open", "no_war_side"], "text": "War has broken out. Choose a side and fight for it, or keep out of it (Saga)." },
     { "id": "plague_here", "advisor": "steward", "when": ["plague_here"], "text": "Plague is in this town. Cure it for the church's favour, or move on (Saga)." },
     { "id": "town_taken", "advisor": "marshal", "when": ["town_taken"], "text": "One of our towns is held against us. Free it before the ten years run out (Kingdom)." },
+    { "id": "ally_asks", "advisor": "steward", "when": ["ally_asks"], "text": "The envoy of an ally waits for an answer. Give one before the year is out (Kingdom)." },
+    { "id": "ally_ready", "advisor": "marshal", "when": ["town_threatened", "ally_ready"], "text": "A host gathers against one of our towns, and an ally's riders would come. Send for them (Kingdom)." },
     { "id": "town_threatened", "advisor": "marshal", "when": ["town_threatened"], "text": "A host gathers against one of our towns. Look to its watch before it comes (Kingdom)." },
     { "id": "town_angry", "advisor": "steward", "when": ["town_angry"], "text": "One of our towns is angry. Lower its tax or hold a feast, or it will leave us (Kingdom)." },
     { "id": "treat_injury", "advisor": "marshal", "when": ["injured"], "text": "That wound will not mend by itself. A temple can treat some injuries (Life)." },

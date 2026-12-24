@@ -2,6 +2,8 @@
 ## THE WATCH ITSELF: part of its people stand inside the gates, a pair walks the square, and fires burn by the gates while a host is
 ## gathering (`walkers`, `fires_in`), drawn by the screen like any villager and festival fire. A town that has fallen has boards over some of
 ## its doors and smoke over them until the year after (`scars_in`).
+## ITS GUESTS (GameLeague): the riders an ally has sent stand with it at the gates in their own town's colour, and an ally's envoy waits on the
+## square of the town of the house's nearest to theirs, until they are answered.
 ## THE HOST BEFORE THE GATE: while one waits for its answer and the heir is by that town, it comes down the road to the gate nearest them and
 ## the watch goes to meet it (GameStandoff, as the home's guards meet a raid in GameHomeGuard). **What is seen is what is reckoned, once**:
 ## the blows fall by the town's own odds and settle nothing. The event opens over the map when they have met (`ready`), and what is chosen
@@ -65,7 +67,10 @@ static func spots(h: Dictionary, d: GameDynasty = null) -> Dictionary:
 		ring.append(mid + Vector2i(r - i, r))
 	for i in r * 2:
 		ring.append(mid + Vector2i(-r, r - i))
-	_spots[key] = {"posts": posts.filter(func(p): return _open(p["at"]) and (not own or _stand(world, p["at"]))), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
+	var side: Array = []   # below the square, for one who waits there
+	for i in r + 1:
+		side.append_array([mid + Vector2i(i, r + 1), mid + Vector2i(-i, r + 1)])
+	_spots[key] = {"wait": side.filter(func(t): return _open(t) and (not own or _stand(world, t))), "posts": posts.filter(func(p): return _open(p["at"]) and (not own or _stand(world, p["at"]))), "round": ring.filter(func(t): return _open(t) and (not own or _stand(world, t)))}
 	return _spots[key]
 
 
@@ -74,7 +79,8 @@ static func spots(h: Dictionary, d: GameDynasty = null) -> Dictionary:
 static func posted(d: GameDynasty, h: Dictionary) -> Array:
 	var n := mini(int(GameWatch.of(h)["n"]), int(GameWatch.data()["drawn"]["max"]))
 	var out: Array = []
-	if n <= 0:
+	var allies := GameLeague.riders(d, str(h["id"]))
+	if n <= 0 and allies.is_empty():
 		return out
 	var s := spots(h, d)
 	var ring: Array = s["round"]
@@ -99,7 +105,30 @@ static func posted(d: GameDynasty, h: Dictionary) -> Array:
 		var race := str(races[absi(hash(id)) % races.size()])
 		out.append({"id": id, "class": str(g["class"]), "race": race, "color": color, "creature": "", "scale": GameVillagers.scale_of(race), "x": float(at.x) + 0.5, "z": float(at.y) + 0.5, "dx": dx,
 			"job": str(g["name"]), "job_id": "", "place": str(h["id"]), "gate": ""})
+	for p in allies:   # behind the watch's own posts, or at them where it has none
+		for i in GameLeague._n("ally", "figures"):
+			if stood < (s["posts"] as Array).size():
+				out.append(_guest(d, h, p, "rider%d" % i, "warrior", GameLeague.text("rider_job"), s["posts"][stood]["at"], (s["posts"][stood]["dir"] as Vector2i).x))
+				stood += 1
 	return out
+
+
+## Somebody of another town who stands in a town of the house's (GameLeague), in the colour of their own.
+static func _guest(d: GameDynasty, h: Dictionary, p: Dictionary, what: String, cls: String, job: String, at: Vector2i, dir: int) -> Dictionary:
+	var id := "%s:%s:%s" % [what, h["id"], p["id"]]
+	var races: Array = GameVillagers.data()["races"].get(str(p["arch"]) if str(p["arch"]) != "" else str(p["id"]), ["human"])
+	var race := str(races[absi(hash(id)) % races.size()])
+	return {"id": id, "class": cls, "race": race, "color": GameLeague.color(d, str(p["id"])), "creature": "", "scale": GameVillagers.scale_of(race), "x": float(at.x) + 0.5, "z": float(at.y) + 0.5,
+		"dx": -1 if dir < 0 else 1, "job": job, "job_id": "", "place": str(h["id"]), "gate": ""}
+
+
+## The envoy who waits for an answer in a town of the house's: [] in any but the one nearest to theirs.
+static func envoy(d: GameDynasty, h: Dictionary) -> Array:
+	var p := GameLeague.pact(d, GameLeague.waiting(d))
+	if p.is_empty() or str(GameLeague.helps(d, p).get("id", "")) != str(h["id"]):
+		return []
+	var wait: Array = spots(h, d)["wait"]
+	return [] if wait.is_empty() else [_guest(d, h, p, "envoy", "monk", GameLeague.text("envoy_job"), wait[0], 1)]
 
 
 ## The watch of every town of the house's near a point, those out to meet a host where the fight has them.
@@ -108,7 +137,7 @@ static func walkers(sb: GameSandbox, x: float, z: float, radius: float) -> Array
 	if sb.d.kingdom.is_empty() or sb.space != "world":
 		return out
 	for h in GameKingdom.holdings(sb.d):
-		if not h.has("watch") or Vector2(float(h["x"]), float(h["z"])).distance_to(Vector2(x, z)) > radius + float(GameWatch.data()["drawn"]["see"]):
+		if not (h.has("watch") or sb.d.kingdom.has("pacts")) or Vector2(float(h["x"]), float(h["z"])).distance_to(Vector2(x, z)) > radius + float(GameWatch.data()["drawn"]["see"]):
 			continue
 		var who := posted(sb.d, h)
 		if str(sb.standoff.get("town", "")) == str(h["id"]) and sb.standoff.has("n"):
@@ -118,6 +147,8 @@ static func walkers(sb: GameSandbox, x: float, z: float, radius: float) -> Array
 						w["x"] = float(g["at"].x) + 0.5
 						w["z"] = float(g["at"].y) + 0.5
 		out.append_array(who)
+		if sb.d.kingdom.has("request"):
+			out.append_array(envoy(sb.d, h))
 	return out
 
 
@@ -245,7 +276,7 @@ static func _begin(sb: GameSandbox, id: String) -> void:
 			best = far
 			g = gate
 	var base := {"town": id, "name": h["name"], "who": GameWatch.host(sb.d)}
-	if int(GameWatch.of(h)["n"]) <= 0:
+	if int(GameWatch.of(h)["n"]) <= 0 and GameLeague.riders(sb.d, id).is_empty():
 		sb.standoff = base.merged({"phase": "none"})
 		return
 	var centre: Vector2i = g["centre"]
@@ -298,7 +329,8 @@ static func _muster(sb: GameSandbox, s: Dictionary) -> void:
 		var ways := GameStandoff.field(s["links"], inner)   # only where one can walk to from there
 		var who: Array = []
 		var used := {sb.heir: true}
-		for w in posted(sb.d, h):
+		var all := posted(sb.d, h)
+		for w in all.filter(func(q): return not str(q["id"]).begins_with("watch:")) + all.filter(func(q): return str(q["id"]).begins_with("watch:")):   # (an ally's riders to the front)
 			var at := Vector2i(floori(float(w["x"])), floori(float(w["z"])))
 			var own := ways.has(at) and not used.has(at)
 			if not own:

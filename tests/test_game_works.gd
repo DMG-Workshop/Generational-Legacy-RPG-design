@@ -32,7 +32,7 @@ func _run() -> void:
 	GameDynasty.save_path = "user://test_works.json"
 	UiSettings.path = "user://test_works_settings.cfg"
 	for t in ["test_data", "test_market", "test_market_days", "test_shops", "test_doors", "test_shelves", "test_works", "test_well_and_granary", "test_wayhouse", "test_street", "test_stop", "test_more_ground", "test_ring", "test_ring_walked",
-			"test_ring_watch", "test_defence", "test_prices", "test_no_profit", "test_purse", "test_estate", "test_held", "test_save", "test_damaged", "test_quiet", "test_pictures"]:
+			"test_ring_watch", "test_allies", "test_defence", "test_prices", "test_no_profit", "test_purse", "test_estate", "test_held", "test_save", "test_damaged", "test_quiet", "test_pictures"]:
 		call(t)
 	await test_panel()
 	print("works tests: %d checks, %d failures" % [checks, fails])
@@ -652,6 +652,58 @@ func test_ring_watch() -> void:
 	ok(sb.standoff.get("home", Vector2i.ZERO) != Vector2i.ZERO and (sb.standoff.get("foes", []) as Array).all(func(f): return not GameWalls.blocks(f["at"].x, f["at"].y)), "and nobody of it stands in the wall")
 
 
+## A pact with Brinehaven, as test_game_league makes one.
+func _pact(d: GameDynasty, kind: String, more: Dictionary = {}) -> Dictionary:
+	var p := GameLeague._open(d, "brinehaven")
+	p.merge({"kind": kind, "bond": 80, "since": 0, "seen": _y(d)}, true)
+	p.merge(more, true)
+	return p
+
+
+## The market and the walls with the league beside them: trade takes its share of the market's gold too and no more than its cap, an ally's
+## riders stand at the ring's gates with the watch, and an envoy waits inside it.
+func test_allies() -> void:
+	var d := _house()
+	var h := _grown(d, 7)
+	var id := str(h["id"])
+	var share := float(GameLeague.data()["trade"]["share"])
+	var top := GameKingdom._gold(d, float(GameLeague.data()["trade"]["top"]))
+	var caps := {}
+	for homes in [2, 7, 30]:
+		h["homes"] = homes
+		for held in [false, true]:
+			d.kingdom.erase("pacts")
+			GameWorks._write(h, {"market": 1 if held else -1})
+			var own := GameKingdom.dues(d, h)
+			ok(own == GameKingdom.own_dues(d, h) and (not held or GameWorks.market_gold(d, h) > 0), "with no pact the dues are the town's own")
+			_pact(d, "trade")
+			var trade := GameKingdom.dues(d, h) - own
+			ok(trade == mini(int(round(float(own) * share)), top) and trade <= top, "%d homes, %s market: trade adds its share of %d, %d at most (%d)" % [homes, "a" if held else "no", own, top, trade])
+			caps[trade == top] = true
+	ok(caps.has(true) and caps.has(false), "(both under the cap and at it)")
+	h["homes"] = 7
+	GameSettle.changed()
+	_have(h, ["palisade"])
+	GameWatch._write(h, {"n": 2, "grade": 0})
+	_pact(d, "ally", {"rides": id})
+	GameSettle.sync(d)
+	var bare := GameWatch.strength(h)
+	ok(float(GameWatch.stood(d, h)["share"]) >= bare and float(GameWatch.stood(d, h)["share"]) <= 1.0 and GameWatch.strength(h) == bare, "riders beside a palisade help (%s to %s)" % [bare, GameWatch.stood(d, h)["share"]])
+	var at := GameTownGuard.posted(d, h)
+	var guests := at.filter(func(w): return str(w["id"]).begins_with("rider"))
+	ok(guests.size() == int(GameLeague.data()["ally"]["figures"]) and at.size() == 2 + guests.size(), "the riders stand with the watch (%d of %d)" % [guests.size(), at.size()])
+	GameLeague._put_request(d, "brinehaven", str(GameLeague.data()["requests"].keys()[0]), 30, _y(d), _y(d))
+	GameLeague._come(d, GameLeague.pact(d, "brinehaven"), [])
+	var envoy := GameTownGuard.envoy(d, h)
+	ok(GameLeague.waiting(d) == "brinehaven" and envoy.size() == 1, "and their envoy waits for an answer")
+	for spot in GameTownGuard.spots(h, d)["wait"]:
+		ok(GameWalls.inside(id, spot) and not GameWalls.blocks(spot.x, spot.y) and not GameTown.blocks(spot.x, spot.y), "where an envoy waits is inside the ring: %s" % spot)
+	ok(not (GameTownGuard.spots(h, d)["wait"] as Array).is_empty(), "(and there is such a place)")
+	for w in at + envoy:
+		var t := Vector2i(floori(float(w["x"])), floori(float(w["z"])))
+		ok(GameWalls.inside(id, t) and not GameWalls.blocks(t.x, t.y), "%s stands inside, and in no wall" % w["id"])
+
+
 ## What the Watch makes of it: a chartered town and an open settlement as before, a palisade less than a wall, and a wall no more than a town's.
 func test_defence() -> void:
 	var r: Dictionary = GameWatch.data()["defence"]
@@ -798,6 +850,7 @@ func test_purse() -> void:
 	d.kingdom_gen = GameKingdom.CURRENT
 	for h in GameKingdom.holdings(d):
 		GameWorks._write(h, {"market": 1, "list": ["well", "granary", "street"]})
+	_pact(d, "trade")
 	d.house["hall"] = 5
 	var gold := d.heir.gold
 	d.world.year += 1.0

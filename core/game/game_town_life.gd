@@ -77,7 +77,7 @@ static func _keeps_market(d: GameDynasty, place: String) -> bool:
 
 
 static func _market_day(place: String) -> int:
-	return int(data()["towns"][place]["market_day"]) if data()["towns"].has(place) else GameWorks.market_day(place)
+	return int(data()["towns"][place]["market_day"]) if data()["towns"].has(place) else absi(hash("market_day" + place)) % int(setting("market_every"))
 
 
 ## Whether the market is open now: its day, between its hours, not at night and not in a weather that closes it.

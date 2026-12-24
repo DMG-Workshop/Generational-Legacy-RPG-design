@@ -106,16 +106,11 @@ static func market_gold(d: GameDynasty, h: Dictionary) -> int:
 	return GameKingdom.dues_at(d, h, int(data()["market"]["per_home"]))
 
 
-## The settlements of the house's where a market is held (GameTownLife): none of them held against it.
+## The settlements of the house's where a market is held (the towns' calendar): none of them held against it.
 static func market_places(d: GameDynasty) -> Array:
 	if d.kingdom.is_empty():
 		return []
 	return GameSettle.all(d).filter(func(h): return market(h) and not GameWatch.occupied(h)).map(func(h): return str(h["id"]))
-
-
-## Which day of the market week a settlement keeps.
-static func market_day(id: String) -> int:
-	return absi(hash("market_day" + id)) % int(GameTownLife.setting("market_every"))
 
 
 ## Whether a town is held against the house: no market is held there and its shops are shut.

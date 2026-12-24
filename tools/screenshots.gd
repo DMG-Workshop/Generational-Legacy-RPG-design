@@ -52,6 +52,7 @@ const SHOTS := [
 	["trials", DESKTOP, false, "trials"],
 	["kingdom", DESKTOP, false, "held:kingdom"],
 	["kingdom_watch", DESKTOP, false, "told:kingdom"],
+	["kingdom_allies", DESKTOP, false, "ally:kingdom"],
 	["looks", DESKTOP, false, "looks"],
 	["skill_tree", DESKTOP, false, "skills"],
 	["chronicle", DESKTOP, false, "chronicle"],
@@ -125,6 +126,13 @@ const LOOK_SHOTS := [
 	["settle_held", DESKTOP, false, "settle:held"],
 	["settle_held_25d", DESKTOP, false, "world25d_settle:held"],
 	["kingdom_watch_phone", PHONE, true, "told:kingdom"],
+	["kingdom_allies_phone", PHONE, true, "ally:kingdom"],
+	["gate_allies", DESKTOP, false, "ally:gate"],
+	["gate_allies_25d", DESKTOP, false, "ally:world25d_gate"],
+	["town_envoy", DESKTOP, false, "ally:town"],
+	["ally_event", DESKTOP, false, "ally:event_kept"],
+	["world_map_allies", DESKTOP, false, "ally:worldmap"],
+	["world_map_allies_25d", DESKTOP, false, "ally:worldmap25d"],
 	["gate_held_25d", DESKTOP, false, "held:world25d_gate"],
 	["gate_host_25d", DESKTOP, false, "host:world25d_gate"],
 	["town_fallen", DESKTOP, false, "fallen:town"],
@@ -287,7 +295,7 @@ var app: Node
 var d: GameDynasty
 var kept := false      # (look-only, `kept:` before a shot's screen) a wolf and an ogre were sent along and come into the interior with the heir
 var held := false      # the shot's house holds towns (`held:<screen>`)
-var town_trouble := "" # and what is the matter in one of them (`told:<screen>`: one is told of, the heir in that town; `host:<screen>`: a host before its gate; `fallen:<screen>`: it has just fallen)
+var town_trouble := "" # and what is the matter in one of them (`told:<screen>`: one is told of, the heir in that town; `host:<screen>`: a host before its gate; `fallen:<screen>`: it has just fallen; `ally:<screen>`: one is told of, an ally's riders stand there and its envoy waits)
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
 
@@ -404,9 +412,9 @@ func _shoot(shot: Array) -> Image:
 		what = what.trim_prefix("oldsave:")
 	kept = what.begins_with("kept:")
 	what = what.trim_prefix("kept:")
-	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") else ""
+	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") or what.begins_with("ally:") else ""
 	held = what.begins_with("held:") or town_trouble != ""   # the house holds towns (GameKingdom)
-	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:")
+	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:").trim_prefix("ally:")
 	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
@@ -432,6 +440,8 @@ func _shoot(shot: Array) -> Image:
 		await _screen(what)
 		if town_trouble == "host" and app.current != null and "sb" in app.current:
 			_meet_host(app.current)
+		if town_trouble == "ally":
+			await _show_pacts()
 		if town_trouble == "fallen" and app.current != null and "sb" in app.current:   # before one of the boarded doors
 			app.current.sb.heir = (GameTownGuard.scars_in(d, Rect2i(0, 0, 2000, 2000))[0]["door"] as Vector2i) + Vector2i(4, 6)
 			app.current._warm_figures()
@@ -533,13 +543,39 @@ func _hold_towns() -> void:
 		GameKingdom._put(d, "holdings", GameKingdom.holdings(d) + [at])
 	d.kingdom_gen = GameKingdom.CURRENT
 	GameWatch._write(GameKingdom.holding(d, "hearthmere"), {"n": 7, "grade": 1, "paid": 2, "captain": 28, "lost": 40 if town_trouble == "fallen" else -1})
-	GameWatch._put_threat(d, "hearthmere" if town_trouble in ["host", "told"] else "ironford", "bandits", "", 110, 39 if town_trouble == "host" else 40, 40 if town_trouble == "host" else -1, 40 if town_trouble == "host" else -1)
+	GameWatch._put_threat(d, "hearthmere" if town_trouble in ["host", "told", "ally"] else "ironford", "bandits", "", 110, 39 if town_trouble == "host" else 40, 40 if town_trouble == "host" else -1, 40 if town_trouble == "host" else -1)
 	if town_trouble == "host":
 		GameEvents.begin(d, "town_invasion", "kingdom")
 		d.pending_event.merge({"place": "hearthmere", "town": "Hearthmere", "foe": GameWatch.host(d)}, true)
 	d.bloodline["crest"] = {"shape": "round", "field": "azure", "charge": "star"}
-	d.world.visit("hearthmere" if town_trouble in ["host", "told"] else "brinehaven")
+	if town_trouble == "ally":
+		_swear_pacts()
+	d.world.visit("hearthmere" if town_trouble in ["host", "told", "ally"] else "brinehaven")
 	d.world.weather_id = "clear"   # (arriving rolled its own)
+
+
+## Brinehaven is an ally, its riders with Hearthmere and its envoy waiting for gold; Kingshold trades (GameLeague).
+func _swear_pacts() -> void:
+	for p in [["brinehaven", "ally", 78], ["kingshold", "trade", 52]]:
+		d.world.visit(p[0])
+		GameLeague._open(d, p[0]).merge({"kind": p[1], "bond": p[2], "since": 31, "seen": 40, "sent": 40}, true)
+	GameLeague.send_for(d, "brinehaven")
+	GameLeague._put_request(d, "brinehaven", "ally_gold", 180, 40, 40)
+	GameLeague._come(d, GameLeague.pact(d, "brinehaven"), [])
+
+
+## The Kingdom panel scrolled to the house's pacts, the ally's buttons open.
+func _show_pacts() -> void:
+	var p := app.find_child("KingdomScroll", true, false)
+	if p == null:
+		return
+	var panel: Node = p.get_parent()
+	while not ("_deal" in panel):
+		panel = panel.get_parent()
+	panel._deal = "brinehaven"
+	panel._build()
+	await _frames(3)
+	(p as ScrollContainer).scroll_vertical = int((panel.find_child("HearEnvoy", true, false) as Control).position.y) - 70
 
 
 func _screen(what: String) -> void:
