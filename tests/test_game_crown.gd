@@ -328,6 +328,7 @@ func test_fealty() -> void:
 	p["until"] = 90
 	ok(GameCrown.sworn(d).is_empty() and GameKingdom.dues(d, h) <= dues, "with the alliance the oath is over")
 	ok(_has(_years(d, 1.0), "oath") and not d.kingdom["crown"].has("sworn"), "and it is told")
+	d.pending_event = {}
 	# at most four
 	for i in 5:
 		GameKingdom._put(d, "pacts", GameLeague.pacts(d) + [{"id": "far:%d:9:town:0" % i, "name": "Sworn %d" % i, "x": 5000, "z": 3000 + i * 300, "arch": "hearthmere"}.merged(GameLeague.BLANK.merged({"kind": "ally", "bond": 90}, true))])

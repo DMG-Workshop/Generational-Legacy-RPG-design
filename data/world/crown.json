@@ -10,7 +10,7 @@
   "governor": {"order": 1},
   "fealty": {"bond": 85, "years": 10, "gold": 40, "max": 4, "ranks": {"kingshold": "honoured"}},
   "trial": {"grudge": 0.12, "years": 10, "visit_order": 50, "gold": 900, "foes": 3, "level_mult": 1.05, "fight_order": -10},
-  "tint": {"radius": 0.055, "alpha": 0.16, "edge": 0.55},
+  "tint": {"radius": 0.055, "alpha": 0.24, "edge": 0.8},
   "throne": {"sky": [58, 34, 46], "sky_low": [104, 62, 58], "ground": [84, 60, 50], "accent": [214, 176, 84]},
   "text": {
     "name": "The Realm of {house}",

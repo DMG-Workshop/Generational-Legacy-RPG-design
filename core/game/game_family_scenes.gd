@@ -53,7 +53,7 @@ static func coronation(d: GameDynasty) -> Dictionary:
 		return {}
 	var kin: Array = [d.heir.spouse] if d.heir.spouse != null else []
 	kin += GameFamilyDrama.at_home(d).filter(func(c): return GameFamilyDrama.is_grown(d, c)).slice(0, 5)
-	var vals := {"heir": d.heir.name, "name": GameCrown.name_of(d), "capital": GameCrown.town_name(d, GameCrown.capital(d)), "law": GameCrown.law(d)["name"], "names": ", ".join(kin.map(func(u): return u.name))}
+	var vals := {"heir": d.heir.name, "name": GameCrown.name_of(d), "capital": GameCrown.town_name(d, GameCrown.capital(d)), "law": GameCrown.law(d)["name"], "names": GameSkillTree._and_list(kin.map(func(u): return u.name))}
 	var lines: Array = [GameCrown.text("scene_line", vals)]
 	if not kin.is_empty():
 		lines.append(GameCrown.text("scene_kin_one" if kin.size() == 1 else "scene_kin", vals))

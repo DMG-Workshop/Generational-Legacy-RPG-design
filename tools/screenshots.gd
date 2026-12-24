@@ -128,6 +128,12 @@ const LOOK_SHOTS := [
 	["world_map_allies", DESKTOP, false, "ally:worldmap"],
 	["world_map_allies_25d", DESKTOP, false, "ally:worldmap25d"],
 	["gate_held_25d", DESKTOP, false, "held:world25d_gate"],
+	["kingdom_crown", DESKTOP, false, "crown:kingdom"],
+	["kingdom_crown_phone", PHONE, true, "crown:kingdom"],
+	["coronation", DESKTOP, false, "crown:coronation"],
+	["succession_crown", DESKTOP, false, "crown:succession"],
+	["world_map_crown", DESKTOP, false, "crown:worldmap"],
+	["world_map_crown_25d", DESKTOP, false, "crown:worldmap25d"],
 	["gate_host_25d", DESKTOP, false, "host:world25d_gate"],
 	["town_fallen", DESKTOP, false, "fallen:town"],
 	["town_fallen_25d", DESKTOP, false, "fallen:world25d"],
@@ -289,6 +295,7 @@ var app: Node
 var d: GameDynasty
 var kept := false      # (look-only, `kept:` before a shot's screen) a wolf and an ogre were sent along and come into the interior with the heir
 var held := false      # the shot's house holds towns (`held:<screen>`)
+var shot_kind := ""   # the screen of the shot being taken, its prefixes gone
 var town_trouble := "" # and what is the matter in one of them (`told:<screen>`: one is told of, the heir in that town; `host:<screen>`: a host before its gate; `fallen:<screen>`: it has just fallen; `ally:<screen>`: one is told of, an ally's riders stand there and its envoy waits)
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
@@ -406,9 +413,9 @@ func _shoot(shot: Array) -> Image:
 		what = what.trim_prefix("oldsave:")
 	kept = what.begins_with("kept:")
 	what = what.trim_prefix("kept:")
-	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") or what.begins_with("ally:") else ""
+	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") or what.begins_with("ally:") or what.begins_with("crown:") else ""
 	held = what.begins_with("held:") or town_trouble != ""   # the house holds towns (GameKingdom)
-	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:").trim_prefix("ally:")
+	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:").trim_prefix("ally:").trim_prefix("crown:")
 	GraphicsSettings.set_world_view("25d" if what.begins_with("world25d") or what == "far_town25d" or what.begins_with("battle25d") or what.begins_with("screens25d") or what == "worldmap25d" else "top")   # (look-only) the 2.5D world view (and battle stage), else the view from above
 	if _arg("show", "") != "":   # (look-only) draw another screen in this shot
 		what = _arg("show", "")
@@ -426,6 +433,7 @@ func _shoot(shot: Array) -> Image:
 		var om: Control = app.open_menu()
 		om._select(what.get_slice(":", 1))
 	else:
+		shot_kind = what
 		_game()
 		if kept:
 			_send_beasts()
@@ -544,8 +552,40 @@ func _hold_towns() -> void:
 	d.bloodline["crest"] = {"shape": "round", "field": "azure", "charge": "star"}
 	if town_trouble == "ally":
 		_swear_pacts()
-	d.world.visit("hearthmere" if town_trouble in ["host", "told", "ally"] else "brinehaven")
+	if town_trouble == "crown":
+		_raise_crown()
+	d.world.visit("hearthmere" if town_trouble in ["host", "told", "ally", "crown"] else "brinehaven")
 	d.world.weather_id = "clear"   # (arriving rolled its own)
+
+
+## The realm of Northmark: Hearthmere its capital, Kingshold sworn to it, a daughter or son in Brinehaven, and Ironford held back (GameCrown).
+func _raise_crown() -> void:
+	GameKingdom._put(d, "regard", [])
+	GameWatch._put_threat(d, "", "", "", 0, -1, -1, 40)
+	var t := GameKingdom.town(d, "brinehaven")
+	GameKingdom._put(d, "holdings", GameKingdom.holdings(d) + [{"id": "brinehaven", "kind": "town", "name": t["name"], "x": t["x"], "z": t["z"], "arch": t["arch"], "since": 36, "paid": 3000, "homes": GameKingdom.homes_of(t),
+		"order": 63, "low": 0, "tax": "fair", "share": 25, "chest": 210, "feast": -1}])
+	var iron := GameKingdom.holding(d, "ironford")
+	iron.merge({"order": 58, "low": 0, "tax": "fair"}, true)
+	d.world.visit("kingshold")
+	GameLeague._open(d, "kingshold").merge({"kind": "ally", "bond": 91, "since": 12, "seen": 40}, true)
+	while d.heir.children.size() < 3:
+		d.heir.family_founded = false
+		d.found_family()
+	d.journal.clear()
+	d.world.year = 10.0
+	GameFamilyDrama.begin(d)
+	d.world.year = 40.0
+	d.heir.age = 47.0
+	d.house_goals["done"] = {"rule_ironford": {"gen": 1, "year": 20, "heir": "Tess", "mult": 1.0}}
+	d.heir.gold = 9000
+	GameCrown.raise(d, "Northmark", "hearthmere", "roads")
+	GameCrown._write(d, {"sworn": ["kingshold"]})
+	var towns := ["brinehaven", "ironford"]
+	for i in mini(towns.size(), d.heir.children.size()):
+		GameCrown.appoint(d, towns[i], "%d:0:" % d.heir.children[i].id)
+	if not shot_kind in ["coronation", "succession"]:
+		GameCrown._write(d, {"governors": GameCrown.governors(d).slice(0, 1), "back": {"town": "ironford", "name": "Berin " + d.dynasty_name, "since": 37, "tried": -1}})
 
 
 ## Brinehaven is an ally, its riders with Hearthmere and its envoy waiting for gold; Kingshold trades (GameLeague).
@@ -896,6 +936,24 @@ func _screen(what: String) -> void:
 			if tab_node is ScrollContainer:
 				(tab_node as ScrollContainer).scroll_vertical = 100000   # down to the Market
 			await _frames(2)
+		"coronation":   # the family round the throne, over the life screen
+			var cs: Control = load("res://ui/play/coronation_scene.gd").new()
+			cs.dynasty = d
+			app.current.add_child(cs)
+			await _frames(3)
+		"succession":   # the heir has died: who follows, and what the governors would do
+			d._die("old age")
+			var proud: GameHeir = d.heir.children[1]   # who governs Ironford, and is of the temper to hold it back from the first
+			proud.traits.append_array(GameData.traits_in(["blessing"]).slice(0, 3))
+			for n in range(100, 400):
+				GameFamilyDrama._row(d, "kids", "id", proud.id)["id"] = n
+				proud.id = n
+				GameCrown._write(d, {"governors": GameCrown.governors(d).filter(func(g): return g["town"] != "ironford") + [{"town": "ironford", "id": n, "name": proud.full_name(), "gen": 0}]})
+				if GameCrown.foretell(d, 0)[0]["bad"]:
+					break
+			app._death_seen = d.gen   # (past the summary of the life)
+			app.show_state()
+			await _frames(3)
 		"shop", "map", "house", "trials", "looks", "skills", "chronicle", "tavern", "board", "kingdom":
 			var cls = {"shop": ShopPanel, "map": MapPanel, "house": HousePanel, "trials": TrialsPanel, "looks": LooksPanel, "skills": SkillTreePanel, "chronicle": ChroniclePanel, "tavern": TavernPanel, "board": BoardPanel, "kingdom": KingdomPanel}[what]
 			if _arg("panel", "") != "":   # (look-only) another panel in the "looks" shot: panel=craft or panel=heirlooms

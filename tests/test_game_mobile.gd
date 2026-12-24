@@ -932,6 +932,7 @@ func test_every_tooltip_reachable() -> void:
 			d.creative = {}
 	await _probe_settlement()
 	await _probe_league()
+	await _probe_crown()
 	# The Chronicle's Creatures tab: a grown horse and no spare saddle, so each companion's Give key is shut with its reason as a tooltip.
 	d.house[GameHouse.RANCH] = maxi(1, int(d.house.get(GameHouse.RANCH, 0)))
 	d.heir.inventory.erase("saddle")
@@ -1061,6 +1062,63 @@ func _probe_league() -> void:
 	d.pending_event = keep["event"]
 	d.world.year = keep["year"]
 	d.world.visited = keep["visited"]
+
+
+## The Kingdom panel's section of the crown (kingdom_crown.gd): the plan of one with its name to write, the realm with its law, an oath and the
+## relatives who could govern, a town held back, and the coronation.
+func _probe_crown() -> void:
+	var keep := {"kingdom": d.kingdom.duplicate(true), "gen": d.kingdom_gen, "gold": d.heir.gold, "age": d.heir.age, "event": d.pending_event.duplicate(true), "visited": d.world.visited.duplicate(), "goals": d.house_goals.duplicate(true), "echoes": d.echoes.duplicate(true), "blood": d.bloodline.duplicate(true)}
+	d.heir.gold = 100000000
+	d.heir.age = 30.0
+	d.kingdom_gen = GameKingdom.CURRENT
+	d.pending_event = {}
+	d.kingdom = {}
+	for id in ["ironford", "hearthmere", "brinehaven"]:
+		var t := GameKingdom.town(d, id)
+		GameKingdom._put(d, "holdings", GameKingdom.holdings(d) + [{"id": id, "kind": "town", "name": t["name"], "x": t["x"], "z": t["z"], "arch": t["arch"], "since": 0, "paid": 0, "homes": 10, "order": 60, "low": 0, "tax": "fair", "share": 0, "chest": 0, "feast": -1}])
+	d.world.visited.append_array(["kingshold"].filter(func(i): return i not in d.world.visited))
+	GameLeague._open(d, "kingshold").merge({"kind": "ally", "bond": 90}, true)
+	d.house_goals["done"] = {"rule_ironford": {"gen": 1, "year": 1, "heir": "Tess", "mult": 1.0}}
+	d.bloodline["kin"] = [{"name": "Bram " + d.dynasty_name, "race_id": "human", "class_id": "warrior", "gen": d.gen, "role": "helper"}]
+	for open in ["crown", "law", "post:hearthmere", "back"]:
+		var pn: Control = load("res://ui/play/kingdom_panel.gd").new()
+		pn.dynasty = d
+		pn.place = "hearthmere"
+		if open == "crown":
+			pn.crown = {"name": GameCrown.default_name(d), "capital": "ironford", "law": "roads"}
+		else:
+			GameCrown.raise(d, "Northmark", "ironford", "roads")
+			d.kingdom["crown"]["law_gen"] = 0
+			d.kingdom["crown"]["near"] = [{"id": "kingshold", "n": 10}]
+			if open == "back":
+				d.kingdom["crown"]["back"] = {"town": "hearthmere", "name": "Wil", "since": GameKingdom._year(d), "tried": -1}
+		pn._deal = open
+		app.current.add_child(pn)
+		await _frames(3)
+		for b in pn._body.find_children("*", "Button", true, false):
+			ok((b as Button).size.y >= 44.0 and (b as Button).get_global_rect().end.x <= pn.size.x + 0.5, "%s is big enough for a finger and on the screen" % b.name)
+		ok(pn.find_child({"crown": "RaiseCrown", "law": "Law_walls", "post:hearthmere": "Pick_0_hearthmere", "back": "Visit_hearthmere"}[open], true, false) != null, "the crown's rows are there (%s)" % open)
+		await _probe(pn, "kingdom_crown.gd")
+		pn.queue_free()
+		await _frames(2)
+	var cs: Control = load("res://ui/play/coronation_scene.gd").new()
+	cs.dynasty = d
+	app.current.add_child(cs)
+	await _frames(3)
+	for b in cs.find_children("*", "Button", true, false):
+		ok((b as Button).get_global_rect().end.x <= cs.size.x + 0.5, "%s is on the screen" % b.name)
+	await _probe(cs, "coronation_scene.gd")
+	cs.queue_free()
+	await _frames(2)
+	d.kingdom = keep["kingdom"]
+	d.kingdom_gen = keep["gen"]
+	d.heir.gold = keep["gold"]
+	d.heir.age = keep["age"]
+	d.pending_event = keep["event"]
+	d.world.visited = keep["visited"]
+	d.house_goals = keep["goals"]
+	d.echoes = keep["echoes"]
+	d.bloodline = keep["blood"]
 
 
 func _probe(host: Control, script_file: String) -> void:
