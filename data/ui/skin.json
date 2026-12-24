@@ -1,5 +1,5 @@
 {
-  "note": "The interface skin (docs/ART_DIRECTION.md; ui/play/ui_skin.gd, checked by UiSkin.validate in tools/check_data.gd): the palette, the sizes of the pieces and the contrast figures. It skins what is drawn as a pane over the open world on a desktop-sized window; a touch screen or a compact window keeps the older look. `pixel` is the size of one pixel of the skin's art in UI units (the world's pixel at the default zoom); the pieces are made at that size and drawn at whole multiples, never smoothed. Each `variants` entry is a full palette; `high_contrast` is the one the accessibility option picks. `contrast` lists pairs of palette names with the least contrast ratio each must keep in every variant (`min_hc` for the high-contrast variant, which may ask for more). `text_maps` says which palette colour stands in for the colours the dark overlay look uses (by hex) where a label sits on a parchment or a wood face.",
+  "note": "The interface skin (docs/ART_DIRECTION.md; ui/play/ui_skin.gd, checked by UiSkin.validate in tools/check_data.gd): the palette, the sizes of the pieces and the contrast figures. It skins the panes over the open world on a desktop-sized window, and every window that covers the screen on every device (a parchment scroll: the `window` piece). `pixel` is the size of one pixel of the skin's art in UI units (the world's pixel at the default zoom); the pieces are made at that size and drawn at whole multiples, never smoothed. Each `variants` entry is a full palette; `high_contrast` is the one the accessibility option picks. `contrast` lists pairs of palette names with the least contrast ratio each must keep in every variant (`min_hc` for the high-contrast variant, which may ask for more). `text_maps` says which palette colour stands in for the colours the dark overlay look uses (by hex) where a label sits on a parchment or a wood face.",
   "pixel": 2,
   "tree": {
     "note": "The skill tree's node cards (ui/play/skill_tree_panel.gd _dress_node): the tint each state multiplies into a parchment plate (a lit plate when taken or open to buy), and the tint of a locked keystone's crimson ribbon. UiSkin.validate checks that ink still reads on the tinted parchment and the light words on the tinted ribbon.",
@@ -20,6 +20,7 @@
     "header": { "plank": 36, "speck": 0.07, "height": 28 },
     "plate": { "base": [16, 16], "margin": 3, "content": [3, 2] },
     "scroll": { "base": [24, 24], "margin": 9, "roll": 8, "knob": 4, "content": [10, 10] },
+    "window": { "note": "A whole window as a scroll (UiSkin.window_box): the rolls are roll_min to roll_max pixels thick, whatever the gap round the window and its margins leave room for; the knobs are knob_less thinner than the roll is thick, at most knob_max; edge is the brown and ink line of the sheet, tile the patch of paper that repeats, speck how much of it is grain and speck_strength how far the grain stands from the paper.", "tile": 48, "edge": 2, "roll_min": 4, "roll_max": 12, "knob_less": 2, "knob_max": 6, "speck": 0.05, "speck_strength": 0.35 },
     "badge": { "base": [8, 8], "margin": 2, "content": [2, 1] },
     "button": {
       "note": "The one button family: a key with a lit top and left, an ink outline and corner studs, in two faces (parch for a button on parchment, wood for a button on wood or the night sky) and the states normal, hover, pressed, disabled and on (chosen), with a focus ring. `text` is the colour of the label on each face and state, with the contrast it must keep [fg, bg, min, min_hc] in both palettes.",
@@ -151,7 +152,8 @@
   },
   "text_maps": {
     "slot": { "#e8e4f0": "parch_hi", "#8d88a0": "slot_dim", "#c4bfd6": "slot_dim", "#e0b341": "gold_hi", "#6fcf6f": "slot_good", "#e0605a": "slot_bad", "#ffd75e": "gold_hi", "#6a8f6a": "slot_good" },
-    "parch": { "#e8e4f0": "ink", "#8d88a0": "ink_dim", "#c4bfd6": "ink_dim", "#e0b341": "crimson_dk", "#6fcf6f": "ink_good", "#e0605a": "ink_bad", "#5a8fe0": "ink_blue", "#56b4e9": "ink_good_cb", "#e69f00": "ink_bad_cb", "#6a8f6a": "ink_good", "#ffd75e": "crimson_dk" },
+    "parch": { "#e8e4f0": "ink", "#8d88a0": "ink_dim", "#c4bfd6": "ink_dim", "#e0b341": "crimson_dk", "#6fcf6f": "ink_good", "#e0605a": "ink_bad", "#5a8fe0": "ink_blue", "#56b4e9": "ink_good_cb", "#e69f00": "ink_bad_cb", "#6a8f6a": "ink_good", "#ffd75e": "crimson_dk",
+      "#ecdcb0": "ink", "#cdb994": "ink_dim", "#f4d37a": "crimson_dk", "#8fe08a": "ink_good", "#ff9f96": "ink_bad", "#ffffff": "ink", "#d0d0d0": "ink_dim", "#ffff80": "crimson_dk", "#a0ffa0": "ink_good", "#ffb0a8": "ink_bad" },
     "wood": { "#e8e4f0": "wood_text", "#8d88a0": "wood_dim", "#c4bfd6": "wood_dim", "#e0b341": "wood_accent", "#6fcf6f": "wood_good", "#e0605a": "wood_bad", "#5a8fe0": "wood_blue", "#56b4e9": "wood_good_cb", "#e69f00": "wood_bad_cb", "#6a8f6a": "wood_good", "#ffd75e": "wood_accent" }
   },
   "contrast": [
