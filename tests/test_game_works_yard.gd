@@ -194,6 +194,15 @@ func test_settlements() -> void:
 		for i in 50:
 			GameWorksYard.seen(d, view)
 		ok(GameWorksYard.searches == searches and d.rng.state == state, "%s: worked out once, and with none of the dynasty's dice" % what)
+		for i in range(7, (h["site"]["lots"] as Array).size()):   # the rest of its lots built on, one by one
+			h["site"]["lots"][i][4] = "house"
+			GameSettle.changed()
+			GameSettle.sync(d)
+			GameWorksYard.seen(d, view)
+		ok(GameWorksYard.searches == searches and GameWorksYard.standing(d, h) == two, "%s: nor again as houses go up, and neither moves" % what)
+		_clear(d, h, what + ", built up")
+		GameWorksYard._spots.clear()
+		ok(GameWorksYard.standing(d, h) == two, "%s: nor would they if it were" % what)
 		ok(GameWorksYard.seen(d, Rect2i(int(h["x"]) + 400, int(h["z"]), 40, 40)).is_empty(), "%s: not seen from afar" % what)
 	ok(n >= 3, "(%d settlements looked at)" % n)
 	ok(hidden <= 1, "and they stand where the 2.5D view sees them, but where a full village has no such ground (%d of %d behind a house)" % [hidden, 2 * n])

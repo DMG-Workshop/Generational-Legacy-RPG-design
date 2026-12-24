@@ -15,11 +15,17 @@ const SQUARE := 4        # the middle of a chartered town is kept free this far
 
 static var searches := 0          # how often the ground was looked over (tests: once for each change of a town)
 static var _spots: Dictionary = {}
+static var _ids: Array = []
+static var _ids_of: Dictionary = {}
 
 
 ## The works that stand on ground of their own, in the data's order.
 static func ids() -> Array:
-	return GameWorks.data()["works"].filter(func(w): return w.has("lot")).map(func(w): return str(w["id"]))
+	var data := GameWorks.data()
+	if not is_same(data, _ids_of):   # (asked for at every drawing)
+		_ids_of = data
+		_ids = data["works"].filter(func(w): return w.has("lot")).map(func(w): return str(w["id"]))
+	return _ids
 
 
 ## Whether anything of a holding's is, or is being, built on such ground.
@@ -27,7 +33,10 @@ static func any(h: Dictionary) -> bool:
 	if not h.has("works"):
 		return false
 	var doing := str((h["works"]["doing"] as Dictionary).get("id", ""))
-	return ids().any(func(id): return id == doing or id in h["works"]["list"])
+	for id in ids():
+		if id == doing or id in h["works"]["list"]:
+			return true
+	return false
 
 
 ## What is seen of a holding: [{id, rect (the tiles it is drawn over), stage: "done", "half_built" or "scaffold"}]. [] for a far town not raised.
@@ -71,14 +80,20 @@ static func tiles(d: GameDynasty, h: Dictionary) -> Dictionary:
 static func spot(d: GameDynasty, h: Dictionary, work: String) -> Rect2i:
 	var id := str(h["id"])
 	var own := h.has("site")
-	if not own and GameTown.buildings(id).is_empty():
+	if not own and GameFarTravel.is_far_town(id) and not GameFarPlaces.raised(id):
 		return Rect2i()
-	var key := "%d|%d|%d|%d|%s|%s" % [d.seed_value, d.world_gen, d.far_gen, d.town_gen, id, "%d|%d" % [int(GameWorks.of(h)["more"]), GameTown.own_mark(id)] if own else str(GameTown.buildings(id).size())]
+	var key := "%d|%d|%d|%d|%s|%s" % [d.seed_value, d.world_gen, d.far_gen, d.town_gen, id, _ground_mark(h) if own else ""]
 	if not _spots.has(key):
 		if _spots.size() > 24:
 			_spots.clear()
 		_spots[key] = _find(d, h)
 	return _spots[key].get(work, Rect2i())
+
+
+## What a settlement's ground turns on: its lots (not what is built on them, so nothing moves as houses go up), its road and its gates.
+static func _ground_mark(h: Dictionary) -> String:
+	var lots: Array = h["site"]["lots"]
+	return "%d|%d|%s|%s|%d|%d" % [lots.size(), int(GameWorks.of(h)["more"]), str(h["site"].get("road", 0)), GameWorks.walls(h), GameWalls.gates(str(h["id"])).size(), int(h["site"]["v"])]
 
 
 static func _find(d: GameDynasty, h: Dictionary) -> Dictionary:
@@ -93,29 +108,48 @@ static func _find(d: GameDynasty, h: Dictionary) -> Dictionary:
 	var ground := GamePath.world_ground(d, null, GameWorldGen.MINE_SITE, false)
 	var houses: Array = (h["site"]["lots"].map(func(l): return Rect2i(int(l[0]), int(l[1]), int(l[2]), int(l[3]))) if own
 			else GameTown.buildings(id).map(func(b): return Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))))
+	var within := func(t: Vector2i) -> bool: return GameTownRing._within(round_it, t.x, t.y) if own else GameWalls.inside(id, t)
 	var free := {}   # tile -> whether something can stand on it, as they are asked for
 	for w in GameWorks.works_for(h):
 		if not w.has("lot"):
 			continue
 		var size := Vector2i(int(w["lot"][0]), int(w["lot"][1]))
-		var tried: Array = []   # [how far, foot]: the nearest first, those outside the walls after all within
-		for dz in range(-reach, reach + 1):
-			for dx in range(-reach, reach + 1):
-				var foot := mid + Vector2i(dx, dz)
-				var r := _rect(foot, size)
-				var within := func(t: Vector2i) -> bool: return GameTownRing._within(round_it, t.x, t.y) if own else GameWalls.inside(id, t)
-				var corners := [r.position, r.end - Vector2i.ONE, Vector2i(r.position.x, r.end.y - 1), Vector2i(r.end.x - 1, r.position.y)]
-				var inside := corners.all(within)
-				var walled := inside and not (corners.all(func(t): return within.call(t + Vector2i(0, WALL_SHADE))) and corners.all(func(t): return within.call(t + Vector2i(WALL_SHADE, WALL_SHADE))))
-				tried.append([Vector2(dx, dz).length() + float(absi(hash([id, w["id"], dx, dz])) % 100) / 100.0 + _shade(r, houses) + (float(SHADE) * SHADE_COST if walled else 0.0) + (0.0 if inside else 1000.0), foot])
-		tried.sort_custom(func(a, b): return a[0] < b[0])
-		for e in tried:
-			var r := _rect(e[1], size)
-			if _fits(d, r, no, ground, free, own):
-				out[str(w["id"])] = r
-				_mark(no, r.grow(1))
-				houses.append(r)
+		var best := Rect2i()
+		var least := INF   # what it costs: how far, more where it would be hidden, and far more outside the walls
+		for ring in reach + 1:   # outwards, until nothing further off can cost less
+			if float(ring) >= least:
 				break
+			for at in _ring(ring):
+				var r := _rect(mid + at, size)
+				if no.has(r.position) or no.has(r.end - Vector2i.ONE) or no.has(mid + at):
+					continue
+				var cost := Vector2(at).length() + float(absi(hash([id, w["id"], at.x, at.y])) % 100) / 100.0
+				if cost >= least:
+					continue
+				var corners := [r.position, r.end - Vector2i.ONE, Vector2i(r.position.x, r.end.y - 1), Vector2i(r.end.x - 1, r.position.y)]
+				if not corners.all(within):
+					cost += 1000.0
+				elif not corners.all(func(t): return within.call(t + Vector2i(0, WALL_SHADE)) and within.call(t + Vector2i(WALL_SHADE, WALL_SHADE))):
+					cost += float(SHADE) * SHADE_COST
+				if cost < least:
+					cost += _shade(r, houses)
+				if cost < least and _fits(d, r, no, ground, free, own):
+					best = r
+					least = cost
+		if best.has_area():
+			out[str(w["id"])] = best
+			_mark(no, best.grow(1))
+			houses.append(best)
+	return out
+
+
+## The offsets `n` tiles out, a square's rim.
+static func _ring(n: int) -> Array:
+	if n == 0:
+		return [Vector2i.ZERO]
+	var out: Array = []
+	for i in range(-n, n):
+		out.append_array([Vector2i(i, -n), Vector2i(n, i), Vector2i(-i, n), Vector2i(-n, -i)])
 	return out
 
 
@@ -123,7 +157,7 @@ static func _find(d: GameDynasty, h: Dictionary) -> Dictionary:
 static func _shade(r: Rect2i, houses: Array) -> float:
 	for k in range(1, SHADE + 1):
 		var on := Rect2i(r.position + Vector2i(k, k), r.size)
-		if houses.any(func(b): return on.intersects(b)):
+		if houses.any(on.intersects):
 			return float(SHADE + 1 - k) * SHADE_COST
 	return 0.0
 
@@ -149,6 +183,8 @@ static func _kept(d: GameDynasty, h: Dictionary, area: Rect2i) -> Dictionary:
 		no.merge(GameSettle._reserved(d, area, "lm:%d:%d" % [mid.x, mid.y]))
 		_mark(no, Rect2i(mid, Vector2i.ONE).grow(2))
 		_mark(no, Rect2i(int(h["site"]["green"][0]), int(h["site"]["green"][1]), 1, 1).grow(2))
+		for l in h["site"]["lots"]:   # (built on or not)
+			_mark(no, Rect2i(GameSettle.door_of(l), Vector2i.ONE).grow(1))
 		var w := GameWorks.well_place(d, h)
 		if not GameWorldGen.is_nowhere(w):
 			_mark(no, Rect2i(w, Vector2i.ONE).grow(1))
@@ -159,7 +195,7 @@ static func _kept(d: GameDynasty, h: Dictionary, area: Rect2i) -> Dictionary:
 		var lay := GameTownLife.layout(d, id)
 		for t in [lay["fire"]] + lay["stalls"]:
 			_mark(no, Rect2i(t, Vector2i.ONE).grow(1))
-	for b in GameTown.buildings(id):   # a doorstep, and the way up to it
+	for b in ([] if h.has("site") else GameTown.buildings(id)):   # a doorstep, and the way up to it
 		_mark(no, Rect2i(b["door"], Vector2i.ONE).grow(1))
 	for g in GameWalls.gates(id):   # the way in and out
 		var dir: Vector2i = g["dir"]
