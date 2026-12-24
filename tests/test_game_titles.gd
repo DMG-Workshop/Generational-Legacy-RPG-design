@@ -82,6 +82,7 @@ func _maxed() -> GameDynasty:
 			d.history.append({"gen": d.gen - 1, "class_id": cls, "level": 100, "battles_won": 500, "kills": {"skeleton": 500}, "gold": 500000, "cause": "old age", "titles": ["blooded", "veteran", "seasoned"]})
 	for a in GameAchievements.defs():   # and every milestone reached, for the titles they award (item 16)
 		d.achievements[str(a["id"])] = {"gen": 1, "year": 0, "heir": "x"}
+	d.kingdom["crown"] = {"name": "Northmark", "capital": "ironford"}   # and a crown raised, for the house title of the crown (GameCrown)
 	return d
 
 
