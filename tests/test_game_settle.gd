@@ -3,6 +3,7 @@
 ## Run: godot --headless --path . -s res://tests/test_game_settle.gd
 extends SceneTree
 
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const GameApp := preload("res://ui/play/game_app.gd")
 const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
@@ -33,6 +34,7 @@ func _run() -> void:
 	for t in ["test_data", "test_ground", "test_offer", "test_raise", "test_homes", "test_people", "test_unhappy", "test_leaving", "test_elders", "test_folk", "test_two_houses", "test_save", "test_damaged", "test_west",
 			"test_walk", "test_pictures", "test_maps", "test_far_streets"]:
 		call(t)
+	await test_reveal()
 	await test_panel()
 	print("settle tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -106,15 +108,15 @@ func _grown(d: GameDynasty, n: int, filled: int, room: int = 9) -> Dictionary:
 
 
 func test_data() -> void:
-	ok(GameSettle.validate().is_empty(), "the data checks: %s" % str(GameSettle.validate()))
+	ok((GameSettle.validate() + GameSettleFolk.validate()).is_empty(), "the data checks: %s" % str((GameSettle.validate() + GameSettleFolk.validate())))
 	ok(GameSettle in GameKingdom.PARTS and GameKingdom.validate().is_empty(), "and is part of the kingdom's")
 	var keep: Dictionary = GameSettle.data().duplicate(true)
 	for case in [["survey", "lots_min", 1, "lots_min"], ["survey", "height", 6, "height"], ["home", "under_way", 0, "under_way"], ["settlers", "base", 90, "never pass 100"], ["people", "most", 0, "at least one"]]:
 		GameSettle.data()[case[0]][case[1]] = case[2]
-		ok(GameSettle.validate().any(func(p): return str(p).contains(case[3])), "%s.%s = %s is refused" % case.slice(0, 3))
+		ok((GameSettle.validate() + GameSettleFolk.validate()).any(func(p): return str(p).contains(case[3])), "%s.%s = %s is refused" % case.slice(0, 3))
 		GameSettle._cache = keep.duplicate(true)
 	GameSettle.data()["survey"]["hall_sizes"] = [[2, 1]]
-	ok(not GameSettle.validate().is_empty(), "a hall too small to stand in is refused")
+	ok(not (GameSettle.validate() + GameSettleFolk.validate()).is_empty(), "a hall too small to stand in is refused")
 	GameSettle._cache = {}
 
 
@@ -678,6 +680,63 @@ func _press(p: Node, node_name: String, frames: int = 2) -> void:
 
 
 ## From the open world: Use at the ruin, drive out what lives there, pace it out, name it, raise it, and build.
+## A building still going up has no roof to lift and no rooms to show: with the heir beside it, behind it or on its doorstep it stands whole, in both views.
+func test_reveal() -> void:
+	root.size = Vector2i(1280, 720)
+	var app: Node = GameApp.new()
+	root.add_child(app)
+	await process_frame
+	app.closed_badly = false
+	app.new_game("Tess", "warrior", "faetouched", 7)
+	await process_frame
+	var d: GameDynasty = app.dynasty
+	d.pending_event = {}
+	d.heir.gold = 100000
+	d.heir.age = 30.0
+	GameCraft.add_material(d, "oak", 500)
+	GameCraft.add_material(d, "stone", 500)
+	var view := GraphicsSettings.world_view()
+	var h := _raised(d)
+	var year := floorf(d.world.year)
+	h["site"]["lots"][0][5] = int(year) + 1
+	h["site"]["lots"][1][4] = "house"
+	h["site"]["lots"][1][5] = int(year) + 1
+	for part in [["scaffold", 0.1], ["half_built", 0.8]]:
+		d.world.year = year + part[1]
+		GameSettle.changed()
+		for look in ["top", "25d"]:
+			GraphicsSettings.set_world_view(look)
+			app.show_sandbox()
+			for i in 2:
+				await process_frame
+			var map: Node = app.current
+			map.sb.creatures.clear()
+			map.sb.rest_until = INF
+			var mine: Array = GameSettle.buildings_of(d, h)
+			ok(mine.size() == 2 and mine.all(func(b): return str(b["kind"]) == part[0]), "the hall and a home stand as '%s'" % part[0])
+			for b in mine:
+				var r := Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))
+				var door := GameSettle.door_of([b["x"], b["z"], b["w"], b["h"]])
+				for spot in [Vector2i(r.position.x - 1, r.position.y + 1), Vector2i(r.position.x + 1, r.position.y - 1), door]:
+					map.sb.heir = spot
+					map.sb.refresh()
+					map._process(0.0)
+					map.overlay.queue_redraw()
+					await process_frame
+					await process_frame
+					ok(GameReveal.alpha(GameReveal.distance_to(r, spot.x + 0.5, spot.y + 0.5)) < 1.0, "the heir is near enough to lift a roof")
+					if look == "top":
+						ok(BuildingArt.inside(str(b["kind"]), int(b["style"]), r.size.x, r.size.y) == null, "from above there is no inside to fade to, so it is painted whole")
+						continue
+					map.view3d.finish()
+					map.view3d._reveal()
+					var rec: Dictionary = map.view3d.buildings.get(str(b["id"]), {})
+					ok(not rec.is_empty() and rec["roof"] == null and rec["cut"] == null and rec["walls"] != null and rec["walls"].visible and rec["walls"].transparency == 0.0, "in 2.5D '%s' keeps its frame, whole, with the heir at %s" % [part[0], spot])
+	GraphicsSettings.set_world_view(view)
+	app.queue_free()
+	await process_frame
+
+
 func test_panel() -> void:
 	root.size = Vector2i(1280, 720)
 	var app: Node = GameApp.new()

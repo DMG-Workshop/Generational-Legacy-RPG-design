@@ -868,7 +868,7 @@ func test_known_and_marks() -> void:
 
 func test_autopilot_never_meets_it() -> void:
 	# the rules of a life never name a gate: nothing but the screens, the sandbox, the minimap and the saving ask for one (and the map: the gate trips and the walk to a gate, which only the screens call)
-	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_gate_trips.gd", "game_travel.gd", "game_realm_life.gd", "game_path.gd", "game_behaviour.gd", "game_sight.gd", "game_mount.gd"]   # (game_path, game_behaviour and game_mount (a flier's landing ground) only make the pillars solid; game_sight is the surveyor's chart, used only from the open world)
+	var allowed := ["game_gates.gd", "game_sandbox.gd", "game_wilds_sites.gd", "game_minimap.gd", "game_dynasty.gd", "game_gate_trips.gd", "game_travel.gd", "game_realm_life.gd", "game_path.gd", "game_behaviour.gd", "game_sight.gd", "game_mount.gd", "game_settle.gd"]   # (game_path, game_behaviour and game_mount (a flier's landing ground) only make the pillars solid; game_sight is the surveyor's chart, used only from the open world; game_settle only keeps a settlement's lots off a waygate, when the player has the ground paced out)
 	var offenders: Array = []
 	for f in DirAccess.get_files_at("res://core/game/"):
 		if f.get_extension() != "gd" or f in allowed:
@@ -876,6 +876,8 @@ func test_autopilot_never_meets_it() -> void:
 		if FileAccess.get_file_as_string("res://core/game/" + f).contains("GameGates"):
 			offenders.append(f)
 	ok(offenders.is_empty(), "no rule of a life, hunt or battle asks for a gate: %s" % str(offenders))
+	var settle := FileAccess.get_file_as_string("res://core/game/game_settle.gd")
+	ok(settle.count("GameGates") == 1 and settle.count("GameGates.claims(") == 1, "a settlement asks only whether a waygate stands on a tile, in one place")
 	# what finds gates from farther off (a chart, a spell that senses) is the player's own doing: only the sandbox and a replay of it cast, only the chart and the spell uncover
 	var callers := {"GameFieldSpells.apply(": ["game_replay.gd", "game_sandbox.gd"], "GameSight.uncover(": ["game_field_spells.gd"]}
 	for call in callers:

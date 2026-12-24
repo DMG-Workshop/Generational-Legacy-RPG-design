@@ -930,6 +930,7 @@ func test_every_tooltip_reachable() -> void:
 		await _frames(2)
 		if god:
 			d.creative = {}
+	await _probe_settlement()
 	# The Chronicle's Creatures tab: a grown horse and no spare saddle, so each companion's Give key is shut with its reason as a tooltip.
 	d.house[GameHouse.RANCH] = maxi(1, int(d.house.get(GameHouse.RANCH, 0)))
 	d.heir.inventory.erase("saddle")
@@ -974,6 +975,52 @@ func test_every_tooltip_reachable() -> void:
 		if "tooltip_text =" in src:
 			ok(visited.has(p.get_file()), "%s sets tooltips and its screens were probed" % p.get_file())
 			ok(int(covered.get(p.get_file(), 0)) > 0, "%s: a hold showed at least one of its tooltips (%d)" % [p.get_file(), int(covered.get(p.get_file(), 0))])
+
+
+## The Kingdom panel's rows of a settlement (settle_rows.gd): the offer at a searched ruin with its ground paced out, then the card of the town raised there.
+func _probe_settlement() -> void:
+	var keep := {"wilds": d.wilds.duplicate(true), "kingdom": d.kingdom.duplicate(true), "gen": d.kingdom_gen, "gold": d.heir.gold, "age": d.heir.age, "stores": d.stores.duplicate(true)}
+	d.heir.gold = 100000
+	d.heir.age = 30.0
+	GameCraft.add_material(d, "oak", 500)
+	GameCraft.add_material(d, "stone", 500)
+	var mid := GameWorldGen.home_bounds().get_center()
+	var lm := {}
+	var found := {}
+	for l in GameWildsSites.within(d, float(mid.x), float(mid.y), 320.0):
+		if str(l["kind"]) == "ruin" and GameSettle.place_error(d, l) == "":
+			found = GameSettle.survey(d, l)
+			if GameSettle.room_error(found) == "":
+				lm = l
+				break
+	ok(not lm.is_empty(), "a ruin with room for a town is found")
+	var id := str(lm["id"])
+	d.wilds = {"found": [id], "used": {id: {"gen": d.gen, "n": 1}}, "cleared": {id: d.gen}}
+	for card in [false, true]:
+		if card:
+			ok(bool(GameSettle.raise_hall(d, lm, "Stonewick")["ok"]), "and one is raised there")
+		var pn: Control = load("res://ui/play/kingdom_panel.gd").new()
+		pn.dynasty = d
+		if card:
+			pn._open = GameSettle.id_of(lm)
+		else:
+			pn.site = id
+			pn.settle = {"found": found, "name": "Stonewick", "tries": 0}
+		app.current.add_child(pn)
+		await _frames(3)
+		if not card:
+			var field := pn.find_child("TownName", true, false) as Control
+			ok(field != null and field.tooltip_text != "" and TouchHint.tooltip_at(app.hints.pick(_center(field)), _center(field))["owner"] == field, "a finger on the name's field finds its tip")
+		await _probe(pn, "settle_rows.gd")
+		pn.queue_free()
+		await _frames(2)
+	d.wilds = keep["wilds"]
+	d.kingdom = keep["kingdom"]
+	d.kingdom_gen = keep["gen"]
+	d.heir.gold = keep["gold"]
+	d.heir.age = keep["age"]
+	d.stores = keep["stores"]
+	GameSettle.let_go()
 
 
 func _probe(host: Control, script_file: String) -> void:
