@@ -2336,7 +2336,7 @@ static func _far_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: float
 	var asz: Vector2 = px["atlas"]
 	var fr: Rect2i = px["front"]
 	var lit := light.a > 0.0
-	var out := 0.03 if lit else 0.015
+	var out := 0.03 if lit else 0.008   # (the walls keep the size of the building: test_game_world3d_build)
 	var windows: Array = look["lay"]["windows"]
 	if windows.is_empty():
 		return
