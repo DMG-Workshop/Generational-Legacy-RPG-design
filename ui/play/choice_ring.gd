@@ -88,7 +88,13 @@ func _input(event: InputEvent) -> void:
 	elif button == JOY_BUTTON_X:
 		quick.flip()
 	elif button == JOY_BUTTON_LEFT_SHOULDER or button == JOY_BUTTON_RIGHT_SHOULDER:
-		quick.next_who(1 if button == JOY_BUTTON_RIGHT_SHOULDER else -1)
+		var way := 1 if button == JOY_BUTTON_RIGHT_SHOULDER else -1
+		if not quick.turn_view(way):   # (on the actions' page they turn the 2.5D view)
+			quick.next_who(way)
+	elif button == JOY_BUTTON_Y and quick.turn_view(0):
+		pass
+	elif event.is_action_pressed("world_turn_left") or event.is_action_pressed("world_turn_right") or event.is_action_pressed("world_turn_reset"):
+		quick.turn_view(-1 if event.is_action_pressed("world_turn_left") else (1 if event.is_action_pressed("world_turn_right") else 0))
 	else:
 		return
 	get_viewport().set_input_as_handled()

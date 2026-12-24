@@ -103,6 +103,9 @@ var cast_button: Button     # Cast, shown when the heir knows a spell that does 
 var build_bar: HBoxContainer
 var orders_panel: VBoxContainer
 var fingers := TouchControls.new()   # the stick and the pinch of a touch screen
+const TURNS := {"world_turn_left": -1, "world_turn_right": 1, "world_turn_reset": 0}   # the quarter turns of the 2.5D view each key asks for (0: as it was)
+const TURN_PX := 52.0
+var turn_button: Button = null       # Turn the 2.5D view, over the thumb's buttons
 var actions: VBoxContainer           # Dig and Place under the thumb, shown only with a touch layout
 var status: Label
 var skinned := false        # the header, the action bar and the ring wear the skin (a wide window with a mouse)
@@ -122,6 +125,9 @@ var overlay: Control      # the route, buildings, creatures, heir, ghost and sti
 var _figures := {}        # companion id and level -> their figure's texture (SpriteArt)
 var _last_x := {}         # creature or companion -> where it was drawn last (the look only)
 var _east := {}           # creature or companion -> whether it last moved east
+var _last_z := {}         # the same as _last_x along the other axis, in the 2.5D view
+var _ways := {}           # creature or companion -> the way it last went, for a turn of the 2.5D view while it stands
+var _figures_quarter := 0 # the quarter turn of the view `_east` was worked out for
 var _last_pos := {}       # key -> where it was drawn last, to tell whether it moves (the walk frames; the look only)
 var _moved_at := {}       # key -> the second it last moved
 var _fight: Control = null   # the battle screen, hosted over the map while a creature's fight is on
@@ -182,6 +188,7 @@ func _ready() -> void:
 	_warm_figures()
 	zoom = WorldCamera.saved_zoom(zoom)   # the zoom the player last chose (settings.cfg, never the save)
 	camera.stored_zoom = zoom
+	camera.turns = WorldCamera.saved_turn()   # and how far round they last turned the 2.5D view
 	map = Control.new()
 	map.clip_contents = true
 	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -291,6 +298,9 @@ func _process(delta: float) -> void:
 		GoalView.sync_tip(self, d, BAR + 6.0)
 		_refresh_panes()
 	if _modal_open() or _pad_in_panel():
+		if in_3d() and _radial != null and (view3d.turning() or view3d.turns != camera.turns):
+			_sync_tiles()   # the view turns under the action ring; nothing in the world moves
+			overlay.queue_redraw()
 		return   # the workshop is open, or a panel has the pad: the world waits
 	var inp := WorldInput.read()
 	if int(inp["zoom"]) != 0:
@@ -298,6 +308,8 @@ func _process(delta: float) -> void:
 	running = bool(inp.get("run", false))
 	var look: Vector2 = inp["look"]
 	if look.length() > 0.0:
+		if in_3d():
+			look = view3d.as_turned(look)   # (the look goes the same way on the screen however the view is turned)
 		cam += look * float(setting("cam_tiles_per_second")) * delta
 	var mv: Vector2 = quick.still(inp["move"])
 	if fingers.steering() and fingers.move().length() > 0.0:
@@ -465,7 +477,7 @@ func _crew() -> Array:
 	var out: Array = []
 	if not GameBoat.aboard(app.dynasty):
 		return out
-	var way := -1.0 if facing_dir.x >= 0 else 1.0   # (her bow is drawn to the left)
+	var way := -1.0 if _face_x() >= 0 else 1.0   # (her bow is drawn to the left)
 	for a in sb.followers() + sb.companions:   # (the creatures behind the people)
 		if int(a.get("aboard", -1)) < 0:
 			continue
@@ -479,7 +491,7 @@ func _crew() -> Array:
 			h = float(setting("figure_tiles")) * _party_scale(str(a["id"]))
 			w = h * float(tex.get_width()) / float(tex.get_height())
 		out.append({"key": _kept_key(a) if kept else ("p%s" % a["id"]), "tex": tex, "w": w, "h": h, "dx": (float(a["x"]) - sb.heir_point().x) * way,
-			"flip": (facing_dir.x >= 0) == kept, "scale": "creature_scale" if kept else "person_scale"})
+			"flip": (_face_x() >= 0) == kept, "scale": "creature_scale" if kept else "person_scale"})
 	return out
 
 
@@ -986,6 +998,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if by_pad or not event.is_pressed():
 		return
+	for a in TURNS:
+		if event.is_action_pressed(a) and not _modal_open():
+			get_viewport().set_input_as_handled()
+			turn_view(int(TURNS[a]))
+			return
 	if event.is_action_pressed("world_camp") and not _modal_open():
 		get_viewport().set_input_as_handled()
 		_camp()
@@ -1426,6 +1443,8 @@ func _open_hud_pane(script: Script) -> void:
 	panel.dynasty = app.dynasty
 	if "sb" in panel:
 		panel.sb = sb
+	if "view_way" in panel and in_3d():
+		panel.view_way = view3d.looking()
 	panel.set_meta("pane_hud", true)
 	_add_pane(panel)
 
@@ -1472,8 +1491,12 @@ func _refresh_plate() -> void:
 
 func _refresh_panes() -> void:
 	_refresh_plate()
+	if turn_button != null:
+		turn_button.visible = wants_3d()
 	for c in get_children():
 		if c.has_meta("pane") and not c.is_queued_for_deletion() and c.has_method("refresh"):
+			if "view_way" in c:
+				c.view_way = view3d.looking() if in_3d() else Vector2.ZERO
 			c.refresh()
 
 
@@ -1804,6 +1827,15 @@ func _make_action_buttons() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	actions.add_child(row)
+	turn_button = Kit.button("Turn", func(): turn_view(1), Vector2(small, UiSettings.tap_h(TURN_PX)))   # over the stack, at the edge: shown with the 2.5D view only
+	turn_button.name = "TurnBig"
+	turn_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	turn_button.offset_right = -12.0
+	turn_button.offset_left = -12.0 - small
+	turn_button.offset_bottom = actions.offset_top - 8.0
+	turn_button.offset_top = turn_button.offset_bottom - turn_button.custom_minimum_size.y
+	turn_button.visible = wants_3d()
+	add_child(turn_button)
 	var dig := Kit.button("Dig", func(): _dig(), Vector2(small, small))
 	dig.name = "DigBig"
 	row.add_child(dig)
@@ -1957,6 +1989,7 @@ func _sync_3d(area: Vector2) -> bool:
 				view3d = null
 			else:
 				view3d.visible = false
+			_turn_figures(0)
 		tile_view.visible = true
 		return false
 	var d: GameDynasty = app.dynasty
@@ -1966,6 +1999,7 @@ func _sync_3d(area: Vector2) -> bool:
 		view3d.setup(d)
 		map.add_child(view3d)
 	view3d.visible = true
+	view3d.turn_to(camera.turns)
 	tile_view.visible = false
 	map.size = area
 	var indoors := sb.space != "world"
@@ -1987,6 +2021,7 @@ func _sync_3d(area: Vector2) -> bool:
 		sky.prints = sb.prints
 		sky.now = d.world_seconds
 	view3d.sync(Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) + camera.look_shown, _cell(), area, _frame_dt, look)
+	_turn_figures(view3d.quarter)
 	if dungeon and view3d.room != null:   # the dark and what is seen follow the heir's tile, the lamp where the heir is drawn
 		view3d.room.update(sb.heir, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5))
 		_last_figures = _figures_3d_dungeon()
@@ -2048,13 +2083,13 @@ func _figures_3d_mine() -> Array:
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
 		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
+			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
 	out.append_array(_kept_figures(func(t: Vector2i) -> Color: return room.tint_at(t.x, t.y), true))
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": room.tint_at(sb.heir.x, sb.heir.y), "lift": _lift("heir", 1.0), "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": _face_x() < 0, "tint": room.tint_at(sb.heir.x, sb.heir.y), "lift": _lift("heir", 1.0), "xray": true})
 	return out
 
 
@@ -2078,7 +2113,7 @@ func _figures_3d_dungeon() -> Array:
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
 		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
+			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
 	for pr in GameDungeons.layout(sb.space).get("people", []):
 		var px := int(pr["x"])
 		var pz := int(pr["z"])
@@ -2098,13 +2133,13 @@ func _figures_3d_dungeon() -> Array:
 		var key := "p%s" % a["id"]
 		var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": room.tint_at(floori(float(a["x"])), floori(float(a["z"]))), "lift": _lift(key, 1.0), "xray": true})
+			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": room.tint_at(floori(float(a["x"])), floori(float(a["z"]))), "lift": _lift(key, 1.0), "xray": true})
 	out.append_array(_kept_figures(func(t: Vector2i) -> Color: return room.tint_at(t.x, t.y), true))
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": room.tint_at(sb.heir.x, sb.heir.y), "lift": _lift("heir", 1.0), "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": _face_x() < 0, "tint": room.tint_at(sb.heir.x, sb.heir.y), "lift": _lift("heir", 1.0), "xray": true})
 	return out
 
 
@@ -2130,7 +2165,8 @@ func _props_3d(look: Dictionary) -> Array:
 	if GameCamp.active(sb):
 		var fp := GameCamp.point(sb)
 		if not sb.camp.has("spell"):   # (a fire lit by a spell has no tent)
-			out.append({"key": "camp_tent", "kind": "camp", "tex": RoadsideArt.glyph_texture("tent_green"), "x": fp.x - 0.9, "z": fp.y - 0.45, "h": float(pd["tent"]), "tint": tint})
+			var tent := fp + view3d.as_turned(Vector2(-0.9, -0.45))   # behind the fire, however the view is turned
+			out.append({"key": "camp_tent", "kind": "camp", "tex": RoadsideArt.glyph_texture("tent_green"), "x": tent.x, "z": tent.y, "h": float(pd["tent"]), "tint": tint})
 		out.append({"key": "camp_fire", "kind": "camp", "tex": RoadsideArt.glyph_texture("campfire"), "x": fp.x, "z": fp.y, "h": float(pd["fire"])})
 	for st in GameTraffic.all_wagons_in(d, view):
 		var dir := 1.0 if float(st.get("dx", 0)) >= 0.0 else -1.0
@@ -2140,11 +2176,13 @@ func _props_3d(look: Dictionary) -> Array:
 		if st.has("family"):   # the house's own: its banner on the wagon, and the guard it hired behind
 			out.append_array(RoadsideArt.family_props(st, key, dir, pd, tint))
 	var i := 0
+	var front := view3d.as_turned(Vector2(0.0, 0.15))   # the stall before its trader, however the view is turned
+	var behind := view3d.as_turned(Vector2(0.0, -0.2))
 	for stl in GameNightLife.stalls_in(d, view) + GameTownLife.stalls_in(d, view):
 		var sx := float(int(stl["x"])) + 0.5
 		var sz := float(int(stl["z"])) + 0.5
-		out.append({"key": "stall%d" % i, "kind": "stall", "tex": World3DView.Art.stall_texture(), "x": sx, "z": sz + 0.15, "h": float(pd["stall"]) * 0.8, "tint": tint})
-		out.append({"key": "stall%d_trader" % i, "kind": "stall", "tex": SpriteArt.hero("human", "rogue", Color(0.8, 0.55, 0.2)), "x": sx, "z": sz - 0.2, "h": float(pd["trader"]), "tint": tint})
+		out.append({"key": "stall%d" % i, "kind": "stall", "tex": World3DView.Art.stall_texture(), "x": sx + front.x, "z": sz + front.y, "h": float(pd["stall"]) * 0.8, "tint": tint})
+		out.append({"key": "stall%d_trader" % i, "kind": "stall", "tex": SpriteArt.hero("human", "rogue", Color(0.8, 0.55, 0.2)), "x": sx + behind.x, "z": sz + behind.y, "h": float(pd["trader"]), "tint": tint})
 		i += 1
 	for f in GameTownLife.fires_in(d, view) + GameTownGuard.fires_in(d, view):
 		out.append({"key": "fest%d_%d" % [int(f["x"]), int(f["z"])], "kind": "fire", "tex": RoadsideArt.glyph_texture("campfire"), "x": float(int(f["x"])) + 0.5, "z": float(int(f["z"])) + 0.5, "h": float(pd["fire"]) * 1.4})
@@ -2177,6 +2215,9 @@ func _props_3d(look: Dictionary) -> Array:
 	out.append_array(KingdomArt.props(d, view.grow(4), tint))   # the family's banner on the gate towers of its towns (none without one)
 	out.append_array(SettleArt.props(d, view, tint))   # the fire, cart and smoke of its settlements
 	out.append_array(WorksArt.props(d, view, tint))   # and their wells, granaries and way-houses
+	for p in out:
+		if str(p["kind"]) == "caravan":   # (drawn going east, or flipped west: which of the two is left on the screen is the view's)
+			p["flip"] = view3d.goes_left(Vector2(-1.0 if bool(p["flip"]) else 1.0, 0.0))
 	return out
 
 
@@ -2206,7 +2247,7 @@ func _figures_3d_room() -> Array:
 			var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
 			var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 			out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-				"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": Color.WHITE, "lift": _lift(key, 1.0), "creature": a})
+				"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": Color.WHITE, "lift": _lift(key, 1.0), "creature": a})
 		for a in sb.companions:
 			var ptex: Texture2D = _party_figure(str(a["id"]))
 			if ptex == null:
@@ -2214,7 +2255,7 @@ func _figures_3d_room() -> Array:
 			var key := "p%s" % a["id"]
 			var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
 			out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-				"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": Color.WHITE, "lift": _lift(key, 1.0)})
+				"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": Color.WHITE, "lift": _lift(key, 1.0)})
 		var w: Dictionary = GameRealmLife.warden(realm)
 		var wc := GameRealmLife.warden_cell(realm)
 		var wtex: Texture2D = SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
@@ -2225,7 +2266,7 @@ func _figures_3d_room() -> Array:
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": Color.WHITE, "lift": _lift("heir", 1.0), "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": _face_x() < 0, "tint": Color.WHITE, "lift": _lift("heir", 1.0), "xray": true})
 	return out
 
 
@@ -2253,7 +2294,7 @@ func _kept_figures(tint_of: Callable, xray: bool = false) -> Array:
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
 		var w := minf(tex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 		var f := {"key": key, "tex": _shown(_kept_frames(a), tex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": w * float(tex.get_height()) / float(tex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": tint_of.call(Vector2i(floori(float(a["x"])), floori(float(a["z"])))), "lift": _lift(key, 1.0)}
+			"h": w * float(tex.get_height()) / float(tex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint_of.call(Vector2i(floori(float(a["x"])), floori(float(a["z"])))), "lift": _lift(key, 1.0)}
 		if xray:
 			f["xray"] = true
 		out.append(f)
@@ -2269,6 +2310,7 @@ func _figures_3d(look: Dictionary) -> Array:
 	var tint := World3DView.figure_tint(Color.WHITE.darkened(float(setting("night_dim")) * (1.0 - light)), look)
 	var fig_h := float(setting("figure_tiles")) * World3DView.figure_scale("person_scale")
 	var out: Array = []
+	var near := view3d.camera_side() if view3d != null else Vector2i(1, 1)   # the way to the camera: what is in front of what
 	_bubble_pos.clear()
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
@@ -2278,17 +2320,17 @@ func _figures_3d(look: Dictionary) -> Array:
 		if not ride.is_empty():   # the mount under the rider, set a hair behind them so the rider is drawn in front
 			var k := World3DView.figure_scale("creature_scale")
 			up = float(ride["seat"]) * k + float(ride["fly"])
-			out.append({"key": "mount", "tex": ride["tex"], "x": hp.x - 0.02, "z": hp.y - 0.02, "h": float(ride["h"]) * k, "flip": facing_dir.x >= 0, "tint": tint,
+			out.append({"key": "mount", "tex": ride["tex"], "x": hp.x - 0.02 * near.x, "z": hp.y - 0.02 * near.y, "h": float(ride["h"]) * k, "flip": _face_x() >= 0, "tint": tint,
 				"lift": _lift("heir", 1.0) + float(ride["fly"]), "xray": not ride.has("front")})
 			if ride.has("front"):   # the boat's near side, over the feet of those in her
-				out.append({"key": "boat_front", "tex": ride["front"], "x": hp.x + 0.02, "z": hp.y + 0.02, "h": float(ride["h"]) * k, "flip": facing_dir.x >= 0, "tint": tint, "lift": _lift("heir", 1.0)})
+				out.append({"key": "boat_front", "tex": ride["front"], "x": hp.x + 0.02 * near.x, "z": hp.y + 0.02 * near.y, "h": float(ride["h"]) * k, "flip": _face_x() >= 0, "tint": tint, "lift": _lift("heir", 1.0)})
 		for m in _crew():   # those aboard the boat with the heir, on her seats (the boat's own scale, like her width)
-			var right := World3DView.basis_of(float(World3DView.setting("yaw")), 0.0).x   # (along the boat's picture, which faces the camera)
-			var mp := hp + Vector2(right.x, right.z) * float(m["dx"]) * World3DView.figure_scale("creature_scale") - Vector2(0.01, 0.01)
+			var right := World3DView.basis_of(float(World3DView.setting("yaw")) + (view3d.turned_deg if view3d != null else 0.0), 0.0).x   # (along the boat's picture, which faces the camera)
+			var mp := hp + Vector2(right.x, right.z) * float(m["dx"]) * World3DView.figure_scale("creature_scale") - Vector2(0.01, 0.01) * Vector2(near)
 			out.append({"key": m["key"], "tex": m["tex"], "x": mp.x, "z": mp.y, "h": float(m["h"]) * World3DView.figure_scale(m["scale"]), "flip": m["flip"], "tint": tint,
 				"lift": _lift("heir", 1.0) + up + (view3d.stand_y(hp.x, hp.y) - view3d.stand_y(mp.x, mp.y) if view3d != null else 0.0)})   # (level with the heir, beside a bank too)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": facing_dir.x < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()) + up, "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": _face_x() < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()) + up, "xray": true})
 	for a in sb.companions:
 		var ptex: Texture2D = _party_figure(str(a["id"]))
 		if ptex == null or a.has("aboard"):   # (aboard the boat: `_crew`)
@@ -2300,11 +2342,11 @@ func _figures_3d(look: Dictionary) -> Array:
 		if not pride.is_empty():   # a companion's mount under them, as the heir's
 			var k := World3DView.figure_scale("creature_scale")
 			pup = float(pride["seat"]) * k + float(pride["fly"])
-			out.append({"key": "m" + key, "tex": pride["tex"], "x": gp.x - 0.02, "z": gp.y - 0.02, "h": float(pride["h"]) * k, "flip": _faces_right(key, float(a["x"])), "tint": tint,
+			out.append({"key": "m" + key, "tex": pride["tex"], "x": gp.x - 0.02 * near.x, "z": gp.y - 0.02 * near.y, "h": float(pride["h"]) * k, "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint,
 				"lift": _lift(key, 1.0) + float(pride["fly"]), "xray": true})
 		_busy(a)
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0) + pup, "xray": true})
+			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint, "lift": _lift(key, 1.0) + pup, "xray": true})
 	out.append_array(_kept_figures(func(_t: Vector2i) -> Color: return tint))
 	for a in sb.creatures + sb.landmark_dwellers() + GameHomeGuard.figures(sb):
 		if not GameWeatherFx.seen_by_heir(d, sb.heir_point(), float(a["x"]), float(a["z"])):
@@ -2316,7 +2358,7 @@ func _figures_3d(look: Dictionary) -> Array:
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
 		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right(key, float(a["x"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
+			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
 	var wr := view3d.view_radius()
 	_warm_trips(centre, wr)
@@ -2328,7 +2370,7 @@ func _figures_3d(look: Dictionary) -> Array:
 		var gp := _gpos(key, "villager", float(w["x"]), float(w["z"]))
 		var vh := fig_h * float(w["scale"])
 		out.append({"key": key, "tex": _shown(_villager_frames(w), vtex, key, Vector2(float(w["x"]), float(w["z"]))), "x": gp.x, "z": gp.y,
-			"h": vh, "flip": _villager_flip(w, int(w["dx"]) < 0), "tint": tint, "lift": _lift(key, 1.0)})
+			"h": vh, "flip": _villager_flip(w, view3d.goes_left(Vector2(int(w["dx"]), 0))), "tint": tint, "lift": _lift(key, 1.0)})
 		_bubble_pos[str(w["id"])] = Vector2(0, BAR) + view3d.project(gp.x, gp.y, view3d.stand_y(gp.x, gp.y) + vh)
 	out.append_array(_residents_3d(tint, fig_h))
 	return out
@@ -3356,6 +3398,46 @@ func _paint_residents(c: Control, b: Dictionary, at: Vector2, cell: float, dim: 
 
 
 ## Whether a creature or companion last moved to the east: it faces the way it last went (kept per key, for the look only).
+## The same in the 2.5D view, as it is turned now: whether it last moved to what the screen shows as its right (east, in the view's own turn).
+func _faces_right_3d(key: String, x: float, z: float) -> bool:
+	var before: Variant = _last_x.get(key)
+	var way := Vector2(x - float(before), z - float(_last_z.get(key, z))) if before != null else Vector2.ZERO
+	_last_x[key] = x
+	_last_z[key] = z
+	var seen: Vector2 = view3d.unturned(way)
+	if absf(seen.x) > 0.001:
+		_east[key] = seen.x > 0.0
+		_ways[key] = way
+	return bool(_east.get(key, false))
+
+
+## The view was turned (or put away for the one from above, `quarter` 0): those who stand still are turned with the ground, by the way they last went.
+func _turn_figures(quarter: int) -> void:
+	if quarter == _figures_quarter:
+		return
+	_figures_quarter = quarter
+	for key in _ways:
+		var seen: Vector2 = _ways[key] if quarter == 0 else view3d.unturned(_ways[key])
+		if absf(seen.x) > 0.001:
+			_east[key] = seen.x > 0.0
+
+
+## The heir's facing across the screen: below 0 for left. From above it is their step west or east.
+func _face_x() -> int:
+	return roundi(view3d.unturned(Vector2(facing_dir)).x) if in_3d() else facing_dir.x
+
+
+## Turns the 2.5D view by a quarter (1 right, -1 left), or back as it was (0). The view from above does not turn.
+func turn_view(steps: int) -> void:
+	_hud_wait = 0.0   # the minimap's arrow follows at once
+	if not wants_3d():
+		last_line = str(GameSandbox.data()["text"]["no_turn"])
+	elif steps == 0:
+		camera.turn_back()
+	else:
+		camera.turn_by(steps)
+
+
 func _faces_right(key: String, x: float) -> bool:
 	var before: Variant = _last_x.get(key)
 	_last_x[key] = x

@@ -1,5 +1,5 @@
 {
-  "note": "Button hints for a gamepad (core/game/game_pad_hints.gd draws on this, ui/play/pad_hint_bar.gd shows it, checked by tools/check_data.gd). A context is what the pad is doing now: the open world with nothing over it, the panel ring, the action ring's three pages (`ring_actions`, `ring_orders`, `ring_build`), a panel (the menu, a pane, a popup), the pack, and a fight (`battle` alone, `battle_party` with companions, `battle_ally` while a heal asks whom). `fight_room_px` is the row the fight screen keeps free under its commands for the strip, and `fight_outline_px` how thick the target's outline is while a pad or the arrow keys are in use. `battle_text` is the fight's own line over its commands, for a pad or the keyboard ({name} the foe picked, {prev}, {next} and {ok} the buttons or keys, {ability}, {verb}). Each hint is a button and what it does; a hint that names an `action` of input.json must name a button that action is bound to, so the bar cannot tell the player a button that does nothing. `move` is the d-pad or the left stick. Glyph names come from the pad that is plugged in: a controller whose name has a word of a style's `words` shows that style's names (a PlayStation pad says Cross, not A).",
+  "note": "Button hints for a gamepad (core/game/game_pad_hints.gd draws on this, ui/play/pad_hint_bar.gd shows it, checked by tools/check_data.gd). A context is what the pad is doing now: the open world with nothing over it, the panel ring, the action ring's three pages (`ring_actions`, `ring_actions_turn` in the 2.5D view, where the shoulders turn it, `ring_orders`, `ring_build`), a panel (the menu, a pane, a popup), the pack, and a fight (`battle` alone, `battle_party` with companions, `battle_ally` while a heal asks whom). `fight_room_px` is the row the fight screen keeps free under its commands for the strip, and `fight_outline_px` how thick the target's outline is while a pad or the arrow keys are in use. `battle_text` is the fight's own line over its commands, for a pad or the keyboard ({name} the foe picked, {prev}, {next} and {ok} the buttons or keys, {ability}, {verb}). Each hint is a button and what it does; a hint that names an `action` of input.json must name a button that action is bound to, so the bar cannot tell the player a button that does nothing. `move` is the d-pad or the left stick. Glyph names come from the pad that is plugged in: a controller whose name has a word of a style's `words` shows that style's names (a PlayStation pad says Cross, not A).",
   "settings": {
     "default_style": "xbox",
     "gap": 14,
@@ -40,6 +40,15 @@
     "ring_actions": [
       {"button": "stick", "label": "Choose"},
       {"button": "a", "label": "Do it"},
+      {"button": "x", "label": "Orders"},
+      {"button": "b", "label": "Close", "action": "world_cancel"}
+    ],
+    "ring_actions_turn": [
+      {"button": "stick", "label": "Choose"},
+      {"button": "a", "label": "Do it"},
+      {"button": "left_shoulder", "label": "Turn view left"},
+      {"button": "right_shoulder", "label": "Turn view right"},
+      {"button": "y", "label": "View as it was"},
       {"button": "x", "label": "Orders"},
       {"button": "b", "label": "Close", "action": "world_cancel"}
     ],

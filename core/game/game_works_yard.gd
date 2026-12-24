@@ -8,7 +8,7 @@ extends RefCounted
 
 const REACH := 16        # how far from a settlement's green one may stand
 const PAST_WALL := 12    # how far past a chartered town's wall, when there is no room within
-const SHADE := 4         # a house this near on the side the 2.5D view looks from (south and east) hides what stands behind it,
+const SHADE := 4         # a house this near on the side the 2.5D view looks from until it is turned (south and east) hides what stands behind it,
 const SHADE_COST := 5.0  # so such ground counts as this many tiles further off for each step nearer the house
 const WALL_SHADE := 3    # and a wall (the town's own, or one that may yet be raised) this near to its south hides it in both views
 const SQUARE := 4        # the middle of a chartered town is kept free this far

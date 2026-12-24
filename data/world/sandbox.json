@@ -210,6 +210,7 @@
     "edge": "The edge of the world is there.",
     "no_route": "There is no way there from here.",
     "no_companions": "No companions are hired.",
+    "no_turn": "The view from above always has north at the top. The 2.5D view can be turned.",
     "ready": "{piece} can go here.",
     "aim": "Aim: {x}, {z} from the heir.",
     "blocked": "Something stands in the way: water, a tree, rock or a wall.",
