@@ -1,4 +1,4 @@
-## The open world's camera state (runtime only, never saved but for the zoom, which lives in settings.cfg): where the view
+## The open world's camera state (runtime only, never saved but for the zoom and the 2.5D view's turn, which live in settings.cfg): where the view
 ## is centred, how fast it is moving, the look-ahead, the player's own look offset (the numpad), and the eased zoom. The
 ## arithmetic is GameCamera's (core, tested without a screen); the numbers are the `camera` block of data/world/sandbox.json.
 ## sandbox_screen.gd calls `update` once a frame and draws and hit-tests from `centre`.
@@ -7,6 +7,7 @@ extends RefCounted
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
 const ZOOM_KEY := "world_zoom"
+const TURN_KEY := "world_turn"
 
 var pos := Vector2.ZERO        # the follow's position, in tiles (a tile's top-left is its whole number)
 var vel := Vector2.ZERO
@@ -20,6 +21,7 @@ var walk_left := 0.0           # seconds the look-ahead still holds after the he
 var zoom_goal := -1.0          # the zoom being eased to; -1 when none is
 var stored_zoom := -1.0        # the zoom last written to settings.cfg
 var snapped_last := false      # the last update put the view on the heir instead of sliding (a test and the screen read it)
+var turns := 0                 # the 2.5D view's quarter turns from its own yaw (any whole number: it turns on the way it was asked; see turn_by)
 var _bounds_key := ""
 var _bounds := Rect2()
 
@@ -135,3 +137,26 @@ func remember_zoom(zoom: float, settled: bool) -> void:
 		return
 	stored_zoom = zoom
 	UiSettings.store(ZOOM_KEY, snappedf(zoom, 0.001))
+
+
+# ---------------------------------------------------------------- the 2.5D view's turn
+
+## Turns the 2.5D view on by `steps` quarter turns (1: the camera one place round to the right) and keeps it in settings.cfg.
+func turn_by(steps: int) -> void:
+	turns += steps
+	UiSettings.store(TURN_KEY, posmod(turns, 4))
+
+
+## Turns it back to its own yaw, the shorter way round.
+func turn_back() -> void:
+	var q := posmod(turns, 4)
+	if q != 0:
+		turn_by(-q if q <= 2 else 1)
+
+
+## The turn kept in settings.cfg (0 to 3); 0 when there is none or the value is no quarter turn.
+static func saved_turn() -> int:
+	var v: Variant = UiSettings.stored(TURN_KEY, 0)
+	if (typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT) or is_nan(float(v)) or float(v) != floorf(float(v)) or float(v) < 0.0 or float(v) > 3.0:
+		return 0
+	return int(v)

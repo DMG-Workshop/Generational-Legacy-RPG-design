@@ -16,6 +16,7 @@ var _down := false              # the trigger (or key) is held
 var _stale := false             # the pad or the window went while it was held: a trigger still on its way up is not a new pull
 var _down_ms := 0
 var _flipped := false           # the page was changed while it was held: letting go with nothing pointed at leaves the ring up
+var _turned := false            # the view was turned while it was held: letting go with nothing pointed at just closes the ring
 var _picked := ""
 var _panels: Array = []         # what was over the map when the ring opened
 var _wait_stick := false        # the stick chose an item: it walks the heir again once it has been let go
@@ -61,6 +62,7 @@ func open(page: String, by_pad: bool = false, stay: bool = true) -> void:
 		return
 	_picked = ""
 	_flipped = false
+	_turned = false
 	_panels = _over()
 	ring = ChoiceRing.new()
 	ring.quick = self
@@ -90,6 +92,8 @@ func _let_go() -> void:
 		press(i)
 		if not ring.sticky:   # (Orders leaves its page up; a stepping or a shut item, let go over, closes the ring)
 			ring.choose("")
+	elif _turned:   # it was held to turn the view
+		ring.choose("")
 	elif _flipped or float(Time.get_ticks_msec() - _down_ms) / 1000.0 < ChoiceRing.setting("tap_seconds"):
 		ring.sticky = true
 		ring.queue_redraw()
@@ -266,6 +270,16 @@ func press_middle() -> void:
 			next_who(1)
 	else:
 		ring.choose("stop" if ring.page == "build" else "")
+
+
+## A shoulder (or Y: back as it was, `steps` 0) while the actions are up, in the 2.5D view: turns the view under the ring, which stays up for
+## as long as the button that opened it is held. False when there is nothing to turn.
+func turn_view(steps: int) -> bool:
+	if ring == null or ring.over or ring.page != "actions" or not screen.in_3d():
+		return false
+	screen.turn_view(steps)
+	_turned = true
+	return true
 
 
 ## The next one the orders are for: everyone, then each companion. It is the companion chosen in the world, drawn with their ring.
