@@ -155,7 +155,8 @@ static func here(sb: GameSandbox, id: String) -> bool:
 
 
 ## One tick (GameSandbox.step). True when the ground is this one's: the home's guards have nothing to look to then.
-static func tick(sb: GameSandbox) -> bool:
+## `afloat`: the heir is aboard the family's boat, so not on the ground.
+static func tick(sb: GameSandbox, afloat: bool = false) -> bool:
 	if sb.d.kingdom.is_empty() and not sb.standoff.has("town"):
 		return false
 	var id := GameWatch.waiting(sb.d)
@@ -165,7 +166,7 @@ static func tick(sb: GameSandbox) -> bool:
 	if not s.has("town"):
 		GameHomeGuard.stand_down(sb)   # (whatever was still walking home there)
 	var town := str(s.get("town", id))
-	if not here(sb, town) or (id != "" and id != town) or GameBoat.aboard(sb.d):
+	if not here(sb, town) or (id != "" and id != town) or afloat:
 		sb.standoff = {}
 		return true
 	if not s.has("town") or (id != "" and s["phase"] == "posts"):

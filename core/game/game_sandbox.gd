@@ -1216,7 +1216,7 @@ func step(ticks: int = 1) -> void:
 			return
 		if _landmark_approach():
 			return
-		if not GameTownGuard.tick(self):   # a host before a town of the house's while the heir is by: its watch goes out to meet it
+		if not GameTownGuard.tick(self, GameBoat.aboard(d)):   # a host before a town of the house's while the heir is by: its watch goes out to meet it
 			GameHomeGuard.tick(self, GameBoat.aboard(d))   # a raid on the home while the heir is there: the guards go out to meet it
 		companions = GameCompanions.reconcile(d, companions, heir_point().x, heir_point().y)
 		GamePath.sync(path_cache, d)

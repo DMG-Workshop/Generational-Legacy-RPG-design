@@ -770,6 +770,10 @@ func test_field() -> void:
 	var sb := _by_gate(d)
 	for i in 60:
 		_step(sb)
+	ok(not sb.standoff.is_empty() and GameTownGuard.tick(sb, true) and sb.standoff.is_empty() and GameWatch.waiting(d) == TOWN, "from the family's boat no one sees it, and it waits")
+	for i in 5:
+		_step(sb)
+	ok(not sb.standoff.is_empty(), "back on the ground it is there again")
 	sb.heir = Vector2i(int(_town(d)["x"]) + 400, int(_town(d)["z"]))
 	GameTownGuard.tick(sb)
 	ok(sb.standoff.is_empty() and GameWatch.waiting(d) == TOWN and not GameTownGuard.ready(sb), "the heir who walks away leaves it waiting")
