@@ -94,9 +94,11 @@ func here() -> Dictionary:
 ## open (`stand_in`) and is what it was after (`stand_out`). The real place is what is saved (`to_dict`), so a save made meanwhile is the
 ## family's own. Runtime only.
 var _real_location := ""
+var _stock_as := ""   # whose shelves they are meanwhile: a settlement of the family's keeps its own (GameWorks.stock_place), "" for the town's
 
 
-func stand_in(town: String) -> void:
+func stand_in(town: String, stock_as: String = "") -> void:
+	_stock_as = stock_as
 	if _real_location == "":
 		_real_location = location
 	location = town
@@ -106,6 +108,12 @@ func stand_out() -> void:
 	if _real_location != "":
 		location = _real_location
 		_real_location = ""
+	_stock_as = ""
+
+
+## The town whose shelves are looked at (GameShops, GameShopStock).
+func stock_place() -> String:
+	return _stock_as if _stock_as != "" else location
 
 
 func standing_in() -> bool:

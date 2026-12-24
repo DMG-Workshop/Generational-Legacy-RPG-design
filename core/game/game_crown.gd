@@ -139,7 +139,7 @@ static func share_top(d: GameDynasty) -> int:
 	return int(law(d).get("share", 100))
 
 
-## How many years a work that takes `years` takes under the law (GameWorks): Strong Walls add a fifth, whole years counted up.
+## How many years a work that takes `years` takes under the law (GameWorks): Strong Walls add a fifth, whole years counted up. A shop is no work.
 static func works_years(d: GameDynasty, years: int) -> int:
 	return years + ceili(float(years * int(law(d).get("works", 0))) / 100.0)
 

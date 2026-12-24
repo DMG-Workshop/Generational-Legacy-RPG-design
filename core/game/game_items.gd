@@ -121,6 +121,8 @@ static func shop_tier(d: GameDynasty) -> int:
 
 ## The shop services in this town, in display order.
 static func shops_here(d: GameDynasty) -> Array:
+	if GameWorks.closed_line(d) != "":   # (a town of the house's held by another: every shutter is down)
+		return []
 	return SHOPS.filter(func(s): return d.world.has_service(s))
 
 

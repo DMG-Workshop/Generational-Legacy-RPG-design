@@ -33,7 +33,7 @@ func _run() -> void:
 	GameData.load_all()
 	GameDynasty.save_path = "user://test_crown.json"
 	UiSettings.path = "user://test_crown_settings.cfg"
-	for t in ["test_data", "test_raise", "test_deeds", "test_once", "test_laws_do", "test_law_change", "test_governors", "test_governor_leaves", "test_fealty", "test_kingshold", "test_trial",
+	for t in ["test_data", "test_raise", "test_deeds", "test_once", "test_laws_do", "test_slow_works", "test_law_change", "test_governors", "test_governor_leaves", "test_fealty", "test_kingshold", "test_trial",
 			"test_trial_limits", "test_twenty", "test_mend", "test_not_mended", "test_young", "test_small", "test_leaving", "test_adopt", "test_none", "test_dice", "test_save", "test_damaged", "test_told",
 			"test_map", "test_money", "test_budget", "test_line"]:
 		call(t)
@@ -236,6 +236,31 @@ func test_laws_do() -> void:
 	ok(GameCrown.works_years(free, 3) == 3 and GameCrown.settlers(free) == 0 and GameCrown.dues_mult(free) == 1.0, "without a crown nothing changes")
 	var place := {"tax": "fair", "order": 60, "site": {"road": 0}}
 	ok(GameSettle.chance(place, 10) == GameSettle.chance(place) + 10 and GameSettle.chance_parts(place, 10).has(["law", 10]), "settlers come more readily by open roads")
+
+
+## Strong Walls: a work begun under it takes its years and a fifth, counted up; one under way keeps its day; a town held back begins none.
+func test_slow_works() -> void:
+	for law in ["roads", "walls"]:
+		var d := _crowned(100000, law)
+		for m in ["oak", "stone"]:
+			GameCraft.add_material(d, m, 500)
+		for w in GameWorks.data()["works"]:
+			if "town" not in w["for"]:
+				continue
+			var h := GameKingdom.holding(d, "ironford")
+			h.erase("works")
+			h["chest"] = 100000
+			var res := GameWorks.start(d, "ironford", str(w["id"]))
+			ok(res["ok"], "%s can be begun: %s" % [w["id"], res["message"]])
+			if not res["ok"]:
+				continue
+			ok(int(h["works"]["doing"]["year"]) - (GameSettle.done_year(d) - 1) == int(w["years"]) + (1 if law == "walls" else 0), "%s: the %s takes %d years" % [law, w["id"], int(h["works"]["doing"]["year"]) - GameSettle.done_year(d) + 1])
+		var due := int(GameKingdom.holding(d, "ironford")["works"]["doing"]["year"])
+		d.gen += 1
+		GameCrown.set_law(d, "purse")
+		ok(int(GameKingdom.holding(d, "ironford")["works"]["doing"]["year"]) == due, "%s: what is begun keeps its day" % law)
+		GameCrown._write(d, {"back": {"town": "ironford", "name": "Bram", "since": 40, "tried": -1}, "capital": "hearthmere"})
+		ok(not GameWorks.stop(d, "ironford")["ok"] and GameWorks.work_error(d, "ironford", "well").contains("Bram"), "%s: whoever holds a town back begins and stops nothing for the heir" % law)
 
 
 func test_law_change() -> void:
@@ -763,6 +788,7 @@ func _largest(law: String) -> GameDynasty:
 	for h in GameKingdom.holdings(d):
 		h["order"] = 100
 		h["share"] = 50
+		h["works"] = {"market": 1, "list": ["well", "granary", "street"], "doing": {}, "more": 0}
 	return d
 
 

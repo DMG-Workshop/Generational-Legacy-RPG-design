@@ -28,6 +28,7 @@
     ],
     "heir_watches": 4,
     "unwatched": 0.75,
+    "owned_town": 1.1,
     "told_apart": 3,
     "sell_share": 0.5,
     "max_level": 5,

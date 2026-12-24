@@ -21,7 +21,7 @@ static var _stall_cache: Dictionary = {}   # _key -> the town's stalls as landma
 ## The key of a town's stalls and fire worked out: the seed's, and the town plans' in use (GameTownPlan lays a new game's towns out by
 ## its seed; an old save keeps the authored ones), so a town laid out again is worked out again.
 static func _key(d: GameDynasty, place: String) -> String:
-	return "%d|%d|%d|%d|%d|%s" % [d.seed_value, GameTownPlan.seed_now(), GameTownPlan.gen_now(), GameWorldGen.world_seed(), GameWorldGen.world_gen(), place]   # (and where the town is: GameWorldGen.use_world)
+	return "%d|%d|%d|%d|%d|%s" % [d.seed_value, GameTownPlan.seed_now(), GameTownPlan.gen_now(), GameWorldGen.world_seed(), GameWorldGen.world_gen(), place] + ("|%d|%d" % [d.world_gen, GameTown.own_mark(place)] if GameSettle.is_own(place) else "")   # (and where the town is: GameWorldGen.use_world)
 
 
 static func data() -> Dictionary:
@@ -55,15 +55,29 @@ static func festival_def(place: String) -> Dictionary:
 	return data()["towns"].get(place, {}).get("festival", {})
 
 
+## The towns whose market days come round for a dynasty: the four of the home map, and the settlements the house has granted one (GameWorks).
+static func markets(d: GameDynasty) -> Array:
+	return towns() + GameWorks.market_places(d)
+
+
 static func town_name(place: String) -> String:
 	return str(GameWorldGen.anchor(place).get("name", place))
 
 
 ## Whether today is the town's market day.
 static func market_today(d: GameDynasty, place: String) -> bool:
-	if not data()["towns"].has(place):
+	if not _keeps_market(d, place):
 		return false
-	return posmod(GameDay.day_number(d) - 1, int(setting("market_every"))) == int(data()["towns"][place]["market_day"])
+	return posmod(GameDay.day_number(d) - 1, int(setting("market_every"))) == _market_day(place)
+
+
+## Whether a town holds a market at all: none does while another holds it against the house (GameWatch).
+static func _keeps_market(d: GameDynasty, place: String) -> bool:
+	return (data()["towns"].has(place) and not GameWorks.closed_town(d, place)) or (GameSettle.is_own(place) and place in GameWorks.market_places(d))
+
+
+static func _market_day(place: String) -> int:
+	return int(data()["towns"][place]["market_day"]) if data()["towns"].has(place) else absi(hash("market_day" + place)) % int(setting("market_every"))
 
 
 ## Whether the market is open now: its day, between its hours, not at night and not in a weather that closes it.
@@ -84,7 +98,7 @@ static func festival_on(d: GameDynasty, place: String) -> Dictionary:
 static func next_market_day(d: GameDynasty, place: String) -> int:
 	var every := int(setting("market_every"))
 	var day := GameDay.day_number(d)
-	return day + posmod(int(data()["towns"][place]["market_day"]) - (day - 1), every)
+	return day + posmod(_market_day(place) - (day - 1), every)
 
 
 # ---------------------------------------------------------------- where things stand
@@ -105,6 +119,11 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 		return _layouts[key]
 	var out := {"fire": GameWorldGen.NOWHERE, "stalls": []}
 	var a := GameWorldGen.anchor(place)
+	var no := {}   # what a settlement of the family's keeps clear: its lots, doors and lanes, its well, the ground by its gates
+	if GameSettle.is_own(place):
+		var h := GameKingdom.holding(d, place)
+		a = {"x": h["site"]["green"][0], "z": h["site"]["green"][1]} if h.has("site") else {}
+		no = GameWorks.kept_clear(d, h) if h.has("site") else {}
 	if not a.is_empty():
 		var ax := int(a["x"])
 		var az := int(a["z"])
@@ -122,7 +141,7 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 					if maxi(absi(t.x - dr.x), absi(t.y - dr.y)) <= int(setting("door_clear")):
 						near_door = true
 						break
-				if not near_door and not (t in mast) and _tile_ok(d, t.x, t.y):
+				if not near_door and not (t in mast) and not no.has(t) and _tile_ok(d, t.x, t.y):
 					cands.append(t)
 		cands.sort_custom(func(p, q): return _h([d.seed_value, "town_life", place, p.x, p.y]) < _h([d.seed_value, "town_life", place, q.x, q.y]))
 		var picked: Array = []
@@ -149,7 +168,7 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 ## The open market stalls of the world: [{id, kind, name, place, area, biome, x, z}], shaped as GameWildsTrade asks of a landmark.
 static func stalls(d: GameDynasty) -> Array:
 	var out: Array = []
-	for place in towns():
+	for place in markets(d):
 		if market_open(d, str(place)):
 			out.append_array(_town_stalls(d, str(place)))
 	return out
@@ -222,6 +241,10 @@ static func fires_in(d: GameDynasty, rect: Rect2i) -> Array:
 ## The festival towns' bunting is hung over the square: the festival towns' anchors, for the screen to dress: [{place, x, z, name}].
 static func squares_in_bunting(d: GameDynasty) -> Array:
 	var out: Array = []
+	for id in GameWorks.market_places(d):   # (a settlement hangs it out for its market days)
+		if market_open(d, str(id)):
+			var h := GameKingdom.holding(d, str(id))
+			out.append({"place": id, "x": int(h["site"]["green"][0]), "z": int(h["site"]["green"][1]), "name": h["name"], "half": 3, "off": 2})
 	for f in fires(d):
 		var a := GameWorldGen.anchor(str(f["place"]))
 		out.append({"place": str(f["place"]), "x": int(a["x"]), "z": int(a["z"]), "name": str(f["name"])})
@@ -338,8 +361,17 @@ static func deed_def(id: String) -> Dictionary:
 	return {}
 
 
+## Whether the people of a place speak of its calendar and of the family's deeds: a town's, and a settlement's that holds a market.
+static func _speaks(d: GameDynasty, place: String) -> bool:
+	return data()["towns"].has(place) or _keeps_market(d, place)
+
+
+static func _called(d: GameDynasty, place: String) -> String:
+	return str(GameKingdom.holding(d, place).get("name", place)) if GameSettle.is_own(place) else town_name(place)
+
+
 static func _vals(d: GameDynasty, place: String, festival: String = "") -> Dictionary:
-	return {"heir": d.heir.name, "house": d.dynasty_name, "town": town_name(place), "festival": festival}
+	return {"heir": d.heir.name, "house": d.dynasty_name, "town": _called(d, place), "festival": festival}
 
 
 static func _pick(lines: Array, h: int, vals: Dictionary) -> String:
@@ -350,7 +382,7 @@ static func _pick(lines: Array, h: int, vals: Dictionary) -> String:
 ## family's (`deed_say_percent` of the time), else a word on the market (`market_say_percent`). "" for no one in a town, a sleeper or a monster, and when nothing fits.
 static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
 	var place := str(who.get("place", ""))
-	if not data()["towns"].has(place) or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
+	if not _speaks(d, place) or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
 		return ""
 	var f := festival_on(d, place)
 	if not f.is_empty():
@@ -367,7 +399,7 @@ static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
 ## What a person of a town calls out to the heir before they are spoken to (GameTalk.greeting): the festival, else a deed (`deed_call_percent`), else the market. "" for none.
 static func call_line(d: GameDynasty, who: Dictionary, day: int) -> String:
 	var place := str(who.get("place", ""))
-	if not data()["towns"].has(place) or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
+	if not _speaks(d, place) or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
 		return ""
 	var h := _h([d.seed_value, "town call", str(who.get("id", "")), day])
 	var f := festival_on(d, place)
@@ -401,13 +433,17 @@ static func town_near(x: int, z: int) -> String:
 ## The line on the calendar when the heir is near a town: its festival, or its market day. "" otherwise.
 static func note(d: GameDynasty, heir: Vector2i) -> String:
 	var place := town_near(heir.x, heir.y)
+	for id in GameWorks.market_places(d):
+		var h := GameKingdom.holding(d, str(id))
+		if Vector2(heir - Vector2i(int(h["x"]), int(h["z"]))).length() <= float(setting("note_reach")):
+			place = str(id)
 	if place == "":
 		return ""
 	var f := festival_on(d, place)
 	if not f.is_empty():
 		return text("note_festival", {"festival": str(f["name"]), "town": town_name(place)})
 	if market_today(d, place):
-		return text("note_market", {"town": town_name(place), "open": "%d:00" % int(setting("open")), "close": "%d:00" % int(setting("close"))})
+		return text("note_market", {"town": _called(d, place), "open": "%d:00" % int(setting("open")), "close": "%d:00" % int(setting("close"))})
 	return ""
 
 

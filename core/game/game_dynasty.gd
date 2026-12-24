@@ -1353,7 +1353,7 @@ func to_dict() -> Dictionary:
 	if not saga.is_empty():   # only once the player has begun something of the saga (GameSaga, GameLife, GameArts)
 		out["saga"] = saga
 	if not kingdom.is_empty():   # only once a town is courted or held (GameKingdom)
-		out["kingdom"] = kingdom
+		out["kingdom"] = GameKingdom.saved(kingdom)
 	if kingdom_gen > 0:   # only once the house has held a town
 		out["kingdom_gen"] = kingdom_gen
 	var stamp := GameMods.stamp()   # the mods in play now: a house saved with none writes nothing, as before

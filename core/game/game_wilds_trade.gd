@@ -64,6 +64,11 @@ static func price_of(d: GameDynasty, item: String) -> int:
 	return GameKingdom.fair_price(d, maxi(1, int(round(float(GameItems.item_def(item).get("price", 0)) * float(GameWilds.setting("markup")) * GameItems.price_mult(d)))), func(): return GameShops.best_price(d, item))
 
 
+## What this trader asks: a tenth less at a town's market stall, but in a town of the house's never less than any shop would pay for it.
+static func _asked(d: GameDynasty, lm: Dictionary, item: String, gold: int) -> int:
+	return GameKingdom.fair_price(d, GameTownLife.market_price(lm, gold), func(): return GameShops.best_price(d, item))
+
+
 ## What the trader has for sale now, less what the family has bought: [{key, id, price}] (the generated wares, then the find).
 static func wares(d: GameDynasty, lm: Dictionary) -> Array:
 	var out: Array = []
@@ -85,13 +90,13 @@ static func wares(d: GameDynasty, lm: Dictionary) -> Array:
 		var id := str(pool[i])
 		var key := "item:" + id
 		if not sold_out(d, lm, key):
-			out.append({"key": key, "id": id, "price": GameTownLife.market_price(lm, price_of(d, id))})   # a town's market stall is a tenth cheaper
+			out.append({"key": key, "id": id, "price": _asked(d, lm, id, price_of(d, id))})   # a town's market stall is a tenth cheaper
 	if bool(md.get("find", false)):
 		var find := GameWildsLoot.roll(d, str(lm["area"]), str(lm["id"]), str(lm["kind"]), {"boost": 1.0, "n": period(d), "biome": str(lm["biome"]), "slots": {}, "gen": period(d) * int(GameWilds.setting("renew_gens")) + 1})   # (made for the period's first generation, so the find stays while the trader does)
 		if find != "" and not GameItems.item_def(find).is_empty() and not bool(GameItems.item_def(find).get("unique", false)):
 			var fkey := "find:" + find
 			if not sold_out(d, lm, fkey):
-				out.append({"key": fkey, "id": find, "price": GameTownLife.market_price(lm, int(round(float(price_of(d, find)) * 1.1)))})
+				out.append({"key": fkey, "id": find, "price": _asked(d, lm, find, int(round(float(price_of(d, find)) * 1.1)))})
 	return out
 
 

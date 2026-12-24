@@ -27,13 +27,22 @@ static func _c(key: String, i: int = -1) -> Color:
 ## How many tiles tall a piece stands: the wall's, the tower's, or the lintel's (what it stands `lintel_height` tiles above the ground on).
 static func tiles_tall(kind: String) -> float:
 	match kind:
-		"wall":
+		"wall", "pale":
 			return float(data()["wall_tiles"])
-		"tower", "jamb":
+		"tower", "jamb", "pale_tower":
 			return float(data()["tower_tiles"])
 	if kind == "leaf":
 		return float(data()["lintel_height"])   # a shut gate fills the passage up to the lintel
-	return float(data()["lintel_tiles"]) if kind in ["arch", "beam"] else 1.0
+	return float(data()["lintel_tiles"]) if kind in ["arch", "beam", "pale_beam"] else 1.0
+
+
+## The kind a piece of a settlement's ring is painted as (GameTownRing: `m` "pale" for a palisade). Its gate towers carry no banner of their own:
+## the family's flies over them (KingdomArt).
+static func own_kind(p: Dictionary) -> String:
+	var tower: bool = str(p["k"]) in ["tower", "jamb"]
+	if str(p.get("m", "")) == "pale":
+		return "pale_beam" if str(p["k"]) == "gate" else ("pale_tower" if tower else "pale")
+	return "tower" if tower else str(p["k"])
 
 
 ## The texture of a piece: `kind` is wall, tower, jamb, arch or beam; `variant` the brick pattern (0 or 1) or, for an arch, the slice
@@ -137,6 +146,31 @@ static func image(kind: String, variant: int = 0, banner: Color = Color.WHITE) -
 				_r(img, x, 0, 1, tall, wood[1])
 			_r(img, 0, 8, TILE, 2, _c("iron"))
 			_r(img, 0, tall - 12, TILE, 2, _c("iron"))
+		"pale", "pale_tower":
+			# stakes side by side, sharpened, bound by two rails
+			var wood: Array = [_c("wood", 0), _c("wood", 1)]
+			for i in 4:
+				var up := (i * 3 + variant * 2) % 4
+				_r(img, i * 4, up + 3, 4, tall, wood[0].darkened(0.08 * float((i + variant) % 2)))
+				_r(img, i * 4 + 1, up, 2, 3, wood[0].lightened(0.18))
+				_r(img, i * 4 + 3, up + 3, 1, tall, wood[1])
+				_r(img, i * 4, up + 4, 1, tall, wood[0].lightened(0.12))
+			for y in ([14, tall - 14] if kind == "pale" else [14, 34, tall - 12]):
+				_r(img, 0, y, TILE, 3, wood[1].lightened(0.05))
+				_r(img, 0, y, TILE, 1, wood[0].lightened(0.1))
+			if kind == "pale_tower":
+				_r(img, 6, 22, 4, 7, _c("slit"))
+			_r(img, 0, tall - 3, TILE, 3, wood[1].darkened(0.35))
+		"pale_beam":
+			# a walk of planks over the passage, on two logs
+			var wood2: Array = [_c("wood", 0), _c("wood", 1)]
+			_r(img, 0, 6, TILE, tall - 6, wood2[1])
+			for i in 4:
+				_r(img, i * 4, (i + variant) % 2 * 2 + 2, 3, tall - 14, wood2[0].darkened(0.06 * float(i % 2)))
+			_r(img, 0, tall - 14, TILE, 6, wood2[0])
+			_r(img, 0, tall - 14, TILE, 1, wood2[0].lightened(0.2))
+			_r(img, 0, tall - 7, TILE, 7, wood2[0].darkened(0.12))
+			_r(img, 0, tall - 1, TILE, 1, wood2[1].darkened(0.3))
 		"beam":
 			_top(img, stone, cap, true)
 			_courses(img, 9, tall, variant, stone)
@@ -180,7 +214,7 @@ static func validate() -> Array:
 		return bad
 	if int(GameData.load_json("res://data/world/sandbox.json")["tiles"]["px"]) != TILE:
 		bad.append("walls art: a tile is not %d pixels in sandbox.json" % TILE)
-	for kind in ["wall", "tower", "jamb", "arch", "beam"]:
+	for kind in ["wall", "tower", "jamb", "arch", "beam", "pale", "pale_tower", "pale_beam"]:
 		var img := image(kind, 0, Color.RED)
 		var seen := 0
 		for y in img.get_height():

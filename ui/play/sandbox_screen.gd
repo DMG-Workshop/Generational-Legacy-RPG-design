@@ -44,6 +44,7 @@ const HousePanel := preload("res://ui/play/house_panel.gd")
 const KingdomPanel := preload("res://ui/play/kingdom_panel.gd")
 const KingdomArt := preload("res://ui/play/kingdom_art.gd")
 const SettleArt := preload("res://ui/play/settle_art.gd")
+const WorksArt := preload("res://ui/play/works_art.gd")
 const Chronicle := preload("res://ui/play/chronicle_panel.gd")
 const SkillTreePanel := preload("res://ui/play/skill_tree_panel.gd")
 const BattleView := preload("res://ui/play/battle_view.gd")
@@ -1163,7 +1164,7 @@ func _stand_in_for(panel: Control, stand_in: String) -> void:
 	if stand_in == "":
 		return
 	var world: GameWorld = app.dynasty.world
-	world.stand_in(stand_in)
+	world.stand_in(stand_in, GameWorks.stock_place(sb.space))   # (a settlement of the house's keeps shelves of its own)
 	panel.tree_exited.connect(func(): world.stand_out())
 
 
@@ -2175,6 +2176,7 @@ func _props_3d(look: Dictionary) -> Array:
 	out.append_array(WatchArt.props(d, view.grow(4), tint))   # boards and smoke in a town of the house's that has fallen
 	out.append_array(KingdomArt.props(d, view.grow(4), tint))   # the family's banner on the gate towers of its towns (none without one)
 	out.append_array(SettleArt.props(d, view, tint))   # the fire, cart and smoke of its settlements
+	out.append_array(WorksArt.props(d, view, tint))   # and their wells
 	return out
 
 
@@ -2650,6 +2652,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	if sb.storey() == 0:
 		for s in SettleArt.items_in(d, view):   # the fire, cart and smoke of the house's settlements (none without one)
 			items.append([float(s["depth"]), "settle", s])
+		for w in WorksArt.wells_in(d, view):   # the wells of its towns
+			items.append([float(w.y) + 0.7, "well", w])
 		for g in SkyLife.glow_tiles(d, view):   # the night's glowcaps
 			items.append([float(int(g["z"])) + 0.4, "glow", g])
 		for s in GameNightLife.stalls_in(d, view):   # the day's market stalls
@@ -2660,7 +2664,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(int(f["z"])) + 0.8, "fire", f])
 		for sq in GameTownLife.squares_in_bunting(d):   # and the bunting across its square
 			for j in 2:
-				var row := {"x": int(sq["x"]), "z": int(sq["z"]) + (-3 if j == 0 else 3), "half": 6, "shift": j}
+				var off := int(sq.get("off", 3))
+				var row := {"x": int(sq["x"]), "z": int(sq["z"]) + (-off if j == 0 else off), "half": int(sq.get("half", 6)), "shift": j}
 				if view.grow(8).has_point(Vector2i(row["x"], row["z"])):
 					items.append([float(row["z"]) + 0.2, "bunting", row])
 	if sb.storey() == 0:
@@ -2721,6 +2726,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				SkyLife.paint_glowcap(c, it[2], origin, area, centre, cell)
 			"settle":
 				SettleArt.paint(c, it[2], origin, area, centre, cell, dim)
+			"well":
+				WorksArt.paint(c, it[2], origin, area, centre, cell, dim)
 			"stall":
 				SkyLife.paint_stall(c, it[2], origin, area, centre, cell, dim)
 			"fire":
@@ -2930,12 +2937,12 @@ func _paint_wall(c: Control, p: Dictionary, origin: Vector2, area: Vector2, cent
 	var top: float
 	if k == "gate":
 		var ns := str(p["a"]) == "ns"
-		tex = WallArt.texture("arch" if ns else "beam", int(p["i"]) if ns else (x + z) % 2)
+		tex = WallArt.texture("arch" if ns else "beam", int(p["i"]) if ns else (x + z) % 2) if not p.has("m") else WallArt.texture("pale_beam", (x + z) % 2)
 		top = float(z + 1) - float(WallArt.data()["lintel_height"]) - WallArt.tiles_tall("arch")
 	else:
-		tex = WallArt.texture(k, (x + z) % 2, _banner(str(p["p"])))
+		tex = WallArt.texture(k, (x + z) % 2, _banner(str(p["p"]))) if not p.has("open") else WallArt.texture(WallArt.own_kind(p), (x + z) % 2)
 		top = float(z + 1) - WallArt.tiles_tall(k)
-	if k == "gate" and GameWalls.shut_now(app.dynasty):   # the leaves are closed by night
+	if k == "gate" and not p.has("open") and GameWalls.shut_now(app.dynasty):   # the leaves are closed by night
 		var leaf := WallArt.texture("leaf", (x + z) % 2)
 		var lat := origin + (Vector2(float(x), float(z + 1) - WallArt.tiles_tall("leaf")) - centre) * cell + area * 0.5
 		c.draw_texture_rect(leaf, Rect2(lat, Vector2(cell, leaf.get_height() * cell / 16.0)), false, dim)

@@ -311,8 +311,8 @@ static func defence_of(h: Dictionary) -> Dictionary:
 		"guards": minf(1.0, float(w["n"]) * float(grade(int(w["grade"]))["counts"]) / _full(h)) * float(r["guards_max"]),
 		"defenders": [float(h["homes"]) / float(r["folk_homes"])],
 		"captain": 1.0 if int(w["captain"]) >= 0 else 0.0,
-		"walls": float(r["town_walls"]) if walled else 0.0,
-		"gates": float(r["town_gates"]) if walled else 0.0,
+		"walls": float(r["town_walls"]) if walled else float(GameWorks.walls(h)),
+		"gates": float(r["town_gates"]) if walled or GameWorks.walls(h) > 0 else 0.0,
 	}, r)
 
 
