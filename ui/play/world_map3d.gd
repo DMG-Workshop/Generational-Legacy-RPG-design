@@ -1,7 +1,8 @@
 ## The world map in 2.5D (rendering only; data/art/worldmap3d.json): when the Graphics setting World view is 2.5D the world map panel
 ## shows the world as a small relief model in place of the flat picture. GameWorldMap's grid is one column a cell (its top the cell's
-## GameWorldGen.height_at, the sea flat at the sea level), drawn once per open into a small SubViewport by an orthographic camera looking
-## north and down, and scaled up with nearest filtering for crisp pixels. The towns, cities and places, found landmarks, the pin's flag and
+## GameWorldGen.height_at, the sea flat at the sea level), drawn into a SubViewport by an orthographic camera looking north and down.
+## A pixel of it covers a whole number of the screen's own pixels and lies on them (`fit`), whatever the window's size: a picture sized by
+## the 1280 by 720 layout is stretched with it, and showed a 2560 by 1440 screen the model in blocks of 4 by 4. The towns, cities and places, found landmarks, the pin's flag and
 ## the heir's dot stand on it as billboards, the family's place has a ring on the ground and the known roads are lines over the columns.
 ##
 ## The zoom and pan are the flat map's (GameMapView), so the keys, the wheel, the drag and the pinch work as before; `project` says where a
@@ -33,9 +34,14 @@ var ppu := 1.0                    # screen pixels a world unit
 var focus := Vector3.ZERO         # the world point at the middle of the picture
 var basis := Basis.IDENTITY
 var vp_size := Vector2i(2, 2)
-var pixel_scale := 2
+var pixel_scale := 1.0            # layout pixels a pixel of the model's picture covers (the screen's own: `real_px`)
+var real_px := 1                  # the same in the screen's own pixels: always whole
+var icon_px := 1                  # pixels of the model's picture an icon's pixel covers: whole, so the icons stay crisp and as large as they were
+var stretch := 1.0                # the screen's own pixels a layout pixel covers
+var _nudge := Vector2.ZERO        # what brings the picture's corner onto a whole pixel of the screen (layout pixels, under one of its own)
 var _sig := ""                    # what the view was last set from
 var _marks_sig := ""
+var _stand: Array = []            # the scale and tilt the billboards were made for
 var _textures: Dictionary = {}
 var _pin := GameWorldGen.NOWHERE      # the pin's tile the billboards were last placed for
 
@@ -77,14 +83,19 @@ static func span() -> float:
 ## One cell of the model: {top (world y), kind (the grid's), color, height}. A pure function of the seed and the cell.
 static func column(seed_value: int, cx: int, cz: int, kind: String) -> Dictionary:
 	var t := GameWorldMap.tile_of(cx, cz)
-	var h := GameWorldGen.height_at(seed_value, t.x, t.y)
+	return look_of(GameWorldGen._surface(seed_value, t.x, t.y), kind, hash([seed_value, cx, cz, "map3d"]))
+
+
+## The same from the surface of its middle tile ([biome, height, body, lake depth]) and a hash of the cell. Reads the data alone, so a worker
+## thread may ask it.
+static func look_of(s: Array, kind: String, jit: int) -> Dictionary:
+	var h := int(s[1])
 	var sea := int(GameWorldGen.setting("sea_level"))
 	var stepq := maxi(1, int(setting("height_step")))
 	var colors: Dictionary = GameSandbox.data()["tiles"]["colors"]
 	var look := kind
 	var top := 0.0
 	if kind == "water":
-		var s: Array = GameWorldGen._surface(seed_value, t.x, t.y)
 		var level := maxi(sea, h + int(s[3]))   # the sea's level, or a lake's banks
 		top = maxf(0.0, y_of(float(floori(float(level) / stepq) * stepq)))
 		if str(s[2]) == "sea" and h <= sea - int(setting("deep_depth")) and colors.has("deep"):
@@ -97,7 +108,7 @@ static func column(seed_value: int, cx: int, cz: int, kind: String) -> Dictionar
 	var col := Color(float(c[0]), float(c[1]), float(c[2]))
 	if kind != "water":
 		col = col.lightened(float(setting("alt_gain")) * clampf(float(h - sea) / float(setting("alt_span")), 0.0, 1.0))
-		var j := (float(abs(hash([seed_value, cx, cz, "map3d"])) % 1000) / 1000.0 - 0.5) * 2.0 * float(setting("jitter"))
+		var j := (float(absi(jit) % 1000) / 1000.0 - 0.5) * 2.0 * float(setting("jitter"))
 		col = Color(clampf(col.r + j, 0, 1), clampf(col.g + j, 0, 1), clampf(col.b + j, 0, 1))
 	return {"top": top, "kind": kind, "look": look, "color": col, "height": h}
 
@@ -126,7 +137,6 @@ func setup(dyn: GameDynasty, heir: Vector2i) -> void:
 	heir_out = heir if GameWorldMap.heir_away(heir) else GameWorldGen.NOWHERE
 	name = "Map3D"
 	pitch = float(setting("pitch"))
-	pixel_scale = maxi(1, int(setting("pixel_scale")))
 	n = GameWorldMap.cells()
 	viewport = SubViewport.new()
 	viewport.name = "Viewport"
@@ -171,8 +181,19 @@ func setup(dyn: GameDynasty, heir: Vector2i) -> void:
 	marks = Node3D.new()
 	marks.name = "Marks"
 	world.add_child(marks)
-	_build_terrain()
-	_build_roads()
+	fine_model = Node3D.new()
+	fine_model.name = "Fine"
+	fine_model.visible = false
+	world.add_child(fine_model)
+	if _fine_kept():   # (made when the map was open before: at once)
+		_show_fine()
+	else:
+		_build_terrain()
+		_build_roads()
+
+
+func _ready() -> void:
+	set_process(not fine and not _fine_off and GameChunkStream.effective() == GameChunkStream.Mode.THREADED)   # (only while there is a finer model to make)
 
 
 ## The columns as one mesh: a top for every cell and a side wherever the neighbour is lower (the edge of the model goes down to `base_y`).
@@ -187,38 +208,50 @@ func _build_terrain() -> void:
 			tops[cz * n + cx] = float(c["top"])
 			cols.append(c["color"])
 			max_top = maxf(max_top, float(c["top"]))
-	var step := float(GameWorldMap.setting("step"))
+	var arrays := _columns_mesh(Rect2i(0, 0, n, n), n, float(GameWorldMap.setting("step")), tops, cols, Rect2i(0, 0, n, n))
+	terrain.mesh = _mesh_of(arrays)
+
+
+## The mesh arrays of the columns of `cells` (of a model `side` cells a side, `step` tiles each), whose tops and colours are given for the
+## cells of `given`, row by row: `cells` and those round them, for the sides. Reads the data alone (a worker thread may ask it).
+static func _columns_mesh(cells: Rect2i, side: int, step: float, tops_in: PackedFloat32Array, cols: Array, given: Rect2i) -> Array:
 	var base := float(setting("base_y"))
 	var shade := float(setting("side_shade"))
 	var v := PackedVector3Array()
 	var nm := PackedVector3Array()
 	var cl := PackedColorArray()
-	for cz in n:
-		for cx in n:
-			var y := tops[cz * n + cx]
-			var col: Color = cols[cz * n + cx]
+	var w := given.size.x
+	for cz in range(cells.position.y, cells.end.y):
+		for cx in range(cells.position.x, cells.end.x):
+			var here := (cz - given.position.y) * w + cx - given.position.x
+			var y := tops_in[here]
+			var col: Color = cols[here]
 			var x0 := cx * step
 			var x1 := x0 + step
 			var z0 := cz * step
 			var z1 := z0 + step
 			_quad(v, nm, cl, Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1), Vector3.UP, col)
-			var side := col.darkened(1.0 - shade)
+			var dark := col.darkened(1.0 - shade)
 			for s in [[Vector2i(0, 1), Vector3(x0, 0, z1), Vector3(x1, 0, z1), Vector3.BACK], [Vector2i(0, -1), Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3.FORWARD],
 					[Vector2i(1, 0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3.RIGHT], [Vector2i(-1, 0), Vector3(x0, 0, z0), Vector3(x0, 0, z1), Vector3.LEFT]]:
 				var o: Vector2i = s[0]
 				var nx := cx + o.x
 				var nz := cz + o.y
-				var low := base if nx < 0 or nz < 0 or nx >= n or nz >= n else tops[nz * n + nx]
+				var low := base if nx < 0 or nz < 0 or nx >= side or nz >= side else tops_in[(nz - given.position.y) * w + nx - given.position.x]
 				if low >= y:
 					continue
 				var a: Vector3 = s[1]
 				var b: Vector3 = s[2]
-				_quad(v, nm, cl, Vector3(a.x, y, a.z), Vector3(b.x, y, b.z), Vector3(b.x, low, b.z), Vector3(a.x, low, a.z), s[3], side)
+				_quad(v, nm, cl, Vector3(a.x, y, a.z), Vector3(b.x, y, b.z), Vector3(b.x, low, b.z), Vector3(a.x, low, a.z), s[3], dark)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = nm
 	arrays[Mesh.ARRAY_COLOR] = cl
+	return arrays
+
+
+static func _mesh_of(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := StandardMaterial3D.new()
@@ -226,7 +259,177 @@ func _build_terrain() -> void:
 	mat.roughness = 1.0
 	mat.metallic_specular = 0.0
 	mesh.surface_set_material(0, mat)
-	terrain.mesh = mesh
+	return mesh
+
+
+# ---------------------------------------------------------------- the finer model
+# The grid's cell is 8 tiles, 13 pixels a side on a 2560 by 1440 screen: with it alone the coasts are great steps however finely the model is
+# drawn. So a computer makes the model again with `fine_split` columns to a cell's side, on worker threads (GameChunkStream.side) while the map is
+# already up, and shows it in place of the first when the whole of it is there. It is kept, so the map opens with it from then on.
+
+const FINE_PATCH := 16            # columns a side of the piece of the model a worker makes at a time
+const FINE_JOBS := 3              # pieces on workers at once
+const FINE_TAKES := 2             # pieces taken in a frame
+
+static var _fine: Dictionary = {} # {key (what it was made for), rev, tops, made: piece -> ArrayMesh, high}
+
+var fine := false                 # the finer model is shown
+var fine_model: Node3D
+var _fine_jobs: Dictionary = {}   # piece (Vector2i) -> its job
+var _fine_off := false            # nothing (more) to make
+
+
+static func fine_step() -> float:
+	return float(GameWorldMap.setting("step")) / float(setting("fine_split"))
+
+
+static func fine_cells() -> int:
+	return GameWorldMap.cells() * int(setting("fine_split"))
+
+
+static func fine_pieces() -> int:
+	return ceili(float(fine_cells()) / FINE_PATCH)
+
+
+## One piece of the finer model: [its columns' tops, its mesh's arrays], [] when `job` was told to stop. A pure function of the seed and the
+## piece that writes no static, for a worker thread once `prepare_threads` was called.
+static func fine_piece(job: GameChunkStream.Job, seed_value: int, piece: Vector2i) -> Array:
+	var side := fine_cells()
+	var split := int(setting("fine_split"))
+	var all := Rect2i(0, 0, side, side)
+	var cells := Rect2i(piece * FINE_PATCH, Vector2i(FINE_PATCH, FINE_PATCH)).intersection(all)
+	var given := cells.grow(1).intersection(all)
+	var tops_out := PackedFloat32Array()
+	var cols: Array = []
+	var step := int(GameWorldMap.setting("step")) / split
+	for cz in range(given.position.y, given.end.y):
+		if job != null and not job.going():
+			return []
+		for cx in range(given.position.x, given.end.x):
+			var s: Array = GameWorldGen._compute_surface(seed_value, cx * step + step / 2, cz * step + step / 2)
+			var c := look_of(s, "water" if str(s[2]) in ["sea", "lake"] else str(s[0]), hash([seed_value, cx, cz, "map3d"]))
+			tops_out.append(float(c["top"]))
+			cols.append(c["color"])
+	var mine := PackedFloat32Array()
+	for cz in range(cells.position.y, cells.end.y):
+		var from := (cz - given.position.y) * given.size.x + cells.position.x - given.position.x
+		mine.append_array(tops_out.slice(from, from + cells.size.x))
+	return [mine, _columns_mesh(cells, side, float(step), tops_out, cols, given)]
+
+
+## Whether the finer model is kept, whole, for this world as it is now. What is kept of another world, or of land that has changed since, is
+## let go.
+func _fine_kept() -> bool:
+	_fine_off = int(setting("fine_split")) < 2 or UiSettings.is_mobile()
+	if _fine_off:
+		return false
+	var key := [d.seed_value, d.world_gen]
+	var home := Rect2i(0, 0, GameWorldGen.home_size(), GameWorldGen.home_size())
+	var same: bool = not _fine.is_empty() and _fine["key"] == key
+	if same:
+		for r in GameWorldGen.land_changes_since(int(_fine["rev"])):
+			if (r as Rect2i).intersects(home):
+				same = false
+	if not same:
+		var t := PackedFloat32Array()
+		t.resize(fine_cells() * fine_cells())
+		_fine = {"key": key, "tops": t, "made": {}, "high": 0.0}
+	_fine["rev"] = GameWorldGen.land_rev()
+	return (_fine["made"] as Dictionary).size() == fine_pieces() * fine_pieces()
+
+
+func _take_piece(piece: Vector2i, got: Array) -> void:
+	var t: PackedFloat32Array = _fine["tops"]
+	var mine: PackedFloat32Array = got[0]
+	var side := fine_cells()
+	var w := mini(FINE_PATCH, side - piece.x * FINE_PATCH)
+	for i in mine.size():
+		t[(piece.y * FINE_PATCH + i / w) * side + piece.x * FINE_PATCH + i % w] = mine[i]
+		_fine["high"] = maxf(float(_fine["high"]), mine[i])
+	_fine["tops"] = t
+	_fine["made"][piece] = _mesh_of(got[1])
+
+
+## A frame's share of making the finer model: at most FINE_TAKES pieces taken from the workers and a few asked for.
+func _process(_delta: float) -> void:
+	if fine or _fine_off:
+		return
+	if _fine_kept():
+		_show_fine()   # (all of it is there: another map open at once made it)
+		return
+	var took := 0
+	for piece in _fine_jobs.keys():
+		if took >= FINE_TAKES:
+			break
+		var job: GameChunkStream.Job = _fine_jobs[piece]
+		if not GameChunkStream.side_done(job):
+			continue
+		_fine_jobs.erase(piece)
+		if not job.values.is_empty():   # (stopped for a change of the places: asked for again)
+			_take_piece(piece, job.values)
+			took += 1
+	var made: Dictionary = _fine["made"]
+	var many := fine_pieces()
+	for i in many * many:
+		if _fine_jobs.size() >= FINE_JOBS:
+			break
+		var piece := Vector2i(i % many, i / many)
+		if made.has(piece) or _fine_jobs.has(piece):
+			continue
+		var seed_value := d.seed_value
+		var job := GameChunkStream.side(func(j: GameChunkStream.Job) -> Array: return fine_piece(j, seed_value, piece))
+		if job == null:
+			break   # (no threads: a test, or the places are changing)
+		_fine_jobs[piece] = job
+
+
+## Makes what is missing of the finer model here and now and shows it (pictures and tests).
+func finish_fine() -> void:
+	if fine or _fine_off:
+		return
+	_drop_jobs()
+	if not _fine_kept():
+		GameWorldGen.prepare_threads()
+		for z in fine_pieces():
+			for x in fine_pieces():
+				if not (_fine["made"] as Dictionary).has(Vector2i(x, z)):
+					_take_piece(Vector2i(x, z), fine_piece(null, d.seed_value, Vector2i(x, z)))
+	_show_fine()
+
+
+func _show_fine() -> void:
+	fine = true
+	set_process(false)
+	if tops.is_empty():
+		max_top = float(_fine.get("top", _fine["high"]))
+	else:
+		_fine["top"] = max_top   # (the camera looks at a share of the first model's height: the picture does not move for the finer one, nor from one opening to the next)
+	for piece in _fine["made"]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _fine["made"][piece]
+		fine_model.add_child(mi)
+	fine_model.visible = true
+	terrain.visible = false
+	_build_roads()
+	_marks_sig = ""
+	sync_marks(_pin)
+	redraw()
+	var panel := get_parent() as CanvasItem
+	if panel != null:
+		panel.queue_redraw()   # (the names stand by the billboards)
+
+
+func _drop_jobs() -> void:
+	for piece in _fine_jobs:
+		(_fine_jobs[piece] as GameChunkStream.Job).stop()
+	for piece in _fine_jobs:
+		(_fine_jobs[piece] as GameChunkStream.Job).wait()
+		GameChunkStream.side_done(_fine_jobs[piece])
+	_fine_jobs.clear()
+
+
+func _exit_tree() -> void:
+	_drop_jobs()
 
 
 ## A quad facing `normal`, wound the way Godot takes a front face (the world view's `_quad`, for packed arrays).
@@ -238,7 +441,7 @@ static func _quad(v: PackedVector3Array, nm: PackedVector3Array, cl: PackedColor
 		cl.append(color)
 
 
-## The known roads as lines draped over the columns.
+## The known roads as strips `road_width` tiles broad draped over the columns (a line would be one pixel of the picture whatever that covers).
 func _build_roads() -> void:
 	var links := GameTraffic.map_links(d)
 	if links.is_empty():
@@ -247,29 +450,31 @@ func _build_roads() -> void:
 	var col := _rgb(setting("road_color"))
 	var lift := float(setting("road_lift"))
 	var step := float(GameWorldMap.setting("step"))
-	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lk in links:
 		var a := Vector2(float(lk["ax"]) + 0.5, float(lk["az"]) + 0.5)
 		var b := Vector2(float(lk["bx"]) + 0.5, float(lk["bz"]) + 0.5)
 		var parts := maxi(1, int(ceil(a.distance_to(b) / (step * 0.5))))
 		var mine := bool(lk.get("paved", false))   # built by the house: pale, and three lines broad
 		var tint := _rgb(GameTraffic.data()["roads"]["map_color"]) if mine else col
-		var aside := (b - a).normalized().orthogonal() * step * 0.5
+		var out := (b - a).normalized().orthogonal()
+		var aside := out * step * 0.5
+		var half := Vector3(out.x, 0.0, out.y) * float(setting("road_width")) * 0.5
 		for off in ([-1.0, 0.0, 1.0] if mine else [0.0]):
 			var prev := Vector3.ZERO
 			for i in parts + 1:
 				var p := a.lerp(b, float(i) / float(parts)) + aside * float(off)
 				var here := Vector3(p.x, surface_at(p.x, p.y) + lift, p.y)
 				if i > 0:
-					im.surface_set_color(tint)
-					im.surface_add_vertex(prev)
-					im.surface_set_color(tint)
-					im.surface_add_vertex(here)
+					for corner in [prev - half, prev + half, here + half, prev - half, here + half, here - half]:
+						im.surface_set_color(tint)
+						im.surface_add_vertex(corner)
 				prev = here
 	im.surface_end()
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	im.surface_set_material(0, mat)
 	roads.mesh = im
 
@@ -278,18 +483,25 @@ func _build_roads() -> void:
 
 ## The top of the column a point of the world (in tiles) stands in.
 func surface_at(x: float, z: float) -> float:
+	if fine:
+		var side := fine_cells()
+		var fs := fine_step()
+		return (_fine["tops"] as PackedFloat32Array)[clampi(floori(z / fs), 0, side - 1) * side + clampi(floori(x / fs), 0, side - 1)]
 	var c := GameWorldMap.cell_of(floori(x), floori(z))
 	return tops[c.y * n + c.x] if not tops.is_empty() else 0.0
 
 
 func top_of_cell(c: Vector2i) -> float:
+	if fine:
+		var t := GameWorldMap.tile_of(clampi(c.x, 0, n - 1), clampi(c.y, 0, n - 1))
+		return surface_at(float(t.x), float(t.y))
 	return tops[clampi(c.y, 0, n - 1) * n + clampi(c.x, 0, n - 1)]
 
 
 ## Where a world point (x and z in tiles, y in world units) shows on the panel's picture, in its pixels.
 func project(x: float, z: float, y: float) -> Vector2:
 	var l := basis.inverse() * (Vector3(x, y, z) - focus)
-	return size * 0.5 + Vector2(l.x, -l.y) * ppu
+	return size * 0.5 + _nudge + Vector2(l.x, -l.y) * ppu
 
 
 ## The ground under a cell's middle (where the flat map draws a town), on the panel.
@@ -303,14 +515,14 @@ func tile_px(t: Vector2i) -> Vector2:
 	return project(float(t.x) + 0.5, float(t.y) + 0.5, surface_at(float(t.x), float(t.y)))
 
 
-## How far above its foot an icon's middle shows, in panel pixels (one icon pixel is one rendered pixel).
+## How far above its foot an icon's middle shows, in panel pixels (an icon pixel is `icon_px` rendered ones).
 func lift_px(icon: String) -> float:
-	return float((setting("icons")[icon] as Array).size()) * 0.5 * float(pixel_scale)
+	return float((setting("icons")[icon] as Array).size()) * 0.5 * pixel_scale * icon_px
 
 
 ## Half an icon's width on the panel (where a name beside it starts).
 func half_w_px(icon: String) -> float:
-	return float(str((setting("icons")[icon] as Array)[0]).length()) * 0.5 * float(pixel_scale)
+	return float(str((setting("icons")[icon] as Array)[0]).length()) * 0.5 * pixel_scale * icon_px
 
 
 ## The middle of a place's billboard on the panel: what a click or a tap on it hits.
@@ -330,14 +542,15 @@ static func icon_of(m: Dictionary) -> String:
 ## The tile a point of the panel shows: the camera's ray through it followed down to the first column it is at or under (the sea's level
 ## if it meets none), held to the world.
 func tile_at(p: Vector2) -> Vector2i:
-	var l := Vector3((p.x - size.x * 0.5) / ppu, -(p.y - size.y * 0.5) / ppu, 0.0)
+	var q0 := p - size * 0.5 - _nudge
+	var l := Vector3(q0.x / ppu, -q0.y / ppu, 0.0)
 	var o := focus + basis * l
 	var dir := -basis.z
 	var size_w := GameWorldGen.home_size()
 	var hit := Vector3.ZERO
 	var found := false
 	if dir.y < -0.0001:
-		var t := (max_top + 1.0 - o.y) / dir.y
+		var t := (maxf(max_top, float(_fine["high"]) if fine else 0.0) + 1.0 - o.y) / dir.y
 		var t_end := (float(setting("base_y")) - o.y) / dir.y
 		var dt := 0.5 / maxf(0.05, Vector2(dir.x, dir.z).length())
 		while t <= t_end:
@@ -354,9 +567,20 @@ func tile_at(p: Vector2) -> Vector2i:
 
 # ---------------------------------------------------------------- the view
 
-## Sets the camera from the flat map's view and the picture's size; draws again only when something changed.
-func set_view(view: GameMapView, side: Vector2) -> void:
-	var sig := "%s|%s|%s|%s" % [view.zoom, view.centre, side, pitch]
+## How a picture is drawn where a layout pixel covers `scale` of the screen's own: {real (the screen's pixels a pixel of the picture covers,
+## whole), pixel (the same in layout pixels), icon (pixels of the picture an icon's pixel covers, whole)}. A computer draws the model at the
+## data's `real_pixels`; a phone (small, dense and slower) in layout pixels, to the nearest whole one of its own.
+static func fit(scale: float, phone: bool) -> Dictionary:
+	var s := maxf(0.05, scale)
+	var icon := float(setting("icon_pixels"))
+	var real := maxi(1, roundi(float(setting("phone_pixels")) * s) if phone else int(setting("real_pixels")))
+	return {"real": real, "pixel": float(real) / s, "icon": maxi(1, roundi(icon * s / float(real)))}
+
+
+## Sets the camera from the flat map's view and the picture's size, on a screen with `scale` of its own pixels to a layout pixel where the
+## panel's corner is at `corner` (in the screen's own pixels); draws again only when something changed.
+func set_view(view: GameMapView, side: Vector2, scale: float = 1.0, corner: Vector2 = Vector2.ZERO) -> void:
+	var sig := "%s|%s|%s|%s|%s|%s" % [view.zoom, view.centre, side, pitch, scale, corner - corner.floor()]
 	if sig == _sig:
 		return
 	_sig = sig
@@ -364,12 +588,23 @@ func set_view(view: GameMapView, side: Vector2) -> void:
 	ppu = size.x * view.zoom / span()
 	focus = Vector3(view.centre.x * span(), max_top * float(setting("focus_lift")), view.centre.y * span())   # (lifted a share of the highest top, so the model sits in the middle)
 	basis = basis_of(pitch)
-	vp_size = Vector2i(ceili(size.x / pixel_scale), ceili(size.y / pixel_scale))
-	viewport.size = vp_size
-	camera.size = float(vp_size.y * pixel_scale) / ppu
+	var how := fit(scale, UiSettings.is_mobile())
+	stretch = maxf(0.05, scale)
+	real_px = how["real"]
+	pixel_scale = how["pixel"]
+	icon_px = how["icon"]
+	vp_size = Vector2i((size / pixel_scale - Vector2(0.001, 0.001)).ceil()) + Vector2i.ONE   # (one over, for the nudge)
+	if viewport.size != vp_size:
+		viewport.size = vp_size
+	var at := corner + (size * stretch - Vector2(vp_size * real_px)) * 0.5   # the picture's corner on the screen, its middle on the panel's
+	_nudge = (at.round() - at) / stretch
+	camera.size = float(vp_size.y) * pixel_scale / ppu
 	camera.transform = Transform3D(basis, focus + basis * Vector3(0.0, 0.0, float(setting("distance"))))
-	_marks_sig = ""
-	sync_marks(_pin)   # (the billboards keep their size on the screen and stand up toward the camera's new up)
+	var stand := [ppu, pitch, pixel_scale, icon_px]
+	if stand != _stand:   # (the billboards keep their size on the screen and stand up toward the camera's up: a drag changes neither)
+		_stand = stand
+		_marks_sig = ""
+	sync_marks(_pin)
 	redraw()
 
 
@@ -379,10 +614,11 @@ func redraw() -> void:
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Where the viewport's picture is drawn on the panel: its middle on the panel's middle, `pixel_scale` times its size.
+## Where the viewport's picture is drawn on the panel: its middle on the panel's middle (to the screen's nearest whole pixel), `pixel_scale`
+## times its size.
 func picture_rect() -> Rect2:
-	var s := Vector2(vp_size) * float(pixel_scale)
-	return Rect2(size * 0.5 - s * 0.5, s)
+	var s := Vector2(vp_size) * pixel_scale
+	return Rect2(size * 0.5 - s * 0.5 + _nudge, s)
 
 
 func texture() -> Texture2D:
@@ -418,7 +654,7 @@ func _sprite(id: String, at: Vector3, lift: bool, nm: String) -> Sprite3D:
 	s.no_depth_test = true
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	s.render_priority = 10
-	s.pixel_size = float(pixel_scale) / ppu
+	s.pixel_size = pixel_scale * icon_px / ppu
 	var h := float(s.texture.get_height()) * s.pixel_size
 	s.position = at + (basis.y * h * 0.5 if lift else Vector3.ZERO)   # stood on its foot, toward the camera's up
 	marks.add_child(s)
@@ -464,7 +700,7 @@ func sync_marks(pin_tile: Vector2i) -> void:
 			rs.shaded = false
 			rs.no_depth_test = true
 			rs.render_priority = 5
-			rs.pixel_size = float(pixel_scale) / ppu
+			rs.pixel_size = pixel_scale * icon_px / ppu
 			rs.position = foot
 			marks.add_child(rs)
 			ring = rs
@@ -482,17 +718,21 @@ func sync_marks(pin_tile: Vector2i) -> void:
 static func validate() -> Array:
 	var bad: Array = []
 	var dat := data()
-	for k in ["pixel_scale", "focus_lift", "pitch", "pitch_min", "pitch_max", "tilt_step", "tilt_px", "distance", "far", "height_step", "height_unit", "shore_lift", "base_y",
-			"snow_height", "deep_depth", "alt_gain", "alt_span", "jitter", "side_shade", "road_lift", "road_color", "ring_px", "ring_color", "light", "background", "palette", "icons"]:
+	for k in ["real_pixels", "phone_pixels", "icon_pixels", "fine_split", "focus_lift", "pitch", "pitch_min", "pitch_max", "tilt_step", "tilt_px", "distance", "far", "height_step", "height_unit", "shore_lift", "base_y",
+			"snow_height", "deep_depth", "alt_gain", "alt_span", "jitter", "side_shade", "road_lift", "road_width", "road_color", "ring_px", "ring_color", "light", "background", "palette", "icons"]:
 		if not dat.has(k):
 			bad.append("worldmap3d.json: %s is missing" % k)
 	if not bad.is_empty():
 		return bad
-	if int(dat["pixel_scale"]) < 1 or int(dat["pixel_scale"]) > 6:
-		bad.append("worldmap3d.json: pixel_scale must be 1 to 6")
+	for k in ["real_pixels", "phone_pixels", "icon_pixels"]:
+		if int(dat[k]) < 1 or int(dat[k]) > 6 or float(dat[k]) != floorf(float(dat[k])):
+			bad.append("worldmap3d.json: %s must be a whole number from 1 to 6" % k)
+	var cell := int(GameWorldMap.setting("step"))
+	if int(dat["fine_split"]) < 1 or cell % int(dat["fine_split"]) != 0:
+		bad.append("worldmap3d.json: fine_split must divide the map's cell of %d tiles" % cell)
 	if not (float(dat["pitch_min"]) >= 20.0 and float(dat["pitch_min"]) <= float(dat["pitch"]) and float(dat["pitch"]) <= float(dat["pitch_max"]) and float(dat["pitch_max"]) <= 89.0):
 		bad.append("worldmap3d.json: pitch must lie in pitch_min..pitch_max, within 20 to 89 degrees")
-	for k in ["tilt_step", "tilt_px", "height_step", "height_unit", "alt_span", "ring_px"]:
+	for k in ["tilt_step", "tilt_px", "height_step", "height_unit", "alt_span", "ring_px", "road_width"]:
 		if float(dat[k]) <= 0.0:
 			bad.append("worldmap3d.json: %s must be above 0" % k)
 	if float(dat["base_y"]) >= 0.0:
