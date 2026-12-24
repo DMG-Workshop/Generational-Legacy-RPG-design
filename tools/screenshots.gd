@@ -1243,13 +1243,21 @@ func _settlement(stage: String) -> void:
 		var b: Dictionary = GameSettle.buildings_of(d, GameKingdom.holding(d, GameSettle.id_of(lm)))[1]
 		stand = {"beside": Vector2i(int(b["x"]) - 1, int(b["z"]) + 1), "behind": Vector2i(int(b["x"]) + 1, int(b["z"]) - 1)}.get(_arg("stand", ""), GameSettle.door_of([b["x"], b["z"], b["w"], b["h"]]))
 	d.sandbox_at = {"x": stand.x, "z": stand.y, "gen": d.gen, "place": str(d.world.location)}
-	d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod((0.0 if stage == "night" else 0.46) - float(GameDay.setting("start_phase")), 1.0)
+	var hour := float(GameDay.setting("day_seconds")) * fposmod((0.0 if stage == "night" else 0.46) - float(GameDay.setting("start_phase")), 1.0)
+	d.world_seconds = hour
 	app.show_sandbox()
 	await _frames(4)
 	var scr: Control = app.current
+	scr.set_process(false)   # nothing moves: the picture is the same every time
+	d.world_seconds = hour   # (the few frames above ran the world clock, and with it whoever walks about, by as much as the machine took over them)
+	d.clock_carry = 0.0
 	scr.sb.creatures.clear()
+	scr.sb.companions = GameCompanions.agents_for(d, float(scr.sb.heir.x) + 0.5, float(scr.sb.heir.y) + 0.5)
+	scr._warm_figures()
 	scr.sb.rest_until = INF
 	scr.zoom = float(_arg("zoom", "0.6"))
+	scr._process(0.0)   # (the view takes the zoom before a panel opens over it and holds it)
+	await _frames(2)
 	if stage in ["offer", "card"]:
 		if stage == "offer":
 			scr._use()
