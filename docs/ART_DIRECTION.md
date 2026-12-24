@@ -169,7 +169,7 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   scrolls. Panes over the open world keep their studded frame: they can be moved and sized by their edges and stand side by side, where rolls
   would lie over the neighbour. **Dark for a reason:** the minimap and the world map's picture, the battle scene and its frame on touch, bars,
   inset slots and wells, the action bar and party strip, the wooden header, the touch ring, loot chips and sound captions.
-  `tests/test_game_scroll_windows.gd` opens every window (desktop, phone, high contrast of both, panes, colour-blind compact) and measures the
+  `tests/test_game_scroll_windows.gd` opens every window (desktop, phone, high contrast of both, panes, both colour-blind palettes, Plain font, small and very large text) and measures the
   contrast of every word on the box really behind it.
 - **Not built yet:** icon outlines for items and creatures, panel buttons in the header (the ring and the Menu slot open the panels), a
   touch version of the skin for the world's controls and the battle frame, and the parts each step above lists as not done. Built since the earlier lists: the title and life screens,

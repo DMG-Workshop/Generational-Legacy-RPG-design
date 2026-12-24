@@ -19,7 +19,7 @@ const Toast := preload("res://ui/play/toast.gd")
 const DIR := "user://test_scroll_windows/"
 const WIDE := Vector2i(1280, 720)
 const PHONE := Vector2i(844, 390)
-## name, window, touch, UI scale, high contrast, colour-blind palette ("" for none), whether the panels open as panes
+## name, window, touch, UI scale, high contrast, colour-blind palette ("" for none), whether the panels open as panes (and an eighth: Plain font)
 const PASSES := [
 	["desktop", WIDE, false, 1.0, false, "", false],
 	["phone", PHONE, true, 1.25, false, "", false],
@@ -27,6 +27,9 @@ const PASSES := [
 	["phone_hc", PHONE, true, 1.25, true, "", false],
 	["panes", WIDE, false, 1.0, false, "", true],
 	["compact_cb", WIDE, false, 1.5, false, "blue_orange", false],
+	["teal_plain", WIDE, false, 1.25, false, "teal_red", false, true],
+	["phone_large", PHONE, true, 2.0, false, "teal_red", false],
+	["small_text", WIDE, false, 0.75, false, "", false],
 ]
 
 var checks := 0
@@ -448,11 +451,14 @@ func _game(cls: String = "warrior", level: int = 32, seed_val: int = 77) -> void
 func _pass(p: Array) -> void:
 	pass_name = p[0]
 	hc = p[4]
+	UiSettings.set_access("plain_font", p.size() > 7)
 	as_panes = p[6]
 	UiSettings.force_mobile = 1 if p[2] else 0
 	UiSettings.force_touch = 1 if p[2] else 0
 	UiSettings.set_access("high_contrast", hc)
 	UiSettings.set_access("colour_blind", str(p[5]) != "")
+	if str(p[5]) != "":
+		ok(UiSettings.set_palette(p[5]) and UiSettings.palette() == p[5], "%s wears the %s colours" % [pass_name, p[5]])
 	UiSettings.set_access("reduced_motion", true)
 	UiSettings.set_intro_seen(true)   # (the story is opened as a window of its own, not under the others)
 	UiSettings.scale = p[3]
@@ -479,6 +485,7 @@ func _pass(p: Array) -> void:
 	await _frames(2)
 	UiSettings.set_access("high_contrast", false)
 	UiSettings.set_access("colour_blind", false)
+	UiSettings.set_access("plain_font", false)
 	UiSettings.force_touch = -1
 	UiSettings.force_mobile = -1
 
