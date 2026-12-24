@@ -4,6 +4,7 @@ class_name GameText
 extends RefCounted
 
 static var _long_number: RegEx
+static var _article: RegEx
 
 
 ## 1234567 -> "1,234,567".
@@ -47,6 +48,8 @@ static func uses_an(word: String) -> bool:
 	var w := word.strip_edges().to_lower()
 	if w == "":
 		return false
+	if w[0] in "0123456789":   # a number is read aloud: an 8, an 11, an 18, an 80; a 1,100
+		return w[0] == "8" or w.get_slice(",", 0).get_slice("%", 0).get_slice(" ", 0) in ["11", "18"]
 	if not (w.begins_with("unin") or w.begins_with("unim")):
 		for p in ["uni", "use", "usu", "uti", "eu", "ewe", "one", "once"]:
 			if w.begins_with(p):
@@ -55,6 +58,28 @@ static func uses_an(word: String) -> bool:
 		if w.begins_with(p):
 			return true
 	return w[0] in ["a", "e", "i", "o", "u"]
+
+
+## A line of data with its {placeholders} filled, and "a" before one of them made "an" where the word that fills it asks for it: "A {tree} stump"
+## is "An oak stump" and "A yew stump". Every line that puts "a {name}" before a name out of data is filled here, so the data says "a" and
+## no name reads wrong. (Not the lines a replayed command can leave in the journal, whose words a replay's fingerprint holds: GameReplay.)
+static func fill(line: String, vals: Dictionary) -> String:
+	return articles(line, vals).format(vals)
+
+
+## The articles of `fill` alone, the placeholders still in.
+static func articles(line: String, vals: Dictionary) -> String:
+	if not ("a {" in line or "A {" in line):
+		return line
+	if _article == null:
+		_article = RegEx.create_from_string("\\b([Aa]) \\{(\\w+)\\}")
+	var out := line
+	var found := _article.search_all(line)
+	for i in range(found.size() - 1, -1, -1):   # (from the back: what is before stays where it was)
+		var m := found[i]
+		if vals.has(m.get_string(2)) and uses_an(str(vals[m.get_string(2)])):
+			out = out.insert(m.get_end(1), "n")
+	return out
 
 
 ## The line with its first letter made a capital and the rest kept as written ("the Bargain Imp" -> "The Bargain Imp";

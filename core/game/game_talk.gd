@@ -47,7 +47,8 @@ static func variants(group: String) -> int:
 ## A line by its key, in the chosen language, its {placeholders} filled.
 static func text(key: String, vals: Dictionary = {}) -> String:
 	var src := str(lines().get(key, key))
-	return GameLocale.text("talk", key, src).format(vals)
+	var line := GameLocale.text("talk", key, src)
+	return GameText.fill(line, vals) if line == src else line.format(vals)   # (a translation's "a" is its own)
 
 
 static func _h(parts: Array) -> int:

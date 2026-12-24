@@ -306,7 +306,7 @@ func test_taken() -> void:
 	var chest := int(h["chest"])
 	for y in 5:
 		_years(d, 1.0)
-		ok(GameTownGuard.scars_in(d, view).size() == 2, "its doors stay boarded")
+		ok(GameTownGuard.scars_in(d, view).size() == 5, "half its nine doors are boarded, and stay so")
 	ok(int(h["homes"]) == lived and d.heir.gold == purse and int(h["chest"]) == chest and GameKingdom.dues(d, h) == 0, "no settlers and no tax")
 	ok(GameKingdom.holding(d, id) == h and not GameKingdom.give_up(d, id)["ok"], "nor can it be given up")
 	var res := GameWatch.win_back(d, id)

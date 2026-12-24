@@ -21,7 +21,7 @@ static func row(p: Control, h: Dictionary) -> void:
 	var w := GameWorks.of(h)
 	if GameWorks.market(h):
 		var gold := _n(GameWorks.market_gold(d, h))
-		if h.has("site"):
+		if GameWorks.keeps_days(h):
 			p._line(_t("market_day", {"town": h["name"], "gold": gold, "every": _n(GameTownLife.setting("market_every")), "day": _n(GameTownLife.next_market_day(d, id))}))
 		else:
 			p._line(_t("market_on", {"town": h["name"], "gold": gold}))
