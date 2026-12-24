@@ -95,7 +95,7 @@ func _view(h: Dictionary, r: int = 60) -> Rect2i:
 ## The nearest far towns of a seed.
 func _far(d: GameDynasty, n: int) -> Array:
 	var out: Array = []
-	for r in range(1, 9):
+	for r in range(1, 24):
 		for bz in range(-r, r + 1):
 			for bx in range(-r, r + 1):
 				if maxi(absi(bx), absi(bz)) != r or not GameFarPlaces.exists(Vector2i(bx, bz)):
@@ -165,6 +165,7 @@ func test_data() -> void:
 
 func test_settlements() -> void:
 	var n := 0
+	var hidden := 0
 	for sd in [7, 3, 11, 77, 5, 21]:
 		var d := _house(sd)
 		var h := _grown(d, 6)
@@ -187,12 +188,16 @@ func test_settlements() -> void:
 		ok(WorksArt.props(d, view, Color.WHITE).size() == 3 and GameWorksYard.seen(d, view).size() == 2, "%s: both are drawn, from above and in 2.5D" % what)
 		ok(two.all(func(s): return Vector2((s["rect"] as Rect2i).get_center() - Vector2i(int(h["x"]), int(h["z"]))).length() < 24.0), "%s: by the green" % what)
 		_clear(d, h, what)
+		var lots: Array = (h["site"]["lots"] as Array).map(func(l): return Rect2i(int(l[0]), int(l[1]), int(l[2]), int(l[3])))
+		hidden += two.filter(func(s): return GameWorksYard._shade(s["rect"], lots) > GameWorksYard.SHADE_COST).size()
 		var searches := GameWorksYard.searches
 		for i in 50:
 			GameWorksYard.seen(d, view)
 		ok(GameWorksYard.searches == searches and d.rng.state == state, "%s: worked out once, and with none of the dynasty's dice" % what)
 		ok(GameWorksYard.seen(d, Rect2i(int(h["x"]) + 400, int(h["z"]), 40, 40)).is_empty(), "%s: not seen from afar" % what)
 	ok(n >= 3, "(%d settlements looked at)" % n)
+	ok(hidden <= 1, "and they stand where the 2.5D view sees them, but where a full village has no such ground (%d of %d behind a house)" % [hidden, 2 * n])
+	ok(GameWorksYard._shade(Rect2i(0, 0, 3, 3), [Rect2i(3, 3, 5, 4)]) > GameWorksYard._shade(Rect2i(0, 0, 3, 3), [Rect2i(6, 6, 5, 4)]) and GameWorksYard._shade(Rect2i(0, 0, 3, 3), [Rect2i(-6, -6, 5, 4), Rect2i(9, 9, 5, 4)]) == 0.0, "the nearer the house before it the worse the ground")
 
 
 func test_stages() -> void:

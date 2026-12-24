@@ -8,6 +8,9 @@ extends RefCounted
 
 const REACH := 16        # how far from a settlement's green one may stand
 const PAST_WALL := 12    # how far past a chartered town's wall, when there is no room within
+const SHADE := 4         # a house this near on the side the 2.5D view looks from (south and east) hides what stands behind it,
+const SHADE_COST := 5.0  # so such ground counts as this many tiles further off for each step nearer the house
+const WALL_SHADE := 3    # and a wall (the town's own, or one that may yet be raised) this near to its south hides it in both views
 const SQUARE := 4        # the middle of a chartered town is kept free this far
 
 static var searches := 0          # how often the ground was looked over (tests: once for each change of a town)
@@ -88,6 +91,8 @@ static func _find(d: GameDynasty, h: Dictionary) -> Dictionary:
 	var no := _kept(d, h, Rect2i(mid.x - reach, mid.y - reach, 2 * reach + 1, 2 * reach + 1))
 	var round_it := GameTownRing.outline(h) if own else {}
 	var ground := GamePath.world_ground(d, null, GameWorldGen.MINE_SITE, false)
+	var houses: Array = (h["site"]["lots"].map(func(l): return Rect2i(int(l[0]), int(l[1]), int(l[2]), int(l[3]))) if own
+			else GameTown.buildings(id).map(func(b): return Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))))
 	var free := {}   # tile -> whether something can stand on it, as they are asked for
 	for w in GameWorks.works_for(h):
 		if not w.has("lot"):
@@ -98,16 +103,29 @@ static func _find(d: GameDynasty, h: Dictionary) -> Dictionary:
 			for dx in range(-reach, reach + 1):
 				var foot := mid + Vector2i(dx, dz)
 				var r := _rect(foot, size)
-				var inside := [r.position, r.end - Vector2i.ONE, Vector2i(r.position.x, r.end.y - 1), Vector2i(r.end.x - 1, r.position.y)].all(func(t): return GameTownRing._within(round_it, t.x, t.y) if own else GameWalls.inside(id, t))
-				tried.append([Vector2(dx, dz).length() + float(absi(hash([id, w["id"], dx, dz])) % 100) / 100.0 + (0.0 if inside else 1000.0), foot])
+				var within := func(t: Vector2i) -> bool: return GameTownRing._within(round_it, t.x, t.y) if own else GameWalls.inside(id, t)
+				var corners := [r.position, r.end - Vector2i.ONE, Vector2i(r.position.x, r.end.y - 1), Vector2i(r.end.x - 1, r.position.y)]
+				var inside := corners.all(within)
+				var walled := inside and not (corners.all(func(t): return within.call(t + Vector2i(0, WALL_SHADE))) and corners.all(func(t): return within.call(t + Vector2i(WALL_SHADE, WALL_SHADE))))
+				tried.append([Vector2(dx, dz).length() + float(absi(hash([id, w["id"], dx, dz])) % 100) / 100.0 + _shade(r, houses) + (float(SHADE) * SHADE_COST if walled else 0.0) + (0.0 if inside else 1000.0), foot])
 		tried.sort_custom(func(a, b): return a[0] < b[0])
 		for e in tried:
 			var r := _rect(e[1], size)
 			if _fits(d, r, no, ground, free, own):
 				out[str(w["id"])] = r
 				_mark(no, r.grow(1))
+				houses.append(r)
 				break
 	return out
+
+
+## How much further off ground counts as for the houses that would hide it (see SHADE).
+static func _shade(r: Rect2i, houses: Array) -> float:
+	for k in range(1, SHADE + 1):
+		var on := Rect2i(r.position + Vector2i(k, k), r.size)
+		if houses.any(func(b): return on.intersects(b)):
+			return float(SHADE + 1 - k) * SHADE_COST
+	return 0.0
 
 
 ## The tiles over a foot in the middle of its lowest row.
