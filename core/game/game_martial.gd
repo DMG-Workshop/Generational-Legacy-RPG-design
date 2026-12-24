@@ -25,7 +25,7 @@ static func data() -> Dictionary:
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:
-	return str(data()["text"][key]).format(vals)
+	return GameText.fill(str(data()["text"][key]), vals)
 
 
 static func _dice(d: GameDynasty, parts: Array) -> RandomNumberGenerator:

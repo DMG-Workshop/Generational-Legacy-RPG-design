@@ -29,7 +29,7 @@ static func setting(key: String) -> Variant:
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:
-	return str(data()["text"].get(key, key)).format(vals)
+	return GameText.fill(str(data()["text"].get(key, key)), vals)
 
 
 # ---------------------------------------------------------------- the hulls

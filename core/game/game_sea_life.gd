@@ -150,7 +150,7 @@ static func after_voyage(sb: GameSandbox, from: Vector2i, tiles: int, set_out: i
 	d.mark_map_fight()
 	d.sandbox_escape = {"x": sb.heir.x, "z": sb.heir.y}
 	sb.fight_spots = [sb.heir_point()]
-	var line := str(data()["text"]["met"]).format({"foe": str(GameCombat.creature_def(id)["name"]), "ship": ship, "heir": d.heir.name})
+	var line := GameText.fill(str(data()["text"]["met"]), {"foe": str(GameCombat.creature_def(id)["name"]), "ship": ship, "heir": d.heir.name})
 	sb.log.append({"kind": "fight", "text": line})
 	return line
 

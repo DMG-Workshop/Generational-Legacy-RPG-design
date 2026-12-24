@@ -285,7 +285,7 @@ func test_drops() -> void:
 	ok(d.heir.inventory.size() == lines.size(), "each goes into the pack")
 	ok(d.rng.state == rng_before, "and the dynasty's dice are not touched")
 	ok(d.heir.inventory.all(func(x): return not GameLoot.build(str(x)).is_empty()), "every one is a sound item")
-	ok(lines[0].begins_with("Tess finds a "), "told as a find: %s" % lines[0])
+	ok(lines[0] == "Tess finds %s." % GameText.a_an(GameItems.item_name(str(d.heir.inventory[0]))), "told as a find: %s" % lines[0])
 	var again := dyn()
 	ok(GameLoot.after_search(again, foes) == lines and again.heir.inventory == d.heir.inventory, "the same seed and hunt leave the same things")
 	var other := dyn()

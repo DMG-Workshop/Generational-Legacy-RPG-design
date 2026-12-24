@@ -31,7 +31,7 @@ static func setting(key: String) -> Variant:
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:
-	return str(data()["text"][key]).format(vals)
+	return GameText.fill(str(data()["text"][key]), vals)
 
 
 # ---------------------------------------------------------------- species and woods
@@ -292,8 +292,7 @@ static func the_tree(sp: String) -> String:
 
 
 static func a_tree(sp: String) -> String:
-	var n := name_of(sp).to_lower()
-	return ("An " if n.left(1) in ["a", "e", "i", "o", "u"] else "A ") + n
+	return GameText.cap_first(GameText.a_an(name_of(sp).to_lower()))
 
 
 ## How many logs a felled tree gives: a roll in the species' `yield` keyed on the seed, the tile and the year (never the dynasty's dice),

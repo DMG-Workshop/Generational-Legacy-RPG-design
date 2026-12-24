@@ -24,6 +24,7 @@ func _run() -> void:
 	GameDynasty.save_path = "user://test_text_fixes.json"
 	GameMessages.problems.clear()
 	test_helpers()
+	test_filled_articles()
 	test_death()
 	test_creative()
 	test_counts()
@@ -50,6 +51,51 @@ func test_helpers() -> void:
 		ok(GameText.a_an(w) == "a " + w, "a %s" % w)
 	ok(GameText.cap_first("the Keeper of the Blood") == "The Keeper of the Blood", "only the first letter is made a capital")
 	ok(GameText.cap_first("") == "", "an empty line stays empty")
+
+
+## Every line of data that puts "a" before a name reads right for every name: the trees and stumps, the things made, bought, built and found.
+func test_filled_articles() -> void:
+	ok(GameText.fill("A {tree} stump by a {tree}, {n} a {n}.", {"tree": "oak", "n": "yew"}) == "An oak stump by an oak, yew a yew.", "each article follows what fills it")
+	ok(GameText.fill("Eva {tree}, a {missing}.", {"tree": "oak"}) == "Eva oak, a {missing}.", "only the article itself, and only of what is filled")
+	for n in ["8", "11", "18", "80", "8,000", "11,000"]:
+		ok(GameText.a_an(n) == "an " + n, "a number is read aloud: an %s" % n)
+	for n in ["1,100", "110", "10", "7"]:
+		ok(GameText.a_an(n) == "a " + n, "a number is read aloud: a %s" % n)
+	var vowels := 0
+	for sp in GameWoods.data()["species"]:
+		var n := GameWoods.name_of(str(sp)).to_lower()
+		var right := ("an " if n[0] in ["a", "e", "i", "o", "u"] else "a ") + n
+		vowels += 1 if right.begins_with("an ") else 0
+		ok(GameWoods.a_tree(str(sp)).to_lower() == right and GameWoods.a_tree(str(sp))[0] == "A", "a tree: %s" % GameWoods.a_tree(str(sp)))
+		for st in ["stump", "sapling"]:
+			var line := GameWoods.text(st, {"tree": n, "years": 2, "s": "s"})
+			ok(line.to_lower().begins_with("%s %s." % [right, st]), "a %s: %s" % [st, line])
+	ok(vowels >= 5, "(%d trees begin with a vowel)" % vowels)
+	ok(GameBuild.text("placed", {"piece": "anvil"}) == "Built an anvil." and GameBuild.text("water", {"piece": "anvil"}).begins_with("An anvil") and GameBuild.text("placed", {"piece": "wall"}) == "Built a wall.", "what is built")
+	ok(GameFrontier.text("fish_one", {"rarity": "uncommon", "name": "Eel"}) == "an uncommon Eel", "what is caught")
+	ok(GameHall.text("child_intro", {"name": "Ann", "race": "Elf", "cls": "Mage"}) == "Ann, an Elf Mage.", "who is born")
+	ok(GameTalk.text("warn.2", {"creature": "Ash Wyrm", "paces": 9, "dir": "north", "home": "town"}).begins_with("An Ash Wyrm"), "what is talked of")
+	ok(GameMessages.text("life", "taught_only", {"classes": "Alchemist"}) == "Taught only to an Alchemist.", "who is taught")
+	ok(GameMessages.text("life", "taught_only", {"classes": "Mage"}) == "Taught only to a Mage.", "(and another)")
+	# no line anywhere is left to say "a" before a name that is filled with a plain format: the texts that do go through GameText.fill
+	var plain: Array = []
+	for f in DirAccess.get_files_at("res://core/game"):
+		if not f.ends_with(".gd") or f == "game_ranch.gd":   # (a grown creature's line is written by the rules of a life, and a replay holds its words)
+			continue
+		var src := FileAccess.get_file_as_string("res://core/game/" + f)
+		if not src.contains('return str(data()["text"][key]).format(vals)'):
+			continue
+		var at := src.find('const PATH := "')
+		if at < 0:
+			continue
+		var path := src.substr(at + 15).get_slice('"', 0)
+		if not path.ends_with(".json"):
+			continue
+		var texts: Dictionary = GameData.load_json(path).get("text", {})
+		for k in texts:
+			if typeof(texts[k]) == TYPE_STRING and (" " + str(texts[k])).to_lower().contains(" a {"):
+				plain.append("%s: %s" % [f, k])
+	ok(plain.is_empty(), "every such line of data is filled with its article: %s" % str(plain))
 
 
 func test_death() -> void:
