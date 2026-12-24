@@ -98,7 +98,7 @@
     "tell_calm": "No town would be held back.",
     "back": "{name} will not kneel to {heir} and holds {town} back. There are {years} years to mend it.",
     "stays": "{name} kneels to {heir} and keeps {town}.",
-    "leaves": "{name} gives up {town} rather than serve {heir}.",
+    "leaves": "{name} gives up {town} and goes their own way.",
     "back_card": "{name} holds {town} back from {heir}. It sends the house nothing. {n} years are left before it goes its own way.",
     "back_card_one": "{name} holds {town} back from {heir}. It sends the house nothing. This is the last year before it goes its own way.",
     "back_young": "The years do not count until {heir} is {age}.",
