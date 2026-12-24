@@ -117,7 +117,7 @@ static func _far_houses(d: GameDynasty, h: Dictionary) -> Array:
 	b["trips"] = []
 	if o["door"] != b["door"]:
 		routes += 1
-		var pts := GameVillagers._route(GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false), [b["door"], o["door"]], int(_p()["max_nodes"]))
+		var pts := GameVillagers.way_through(GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false), [b["door"], o["door"]], int(_p()["max_nodes"]))
 		var who := str(b["id"]) + ":0"
 		var trip := _trip(who, pts) if not pts.is_empty() else {}
 		if not trip.is_empty():

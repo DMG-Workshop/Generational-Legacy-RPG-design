@@ -257,6 +257,11 @@ static func trip_ahead(d: GameDynasty, b: Dictionary, i: int, cells: int) -> boo
 	return done
 
 
+## The points of the way on foot through the `stops` (tiles) over a GamePath ground, looked for whole and at once; [] if there is none.
+static func way_through(ground: Dictionary, stops: Array, max_nodes: int) -> Array:
+	return _route({"ground": ground, "legs": {}}, stops, max_nodes)
+
+
 ## The points of the way through the `stops` (tiles; a way found by `GamePath` between each pair), or [] if one cannot be found, or
 ## (`_put_off`) not yet. `kept` holds the ground and the searches between the stops, begun or done.
 static func _route(kept: Dictionary, stops: Array, max_nodes: int) -> Array:
