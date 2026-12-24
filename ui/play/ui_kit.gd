@@ -94,16 +94,15 @@ static func panel(color: Color = PANEL) -> PanelContainer:
 	return p
 
 
-## The game's tooltips: an opaque dark panel with a gold edge and light text, so whatever lies under a tooltip (buttons, the map) never
-## shows through its words (Godot's own tooltip is see-through). GameApp sets it as its theme; every control under it inherits it.
+## The game's tooltips: ink on a parchment scroll (UiSkin.scroll_box), so whatever lies under a tooltip (buttons, the map) never shows
+## through its words (Godot's own tooltip is see-through). GameApp sets it as its theme; every control under it inherits it, and
+## TouchHint puts each one on the scroll of the palette and pixel size in use when it opens.
 static func tooltip_theme() -> Theme:
 	var t := Theme.new()
-	var s := style(BG, 4, ACCENT)
-	s.bg_color.a = 1.0
-	t.set_stylebox("panel", "TooltipPanel", s)
-	t.set_color("font_color", "TooltipLabel", TEXT)
 	t.set_color("font_shadow_color", "TooltipLabel", Color(0, 0, 0, 0))
-	t.set_font_size("font_size", "TooltipLabel", 15)
+	t.set_font_size("font_size", "TooltipLabel", 16)
+	t.set_stylebox("panel", "TooltipPanel", UiSkin.scroll_box())
+	t.set_color("font_color", "TooltipLabel", UiSkin.pal("ink"))
 	return t
 
 

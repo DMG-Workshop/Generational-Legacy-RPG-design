@@ -20,6 +20,7 @@ extends Node
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const META := "touch_hover"
 const MOUSE_IN := "touch_hover_mouse_in"
 
@@ -92,7 +93,6 @@ func _ready() -> void:
 	layer.layer = 100
 	add_child(layer)
 	bubble = PanelContainer.new()
-	bubble.add_theme_stylebox_override("panel", Kit.style(Color("#0f0e17"), 6, Kit.ACCENT))
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.visible = false
 	layer.add_child(bubble)
@@ -104,10 +104,22 @@ func _ready() -> void:
 
 
 ## The engine's tooltip, popped up by a finger's resting pointer: gone before it is drawn (the
-## viewport forgets it when it is freed). The mouse's tooltips are left alone.
+## viewport forgets it when it is freed). The mouse's tooltips stay, on a scroll of the palette in use now.
 func _on_node_added(n: Node) -> void:
-	if finger and n is PopupPanel and (n as Window).theme_type_variation == &"TooltipPanel":
+	if not (n is PopupPanel) or (n as Window).theme_type_variation != &"TooltipPanel":
+		return
+	if finger:
 		n.queue_free()
+		return
+	(n as Window).add_theme_stylebox_override("panel", UiSkin.scroll_box())
+	for l in n.get_children(true):
+		_ink(l)
+	n.child_entered_tree.connect(_ink)
+
+
+func _ink(l: Node) -> void:
+	if l is Label:
+		(l as Label).add_theme_color_override("font_color", UiSkin.pal("ink"))
 
 
 func is_showing() -> bool:
@@ -214,6 +226,8 @@ func hide_hint() -> void:
 
 
 func _show_bubble(s: String, at: Vector2) -> void:
+	bubble.add_theme_stylebox_override("panel", UiSkin.scroll_box())   # the same scroll as the mouse's tooltips, in the palette in use now
+	text.add_theme_color_override("font_color", UiSkin.pal("ink"))
 	text.text = s
 	text.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var w := float(UiSettings.setting("hint_max_width"))

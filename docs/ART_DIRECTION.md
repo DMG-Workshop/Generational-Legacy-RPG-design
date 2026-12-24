@@ -112,7 +112,7 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   (`UiSkin.badge_box`), and a slot that does not apply drawn dim, never removed. `header_plate.gd` at the end of the bar shows the gold
   (coin icon) and the heir's name in an ink badge; the status line is light on the planks. The panel ring is a wooden hub with parchment
   plates (`UiSkin.plate_box`), a gold frame on the one pointed at; the thing menu is a parchment sheet with a lit plate under the choice
-  pointed at (`UiSkin.dress_popup`); name tags and speech bubbles are plates; the tutorial tip strip dresses itself as a plate when it
+  pointed at (`UiSkin.dress_popup`); tooltips and the bubble of a held finger are ink on a small scroll (`UiSkin.scroll_box`); name tags and speech bubbles are plates; the tutorial tip strip dresses itself as a plate when it
   enters the tree on a wide window with a mouse. `UiSkin.hud_active(host)` is the test (not a pane, so it does not ask for the pane meta).
   The `hud` block of `skin.json` holds the sizes and `UiSkin.validate` checks it, with more contrast pairs for the keys and the gold.
 - **Pixel font:** Silkscreen (`assets/fonts`, OFL) for ribbon titles, bar words, plate and badge text, buttons, tabs and headings, through `UiSkin.font_for`, `font_size_for`, `dress_font` and `pick`; sizes snap to whole multiples of the font's pixel at the player's text size and fall back to the engine's font where none is near; `body` text never uses it; high contrast takes the bold face; the Plain font option turns it off. `tests/test_game_skin_font.gd`.
