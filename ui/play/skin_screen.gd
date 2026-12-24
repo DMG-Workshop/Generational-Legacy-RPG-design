@@ -19,7 +19,7 @@ static func apply(host: Control, backdrop: bool = true) -> void:
 	if not UiSkin.screen_active(host) or host.has_meta("skin_screen"):
 		return
 	host.set_meta("skin_screen", true)
-	if is_equal_approx(UiSettings.get_scale(), roundf(UiSettings.get_scale())):   # whole screen pixels: the art stays sharp; at 1.25 the text would not
+	if UiSkin.whole_pixels():   # whole screen pixels: the art stays sharp; at 1.25 the text would not
 		host.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if backdrop:
 		var sky: Control = Backdrop.new()
@@ -84,8 +84,10 @@ static func face_of(n: Node, host: Node) -> String:
 static func in_overlay(n: Node, host: Node) -> bool:
 	var top := n
 	while top.get_parent() != null and top.get_parent() != host:
+		if top.has_meta(UiSkin.SCROLL_META):   # (a scroll window dresses itself)
+			return true
 		top = top.get_parent()
-	return top != host and top.get_script() != null
+	return top != host and (top.get_script() != null or top.has_meta(UiSkin.SCROLL_META))
 
 
 static func _dress(n: Node, host: Control) -> void:

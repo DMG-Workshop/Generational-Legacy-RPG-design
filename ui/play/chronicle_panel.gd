@@ -32,7 +32,7 @@ func _ready() -> void:
 			sb.content_margin_top = pad
 			sb.content_margin_bottom = pad
 			tabs.add_theme_stylebox_override(st, sb)
-	PanelSkin.tabs(self, tabs)   # wooden tabs, the open one lit in gold (a skinned pane only)
+	PanelSkin.tabs(self, tabs)   # wooden tabs, the open one lit in gold (in the skin's look)
 	v.add_child(tabs)
 
 	var lin := Kit.rich()

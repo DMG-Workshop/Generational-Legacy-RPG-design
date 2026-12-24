@@ -290,7 +290,7 @@ func _bed() -> StyleBoxFlat:
 
 ## A node as a card of the skin (skinned only; `look` is the node's state, as in `look`): a lit gold-edged plate when learned or
 ## open to buy (tinted gold once learned), a plain plate when the way is open but the purse or the moment is not, a dimmed one when
-## locked, a crimson ribbon with light words for a keystone. The words stay ink (or light on crimson) whatever the state, so they read.
+## locked, a crimson ribbon with light words for a keystone (framed in gold when open to buy or bought). The words stay ink (or light on crimson) whatever the state, so they read.
 static func _tint(a: Array) -> Color:
 	return Color(float(a[0]), float(a[1]), float(a[2]))
 
@@ -303,7 +303,9 @@ func _dress_node(b: Button, lk: String, keyst: bool, rank: int, chosen: bool, fr
 		tint = _tint(tints[lk])
 	if chosen:
 		tint = tint.lerp(Color.WHITE, 0.5)
-	var base: StyleBoxTexture = UiSkin.ribbon_box() if keyst else UiSkin.plate_box(lit)
+	var base: StyleBoxTexture = UiSkin.plate_box(lit)
+	if keyst:   # (crimson in a gold frame when it can be bought or is, a plain ribbon while it waits)
+		base = UiSkin.button_box("on") if lit else UiSkin.ribbon_box()
 	var st: StyleBoxTexture = base.duplicate()
 	st.modulate_color = tint if not keyst else (_tint(tints["keystone_locked"]) if lk == "locked" and not chosen else Color.WHITE)
 	st.content_margin_left = 4.0
@@ -404,7 +406,7 @@ func _show(id: String) -> void:
 		side_box.add_child(_wrap(str(t.get("description", "")), 13, Kit.dim()))
 		var star := " *: part of it passes to the next heir. A child of another race takes it in that race's shape." if GameSkillTree.nodes_of(tree_id).any(func(x): return GameSkillTree.inheritable(x)) else ""
 		if PanelSkin.on(self):   # the skin's own key to the cards
-			side_box.add_child(_wrap("Gold-lit card: open to buy, or taken (a gold tint once taken; choose it to see whether its next rank can be bought now). Plain card: open, but not to be bought now (too few points, or mid-fight). Dim card: locked. Crimson card: a keystone, which bends a rule of battle and has a price. Crimson words: carried in the blood.%s" % star, 12, Kit.dim()))
+			side_box.add_child(_wrap("Gold-lit card: open to buy, or taken (a gold tint once taken; choose it to see whether its next rank can be bought now). Plain card: open, but not to be bought now (too few points, or mid-fight). Dim card: locked. Crimson card: a keystone, which bends a rule of battle and has a price; framed in gold when open to buy or taken. Crimson words: carried in the blood.%s" % star, 12, Kit.dim()))
 		else:
 			side_box.add_child(_wrap("Gold: taken (choose it to see whether its next rank can be bought now). Green: open to buy. Green outline on a dark fill: open, but not to be bought now (too few points, or mid-fight). Dim: locked. Violet text: a keystone, which bends a rule of battle and has a price. Orange text: carried in the blood.%s" % star, 12, Kit.dim()))
 		for line in _held(u):

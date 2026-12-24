@@ -17,7 +17,7 @@ const SKIP_W := 96.0
 static func make(tip: Dictionary, width: float, on_skip: Callable, skip_text: String = "Skip tips", node_name: String = "TutorialTip") -> Control:
 	var p := PanelContainer.new()
 	p.name = node_name
-	p.add_theme_stylebox_override("panel", Kit.style(Color("#241f3a"), 8, Kit.ACCENT))
+	p.add_theme_stylebox_override("panel", Kit.style(Color("#241f3a"), 8, Kit.ACCENT))   # (what is left without the skin's data)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	p.add_child(row)
@@ -34,17 +34,24 @@ static func make(tip: Dictionary, width: float, on_skip: Callable, skip_text: St
 	skip.add_theme_font_size_override("font_size", 13)
 	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(skip)
-	p.tree_entered.connect(func(): _dress(p, body, skip))   # a wide window with a mouse gets the skin's plate; the old look stays elsewhere
+	p.tree_entered.connect(func(): _dress(p, body, skip))   # a parchment plate, on every device
 	return p
 
 
-## The strip as a parchment plate with ink text and a slot-style button.
+## The strip as a parchment plate with ink text and a parchment key.
 static func _dress(p: PanelContainer, body: Label, skip: Button) -> void:
-	if not UiSkin.hud_active(p):
+	if not UiSkin.screen_active(p):
 		return
-	p.add_theme_stylebox_override("panel", UiSkin.plate_box(false))
+	var box := UiSkin.plate_box(false).duplicate() as StyleBoxTexture   # the margins it was designed with, whatever the size of a pixel: it has no height to spare
+	box.content_margin_left = 10.0
+	box.content_margin_right = 10.0
+	box.content_margin_top = 8.0
+	box.content_margin_bottom = 8.0
+	p.add_theme_stylebox_override("panel", box)
+	p.set_meta("skin_face", true)
 	body.add_theme_color_override("font_color", UiSkin.pal("ink"))
-	UiSkin.dress_button(skip)
+	body.set_meta("skin_done", true)
+	UiSkin.dress_button(skip, "parch")
 
 
 ## Marks the buttons a tip points at: those whose text starts with one of its `highlight` words.

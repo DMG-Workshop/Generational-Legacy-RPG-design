@@ -46,7 +46,7 @@ func _ready() -> void:
 		add_theme_color_override("font_color", UiSkin.pal("parch_hi"))
 		if item == "":   # an empty square is the same inset, its name quiet inside it (not faded into the parchment)
 			modulate = Color(1, 1, 1, 1)
-			add_theme_color_override("font_color", UiSkin.pal("slot_lo"))
+			add_theme_color_override("font_color", UiSkin.pal("slot_dim"))
 		set_meta("skin_done", true)
 
 

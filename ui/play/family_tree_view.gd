@@ -32,7 +32,7 @@ func build(t: Dictionary) -> void:
 
 func _card(gen: Variant, h: Dictionary) -> Control:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiSkin.panel_box())
+	card.add_theme_stylebox_override("panel", UiSkin.card_box())
 	card.set_meta("skin_face", true)   # parchment: its labels are dressed in ink like the pane's
 	card.custom_minimum_size = Vector2(CARD_W, 0)
 	var v := VBoxContainer.new()
@@ -43,7 +43,7 @@ func _card(gen: Variant, h: Dictionary) -> Control:
 	rib.set_meta("skin_face", true)
 	var name := Label.new()
 	name.text = str(h["name"])
-	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (a long name in full: a finger has no tooltip to read the rest in)
 	UiSkin.dress_title(name)
 	name.add_theme_font_size_override("font_size", 15)
 	UiSkin.dress_font(name, "title")

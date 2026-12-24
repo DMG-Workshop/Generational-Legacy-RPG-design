@@ -9,6 +9,7 @@ extends RefCounted
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const TutorialTip := preload("res://ui/play/tutorial_tip.gd")
 
 static var _owner := 0              # the dynasty the facts below belong to
@@ -285,8 +286,7 @@ static func paint_world_at(c: Control, p: Vector2, from: Vector2i, origin: Vecto
 		var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
 		var box := Rect2(tip + Vector2(-sz.x * 0.5 - 6.0, -w * 2.2 - sz.y - 6.0), sz + Vector2(12.0, 6.0))
 		box.position.x = clampf(box.position.x, rect.position.x, rect.end.x - box.size.x)
-		c.draw_style_box(Kit.style(Color(0.1, 0.09, 0.14, 0.88), 5, col), box)
-		c.draw_string(font, box.position + Vector2(6.0, sz.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.92, 0.9, 0.96))
+		_words(c, box, col, font, box.position + Vector2(6.0, sz.y), text, 14)
 		return
 	var dir: Vector2 = mark["dir"]
 	var at: Vector2 = mark["at"]
@@ -296,8 +296,14 @@ static func paint_world_at(c: Control, p: Vector2, from: Vector2i, origin: Vecto
 	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 	var box := Rect2(at - dir * 30.0 - sz * 0.5 - Vector2(5, 3), sz + Vector2(10, 6))
 	box.position = Vector2(clampf(box.position.x, rect.position.x, rect.end.x - box.size.x), clampf(box.position.y, rect.position.y, rect.end.y - box.size.y))
-	c.draw_style_box(Kit.style(Color(0.1, 0.09, 0.14, 0.82), 4, col), box)
-	c.draw_string(font, box.position + Vector2(5, sz.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.92, 0.9, 0.96))
+	_words(c, box, col, font, box.position + Vector2(5, sz.y), text, 13)
+
+
+## The goal's words by its marker: ink on a small parchment plate.
+static func _words(c: Control, box: Rect2, col: Color, font: Font, at: Vector2, text: String, size: int) -> void:
+	var skinned := UiSkin.screen_active(c)
+	c.draw_style_box(UiSkin.plate_box(false) if skinned else Kit.style(Color(0.1, 0.09, 0.14, 0.88), 5, col), box.grow(3.0) if skinned else box)
+	c.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UiSkin.pal("ink") if skinned else Color(0.92, 0.9, 0.96))
 
 
 ## A down-pointing marker with its point at `tip`.

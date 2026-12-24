@@ -5,6 +5,7 @@ extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
+const UiSkin := preload("res://ui/play/ui_skin.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const WIDE := 760.0
 const SWATCH := Vector2(104, 40)
@@ -126,9 +127,12 @@ func _swatch(s: Dictionary, worn: bool) -> Button:
 	b.add_theme_stylebox_override("normal", Kit.style(c, 6, ring))
 	b.add_theme_stylebox_override("hover", Kit.style(c.lightened(0.12), 6, Kit.ACCENT))
 	b.add_theme_stylebox_override("pressed", Kit.style(c.darkened(0.12), 6, Kit.ACCENT))
-	var ink := Kit.BG if c.get_luminance() > 0.45 else Kit.TEXT
+	# the name is drawn in whichever of dark and light reads better on the shirt's colour, ringed with the other: no dye is hard to read
+	var ink := Kit.BG if UiSkin.contrast(Kit.BG, c) > UiSkin.contrast(Color.WHITE, c) else Color.WHITE
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, ink)
+	b.add_theme_constant_override("outline_size", 4)
+	b.add_theme_color_override("font_outline_color", Color.WHITE if ink == Kit.BG else Kit.BG)
 	b.set_meta("shirt", id)
 	b.set_meta("skin_keep", true)   # its colour is its own; the pane's key look must not replace it
 	return b
