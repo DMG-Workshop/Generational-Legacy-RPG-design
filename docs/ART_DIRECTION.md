@@ -171,6 +171,12 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   inset slots and wells, the action bar and party strip, the wooden header, the touch ring, loot chips and sound captions.
   `tests/test_game_scroll_windows.gd` opens every window (desktop, phone, high contrast of both, panes, both colour-blind palettes, Plain font, small and very large text) and measures the
   contrast of every word on the box really behind it.
+- **Town walls along one line:** the wall that blocks is still a ring of tiles (`GameWalls`), but it is drawn along one line worked out from them
+  (`ui/play/wall_line.gd`, `WallLine`, a pure function, kept for each town): a smooth curve with a turret now and then on a `round` or `oval` town, straight sides
+  with a turret at each corner on a `square` or `octagon` one and on a settlement's ring; gates and towers stay square to the map. From above
+  `ui/play/wall_paint.gd` paints it a stretch at a time in whole art pixels (nothing is turned or smoothed); in 2.5D `ui/play/world3d_walls.gd` builds
+  mitred stretches with `WallArt`'s pictures. A palisade is the same line stake by stake. The line stays within 0.75 of a tile of the tiles that block and its stone
+  never takes in the middle of an open tile (`tests/test_game_wall_line.gd`). The minimap still shows the tiles.
 - **Not built yet:** icon outlines for items and creatures, panel buttons in the header (the ring and the Menu slot open the panels), a
   touch version of the skin for the world's controls and the battle frame, and the parts each step above lists as not done. Built since the earlier lists: the title and life screens,
   the header and action bar, the ring and thing menu, the overlay panels and the pixel font.
