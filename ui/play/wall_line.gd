@@ -13,11 +13,13 @@ const HALF := 0.4            # half the wall's thickness (tiles)
 const TURRET := 0.72         # half a turret's side
 const GATE_ALONG := 1.0      # half a gate tower's length along the wall (its two tiles)
 const GATE_DEEP := 0.66      # and half its depth
+const NEAR := 0.7            # how far at the most the middle of a gate tower's tile lies out of it, where there is room
 const CORNER := 13.0         # degrees: where two straight stretches meet at more than this stands a turret
 const APART := 4.0           # tiles along the wall between a turret and the next tower at the least
 const EVERY := 17.0          # tiles between the turrets of a curved wall, about
 const SWEEPS := [6, 3, 1]    # the curve's smoothing, the widest first (half a window, in tiles of the ring)
 const STRAY := 0.55          # how far (tiles) the curve may leave the ring's own middle before a narrower window is taken
+const SWELL := 6             # points of a curve either side of a notch that are moved with it (WallLine.aside)
 const SNAP := 0.09           # radians: a stretch this near a side of the map, or its diagonal, runs dead along it
 const PRICES := [1.3, 0.8, 0.45, 0.2]   # what one more straight stretch costs against the squares of the tiles' distances from it
 
@@ -69,17 +71,17 @@ static func build(tiles: Dictionary, gates: Array, outline: Dictionary) -> Dicti
 	for i in n:
 		mids[i] = (Vector2(chain[i]) + Vector2(chain[(i + 1) % n])) * 0.5 + Vector2(0.5, 0.5)
 	var curved := str(out["shape"]) in ["round", "oval"]
-	out["curved"] = curved
 	var way := PackedVector2Array()
 	if not curved:
 		for price in PRICES:
-			way = straights(mids, float(price))
+			way = aside(straights(mids, float(price)), tiles, chain, false)
 			if clear(way, tiles, chain):
 				break
 			way = PackedVector2Array()
 	if way.is_empty():
-		way = curve(mids)
+		way = aside(curve(mids), tiles, chain, true)
 		curved = true
+	out["curved"] = curved
 	var at := _lengths(way)
 	var total: float = at[way.size()]
 	var one: Dictionary = tiles.values()[0]
@@ -379,6 +381,58 @@ static func straights(mids: PackedVector2Array, price: float) -> PackedVector2Ar
 	return out
 
 
+## The line moved a hair aside wherever its stone would take in the middle of an open tile (a notch of one tile in the ring): a curve's points by
+## it, in a gentle swell; the whole of a straight stretch, kept in its direction.
+static func aside(way: PackedVector2Array, tiles: Dictionary, chain: Array, swell: bool) -> PackedVector2Array:
+	var n := way.size()
+	if n < 3:
+		return way
+	var on := {}
+	for t in chain:
+		on[t] = true
+	var beside := {}   # the open tiles' middles beside the wall
+	for t in chain:
+		if _has(tiles, t):
+			for s in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if not _has(tiles, t + s) and not on.has(t + s):
+					beside[t + s] = true
+	for round_no in 4:
+		var moved := false
+		for q in beside:
+			var p := Vector2(q) + Vector2(0.5, 0.5)
+			var best := INF
+			var pick := 0
+			var near := Vector2.ZERO
+			for i in n:
+				var c := Geometry2D.get_closest_point_to_segment(p, way[i], way[(i + 1) % n])
+				if c.distance_squared_to(p) < best:
+					best = c.distance_squared_to(p)
+					near = c
+					pick = i
+			var short := HALF + 0.04 - sqrt(best)
+			if short <= 0.01 or best < 0.0001:
+				continue
+			moved = true
+			var by := (near - p).normalized() * short
+			if swell:
+				for j in range(-SWELL, SWELL + 1):
+					var i := posmod(pick + j, n)
+					way[i] += by * (0.5 + 0.5 * cos(PI * float(j) / float(SWELL + 1)))
+				continue
+			var a := way[pick]
+			var u := way[(pick + 1) % n] - a
+			var over := u.orthogonal().normalized()
+			by = over * by.dot(over)
+			var x: Variant = Geometry2D.line_intersects_line(a + by, u, a, a - way[(pick - 1 + n) % n])
+			var y: Variant = Geometry2D.line_intersects_line(a + by, u, way[(pick + 1) % n], way[(pick + 2) % n] - way[(pick + 1) % n])
+			if x != null and y != null:
+				way[pick] = x
+				way[(pick + 1) % n] = y
+		if not moved:
+			break
+	return way
+
+
 ## Whether straight stretches keep to the ring: no tile of the ring further than a tile from them, no open tile's middle in their stone.
 static func clear(way: PackedVector2Array, tiles: Dictionary, chain: Array) -> bool:
 	if way.size() < 3:
@@ -461,6 +515,7 @@ static func _gate(g: Dictionary, here_at: Vector2i, tiles: Dictionary, way: Pack
 	var half := int(GameWalls.setting("gate_width")) / 2
 	var pair: Array = []
 	for sgn in [-1, 1]:
+		var own: Array = []   # its tiles
 		var sum := Vector2.ZERO
 		var count := 0
 		var tang := Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
@@ -471,6 +526,7 @@ static func _gate(g: Dictionary, here_at: Vector2i, tiles: Dictionary, way: Pack
 				if str(r.get("k", "")) in ["jamb", "tower"]:
 					sum += Vector2(t) + Vector2(0.5, 0.5)
 					count += 1
+					own.append(t)
 		if count == 0:
 			return {}   # (a ring opened up so far that a tower went: GameTownRing)
 		sum /= float(count)
@@ -480,7 +536,7 @@ static func _gate(g: Dictionary, here_at: Vector2i, tiles: Dictionary, way: Pack
 			s = along(way, at, sum)
 		var c := _point(way, at, s)
 		c[axis] = v
-		pair.append({"c": c, "half": Vector2(GATE_ALONG, GATE_DEEP) if axis == 0 else Vector2(GATE_DEEP, GATE_ALONG), "gate": str(g["id"]), "jamb": tang * -int(sgn), "at": s})
+		pair.append({"c": c, "half": Vector2(GATE_ALONG, GATE_DEEP) if axis == 0 else Vector2(GATE_DEEP, GATE_ALONG), "gate": str(g["id"]), "jamb": tang * -int(sgn), "at": s, "own_tiles": own})
 	var off := 1 - axis
 	if absf(pair[0]["c"][off] - pair[1]["c"][off]) <= 0.5:   # as good as level: the gate stands square
 		var lv := (float(pair[0]["c"][off]) + float(pair[1]["c"][off])) * 0.5
@@ -488,15 +544,49 @@ static func _gate(g: Dictionary, here_at: Vector2i, tiles: Dictionary, way: Pack
 			var c: Vector2 = t["c"]
 			c[off] = lv
 			t["c"] = c
+	var ends := [pair[0]["c"], pair[1]["c"]]   # (the lintel goes along the line, whatever the towers' depth)
+	for t in pair:
+		_deepen(t, tiles, axis)
 	var total: float = at[way.size()]
 	if fposmod(float(pair[1]["at"]) - float(pair[0]["at"]), total) > total * 0.5:   # the way the line goes
 		pair.reverse()
-	var a: Vector2 = pair[0]["c"]
-	var b: Vector2 = pair[1]["c"]
+		ends.reverse()
+	var a: Vector2 = ends[0]
+	var b: Vector2 = ends[1]
 	var toward := signf(b[axis] - a[axis])
 	a[axis] += toward * GATE_ALONG
 	b[axis] -= toward * GATE_ALONG
 	return {"id": str(g["id"]), "a": a, "b": b, "axis": axis, "side": str(g["side"]), "centre": mid, "pair": pair}
+
+
+## Where the ring slants steeply past a gate its tower's tiles spread over more than its depth: it is made deeper toward the ones it leaves
+## furthest out, as far as no open tile's middle comes into it.
+static func _deepen(t: Dictionary, tiles: Dictionary, axis: int) -> void:
+	var off := 1 - axis
+	var c: Vector2 = t["c"]
+	var half: Vector2 = t["half"]
+	var lo := c[off] - half[off]
+	var hi := c[off] + half[off]
+	for q in t["own_tiles"]:
+		var v := float((q as Vector2i)[off]) + 0.5
+		lo = minf(lo, v + NEAR)
+		hi = maxf(hi, v - NEAR)
+	for along_by in [-0.5, 0.5]:   # its two rows of tiles
+		for deep in range(floori(lo) - 1, ceili(hi) + 1):
+			var q := Vector2i.ZERO
+			q[axis] = floori(c[axis] + along_by)
+			q[off] = deep
+			if not _has(tiles, q):
+				var v := float(deep) + 0.5
+				if v > c[off] + half[off]:
+					hi = minf(hi, maxf(c[off] + half[off], v - 0.05))
+				elif v < c[off] - half[off]:
+					lo = maxf(lo, minf(c[off] - half[off], v + 0.05))
+	c[off] = (lo + hi) * 0.5
+	half[off] = (hi - lo) * 0.5
+	t["c"] = c
+	t["half"] = half
+	t.erase("own_tiles")
 
 
 ## The parts of the line left by the cuts: [[from, to]] (to past from, and past the line's length where it goes round).
@@ -542,7 +632,7 @@ static func _lay(segs: Array, way: PackedVector2Array, at: PackedFloat64Array, f
 		for turn in 2:
 			for i in n:
 				var s := at[i] + total * float(turn)
-				if s > from + 0.05 and s < to - 0.05:
+				if s > float(stops.back()) + 0.5 and s < to - 0.5:   # (a corner nearer a tower than that is inside it)
 					stops.append(s)
 	stops.append(to)
 	var pts: Array = []
