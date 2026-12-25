@@ -133,6 +133,34 @@ static func tiles(place: String) -> Dictionary:
 	return _tiles.get(place, {})
 
 
+## What the wall's line is drawn from (ui/play/wall_line.gd; drawing only): {x, z (the anchor), radius, rows ({row: Vector2i(west, east)}, offsets, of
+## the ground within, or null: the round wall of an old save), shape ("round", "square", "octagon" or "oval" of the plan, "ring" a settlement's)}.
+static func outline(place: String) -> Dictionary:
+	if _far.has(place):
+		var f: Dictionary = _far[place]
+		return {"x": int(f["x"]), "z": int(f["z"]), "radius": float(f["radius"]), "rows": f["rows"], "shape": str(f["shape"])}
+	var a := GameWorldGen.anchor(place)
+	if a.is_empty():
+		return {}
+	var plan := GameTownPlan.home(place)
+	return {"x": int(a["x"]), "z": int(a["z"]), "radius": radius(place), "rows": plan.get("rows"), "shape": str(plan.get("shape", "round"))}
+
+
+## The walled places (the home map's, far towns and settlements) whose wall may reach into a rectangle of tiles.
+static func places_in(rect: Rect2i) -> Array:
+	_ensure()
+	var out: Array = []
+	for place in _tiles:
+		var a := GameWorldGen.anchor(place)
+		var r := int(ceil(radius(place))) + 3
+		if not a.is_empty() and rect.intersects(Rect2i(int(a["x"]) - r, int(a["z"]) - r, 2 * r + 1, 2 * r + 1)):
+			out.append(place)
+	for place in _far:
+		if (_far[place]["rect"] as Rect2i).intersects(rect):
+			out.append(place)
+	return out
+
+
 ## The pieces of walls within a rectangle of tiles: [{x, z, k, s, i, a, p}] (kind, the side of the passage a tower is on, the place
 ## across a passage, a gate's axis, the town).
 static func pieces_in(rect: Rect2i) -> Array:
@@ -415,7 +443,7 @@ static func add_far(place: String, x: int, z: int, plan: Dictionary, banner: Str
 	var r := float(plan["radius"])
 	var ri := int(ceil(r)) + int(setting("approach")) + 2
 	_far[place] = {"x": x, "z": z, "radius": r, "rect": Rect2i(x - ri, z - ri, 2 * ri + 1, 2 * ri + 1), "tiles": made["tiles"], "gates": made["gates"],
-		"rows": plan.get("rows", {}), "pieces": made["pieces"], "keys": keys, "clear": ck, "banner": banner}
+		"rows": plan.get("rows", {}), "pieces": made["pieces"], "keys": keys, "clear": ck, "banner": banner, "shape": str(plan.get("shape", "ring"))}
 
 
 static func remove_far(place: String) -> void:
