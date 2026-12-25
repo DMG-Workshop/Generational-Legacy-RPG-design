@@ -116,6 +116,8 @@ const SHOTS := [
 	["settle_yard", DESKTOP, false, "settle:yard"],
 	["settle_held_25d", DESKTOP, false, "world25d_settle:held"],
 	["far_market", DESKTOP, false, "far_town_market"],
+	["gate_alarm", DESKTOP, false, "alarm:gate"],
+	["gate_alarm_25d", DESKTOP, false, "alarm:world25d_gate"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -314,6 +316,7 @@ var d: GameDynasty
 var kept := false      # (look-only, `kept:` before a shot's screen) a wolf and an ogre were sent along and come into the interior with the heir
 var held := false      # the shot's house holds towns (`held:<screen>`)
 var shot_kind := ""   # the screen of the shot being taken, its prefixes gone
+var alarm := false    # a wolf has come before the shot's gate, and the town has seen it (`alarm:<screen>`)
 var town_trouble := "" # and what is the matter in one of them (`told:<screen>`: one is told of, the heir in that town; `host:<screen>`: a host before its gate; `fallen:<screen>`: it has just fallen; `ally:<screen>`: one is told of, an ally's riders stand there and its envoy waits)
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
@@ -435,6 +438,8 @@ func _shoot(shot: Array) -> Image:
 		what = what.trim_prefix("oldsave:")
 	kept = what.begins_with("kept:")
 	what = what.trim_prefix("kept:")
+	alarm = what.begins_with("alarm:")
+	what = what.trim_prefix("alarm:")
 	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") or what.begins_with("ally:") or what.begins_with("crown:") else ""
 	held = what.begins_with("held:") or town_trouble != ""   # the house holds towns (GameKingdom)
 	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:").trim_prefix("ally:").trim_prefix("crown:")
@@ -464,6 +469,8 @@ func _shoot(shot: Array) -> Image:
 		await _screen(what)
 		if town_trouble == "host" and app.current != null and "sb" in app.current:
 			_meet_host(app.current)
+		if alarm and app.current != null and "sb" in app.current:
+			_raise_alarm(app.current)
 		if town_trouble == "ally":
 			await _show_pacts()
 		if town_trouble == "fallen" and app.current != null and "sb" in app.current:   # before one of the boarded doors
@@ -481,6 +488,31 @@ func _shoot(shot: Array) -> Image:
 	await _frames(1)
 	await RenderingServer.frame_post_draw
 	return root.get_texture().get_image()
+
+
+## A wolf before the gate the heir stands at, some ticks after its guards have seen it (GameTownAlarm): one calls out, others have heard, and
+## somebody who was coming home runs for a door.
+func _raise_alarm(scr: Control) -> void:
+	var sb: GameSandbox = scr.sb
+	var day := float(GameDay.setting("day_seconds"))
+	d.world_seconds = floorf(day * fposmod(float(_arg("hour", "8.0")) / 24.0 - float(GameDay.setting("start_phase")), 1.0) / 5.0) * 5.0
+	var g := aim_gate("hearthmere")
+	sb.heir = (g["centre"] as Vector2i) - (g["dir"] as Vector2i) * 2
+	var at: Vector2i = (g["centre"] as Vector2i) + (g["dir"] as Vector2i) * 5
+	var a := GameBehaviour.new_agent(900, "wolf", float(at.x) + 0.5, float(at.y) + 0.5)
+	a["level"] = 1
+	sb.creatures = [a]
+	for i in int(_arg("ticks", "5")):
+		sb.tick += 1
+		GameTownAlarm.tick(sb)
+	for w in GameTownAlarm.runners(d):
+		print("alarm: ", w["id"], " ", w["alarm"], " ", w["x"], ",", w["z"])
+	for s in GameTownAlarm.take_shouts(d):
+		scr._say(str(s["id"]), str(s["text"]))
+	scr._warm_figures()
+	scr._process(0.0)
+	scr._refresh_panes()
+	scr.set_process(false)
 
 
 ## Turns the 2.5D view of a sandbox screen `turn` quarters round, at once (nothing is stored: the next shot is as it always was), and
