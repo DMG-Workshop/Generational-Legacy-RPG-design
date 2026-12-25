@@ -13,6 +13,7 @@ static var _cache: Dictionary = {}
 static var _ahead: Dictionary = {}   # the same key -> the trip being worked out a little at a time (`trip_ahead`): {ground, legs: "from>to" -> its search}
 static var _short := -1              # cells the searches of `trip_ahead` may still look at (-1: no limit: a trip asked for is worked out whole)
 static var _put_off := false         # it ran out in the middle of a way
+static var _households: Dictionary = {}   # building, its floor -> its people with their jobs (they are asked for every frame and never change)
 static var _trips: Dictionary = {}   # "seed|building|i" -> the day's trip (the way is worked out once)
 
 
@@ -20,6 +21,7 @@ static var _trips: Dictionary = {}   # "seed|building|i" -> the day's trip (the 
 static func reset_layout() -> void:
 	_trips = {}
 	_ahead = {}
+	_households = {}
 
 
 static func data() -> Dictionary:
@@ -97,6 +99,19 @@ static func residents(b: Dictionary) -> Array:
 			out.append({"id": "%s:person" % b["id"], "class": str(s["class"]), "race": str(s["race"]), "creature": str(s.get("creature", "")), "scale": float(s.get("scale", scale_of(str(s["race"])))),
 				"color": str(s["color"]), "service": kind})
 	return out
+
+
+## The people of a house of the four towns with their work (`job`, `job_id`), kept: for looking only.
+static func _household(b: Dictionary) -> Array:
+	var key := "%s|%s|%d|%d" % [b["id"], b["place"], int(b["w"]), int(b["h"])]
+	if not _households.has(key):
+		var out: Array = []
+		var who := residents(b)
+		for i in who.size():
+			var job := job_of(b, i)
+			out.append((who[i] as Dictionary).merged({"job": str(job.get("name", "")), "job_id": str(job.get("id", ""))}))
+		_households[key] = out
+	return _households[key]
 
 
 ## The tallest of a building's people against a human: its door is made for them.
@@ -417,12 +432,12 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 		var a := GameWorldGen.anchor(str(b["place"]))
 		if Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(x, z)) > radius + float(GameTown.setting("max_reach")):
 			continue
-		var who := residents(b)
+		var who := _household(b)
 		for i in who.size():
 			var o := outside(d, b, i, hour)
 			if not o.is_empty():
 				var r: Dictionary = who[i]
-				out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": r["creature"], "scale": r["scale"], "x": o["x"], "z": o["z"], "dx": o["dx"], "job": str(job_of(b, i).get("name", "")), "job_id": str(job_of(b, i).get("id", "")), "place": str(b["place"]), "gate": "", "home": b, "n": i})
+				out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": r["creature"], "scale": r["scale"], "x": o["x"], "z": o["z"], "dx": o["dx"], "job": r["job"], "job_id": r["job_id"], "place": str(b["place"]), "gate": "", "home": b, "n": i})
 	return out if d.town_alarm.is_empty() else GameTownAlarm.overlay(d, out, x, z, radius, "street")   # (those a danger has sent running are where they ran to)
 
 

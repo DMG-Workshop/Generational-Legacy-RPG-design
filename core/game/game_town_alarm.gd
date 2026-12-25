@@ -203,7 +203,7 @@ static func _look(c: Dictionary) -> void:
 			var best_d := _g("sight")
 			for a in close:
 				var f: Dictionary = d.town_alarm.get("foes", {}).get(int(a["uid"]), {})
-				if _past(town, _at(a)) > _g("leash") - 2.0 or str(f.get("state", "")) in ["driven", "feared"] or (str(f.get("state", "")) == "left" and int(f["t"]) < calm):
+				if _past(town, _at(a)) > _g("care") or str(f.get("state", "")) in ["driven", "feared"] or (str(f.get("state", "")) == "left" and int(f["t"]) < calm):
 					continue
 				var far := p.distance_to(_at(a))
 				if far <= best_d and (_sees(c, p, _at(a)) or _from_gate(c, w, _at(a))):
@@ -241,7 +241,7 @@ static func _creature_name(id: String) -> String:
 
 ## The guards out after a creature (or, with -1, after any).
 static func _out(d: GameDynasty, uid: int = -1) -> Array:
-	return (d.town_alarm["who"] as Dictionary).values().filter(func(w): return w["role"] == "guard" and w["state"] in ["notice", "call", "chase", "fight"] and (uid < 0 or int(w["uid"]) == uid))
+	return (d.town_alarm.get("who", {}) as Dictionary).values().filter(func(w): return w["role"] == "guard" and w["state"] in ["notice", "call", "chase", "fight"] and (uid < 0 or int(w["uid"]) == uid))
 
 
 ## Whether a guard may leave: of a gate's guards on duty one always stays, if there are two.
@@ -303,7 +303,8 @@ static func _tell(c: Dictionary, key: String, id: String) -> void:
 	var line := GameText.cap_first(GameTalk.text(key, {"town": town, "creature": _creature_name(id)}))
 	var sb: GameSandbox = c["sb"]
 	sb.log.append({"kind": "guard", "text": line})
-	sb.drop_news.append({"kind": "raid", "text": line})   # (the screen tells it as a toast)
+	if key != "alarm.news.seen":   # (the guard's own shout tells that; the screen tells how it ends as a toast)
+		sb.drop_news.append({"kind": "raid", "text": line})
 
 
 ## Words over somebody's head, for the screen to take (`take_shouts`).
@@ -542,11 +543,10 @@ static func _back(c: Dictionary, w: Dictionary) -> void:
 		return
 	if w["src"] == "watch" and int(w["t"]) < 200:   # (its pair walks round the square: they catch it up)
 		for o in GameTownGuard.posted(c["d"], GameKingdom.holding(c["d"], str(w["w"]["place"]))):
-			if str(o["id"]) == str(w["id"]) and _at(o).distance_to(_at(w)) > left and _clear(_walk(c, false), _at(w), _at(o)):
-				var p := _at(w).move_toward(_at(o), left)
-				_face(w, _at(o))
-				w["x"] = p.x
-				w["z"] = p.y
+			if str(o["id"]) == str(w["id"]) and _at(o).distance_to(_at(w)) > left:
+				var was := _at(w)
+				_go(c, w, _at(o), left, false)
+				_face(w, _at(w) + (_at(w) - was))
 				return
 	al["who"].erase(w["id"])
 
@@ -595,7 +595,8 @@ static func _beset(c: Dictionary, r: Dictionary, way: int) -> bool:
 			break
 		var e := GameVillagers._at(r["trip"]["path"], s, true)
 		for a in c["wild"].values():
-			if Vector2(float(e["x"]), float(e["z"])).distance_to(_at(a)) <= _p("shy"):
+			var near := Vector2(float(e["x"]), float(e["z"])).distance_to(_at(a))
+			if near <= _p("shy") and (not r.has("x") or near < _at(r).distance_to(_at(a))):   # (one they would run toward; past one beside them they run on)
 				return true
 	return false
 
@@ -629,6 +630,8 @@ static func _folk(c: Dictionary, r: Dictionary) -> void:
 			if int(r["t"]) - int(r["turned"]) > 6 and _beset(c, r, int(r["way"])) and not _beset(c, r, -int(r["way"])):
 				r["way"] = -int(r["way"])
 				r["turned"] = r["t"]
+			elif int(r["way"]) == 1 and not _works_in(r) and not _beset(c, r, -1):
+				r["way"] = -1   # (there is no door that way: home as soon as the creature is off it)
 			var to := float(r["s"]) + float(r["way"]) * _p("run")
 			_put(r, clampf(to, 0.0, length))
 			if to <= 0.0 or (to >= length and _works_in(r)):
@@ -671,6 +674,20 @@ static func _clear(walk: Callable, from: Vector2, to: Vector2) -> bool:
 	return from.distance_to(to) <= 24.0 and GameBehaviour._step_clear(walk, from, to)
 
 
+## The gate to make for first, on a way from one side of a town's wall to the other: the nearest the goal that lies straight ahead (its
+## middle), or INF.
+static func _by_gate(c: Dictionary, at: Vector2, goal: Vector2, walk: Callable) -> Vector2:
+	var id := str(c["al"]["town"]["id"])
+	if GameWalls.inside(id, Vector2i(at.floor())) == GameWalls.inside(id, Vector2i(goal.floor())):
+		return Vector2.INF
+	var best := Vector2.INF
+	for g in GameWalls.gates(id):
+		var mid := Vector2(g["centre"] as Vector2i) + Vector2(0.5, 0.5)
+		if at.distance_to(mid) > 0.6 and mid.distance_to(goal) < 20.0 and mid.distance_to(goal) < best.distance_to(goal) and _clear(walk, at, mid):
+			best = mid
+	return best
+
+
 ## A step of `speed` tiles toward a goal, straight when the way is clear, else along a way looked for a few cells a tick (GamePath.Search), all
 ## who look sharing `search_cells`. While it is looked for they stand.
 static func _go(c: Dictionary, m: Dictionary, goal: Vector2, speed: float, shut: bool) -> void:
@@ -685,6 +702,17 @@ static func _go(c: Dictionary, m: Dictionary, goal: Vector2, speed: float, shut:
 		m["x"] = p.x
 		m["z"] = p.y
 		return
+	if int(m.get("t", 0)) % 3 == 0 or m.has("gate_way") or not m.has("search"):   # (through the wall by an open gate, when it lies straight to it: most ways are that)
+		var mid := _by_gate(c, at, goal, walk)
+		m.erase("gate_way")
+		if mid != Vector2.INF:
+			var p := at.move_toward(mid, speed)
+			m["x"] = p.x
+			m["z"] = p.y
+			m["route"] = []
+			m["gate_way"] = true
+			m.erase("search")
+			return
 	var tile := Vector2i(goal.floor())
 	var route: Array = m.get("route", [])
 	if (route.is_empty() and not m.has("search")) or maxi(absi(int(m["to"].x) - tile.x), absi(int(m["to"].y) - tile.y)) > 5:
@@ -861,7 +889,7 @@ static func validate() -> Array:
 		if typeof(dat.get(block)) != TYPE_DICTIONARY:
 			return ["town_alarm.json: %s is missing" % block]
 	var need := {
-		"guards": ["sight", "call", "notice_ticks", "called_ticks", "call_ticks", "send", "out", "run", "walk", "touch", "leash", "chase_ticks", "again_ticks", "search_cells", "search_max"],
+		"guards": ["sight", "care", "call", "notice_ticks", "called_ticks", "call_ticks", "send", "out", "run", "walk", "touch", "leash", "chase_ticks", "again_ticks", "search_cells", "search_max"],
 		"fight": ["ticks", "blow_ticks", "level_share", "level_min", "help", "luck", "hurt_seconds", "drive", "drive_min", "drive_ticks", "gone", "rest_seconds"],
 		"folk": ["fear", "near", "shy", "run", "walk", "linger_seconds", "mark_ticks", "cry"]}
 	for block in need:
@@ -881,6 +909,8 @@ static func validate() -> Array:
 		bad.append("town_alarm.json: guards.search_cells is at most 64 a tick, search_max at most 4000")
 	if float(g["touch"]) > float(GameSandbox.setting("contact_range")):
 		bad.append("town_alarm.json: guards.touch is at most the reach of a creature (sandbox.json contact_range)")
+	if float(g["care"]) >= float(g["leash"]):
+		bad.append("town_alarm.json: guards.care is below guards.leash")
 	if float(g["leash"]) <= 2.0 or float(g["leash"]) > 24.0 or float(dat["fight"]["gone"]) <= float(g["leash"]):
 		bad.append("town_alarm.json: guards.leash is above 2 and at most 24, and a creature driven off is gone beyond it")
 	if float(dat["fight"]["luck"]) >= 1.0:

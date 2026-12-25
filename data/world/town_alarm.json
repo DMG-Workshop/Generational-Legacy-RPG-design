@@ -1,9 +1,10 @@
 {
   "note": "What a town does when a hostile creature of the open world comes by it (core/game/game_town_alarm.gd, checked by tools/check_data.gd; the words are the `alarm.` lines of data/text/talk.json). Distances are tiles, `_ticks` are ticks of the open world (sandbox.json tick_seconds, a quarter of a second), `_seconds` are seconds of the world clock (a day is 150), speeds are tiles a tick (a villager walks 0.8). Everything is runtime only and draws no dice of the dynasty's.",
   "guards": {
-    "note": "Who is a guard: the house jobs and posts in `jobs`, and the watch of a town of the house's (GameTownGuard). One within `sight` of a creature, with no wall, shut gate or building between, stops for `notice_ticks`, calls (`call_ticks`) to those within `call` tiles, and they go: at most `send` for one creature and `out` in all, and never the last guard of a gate. They run at `run`, fight within `touch`, turn back `leash` tiles past the wall or after `chase_ticks`, and walk back at `walk`. A creature they gave up on is left alone for `again_ticks`.",
+    "note": "Who is a guard: the house jobs and posts in `jobs`, and the watch of a town of the house's (GameTownGuard). One within `sight` of a creature, with no wall, shut gate or building between, and the creature at most `care` tiles past the wall (what prowls further out is the heir's to hunt), stops for `notice_ticks`, calls (`call_ticks`) to those within `call` tiles, and they go: at most `send` for one creature and `out` in all, and never the last guard of a gate. They run at `run`, fight within `touch`, turn back `leash` tiles past the wall or after `chase_ticks`, and walk back at `walk`. A creature they gave up on is left alone for `again_ticks`.",
     "jobs": ["guard", "gate_guard"],
     "sight": 12.0,
+    "care": 8.0,
     "call": 20.0,
     "notice_ticks": 3,
     "called_ticks": 2,
@@ -16,7 +17,7 @@
     "leash": 14.0,
     "chase_ticks": 80,
     "again_ticks": 60,
-    "search_cells": 16,
+    "search_cells": 6,
     "search_max": 600
   },
   "fight": {
@@ -45,7 +46,7 @@
     "mark_ticks": 5,
     "cry": 3
   },
-  "look_ticks": 2,
+  "look_ticks": 3,
   "view_tiles": 40.0,
   "forget_tiles": 70.0,
   "green": 16.0,
