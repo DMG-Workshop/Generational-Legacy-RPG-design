@@ -1,0 +1,53 @@
+{
+  "note": "What a town does when a hostile creature of the open world comes by it (core/game/game_town_alarm.gd, checked by tools/check_data.gd; the words are the `alarm.` lines of data/text/talk.json). Distances are tiles, `_ticks` are ticks of the open world (sandbox.json tick_seconds, a quarter of a second), `_seconds` are seconds of the world clock (a day is 150), speeds are tiles a tick (a villager walks 0.8). Everything is runtime only and draws no dice of the dynasty's.",
+  "guards": {
+    "note": "Who is a guard: the house jobs and posts in `jobs`, and the watch of a town of the house's (GameTownGuard). One within `sight` of a creature, with no wall, shut gate or building between, stops for `notice_ticks`, calls (`call_ticks`) to those within `call` tiles, and they go: at most `send` for one creature and `out` in all, and never the last guard of a gate. They run at `run`, fight within `touch`, turn back `leash` tiles past the wall or after `chase_ticks`, and walk back at `walk`. A creature they gave up on is left alone for `again_ticks`.",
+    "jobs": ["guard", "gate_guard"],
+    "sight": 12.0,
+    "call": 20.0,
+    "notice_ticks": 3,
+    "called_ticks": 2,
+    "call_ticks": 2,
+    "send": 3,
+    "out": 5,
+    "run": 1.4,
+    "walk": 1.0,
+    "touch": 1.4,
+    "leash": 14.0,
+    "chase_ticks": 80,
+    "again_ticks": 60,
+    "search_cells": 16,
+    "search_max": 600
+  },
+  "fight": {
+    "note": "A fight lasts `ticks`, a blow every `blow_ticks`. A guard's level is the heir's times `level_share` (as creatures' levels follow the heir's), at least `level_min`; each guard beyond the first adds `help` of it; a throw of the day keyed on the creature moves the sum by up to `luck` either way. If it reaches the creature's level the creature is driven off, else the guards are beaten back and rest for `hurt_seconds`. A creature driven off runs at `drive` times its own speed (at least `drive_min`) out of the gate and away, for `drive_ticks` at most or until it is `gone` tiles past the wall, and nothing new comes for `rest_seconds`.",
+    "ticks": 14,
+    "blow_ticks": 3,
+    "level_share": 1.0,
+    "level_min": 1,
+    "help": 0.35,
+    "luck": 0.2,
+    "hurt_seconds": 60.0,
+    "drive": 1.3,
+    "drive_min": 1.2,
+    "drive_ticks": 60,
+    "gone": 16.0,
+    "rest_seconds": 60.0
+  },
+  "folk": {
+    "note": "Everyone else out of doors whose day has a way (GameVillagers.trip_of). One within `fear` tiles of a creature in plain view (`near` even without) starts, runs along their own way at `run` to the nearer door they can use, their home's or their work's, turning round when the creature is within `shy` tiles of the way ahead, and stays in until `linger_seconds` after the danger has gone; then they walk on from the door at `walk` until they are where the hour has them. One in `cry` cries out.",
+    "fear": 10.0,
+    "near": 4.0,
+    "shy": 3.0,
+    "run": 1.35,
+    "walk": 1.15,
+    "linger_seconds": 6.0,
+    "mark_ticks": 5,
+    "cry": 3
+  },
+  "look_ticks": 2,
+  "view_tiles": 40.0,
+  "forget_tiles": 70.0,
+  "green": 16.0,
+  "speak_percent": 40
+}

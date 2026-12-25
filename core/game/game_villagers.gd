@@ -133,6 +133,10 @@ static func spot(b: Dictionary, i: int, hour: float, night: bool) -> Dictionary:
 static func present(d: GameDynasty, b: Dictionary, i: int, hour: float) -> bool:
 	if str(b["kind"]) != "house":
 		return GameShops.open_at(str(b["kind"]), hour)   # a shop's keeper is in by its opening hours, gone when it is shut
+	if not d.town_alarm.is_empty():   # (run home from danger, or still out for it: GameTownAlarm)
+		var now := GameTownAlarm.at_home(d, b, i)
+		if now >= 0:
+			return now == 1
 	var trip := trip_of(d, b, i)
 	if trip.is_empty():
 		return true
@@ -294,28 +298,38 @@ static func _route(kept: Dictionary, stops: Array, max_nodes: int) -> Array:
 ## indoors (or in the service where they work).
 static func outside(d: GameDynasty, b: Dictionary, i: int, hour: float) -> Dictionary:
 	var trip := trip_of(d, b, i)
-	if trip.is_empty() or hour < float(trip["leave"]) or hour >= float(trip["back"]):
+	if trip.is_empty():
 		return {}
+	var on := along(trip, hour)
+	if not bool(on["out"]):
+		return {}
+	var e := _at(trip["path"], float(on["s"]), bool(on["forward"]))
+	if bool(on["still"]):
+		e["dx"] = 1 if _h(str(b["id"]) + str(i)) % 2 == 0 else -1
+	return e
+
+
+## How far along the way of a `trip` its walker is at `hour`: {s (tiles from the home door), out (out of doors; else in at the end they
+## are at: home at 0, the place they work at the way's end), forward (walking from home), still (standing in a field)}.
+static func along(trip: Dictionary, hour: float) -> Dictionary:
+	if hour < float(trip["leave"]) or hour >= float(trip["back"]):
+		return {"s": 0.0, "out": false, "forward": true, "still": false}
 	var walk_h := float(trip["walk"])
 	var hours := float(trip["hours"])
 	var t := hour - float(trip["leave"])
-	var pts: Array = trip["path"]
 	var length := float(trip["length"])
-	var speed := float(data()["walk"]["tiles_per_hour"])
-	var work := str(trip["work"])
 	if t < walk_h:
-		return _at(pts, t / walk_h * length, true)
+		return {"s": t / walk_h * length, "out": true, "forward": true, "still": false}
 	if t < walk_h + hours:
-		if work == "field":
-			var e := _at(pts, length, true)
-			e["dx"] = 1 if _h(str(b["id"]) + str(i)) % 2 == 0 else -1
-			return e
-		if work == "patrol":   # to and fro along the streets at walking pace
-			var along := fmod((t - walk_h) * speed, 2.0 * length)
-			var back := along > length
-			return _at(pts, (2.0 * length - along) if back else along, not back)
-		return {}   # inside the service
-	return _at(pts, length - (t - walk_h - hours) / walk_h * length, false)
+		match str(trip["work"]):
+			"field":
+				return {"s": length, "out": true, "forward": true, "still": true}
+			"patrol":   # to and fro along the streets at walking pace
+				var far := fmod((t - walk_h) * float(data()["walk"]["tiles_per_hour"]), 2.0 * length)
+				var back := far > length
+				return {"s": (2.0 * length - far) if back else far, "out": true, "forward": not back, "still": false}
+		return {"s": length, "out": false, "forward": true, "still": false}   # inside the service
+	return {"s": length - (t - walk_h - hours) / walk_h * length, "out": true, "forward": false, "still": false}
 
 
 ## The point `target` tiles along `pts`, facing the way of travel (reversed when not `forward`).
@@ -386,7 +400,7 @@ static func guards_on(g: Dictionary, hour: float) -> Array:
 
 
 ## Everyone out of doors within `radius` tiles of (x, z) at `hour`: [{id, class, race, color, x, z, dx, job}], the gate guards
-## on duty included.
+## on duty included. A walker from a house has its building (`home`) and which of its people they are (`n`).
 static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour: float) -> Array:
 	var out: Array = []
 	for g in GameWalls.all_gates():
@@ -408,8 +422,8 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 			var o := outside(d, b, i, hour)
 			if not o.is_empty():
 				var r: Dictionary = who[i]
-				out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": r["creature"], "scale": r["scale"], "x": o["x"], "z": o["z"], "dx": o["dx"], "job": str(job_of(b, i).get("name", "")), "job_id": str(job_of(b, i).get("id", "")), "place": str(b["place"]), "gate": ""})
-	return out
+				out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": r["creature"], "scale": r["scale"], "x": o["x"], "z": o["z"], "dx": o["dx"], "job": str(job_of(b, i).get("name", "")), "job_id": str(job_of(b, i).get("id", "")), "place": str(b["place"]), "gate": "", "home": b, "n": i})
+	return out if d.town_alarm.is_empty() else GameTownAlarm.overlay(d, out, x, z, radius, "street")   # (those a danger has sent running are where they ran to)
 
 
 static func validate() -> Array:

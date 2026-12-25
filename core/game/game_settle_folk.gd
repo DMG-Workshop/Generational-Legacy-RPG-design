@@ -89,7 +89,7 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 					continue
 				var r: Dictionary = who[i]
 				out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": "", "scale": r["scale"], "x": o["x"], "z": o["z"], "dx": o["dx"],
-					"job": str(r["job"]["name"]), "job_id": str(r["job"]["id"]), "place": str(b["place"]), "gate": ""})
+					"job": str(r["job"]["name"]), "job_id": str(r["job"]["id"]), "place": str(b["place"]), "gate": "", "home": b, "n": i})
 	return out
 
 
