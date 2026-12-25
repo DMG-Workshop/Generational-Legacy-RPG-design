@@ -154,7 +154,7 @@ static func walkers(sb: GameSandbox, x: float, z: float, radius: float) -> Array
 		out.append_array(who)
 		if sb.d.kingdom.has("request"):
 			out.append_array(envoy(sb.d, h))
-	return out
+	return out if sb.d.town_alarm.is_empty() else GameTownAlarm.overlay(sb.d, out, x, z, radius, "watch")   # (those out after a creature: GameTownAlarm)
 
 
 ## Where the host that holds a settlement has its fires and its banners ({fires, banners}, tiles): in the open round it, spread evenly, off its

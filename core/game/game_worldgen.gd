@@ -192,6 +192,7 @@ static func _places_moved() -> void:
 	GameWilds._areas = []
 	GameVillagers._trips = {}
 	GameVillagers._ahead = {}
+	GameVillagers._households = {}
 	GameWorldMap._tiles = {}
 	GameNightLife._glow_seed = -1
 	GameNightLife._stalls = {}

@@ -374,6 +374,8 @@ func _process(delta: float) -> void:
 	while _tick_wait <= 0.0:
 		sb.step(1)
 		_tick_wait += float(GameSandbox.setting("tick_seconds"))
+	for s in GameTownAlarm.take_shouts(app.dynasty):
+		_say(str(s["id"]), str(s["text"]))   # a guard calls the others, or somebody cries out
 	_drop_news()
 	if RaidArt.ask(self, sb, _raid_answered):
 		return   # the raiders and the guards have met: the raid's event opens over the map
@@ -733,6 +735,10 @@ func _thing_menu(p: Vector2, area: Vector2, at: Vector2) -> void:
 		return
 	var point := _point_at(p, area)
 	var named := sb.name_at(point.x, point.y)
+	var person := _runner_at(p, area)
+	if not person.is_empty():
+		named = _named_runner(person)
+		point = _runner_point(person)
 	var raider := _raider_at(p, area)
 	if not raider.is_empty():
 		named = GameHomeGuard.named(sb, raider)
@@ -742,7 +748,7 @@ func _thing_menu(p: Vector2, area: Vector2, at: Vector2) -> void:
 	var acts := sb.thing_actions(named)
 	if acts.is_empty():
 		return
-	var tile := _tile_under(p, area)
+	var tile := _tile_under(p, area) if person.is_empty() else Vector2i(floori(float(person["x"])), floori(float(person["z"])))
 	var menu := PopupMenu.new()
 	menu.set_meta("modal", true)
 	if skinned:
@@ -865,6 +871,10 @@ func _double_click(p: Vector2, area: Vector2) -> void:
 		return
 	var tile := _tile_under(p, area)
 	var named := sb.name_at(_point_at(p, area).x, _point_at(p, area).y)
+	var person := _runner_at(p, area)
+	if not person.is_empty():
+		named = _named_runner(person)
+		tile = Vector2i(floori(float(person["x"])), floori(float(person["z"])))
 	if not _raider_at(p, area).is_empty() or str(named.get("kind", "")) == "raider":
 		_stand_with_guards()   # nothing to use on a raider: the way to have a hand in it is to stand with those who meet them
 		return
@@ -920,6 +930,39 @@ func _raider_at(p: Vector2, area: Vector2) -> Dictionary:
 		if str(other.get("kind", "")) in ["heir", "companion"] and pt.y > float(best["z"]):
 			return {}
 	return best
+
+
+## One of a town's people off their usual course (GameTownAlarm: a guard out after a creature, somebody running indoors) whose picture is under
+## a point of the map area, {} with none: they move fast enough to be drawn some way behind where they are, so they are looked for where they
+## are drawn, in either view and whichever way it is turned.
+func _runner_at(p: Vector2, area: Vector2) -> Dictionary:
+	if not GameTownAlarm.stirred(app.dynasty) or p.y < 0.0 or p.y > area.y or sb.space != "world" or sb.storey() > 0:
+		return {}
+	var key := view3d.pick_figure(p) if in_3d() else ""
+	var cell := _cell()
+	var best := {}
+	for w in GameTownAlarm.runners(app.dynasty):
+		if in_3d():
+			if key == "v%s" % w["id"]:
+				return w
+			continue
+		var tex := _villager_tex(w)
+		if tex == null:
+			continue
+		var box := _figure_size(tex, cell) * float(w["scale"])
+		var feet := (_runner_point(w) - Vector2(sb.heir) - cam) * cell + area * 0.5 + Vector2(0.0, cell * 0.3)
+		if Rect2(feet - Vector2(box.x * 0.5, box.y), box).has_point(p) and (best.is_empty() or float(w["z"]) >= float(best["z"])):
+			best = w
+	return best
+
+
+func _runner_point(w: Dictionary) -> Vector2:
+	return _gpos("v%s" % w["id"], "villager", float(w["x"]), float(w["z"]))
+
+
+## A runner as GameSandbox.name_at names a person.
+func _named_runner(w: Dictionary) -> Dictionary:
+	return {"kind": "person", "name": str(w["job"]), "id": ""}
 
 
 ## Where a raider is drawn, in tiles (it glides from tile to tile).
@@ -984,6 +1027,10 @@ func _tap(p: Vector2, area: Vector2) -> void:
 	elif mode == "walk" and not UiSettings.touch():   # with a mouse, a click on a thing names it, over it, and goes no further
 		var point := _point_at(p, area)
 		var named := sb.name_at(point.x, point.y)
+		var person := _runner_at(p, area)
+		if not person.is_empty():
+			named = _named_runner(person)
+			point = _runner_point(person)
 		if not named.is_empty():
 			_name_tag = {"text": _named_text(named), "point": point, "until": Time.get_ticks_msec() + int(float(setting("name_seconds")) * 1000.0)}
 			last_line = str(named["name"])

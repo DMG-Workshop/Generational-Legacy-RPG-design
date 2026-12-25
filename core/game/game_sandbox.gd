@@ -71,6 +71,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	t = GameSettle.clear_of(t)   # (a home may have gone up where they stood)
 	GameBoat.settle(dyn, t)   # (a heir aboard on load is on open water, or ashore)
 	s.heir = t
+	GameTownAlarm.settle(dyn)
 	s.companions = GameCompanions.agents_for(dyn, float(t.x) + 0.5, float(t.y) + 0.5)
 	GameDeadWalk.note(s, true)
 	GameBoat.muster(s)   # (aboard: those who follow are aboard too)
@@ -1005,7 +1006,7 @@ func name_at(fx: float, fz: float) -> Dictionary:
 				nm = str(m.get("name", a["id"]))
 		consider.call("companion", nm, float(a["x"]), float(a["z"]), 0.0, str(a["id"]))
 	if storey() == 0:
-		for w in GameVillagers.walkers_near(d, fx, fz, reach + 1.0, GameDay.hour(d)):
+		for w in GameVillagers.walkers_near(d, fx, fz, reach + 1.0, GameDay.hour(d)) + GameTownAlarm.watch_out(d, fx, fz, reach + 1.0):
 			consider.call("person", str(w["job"]), float(w["x"]), float(w["z"]))
 		if found["best"].is_empty():   # the ground itself, named only when no one stands on it
 			for lm in GameWildsSites.within(d, fx, fz, reach + 2.0):
@@ -1227,6 +1228,7 @@ func step(ticks: int = 1) -> void:
 		creatures = _smoke_drives(creatures, cview)
 		if GameFieldSpells.active(d, "repel"):
 			creatures = _spell_drives(creatures, cview)
+		GameTownAlarm.tick(self)   # a town's guards see one of them, and go for it; its people hurry indoors (a glance at a dictionary with none by a town)
 		if _contact():
 			return
 		if _landmark_approach():
@@ -1820,6 +1822,7 @@ func _contact() -> bool:
 		away = by_fire
 	d.sandbox_escape = {"x": away.x, "z": away.y}
 	fight_spots = gone.map(func(a): return Vector2(float(a["x"]), float(a["z"])))
+	GameTownAlarm.taken(self, gone)   # (a town's guards were after it: the heir has it now)
 	for a in gone:
 		creatures.erase(a)
 	var names: Array = fight.enemies.map(func(e): return str(e["name"]))

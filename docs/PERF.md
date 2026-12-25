@@ -94,6 +94,10 @@ The usual frame costs the same or a little more: the work is spread over it, not
   is still filled whole, whatever it takes: never a hole.
 - **A town's harbour** (up to 120 ms, once a town) asks for its land `DOCK_LOOKS` tiles a frame first.
 
+- **Who is out of doors** (`GameVillagers.walkers_near`) worked out every house's people and their jobs at each asking. They are kept now
+  (`_household`): one asking in Hearthmere takes 0.3 ms where it took 3.4. A town's alarm (`GameTownAlarm`) asks the same list, at most one time in
+  `look_ticks` ticks and only with a hostile creature by the town, and leaves out those whose way is not known yet rather than wait for it.
+
 `tests/test_game_gallop.gd` holds these in counts, not in time: reads a frame, cells a frame, looks a frame, no blank tile in the minimap on a ride, and
 the same creatures, ways and harbours as when done in one go.
 

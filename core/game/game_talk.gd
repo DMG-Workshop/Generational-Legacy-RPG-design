@@ -77,7 +77,7 @@ static func _variant(group: String, h: int, vals: Dictionary) -> String:
 ## creature, place, gate, x, z, asleep, dist, where ("street", "gate" or "house")}, the nearest first.
 static func nearby(d: GameDynasty, x: float, z: float, hour: float, street: float, house: float) -> Array:
 	var out: Array = []
-	for w in GameVillagers.walkers_near(d, x, z, street + 1.0, hour):
+	for w in GameVillagers.walkers_near(d, x, z, street + 1.0, hour) + GameTownAlarm.watch_out(d, x, z, street + 1.0):
 		var dist := Vector2(float(w["x"]), float(w["z"])).distance_to(Vector2(x, z))
 		if dist > street:
 			continue
@@ -130,7 +130,7 @@ static func beside(d: GameDynasty, tile: Vector2i, hour: float) -> Dictionary:
 
 static func _vals(d: GameDynasty, who: Dictionary) -> Dictionary:
 	var place := str(who.get("place", ""))
-	var town := str(GameWorldGen.anchor(place).get("name", GameSpaces.space(GameSpaces.of_place(place)).get("name", place)))   # (a far town's or a settlement's name is its ground's)
+	var town := town_name(place)
 	var faction := str(GameFactions.data().get("towns", {}).get(place, ""))
 	var gate := GameWalls.all_gates().filter(func(g): return str(g["id"]) == str(who.get("gate", "")))
 	var vals := {"heir": str(d.heir.name), "house": str(d.dynasty_name), "town": town, "faction": GameFactions.name_of(faction) if faction != "" else town, "job": str(who["job"]), "dest": "", "gate": ""}
@@ -139,6 +139,11 @@ static func _vals(d: GameDynasty, who: Dictionary) -> Dictionary:
 		var dest := GameWalls.road_of(gate[0])
 		vals["dest"] = str(GameWorldGen.anchor(dest).get("name", dest)) if dest != "" else ""
 	return vals
+
+
+## A town's name by its place (a far town's or a settlement's name is its ground's).
+static func town_name(place: String) -> String:
+	return str(GameWorldGen.anchor(place).get("name", GameSpaces.space(GameSpaces.of_place(place)).get("name", place)))
 
 
 ## A gate's name ("North Gate").
@@ -156,6 +161,9 @@ static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 	var base := [d.seed_value, "say", str(who["id"]), day, block]
 	var vals := _vals(d, who)
 	var parts: Array = []
+	var now := GameTownAlarm.say_now(d, who, _h(base + ["alarm"]), vals) if not bool(who.get("asleep", false)) else ""
+	if now != "":   # running, fighting or hiding: a short word and no more
+		return {"ok": true, "text": text("format.say", {"job": str(who["job"]), "text": now}), "bare": now, "who": who, "choices": []}
 	if bool(who.get("asleep", false)):
 		parts.append(_variant("asleep", _h(base + ["z"]), vals))
 	elif str(who["creature"]) != "":
@@ -174,6 +182,8 @@ static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 			if line != "":
 				parts.append(line)
 				added += 1
+	if not bool(who.get("asleep", false)):
+		parts.append(GameTownAlarm.say_after(d, who, _h(base + ["alarm"]), vals))   # what a creature by the town came to today (nothing when none came)
 	if str(who["creature"]) == "" and not bool(who.get("asleep", false)):
 		parts.append(GameUndeadWelcome.say(d, who, _h(base + ["undead"])))   # the town's word on the dead of the house (nothing for a house with none)
 		parts.append(GameKingdom.say(d, who, _h(base + ["kingdom"])))   # the town's word to its lord or lady (nothing in a town the house does not hold)
@@ -320,7 +330,7 @@ static func greeting(d: GameDynasty, tile: Vector2i, hour: float, seen: Dictiona
 	var day := GameDay.day_number(d)
 	var list := nearby(d, float(tile.x) + 0.5, float(tile.y) + 0.5, hour, float(setting("call_range")), float(setting("call_range_house")))
 	for w in list:
-		if bool(w["asleep"]) or str(w["creature"]) != "" or int(seen.get(str(w["id"]), -1)) == day:
+		if bool(w["asleep"]) or str(w["creature"]) != "" or GameTownAlarm.busy(d, str(w["id"])) or int(seen.get(str(w["id"]), -1)) == day:
 			continue
 		var percent := int(setting("gate_percent")) if str(w["gate"]) != "" else int(setting("chance_percent"))
 		if not wants(d, str(w["id"]), day, tile, percent):
@@ -410,6 +420,10 @@ static func validate() -> Array:
 		groups["creature.%s" % m["creature"]] = true
 	for g in ["asleep", "gate.call", "gate.call_plain", "rumour", "rumour.none", "warn", "warn.none", "trial", "trial.none", "house.built", "house.none", "size.small", "size.large", "size.heir_tall", "size.heir_short"]:
 		groups[g] = true
+	for g in GameTownAlarm.LINES:
+		groups[g] = true
+	for g in GameTownAlarm.NEWS:
+		singles[g] = true
 	for w in GameDay.data()["weather_look"]:
 		groups["weather.%s" % w] = true
 	for rk in GameFactions.data()["ranks"]:
