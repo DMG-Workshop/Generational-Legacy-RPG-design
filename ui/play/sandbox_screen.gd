@@ -2789,8 +2789,11 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	var items: Array = []   # [depth, kind, thing]
 	var tags: Array = []    # [screen point, creature agent]: the level tags, drawn over everything standing
 	_bubble_pos.clear()
-	for p in GameWalls.pieces_in(Rect2i(view.position.x - 2, view.position.y - 5, view.size.x + 4, view.size.y + 10)):
-		items.append([float(int(p["z"]) + 1) + (0.5 if str(p["k"]) == "gate" else 0.0), "wall", p])
+	var walls := WallPaint.pieces_in(view)   # the towns' walls, a stretch, tower or lintel at a time
+	WallPaint.shadows(c, walls, origin, area, centre, cell)
+	WallPaint.ahead(view)
+	for p in walls:
+		items.append([float(p["depth"]), "wall", p])
 	for b in GameTown.in_rect(view):
 		items.append([float(b["z"] + b["h"]), "building", b])
 	for w in GameVillagers.walkers_near(d, centre.x, centre.y, half.length(), GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, half.length()):
@@ -3090,30 +3093,14 @@ func _paint_tag_at(c: Control, at: Vector2, text: String) -> void:
 	queue_redraw()
 
 
-## One piece of a town's wall: a wall, a tower, the tower by a gate (with the town's banner), or the arch or beam over a gate's passage
-## (high above the ground, so a walker goes under it). A piece fades while the heir stands behind it, so they are never lost.
+## One piece of a town's wall (WallPaint): a stretch of it, a tower (a gate's with the town's banner), the lintel over a passage (high above the
+## ground, so a walker goes under it) or, by night, its shut leaf. A piece fades while the heir stands behind it, so they are never lost.
 func _paint_wall(c: Control, p: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, dim: Color) -> void:
-	var k := str(p["k"])
-	var x := int(p["x"])
-	var z := int(p["z"])
-	var tex: Texture2D
-	var top: float
-	if k == "gate":
-		var ns := str(p["a"]) == "ns"
-		tex = WallArt.texture("arch" if ns else "beam", int(p["i"]) if ns else (x + z) % 2) if not p.has("m") else WallArt.texture("pale_beam", (x + z) % 2)
-		top = float(z + 1) - float(WallArt.data()["lintel_height"]) - WallArt.tiles_tall("arch")
-	else:
-		tex = WallArt.texture(k, (x + z) % 2, _banner(str(p["p"]))) if not p.has("open") else WallArt.texture(WallArt.own_kind(p), (x + z) % 2)
-		top = float(z + 1) - WallArt.tiles_tall(k)
-	if k == "gate" and not p.has("open") and GameWalls.shut_now(app.dynasty):   # the leaves are closed by night
-		var leaf := WallArt.texture("leaf", (x + z) % 2)
-		var lat := origin + (Vector2(float(x), float(z + 1) - WallArt.tiles_tall("leaf")) - centre) * cell + area * 0.5
-		c.draw_texture_rect(leaf, Rect2(lat, Vector2(cell, leaf.get_height() * cell / 16.0)), false, dim)
-	var a := WallArt.fade(Vector2i(x, z), k, Vector2(float(sb.heir.x) + 0.5, float(sb.heir.y) + 0.5)) if k != "gate" else 1.0
-	var at := origin + (Vector2(float(x), top) - centre) * cell + area * 0.5
-	c.draw_texture_rect(tex, Rect2(at, Vector2(cell, tex.get_height() * cell / 16.0)), false, Color(dim.r, dim.g, dim.b, a))
-	if KingdomArt.flies(app.dynasty, p):   # a town of the house's: the family's banner over it
-		KingdomArt.paint(c, app.dynasty, Rect2(at, Vector2(cell, tex.get_height() * cell / 16.0)), Color(dim.r, dim.g, dim.b, a), KingdomArt.grand(app.dynasty, p))
+	var heir := Vector2(float(sb.heir.x) + 0.5, float(sb.heir.y) + 0.5)
+	var place := str(p.get("place", ""))
+	WallPaint.paint(c, p, origin, area, centre, cell, dim, heir, GameWalls.shut_now(app.dynasty), _banner(GameWalls.banner_of(place)) if place != "" else Color.WHITE)
+	if place != "" and p["tower"]["gate"] != "" and KingdomArt.flies(app.dynasty, {"k": "jamb", "p": place}):   # a town of the house's: the family's banner over it
+		KingdomArt.paint(c, app.dynasty, WallPaint.tower_head(p, origin, area, centre, cell), Color(dim.r, dim.g, dim.b, WallPaint.fade(p, heir)), KingdomArt.grand(app.dynasty, {"p": place}))
 
 
 func _banner(place: String) -> Color:
