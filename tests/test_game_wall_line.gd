@@ -437,31 +437,38 @@ func _mesh_checks(label: String, place: String) -> void:
 	a.sort()
 	b.sort()
 	ok(a == b, "%s: the same wall whichever chunk is built first (%d and %d triangles)" % [what, a.size(), b.size()])
-	# where two stretches join, the one's walk ends on the very points the other's begins
-	var points := {}
-	for t in all:
-		for p in t:
-			points[(p as Vector3).snapped(Vector3.ONE * 0.002)] = true
+	# where two stretches join, each of the two, built by itself, has its top's corners on the very same two points
 	var cracks := 0
 	var segs: Array = line["segs"]
-	var org: Vector2i = Vector2i(int(line["x"]), int(line["z"])) - v.org
-	var tall := WallArt.tiles_tall("wall") - (Walls.TIP if str(segs[0]["mat"]) == "pale" else float(World3DView.setting("walls")["merlon_tiles"]))
-	var thin: float = Walls.POST / WallLine.HALF if str(segs[0]["mat"]) == "pale" else 1.0
+	var at := Vector2i(int(line["x"]), int(line["z"]))
+	var org: Vector2i = at - v.org
+	var pale := str(segs[0]["mat"]) == "pale"
+	var tall := WallArt.tiles_tall("wall") - (Walls.TIP if pale else float(World3DView.setting("walls")["merlon_tiles"]))
+	var thin: float = Walls.POST / WallLine.HALF if pale else 1.0
+	var corners: Array = range(segs.size()).map(func(i): return _corners_of(v, segs, i, at, org))
 	for i in segs.size():
 		if bool(segs[i]["last"]):
 			continue
-		var h: float = Walls._joint(v, segs, (i + 1) % segs.size(), Vector2i(int(line["x"]), int(line["z"]))) + tall
+		var j := (i + 1) % segs.size()
+		var h: float = Walls._joint(v, segs, j, at) + tall
 		for sgn in [1.0, -1.0]:
 			var q: Vector2 = (segs[i]["b"] as Vector2) + (segs[i]["nb"] as Vector2) * sgn * thin
 			var p := Vector3(q.x + float(org.x), h, q.y + float(org.y))
-			var hits := 0
-			for off in [Vector3.ZERO, Vector3(0.002, 0, 0), Vector3(-0.002, 0, 0), Vector3(0, 0, 0.002), Vector3(0, 0, -0.002), Vector3(0, 0.002, 0), Vector3(0, -0.002, 0)]:
-				hits += 1 if points.has((p + off).snapped(Vector3.ONE * 0.002)) else 0
-			cracks += 1 if hits == 0 else 0
+			for one in [corners[i], corners[j]]:
+				if not (one as PackedVector3Array).has(p) and not Array(one).any(func(o): return (o as Vector3).distance_to(p) < 0.002):
+					cracks += 1
 	ok(cracks == 0, "%s: no crack where two stretches meet (%d)" % [what, cracks])
 	var fights := _overlaps(all)
 	ok(fights.is_empty(), "%s: no two faces in one plane over each other: %d, %s" % [what, fights.size(), str(fights.slice(0, 3))])
 	v.queue_free()
+
+
+## The points of one stretch, built by itself.
+func _corners_of(v, segs: Array, i: int, at: Vector2i, org: Vector2i) -> PackedVector3Array:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Walls._stretch(v, st, segs, i, at, org)
+	return st.commit_to_arrays()[Mesh.ARRAY_VERTEX]
 
 
 ## Pairs of triangles that lie in one plane and over each other (they would flicker), as points.
