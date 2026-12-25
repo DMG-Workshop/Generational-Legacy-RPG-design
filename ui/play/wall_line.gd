@@ -29,7 +29,7 @@ static var made := 0                # lines worked out (tests)
 ## (x, z): far out in the world a small picture's pixel would be lost in the size of the number. `segs`: the wall in stretches about a tile long, in order: {a, b (the
 ## middle of its ends), na, nb (from the middle to the wall's left face at each end, mitred to the next one), n (across it,
 ## to the left: out of the town), s (its place along its run, from 0), run (which run between two towers or gaps), first, last (the run's ends),
-## mat ("" stone, "pale" a palisade), key}. `towers`: {c (its middle), half (half its sides, square to the map), gate (its gate's id, or ""),
+## mat ("" stone, "pale" a palisade), mid (its middle)}. `towers`: {c (its middle), half (half its sides, square to the map), gate (its gate's id, or ""),
 ## jamb (which way along the map its passage lies, or zero), mat, own}. `gates`: {id, a, b (the inner faces of its towers), side, own, mat, gate}.
 static func of(place: String) -> Dictionary:
 	var tiles := GameWalls.tiles(place)

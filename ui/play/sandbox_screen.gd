@@ -2791,6 +2791,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	_bubble_pos.clear()
 	var walls := WallPaint.pieces_in(view)   # the towns' walls, a stretch, tower or lintel at a time
 	WallPaint.shadows(c, walls, origin, area, centre, cell)
+	WallPaint.ahead(view)
 	for p in walls:
 		items.append([float(p["depth"]), "wall", p])
 	for b in GameTown.in_rect(view):

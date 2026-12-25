@@ -19,6 +19,8 @@ const HEAD := 8              # the room over a tower for its banner
 const STAKES := 4            # art pixels of the line from a stake to the next
 const STAKE := 38            # a stake's height
 const SHADE := Vector2i(6, 4)   # how far the wall's shadow falls on the ground (art pixels)
+const AHEAD := 20            # tiles past the view the stretches are painted ahead of time
+const AHEAD_US := 1200       # and how long that may take of a frame (microseconds)
 const BACK := 4.0            # tiles behind the wall in which the heir is hidden by it (WallArt.fade's, for a wall)
 
 static var _kept: Dictionary = {}    # place -> {line, pieces}
@@ -51,6 +53,7 @@ static func _town(place: String) -> Dictionary:
 			_kept.erase(p)
 	k = {"line": line, "x": int(line["x"]), "z": int(line["z"]), "pieces": _pieces(place, line)}
 	k["segs"] = (k["pieces"] as Array).filter(func(p): return p["kind"] == "seg")
+	k["left"] = (k["segs"] as Array).size()   # the stretches not painted yet
 	_kept[place] = k
 	return k
 
@@ -106,6 +109,25 @@ static func _pieces(place: String, line: Dictionary) -> Array:
 
 # ---------------------------------------------------------------- on the screen
 
+## Paints the stretches a little way past the view, within AHEAD_US a frame, so a town that comes into view at a gallop is painted already.
+static func ahead(view: Rect2i) -> void:
+	var until := 0
+	var wide := view.grow(AHEAD)
+	for place in GameWalls.places_in(wide):
+		var town := _town(place)
+		if int(town["left"]) <= 0:
+			continue
+		var v := Rect2i((wide.position - Vector2i(town["x"], town["z"])) * P, wide.size * P)
+		for p in town["segs"]:
+			if not p.has("tex") and v.intersects(p["box"]):
+				if until == 0:
+					until = Time.get_ticks_usec() + AHEAD_US
+				elif Time.get_ticks_usec() >= until:
+					return
+				_picture(p, Color.WHITE)
+				_shadow(p)
+
+
 ## The shadows of the pieces on the ground, before anything that stands there.
 static func shadows(c: CanvasItem, pieces: Array, origin: Vector2, area: Vector2, centre: Vector2, cell: float) -> void:
 	for p in pieces:
@@ -158,6 +180,7 @@ static func _picture(p: Dictionary, banner: Color) -> void:
 	painted += 1
 	match str(p["kind"]):
 		"seg":
+			_kept[p["town"]]["left"] = int(_kept[p["town"]]["left"]) - 1
 			var img := _outlined(_body(p), (p["box"] as Rect2i).position, _beside(p))
 			p["tex"] = ImageTexture.create_from_image(img)
 			p["at"] = (p["box"] as Rect2i).position
@@ -185,11 +208,15 @@ static func _shadow(p: Dictionary) -> void:
 		p["shadow_at"] = sh["at"]
 
 
-## A stretch's neighbours along its wall: no outline is drawn over them.
+## A stretch's neighbours along its wall (the northern ones first), as many as may lie by its picture: no outline is drawn over them.
 static func _beside(p: Dictionary) -> Array:
 	var segs: Array = _kept[p["town"]]["segs"]
 	var i := int(p["i"])
-	return segs.slice(maxi(0, i - 4), i + 5).filter(func(o): return int(o["i"]) != i and int(o["seg"]["run"]) == int(p["seg"]["run"]))
+	var reach := 1 + ceili(absf((p["seg"]["n"] as Vector2).x) * 3.0)   # (the more it runs away from the view, the more of them stand over its face)
+	var out := segs.slice(maxi(0, i - reach), i + reach + 1).filter(func(o): return int(o["i"]) != i and int(o["seg"]["run"]) == int(p["seg"]["run"]))
+	if not out.is_empty() and float(out[0]["foot"]) > float(out.back()["foot"]):
+		out.reverse()
+	return out
 
 
 static func _shade_color() -> Color:
@@ -365,12 +392,12 @@ static func _outlined(body: Image, at: Vector2i, beside: Array) -> Image:
 	var out := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		out.blit_rect_mask(ink, body, all, o)
-	for n in beside:
-		var nb := _body(n)
-		var off := (n["box"] as Rect2i).position - at
+	if not beside.is_empty():
 		var whole := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
-		whole.blit_rect(nb, Rect2i(Vector2i.ZERO, nb.get_size()), off)
-		var under := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)   # the neighbour where the ink would lie
+		for n in beside:
+			var nb := _body(n)
+			whole.blit_rect_mask(nb, nb, Rect2i(Vector2i.ZERO, nb.get_size()), (n["box"] as Rect2i).position - at)
+		var under := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)   # the neighbours where the ink would lie
 		under.blit_rect_mask(whole, out, all, Vector2i.ZERO)
 		out.blit_rect_mask(under, under, all, Vector2i.ZERO)
 	out.blit_rect_mask(body, body, all, Vector2i.ZERO)
