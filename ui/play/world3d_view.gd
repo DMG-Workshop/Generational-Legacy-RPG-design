@@ -27,6 +27,7 @@ const SkyNode := preload("res://ui/play/world3d_sky.gd")
 const Rooms := preload("res://ui/play/world3d_rooms.gd")
 const Dungeon := preload("res://ui/play/world3d_dungeon.gd")
 const Mine := preload("res://ui/play/world3d_mine.gd")
+const Walls := preload("res://ui/play/world3d_walls.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
 const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
@@ -2636,113 +2637,23 @@ static func _wall_uv(key: String, c0: float, c1: float, r0: float, r1: float) ->
 	return Rect2(Vector2(float(col) * T + c0, r0) / sz, Vector2(c1 - c0, r1 - r0) / sz)
 
 
-## The solid span of a piece of town wall over its tile: [lo, hi (the body's top, under the battlements), tall (the picture's
-## tiles), the picture's key]: a wall or tower from the ground, a gate's lintel `lintel_height` up.
-func _wall_span(p: Dictionary, x: int, z: int) -> Array:
-	var k := str(p["k"])
+## The span of a piece of town wall over its tile, for a click: a wall or tower from the ground up to the top of its battlements, a gate's lintel
+## from `lintel_height` up.
+func _wall_span(p: Dictionary, x: int, z: int) -> Vector2:
 	var base := float(column(d.seed_value, x, z)["top"])
-	var mt := float(setting("walls")["merlon_tiles"])
-	var v := (x + z) % 2
-	if k == "gate":
+	if str(p["k"]) == "gate":
 		var lo := base + float(WallArt.data()["lintel_height"])
-		var tall := WallArt.tiles_tall("arch")
-		return [lo, lo + tall - mt, tall, ("pale_beam:%d" % v) if p.has("m") else (("arch:%d" % int(p["i"])) if str(p.get("a", "ns")) == "ns" else ("beam:%d" % v))]
-	var tall2 := WallArt.tiles_tall(k)
-	var key := "%s:%d" % [k, v]
-	if p.has("open"):
-		key = "%s:%d" % [WallArt.own_kind(p), v]
-	elif k == "jamb":
-		key = "jamb:%d:%s" % [v, str(p.get("p", ""))]
-	return [base, base + tall2 - mt, tall2, key]
+		return Vector2(lo, lo + WallArt.tiles_tall("arch"))
+	return Vector2(base, base + WallArt.tiles_tall(str(p["k"])))
 
 
-## The town wall's pieces in a rectangle: each a block a tile square, its sides from WallArt's pictures where nothing of the wall stands
-## beside it, battlements along its open edges, and over a gate's passage the lintel; the shut gate's leaves go in `leaves`. Their
-## spans go in `solids` for a click. Returns (faces of the wall, faces of the leaves).
+## The town walls in a rectangle (World3DWalls builds them along their line), the shut gates' leaves in `leaves`; the tiles the wall stands on, as
+## the game has them, go in `solids` for a click. Returns (faces of the wall, faces of the leaves).
 func _town_walls(st: SurfaceTool, leaves: SurfaceTool, rect: Rect2i, solids: Dictionary) -> Vector2i:
-	var made := 0
-	var wd: Dictionary = setting("walls")
-	var mt := float(wd["merlon_tiles"])
-	var md := float(wd["merlon_depth"])
-	var T := float(WallArt.TILE)
 	for p in GameWalls.pieces_in(rect):
-		var x := int(p["x"])
-		var z := int(p["z"])
-		var k := str(p["k"])
-		var span := _wall_span(p, x, z)
-		var lo: float = span[0]
-		var hi: float = span[1]
-		var tall: float = span[2]
-		var key: String = span[3]
-		var px_tall := tall * T
-		var pic_base := hi + mt - tall   # where the picture's foot is
-		_add_solid(solids, x, z, lo, hi + mt, false)
-		var lx := x - org.x   # (drawn relative to the render origin)
-		var lz := z - org.y
-		var blo := Vector3(lx, lo, lz)
-		var bhi := Vector3(lx + 1, hi, lz + 1)
-		for s in SIDES:
-			var nb := GameWalls.record_at(x + s.x, z + s.y)
-			var cover := Vector2(INF, -INF)
-			if not nb.is_empty():
-				var ns := _wall_span(nb, x + s.x, z + s.y)
-				cover = Vector2(float(ns[0]), float(ns[1]))
-			var face_key := key
-			if k == "gate" and str(p.get("a", "ns")) == "ns" and s.x != 0:
-				face_key = "%s:%d" % ["wall" if not p.has("m") else "pale", (x + z) % 2]   # the arch shows across the passage, plain courses toward the towers
-			for pv in [Vector2(lo, minf(hi, cover.x)), Vector2(maxf(lo, cover.y), hi)]:
-				var part: Vector2 = pv
-				if part.y - part.x < 0.01:
-					continue
-				var r0 := px_tall - (part.y - pic_base) * T
-				var r1 := px_tall - (part.x - pic_base) * T
-				_box_side(st, blo, bhi, s, part.x, part.y, _wall_uv(face_key, 0.0, T, r0, r1), Color.WHITE)
-				made += 1
-			if cover.y < hi - 0.01 or cover.x > hi:   # an open edge: battlements along it
-				for t in [0.0, 0.5]:
-					var a := Vector3(lx, hi, lz)
-					var b := Vector3(lx, hi + mt, lz)
-					match s:
-						Vector2i(0, -1):
-							a += Vector3(t, 0, 0)
-							b += Vector3(t + 0.3125, 0, md)
-						Vector2i(0, 1):
-							a += Vector3(t, 0, 1.0 - md)
-							b += Vector3(t + 0.3125, 0, 1.0)
-						Vector2i(1, 0):
-							a += Vector3(1.0 - md, 0, t)
-							b += Vector3(1.0, 0, t + 0.3125)
-						_:
-							a += Vector3(0, 0, t)
-							b += Vector3(md, 0, t + 0.3125)
-					made += _tbox(st, a, b, _wall_uv(key, 0.0, 5.0, 0.0, 6.0), Color.WHITE)
-		_box_top(st, blo, bhi, _wall_uv(key, 0.0, T, 6.0, 9.0), Color.WHITE)
-		made += 1
-	# the leaves of each gate, across the middle of its passage
-	var lf := 0
-	var ld := float(wd["leaf_depth"])
-	var lh := float(WallArt.data()["lintel_height"])
-	for g in GameWalls.gates_in(rect):   # (a far town's too)
-		if g.has("own"):   # (a settlement's stand open by night)
-			continue
-		var dir: Vector2i = g["dir"]
-		var centre: Vector2i = g["centre"]
-		for t in g["tiles"]:
-			var tile: Vector2i = t
-			if not rect.has_point(tile) or (tile - centre).x * dir.x + (tile - centre).y * dir.y != 0:
-				continue
-			var base := float(column(d.seed_value, tile.x, tile.y)["top"])
-			var a := Vector3(tile.x - org.x, base, tile.y - org.y)
-			var b := Vector3(tile.x - org.x + 1, base + lh, tile.y - org.y + 1)
-			if dir.x == 0:
-				a.z += 0.5 - ld * 0.5
-				b.z -= 0.5 - ld * 0.5
-			else:
-				a.x += 0.5 - ld * 0.5
-				b.x -= 0.5 - ld * 0.5
-			var lk := "leaf:%d" % ((tile.x + tile.y) % 2)
-			lf += _tbox(leaves, a, b, _wall_uv(lk, 0.0, T, 0.0, lh * T), Color.WHITE)
-	return Vector2i(made, lf)
+		var span := _wall_span(p, int(p["x"]), int(p["z"]))
+		_add_solid(solids, int(p["x"]), int(p["z"]), span.x, span.y, false)
+	return Walls.build(self, st, leaves, rect)
 
 
 ## Whether a point of the world is stippled away because it stands between the camera and the heir (within `cutout_radius` of them

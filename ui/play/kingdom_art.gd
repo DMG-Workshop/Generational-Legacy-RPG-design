@@ -3,6 +3,8 @@
 ## house's crest (GameBloodline), or the data's plain one until there is a crest. With no holding nothing is drawn, asked or made.
 extends RefCounted
 
+const Walls := preload("res://ui/play/world3d_walls.gd")
+
 const W := 14
 const H := 20
 
@@ -61,11 +63,17 @@ static func props(d: GameDynasty, view: Rect2i, tint: Color) -> Array:
 	var out: Array = []
 	if d.kingdom.is_empty() or not GameKingdom.holdings(d).any(func(h): return view.grow(80).has_point(Vector2i(int(h["x"]), int(h["z"])))):
 		return out
-	var top := WallArt.tiles_tall("jamb")
-	for p in GameWalls.pieces_in(view):
-		if flies(d, p):
-			out.append({"key": "house_%d_%d" % [int(p["x"]), int(p["z"])], "kind": "house_banner", "tex": banner(d), "x": float(int(p["x"])) + 0.5, "z": float(int(p["z"])) + 0.5,
-				"y": top - 0.1, "h": float(H) / 16.0 * grand(d, p), "tint": tint})
+	for place in GameWalls.places_in(view):   # one in the middle of each gate tower, where the wall's line has it (WallLine)
+		if not flies(d, {"k": "jamb", "p": place}):
+			continue
+		var line := WallLine.of(place)
+		var big := grand(d, {"p": place})
+		for i in (line["towers"] as Array).size():
+			var t: Dictionary = line["towers"][i]
+			var x: float = float(line["x"]) + (t["c"] as Vector2).x
+			var z: float = float(line["z"]) + (t["c"] as Vector2).y
+			if t["gate"] != "" and view.has_point(Vector2i(floori(x), floori(z))):
+				out.append({"key": "house_%s_%d" % [place, i], "kind": "house_banner", "tex": banner(d), "x": x, "z": z, "y": Walls.GATE_TALL - 0.35, "h": float(H) / 16.0 * big, "tint": tint})
 	return out
 
 

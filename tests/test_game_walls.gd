@@ -672,10 +672,42 @@ func test_screen_draws_them() -> void:
 	var f := FileAccess.open("res://ui/play/sandbox_screen.gd", FileAccess.READ)
 	var src := f.get_as_text() if f != null else ""
 	ok(src != "", "the sandbox screen's source can be read")
-	ok(src.contains('items.append([float(int(p["z"]) + 1)') and src.contains('"wall", p])'), "the screen collects the wall pieces in view")
+	ok(src.contains('var walls := WallPaint.pieces_in(view)') and src.contains('items.append([float(p["depth"]), "wall", p])'), "the screen collects the wall pieces in view")
+	ok(src.contains('	WallPaint.paint(c, p, origin,'), "and _paint_wall paints them")
 	var re := RegEx.new()
 	re.compile('"wall":\\s*\\n\\s*_paint_wall\\(c, it\\[2\\]')
 	ok(re.search(src) != null, "and draws each one with _paint_wall (the match has a wall case)")
+	# the pieces are of the line the wall is drawn along (test_game_wall_line.gd), not of its tiles: every tile that blocks has one painted over it
+	_dyn()
+	for place in GameWalls.walled():
+		var a := GameWorldGen.anchor(str(place))
+		var pieces: Array = WallPaint.pieces_in(Rect2i(int(a["x"]) - 45, int(a["z"]) - 45, 90, 90)).filter(func(p): return p["kind"] in ["seg", "tower"])
+		var bare: Array = []
+		for key in GameWalls.tiles(str(place)):
+			if str(GameWalls.tiles(str(place))[key]["k"]) == "gate":
+				continue
+			var t := (key as String).split(",")
+			var tile := Rect2i((Vector2i(int(t[0]), int(t[1])) - Vector2i(int(a["x"]), int(a["z"]))) * 16, Vector2i(16, 16))
+			if not pieces.any(func(p): return _painted_on(p, tile)):
+				bare.append(key)
+		ok(bare.is_empty(), "%s: every tile that blocks has the wall painted on it: %s" % [place, str(bare.slice(0, 5))])
+
+
+## Whether a piece's own picture has a painted pixel in a tile (art pixels from the town's anchor) or within a quarter of a tile of it.
+func _painted_on(p: Dictionary, tile: Rect2i) -> bool:
+	var near := tile.grow(4)
+	var box: Rect2i = p["box"]
+	if not box.intersects(near):
+		return false
+	WallPaint._picture(p, Color.WHITE)
+	var img: Image = (p["tex"] as Texture2D).get_image()
+	var at := box.intersection(near)
+	for y in range(at.position.y, at.end.y):
+		for x in range(at.position.x, at.end.x):
+			var q := Vector2i(x, y) - box.position
+			if q.x < img.get_width() and q.y < img.get_height() and img.get_pixelv(q).a > 0.9:
+				return true
+	return false
 
 
 # ---------------------------------------------------------------- planned towns
