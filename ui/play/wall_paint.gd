@@ -15,6 +15,7 @@ const GATE_TOWER := 44       # a gate tower's
 const LINTEL := 47           # the top of the lintel over a passage
 const ARCH := [33, 11]       # the passage's height at its sides, and how much more in the middle
 const MERLON := 5            # how tall the battlements stand
+const HEAD := 8              # the room over a tower for its banner
 const STAKES := 4            # art pixels of the line from a stake to the next
 const STAKE := 38            # a stake's height
 const SHADE := Vector2i(6, 4)   # how far the wall's shadow falls on the ground (art pixels)
@@ -71,7 +72,7 @@ static func _pieces(place: String, line: Dictionary) -> Array:
 		var tall := TOWER if t["gate"] == "" else GATE_TOWER
 		towers.append(ground)
 		out.append(at.merged({"kind": "tower", "tower": t, "ground": ground, "tall": tall, "place": place, "depth": c.y + h.y + at["z"], "foot": c.y + h.y, "mid": c.x, "wide": h.x + 0.5,
-			"box": Rect2i(ground.position - Vector2i(1, tall + MERLON + 5), ground.size + Vector2i(2 + SHADE.x, tall + MERLON + 6 + SHADE.y))}))
+			"box": Rect2i(ground.position - Vector2i(1, tall + MERLON + HEAD + 1), ground.size + Vector2i(2 + SHADE.x, tall + MERLON + HEAD + 2 + SHADE.y))}))
 	var segs: Array = line["segs"]
 	var made: Array = []   # the stretches, in their order along the line
 	for s in segs:
@@ -95,7 +96,7 @@ static func _pieces(place: String, line: Dictionary) -> Array:
 		var hi := a.max(b)
 		var tall := LINTEL
 		for kind in ["lintel", "leaf"]:
-			var half := WallLine.HALF if kind == "lintel" else (0.14 if axis == 0 else 0.5)
+			var half := WallLine.HALF if kind == "lintel" else (0.14 if axis == 0 else 0.62)
 			var off := Vector2(0.0, half) if axis == 0 else Vector2(half, 0.0)
 			var quad := PackedVector2Array([(a - off) * P, (b - off) * P, (b + off) * P, (a + off) * P])
 			out.append(at.merged({"kind": kind, "gate": g, "quad": quad, "depth": hi.y + (0.9 if kind == "lintel" else 0.0) + at["z"], "foot": hi.y, "mid": (a.x + b.x) * 0.5, "wide": 2.0, "tall": tall,
@@ -163,7 +164,7 @@ static func _picture(p: Dictionary, banner: Color) -> void:
 		"tower":
 			var img := tower_image(p["ground"].size, int(p["tall"]), str(p["tower"]["mat"]), p["tower"]["jamb"] if not bool(p["tower"]["own"]) else Vector2i.ZERO, banner, p["tower"]["gate"] != "")
 			p["tex"] = ImageTexture.create_from_image(img)
-			p["at"] = Vector2i(p["ground"].position) - Vector2i(1, int(p["tall"]) + MERLON + 1)
+			p["at"] = Vector2i(p["ground"].position) - Vector2i(1, int(p["tall"]) + MERLON + HEAD + 1)
 		_:
 			p["tex"] = ImageTexture.create_from_image(_outlined(_passage(p), Vector2i.ZERO, []))
 			p["at"] = (p["box"] as Rect2i).position
@@ -287,7 +288,7 @@ static func _stone(img: Image, p: Dictionary) -> void:
 		var b := q[1] if side == 0 else q[2]
 		var ca := q[3] if side == 0 else q[0]
 		var cb := q[2] if side == 0 else q[1]
-		for f in [0.25, 0.75]:
+		for f in ([0.25, 0.75] if shape < 2 else [0.5]):   # (seen end on, each hides the next: half as many)
 			var at := a.lerp(b, f)
 			spots.append(at + (ca.lerp(cb, f) - at).normalized() * 1.6)
 	spots.sort_custom(func(u, v): return u.y < v.y)
@@ -461,10 +462,11 @@ static func _stake(i: int) -> Image:
 static func tower_image(ground: Vector2i, tall: int, mat: String, jamb: Vector2i, banner: Color, gate: bool) -> Image:
 	var w := ground.x
 	var deep := ground.y
-	var img := Image.create_empty(w + 2, deep + tall + MERLON + 2, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(w + 2, deep + tall + MERLON + HEAD + 2, false, Image.FORMAT_RGBA8)
 	var pale := mat == "pale"
 	var body := Image.create_empty(w, tall, false, Image.FORMAT_RGBA8)
-	var y := 1 + MERLON + deep   # the top of the face
+	var up := 1 + HEAD   # the top row of its battlements
+	var y := up + MERLON + deep   # the top of the face
 	if pale:
 		for x in range(0, w, STAKES):
 			var st := _stake((x / STAKES) % 4)
@@ -473,8 +475,8 @@ static func tower_image(ground: Vector2i, tall: int, mat: String, jamb: Vector2i
 		body.fill_rect(Rect2i(0, tall - 3, w, 3), WallArt._c("wood", 1).darkened(0.35))
 		body.fill_rect(Rect2i(0, 0, w, 3), WallArt._c("wood", 0).lightened(0.1))
 		body.fill_rect(Rect2i(0, 2, w, 1), WallArt._c("wood", 1))
-		img.fill_rect(Rect2i(1, 1 + MERLON, w, deep), WallArt._c("wood", 0).lightened(0.12))   # a floor of planks
-		for yy in range(1 + MERLON, y, 4):
+		img.fill_rect(Rect2i(1, up + MERLON, w, deep), WallArt._c("wood", 0).lightened(0.12))   # a floor of planks
+		for yy in range(up + MERLON, y, 4):
 			img.fill_rect(Rect2i(1, yy, w, 1), WallArt._c("wood", 1))
 	else:
 		WallArt._courses(body, 1, tall, 1, [WallArt._c("tower", 0), WallArt._c("tower", 1)])
@@ -482,15 +484,15 @@ static func tower_image(ground: Vector2i, tall: int, mat: String, jamb: Vector2i
 		body.fill_rect(Rect2i(0, 0, 1, tall), WallArt._c("tower", 0).lightened(0.12))
 		body.fill_rect(Rect2i(w - 2, 0, 2, tall), WallArt._c("tower", 1))
 		body.fill_rect(Rect2i(0, tall - 4, w, 4), WallArt._c("tower", 1).darkened(0.25))
-		img.fill_rect(Rect2i(1, 1 + MERLON, w, deep), WallArt._c("cap", 0))
-		img.fill_rect(Rect2i(4, 4 + MERLON, w - 6, deep - 6), WallArt._c("cap", 1))
-		img.fill_rect(Rect2i(4, 4 + MERLON, w - 6, 2), WallArt._c("cap", 1).darkened(0.18))   # the parapet's shadow on the floor
+		img.fill_rect(Rect2i(1, up + MERLON, w, deep), WallArt._c("cap", 0))
+		img.fill_rect(Rect2i(4, up + 3 + MERLON, w - 6, deep - 6), WallArt._c("cap", 1))
+		img.fill_rect(Rect2i(4, up + 3 + MERLON, w - 6, 2), WallArt._c("cap", 1).darkened(0.18))   # the parapet's shadow on the floor
 	var half := w / 2
 	var bx := (0 if jamb.x < 0 else half) if jamb.x != 0 else (w - P) / 2   # the banner's half
 	var sx := (half if jamb.x < 0 else 0) + (half - 2) / 2 if jamb.x != 0 else (w - 2) / 2
 	if jamb == Vector2i.ZERO or jamb.x != 0:
 		body.fill_rect(Rect2i(sx, 13, 2, 9), WallArt._c("slit"))
-	if jamb != Vector2i.ZERO:
+	if jamb.x != 0:
 		body.fill_rect(Rect2i(bx + 7, 4, 2, 27), WallArt._c("pole"))
 		body.fill_rect(Rect2i(bx + 3, 6, 10, 14), banner)
 		body.fill_rect(Rect2i(bx + 3, 6, 10, 2), banner.lightened(0.3))
@@ -503,13 +505,20 @@ static func tower_image(ground: Vector2i, tall: int, mat: String, jamb: Vector2i
 		for row in [0, 1]:
 			for i in k:
 				var x := 1 + roundi(float(w - 5) * float(i) / float(k - 1))
-				img.blit_rect(m, Rect2i(Vector2i.ZERO, m.get_size()), Vector2i(x, 1 if row == 0 else y - 3 - MERLON))
+				img.blit_rect(m, Rect2i(Vector2i.ZERO, m.get_size()), Vector2i(x, up if row == 0 else y - 3 - MERLON))
 			if row == 0:
 				var j := maxi(1, roundi((deep - 6) / 8.0))
 				for i in range(1, j + 1):
-					var yy := 1 + roundi(float(deep - 4) * float(i) / float(j + 1))
+					var yy := up + roundi(float(deep - 4) * float(i) / float(j + 1))
 					img.blit_rect(side, Rect2i(Vector2i.ZERO, side.get_size()), Vector2i(1, yy))
 					img.blit_rect(side, Rect2i(Vector2i.ZERO, side.get_size()), Vector2i(1 + w - 3, yy))
+	if jamb.y != 0:   # beside a passage that runs east and west the face looks at a wall: the banner flies from the floor instead
+		var px := w / 2 - 4
+		var py := up + MERLON + deep / 2 - 20
+		img.fill_rect(Rect2i(px, py, 2, 20), WallArt._c("pole"))
+		img.fill_rect(Rect2i(px + 2, py + 1, 8, 8), banner)
+		img.fill_rect(Rect2i(px + 2, py + 1, 8, 2), banner.lightened(0.3))
+		img.fill_rect(Rect2i(px + 2, py + 7, 8, 2), banner.darkened(0.25))
 	return _outlined(img, Vector2i.ZERO, [])
 
 
@@ -571,8 +580,9 @@ static func _passage(p: Dictionary) -> Image:
 			var a := q[0] if side == 0 else q[3]
 			var b := q[1] if side == 0 else q[2]
 			var in_n := ((q[3] if side == 0 else q[0]) - a).normalized() * 1.6
-			for i in 6:
-				spots.append(a.lerp(b, (float(i) + 0.5) / 6.0) + in_n)
+			var k := 6 if across else 3
+			for i in k:
+				spots.append(a.lerp(b, (float(i) + 0.5) / float(k)) + in_n)
 		spots.sort_custom(func(u, v): return u.y < v.y)
 		for at in spots:
 			img.blit_rect(m, Rect2i(Vector2i.ZERO, m.get_size()), Vector2i(roundi(at.x - m.get_width() * 0.5) - box.position.x, roundi(at.y - (m.get_height() - MERLON) * 0.5) - tall - MERLON - y0))

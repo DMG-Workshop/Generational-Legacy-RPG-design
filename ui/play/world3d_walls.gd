@@ -66,7 +66,8 @@ static func _p3(p: Vector2, y: float, org: Vector2i) -> Vector3:
 ## A standing face between two points, `hi` to `lo` at each end, with the texture `uv` (its left edge at `a`) and a normal at each end.
 static func _face(st: SurfaceTool, a: Vector2, b: Vector2, ha: float, hb: float, la: float, lb: float, uv: Rect2, na: Vector2, nb: Vector2, org: Vector2i) -> int:
 	var c := [_p3(a, ha, org), _p3(b, hb, org), _p3(b, lb, org), _p3(a, la, org)]
-	var t: Array = V._corners(uv)
+	var px: float = 0.02 / float((V.wall_atlas()["size"] as Vector2).x)   # (a hair inside its picture: the next one in the atlas never shows at a joint)
+	var t: Array = V._corners(Rect2(uv.position.x + px, uv.position.y, uv.size.x - 2.0 * px, uv.size.y))
 	var n := [Vector3(na.x, 0, na.y), Vector3(nb.x, 0, nb.y), Vector3(nb.x, 0, nb.y), Vector3(na.x, 0, na.y)]
 	var flip: bool = ((c[1] as Vector3) - c[0]).cross((c[2] as Vector3) - c[0]).dot(n[0] + n[1]) >= 0.0
 	st.set_color(Color.WHITE)
@@ -140,7 +141,7 @@ static func _stretch(v, st: SurfaceTool, segs: Array, i: int, at: Vector2i, org:
 		made += _tall(st, b - nb, b + nb, hb, hb, tall, body, low, key, 0.0, 32.0 * WallLine.HALF * thin, d, d, org)
 	if pale:
 		return made + _stakes(st, s, na, nb, ha, hb, org)
-	made += _flat(st, [_p3(a + na, ha, org), _p3(b + nb, hb, org), _p3(b - nb, hb, org), _p3(a - na, ha, org)], V._wall_uv("wall:0", 0.0, 16.0, 6.0, 9.0))
+	made += _flat(st, [_p3(a + na, ha, org), _p3(b + nb, hb, org), _p3(b - nb, hb, org), _p3(a - na, ha, org)], V._wall_uv("wall:0", 0.0, 16.0, 7.0, 9.0))
 	var deep := minf(float(wd["merlon_depth"]), WallLine.HALF * 0.5) / WallLine.HALF
 	for f in [0.25, 0.75]:
 		for w in [1.0, deep - 1.0]:
@@ -153,7 +154,7 @@ static func _stretch(v, st: SurfaceTool, segs: Array, i: int, at: Vector2i, org:
 static func _tall(st: SurfaceTool, a: Vector2, b: Vector2, ha: float, hb: float, tall: float, body: float, low: float, key: String, u0: float, u1: float, na: Vector2, nb: Vector2, org: Vector2i) -> int:
 	var T := 16.0
 	var px := tall * T
-	var r0 := px - body * T
+	var r0 := px - body * T + 1.0   # (under the picture's own battlements and their line of ink)
 	var more := maxf(ha, hb) - body - low
 	if more < 0.01 and absf(ha - hb) < 0.01:
 		return _face(st, a, b, ha, hb, ha - body, hb - body, V._wall_uv(key, u0, u1, r0, px), na, nb, org)
@@ -224,7 +225,7 @@ static func _tower(v, st: SurfaceTool, t: Dictionary, at: Vector2i, org: Vector2
 	var x1 := c.x + h.x
 	var z0 := c.y - h.y
 	var z1 := c.y + h.y
-	var top: Rect2 = V._wall_uv(plain + ":0", 0.0, 16.0, 6.0, 9.0)
+	var top: Rect2 = V._wall_uv(plain + ":0", 0.0, 16.0, 7.0, 9.0)
 	made += _flat(st, [_p3(Vector2(x0, z0), hi, org), _p3(Vector2(x1, z0), hi, org), _p3(Vector2(x1, z1), hi, org), _p3(Vector2(x0, z1), hi, org)], top)
 	# battlements round it: a row along the north and the south from corner to corner, and between them on the other two sides
 	var uv: Rect2 = V._wall_uv(plain + ":0", 1.0, 4.0, 1.0, 5.0) if not pale else V._wall_uv("pale:0", 0.0, 4.0, 4.0, 10.0)
@@ -277,10 +278,10 @@ static func _lintel(v, st: SurfaceTool, g: Dictionary, at: Vector2i, org: Vector
 		for side in [1.0, -1.0]:
 			var off: Vector2 = n * side
 			var fn := face_n if face_n.dot(off) > 0.0 else -face_n
-			made += _face(st, p + off, q + off, hi, hi, lo, lo, V._wall_uv(key, 0.0, T, mt * T, tall * T), fn, fn, org)
+			made += _face(st, p + off, q + off, hi, hi, lo, lo, V._wall_uv(key, 0.0, T, mt * T + 1.0, tall * T), fn, fn, org)
 			if not pale:   # the arch's own underside, in the dark: the picture's opening shows it
 				made += _under(st, p, q, n * side, lo, f0, f1, org)
-		made += _flat(st, [_p3(p + n, hi, org), _p3(q + n, hi, org), _p3(q - n, hi, org), _p3(p - n, hi, org)], V._wall_uv(key if pale else "wall:0", 0.0, T, mt * T, 9.0))
+		made += _flat(st, [_p3(p + n, hi, org), _p3(q + n, hi, org), _p3(q - n, hi, org), _p3(p - n, hi, org)], V._wall_uv(key if pale else "wall:0", 0.0, T, 7.0, 9.0))
 		if not pale:
 			for m in 2:
 				for side in [1.0, -1.0]:
