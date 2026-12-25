@@ -10,6 +10,7 @@ const GATE_TALL := 4.6     # a gate tower (tiles)
 const ARCH_FOOT := 2.45    # where the lintel's sides begin; its arch rises a tile more in the middle
 const INTO := 0.2          # how far a lintel goes on inside its towers
 const MERLON_LONG := 0.3   # of a tile of the wall, two to a tile
+const WALK := Color(0.76, 0.76, 0.81)   # the walk lies in the shade of its battlements, so they stand out from it seen from anywhere
 const TIP := 0.26          # a stake's point
 const POST := 0.16         # half a palisade's thickness
 
@@ -78,8 +79,8 @@ static func _face(st: SurfaceTool, a: Vector2, b: Vector2, ha: float, hb: float,
 	return 1
 
 
-static func _flat(st: SurfaceTool, c: Array, uv: Rect2) -> int:
-	V._tquad(st, c, V._corners(uv), Vector3.UP, Color.WHITE)
+static func _flat(st: SurfaceTool, c: Array, uv: Rect2, shade: Color = Color.WHITE) -> int:
+	V._tquad(st, c, V._corners(uv), Vector3.UP, shade)
 	return 1
 
 
@@ -141,7 +142,7 @@ static func _stretch(v, st: SurfaceTool, segs: Array, i: int, at: Vector2i, org:
 		made += _tall(st, b - nb, b + nb, hb, hb, tall, body, low, key, 0.0, 32.0 * WallLine.HALF * thin, d, d, org)
 	if pale:
 		return made + _stakes(st, s, na, nb, ha, hb, org)
-	made += _flat(st, [_p3(a + na, ha, org), _p3(b + nb, hb, org), _p3(b - nb, hb, org), _p3(a - na, ha, org)], V._wall_uv("wall:0", 0.0, 16.0, 7.0, 9.0))
+	made += _flat(st, [_p3(a + na, ha, org), _p3(b + nb, hb, org), _p3(b - nb, hb, org), _p3(a - na, ha, org)], V._wall_uv("wall:0", 0.0, 16.0, 7.0, 9.0), WALK)
 	var deep := minf(float(wd["merlon_depth"]), WallLine.HALF * 0.5) / WallLine.HALF
 	for f in [0.25, 0.75]:
 		for w in [1.0, deep - 1.0]:
@@ -226,7 +227,7 @@ static func _tower(v, st: SurfaceTool, t: Dictionary, at: Vector2i, org: Vector2
 	var z0 := c.y - h.y
 	var z1 := c.y + h.y
 	var top: Rect2 = V._wall_uv(plain + ":0", 0.0, 16.0, 7.0, 9.0)
-	made += _flat(st, [_p3(Vector2(x0, z0), hi, org), _p3(Vector2(x1, z0), hi, org), _p3(Vector2(x1, z1), hi, org), _p3(Vector2(x0, z1), hi, org)], top)
+	made += _flat(st, [_p3(Vector2(x0, z0), hi, org), _p3(Vector2(x1, z0), hi, org), _p3(Vector2(x1, z1), hi, org), _p3(Vector2(x0, z1), hi, org)], top, WALK)
 	# battlements round it: a row along the north and the south from corner to corner, and between them on the other two sides
 	var uv: Rect2 = V._wall_uv(plain + ":0", 1.0, 4.0, 1.0, 5.0) if not pale else V._wall_uv("pale:0", 0.0, 4.0, 4.0, 10.0)
 	var md := 0.2
@@ -281,7 +282,7 @@ static func _lintel(v, st: SurfaceTool, g: Dictionary, at: Vector2i, org: Vector
 			made += _face(st, p + off, q + off, hi, hi, lo, lo, V._wall_uv(key, 0.0, T, mt * T + 1.0, tall * T), fn, fn, org)
 			if not pale:   # the arch's own underside, in the dark: the picture's opening shows it
 				made += _under(st, p, q, n * side, lo, f0, f1, org)
-		made += _flat(st, [_p3(p + n, hi, org), _p3(q + n, hi, org), _p3(q - n, hi, org), _p3(p - n, hi, org)], V._wall_uv(key if pale else "wall:0", 0.0, T, 7.0, 9.0))
+		made += _flat(st, [_p3(p + n, hi, org), _p3(q + n, hi, org), _p3(q - n, hi, org), _p3(p - n, hi, org)], V._wall_uv(key if pale else "wall:0", 0.0, T, 7.0, 9.0), WALK)
 		if not pale:
 			for m in 2:
 				for side in [1.0, -1.0]:
