@@ -63,6 +63,7 @@ func _start(d: GameDynasty) -> GameSandbox:
 	sb.companions = []
 	sb.creatures = []
 	sb.rest_until = INF
+	GameVillagers.walkers_near(d, 356.0, 180.0, 60.0, 11.0)   # (the ways of the town's people known, as the screen has them)
 	return sb
 
 
@@ -610,6 +611,21 @@ func test_costs() -> void:
 	for i in 40:
 		_tick(sb)
 	ok(GameTownAlarm.looks == looks, "nor with one well off from the town")
+	# a town whose people's ways are not known yet: they are worked on a little at a time, never all in one tick
+	GameVillagers.reset_layout()
+	var fresh := GameSandbox.start(d)
+	fresh.companions = []
+	fresh.creatures = []
+	fresh.rest_until = INF
+	fresh.heir = sb.heir
+	_put(fresh, "wolf", _before(g, 5), 60)
+	var known: Array = [0]
+	for i in 30:
+		_tick(fresh)
+		known.append(GameVillagers._trips.size())
+	ok(range(1, known.size()).all(func(i): return known[i] - known[i - 1] <= 1), "the way of one person at most is finished in a tick (%s)" % str(known))
+	ok(not _who(d, "guard").is_empty(), "and the gate's guards see it all the same")
+	d.town_alarm = {}
 	# inside the wall, behind houses: ways have to be looked for
 	sb.creatures = []
 	var mid := GameWorldGen.anchor(TOWN)

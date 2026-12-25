@@ -175,7 +175,7 @@ static func _roster(c: Dictionary) -> Array:
 	var sb: GameSandbox = c["sb"]
 	var p := sb.heir_point()
 	var see := float(data()["view_tiles"])
-	var out := GameVillagers.walkers_near(c["d"], p.x, p.y, see, GameDay.hour(c["d"]))
+	var out := GameVillagers.walkers_near(c["d"], p.x, p.y, see, GameDay.hour(c["d"]), int(_g("search_cells")))   # (never the ways of a whole town in one tick)
 	for w in GameTownGuard.walkers(sb, p.x, p.y, see):
 		w["watch"] = true
 		out.append(w)

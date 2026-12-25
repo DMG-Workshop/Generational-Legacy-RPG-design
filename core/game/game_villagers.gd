@@ -416,7 +416,8 @@ static func guards_on(g: Dictionary, hour: float) -> Array:
 
 ## Everyone out of doors within `radius` tiles of (x, z) at `hour`: [{id, class, race, color, x, z, dx, job}], the gate guards
 ## on duty included. A walker from a house has its building (`home`) and which of its people they are (`n`).
-static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour: float) -> Array:
+## With `cells` (0 or more) nobody waits for ways not yet known: those people are left out, and one way is worked on by that many cells.
+static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour: float, cells: int = -1) -> Array:
 	var out: Array = []
 	for g in GameWalls.all_gates():
 		var gc: Vector2i = g["centre"]
@@ -434,6 +435,11 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 			continue
 		var who := _household(b)
 		for i in who.size():
+			if cells >= 0 and not _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i]):
+				var known := cells > 0 and trip_ahead(d, b, i, cells)
+				cells = 0   # (one of them at a time)
+				if not known:
+					continue
 			var o := outside(d, b, i, hour)
 			if not o.is_empty():
 				var r: Dictionary = who[i]
