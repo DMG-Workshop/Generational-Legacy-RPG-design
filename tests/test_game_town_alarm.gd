@@ -9,6 +9,7 @@ const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const RaidArt := preload("res://ui/play/raid_art.gd")
+const Tool := preload("res://tools/screenshots.gd")
 const DIR := "user://test_town_alarm/"
 const TOWN := "hearthmere"
 
@@ -38,7 +39,7 @@ func _run() -> void:
 	UiSettings.set_access("reduced_motion", true)   # (the view turns at once)
 	UiSettings.force_touch = 0
 	root.size = Vector2i(1280, 720)
-	for t in ["test_data", "test_guard_states", "test_beaten", "test_rule", "test_leash", "test_limits", "test_left_alone", "test_walls", "test_gives_way", "test_heir_fight", "test_folk", "test_folk_turn", "test_words", "test_watch", "test_costs", "test_along"]:
+	for t in ["test_data", "test_guard_states", "test_beaten", "test_rule", "test_leash", "test_limits", "test_left_alone", "test_walls", "test_gives_way", "test_heir_fight", "test_folk", "test_folk_turn", "test_words", "test_watch", "test_far_town", "test_settlement", "test_costs", "test_along"]:
 		call(t)
 	for view in ["top", "25d"]:
 		await test_screen(view)
@@ -593,6 +594,81 @@ func test_watch() -> void:
 	ok(named, "and is named there")
 	ok(not GameTownAlarm.stirred(d), "and all are back")
 	ok(GameTownGuard.posted(d, rec)[0]["x"] == w["x"], "at their posts")
+
+
+## A walled town of the far world does as the four do.
+func test_far_town() -> void:
+	var d := _fresh()
+	var far: Dictionary = Tool.aim_far(d, "town")
+	var p: Dictionary = far["place"]
+	var id := str(p["id"])
+	var sb := _start(d)
+	GameFarPlaces.follow(d.seed_value, int(p["x"]), int(p["z"]))
+	var g: Dictionary = GameWalls.gates(id)[0]
+	sb.heir = (g["centre"] as Vector2i) - (g["dir"] as Vector2i) * 6
+	ok(str(GameTownAlarm.town_near(sb).get("id", "")) == id, "the far town is the one by the heir")
+	_put(sb, "wolf", _before(g, 5))
+	var states := {}
+	for i in 200:
+		_tick(sb)
+		for w in _who(d, "guard"):
+			states[w["state"]] = true
+	ok(["notice", "call", "chase", "fight", "back"].all(func(k): return states.has(k)) and sb.creatures.is_empty(), "its guards drive the creature off (%s)" % str(states.keys()))
+	ok(sb.log.any(func(l): return str(l["text"]).contains(str(p["name"]))), "and it is told by its name")
+
+
+## A settlement the house raised, with no wall: its watch goes, and its people run indoors and come out again.
+func test_settlement() -> void:
+	var d := GameDynasty.new_game(7, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	d.heir.level = 10
+	d.heir.gold = 100000
+	d.heir.age = 30.0
+	d.world.year = 20.0
+	GameCraft.add_material(d, "oak", 2000)
+	GameCraft.add_material(d, "stone", 2000)
+	var mid := GameWorldGen.home_bounds().get_center()
+	var id := ""
+	for lm in GameWildsSites.within(d, float(mid.x), float(mid.y), 400.0):
+		if str(lm["kind"]) != "ruin" or GameSettle.place_error(d, lm) != "" or (GameSettle.survey(d, lm)["lots"] as Array).size() < 10:
+			continue
+		var lid := str(lm["id"])
+		d.wilds["found"] = [lid]
+		d.wilds["used"] = {lid: {"gen": d.gen, "n": 1}}
+		d.wilds["cleared"] = {lid: d.gen}
+		if bool(GameSettle.raise_hall(d, lm, "Stonewick")["ok"]):
+			id = GameSettle.id_of(lm)
+		break
+	ok(id != "", "a hall is raised")
+	if id == "":
+		return
+	var h := GameKingdom.holding(d, id)
+	for i in range(1, 10):
+		h["site"]["lots"][i][4] = "house"
+		h["site"]["lots"][i][5] = 15
+	h["homes"] = 7
+	GameWatch._write(h, {"n": 4, "grade": 1, "captain": -1})
+	GameSettle.changed()
+	GameSettle.sync(d)
+	d.world_seconds += float(GameDay.data()["settings"]["day_seconds"]) * fposmod(10.0 - GameDay.hour(d), 24.0) / 24.0
+	var sb := _start(d)
+	sb.heir = Vector2i(int(h["x"]), int(h["z"]))
+	ok(str(GameTownAlarm.town_near(sb).get("id", "")) == id, "it is the town by the heir")
+	var folk := GameVillagers.walkers_near(d, float(h["x"]), float(h["z"]), 30.0, GameDay.hour(d)).filter(func(w): return not GameTownAlarm.is_guard(w))
+	ok(not folk.is_empty(), "somebody is about (%d)" % folk.size())
+	if folk.is_empty():
+		return
+	_put(sb, "wolf", Vector2(float(folk[0]["x"]) + 3.0, float(folk[0]["z"]) + 1.0))
+	var states := {}
+	for i in 400:
+		_tick(sb)
+		for w in _who(d):
+			states["%s %s" % [w["role"], w["state"]]] = true
+		if i > 6 and not GameTownAlarm.stirred(d):
+			break
+	ok(states.has("folk flee") and states.has("folk out"), "its people run, and come out again (%s)" % str(states.keys()))
+	ok(states.has("guard chase") and states.has("guard fight"), "its watch goes for it")
+	ok(not GameTownAlarm.stirred(d), "and all is as before")
 
 
 ## What a tick costs, in counts: nothing with no hostile creature by, few cells of a way at most.

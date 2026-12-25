@@ -82,10 +82,8 @@ static func town_near(sb: GameSandbox) -> Dictionary:
 	var best := {}
 	var best_d := INF
 	var see := float(data()["view_tiles"])
-	for place in GameWalls.walled() + GameWalls.far_walled():
-		var a := GameWorldGen.anchor(str(place))
-		if a.is_empty():
-			continue
+	for place in GameWalls.walled() + GameWalls._far.keys():   # (the four, and the far towns and settlements whose ring stands)
+		var a: Dictionary = GameWalls._far[place] if GameWalls._far.has(place) else GameWorldGen.anchor(str(place))
 		var r := GameWalls.radius(str(place))
 		var far := here.distance_to(Vector2(float(a["x"]), float(a["z"]))) - r
 		if far <= see and far < best_d:
@@ -299,8 +297,7 @@ static func _face(r: Dictionary, to: Vector2) -> void:
 
 
 static func _tell(c: Dictionary, key: String, id: String) -> void:
-	var town := str(GameWorldGen.anchor(str(c["town"]["id"])).get("name", GameKingdom.holding(c["d"], str(c["town"]["id"])).get("name", c["town"]["id"])))
-	var line := GameText.cap_first(GameTalk.text(key, {"town": town, "creature": _creature_name(id)}))
+	var line := GameText.cap_first(GameTalk.text(key, {"town": GameTalk.town_name(str(c["town"]["id"])), "creature": _creature_name(id)}))
 	var sb: GameSandbox = c["sb"]
 	sb.log.append({"kind": "guard", "text": line})
 	if key != "alarm.news.seen":   # (the guard's own shout tells that; the screen tells how it ends as a toast)
