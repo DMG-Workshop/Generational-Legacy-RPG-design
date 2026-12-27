@@ -453,6 +453,10 @@ func _shoot(shot: Array) -> Image:
 	if app != null:
 		app.queue_free()
 		await _frames(2)
+	# Nobody's way about town is known yet, as in a game just opened: a mark on the map stands at a person's door until it is, so a picture would hang on
+	# the pictures drawn before it.
+	GameVillagers._trips = {}
+	load("res://ui/play/sandbox_screen.gd")._trips_warm = {}
 	app = GameApp.new()
 	root.add_child(app)
 	await _frames(3)
