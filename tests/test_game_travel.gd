@@ -468,6 +468,13 @@ func test_night_gate() -> void:
 		said += s.log.slice(from).filter(func(e): return str(e["kind"]) == "gate").size()
 	ok(said == 2, "the watch is told of once each way (%d)" % said)
 	ok(GamePath.ground_stamp(d) == stamp, "the ways found stand while nothing changes")
+	# the gate they are in is drawn open, and no other
+	var by := GameWalls.let_through(d, float(c.x) + 0.5, float(c.y) + 0.5)
+	var WallPaint: GDScript = load("res://ui/play/wall_paint.gd")
+	var leaves: Array = WallPaint.pieces_in(Rect2i(GameTravel.anchor_tile("hearthmere") - Vector2i(50, 50), Vector2i(100, 100))).filter(func(p): return p["kind"] == "leaf")
+	ok(str(by.get("id", "")) == str(g["id"]) and leaves.size() == GameWalls.gates("hearthmere").size(), "the watch has that one open")
+	ok(leaves.filter(func(p): return WallPaint.is_gate(p, by)).size() == 1 and not leaves.any(func(p): return WallPaint.is_gate(p, {})), "one leaf is drawn open")
+	ok(GameWalls.let_through(d, float(c.x) + 12.5, float(c.y) + 0.5).is_empty(), "and shut again behind them")
 	# far outside, a walk to the town goes in
 	s.heir = GameTravel.anchor_tile("hearthmere") + Vector2i(62, 0)
 	s.refresh()

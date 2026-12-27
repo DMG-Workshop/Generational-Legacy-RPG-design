@@ -138,6 +138,11 @@ static func shadows(c: CanvasItem, pieces: Array, origin: Vector2, area: Vector2
 				_put(c, p["shadow"], p["shadow_at"], p, origin, area, centre, cell, Color.WHITE)
 
 
+## Whether a leaf or a lintel is that of a gate of GameWalls ({}: of none).
+static func is_gate(p: Dictionary, g: Dictionary) -> bool:
+	return not g.is_empty() and p.has("gate") and str(p["gate"]["id"]) == str(g["id"]) and Vector2i(int(p["x"]), int(p["z"])) + (p["gate"]["centre"] as Vector2i) == g["centre"]
+
+
 ## One piece: `heir` (tiles) behind it makes it thin, `shut` draws a gate's leaf, `banner` is the town's colour for its gate towers.
 static func paint(c: CanvasItem, p: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, dim: Color, heir: Vector2, shut: bool, banner: Color) -> void:
 	if p["kind"] == "leaf" and (not shut or bool(p["gate"]["own"])):

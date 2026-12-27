@@ -296,6 +296,8 @@ func test_spread() -> void:
 	GraphicsSettings.set_world_view("top")
 	app.show_sandbox()
 	var scr: Control = app.current
+	for _i in 4:
+		await process_frame   # (the panes come up)
 	scr.set_process(false)
 	scr._process(0.016)
 	var panes: Array = scr._panes()

@@ -3276,8 +3276,7 @@ func _paint_wall(c: Control, p: Dictionary, origin: Vector2, area: Vector2, cent
 	var place := str(p.get("place", ""))
 	var shut := GameWalls.shut_now(app.dynasty)
 	if shut and p["kind"] == "leaf":   # (the watch has it open while the heir goes through)
-		var by := GameWalls.let_through(app.dynasty, heir.x, heir.y)
-		shut = by.is_empty() or by["centre"] != p["gate"]["centre"]
+		shut = not WallPaint.is_gate(p, GameWalls.let_through(app.dynasty, heir.x, heir.y))
 	WallPaint.paint(c, p, origin, area, centre, cell, dim, heir, shut, _banner(GameWalls.banner_of(place)) if place != "" else Color.WHITE)
 	if place != "" and p["tower"]["gate"] != "" and KingdomArt.flies(app.dynasty, {"k": "jamb", "p": place}):   # a town of the house's: the family's banner over it
 		KingdomArt.paint(c, app.dynasty, WallPaint.tower_head(p, origin, area, centre, cell), Color(dim.r, dim.g, dim.b, WallPaint.fade(p, heir)), KingdomArt.grand(app.dynasty, {"p": place}))
