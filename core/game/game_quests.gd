@@ -1,22 +1,33 @@
 ## Side quests offered on town notice boards, driven by the dynasty's story flags.
 ## Unfinished quests are family obligations: they carry over to the next heir.
-## Quest content lives in data/quests/quests.json; objectives are kill / visit / flag.
+## Quest content lives in data/quests/quests.json; objectives are kill / visit / flag. The boards' made notices are GameNotices, and the
+## errands (deliver / escort / gather / rescue) GameErrands. Every quest leaves the house's log through `close`, whether it is
+## paid, failed, given up or lapsed.
 class_name GameQuests
 extends RefCounted
 
+## How a quest leaves the log (`close`).
+const PAID := "paid"
+const FAILED := "failed"             # its time ran out, or whom or what it was about is lost
+const GIVEN_UP := "given_up"
+const LAPSED := "lapsed"             # its quarry died out before the next heir could take it up
+
 var active: Array = []        # [{"id", "progress", "gen": generation taken up, "by": heir who took it}]
 var done: Array = []          # quest ids the family has completed
-var record: Dictionary = {}   # quest id -> {"times": int, "gen": generation of the last turn-in}
+var record: Dictionary = {}   # quest id -> {"times": int, "gen": generation of the last turn-in}; the made notices (GameNotices) by type
+var taken: Array = []         # made notices of the boards' present turn already ended (saved only when there are any)
 
 
 # ---------------------------------------------------------------- data
 
 static func def(id: String) -> Dictionary:
 	GameData.load_all()
+	if GameNotices.is_made(id):
+		return GameNotices.def(id)
 	for q in GameData.quests:
 		if q["id"] == id:
 			return q
-	return {}
+	return GameNotices.written_def(id)
 
 
 static func kind(q: Dictionary) -> String:
@@ -30,9 +41,14 @@ static func targets(q: Dictionary) -> Array:
 
 
 static func goal(q: Dictionary) -> int:
-	if kind(q) == "kill":
+	if kind(q) in ["kill", "gather"]:
 		return maxi(1, int(q["objective"].get("count", 1)))
 	return 1
+
+
+## The town whose board pays for a quest: where it was taken up, or for a parcel or a traveller, where they were brought.
+static func pay_town(q: Dictionary) -> String:
+	return str(q["objective"]["target"]) if kind(q) in ["deliver", "escort"] else str(q["giver"])
 
 
 static func place_name(id: String) -> String:
@@ -137,6 +153,10 @@ func total_done() -> int:
 ## Heir level is not checked here (the board shows those notices as out of reach).
 func is_posted(d: GameDynasty, q: Dictionary) -> bool:
 	var id: String = q["id"]
+	if GameErrands.out_of_reach(d, q):
+		return false
+	if q.has("made"):
+		return not is_active(id) and id not in taken and id in GameNotices.ids(d, str(q["giver"]))
 	var req: Dictionary = q.get("requires", {})
 	var era := d.era_gen()
 	if is_active(id) or era < int(req.get("min_gen", 1)):
@@ -159,9 +179,14 @@ func is_posted(d: GameDynasty, q: Dictionary) -> bool:
 	return achievable(d, q)
 
 
-## Notices on `town`'s board right now.
+## Notices on `town`'s board right now: the written ones, then those made to order (GameNotices).
 func postings(d: GameDynasty, town: String) -> Array:
-	return GameData.quests.filter(func(q): return q["giver"] == town and is_posted(d, q))
+	return written(d, town) + GameNotices.posted(d, town)
+
+
+## The written ones alone (quests.json): what the autopilot reads, and what counts as news on the board.
+func written(d: GameDynasty, town: String) -> Array:
+	return (GameData.quests + GameNotices.written()).filter(func(q): return q["giver"] == town and is_posted(d, q))
 
 
 ## Why the heir cannot take up quest `id` here and now, or "" if they can.
@@ -197,17 +222,36 @@ func accept(d: GameDynasty, id: String) -> Array:
 	if (kind(q) == "flag" and d.flags.has(o.get("flag", ""))) or (kind(q) == "visit" and d.world.location == o.get("target", "")):
 		e["progress"] = 1
 		msgs.append(GameMessages.text("life", "already_done"))
+	msgs.append_array(GameErrands.begin(d, q, e))
 	for m in msgs:
 		d._say(m)
 	return msgs
+
+
+## The one way a quest leaves the house's log. `how` is PAID, FAILED, GIVEN_UP or LAPSED. A failed one goes up again only as one that had been done
+## would, and a made notice not at all.
+func close(d: GameDynasty, e: Dictionary, how: String) -> void:
+	var id := str(e["id"])
+	var q := def(id)
+	active.erase(e)
+	GameErrands.clear_up(d, q, e, how)
+	if how == PAID:
+		var key := GameNotices.log_key(id)
+		record[key] = {"times": times_done(key) + 1, "gen": d.gen}
+		if key not in done:
+			done.append(key)
+	elif how == FAILED and not GameNotices.is_made(id):
+		record[id] = {"times": times_done(id), "gen": d.gen}
+	if how != GIVEN_UP or GameErrands.is_errand(q):   # (a hunt given up may be taken up again; someone else has gone on the errand)
+		GameNotices.note_taken(d, id)
 
 
 func abandon(d: GameDynasty, id: String) -> Array:
 	var e := entry(id)
 	if e.is_empty():
 		return [GameMessages.text("life", "no_such_obligation")]
-	active.erase(e)
 	var q := def(id)
+	close(d, e, GIVEN_UP)
 	var msg := GameMessages.text("life", "gives_up", {"name": d.heir.name, "title": q.get("name", id), "place": place_name(q.get("giver", ""))})
 	d._say(msg)
 	var msgs: Array = [msg]
@@ -221,14 +265,12 @@ func turn_in(d: GameDynasty, id: String) -> Array:
 	if e.is_empty():
 		return [GameMessages.text("life", "no_such_obligation")]
 	var q := def(id)
+	GameErrands.settle(d)
 	if not is_complete(e):
 		return [GameMessages.text("life", "not_finished", {"title": q["name"]})]
-	if d.world.location != q["giver"]:
-		return [GameMessages.text("life", "paid_at_board", {"title": q["name"], "place": place_name(q["giver"])})]
-	active.erase(e)
-	record[id] = {"times": times_done(id) + 1, "gen": d.gen}
-	if id not in done:
-		done.append(id)
+	if d.world.location != pay_town(q):
+		return [GameMessages.text("life", "paid_at_board", {"title": q["name"], "place": place_name(pay_town(q))})]
+	close(d, e, PAID)
 	var r: Dictionary = q.get("reward", {})
 	var gold := reward_gold(d, q)
 	var xp := reward_xp(d, q)
@@ -270,7 +312,7 @@ static func _reward_item(d: GameDynasty, id: String) -> String:
 ## The hooks below journal at once, or append to `out` when the caller journals its own lines
 ## first (a travel or battle line must come before the quest it finished).
 func _complete_note(d: GameDynasty, q: Dictionary, out: Variant) -> void:
-	var line := GameMessages.text("life", "quest_done", {"title": q["name"], "place": place_name(q["giver"])})
+	var line := GameMessages.text("life", "quest_done", {"title": q["name"], "place": place_name(pay_town(q))})
 	if out is Array:
 		out.append(line)
 	else:
@@ -298,6 +340,8 @@ func on_arrive(d: GameDynasty, place_id: String, out: Variant = null) -> void:
 		if kind(q) == "visit" and q["objective"].get("target", "") == place_id and not is_complete(e):
 			e["progress"] = 1
 			_complete_note(d, q, out)
+	if not active.is_empty():
+		GameErrands.on_arrive(d, place_id, out)
 
 
 func on_flag(d: GameDynasty, flag: String, out: Variant = null) -> void:
@@ -313,8 +357,9 @@ func on_succession(d: GameDynasty, msgs: Array) -> void:
 	for e in active.duplicate():
 		var q := def(e["id"])
 		if not is_complete(e) and not achievable(d, q):
-			active.erase(e)
+			close(d, e, LAPSED)
 			msgs.append(GameMessages.text("life", "rotted", {"title": q["name"], "place": place_name(q["giver"])}))
+	GameErrands.on_succession(d, msgs)
 	if active.is_empty():
 		return
 	var names: Array = active.map(func(e): return GameMessages.text("life", "notice_at", {"title": def(e["id"])["name"], "place": place_name(def(e["id"])["giver"])}))
@@ -334,7 +379,7 @@ static func bot_tick(d: GameDynasty) -> void:
 		if qs.is_complete(e) and def(e["id"])["giver"] == town:
 			qs.turn_in(d, e["id"])
 	var trip := GameBot._legend_to_hunt(d)
-	for q in qs.postings(d, town):
+	for q in qs.written(d, town):
 		if not _bot_can_do(d, q, trip):
 			continue
 		if qs.active.size() >= int(GameData.bal("quest_max_active")):
@@ -381,7 +426,10 @@ static func _bot_can_do(d: GameDynasty, q: Dictionary, trip: Dictionary) -> bool
 # ---------------------------------------------------------------- save / load
 
 func to_dict() -> Dictionary:
-	return {"active": active, "done": done, "record": record}
+	var out := {"active": active, "done": done, "record": record}
+	if not taken.is_empty():
+		out["taken"] = taken
+	return out
 
 
 static func from_dict(v: Dictionary) -> GameQuests:
@@ -390,10 +438,13 @@ static func from_dict(v: Dictionary) -> GameQuests:
 		var id := str(e.get("id", ""))
 		if def(id).is_empty():
 			continue
-		q.active.append({"id": id, "progress": GameLoad.whole(e.get("progress", 0), 0, 0), "gen": GameLoad.whole(e.get("gen", 1), 1, 1), "by": str(e.get("by", ""))})
+		var clean := {"id": id, "progress": GameLoad.whole(e.get("progress", 0), 0, 0), "gen": GameLoad.whole(e.get("gen", 1), 1, 1), "by": str(e.get("by", ""))}
+		GameErrands.load_entry(e, def(id), clean)
+		q.active.append(clean)
 	for id in GameLoad.arr(v.get("done", [])):
 		if typeof(id) == TYPE_STRING:
 			q.done.append(id)
+	q.taken = GameNotices.load_taken(v.get("taken", []))
 	var rec := GameLoad.dict(v.get("record", {}))
 	for id in rec:
 		var r := GameLoad.dict(rec[id])

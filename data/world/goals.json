@@ -39,6 +39,9 @@
     "quest_hunt": {"label": "{title}: hunt {names}"},
     "quest_find": {"label": "{title}: find {names}"},
     "quest_visit": {"label": "{title}: go to {place}"},
+    "quest_fetch": {"label": "{title}: meet {who} in {place}"},
+    "quest_free": {"label": "{title}: free {who}"},
+    "quest_gather": {"label": "{title}: {have} of {count} {material}"},
     "landmark_use": {"label": "Search {name}"},
     "hunt_near": {"label": "Hunt the {name} nearby"}
   }

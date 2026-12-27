@@ -6,6 +6,8 @@ const Kit := preload("res://ui/play/ui_kit.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 
+const NARROW := 800.0   # a window narrower than this (in the text's own pixels) shows its two lists one under the other
+
 var dynasty: GameDynasty
 var on_change: Callable   # call after anything that changes the dynasty; the life screen refreshes
 
@@ -30,17 +32,23 @@ func _build(news: Array) -> void:
 	Kit.clear(body)
 	var d := dynasty
 	var qs := d.quests
+	GameErrands.settle(d, news)   # what the stores hold toward a notice, counted as it now is
 	var town := d.world.location
 	var max_active := int(GameData.bal("quest_max_active"))
-	body.add_child(Kit.label("Obligations %d / %d    Notices completed: %s (%d different)" % [qs.active.size(), max_active, GameText.num(qs.total_done()), qs.done.size()], 15, Kit.dim()))
+	body.add_child(_wrap("Obligations %d / %d    Notices completed: %s (%d different)" % [qs.active.size(), max_active, GameText.num(qs.total_done()), qs.done.size()], 15, Kit.dim()))
 	if not news.is_empty():
 		var n := Kit.label("\n".join(news), 14, Kit.good())
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_child(n)
-	var cols := HBoxContainer.new()
-	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var cols: Control
+	if get_viewport_rect().size.x < NARROW:   # large text or a small window: one list under the other, scrolled as one
+		cols = _scroll(body)
+		cols.set_meta("one", true)
+	else:
+		cols = HBoxContainer.new()
+		cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.add_child(cols)
 	cols.add_theme_constant_override("separation", 12)
-	body.add_child(cols)
 
 	var posted := _column(cols, "Posted in %s" % GameQuests.place_name(town))
 	var offers := qs.postings(d, town)
@@ -53,7 +61,7 @@ func _build(news: Array) -> void:
 	if qs.active.is_empty():
 		mine.add_child(_wrap("The house owes no one anything. Take down a notice to add it here; unfinished ones pass to the next heir.", 14, Kit.dim()))
 	# Rewards claimable here first, then other finished ones, then the rest.
-	var claim_here := func(e): return qs.is_complete(e) and GameQuests.def(e["id"])["giver"] == town
+	var claim_here := func(e): return qs.is_complete(e) and GameQuests.pay_town(GameQuests.def(e["id"])) == town
 	for e in qs.active.filter(claim_here):
 		_active_card(mine, e)
 	for e in qs.active.filter(func(e): return qs.is_complete(e) and not claim_here.call(e)):
@@ -62,7 +70,7 @@ func _build(news: Array) -> void:
 		_active_card(mine, e)
 	if not qs.done.is_empty():
 		mine.add_child(Kit.label("Completed", 16, Kit.ACCENT))
-		var names: Array = qs.done.map(func(id): return GameQuests.def(id).get("name", id) + (" x%s" % GameText.num(qs.times_done(id)) if qs.times_done(id) > 1 else ""))
+		var names: Array = qs.done.map(func(id): return GameNotices.log_name(id) + (" x%s" % GameText.num(qs.times_done(id)) if qs.times_done(id) > 1 else ""))
 		mine.add_child(_wrap(", ".join(names), 13, Kit.dim()))
 	_restore_scroll.call_deferred(keep)
 
@@ -84,10 +92,18 @@ func _column(parent: Control, title: String) -> VBoxContainer:
 	col.add_theme_constant_override("separation", 6)
 	parent.add_child(col)
 	col.add_child(Kit.label(title, 18, Kit.ACCENT))
+	if parent.has_meta("one"):
+		col.add_theme_constant_override("separation", 8)
+		return col
+	return _scroll(col)
+
+
+## A list that scrolls up and down in what room `parent` leaves it.
+func _scroll(parent: Control) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(scroll)
+	parent.add_child(scroll)
 	scrolls.append(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -117,6 +133,8 @@ func _card(list: VBoxContainer, q: Dictionary) -> VBoxContainer:
 	row.add_child(t)
 	if q.has("chain"):
 		row.add_child(Kit.label("Story", 13, Color("#c58fe8")))
+	elif GameErrands.is_errand(q):
+		row.add_child(Kit.label("Errand", 13, Kit.dim()))
 	elif q.get("repeatable", false):
 		row.add_child(Kit.label("Bounty", 13, Kit.dim()))
 	return v
@@ -128,6 +146,8 @@ func _offer_card(list: VBoxContainer, q: Dictionary) -> void:
 	v.add_child(Kit.label("Posted by %s" % q.get("poster", "the town"), 13, Kit.dim()))
 	v.add_child(_wrap(q.get("text", ""), 14, Kit.TEXT))
 	v.add_child(_wrap("Task: %s" % GameQuests.objective_text(q), 14, Kit.TEXT))
+	if GameErrands.is_errand(q):
+		v.add_child(_wrap(GameErrands.text("limit", {"n": int(q["objective"]["years"])}), 14, Kit.TEXT))
 	v.add_child(_wrap("Reward: %s" % GameQuests.reward_text(d, q), 14, Kit.good()))
 	var rival := GameRivals.quest_note(d, str(q["id"]))   # a rival house may be after the same notice
 	if rival != "":
@@ -159,7 +179,7 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 	v.add_child(row)
 	var task := _wrap(GameQuests.objective_text(q), 14, Kit.TEXT)
 	row.add_child(task)
-	if GameQuests.kind(q) == "kill":
+	if GameQuests.kind(q) in ["kill", "gather"]:
 		var pb := Kit.bar(Kit.good() if complete else Kit.ACCENT, goal, int(e["progress"]), Vector2(120, 14))
 		if PanelSkin.on(self):   # the segmented gold bar of the skin (full, and the count beside it, when the task is done)
 			UiSkin.dress_bar(pb, "load")
@@ -169,8 +189,11 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 		row.add_child(Kit.label("%d / %d" % [int(e["progress"]), goal], 14))
 	var by := "Taken up by %s in generation %s, from the board in %s." % [e["by"], GameText.num(int(e["gen"])), GameQuests.place_name(q["giver"])]
 	v.add_child(_wrap(by, 13, Kit.dim()))
+	var left := GameErrands.time_line(d, e)
+	if left != "":
+		v.add_child(_wrap("%s: %s." % [left, GameErrands.state_line(q, e)], 13, Kit.bad() if GameErrands.years_left(d, e) < 1 else Kit.TEXT))
 	v.add_child(_wrap("Reward: %s" % GameQuests.reward_text(d, q), 14, Kit.good()))
-	var here: bool = d.world.location == q["giver"]
+	var here: bool = d.world.location == GameQuests.pay_town(q)
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 10)
 	buttons.add_theme_constant_override("v_separation", 6)
@@ -179,6 +202,8 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 		var turn := PanelSkin.button(self, "Turn in", func(): _turn_in(id), Vector2(110, 32))
 		turn.disabled = not here
 		buttons.add_child(turn)
+	if GameErrands.is_errand(q) and (complete and not here or not complete and GameQuests.kind(q) != "gather"):
+		buttons.add_child(PanelSkin.button(self, "Pin on map", func(): _pin(id), Vector2(120, 32)))
 	if confirm_abandon == id:
 		buttons.add_child(PanelSkin.button(self, "Really abandon", func(): _abandon(id), Vector2(150, 32)))
 		buttons.add_child(PanelSkin.button(self, "Keep it", func(): confirm_abandon = ""; _build([]), Vector2(100, 32)))
@@ -186,7 +211,7 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 		buttons.add_child(PanelSkin.button(self, "Abandon", func(): confirm_abandon = id; _build([]), Vector2(110, 32)))
 	var state := ""
 	if complete:
-		state = "Done. Claim the reward here." if here else "Done. Report to the board in %s." % GameQuests.place_name(q["giver"])
+		state = "Done. Claim the reward here." if here else "Done. Report to the board in %s." % GameQuests.place_name(GameQuests.pay_town(q))
 	if confirm_abandon == id and not complete and GameTownMemory.abandon_line(d, id) != "":
 		v.add_child(_wrap(GameTownMemory.abandon_line(d, id), 13, Kit.bad()))
 	var s := Kit.label(state, 13, Kit.good())
@@ -205,6 +230,12 @@ func _turn_in(id: String) -> void:
 	_act(msgs)
 
 
+## Pins on the map where an errand leads now: the town that pays or waits, or the place someone is held.
+func _pin(id: String) -> void:
+	var at := GameQuestRoad.pin(dynasty, id)
+	_act([] if at == "" else ["Pinned on the map: %s." % at])
+
+
 func _abandon(id: String) -> void:
 	confirm_abandon = ""
 	_act(dynasty.quests.abandon(dynasty, id))
@@ -221,7 +252,7 @@ static func summary_lines(d: GameDynasty) -> Array:
 	var out: Array = []
 	for e in d.quests.active:
 		var q := GameQuests.def(e["id"])
-		var giver := GameQuests.place_name(q["giver"])
+		var giver := GameQuests.place_name(GameQuests.pay_town(q))
 		if d.quests.is_complete(e):
 			out.append("%s: done, report to %s" % [q["name"], giver])
 			continue
@@ -230,6 +261,8 @@ static func summary_lines(d: GameDynasty) -> Array:
 				out.append("%s %d/%d (%s)" % [q["name"], int(e["progress"]), GameQuests.goal(q), giver])
 			"visit":
 				out.append("%s: go to %s (%s)" % [q["name"], GameQuests.place_name(q["objective"]["target"]), giver])
+			"deliver", "escort", "gather", "rescue":
+				out.append("%s: %s. %s" % [q["name"], GameErrands.state_line(q, e), GameErrands.time_line(d, e)])
 			_:
 				out.append("%s: waiting (%s)" % [q["name"], giver])
 	return out
