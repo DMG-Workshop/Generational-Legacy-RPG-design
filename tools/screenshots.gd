@@ -453,10 +453,6 @@ func _shoot(shot: Array) -> Image:
 	if app != null:
 		app.queue_free()
 		await _frames(2)
-	# Nobody's way about town is known yet, as in a game just opened: a mark on the map stands at a person's door until it is, so a picture would hang on
-	# the pictures drawn before it.
-	GameVillagers._trips = {}
-	load("res://ui/play/sandbox_screen.gd")._trips_warm = {}
 	app = GameApp.new()
 	root.add_child(app)
 	await _frames(3)
@@ -728,6 +724,12 @@ func _game() -> void:
 	d.journal.clear()
 	d.heir.equipment["weapon"] = "steel_sword"
 	d.heir.equipment["armor"] = "chainmail"
+	# Those of the towns with a quest for the heir: their ways about town are worked out now, whatever was drawn before. In play that takes some frames, and
+	# a mark on the minimap stands at the person's door until it is done.
+	for town in GameNotices.towns():
+		for id in GameNpcQuests.ids(d, str(town)):
+			var asker := GameNpcQuests.find(GameNpcQuests.npc_of(id))
+			GameVillagers.trip_of(d, asker["b"], asker["i"])
 
 
 ## The host has come down the road to the gate nearest the heir and the watch is at blows with it (GameTownGuard).
@@ -1681,8 +1683,10 @@ func _open_world(what: String) -> void:
 			d.kingdom_gen = GameKingdom.CURRENT
 			spot = Vector2i(int(p["x"]), int(p["z"])) + Vector2i(0, 3)
 	d.world.visit("hearthmere")
+	Engine.time_scale = 0.0   # (the world's clock waits for these frames: someone on the way to work would stand further on by however long they took)
 	app.show_sandbox()
 	await _frames(3)
+	Engine.time_scale = 1.0
 	var scr: Control = app.current
 	scr.set_process(false)   # nothing moves: the picture is the same every time
 	d.world_seconds = 0.0   # (the few frames above ran the world clock a little: the status line shows the time)
