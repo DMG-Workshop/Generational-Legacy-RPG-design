@@ -101,6 +101,8 @@ static func dress(n: Node) -> void:
 		return
 	if n is Button:
 		if n.has_meta("tap_base") and not n.has_meta("skin_keep") and not _in_strip(n) and (face_of(n) != null or _under_meta(n, BUTTONS_META)):
+			if small(n):   # (a row of commands has no width to spare on a small screen)
+				n.set_meta(UiSkin.PLAIN_META, true)
 			UiSkin.dress_button(n, "parch")
 		return
 	var face := face_of(n)

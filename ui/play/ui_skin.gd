@@ -63,6 +63,7 @@ static func piece(name: String) -> Dictionary:
 	return data()["pieces"][name]
 
 
+const PLAIN_META := "skin_plain_words"   # a control whose words stay in the engine's font, which is narrower than the pixel one
 const SCROLL_META := "scroll_window"   # a window that is a parchment scroll over the screen (Kit.scroll_sheet)
 
 
@@ -1292,7 +1293,7 @@ static func dress_font(c: Control, role: String, want: int = 0) -> bool:
 		want = c.get_theme_font_size("font_size")
 	var text: String = c.get("text") if (c is Button or c is Label) else ""
 	var s := font_size_for(role, want)
-	if s <= 0 or (c.has_meta("skin_unfit") and str(c.get_meta("skin_unfit")) == text):
+	if s <= 0 or c.has_meta(PLAIN_META) or (c.has_meta("skin_unfit") and str(c.get_meta("skin_unfit")) == text):
 		_take_back(c)
 		return false
 	if not c.has_meta("skin_pixel_font"):
