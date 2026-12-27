@@ -8,6 +8,7 @@ var dynasty: GameDynasty
 var who: Dictionary = {}
 var first := ""                 # what they said when the heir used them
 var on_say: Callable = Callable()   # called with each line, for the map's status line
+var on_done: Callable = Callable()   # called when a choice did something to be kept (GameFamilyHome)
 var body: VBoxContainer
 var _said: Label
 var _asked := {}
@@ -26,7 +27,7 @@ func _rebuild() -> void:
 		if c.has_meta("choice"):
 			body.remove_child(c)
 			c.queue_free()
-	for c in GameTalk.choices_of(who) + GameUndeadWelcome.talk_choices(dynasty, who):   # a gate guard may take the toll for the dead
+	for c in GameTalk.choices_of(who) + GameUndeadWelcome.talk_choices(dynasty, who) + GameFamilyHome.choices(dynasty, who):   # a gate guard may take the toll for the dead
 		var id := str(c["id"])
 		if _asked.has(id):
 			continue
@@ -45,4 +46,9 @@ func _ask(id: String) -> void:
 		_said.text = str(r["bare"])
 		if on_say.is_valid():
 			on_say.call(str(r["text"]))
+	if bool(r.get("changed", false)) and on_done.is_valid():
+		_asked.erase(id)   # (offered again as long as its own rules allow it)
+		on_done.call()
+		if dynasty.state != "life":
+			return
 	_rebuild()

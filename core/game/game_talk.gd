@@ -86,7 +86,8 @@ static func nearby(d: GameDynasty, x: float, z: float, hour: float, street: floa
 			"asleep": false, "dist": dist, "where": "gate" if str(w.get("gate", "")) != "" else "street"})
 	var night := GameDay.is_night(d)
 	var rect := Rect2i(floori(x) - 8, floori(z) - 8, 17, 17)
-	for b in GameTown.in_rect(rect):
+	for found in GameTown.in_rect(rect):
+		var b := GameFamilyHome.lived_in(d, found)   # (the family house with the heir's family in it)
 		if str(b["kind"]) == "family" or str(b["kind"]) == "board":
 			continue
 		var body := Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))
@@ -156,6 +157,8 @@ static func gate_name(g: Dictionary) -> String:
 static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 	if who.is_empty():
 		return {"ok": false, "text": "", "who": {}, "choices": []}
+	if GameFamilyHome.is_kin(who):   # one of the heir's own family
+		return GameFamilyHome.talk(d, who, hour)
 	var day := GameDay.day_number(d)
 	var block := int(floor(hour / float(setting("hour_block"))))
 	var base := [d.seed_value, "say", str(who["id"]), day, block]
@@ -237,6 +240,8 @@ static func choices_of(who: Dictionary) -> Array:
 ## (GameTrials.rumour), with its master and how far and which way it lies from the town, and notes it heard (GameTrials.hear: the one
 ## thing talking keeps; it marks the map and is not the way in).
 static func reply(d: GameDynasty, who: Dictionary, choice: String, hour: float) -> Dictionary:
+	if GameFamilyHome.is_kin(who):
+		return GameFamilyHome.reply(d, who, choice, hour)
 	if who.is_empty() or not data()["choices"].has(choice) or not any_choice(who, choice):
 		return {"ok": false, "text": ""}
 	var day := GameDay.day_number(d)
@@ -338,7 +343,9 @@ static func greeting(d: GameDynasty, tile: Vector2i, hour: float, seen: Dictiona
 		var vals := _vals(d, w)
 		var h := _h([d.seed_value, "call", str(w["id"]), day])
 		var bare := ""
-		if str(w["gate"]) != "":
+		if GameFamilyHome.is_kin(w):
+			bare = GameFamilyHome.call_line(d, w, h)
+		elif str(w["gate"]) != "":
 			bare = _variant("gate.call" if str(vals["dest"]) != "" else "gate.call_plain", h, vals)
 		else:
 			bare = _variant(call_group(d, str(w["job_id"])), h, vals)
@@ -347,8 +354,8 @@ static func greeting(d: GameDynasty, tile: Vector2i, hour: float, seen: Dictiona
 				bare = town_call
 		if bare == "":
 			continue
-		var offers := not choices_of(w).is_empty()
-		var line := text("format.call", {"job": str(w["job"]), "text": bare})
+		var offers := not (choices_of(w) + GameFamilyHome.choices(d, w)).is_empty()
+		var line := GameFamilyHome.text("format.call", {"name": str(w["job"]), "text": bare}) if GameFamilyHome.is_kin(w) else text("format.call", {"job": str(w["job"]), "text": bare})
 		if offers:
 			line += " " + text("hint.talk")
 		return {"who": w, "text": bare, "line": line, "offers": offers}

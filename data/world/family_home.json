@@ -1,0 +1,26 @@
+{
+  "note": "The heir's family where they live (core/game/game_family_home.gd, checked by tools/check_data.gd; their words are data/text/family_home.json). Who they are is read from the game's state, never written here. `settings`: `kin_most` brothers, sisters and kin shown at most; `babe_size` and `elder_size` are shares of a grown one's size, a child growing evenly from the first to 1; `unknown_share` how far grown a child is taken to be when its birth is not known; `noon` parts the day's two outings; `tries`, `round_stops`, `max_nodes` and `least_hours` bound the search for a way out; `think_tiles` how much further than what is drawn a way is looked for; `slot_hours` how long someone keeps a place indoors; `reach_inside` how near to talk in the house's rooms; `home_tiles` how near its door counts as home; `away_days` (days of the world's clock) away is a long time, and `back_days` they speak of it; `hurt_below` the share of health at which they say so; `nearly_years` before a child is grown that it says so; `news_most` and `self_most` things told in one answer; `label_tiles` how near a name is written over a head. `color` is the family's own colour for those names. `stages`: a child's stage by its share of the years to being grown. `days`: for each stage the morning's and the afternoon's outing, [place, how] or [] for none: `stand` keeps to a spot, `about` walks to and fro. `places`: the ring of tiles they keep to, round the house's door (yard) or the town's square. `halves`: out from (up to `spread` later) and home again. `bed`: to bed and up. `meals`: at table. `plan`: cells of the house seen with its roof lifted (a bed is two long). `rooms`: the rooms of the house's inside used for the same.",
+  "settings": {"kin_most": 3, "babe_size": 0.42, "elder_size": 0.97, "unknown_share": 0.5, "noon": 12.75, "tries": 4, "round_stops": 3, "max_nodes": 900, "least_hours": 0.75, "think_tiles": 24, "slot_hours": 2.5, "reach_inside": 1.6, "home_tiles": 14, "away_days": 7, "back_days": 1, "hurt_below": 0.4, "nearly_years": 2, "news_most": 2, "self_most": 2, "label_tiles": 9},
+  "color": "f0c869",
+  "stages": [{"id": "babe", "until": 0.12}, {"id": "small", "until": 0.34}, {"id": "child", "until": 0.67}, {"id": "youth", "until": 1.0}],
+  "days": {
+    "babe": [[], []],
+    "small": [["yard", "about"], []],
+    "child": [["yard", "about"], ["yard", "about"]],
+    "youth": [["yard", "stand"], ["square", "about"]],
+    "grown": [["yard", "about"], ["square", "stand"]],
+    "spouse": [["yard", "stand"], ["yard", "about"]],
+    "sibling": [["square", "stand"], ["yard", "stand"]],
+    "elder": [[], ["yard", "stand"]]
+  },
+  "places": {"yard": [2, 5], "square": [2, 6]},
+  "halves": [{"from": 7.75, "spread": 0.75, "back": 11.9}, {"from": 13.1, "spread": 0.75, "back": 17.9}],
+  "bed": {"young": [20, 7], "grown": [22, 6]},
+  "meals": [[7, 7.75], [12, 13], [18, 19.5]],
+  "plan": {
+    "beds": [[1, 1], [1, 2], [3, 1], [5, 1], [1, 4], [3, 4], [5, 4], [5, 2]],
+    "table": [[3, 2], [5, 2], [3, 3], [5, 3], [4, 2], [3, 4], [5, 4], [4, 4]],
+    "floor": [[2, 2], [6, 2], [2, 3], [5, 4], [6, 3], [3, 4], [1, 3], [4, 2], [2, 4], [5, 2]]
+  },
+  "rooms": {"beds": ["bedroom", "front_room"], "table": ["kitchen"], "floor": ["front_room", "kitchen"]}
+}
