@@ -464,7 +464,8 @@ func test_planned() -> void:
 		s.heir = b["door"]
 		var into := _into(b)
 		ok(not s.can_step(into.x, into.y)["ok"], "%s: the heir at the door of %s cannot walk into it" % [c[0], b["id"]])
-		ok(s.can_step(-into.x, -into.y)["ok"], "%s: and can walk away from it" % c[0])
+		# (straight off or along the street: a lane may have a house on its other side)
+		ok([-into, Vector2i(into.y, into.x), Vector2i(-into.y, -into.x)].any(func(v): return s.can_step(v.x, v.y)["ok"]), "%s: and can walk away from it" % c[0])
 		var service := str(b["kind"])
 		if service != "house":
 			ok(s.door_here() == (GameSpaces.house() if service == "family" else GameSpaces.root_id() + "/" + home + "/" + service), "%s: the heir at the door of the %s is at its door (%s)" % [c[0], service, s.door_here()])

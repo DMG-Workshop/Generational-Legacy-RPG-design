@@ -49,7 +49,7 @@ static func _p(key: String) -> float:
 
 static func _of(d: GameDynasty) -> Dictionary:
 	if d.town_alarm.is_empty():
-		d.town_alarm = {"who": {}, "foes": {}, "hurt": {}, "told": {}, "news": {}, "shouts": [], "town": {}, "seen_at": -INF, "danger_at": -INF}
+		d.town_alarm = {"who": {}, "foes": {}, "hurt": {}, "told": {}, "news": {}, "shouts": [], "bell": {}, "rung_at": -INF, "town": {}, "seen_at": -INF, "danger_at": -INF}
 	return d.town_alarm
 
 
@@ -64,6 +64,7 @@ static func settle(d: GameDynasty) -> void:
 		for k in ["who", "foes"]:
 			d.town_alarm[k] = {}
 		d.town_alarm["shouts"] = []
+		d.town_alarm["bell"] = {}
 
 
 # ---------------------------------------------------------------- what they mind, and where
@@ -342,6 +343,25 @@ static func take_shouts(d: GameDynasty) -> Array:
 	return out
 
 
+## The guard who calls has the town's bell rung, for the screen to take (`take_bell`): once for a creature that comes, not again within
+## `bell_seconds`.
+static func _ring(c: Dictionary, w: Dictionary) -> void:
+	var al: Dictionary = c["al"]
+	if float(c["at"]) - float(al["rung_at"]) < _g("bell_seconds") and float(c["at"]) >= float(al["rung_at"]):
+		return
+	al["rung_at"] = float(c["at"])
+	al["bell"] = {"x": float(w["x"]), "z": float(w["z"])}
+
+
+## The bell that has just been rung: {x, z (where the guard stood)}, once; {} for none.
+static func take_bell(d: GameDynasty) -> Dictionary:
+	if d.town_alarm.is_empty() or (d.town_alarm["bell"] as Dictionary).is_empty():
+		return {}
+	var out: Dictionary = d.town_alarm["bell"]
+	d.town_alarm["bell"] = {}
+	return out
+
+
 # ---------------------------------------------------------------- the creatures they are after
 
 static func _foes(c: Dictionary) -> void:
@@ -479,6 +499,7 @@ static func _guard(c: Dictionary, w: Dictionary) -> void:
 					f["called"] = true
 					_shout(c, w, "alarm.shout", str(f["id"]))
 					_call(c, w, f)
+					_ring(c, w)
 			else:
 				_face(w, _at(f))
 		"call":

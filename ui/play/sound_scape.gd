@@ -281,9 +281,11 @@ static func validate(snd: Dictionary) -> Array:
 		return bad
 	if float(f["gap"]) < 0.0 or float(f["gap"]) > 2.0 or float(f["alternate"]) < 0.0 or float(f["alternate"]) > 0.3:
 		bad.append("soundscape.json: footsteps gap must be 0 to 2 seconds and alternate 0 to 0.3")
-	for k in ["door_open", "door_close", "pickup", "coins", "spend", "equip", "level_up", "quest", "alert", "fight"]:
+	for k in ["door_open", "door_close", "pickup", "coins", "spend", "equip", "level_up", "quest", "alert", "fight", "bell"]:
 		if not cues.has(str(dat["world"].get(k, ""))):
 			bad.append("soundscape.json: world.%s is not a cue" % k)
+	if typeof(dat["world"].get("bell_far_db")) not in [TYPE_INT, TYPE_FLOAT] or float(dat["world"]["bell_far_db"]) > 0.0:
+		bad.append("soundscape.json: world.bell_far_db must be a number of decibels, 0 or less")
 	var s: Dictionary = dat["scape"]
 	for k in ["fight", "dungeon", "indoors", "town", "night", "default"]:
 		if not tracks.has(str(s.get(k, ""))):

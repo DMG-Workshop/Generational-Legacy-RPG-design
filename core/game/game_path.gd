@@ -37,7 +37,7 @@ static func key(c: Vector3i) -> String:
 
 
 ## The ground of a dynasty's world: the generated surface (cached), the cells dug at the mining `site`, and a built overlay (the dynasty's own `built` unless one is given).
-## The town gates are shut by night (GameWalls.shut_hours) and open by day; `gates_shut` (true or false) overrides that, which the villagers' daily trips use (they are home before the gates close).
+## The town gates are shut by night (but to a family the watch knows, GameWalls.let_by) and open by day; `gates_shut` (true or false) overrides that, which the villagers' daily trips use (they are home before the gates close).
 static func world_ground(d: GameDynasty, built: Variant = null, site: String = GameWorldGen.MINE_SITE, gates_shut: Variant = null) -> Dictionary:
 	var shut: bool = GameWalls.shut_now(d) if gates_shut == null else bool(gates_shut)
 	var memo := {}
@@ -52,7 +52,7 @@ static func world_ground(d: GameDynasty, built: Variant = null, site: String = G
 			var body := GameWorldGen.body_at(d.seed_value, x, z)
 			var water := GameWorldGen.is_water(body)   # sea, lake or river; a ford is shallow and walked
 			var node := GameWorldGen.node_at(d, x, z, biome, water)
-			info = {"h": h, "water": water, "ford": body == "ford", "biome": biome,"block": (not node.is_empty() and bool(data()["node_blocks"].get(str(node["kind"]), false)) and not GameWoods.is_down(d, x, z)) or GameTown.blocks(x, z) or GameWalls.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z) or (shut and GameWalls.shuts(x, z))}
+			info = {"h": h, "water": water, "ford": body == "ford", "biome": biome,"block": (not node.is_empty() and bool(data()["node_blocks"].get(str(node["kind"]), false)) and not GameWoods.is_down(d, x, z)) or GameTown.blocks(x, z) or GameWalls.blocks(x, z) or GameDungeonArt.blocks(x, z) or GameGates.blocks(d, x, z) or (shut and GameWalls.shuts(x, z) and (gates_shut != null or GameWalls.bars(d, x, z)))}
 		memo[k] = info
 		return info
 	return {"surface": surface, "dug": func(x: int, y: int, z: int) -> bool: return GameMine.is_dug(d, site, x, y, z), "built": d.built if built == null else built, "max_depth": int(GameMine.setting("max_depth"))}
@@ -475,8 +475,14 @@ static func new_cache() -> Dictionary:
 ## What the ground is now, as one number: changes when anything is built, taken down, damaged or dug.
 static func ground_stamp(d: GameDynasty) -> int:
 	if d.felled.is_empty():
-		return hash([d.built.hash(), d.mine.hash(), GameWalls.shut_now(d)])
-	return hash([d.built.hash(), d.mine.hash(), GameWalls.shut_now(d), GameWoods.stamp(d)])   # a felled tree no longer blocks
+		return hash([d.built.hash(), d.mine.hash(), _gates_stamp(d)])
+	return hash([d.built.hash(), d.mine.hash(), _gates_stamp(d), GameWoods.stamp(d)])   # a felled tree no longer blocks
+
+
+## The gates as the stamp has them: open, shut, or the town whose watch lets the family by.
+static func _gates_stamp(d: GameDynasty) -> Variant:
+	var by := GameWalls.let_by(d)
+	return by if by != "" else GameWalls.shut_now(d)
 
 
 ## Clears the cache if the ground has changed since it was filled.

@@ -18,8 +18,9 @@ const PATH := "res://data/world/town_plans.json"
 ## have it (tests/test_game_town_plans.gd pins a digest of each). 1: the first plans (gates on the side a road leaves by, a far town's mast
 ## by its square), as games founded from #292 to #297 have them; 2: gates where the roads cross the wall, no gate with no road on water,
 ## a far town's mast at one of `mast_spots`; 3: the towns as 2 lays them, and far roads that can be walked (GameFarPlaces.ROADS_GEN: the
-## far land along a new game's roads, not its towns, differs from a generation 2 save's).
-const CURRENT := 3
+## far land along a new game's roads, not its towns, differs from a generation 2 save's); 4: wall shapes by their `weight_4` where they have
+## one (more towns with square walls).
+const CURRENT := 4
 
 # what a cell of the plan's grid holds
 const OUT := 0       # outside the wall
@@ -201,15 +202,15 @@ static func _irange(seed_value: int, key: String, tag: String, span: Array) -> i
 	return lo + mini(int(_u(seed_value, key, tag) * float(hi - lo + 1)), hi - lo)
 
 
-static func _weighted(seed_value: int, key: String, tag: String, table: Dictionary) -> String:
+static func _weighted(seed_value: int, key: String, tag: String, table: Dictionary, by: String = "weight") -> String:
 	var names: Array = table.keys()
 	names.sort()
 	var total := 0.0
 	for n in names:
-		total += float(table[n]["weight"])
+		total += float(table[n].get(by, table[n]["weight"]))
 	var pick := _u(seed_value, key, tag) * total
 	for n in names:
-		pick -= float(table[n]["weight"])
+		pick -= float(table[n].get(by, table[n]["weight"]))
 		if pick < 0.0:
 			return str(n)
 	return str(names.back())
@@ -262,7 +263,7 @@ static func _attempt(seed_value: int, key: String, roads: Array, services: Array
 	var g := Grid.new()
 	g.setup(int(setting("extent")))
 	var style := _weighted(seed_value, key, "style", data()["styles"])
-	var shape := _weighted(seed_value, key, "shape", data()["shapes"])
+	var shape := _weighted(seed_value, key, "shape", data()["shapes"], "weight_4" if gen >= 4 else "weight")
 	if style == "high_street" and _u(seed_value, key, "oval") < 0.6:
 		shape = "oval"
 	if attempt >= int(setting("round_after")):   # a town still short of room after a few tries: the roomiest wall and street pattern
@@ -1904,6 +1905,8 @@ static func validate() -> Array:
 			if typeof(row) != TYPE_DICTIONARY or typeof(row.get("weight")) not in [TYPE_INT, TYPE_FLOAT]:
 				bad.append("town_plans.json: %s.%s needs a weight" % [kind, st])
 				continue
+			if row.has("weight_4") and (typeof(row["weight_4"]) not in [TYPE_INT, TYPE_FLOAT] or float(row["weight_4"]) <= 0.0):
+				bad.append("town_plans.json: %s.%s.weight_4 must be a number above 0" % [kind, st])
 			for f in known[st]:
 				var want: int = known[st][f]
 				var v: Variant = row.get(f)

@@ -34,6 +34,7 @@ const TalkPanel := preload("res://ui/play/talk_panel.gd")
 const PaneKit := preload("res://ui/play/pane_kit.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
 const StatusPane := preload("res://ui/play/status_pane.gd")
+const SoundScape := preload("res://ui/play/sound_scape.gd")
 const MinimapPane := preload("res://ui/play/minimap_pane.gd")
 const JournalPane := preload("res://ui/play/journal_pane.gd")
 const FigurePane := preload("res://ui/play/figure_pane.gd")
@@ -61,6 +62,7 @@ const MoveMarker := preload("res://ui/play/move_marker.gd")
 const WorldCamera := preload("res://ui/play/world_camera.gd")
 const World3DView := preload("res://ui/play/world3d_view.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const PLACE_SECONDS := 0.25   # how old the place line may grow while the heir stands (_place_now)
 const BAR := 56.0
 
 ## Someone near the heir took a step, for the sound to answer (drawing only; see Glide): `who` is how the screen names them, `kind` heir,
@@ -143,6 +145,11 @@ var _greet_wait := 0.0
 var _hover := {}          # the raider under the pointer (GameHomeGuard.figures), named over it while it is there
 var _pointer := Vector2(-1, -1)   # where the mouse last was over the map (this screen's own pixels)
 var _name_tag := {}       # what a click just named: {text, point (tiles), until (msec)}; drawn over it for a moment
+var _panes_due: Array = []   # panes still to be refreshed, one a frame (on the move)
+var _frame_from := 0         # when this frame's work began (Time.get_ticks_usec)
+var _place_at: Array = []    # where and when the place line was last worked out (_place_now), and what it said
+var _place_said := ""
+var _place_wait := 0.0
 var _hud_wait := 0.0       # seconds to the next refresh of the panes that show the heir and the ground
 var _use_when_there := false   # a double click on something out of reach: use it when the walk gets there
 var _chop_when_there := GameWorldGen.NOWHERE   # a tree chosen to fell out of reach: fell it when the walk beside it ends
@@ -284,6 +291,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var d: GameDynasty = app.dynasty
 	_frame_dt = delta
+	_frame_from = Time.get_ticks_usec()
 	if _fight != null:
 		return   # a fight is on over the map: it ends in _fight_over, even if the heir falls in it
 	if d.state != "life":
@@ -298,7 +306,14 @@ func _process(delta: float) -> void:
 		GoalView.update(d, sb)   # the goal arrow's goals, and the guided start's tip and first foe
 		GoalView.place_first_foe(d, sb)
 		GoalView.sync_tip(self, d, BAR + 6.0)
-		_refresh_panes()
+		if _walk_wait > 0.0 and _panes_due.is_empty():
+			_panes_due = _panes()   # (on the move: one a frame, so no frame has them all)
+		else:
+			_refresh_panes()
+	elif not _panes_due.is_empty():
+		var due: Variant = _panes_due.pop_front()
+		if is_instance_valid(due) and not (due as Control).is_queued_for_deletion():
+			_refresh_pane(due)
 	if _modal_open() or _pad_in_panel():
 		if in_3d() and _radial != null and (view3d.turning() or view3d.turns != camera.turns):
 			_sync_tiles()   # the view turns under the action ring; nothing in the world moves
@@ -376,6 +391,7 @@ func _process(delta: float) -> void:
 		_tick_wait += float(GameSandbox.setting("tick_seconds"))
 	for s in GameTownAlarm.take_shouts(app.dynasty):
 		_say(str(s["id"]), str(s["text"]))   # a guard calls the others, or somebody cries out
+	_hear_bell(GameTownAlarm.take_bell(app.dynasty))
 	_drop_news()
 	if RaidArt.ask(self, sb, _raid_answered):
 		return   # the raiders and the guards have met: the raid's event opens over the map
@@ -400,9 +416,10 @@ func _process(delta: float) -> void:
 	if inp["build"]:
 		_build()
 	_glide_frame(delta)
-	_refresh_status()
+	_refresh_status(true, stepped)
 	_update_camera(delta, stepped)
 	_sync_tiles()
+	_frame_from = 0
 	if sb.space == "world" and not in_3d():   # (the 2.5D view asks as it lists its figures)
 		_warm_trips(Vector2(sb.heir) + cam, (Vector2(size.x, size.y - BAR) / (2.0 * _cell()) + Vector2(3, 3)).length())
 	SpriteArt.begin_batch()
@@ -419,6 +436,15 @@ func _process(delta: float) -> void:
 func _raid_answered() -> void:
 	_save()
 	_refresh_status()
+
+
+## A town's alarm bell, fainter the further off it is rung.
+func _hear_bell(b: Dictionary) -> void:
+	if b.is_empty() or not "sound" in app or app.sound == null or not app.sound.has_method("fx"):
+		return
+	var w: Dictionary = SoundScape.data()["world"]
+	var far := Vector2(float(b["x"]), float(b["z"])).distance_to(sb.heir_point()) / float(GameTownAlarm.data()["view_tiles"])
+	app.sound.fx(str(w["bell"]), 1.0, float(w["bell_far_db"]) * clampf(far, 0.0, 1.0))
 
 
 ## What the ground's loot just told (GameDrops via the sandbox): each line is a toast, and a pickup the soundscape does not hear
@@ -1662,11 +1688,35 @@ func _refresh_panes() -> void:
 	_refresh_plate()
 	if turn_button != null:
 		turn_button.visible = wants_3d()
-	for c in get_children():
-		if c.has_meta("pane") and not c.is_queued_for_deletion() and c.has_method("refresh"):
-			if "view_way" in c:
-				c.view_way = view3d.looking() if in_3d() else Vector2.ZERO
-			c.refresh()
+	_panes_due.clear()
+	for c in _panes():
+		_refresh_pane(c)
+
+
+## The panes that show the heir and the ground, as they stand up.
+func _panes() -> Array:
+	return get_children().filter(func(c): return c.has_meta("pane") and not c.is_queued_for_deletion() and c.has_method("refresh"))
+
+
+func _refresh_pane(c: Control) -> void:
+	if "view_way" in c:
+		c.view_way = view3d.looking() if in_3d() else Vector2.ZERO
+	c.refresh()
+
+
+## The place line as the strip shows it from frame to frame: worked out where the heir stands when they have come to a new tile (the frame
+## after the step itself, which has enough to do), when something has been told, and every PLACE_SECONDS.
+func _place_now(stepped: bool) -> String:
+	var at := [sb.space, sb.storey(), sb.heir, sb.log.size()]
+	_place_wait -= _frame_dt
+	if at == _place_at and _place_wait > 0.0:
+		return _place_said
+	if stepped and _place_at.size() == 4 and _place_at[0] == at[0] and _place_at[1] == at[1]:
+		return _place_said
+	_place_at = at
+	_place_wait = PLACE_SECONDS
+	_place_said = sb.place_line()
+	return _place_said
 
 
 ## One of the family's panels over the map, as a modal: the world waits while it is open.
@@ -2037,7 +2087,7 @@ func _cell() -> float:
 	return float(setting("cell_px")) * zoom
 
 
-func _refresh_status() -> void:
+func _refresh_status(running_on: bool = false, stepped: bool = false) -> void:
 	if not app.dynasty.party.tree_news.is_empty():   # a companion has earned skill points: the journal tells it (the pane shows it next refresh)
 		GameSkillTree.announce_companions(app.dynasty)
 	var d: GameDynasty = app.dynasty
@@ -2046,7 +2096,9 @@ func _refresh_status() -> void:
 		var why := sb.build_check(build_kind, facing_dir.x, facing_dir.y)
 		var piece := str(GameBuild.pieces()[build_kind]["name"])
 		line = str(GameSandbox.data()["text"]["ready"]).format({"piece": piece}) if why == "" else why
-	var room := sb.place_line()
+	if not running_on:
+		_place_at = []   # (asked for: as it is now)
+	var room := _place_now(stepped)
 	if sb.storey() > 0:
 		line = room if line == "" else "%s %s" % [room, line]   # always say which storey the heir is on
 	elif room != "" and mode != "build":
@@ -2123,6 +2175,11 @@ func _update_camera(delta: float, stepped: bool) -> void:
 	camera.remember_zoom(zoom, not fingers.pinching())
 
 
+## What this frame has taken so far (ms); 0 outside one.
+func _spent() -> float:
+	return float(Time.get_ticks_usec() - _frame_from) / 1000.0 if _frame_from > 0 else 0.0
+
+
 ## Keeps the tile chunks of the view and puts them where the view is (the heir at the middle, the camera's offset, the zoom, the light).
 func _sync_tiles() -> void:
 	var d: GameDynasty = app.dynasty
@@ -2140,6 +2197,7 @@ func _sync_tiles() -> void:
 	tile_view.set_level(sb.build_level)
 	var whole := sb.landed != _landed_seen   # the heir was set down somewhere new: the screen is drawn whole before its first frame there
 	_landed_seen = sb.landed
+	tile_view.spent_ms = _spent()
 	tile_view.show_view(centre, area * 0.5 / cell + Vector2(1, 1), whole)
 	tile_view.set_heir(float(sb.heir.x) + 0.5, float(sb.heir.y) + 0.5)   # the lids of the family's houses lift as they come near
 	tile_view.place(Vector2.ZERO, area, centre, cell, light)
@@ -2189,6 +2247,7 @@ func _sync_3d(area: Vector2) -> bool:
 		sky.cloud = {} if cloud == null or sb.storey() != 0 else {"pos": cloud, "radius": GameSmoke.radius(), "puffs": int(GameSmoke.data()["puffs"]), "fade": GameSmoke.left(d) / float(GameSmoke.data()["seconds"])}
 		sky.prints = sb.prints
 		sky.now = d.world_seconds
+	view3d.spent_ms = _spent()
 	view3d.sync(Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) + camera.look_shown, _cell(), area, _frame_dt, look)
 	_turn_figures(view3d.quarter)
 	if dungeon and view3d.room != null:   # the dark and what is seen follow the heir's tile, the lamp where the heir is drawn
@@ -3215,7 +3274,10 @@ func _paint_tag_at(c: Control, at: Vector2, text: String) -> void:
 func _paint_wall(c: Control, p: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, dim: Color) -> void:
 	var heir := Vector2(float(sb.heir.x) + 0.5, float(sb.heir.y) + 0.5)
 	var place := str(p.get("place", ""))
-	WallPaint.paint(c, p, origin, area, centre, cell, dim, heir, GameWalls.shut_now(app.dynasty), _banner(GameWalls.banner_of(place)) if place != "" else Color.WHITE)
+	var shut := GameWalls.shut_now(app.dynasty)
+	if shut and p["kind"] == "leaf":   # (the watch has it open while the heir goes through)
+		shut = not WallPaint.is_gate(p, GameWalls.let_through(app.dynasty, heir.x, heir.y))
+	WallPaint.paint(c, p, origin, area, centre, cell, dim, heir, shut, _banner(GameWalls.banner_of(place)) if place != "" else Color.WHITE)
 	if place != "" and p["tower"]["gate"] != "" and KingdomArt.flies(app.dynasty, {"k": "jamb", "p": place}):   # a town of the house's: the family's banner over it
 		KingdomArt.paint(c, app.dynasty, WallPaint.tower_head(p, origin, area, centre, cell), Color(dim.r, dim.g, dim.b, WallPaint.fade(p, heir)), KingdomArt.grand(app.dynasty, {"p": place}))
 

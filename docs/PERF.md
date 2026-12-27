@@ -98,6 +98,22 @@ The usual frame costs the same or a little more: the work is spread over it, not
   (`_household`): one asking in Hearthmere takes 0.3 ms where it took 3.4. A town's alarm (`GameTownAlarm`) asks the same list, at most one time in
   `look_ticks` ticks and only with a hostile creature by the town, and leaves out those whose way is not known yet rather than wait for it.
 
+**Spread further** (the same ride, two or three runs each; ms a frame; "over" is how many of the 3,600 frames took longer than a sixtieth of a second):
+
+| View | | Median | p95 | p99 | Worst | Over |
+|---|---|---|---|---|---|---|
+| From above | before | 10.7, 10.7, 10.5 | 22, 22, 22 | 28, 27, 27 | 41, 39, 52 | 721, 794, 770 |
+| | after | 10.9, 11.1 | 19, 19 | 24, 24 | 35, 34 | 399, 441 |
+| 2.5D | before | 8.3, 8.5, 8.3 | 24, 24, 24 | 29, 30, 29 | 54, 53, 55 | 1205, 1209, 1192 |
+| | after | 12.0, 12.3 | 17, 18 | 19, 20 | 47, 44 | 189, 288 |
+
+- **The panes** were all refreshed in one frame, four times a second. On the move they take a frame each (`_panes_due`).
+- **The place line** (what is here, for the status strip) was worked out every frame, 2 to 8 ms of it in a wood or by water. It stands now until the heir is on
+  another tile, something is told, or a quarter of a second has gone, and is not worked out in the frame of the step itself (`_place_now`).
+- **The ground beyond the screen** took its whole share of a frame whatever else the frame had done. It gets what is left of it (`TileView.left_of`, never
+  less than `LEAST`), and in 2.5D the share is 8 ms where it was 14 (`world3d.json` `build_ms`): no chunk came late to the screen in any run.
+- What is left: the first time the heir comes to a water's edge it is told whether it is a lake or the sea (`GameSeaLanes.water_body`), about 30 ms, once a shore.
+
 `tests/test_game_gallop.gd` holds these in counts, not in time: reads a frame, cells a frame, looks a frame, no blank tile in the minimap on a ride, and
 the same creatures, ways and harbours as when done in one go.
 

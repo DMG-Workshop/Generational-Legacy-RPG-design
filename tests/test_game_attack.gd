@@ -167,10 +167,24 @@ func test_peaceful() -> void:
 
 
 func test_gate() -> void:
+	# from within, the watch lets the heir out to it (GameWalls.let_by); one outside as the gates shut cannot go in after it
+	var d0 := _fresh(23.5)
+	var s0 := _start(d0, -3)
+	s0.refresh()
+	s0.creatures = []
+	var out := _put(s0, "goblin", (_gate()["dir"] as Vector2i) * 7)
+	ok(GameWalls.shut_now(d0), "the gates are shut")
+	var went := s0.attack({"kind": "creature", "name": "Goblin", "id": "goblin", "uid": out["uid"]})
+	ok(bool(went["ok"]) and s0.route.any(func(t): return GameWalls.shuts(t.x, t.y)), "from within, the heir goes out by the gate after it (%s)" % went["text"])
 	var d := _fresh(23.5)
-	var sb := _start(d, -3)
-	var a := _put(sb, "goblin", (_gate()["dir"] as Vector2i) * 5)
-	ok(GameWalls.shut_now(d), "the gates are shut")
+	var sb := GameSandbox.start(d)
+	d.wicket = {}
+	sb.companions = []
+	sb.rest_until = INF
+	sb.creatures = []
+	sb.heir = (_gate()["centre"] as Vector2i) + (_gate()["dir"] as Vector2i) * 3
+	var a := _put(sb, "goblin", (_gate()["dir"] as Vector2i) * -6)
+	ok(GameWalls.shut_now(d) and GameWalls.let_by(d) == "", "the gates are shut, and the heir outside")
 	var r := sb.attack({"kind": "creature", "name": "Goblin", "id": "goblin", "uid": a["uid"]})
 	ok(not bool(r["ok"]) and str(r["text"]).contains("gates are shut"), "what is beyond them cannot be reached, and it says so (%s)" % r["text"])
 

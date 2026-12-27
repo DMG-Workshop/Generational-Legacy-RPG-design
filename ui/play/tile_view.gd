@@ -8,6 +8,7 @@
 class_name TileView
 extends Node2D
 
+const LEAST := 0.4       # the least part of its share the ground beyond the screen gets in a busy frame (left_of)
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const RenderOrigin := preload("res://ui/play/render_origin.gd")
 
@@ -28,6 +29,7 @@ var _pace := 0            # rows of the margin (and a fill a chunk) a frame read
 var _jumped := false      # the staged view is still filling the screen after such a jump
 var _reads := {}          # Vector2i chunk -> what the seed says of its tiles, read so far (_read_rows); let go once the chunk is filled or no longer wanted
 var _cleared := false   # set_interior dropped everything: the next show_view fills the screen whole (else it shows black where no chunk is yet)
+var spent_ms := 0.0      # what this frame has already taken before the view is shown (`left_of`)
 var waiting := 0          # chunks the last show_view wanted but left for later because of the budget
 var interior_id := ""     # the interior shown instead of the open world ("" shows the world)
 var interior := {}        # its cells, "x,z" -> floor, door, exit or wall (GameInterior.cells); nothing is drawn elsewhere
@@ -374,7 +376,7 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -
 		ms *= clampf(3.0 - 2.0 * near, 1.0, 3.0)   # (a gallop: it is seen within the second, so more of this frame now, the more the nearer it is, rather than a whole chunk in one then)
 	elif near < 0.5:
 		ms *= 2.0
-	var deadline := t0 + int(ms * 1000.0)
+	var deadline := t0 + int(left_of(ms, spent_ms) * 1000.0)
 	var n := int(settings()["chunk"])
 	var left := 0   # (a chunk's rows, the ring round it, and its layers)
 	for c in rest:
@@ -396,6 +398,12 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -
 		else:
 			waiting += 1   # (the rest of its rows, or its layers, next frame)
 		worked = true
+
+
+## What a frame gives to the ground beyond the screen: its share, less what the rest of the frame has already taken (a step, a creature come,
+## a pane), but always LEAST of it, so a run of busy frames still gets on. What is not done now is done in the lighter frames after.
+static func left_of(share: float, spent: float) -> float:
+	return maxf(share * LEAST, share - maxf(spent, 0.0))
 
 
 ## How many tiles a chunk lies beyond a view (centre and half-size in tiles); 0 when it touches it.
