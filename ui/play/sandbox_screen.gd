@@ -625,6 +625,20 @@ func _key(b: Node) -> void:
 		UiSkin.dress_button(b, "parch")
 
 
+## What the toasts keep clear of on a small screen (Toast._place), as rects of this screen: the tutorial's tip (no area for none), the
+## thumb's buttons, and the heir in the middle of the map (the choice ring up as well). {} where they lie over something else (a fight, a panel).
+func toast_clear() -> Dictionary:
+	if _fight != null or (_modal_open() and _radial == null):
+		return {}
+	var tip := get_node_or_null("TutorialTip") as Control
+	var at := Vector2(size.x * 0.5, BAR + (size.y - BAR) * 0.5)
+	return {
+		"tip": tip.get_rect() if tip != null and tip.visible else Rect2(),
+		"buttons": [actions, turn_button].filter(func(c): return c != null and c.visible).map(func(c): return (c as Control).get_rect()),
+		"heir": Rect2(at - Vector2(28.0, 40.0), Vector2(56.0, 60.0)),
+	}
+
+
 ## The text buttons of the bar, as a touch screen has them.
 func _old_buttons(bar: HBoxContainer) -> void:
 	bar.add_child(Kit.button("Menu", func(): _open_menu(), Vector2(88, BAR - 12)))
