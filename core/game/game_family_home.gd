@@ -35,7 +35,8 @@ static var _sig := 0
 static var _heir: GameHeir = null
 static var _known := false             # every way of the household is worked out
 static var _rooms: Dictionary = {}     # a use -> its cells in the house's own rooms
-static var searches := 0               # ways looked for (tests)
+static var _begun: Dictionary = {}     # the way being looked for: {id, attempt, stops, kept}
+static var searches := 0               # ways begun (tests)
 
 
 static func data() -> Dictionary:
@@ -247,6 +248,7 @@ static func house() -> Dictionary:
 		_town = all
 		_house = {}
 		_trips = {}
+		_begun = {}
 		_homes = {}
 		_known = false
 		for b in all:
@@ -261,8 +263,10 @@ static func house() -> Dictionary:
 static func home(d: GameDynasty, hour: float) -> Dictionary:
 	var b := house()
 	var who := people(d)
-	if b.is_empty() or who.is_empty():
-		return {}
+	return {} if b.is_empty() or who.is_empty() else _home(d, b, who, hour)
+
+
+static func _home(d: GameDynasty, b: Dictionary, who: Array, hour: float) -> Dictionary:
 	var half := 0 if hour < setting("noon") else 1
 	if not _homes.has(half):
 		var o := b.duplicate()
@@ -286,48 +290,66 @@ static func _key(d: GameDynasty, p: Dictionary, half: int) -> String:
 	return "%d|%s|%s|%d" % [d.seed_value, p["id"], p["stage"], half]
 
 
-## Works out one more way of the household's, if any is left. True once all are known.
+## Works on the household's ways out, one after another, looking at no more than `cells` cells of the ground in a call. True once all are known.
 static func warm(d: GameDynasty) -> bool:
-	if _known and not people(d).is_empty():
-		return _known
+	return _warm(d, people(d))
+
+
+static func _warm(d: GameDynasty, who: Array) -> bool:
+	if _known or who.is_empty():
+		return true
 	var b := house()
-	for p in people(d):
+	for p in who:
 		for half in 2:
 			var key := _key(d, p, half)
 			if not _trips.has(key):
-				_trips[key] = _trip(d, b, p, half)
-				_homes.erase(half)
+				var trip: Variant = _trip(d, b, p, half, key)
+				if trip != null:
+					_trips[key] = trip
+					_begun = {}
+					_homes.erase(half)
 				return false
 	_known = true
 	return true
 
 
-static func _trip(d: GameDynasty, b: Dictionary, p: Dictionary, half: int) -> Dictionary:
+## The way out and back of one of them for half the day, {} when they stay in, or null when it is not found out yet (`_begun` keeps how far
+## the search has come: it goes on from there, and finds what it would have found at once).
+static func _trip(d: GameDynasty, b: Dictionary, p: Dictionary, half: int, id: String) -> Variant:
 	var plan: Array = data()["days"][p["stage"]][half]
 	if plan.is_empty():
 		return {}
-	var id := _key(d, p, half)
 	var when: Dictionary = data()["halves"][half]
 	var leave := float(when["from"]) + float(_h([id, "leave"]) % 1000) / 1000.0 * float(when["spread"])
 	var speed := float(GameVillagers.data()["walk"]["tiles_per_hour"])
 	var about := str(plan[1]) == "about"
-	for attempt in int(setting("tries")):
-		var stops: Array = [b["door"]]
-		for k in (int(setting("round_stops")) if about else 1):
-			var t := _spot_out(d, b, str(plan[0]), [id, attempt, k])
-			if t != GameWorldGen.NOWHERE and t != stops.back():
-				stops.append(t)
-		if stops.size() < 2:
-			continue
-		searches += 1
-		var pts := GameVillagers.way_through(GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false), stops, int(setting("max_nodes")))
+	if _begun.get("id", "") != id:
+		_begun = {"id": id, "attempt": 0}
+	while int(_begun["attempt"]) < int(setting("tries")):
+		if not _begun.has("stops"):
+			var stops: Array = [b["door"]]
+			for k in (int(setting("round_stops")) if about else 1):
+				var t := _spot_out(d, b, str(plan[0]), [id, _begun["attempt"], k])
+				if t != GameWorldGen.NOWHERE and t != stops.back():
+					stops.append(t)
+			_begun["stops"] = stops
+			_begun["kept"] = {"ground": GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false), "legs": {}}
+			searches += 1
+		var pts: Array = []
+		if (_begun["stops"] as Array).size() > 1:
+			var got := GameVillagers.way_ahead(_begun["kept"], _begun["stops"], int(setting("max_nodes")), int(setting("cells")))
+			if not bool(got["done"]):
+				return null
+			pts = got["points"]
+		_begun["attempt"] = int(_begun["attempt"]) + 1
+		_begun.erase("stops")
 		var length := 0.0
 		for k in range(1, pts.size()):
 			length += (pts[k - 1] as Vector2).distance_to(pts[k])
 		var walk := length / speed
 		var hours := float(when["back"]) - leave - 2.0 * walk
 		if length <= 0.0 or hours < setting("least_hours"):
-			continue
+			return null   # (another place is tried next time)
 		var work := "patrol" if about else "field"   # (to and fro, or standing there: GameVillagers.along)
 		return {"leave": leave, "back": leave + walk + hours + GameVillagers.round_end(work, length, hours) / speed, "path": pts, "length": length, "walk": walk, "hours": hours, "work": work}
 	return {}
@@ -354,10 +376,13 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 	var out: Array = []
 	var b := house()
 	var here := Vector2(x, z)
-	if b.is_empty() or here.distance_to(Vector2(b["door"])) > radius + setting("think_tiles") or people(d).is_empty():
+	if b.is_empty() or here.distance_to(Vector2(b["door"])) > radius + setting("think_tiles"):
 		return out
-	warm(d)
-	var o := home(d, hour)
+	var who := people(d)
+	if who.is_empty():
+		return out
+	_warm(d, who)
+	var o := _home(d, b, who, hour)
 	for i in (o["people"] as Array).size():
 		var at := GameVillagers.outside(d, o, i, hour)
 		if at.is_empty() or here.distance_to(Vector2(float(at["x"]), float(at["z"]))) > radius + 2.0:
@@ -713,7 +738,7 @@ static func validate() -> Array:
 			bad.append("family_home.json: %s is missing" % k)
 	if not bad.is_empty():
 		return bad
-	for k in ["kin_most", "babe_size", "elder_size", "unknown_share", "noon", "tries", "round_stops", "max_nodes", "least_hours", "think_tiles", "slot_hours", "reach_inside", "home_tiles", "away_days", "back_days", "hurt_below",
+	for k in ["kin_most", "babe_size", "elder_size", "unknown_share", "noon", "tries", "round_stops", "max_nodes", "cells", "least_hours", "think_tiles", "slot_hours", "reach_inside", "home_tiles", "away_days", "back_days", "hurt_below",
 			"nearly_years", "news_most", "self_most", "label_tiles"]:
 		if not GameLoad.is_num(dat["settings"].get(k)) or float(dat["settings"][k]) <= 0.0:
 			bad.append("family_home.json: settings.%s is a number above 0" % k)

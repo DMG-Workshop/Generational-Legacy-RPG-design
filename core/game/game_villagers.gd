@@ -283,6 +283,17 @@ static func way_through(ground: Dictionary, stops: Array, max_nodes: int) -> Arr
 	return _route({"ground": ground, "legs": {}}, stops, max_nodes)
 
 
+## The same, looking at no more than `cells` cells a call: {done, points}. `kept` ({ground, legs: {}}) holds what was found so far.
+static func way_ahead(kept: Dictionary, stops: Array, max_nodes: int, cells: int) -> Dictionary:
+	_short = maxi(1, cells)
+	_put_off = false
+	var pts := _route(kept, stops, max_nodes)
+	var done := not _put_off
+	_short = -1
+	_put_off = false
+	return {"done": done, "points": pts}
+
+
 ## The points of the way through the `stops` (tiles; a way found by `GamePath` between each pair), or [] if one cannot be found, or
 ## (`_put_off`) not yet. `kept` holds the ground and the searches between the stops, begun or done.
 static func _route(kept: Dictionary, stops: Array, max_nodes: int) -> Array:

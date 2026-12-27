@@ -90,7 +90,7 @@ func _family(seed_value: int = 77) -> GameDynasty:
 
 
 func _warm(d: GameDynasty) -> void:
-	for i in 100:
+	for i in 5000:
 		if GameFamilyHome.warm(d):
 			return
 	ok(false, "the household's ways are all known in the end")
@@ -331,8 +331,16 @@ func test_costs() -> void:
 		GameFamilyHome.walkers_near(d, float(door.x) + 200.0, float(door.y), 40.0, 10.0)
 	ok(GameFamilyHome.searches == n and GameFamilyHome._trips.is_empty(), "nothing is worked out far from the house")
 	GameFamilyHome.walkers_near(d, float(door.x), float(door.y), 40.0, 10.0)
-	ok(GameFamilyHome._trips.size() == 1 and GameFamilyHome.searches - n <= int(GameFamilyHome.setting("tries")), "one way at a time near it")
+	ok(GameFamilyHome._trips.size() <= 1 and GameFamilyHome.searches - n == 1, "one way at a time near it")
 	_warm(d)
+	var trips := GameFamilyHome._trips.duplicate(true)
+	var cells: Variant = GameFamilyHome.data()["settings"]["cells"]
+	GameFamilyHome.data()["settings"]["cells"] = 100000
+	GameFamilyHome._trips.clear()
+	GameFamilyHome._sig = 0
+	_warm(d)
+	GameFamilyHome.data()["settings"]["cells"] = cells
+	ok(trips == GameFamilyHome._trips, "and a way found a little at a time is the way found at once")
 	n = GameFamilyHome.searches
 	for i in 50:
 		GameFamilyHome.walkers_near(d, float(door.x), float(door.y), 40.0, 8.0 + i * 0.2)
