@@ -20,6 +20,9 @@ const FIRST_PLANS := {5: 1554432082, 1234: 1955961087, 77: 1641745562}
 const SEEDED := {5: 1626242179, 1234: 254420955, 77: 877889192}
 # The same with world generation 2 (a new game's: nothing stands on the roads).
 const SEEDED_CLEAR := {5: 852651179, 1234: 223775957, 77: 71273369}
+# PLANNED, SEEDED and SEEDED_CLEAR hold for the towns of town_gen 2 and 3; these are the same three with those of town_gen 4 (more towns
+# square), taken when it came in ("DIGESTS 4" lines).
+const TOWNS_4 := {5: [2107671674, 462155577, 1836048225], 1234: [281315912, 1925663399, 1895018401], 77: [1787626957, 320251272, 1661119097]}
 
 var fails := 0
 var checks := 0
@@ -94,7 +97,7 @@ func test_locked() -> void:
 	for sd in [5, 1234, 77]:
 		GameSpatial.grid_from = was
 		GameWorldGen._invalidate_index()
-		var got := _home_digest(sd, 9, GameTownPlan.CURRENT)
+		var got := _home_digest(sd, 9, 3)
 		print("DIGEST PLANNED ", sd, " ", got)
 		if PLANNED.has(sd):
 			ok(got == int(PLANNED[sd]), "seed %d, towns laid out by the seed: every answer of the places is the same as when town plans came in (%d)" % [sd, got])
@@ -113,13 +116,17 @@ func test_locked() -> void:
 		ok(first == int(FIRST_PLANS[sd]), "seed %d, the first town plans (town_gen 1): every answer of the places is what it was when town plans came in (%d)" % [sd, first])
 	GameTownPlan.use(5, 0)
 	for sd in SEEDED:
-		var seeded := _home_digest(sd, 9, GameTownPlan.CURRENT, 1)
+		var seeded := _home_digest(sd, 9, 3, 1)
 		print("SEEDED DIGEST ", sd, " ", seeded)
 		ok(seeded == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): every answer of the places is what the index gave when it was made (%d)" % [sd, seeded])
 	for sd in SEEDED_CLEAR:
-		var cleared := _home_digest(sd, 9, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		var cleared := _home_digest(sd, 9, 3, GameWorldGen.WORLD_GEN)
 		print("SEEDED_CLEAR DIGEST ", sd, " ", cleared)
 		ok(cleared == int(SEEDED_CLEAR[sd]), "seed %d, world generation 2 (nothing on the roads): every answer of the places is what it was when the roads were cleared (%d)" % [sd, cleared])
+	for sd in TOWNS_4:
+		var now := [_home_digest(sd, 9, GameTownPlan.CURRENT), _home_digest(sd, 9, GameTownPlan.CURRENT, 1), _home_digest(sd, 9, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)]
+		print("DIGESTS 4 ", sd, " ", now)
+		ok(now == TOWNS_4[sd], "seed %d, with the towns of town generation 4: every answer of the places is what it was when it came in (%s)" % [sd, str(now)])
 	GameTownPlan.use(5, 0)
 
 

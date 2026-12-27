@@ -2912,6 +2912,34 @@ func _watch_built() -> void:
 
 # ---------------------------------------------------------------- the figures and the markers
 
+const TIE := 0.002   # tiles: figures less than this apart, front to back, stand in one plane and would show through each other at random
+
+## Sets figures that stand in one plane a hair apart along the way the camera looks (so they do not move on the screen): the heir in
+## front and left where they stand, the others behind by their names, so that the same one is over the other every frame and every run.
+func _part_ties() -> void:
+	var look := -camera.basis.z
+	var flat := Vector2(look.x, look.z).normalized()
+	var row: Array = []   # [how far from the camera over the ground, the heir last, key]
+	for key in sprites:
+		var s: Sprite3D = sprites[key]
+		if s.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			row.append([flat.dot(Vector2(s.position.x, s.position.z)), key == "heir", key])
+	row.sort()
+	var from := 0
+	for i in range(1, row.size() + 1):
+		if i < row.size() and float(row[i][0]) - float(row[i - 1][0]) < TIE:
+			continue
+		if i - from > 1:
+			var level := row.slice(from, i).map(func(r): return [r[1], r[2]])
+			level.sort()
+			for k in level.size() - 1:
+				var key: String = level[k][1]
+				(sprites[key] as Sprite3D).position += look * (TIE * (level.size() - 1 - k))
+				if ghosts.has(key):
+					(ghosts[key] as Sprite3D).position = (sprites[key] as Sprite3D).position
+		from = i
+
+
 ## The figures to draw this frame: [{key, tex, x, z, h (world units tall), w (wide), flip, tint, lift}]; each is a Sprite3D billboard
 ## (nearest filter, alpha cut to discard) standing on the ground at (x, z). Those not listed are taken away.
 func set_figures(list: Array) -> void:
@@ -2970,6 +2998,7 @@ func set_figures(list: Array) -> void:
 		if not seen.has(k) or not bool(sprites[k].get_meta("xray", false)):
 			(ghosts[k] as Sprite3D).queue_free()
 			ghosts.erase(k)
+	_part_ties()
 
 
 ## The see-through copy of a figure, drawn over whatever stands in front of it (no depth test), so the heir and the party show

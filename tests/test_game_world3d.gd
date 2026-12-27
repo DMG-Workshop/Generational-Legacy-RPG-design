@@ -281,6 +281,21 @@ func test_figures() -> void:
 	list[0].erase("xray")
 	v.set_figures(list.slice(0, 2))
 	ok(v.ghosts.is_empty(), "and its see-through copy with it when no longer asked")
+	# figures in one plane: the heir is the nearest to the camera, whatever the order they are listed in, and none moves on the screen
+	var level: Array = []
+	for key in ["c2", "heir", "c1"]:
+		level.append({"key": key, "tex": tex, "x": f.x, "z": f.y, "h": 2.0})
+	var look := -v.camera.basis.z
+	var seen: Array = []
+	for order in [level, [level[2], level[0], level[1]]]:
+		v.set_figures([])
+		v.set_figures(order)
+		var far: Array = ["c1", "c2", "heir"].map(func(k): return look.dot((v.sprites[k] as Sprite3D).position))
+		ok(far[0] - far[1] > 0.001 and far[1] - far[2] > 0.001, "of figures in one plane the heir is over the others, and those in a set order (%s)" % str(far))
+		var apart: Vector3 = (v.sprites["heir"] as Sprite3D).position - (v.sprites["c1"] as Sprite3D).position
+		ok(absf(apart.dot(v.camera.basis.x)) < 0.0001 and absf(apart.dot(v.camera.basis.y)) < 0.0001, "and none has moved on the screen")
+		seen.append(far)
+	ok(seen[0] == seen[1], "in whatever order they are listed")
 	var night := World3DView.figure_tint(Color.WHITE, {"light": 0.0, "tint": [0.3, 0.4, 0.8]})
 	ok(night.b > night.r and night.r < 1.0, "at night a figure takes the night's tint")
 	ok(World3DView.figure_tint(Color.WHITE, {"light": 1.0, "tint": [0.3, 0.4, 0.8]}) == Color.WHITE, "by day none")

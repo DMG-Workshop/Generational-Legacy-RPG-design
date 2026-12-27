@@ -39,6 +39,31 @@ const DIGESTS := {
 	"settlement of seed 303, 10 homes, wall": "1f7995ef980b", "settlement of seed 304, 2 homes, palisade": "434b0748a0ab", "settlement of seed 304, 2 homes, wall": "69d1ea0216d3",
 	"settlement of seed 304, 6 homes, palisade": "434b0748a0ab", "settlement of seed 304, 6 homes, wall": "69d1ea0216d3", "settlement of seed 304, 10 homes, palisade": "be3017000afb",
 	"settlement of seed 304, 10 homes, wall": "5898c36b0c74",
+	# the towns of town_gen 4, taken when it came in
+	"seed 77, town_gen 4": "c92c99dd49e1",
+	"seed 77 far 1, town_gen 4": "78faaf89af5a",
+	"seed 77 far 2, town_gen 4": "a90745f15cf3",
+	"seed 24, town_gen 4": "2e479d0f82db",
+	"seed 24 far 1, town_gen 4": "b15564a89f97",
+	"seed 24 far 2, town_gen 4": "55fc18999b4b",
+	"seed 14, town_gen 4": "bd45c9fa1818",
+	"seed 14 far 1, town_gen 4": "1de88c237f5b",
+	"seed 14 far 2, town_gen 4": "481918bd9cfc",
+	"seed 5, town_gen 4": "37af4e9d86d9",
+	"seed 5 far 1, town_gen 4": "fd95be37e802",
+	"seed 5 far 2, town_gen 4": "1100c94aa9cc",
+	"seed 7, town_gen 4": "0ad751a9a2b1",
+	"seed 7 far 1, town_gen 4": "15b0418c580d",
+	"seed 7 far 2, town_gen 4": "7955cfe5cda3",
+	"seed 41, town_gen 4": "90e6167c4b1d",
+	"seed 41 far 1, town_gen 4": "bb898b07ff24",
+	"seed 41 far 2, town_gen 4": "5f4d51df0661",
+	"seed 42, town_gen 4": "ddaacc2f2787",
+	"seed 42 far 1, town_gen 4": "429391db54f8",
+	"seed 42 far 2, town_gen 4": "95c43d8c46f1",
+	"seed 3, town_gen 4": "f0d54579cce4",
+	"seed 3 far 1, town_gen 4": "62d9a8c175ba",
+	"seed 3 far 2, town_gen 4": "ebf1a3bb5088",
 }
 
 var fails := 0
@@ -74,9 +99,10 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func _dyn(seed_value: int, old: bool = false) -> GameDynasty:
+func _dyn(seed_value: int, old: bool = false, town_gen: int = GameTownPlan.CURRENT) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.town_gen = town_gen
 	if old:
 		d.world_gen = 0
 		d.far_gen = 0
@@ -98,13 +124,19 @@ func test_old_save() -> void:
 	_mesh_checks("old save", "hearthmere")
 
 
+## The towns of town_gen 2 and 3 (saves keep them) and those of a new game.
 func test_home_and_far() -> void:
+	_home_and_far(3, "")
+	_home_and_far(GameTownPlan.CURRENT, ", town_gen %d" % GameTownPlan.CURRENT)
+
+
+func _home_and_far(town_gen: int, tail: String) -> void:
 	var far := 0
 	for sd in SEEDS:
-		var d := _dyn(sd)
+		var d := _dyn(sd, false, town_gen)
 		for place in GameWalls.walled():
 			_line_checks("seed %d" % sd, str(place))
-		_digest_check("seed %d" % sd, GameWalls.walled())
+		_digest_check("seed %d" % sd + tail, GameWalls.walled())
 		if sd == SEEDS[0]:
 			for place in GameWalls.walled():
 				_mesh_checks("seed %d" % sd, str(place))
@@ -124,7 +156,7 @@ func test_home_and_far() -> void:
 					continue
 				here.append(id)
 				_line_checks("seed %d far" % sd, id)
-				_digest_check("seed %d far %d" % [sd, here.size()], [id])
+				_digest_check("seed %d far %d" % [sd, here.size()] + tail, [id])
 				if far == 0:
 					_mesh_checks("seed %d far" % sd, id)
 				far += 1
