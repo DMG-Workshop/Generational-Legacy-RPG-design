@@ -355,6 +355,9 @@ func test_toggle() -> void:
 	sb.space = "tavern"
 	ok(not bool(GameSneak.toggle(sb)["ok"]) and not sb.sneaking, "not indoors")
 	sb.space = "world"
+	d.boat = {"kind": "cutter", "name": "Petrel", "aboard": true}
+	ok(sb.aboard() and not bool(GameSneak.toggle(sb)["ok"]) and not sb.sneaking, "not aboard a boat")
+	d.boat = {}
 	sb.sneaking = true
 	d.roster.append({"id": 991, "species": "horse", "name": "Dun", "stage": "adult", "mood": 90, "mounted": true})
 	if not GameMount.mounted(d).is_empty():

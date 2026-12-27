@@ -193,7 +193,7 @@ static func why_not(sb: GameSandbox) -> String:
 		return text("indoors", h)
 	if sb.storey() > 0:
 		return text("upstairs", h)
-	if GameBoat.aboard(d):
+	if sb.aboard():
 		return text("aboard", h)
 	return text("riding", h) if not GameMount.mounted(d).is_empty() else ""
 
