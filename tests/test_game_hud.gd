@@ -249,6 +249,7 @@ func test_hud() -> void:
 	ok("A test line of the journal." in journal_text, "the journal shows what was logged")
 	mini.refresh()
 	ok(mini._image.texture != null, "the minimap has its ground drawn")
+	ok(mini._dots.size.x > 0.0 and is_equal_approx(mini._dots.size.x, mini._dots.size.y) and (mini._dots.position + mini._dots.size * 0.5).is_equal_approx(mini._image.size * 0.5), "and what is marked over it has the same square: %s in %s" % [str(mini._dots.size), str(mini._image.size)])
 	# the map pin: a line in the status pane, the name and distance under the minimap, an arrow when it is out of the picture
 	ok(not (status.get("_pin") as Label).visible and not (mini.get("_pin_note") as Label).visible, "no pin: nothing is said of one")
 	GameTravel.set_pin(d, "kingshold")

@@ -181,9 +181,10 @@ func _ready() -> void:
 		_image.draw.connect(_edge)
 	_dots = Dots.new()
 	_dots.pane = self
-	_dots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_image.add_child(_dots)
+	_image.resized.connect(_fit)
+	_fit()
 	_note = Kit.label("", 13, Kit.dim())
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long place name wraps; it must not widen the pane past its corner
 	v.add_child(_note)
@@ -193,6 +194,13 @@ func _ready() -> void:
 	_pin_note.visible = false
 	v.add_child(_pin_note)
 	refresh()
+
+
+## What is drawn over the picture has the picture's own square, not the wider space it is centred in: a tile there is a tile here.
+func _fit() -> void:
+	var side := minf(_image.size.x, _image.size.y)
+	_dots.position = (_image.size - Vector2(side, side)) * 0.5
+	_dots.size = Vector2(side, side)
 
 
 ## The edge round the picture the ground is drawn in (the square the image is centred as).
