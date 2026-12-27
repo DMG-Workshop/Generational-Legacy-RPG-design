@@ -2,35 +2,69 @@
 ## afterwards, on a device where the system log cannot be reached. Unlike GameErrorLog (memory only, on when the player
 ## turns error reports on), this is installed at every start and always on. Each error is appended the moment it is
 ## logged, one line with its time, kind, what went wrong and where (GameErrorLog.line_for), plus any script backtrace.
-## The file is cut to its last half once it grows past `max_bytes`. Nothing is sent. Errors come from any thread, so the
+## The file is cut to its last half once it grows past `max_bytes`. Each start puts the last run's file aside (LAST_PATH, in place
+## of the one before it) and begins a new one, so an error report can carry what the run that closed badly wrote (`last_run`) and
+## never an older crash as if it were new. Nothing is sent. Errors come from any thread, so the
 ## writes are guarded. Native crashes (the graphics driver, the engine itself) are not script errors and do not appear.
 class_name GameErrorFile
 extends Logger
 
 const PATH := "user://crash_errors.txt"
+const LAST_PATH := "user://crash_errors_last.txt"   # what the run before this one wrote
+const START := "--- session start"
 
 static var _installed: GameErrorFile = null
 static var _mutex := Mutex.new()
 static var max_bytes := 200000
 
 
-## Starts writing errors to the file (once). Writes a line marking the start of this session.
+## Starts writing errors to the file (once): the last run's is put aside, and a line marks the start of this session.
 static func install() -> void:
 	if _installed == null:
+		rotate()
 		_installed = GameErrorFile.new()
 		OS.add_logger(_installed)
-		_append("--- session start %s" % Time.get_datetime_string_from_system())
+		_append("%s %s" % [START, Time.get_datetime_string_from_system()])
 
 
 static func installed() -> bool:
 	return _installed != null
 
 
+## Puts the file aside as the last run's, in place of the one there. With no file, the last run left nothing.
+static func rotate() -> void:
+	_mutex.lock()
+	if FileAccess.file_exists(LAST_PATH):
+		DirAccess.remove_absolute(LAST_PATH)
+	if FileAccess.file_exists(PATH):
+		DirAccess.rename_absolute(PATH, LAST_PATH)
+	_mutex.unlock()
+
+
+## The lines of this run, the oldest first, and those of the run before it; without the empty ones, and none when nothing was
+## written but the start. (A file from before each run had its own holds many runs: only the newest counts.)
+static func this_run() -> Array:
+	return _newest_run(text())
+
+
+static func last_run() -> Array:
+	return _newest_run(text(LAST_PATH))
+
+
+static func _newest_run(all: String) -> Array:
+	var lines: Array = []
+	for l in all.split("\n", false):
+		if l.begins_with(START):
+			lines.clear()
+		lines.append(l)
+	return [] if lines.size() == 1 and str(lines[0]).begins_with(START) else lines
+
+
 ## The whole file as text ("" when there is none).
-static func text() -> String:
-	if not FileAccess.file_exists(PATH):
+static func text(path: String = PATH) -> String:
+	if not FileAccess.file_exists(path):
 		return ""
-	var f := FileAccess.open(PATH, FileAccess.READ)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return ""
 	var s := f.get_as_text()
@@ -38,11 +72,12 @@ static func text() -> String:
 	return s
 
 
-## Deletes the file (tests, and a player who wants it gone).
+## Deletes the file and the last run's (tests, and a player who wants them gone).
 static func clear() -> void:
 	_mutex.lock()
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(PATH)
+	for path in [PATH, LAST_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 	_mutex.unlock()
 
 

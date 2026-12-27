@@ -1,7 +1,8 @@
 ## Error reports that carry a save (roadmap item 54). A report is made only when the player asks, and the game sends it
 ## nowhere: `to_text` turns it into one block of text ("GLER1:" and base64 of the gzipped JSON) to copy or save as a file.
 ## It holds the game's version, a few facts about the device (only the keys in data/ui/report.json `env_keys`, whatever
-## else the caller offers), the player's note, the last errors logged (GameErrorLog), the last lines of the journal and
+## else the caller offers), the player's note, the last errors logged (GameErrorLog), the newest lines of the error file (`crash`:
+## GameErrorFile, the run that closed badly and this one) with the player's folders and name taken out, the last lines of the journal and
 ## the save itself (`GameDynasty.to_save()`, a fight in progress included), so the house can be opened elsewhere and the
 ## problem met again. `from_text` reads one back, cleaned and checked like a backup: a block that is not ours, damaged,
 ## from a newer game, or whose save cannot be played is turned away with a reason and never crashes. Pure: building a
@@ -61,23 +62,41 @@ static func _line(s: String, limit: int) -> String:
 	return s.replace("\r", " ").replace("\n", " ").substr(0, limit)
 
 
-static func _lines(list: Variant, keep: int, limit: int) -> Array:
+## What the error file wrote, as a report keeps it: {last, now}, the run before when it closed badly and this one. Of each the newest
+## lines that fit in `max_crash_lines` and `max_crash_chars`. The screen shows exactly this before the player passes it on.
+static func crash_part(last: Variant, now: Variant, private: bool = true) -> Dictionary:
+	return {"last": _newest(last, private), "now": _newest(now, private)}
+
+
+static func _newest(list: Variant, private: bool) -> Array:
+	var src: Array = list if typeof(list) == TYPE_ARRAY else []
+	var lines := _lines(src.slice(maxi(0, src.size() - int(setting("max_crash_lines")))), int(setting("max_crash_lines")), int(setting("max_error_chars")), private)
+	var room := int(setting("max_crash_chars"))
+	var from := lines.size()
+	while from > 0 and room >= str(lines[from - 1]).length():
+		from -= 1
+		room -= str(lines[from]).length()
+	return lines.slice(from)
+
+
+static func _lines(list: Variant, keep: int, limit: int, private: bool = false) -> Array:
 	var out: Array = []
 	if typeof(list) != TYPE_ARRAY:
 		return out
 	for v in list:
 		if typeof(v) == TYPE_STRING:
-			out.append((v as String).substr(0, limit))
+			out.append((GamePrivacy.clean(v) if private else v as String).substr(0, limit))
 	return out.slice(maxi(0, out.size() - keep))
 
 
 ## A report on a dynasty (or on none, when the game could not even load one): {format, game, save_version, env, note,
-## errors, journal, save}. `errors` are lines of text, the newest last; only the last few are kept.
-static func build(d: GameDynasty, env: Dictionary = {}, errors: Array = [], note: String = "") -> Dictionary:
+## errors, crash, journal, save}. `errors` are lines of text, the newest last; only the last few are kept. `crash` is a `crash_part`.
+static func build(d: GameDynasty, env: Dictionary = {}, errors: Array = [], note: String = "", crash: Dictionary = {}) -> Dictionary:
 	var report := {
 		"format": FORMAT, "game": game_version(), "save_version": GameSaveVersion.CURRENT,
 		"env": clean_env(env), "note": note.substr(0, int(setting("max_note_chars"))),
-		"errors": _lines(errors, int(setting("max_errors")), int(setting("max_error_chars"))),
+		"errors": _lines(errors, int(setting("max_errors")), int(setting("max_error_chars")), true),
+		"crash": crash_part(crash.get("last"), crash.get("now")),
 		"journal": [], "save": null,
 	}
 	if d != null:
@@ -133,6 +152,7 @@ static func from_text(block: String) -> Dictionary:
 		"env": clean_env(src.get("env", {})),
 		"note": str(src["note"]).substr(0, int(setting("max_note_chars"))) if typeof(src.get("note")) == TYPE_STRING else "",
 		"errors": _lines(src.get("errors", []), int(setting("max_errors")), int(setting("max_error_chars"))),
+		"crash": _read_crash(src.get("crash")),
 		"journal": _lines(src.get("journal", []), int(setting("journal_lines")), int(setting("max_error_chars"))),
 		"save": null,
 	}
@@ -144,6 +164,12 @@ static func from_text(block: String) -> Dictionary:
 			return fail
 		report["save"] = save
 	return {"ok": true, "error": "", "report": report}
+
+
+## The error file's lines from a report read back (none in one from before it had them, or when they are damaged).
+static func _read_crash(v: Variant) -> Dictionary:
+	var c: Dictionary = v if typeof(v) == TYPE_DICTIONARY else {}
+	return crash_part(c.get("last"), c.get("now"), false)
 
 
 ## Why a report's save cannot be played, or "".
@@ -199,12 +225,12 @@ static func validate() -> Array:
 			bad.append("report.json: %s is missing" % k)
 	if not bad.is_empty():
 		return bad
-	for k in ["max_errors", "max_error_chars", "max_note_chars", "journal_lines", "max_env_chars"]:
+	for k in ["max_errors", "max_error_chars", "max_note_chars", "journal_lines", "max_env_chars", "max_crash_lines", "max_crash_chars"]:
 		if not dat["settings"].has(k) or int(dat["settings"][k]) < 1:
 			bad.append("report.json: settings.%s must be at least 1" % k)
 	if typeof(dat["env_keys"]) != TYPE_ARRAY or (dat["env_keys"] as Array).is_empty():
 		bad.append("report.json: env_keys must list what a report may keep about the device")
-	for k in ["holds", "never_sent", "not_a_report", "damaged", "incomplete", "too_new", "no_save", "bad_save", "summary"]:
+	for k in ["holds", "never_sent", "not_a_report", "damaged", "incomplete", "too_new", "no_save", "bad_save", "summary", "crash_last", "crash_last_none", "crash_now", "crash_none"]:
 		if not dat["text"].has(k):
 			bad.append("report.json: text.%s is missing" % k)
 	if dat["text"].has("holds") and (typeof(dat["text"]["holds"]) != TYPE_ARRAY or (dat["text"]["holds"] as Array).size() < 4):

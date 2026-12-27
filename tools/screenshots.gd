@@ -889,6 +889,7 @@ func _screen(what: String) -> void:
 					app.current.last_line = line
 					await _frames(2)
 		"report":
+			GameErrorFile.clear()   # what this machine's own runs wrote down is not in the picture
 			app.open_menu()
 			app.open_report()
 		"death":   # (look-only) the death summary shown before the succession: a slain heir with a house, an heirloom and a title
