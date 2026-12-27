@@ -12,6 +12,8 @@ const ANGLES := {"n": -90.0, "e": 0.0, "s": 90.0, "w": 180.0}
 const SOLID := ["wall", "tower", "jamb"]
 const BUILT_STOPS := ["wall"]   # the family's built pieces that stop a blow (line_clear); a door, floor, road or furniture does not
 
+const WICKET_FRESH := 0.02   # of a day: how old the note of where the heir is within a town by night may grow (note_wicket)
+const WICKET_NIGHT := 0.5    # of a day: longer than any night, shorter than from one to the next
 static var _cache: Dictionary = {}
 static var _built := false
 static var _tiles: Dictionary = {}    # place -> {"x,z": {k, s, i}}: k is wall, tower, jamb (the tower beside a passage) or gate; s the side of
@@ -215,6 +217,57 @@ static func shut_now(d: GameDynasty) -> bool:
 static func shuts(x: int, z: int) -> bool:
 	var r: Variant = _rec(x, z)
 	return r != null and str((r as Dictionary)["k"]) == "gate" and not bool((r as Dictionary).get("open", false))
+
+
+## The watch knows the family by night: a heir who is within a town after its gates have shut may be let out, and back in until morning
+## (one who comes to it from elsewhere waits outside). Kept in the save (GameDynasty.wicket: {place, at (the world's clock)}): called as
+## the heir moves and as the hours pass (GameSandbox), nothing by day.
+static func note_wicket(d: GameDynasty, t: Vector2i) -> void:
+	if not shut_now(d):
+		if not d.wicket.is_empty():
+			d.wicket = {}
+		return
+	var known := let_by(d)
+	if known != "" and d.world_seconds - float(d.wicket["at"]) < WICKET_FRESH * float(GameDay.setting("day_seconds")):
+		return
+	for place in ([known] if known != "" and inside(known, t) else walled() + _far.keys()):
+		if inside(str(place), t):
+			d.wicket = {"place": str(place), "at": d.world_seconds}
+			return
+
+
+## The town whose watch lets the family through tonight, "" for none.
+static func let_by(d: GameDynasty) -> String:
+	if d.wicket.is_empty() or not shut_now(d):
+		return ""
+	var since := d.world_seconds - float(d.wicket["at"])
+	return str(d.wicket["place"]) if since >= 0.0 and since < WICKET_NIGHT * float(GameDay.setting("day_seconds")) else ""   # (not last night's)
+
+
+## Whether a passage is shut to the family now: night, and no watch that knows them (`let_by`).
+static func bars(d: GameDynasty, x: int, z: int) -> bool:
+	return shut_now(d) and shuts(x, z) and not _lets(d, x, z)
+
+
+static func _lets(d: GameDynasty, x: int, z: int) -> bool:
+	var place := let_by(d)
+	return place != "" and inside(place, Vector2i(x, z))   # (its passages lie within the outline)
+
+
+## The gate drawn open by night because the heir is in it, or {}.
+static func let_through(d: GameDynasty, x: float, z: float) -> Dictionary:
+	var place := let_by(d)
+	if place == "":
+		return {}
+	var g := gate_near(x, z, 2.5)
+	return g if not g.is_empty() and str(g["place"]) == place else {}
+
+
+## The save's `wicket`, checked: anything corrupt is none.
+static func load_wicket(v: Variant) -> Dictionary:
+	if typeof(v) != TYPE_DICTIONARY or typeof(v.get("place")) != TYPE_STRING or typeof(v.get("at")) not in [TYPE_INT, TYPE_FLOAT]:
+		return {}
+	return {"place": str(v["place"]), "at": GameDay.load_seconds(v["at"])}
 
 
 ## Whether a tile stops a blow or a reach (not just a step): a wall or tower, or a gate's passage while the gates are shut. A tree does not

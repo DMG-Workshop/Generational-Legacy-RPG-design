@@ -81,6 +81,7 @@ var dungeon_marks: Dictionary = {}   # what the heir has opened, sprung, used or
 var noticed_traps: Dictionary = {}   # the traps seen on this dungeon visit, {"place:id": true} (GameDungeons.notice); runtime, never saved
 var raid_end: Dictionary = {}      # runtime only: how the last raid left to the home's defence came out ({kind, held}; GameRaids.defend), for the open world to show
 var town_alarm: Dictionary = {}    # runtime only: the guards and people of a town whom a hostile creature has stirred, and what they will say of it (GameTownAlarm)
+var wicket: Dictionary = {}    # the town whose watch lets the family through its shut gates tonight: {place, at} (GameWalls.note_wicket)
 var last_result: String = ""    # runtime only: how the last battle ended (victory, fled, defeat), for the sandbox
 var stores: Dictionary = {}     # materials and essences the family has gathered, and how many pieces it has made (see GameCraft); saved only when not empty
 var world: GameWorld
@@ -1255,6 +1256,8 @@ func to_dict() -> Dictionary:
 	}
 	if town_gen > 0:   # a game with planned towns (older saves have none: their towns are the authored ones)
 		out["town_gen"] = town_gen
+	if not wicket.is_empty():   # only by night, once the heir has been within a town's walls
+		out["wicket"] = wicket
 	if not roster.is_empty():   # only once something is found: older saves and fresh ones stay alike
 		out["roster"] = roster
 	if not undead.is_empty():   # only once a necromancer has raised one
@@ -1372,7 +1375,7 @@ static func load_world_gen(v: Variant) -> int:
 ## The saved town plans' generation, checked: none (an old save) or anything corrupt is 0, the authored towns; a number is held from 0 to
 ## GameTownPlan.CURRENT. A town_gen 1 save with a seeded home map (world_gen 1) was founded since #294, when the towns were laid out as
 ## generation 2 lays them (gates where the roads cross the wall): it is a generation 2 save. One with the authored home map was founded
-## from #292 on, and keeps the first plans. A generation 2 save stays 2 (its far roads as they were); new games are 3 (GameFarPlaces.ROADS_GEN).
+## from #292 on, and keeps the first plans. A generation 2 save stays 2 (its far roads as they were); one of 3 stays 3 (GameFarPlaces.ROADS_GEN: its roads walkable, fewer square walls); new games are 4.
 static func load_town_gen(v: Variant, world_gen_saved: int) -> int:
 	var g := GameLoad.whole(v, 0, 0, GameTownPlan.CURRENT)
 	if g == 1 and world_gen_saved >= 1:
@@ -1393,6 +1396,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.traffic_gen = GameTraffic.load_gen(d.get("traffic_gen"))
 	g.gear_gen = GameWear.load_gear_gen(d.get("gear_gen"))
 	g.far_gen = GameFarLand.load_gen(d.get("far_gen"))
+	g.wicket = GameWalls.load_wicket(d.get("wicket"))
 	GameWorldGen.sync(g)   # (before anything reads where the places are)
 	g.dynasty_name = GameLoad.text(d.get("dynasty_name"))
 	g.gen = GameLoad.whole(d.get("gen"), 1, 1, GameAges.max_generations())

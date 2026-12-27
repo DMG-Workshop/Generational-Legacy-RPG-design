@@ -22,7 +22,7 @@
     "upstairs": "wood",
     "snowing": "snow"
   },
-  "world": {"door_open": "door_open", "door_close": "door_close", "pickup": "pickup", "coins": "coins", "spend": "coins_spend", "equip": "equip", "level_up": "level_up", "quest": "quest_done", "alert": "alert", "fight": "alert_fight"},
+  "world": {"door_open": "door_open", "door_close": "door_close", "pickup": "pickup", "coins": "coins", "spend": "coins_spend", "equip": "equip", "level_up": "level_up", "quest": "quest_done", "alert": "alert", "fight": "alert_fight", "bell": "alarm_bell", "bell_far_db": -14.0},
   "scape": {
     "fight": "battle",
     "dungeon": "dungeon",
@@ -53,7 +53,7 @@
       "defeat": "Defeat", "death": "A heir dies", "saga_end": "The saga ends",
       "ui_open": "Pane opens", "ui_close": "Pane closes",
       "door_open": "Door opens", "door_close": "Door closes", "pickup": "Item picked up", "coins": "Coins", "coins_spend": "Coins spent",
-      "equip": "Gear equipped", "level_up": "Level up", "quest_done": "Quest complete", "alert": "A creature notices you", "alert_fight": "A creature attacks"
+      "equip": "Gear equipped", "level_up": "Level up", "quest_done": "Quest complete", "alert": "A creature notices you", "alert_fight": "A creature attacks", "alarm_bell": "The alarm bell rings"
     },
     "beds": {"rain": "Rain", "wind": "Wind", "snow_hush": "Snow falls", "fog_hum": "Fog", "night_crickets": "Crickets", "night_owls": "An owl", "town_murmur": "Voices murmur", "dungeon_drone": "A low hum", "dungeon_drip": "Dripping water"},
     "creature": "A creature cries out"

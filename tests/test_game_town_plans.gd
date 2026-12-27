@@ -47,6 +47,7 @@ func _run() -> void:
 	test_min_gates_by_water()
 	test_no_plan_mast()
 	test_generations_saved()
+	test_squares()
 	test_generations_pinned()
 	# The far towns again on a new game's far land (broader continents, land bridges).
 	far_gen = GameFarLand.CURRENT
@@ -718,7 +719,24 @@ const PLAN_DIGESTS := {
 	2: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "home_w2": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940", "far_f2": "362c164df6add2817a8a70a573b00940"},
 	# 3 lays the towns out as 2 does (only the far land along the far roads differs, GameFarPlaces.ROADS_GEN): the same digests
 	3: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "c45c042d1c4028531527a93ac91fef20", "home_w1": "19edbc914cd25727b669081753fa937f", "home_w2": "19edbc914cd25727b669081753fa937f", "far": "4b165077c167c1194a3def8299ab99f1", "far_f1": "362c164df6add2817a8a70a573b00940", "far_f2": "362c164df6add2817a8a70a573b00940"},
+	# 4: the wall shapes by `weight_4` (more square walls)
+	4: {"make": "9b828a46a3fb358a9219038d2df1bc7f", "home_w0": "05558222207af4c3e400c8cf9580ff54", "home_w1": "02d5baf24cead2cbcab1622b57ac0a96", "home_w2": "02d5baf24cead2cbcab1622b57ac0a96", "far": "6808031eb560366b940899b21f380fad", "far_f1": "6f867977cc37393dc2b70c51b1bb7d86", "far_f2": "6f867977cc37393dc2b70c51b1bb7d86"},
 }
+
+
+## More of a new game's towns have square walls than a town_gen 3 game's had, and those that had one keep it or not by the same keyed draw.
+func test_squares() -> void:
+	var share := {}
+	for gen in [3, 4]:
+		var n := 0
+		for sd in 40:
+			for k in 5:
+				var p := GameTownPlan.make(sd, "sq%d" % k, [10.0, 130.0, 250.0], [], false, false, [], Callable(), gen)
+				if str(p["shape"]) == "square":
+					n += 1
+		share[gen] = float(n) / 200.0
+	print("  square walls: %.0f%% of towns, %.0f%% before" % [share[4] * 100.0, share[3] * 100.0])
+	ok(share[4] >= 0.25 and share[4] <= 0.5 and share[4] >= share[3] * 1.6, "about a third of towns are square (%.2f; %.2f before)" % [share[4], share[3]])
 
 
 func test_generations_pinned() -> void:
@@ -735,26 +753,30 @@ func test_generations_pinned() -> void:
 	_dyn(5)
 
 
-## The saves: a new game is town_gen 3 (the towns as 2 lays them, and walkable far roads); a save founded with the first plans (town_gen 1, the authored home map: #292 to #294) keeps them,
+## The saves: a new game is town_gen 4 (more towns with square walls); 3 has the towns as 2 lays them, and walkable far roads; a save founded with the first plans (town_gen 1, the authored home map: #292 to #294) keeps them,
 ## its home towns and its far towns' masts exactly as #292 laid them out (taken from that code), and saves town_gen 1 again; a town_gen 1
 ## save with a home map laid out from the seed (founded since #294, when the towns were laid out as generation 2 lays them) is generation 2.
 func test_generations_saved() -> void:
-	ok(GameTownPlan.CURRENT == 3 and int(GameTownPlan.setting("version")) == GameTownPlan.CURRENT, "new games lay their towns out by the second plans, with walkable far roads (town_gen 3)")
+	ok(GameTownPlan.CURRENT == 4 and int(GameTownPlan.setting("version")) == GameTownPlan.CURRENT, "new games lay their towns out with more square walls (town_gen 4)")
 	var d := _dyn(77)
 	var now := _digest()
 	var dict := d.to_dict()
-	ok(int(dict.get("town_gen", 0)) == 3, "a new game saves town_gen 3")
+	ok(int(dict.get("town_gen", 0)) == 4, "a new game saves town_gen 4")
 	var loads := []   # [saved town_gen, saved world_gen, the generation it loads as]: every generation is kept as it was saved
-	for c in [[null, 0, 0], [0, 1, 0], [1, 0, 1], [1, 1, 2], [2, 0, 2], [2, 1, 2], [3, 0, 3], [3, 1, 3], [4, 1, 3], ["x", 1, 0]]:
+	for c in [[null, 0, 0], [0, 1, 0], [1, 0, 1], [1, 1, 2], [2, 0, 2], [2, 1, 2], [3, 0, 3], [3, 1, 3], [4, 0, 4], [4, 1, 4], [5, 1, 4], ["x", 1, 0]]:
 		if GameDynasty.load_town_gen(c[0], int(c[1])) != int(c[2]):
 			loads.append(c)
-	ok(loads.is_empty(), "each town_gen loads as itself (0 to 3; a town_gen 1 save with a seeded home map as 2; one from the future as 3): %s" % str(loads))
+	ok(loads.is_empty(), "each town_gen loads as itself (0 to 4; a town_gen 1 save with a seeded home map as 2; one from the future as 4): %s" % str(loads))
+	dict["town_gen"] = 3
+	var third := GameDynasty.from_dict(dict)
+	var before := _digest()
+	ok(third.town_gen == 3 and GameTownPlan.gen_now() == 3 and int(third.to_dict().get("town_gen", 0)) == 3, "a town_gen 3 save keeps town_gen 3")
 	dict["town_gen"] = 2
 	var second := GameDynasty.from_dict(dict)
-	ok(second.town_gen == 2 and GameTownPlan.gen_now() == 2 and _digest() == now and int(second.to_dict().get("town_gen", 0)) == 2, "a town_gen 2 save keeps town_gen 2, its towns laid out as a new game's")
+	ok(second.town_gen == 2 and GameTownPlan.gen_now() == 2 and _digest() == before and int(second.to_dict().get("town_gen", 0)) == 2, "a town_gen 2 save keeps town_gen 2, its towns laid out as a town_gen 3 save's")
 	dict["town_gen"] = 1
 	var seeded := GameDynasty.from_dict(dict)
-	ok(seeded.town_gen == 2 and GameTownPlan.gen_now() == 2 and _digest() == now, "a town_gen 1 save on a home map laid out from the seed has the towns it was made with (town_gen %d)" % seeded.town_gen)
+	ok(seeded.town_gen == 2 and GameTownPlan.gen_now() == 2 and _digest() == before, "a town_gen 1 save on a home map laid out from the seed has the towns it was made with (town_gen %d)" % seeded.town_gen)
 	ok(int(seeded.to_dict().get("town_gen", 0)) == 2, "and saves them as town_gen 2")
 	dict.erase("world_gen")
 	var first := GameDynasty.from_dict(dict)

@@ -12,7 +12,7 @@
   "chunk": 16,
   "keep": 1,
   "builds_per_frame": 2,
-  "build_ms": 14.0,
+  "build_ms": 8.0,
   "screen_ms": 90.0,
   "first_depth": 4.0,
   "cache_chunks": 512,

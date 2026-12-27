@@ -35,6 +35,7 @@ func _run() -> void:
 	test_compass()
 	test_walk()
 	test_walk_shut_gate()
+	test_night_gate()
 	test_pin_clears()
 	print("travel tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -425,6 +426,68 @@ func test_walk_shut_gate() -> void:
 			break
 		steps += 1
 	ok(Vector2(s.heir - GameTravel.anchor_tile("hearthmere")).length() <= 2.0, "by day the walk goes through the gate to the anchor: %s" % str(s.heir))
+
+
+## By night the watch lets a heir who is within the town out by its shut gate, and in again until morning; nobody else, no creature, and
+## not one who comes to another town, or to this one the night after.
+func test_night_gate() -> void:
+	var s := _at("hearthmere")
+	var d := s.d
+	var day := float(GameDay.setting("day_seconds"))
+	var g: Dictionary = GameWalls.gates("hearthmere")[0]
+	var c: Vector2i = g["centre"]
+	d.world_seconds = day * 3.0
+	while not GameDay.is_night(d):
+		d.world_seconds += day / 48.0
+	var out: Vector2i = g["outer"]
+	# one who stands outside as night falls is a stranger
+	s.heir = out
+	s.creatures.clear()
+	s.refresh()
+	ok(GameWalls.let_by(d) == "" and GameWalls.bars(d, c.x, c.y), "outside at nightfall: the gate is shut to them")
+	ok(not s.set_route(c)["ok"] or s.route.is_empty() or s.route.back() != c, "and there is no way into it")
+	s.cancel_walk()
+	# within
+	s.heir = g["inner"]
+	s.refresh()
+	ok(GameWalls.let_by(d) == "hearthmere" and not GameWalls.bars(d, c.x, c.y), "within the wall: the watch will let them by")
+	ok(GameWalls.shut_now(d) and not GameBehaviour.ground_walkable(d, c.x, c.y, true, true), "the gates are shut all the same, and stop a creature")
+	var other: Vector2i = GameWalls.gates("brinehaven")[0]["centre"]
+	ok(GameWalls.bars(d, other.x, other.y), "another town's stay shut to them")
+	var stamp := GamePath.ground_stamp(d)
+	var said := 0
+	for leg in [out, g["inner"]]:
+		var r := s.set_route(leg)
+		ok(bool(r["ok"]) and s.route.size() <= 12, "a way through the gate (%d tiles)" % s.route.size())
+		var from := s.log.size()
+		var steps := 0
+		while not s.route.is_empty() and steps < 40:
+			s.walk_one()
+			steps += 1
+		ok(s.heir == leg, "walked: %s" % str(s.heir))
+		said += s.log.slice(from).filter(func(e): return str(e["kind"]) == "gate").size()
+	ok(said == 2, "the watch is told of once each way (%d)" % said)
+	ok(GamePath.ground_stamp(d) == stamp, "the ways found stand while nothing changes")
+	# far outside, a walk to the town goes in
+	s.heir = GameTravel.anchor_tile("hearthmere") + Vector2i(62, 0)
+	s.refresh()
+	s.walk_goal = GameTravel.anchor_tile("hearthmere")
+	s.walk_place = "hearthmere"
+	ok(GameTravel.walk_stop(s) == s.walk_goal, "a walk home the same night does not stop at the gate")
+	s.cancel_walk()
+	# the save keeps it, and what is corrupt is none
+	var saved := d.to_dict()
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	ok(GameWalls.let_by(back) == "hearthmere", "a save made outside is let in again")
+	for bad in [null, 3, "x", [], {"place": 4, "at": 1.0}, {"place": "hearthmere"}, {"at": 2.0}, {"place": "hearthmere", "at": "x"}]:
+		ok(GameWalls.load_wicket(bad).is_empty(), "a corrupt one is none: %s" % str(bad))
+	GameWorldGen.sync(d)
+	# not the night after, nor by day
+	d.world_seconds += day
+	ok(GameWalls.shut_now(d) and GameWalls.let_by(d) == "", "the night after they are a stranger again")
+	d.world_seconds += day * 0.5
+	s.refresh()
+	ok(d.wicket.is_empty() and not d.to_dict().has("wicket"), "and by day nothing is kept")
 
 
 func test_pin_clears() -> void:

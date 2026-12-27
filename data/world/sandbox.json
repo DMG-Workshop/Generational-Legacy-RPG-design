@@ -252,6 +252,7 @@
     "inside_at": "Inside {place}, {room}.",
     "inside_in": "Inside {place}.",
     "in_town": "In {place}.",
+    "let_through": "The watch opens the gate for {heir} and bars it again behind.",
     "open_ground": "Open ground."
   }
 }

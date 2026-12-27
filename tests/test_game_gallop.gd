@@ -8,6 +8,7 @@ extends SceneTree
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const TileView := preload("res://ui/play/tile_view.gd")
 const MinimapPane := preload("res://ui/play/minimap_pane.gd")
 const Ground := preload("res://ui/play/minimap_ground.gd")
 const FRAME := 1.0 / 60.0
@@ -50,6 +51,7 @@ func _run() -> void:
 	await process_frame
 	for view in ["top", "25d"]:
 		await test_ride(view)
+	await test_spread()
 	GraphicsSettings.set_world_view("top")
 	app.queue_free()
 	await process_frame
@@ -286,6 +288,43 @@ func test_harbours() -> void:
 
 ## A ride at full gallop, a sixtieth of a second a frame: every chunk the screen shows is there in every frame, the minimap reads no more than
 ## its share in any, and its picture is whole.
+## On the move no frame has all the panes to refresh, the place line is not worked out in the frame of a step nor over again in each
+## frame, and the ground beyond the screen gets less of a frame that has had much to do. Standing, all is as it was.
+func test_spread() -> void:
+	ok(TileView.left_of(10.0, 0.0) == 10.0 and TileView.left_of(10.0, 3.0) == 7.0, "a light frame gives the margin its share, a busier one what is left")
+	ok(is_equal_approx(TileView.left_of(10.0, 50.0), 10.0 * TileView.LEAST) and TileView.LEAST > 0.0, "and always some")
+	GraphicsSettings.set_world_view("top")
+	app.show_sandbox()
+	var scr: Control = app.current
+	scr.set_process(false)
+	scr._process(0.016)
+	var panes: Array = scr._panes()
+	ok(panes.size() >= 3, "the panes stand (%d)" % panes.size())
+	scr._walk_wait = 0.1
+	scr._hud_wait = 0.0
+	scr._process(0.001)
+	ok(scr._panes_due.size() == panes.size(), "walking: they wait their turn")
+	for i in panes.size():
+		scr._process(0.001)
+		ok(scr._panes_due.size() == panes.size() - 1 - i, "one a frame")
+	scr._walk_wait = 0.0
+	scr._hud_wait = 0.0
+	scr._process(0.001)
+	ok(scr._panes_due.is_empty(), "standing: all at once")
+	scr._place_said = "kept"
+	ok(scr._place_now(false) == "kept", "the place line stands from frame to frame")
+	scr.sb.heir += Vector2i(1, 0)
+	ok(scr._place_now(true) == "kept", "it is not worked out in the frame of a step")
+	ok(scr._place_now(false) == scr.sb.place_line(), "but in the next")
+	scr._place_said = "kept"
+	scr._place_wait = 0.0
+	ok(scr._place_now(false) == scr.sb.place_line(), "and now and then while they stand")
+	scr._place_said = "kept"
+	scr._refresh_status()
+	ok(scr._place_said == scr.sb.place_line(), "asked for, it is as it is now")
+	await process_frame
+
+
 func test_ride(view: String) -> void:
 	GraphicsSettings.set_world_view(view)
 	app.new_game("Tess", "warrior", "faetouched", 77, "human", GameSex.MALE, "", {}, false, {}, {"peaceful": true})

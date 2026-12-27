@@ -61,6 +61,7 @@
     "quest_done": {"wave": "sine", "notes": [67, 67, 72, 76, [72, 79, 84], [72, 79, 84]], "step": 0.15, "attack": 0.01, "release": 0.13, "volume": 0.55},
     "alert": {"wave": "square", "notes": [76, 81], "step": 0.07, "attack": 0.003, "release": 0.06, "volume": 0.28, "slide": 2},
     "alert_fight": {"wave": "saw", "notes": [52, 59, 64, 71], "step": 0.07, "attack": 0.004, "release": 0.06, "volume": 0.4},
+    "alarm_bell": {"wave": "triangle", "notes": [[74, 86, 93], [74, 86, 93], [74, 86, 93], [74, 86, 93], [74, 86, 93]], "step": 0.36, "attack": 0.002, "release": 0.34, "volume": 0.5},
     "step_grass": {"wave": "noise", "notes": [60], "step": 0.09, "attack": 0.01, "release": 0.075, "volume": 0.28, "lowpass": 0.25},
     "step_sand": {"wave": "noise", "notes": [60], "step": 0.12, "attack": 0.04, "release": 0.07, "volume": 0.28, "lowpass": 0.4},
     "step_snow": {"wave": "noise", "notes": [60, 60], "step": 0.045, "attack": 0.004, "release": 0.04, "volume": 0.3, "lowpass": 0.3},

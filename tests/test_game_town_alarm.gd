@@ -39,7 +39,7 @@ func _run() -> void:
 	UiSettings.set_access("reduced_motion", true)   # (the view turns at once)
 	UiSettings.force_touch = 0
 	root.size = Vector2i(1280, 720)
-	for t in ["test_data", "test_guard_states", "test_beaten", "test_rule", "test_leash", "test_limits", "test_left_alone", "test_walls", "test_fetched", "test_gives_way", "test_heir_fight", "test_folk", "test_folk_turn", "test_words", "test_watch", "test_far_town", "test_settlement", "test_costs", "test_along"]:
+	for t in ["test_data", "test_guard_states", "test_beaten", "test_rule", "test_leash", "test_limits", "test_left_alone", "test_walls", "test_fetched", "test_bell", "test_gives_way", "test_heir_fight", "test_folk", "test_folk_turn", "test_words", "test_watch", "test_far_town", "test_settlement", "test_costs", "test_along"]:
 		call(t)
 	for view in ["top", "25d"]:
 		await test_screen(view)
@@ -339,6 +339,33 @@ func test_left_alone() -> void:
 	_quiet(sb, "a creature in the wilds")
 
 
+## The first guard to call has the bell rung: once for what comes, not again until `bell_seconds` have gone.
+func test_bell() -> void:
+	var g := _gate()
+	var d := _fresh()
+	var sb := _start(d)
+	sb.heir = (g["centre"] as Vector2i) - (g["dir"] as Vector2i) * 3
+	ok(GameTownAlarm.take_bell(d).is_empty(), "no bell with nothing about")
+	_put(sb, "wolf", _before(g, 5))
+	var rung: Array = []
+	for i in 40:
+		_tick(sb)
+		var b := GameTownAlarm.take_bell(d)
+		if not b.is_empty():
+			rung.append(b)
+			ok(not _who(d, "guard", "call").is_empty(), "it is rung as a guard calls")
+	ok(rung.size() == 1, "one wolf, one bell (%d)" % rung.size())
+	if rung.is_empty():
+		return
+	ok(Vector2(float(rung[0]["x"]), float(rung[0]["z"])).distance_to(_before(g, 0)) < 15.0, "by the gate it came to")
+	var c := {"al": d.town_alarm, "at": float(d.town_alarm["rung_at"]) + 1.0}
+	GameTownAlarm._ring(c, {"x": 1.0, "z": 1.0})
+	ok(GameTownAlarm.take_bell(d).is_empty(), "another call a moment later rings none")
+	c["at"] = float(d.town_alarm["rung_at"]) + float(GameTownAlarm.data()["guards"]["bell_seconds"])
+	GameTownAlarm._ring(c, {"x": 1.0, "z": 1.0})
+	ok(not GameTownAlarm.take_bell(d).is_empty() and GameTownAlarm.take_bell(d).is_empty(), "one after that does, and is heard once")
+
+
 ## A wall is not seen through, and a gate is, open or shut (its guards have a spyhole and a wicket): by night too they go out to what prowls there.
 func test_walls() -> void:
 	var g := _gate()
@@ -471,6 +498,17 @@ func _walker(d: GameDynasty, sb: GameSandbox) -> Dictionary:
 	return {}
 
 
+## Open ground three and a half tiles from somebody, in plain view of them (not in a building, wherever this seed's town has them).
+func _in_view(d: GameDynasty, from: Vector2) -> Vector2:
+	var ground := GamePath.world_ground(d)
+	for i in 16:
+		var at := from + Vector2(3.5, 0.5).rotated(TAU * float(i) / 16.0)
+		if GamePath.passable(ground, Vector3i(floori(at.x), GamePath.SURFACE, floori(at.y)), GamePath.data()["movers"]["walker"]) and GameWalls.line_clear(from, at, false, 0.25, Callable(), d.built):
+			return at
+	ok(false, "there is open ground beside them")
+	return from + Vector2(3.5, 0.5)
+
+
 ## Start, run, in at a door, wait, out again and on to where the hour has them.
 func test_folk() -> void:
 	var d := _fresh()
@@ -482,7 +520,7 @@ func test_folk() -> void:
 	var id := str(w["id"])
 	var before := _purse(d)
 	var dice: int = d.rng.state
-	var a := _put(sb, "wolf", Vector2(float(w["x"]) + 3.5, float(w["z"]) + 0.5), 60)
+	var a := _put(sb, "wolf", _in_view(d, Vector2(float(w["x"]), float(w["z"]))), 60)
 	d.town_alarm = {}
 	GameTownAlarm._of(d)["foes"][9000] = {"uid": 9000, "id": "wolf", "level": 60, "x": a["x"], "z": a["z"], "state": "feared", "t": 0, "hit": -1000, "called": true, "trail": []}   # (one the guards have given up on)
 	d.town_alarm["town"] = GameTownAlarm.town_near(sb)
@@ -844,6 +882,7 @@ func test_screen(view: String) -> void:
 		if not _who(d, "guard", "chase").is_empty():
 			break
 	ok(shouted, "%s: the call shows over the guard's head" % view)
+	ok(app.sound.fx_log.count("alarm_bell") == 1, "%s: and the alarm bell is heard, once" % view)
 	for i in 3:
 		sb.tick += 1
 		GameTownAlarm.tick(sb)

@@ -226,11 +226,11 @@ static func walk(sb: GameSandbox, id: String) -> Dictionary:
 	return {"ok": true, "text": line}
 
 
-## Where a walk stops: the goal, or (with the gates shut and the heir outside the wall) the tile in front of the nearest gate.
+## Where a walk stops: the goal, or (with the gates shut, the heir outside the wall and no watch that let them out tonight) the tile in front of the nearest gate.
 static func walk_stop(sb: GameSandbox) -> Vector2i:
 	var goal: Vector2i = sb.walk_goal
 	var place := sb.walk_place
-	if goal == NONE or place == "" or place.begins_with("gate:") or GameSettle.is_own(place) or not GameWalls.shut_now(sb.d):
+	if goal == NONE or place == "" or place.begins_with("gate:") or GameSettle.is_own(place) or not GameWalls.shut_now(sb.d) or GameWalls.let_by(sb.d) == place:
 		return goal
 	if GameWalls.inside(place, sb.heir):
 		return goal   # already inside

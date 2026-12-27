@@ -198,6 +198,8 @@ var _built_seen := {}
 var _damage_seen := {}
 var _shade := 1.0
 var _shut := false                # the town gates are shut (their leaves are drawn)
+var _through := GameWorldGen.NOWHERE   # the middle of the gate the watch has open for the heir by night (GameWalls.let_through)
+var spent_ms := 0.0               # what this frame has already taken before the view is synced: the margin gets the less (`left_of`)
 var _glow_on := false             # the windows glow (night)
 
 
@@ -618,16 +620,24 @@ func _set_lights(look: Dictionary) -> void:
 	var k := clampf((from - lit) / from, 0.0, 1.0) * float(gd["strength"])
 	var on := k > 0.01
 	_mat_glow.albedo_color = Color(k, k, k, 1.0)
-	if shut == _shut and on == _glow_on:
+	var by := GameWalls.let_through(d, heir_at.x, heir_at.y) if shut else {}   # (the watch has one open while the heir goes through)
+	var through: Vector2i = by["centre"] if not by.is_empty() else GameWorldGen.NOWHERE
+	if shut == _shut and on == _glow_on and through == _through:
 		return
 	_shut = shut
+	_through = through
 	_glow_on = on
 	for c in chunks:
 		var lv := (chunks[c] as Node3D).get_node_or_null("Leaves")
 		if lv != null:
-			(lv as Node3D).visible = shut
+			(lv as Node3D).visible = shut and not _by_gate(c)
 	for id in buildings:
 		_glow_one(buildings[id])
+
+
+## Whether a chunk holds the leaf of the gate open for the heir (a leaf stands whole in the chunk of its gate's middle).
+func _by_gate(c: Vector2i) -> bool:
+	return not GameWorldGen.is_nowhere(_through) and Rect2i(c * int(setting("chunk")), Vector2i.ONE * int(setting("chunk"))).has_point(_through)
 
 
 ## Puts the camera and the shown picture where the focus says: the camera on whole rendered pixels, the picture shifted by the rest.
@@ -1140,7 +1150,7 @@ func _stream_staged(want: Array, mid: Vector2i) -> void:
 		if on_screen.has(a) != on_screen.has(b):
 			return on_screen.has(a)
 		return (a - mid).length_squared() < (b - mid).length_squared())
-	var ms := float(setting("build_ms"))
+	var ms := TileView.left_of(float(setting("build_ms")), spent_ms)
 	if not rest.is_empty() and on_screen.has(rest[0]):
 		ms = float(setting("screen_ms"))   # the screen still lacks its trees and decoration: a larger share of these few frames
 	var deadline := t0 + int(ms * 1000.0)
@@ -1277,7 +1287,7 @@ func _build(c: Vector2i) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mi)
 		if part == "leaves":
-			mi.visible = _shut
+			mi.visible = _shut and not _by_gate(c)
 	for bm in meshes["buildings"]:
 		var rec := _place_building(node, bm)
 		rec["chunk"] = c

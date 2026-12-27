@@ -269,6 +269,10 @@ func move(dx: int, dz: int) -> Dictionary:
 		_leave_print(heir)
 	_heir_from = heir
 	heir += Vector2i(dx, dz)
+	if space == "world" and GameWalls.shut_now(d) and GameWalls.shuts(heir.x, heir.y) and not GameWalls.shuts(_heir_from.x, _heir_from.y):
+		var line := _text("let_through", {"heir": d.heir.name})
+		log.append({"kind": "gate", "text": line})
+		drop_news.append({"kind": "gate", "text": line})
 	_stride_on()
 	_pay_step()
 	_arrive()
@@ -409,6 +413,7 @@ func refresh() -> void:
 		for gid in GameGates.discover_near(d, heir.x, heir.y):
 			log.append({"kind": "site", "text": GameGates.text("gate_found", {"heir": d.heir.name, "name": GameGates.name_of(str(gid))})})
 		GameGates.tend(d)
+	GameWalls.note_wicket(d, heir)
 	var night := GameDay.is_night(d)
 	var radius := int(setting("radius"))
 	var kept: Array = []
@@ -1216,6 +1221,7 @@ func step(ticks: int = 1) -> void:
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
 		check_landing()
+		GameWalls.note_wicket(d, heir)   # (night may have fallen while they stood in the street)
 		GameSettle.sync_world(self)   # (as in refresh: a year may have turned, or a hall been ordered)
 		GameDeadWalk.note(self, false, GameBoat.aboard(d))
 		if tick % GameTraffic.TOLD_TICKS == 0:
