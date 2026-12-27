@@ -135,7 +135,7 @@ static func pin(d: GameDynasty, id: String) -> String:
 			var place := str(q["objective"]["target"])
 			return GameQuests.place_name(place) if GameTravel.set_pin(d, place) else ""
 		if GameNpcQuests.found_still(d, q):   # (back to whoever asked)
-			var at := GameNpcQuests.spot(d, q)
+			var at := GameNpcQuests.spot(d, str(q["npc"]))
 			var who := GameText.cap_first(GameNpcQuests.asker(d, q))
 			return who if GameTravel.set_pin_point(d, at.x, at.y, who) else ""
 	var town := str(q["giver"]) if e.has("waits") else GameQuests.pay_town(q)

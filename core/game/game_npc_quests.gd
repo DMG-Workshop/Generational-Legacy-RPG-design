@@ -213,10 +213,10 @@ static func found_still(_d: GameDynasty, q: Dictionary) -> bool:
 
 
 ## Where they are now (a tile): out of doors, else at their own door.
-static func spot(d: GameDynasty, q: Dictionary) -> Vector2i:
-	var at := find(str(q["npc"]))
+static func spot(d: GameDynasty, npc: String) -> Vector2i:
+	var at := find(npc)
 	if at.is_empty():
-		return GameGoal.service_tile(str(q["giver"]), "board")
+		return GameGoal.service_tile(npc.get_slice("/", 0), "board")
 	var o := GameVillagers.seen_outside(d, at["b"], at["i"])
 	return at["b"]["door"] if o.is_empty() else Vector2i(floori(float(o["x"])), floori(float(o["z"])))
 

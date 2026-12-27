@@ -215,7 +215,7 @@ static func _quest_goals(d: GameDynasty, from: Vector2i, ctx: Dictionary) -> Arr
 		if qs.is_complete(e):
 			if q.has("npc") and GameNpcQuests.found_still(d, q):   # (whoever asked pays, where they are now)
 				vals["who"] = GameNpcQuests.asker(d, q)
-				out.append(_goal("quest_back", "quest", vals, GameNpcQuests.spot(d, q)))
+				out.append(_goal("quest_back", "quest", vals, GameNpcQuests.spot(d, str(q["npc"]))))
 				continue
 			out.append(_goal("quest_pay", "quest", vals, service_tile(GameQuests.pay_town(q), "board")))
 			continue
