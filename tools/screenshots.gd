@@ -127,6 +127,12 @@ const SHOTS := [
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["family_roof", DESKTOP, false, "family:roof"],
+	["family_roof_25d", DESKTOP, false, "world25d_family:roof"],
+	["family_night", DESKTOP, false, "family:night"],
+	["family_night_25d", DESKTOP, false, "world25d_family:night"],
+	["family_abed", DESKTOP, false, "family:abed"],
+	["family_abed_25d", DESKTOP, false, "world25d_family:abed"],
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
 	["settle_offer_phone", PHONE, true, "settle:offer"],
@@ -709,7 +715,7 @@ func _screen(what: String) -> void:
 	if what.begins_with("interior:"):
 		await _interior(what)
 		return
-	if what.begins_with("family:") or what.begins_with("world25d_family:"):   # the heir's family about their house by day, in its rooms at supper, or (look-only: `roof`, `night`) under its lifted roof
+	if what.begins_with("family:") or what.begins_with("world25d_family:"):   # the heir's family about their house by day, in its rooms at supper, or (look-only) abed there (`night`), or seen under its lifted roof at noon (`roof`) and by night (`abed`)
 		await _family(what.get_slice(":", 1))
 		return
 	if what.begins_with("waygate_"):   # (look-only) a waygate: show=waygate_lit, waygate_ruined, waygate_night, waygate_panel or waygate_realm
@@ -1792,6 +1798,7 @@ func _send_beasts() -> void:
 
 ## The heir's family at home (GameFamilyHome): a spouse, a child of every size, and a twin of the heir's who stands by the house.
 func _family(where: String) -> void:
+	d.heir.age = 45.0
 	GameFamilyDrama.begin(d)
 	d.heir.children = d.heir.children.slice(0, 1)
 	var ages := [16, 11, 6, 1]
@@ -1801,7 +1808,7 @@ func _family(where: String) -> void:
 		c.name = ["Mira", "Corin", "Wynn", "Odo"][d.heir.children.size()]
 		c.surname = d.dynasty_name
 		c.race_id = d.heir.race_id
-		c.class_id = ["ranger", "mage", "warrior", "priest"][d.heir.children.size()]
+		c.class_id = ["ranger", "mage", "warrior", "cleric"][d.heir.children.size()]
 		c.parent_names = [d.heir.name, d.heir.spouse.name]
 		d.heir.children.append(c)
 	d.bloodline["drama"].erase("kids")
@@ -1814,7 +1821,7 @@ func _family(where: String) -> void:
 	await _frames(3)
 	var scr: Control = app.current
 	scr.set_process(false)
-	var hour: float = {"yard": 10.0, "inside": 18.5, "roof": 12.5, "night": 23.0}[where]
+	var hour: float = {"yard": 10.6, "inside": 18.5, "roof": 12.5, "night": 23.0, "abed": 23.0}[where]
 	d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(hour / 24.0 - float(GameDay.setting("start_phase")), 1.0)
 	d.clock_carry = 0.0
 	while not GameFamilyHome.warm(d):
@@ -1828,7 +1835,7 @@ func _family(where: String) -> void:
 		scr.sb.heir = GameInterior.entry() + Vector2i(0, 1)
 		scr.zoom = 2.5
 	elif where == "yard":
-		scr.sb.heir = door + Vector2i(1, 2)
+		scr.sb.heir = door + Vector2i(7, 1)
 		scr.zoom = 1.6
 	scr._greet_wait = INF
 	scr._warm_figures()

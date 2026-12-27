@@ -93,7 +93,8 @@ static func _drama(d: GameDynasty, key: String) -> Array:
 
 
 ## The family at home, for looking only: [{id, name, word ("your daughter"), stage (STAGES), age (-1 when not known), index (among the heir's
-## children, else -1), unit (GameHeir, their looks), and what GameVillagers.residents gives of a person}]. Kept until something of it changes.
+## children, else -1), unit (GameHeir), look (who is drawn: `unit`, or a young
+## child in play clothes), and what GameVillagers.residents gives of a person}]. Kept until something of it changes.
 static func people(d: GameDynasty) -> Array:
 	if d.heir == null or d.state != "life":
 		return []
@@ -193,8 +194,22 @@ static func _person(d: GameDynasty, id: String, u: GameHeir, word: String, stage
 		grown = lerpf(setting("babe_size"), 1.0, _share(d, u))
 	elif stage == "elder":
 		grown = setting("elder_size")
-	return {"id": ID + id, "name": u.name, "word": said, "stage": stage, "age": age, "index": index, "role": role, "unit": u, "class": u.class_id, "race": u.race_id, "creature": "",
+	return {"id": ID + id, "name": u.name, "word": said, "stage": stage, "age": age, "index": index, "role": role, "unit": u, "look": _dressed(u, stage), "class": u.class_id, "race": u.race_id, "creature": "",
 		"color": str(data()["color"]), "service": "", "scale": GameVillagers.scale_of(u.race_id) * grown, "job": {"id": "kin", "name": label, "work": ""}}
+
+
+## The figure somebody is drawn as (SpriteArt.figure): their own, but a child too young for a calling has none of its arms and armour yet: the
+## same face, hair and shirt in plain clothes (`plain_class`).
+static func _dressed(u: GameHeir, stage: String) -> GameHeir:
+	if stage not in data()["plain_stages"]:
+		return u
+	var o := GameHeir.new()
+	o.id = u.id
+	o.name = u.name
+	o.surname = u.surname
+	o.race_id = u.race_id
+	o.class_id = str(data()["plain_class"])
+	return o
 
 
 static func person(d: GameDynasty, id: String) -> Dictionary:
@@ -348,7 +363,7 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 		if at.is_empty() or here.distance_to(Vector2(float(at["x"]), float(at["z"]))) > radius + 2.0:
 			continue
 		var p: Dictionary = o["people"][i]
-		out.append({"id": p["id"], "class": p["class"], "race": p["race"], "color": p["color"], "creature": "", "scale": p["scale"], "unit": p["unit"], "x": at["x"], "z": at["z"], "dx": at["dx"],
+		out.append({"id": p["id"], "class": p["class"], "race": p["race"], "color": p["color"], "creature": "", "scale": p["scale"], "look": p["look"], "x": at["x"], "z": at["z"], "dx": at["dx"],
 			"job": p["job"]["name"], "job_id": "kin", "place": str(b["place"]), "gate": "", "home": o, "n": i})
 	return out
 
@@ -693,7 +708,7 @@ static func call_line(d: GameDynasty, who: Dictionary, h: int) -> String:
 static func validate() -> Array:
 	var bad: Array = []
 	var dat := data()
-	for k in ["settings", "color", "stages", "days", "places", "halves", "bed", "meals", "plan", "rooms"]:
+	for k in ["settings", "color", "plain_class", "plain_stages", "stages", "days", "places", "halves", "bed", "meals", "plan", "rooms"]:
 		if not dat.has(k):
 			bad.append("family_home.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -708,6 +723,8 @@ static func validate() -> Array:
 		bad.append("family_home.json: a babe is 0.3 to 1 of a grown one's size, an elder at most 1.1, and the shares are below 1")
 	if not Color.html_is_valid(str(dat["color"])):
 		bad.append("family_home.json: color is no colour")
+	if not GameData.classes.has(str(dat["plain_class"])) or dat["plain_stages"].any(func(s): return s not in YOUNG):
+		bad.append("family_home.json: plain_class is a class, and plain_stages are children's stages")
 	var before := 0.0
 	for s in dat["stages"]:
 		if str(s.get("id", "")) not in YOUNG or float(s.get("until", 0)) <= before:

@@ -2655,7 +2655,7 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 			if bool(sp["asleep"]):   # lying along the bed (two tiles long, a tile deep), head to the west
 				out.append({"key": key, "tex": tex, "x": bx + float(cellv.x) + 1.0, "z": bz + float(cellv.y) + 0.5, "h": fig_h * 0.9 * float(r["scale"]),
 					"flip": false, "tint": tint, "lift": lie_lift, "lie": true})
-				if r.has("unit"):
+				if r.has("look"):
 					_bubble_pos[str(r["id"])] = Vector2(0, BAR) + view3d.project(bx + float(cellv.x) + 1.0, bz + float(cellv.y) + 0.2, view3d.stand_y(bx + float(cellv.x) + 1.0, bz + float(cellv.y) + 0.5) + lie_lift)
 			else:
 				var fx := bx + float(cellv.x) + 0.5
@@ -3680,8 +3680,8 @@ func _busy(a: Dictionary) -> void:
 
 ## A villager's frames, as _villager_tex is their picture.
 func _villager_frames(r: Dictionary) -> Dictionary:
-	if r.has("unit"):
-		return SpriteArt.figure_frames(r["unit"])
+	if r.has("look"):
+		return SpriteArt.figure_frames(r["look"])
 	if str(r.get("creature", "")) != "":
 		return SpriteArt.creature_frames(str(r["creature"]))
 	return SpriteArt.hero_frames(str(r["race"]), str(r["class"]), Color.html(str(r["color"])))
@@ -3698,8 +3698,8 @@ func _party_frames(id: String) -> Dictionary:
 
 ## A villager's picture: a person's figure in their race's colours, or a monster's own art.
 func _villager_tex(r: Dictionary) -> Texture2D:
-	if r.has("unit"):   # one of the heir's own family, in their own look
-		return SpriteArt.figure(r["unit"])
+	if r.has("look"):   # one of the heir's own family, in their own look
+		return SpriteArt.figure(r["look"])
 	if str(r.get("creature", "")) != "":
 		return SpriteArt.creature(str(r["creature"]))
 	return SpriteArt.hero(str(r["race"]), str(r["class"]), Color.html(str(r["color"])))
@@ -3730,7 +3730,7 @@ func _paint_residents(c: Control, b: Dictionary, at: Vector2, cell: float, dim: 
 			c.draw_set_transform(at + (Vector2(cellv) + Vector2(1.0, 0.5)) * cell, -PI / 2.0, Vector2.ONE)
 			c.draw_texture_rect(tex, Rect2(-box * 0.5, box), false, dim)
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			if r.has("unit"):
+			if r.has("look"):
 				_bubble_pos[str(r["id"])] = at + (Vector2(cellv) + Vector2(1.0, 0.1)) * cell
 		else:
 			var rs := _figure_size(tex, cell) * float(r["scale"])

@@ -12,8 +12,8 @@ static func warm(d: GameDynasty, at: Vector2i, space: String) -> void:
 	if not GameFamilyHome.near(d, at, space):
 		return
 	for p in GameFamilyHome.people(d):
-		SpriteArt.figure(p["unit"])
-		SpriteArt.figure_frames(p["unit"])
+		SpriteArt.figure(p["look"])
+		SpriteArt.figure_frames(p["look"])
 
 
 ## The names over those of the family who are drawn (`heads`: a person's id -> where the top of their head is on the screen), for a heir at
