@@ -183,6 +183,8 @@
     "raider": ["attack", "stand", "walk"],
     "companion": ["walk"],
     "person": ["talk", "walk"],
+    "captive": ["use", "walk"],
+    "traveller": ["walk"],
     "landmark": ["use", "walk"],
     "building": ["use", "walk"],
     "sign": ["use", "walk"],

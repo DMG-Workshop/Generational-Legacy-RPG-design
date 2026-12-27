@@ -211,9 +211,9 @@ static func _quest_goals(d: GameDynasty, from: Vector2i, ctx: Dictionary) -> Arr
 		if q.is_empty():
 			continue
 		var giver := str(q["giver"])
-		var vals := {"title": str(q["name"]), "place": GameQuests.place_name(giver)}
+		var vals := {"title": str(q["name"]), "place": GameQuests.place_name(giver), "who": GameErrands.who_name(q)}
 		if qs.is_complete(e):
-			out.append(_goal("quest_pay", "quest", vals, service_tile(giver, "board")))
+			out.append(_goal("quest_pay", "quest", vals, service_tile(GameQuests.pay_town(q), "board")))
 			continue
 		match GameQuests.kind(q):
 			"kill":
@@ -230,6 +230,18 @@ static func _quest_goals(d: GameDynasty, from: Vector2i, ctx: Dictionary) -> Arr
 				else:
 					vals["names"] = _creature_name(str(a["id"])).to_lower()
 					out.append(_goal("quest_hunt", "quest", vals, _tile_of(a)))
+			"deliver", "escort":
+				if e.has("waits"):
+					out.append(_goal("quest_fetch", "quest", vals, service_tile(giver, "board")))
+					continue
+				var town := GameQuests.pay_town(q)
+				vals["place"] = GameQuests.place_name(town)
+				out.append(_goal("quest_visit", "quest", vals, service_tile(town, "board")))
+			"rescue":
+				out.append(_goal("quest_free", "quest", vals, GameQuestRoad.site(d, q)["tile"]))
+			"gather":
+				vals.merge({"have": int(e["progress"]), "count": GameQuests.goal(q), "material": GameMaterials.name_of(str(q["objective"]["material"])).to_lower()})
+				out.append(_goal("quest_gather", "quest", vals, NONE))
 			"visit":
 				var target := str(q["objective"].get("target", ""))
 				vals["place"] = GameQuests.place_name(target)
@@ -387,7 +399,7 @@ static func validate() -> Array:
 	for id in dat["order"]:
 		if not (dat["goals"] as Dictionary).has(str(id)):
 			bad.append("goals.json: order names '%s', which is not a goal" % id)
-	for id in ["guide_marker", "guide_foe", "rest_home", "rest_here", "store_sell", "board_new", "quest_pay", "quest_hunt", "quest_find", "quest_visit", "landmark_use", "hunt_near"]:
+	for id in ["guide_marker", "guide_foe", "rest_home", "rest_here", "store_sell", "board_new", "quest_pay", "quest_hunt", "quest_find", "quest_visit", "quest_fetch", "quest_free", "quest_gather", "landmark_use", "hunt_near"]:
 		if not (dat["goals"] as Dictionary).has(id):
 			bad.append("goals.json: the goal '%s' is missing" % id)
 	var s: Dictionary = dat["settings"]

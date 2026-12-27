@@ -2589,7 +2589,7 @@ func _figures_3d(look: Dictionary) -> Array:
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
 	var wr := view3d.view_radius()
 	_warm_trips(centre, wr)
-	for w in GameVillagers.walkers_near(d, centre.x, centre.y, wr, GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, wr):
+	for w in GameVillagers.walkers_near(d, centre.x, centre.y, wr, GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, wr) + GameQuestRoad.people(sb, centre.x, centre.y, wr):
 		var vtex := _villager_tex(w)
 		if vtex == null:
 			continue
@@ -2929,7 +2929,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		items.append([float(p["depth"]), "wall", p])
 	for b in GameTown.in_rect(view):
 		items.append([float(b["z"] + b["h"]), "building", b])
-	for w in GameVillagers.walkers_near(d, centre.x, centre.y, half.length(), GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, half.length()):
+	for w in GameVillagers.walkers_near(d, centre.x, centre.y, half.length(), GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, half.length()) + GameQuestRoad.people(sb, centre.x, centre.y, half.length()):
 		items.append([float(w["z"]), "villager", w])
 	for e in GameDungeonArt.entrances_in(view):
 		items.append([float(e["rect"].end.y) - 0.1, "entrance", e])
@@ -3588,7 +3588,7 @@ func _warm_frames() -> void:
 		SpriteArt.creature_frames(str(a["id"]))
 	for a in sb.landmark_dwellers() + GameHomeGuard.figures(sb):
 		SpriteArt.creature_frames(str(a["id"]))
-	for w in GameTownGuard.walkers(sb, float(sb.heir.x), float(sb.heir.y), 80.0):   # the watch of the house's towns (none without one)
+	for w in GameTownGuard.walkers(sb, float(sb.heir.x), float(sb.heir.y), 80.0) + GameQuestRoad.people(sb, float(sb.heir.x), float(sb.heir.y), 80.0):   # the watch of the house's towns, those an errand is about (none without one)
 		_villager_tex(w)
 		_villager_frames(w)
 

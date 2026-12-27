@@ -1,6 +1,14 @@
 {
-  "note": "Notices made to order for the boards (core/game/game_notices.gd, checked by tools/check_data.gd), beside the written quests of quests.json. Every `turn_years` years of the calendar each town's board puts up fresh ones: always one bounty (`bounties`, a creature of the era that roams round the town: `count` of them for `gold` and `xp`, before the generation's scale, and up to `more` further ones for as much more). Which is picked is worked out from the seed, the town, the generation and the turn, never from the dynasty's dice, so the same seed shows the same notices. `many` is how the text names more than one. `towns` are who posts the notices in each town. `words` holds the wordings by type ({town}, {many}, {Many}, {count}); `from` and `to` keep a wording to a part of the Age. `text` are the task lines, `log` what the house's list of finished notices calls each type.",
-  "settings": {"turn_years": 3, "more": 2},
+  "note": "Notices for the town boards beside the written quests of quests.json (core/game/game_notices.gd, checked by tools/check_data.gd). Every `turn_years` years of the calendar each board puts up fresh ones made to order: always one bounty (`bounties`: a creature of the era that roams round the town, `count` of them for `gold` and `xp`, and up to `more` further ones for as much more), and `errands` of the four errand types, no two alike. All of it is worked out from the seed, the town, the generation and the turn, never from the dynasty's dice, so the same seed shows the same notices. `towns` are who posts them in each town. `parcels` are the items a delivery carries, `travellers` the people escorted or held captive, `materials` what is asked for, in the part of the Age `from`..`to` ({gold} is for the whole `count`). `pay` is what a delivery, escort or rescue pays: `gold` and `xp`, and as much again for each year of the way by road (`gold_year`, `xp_year`), growing with the Age until `full_at` (by `gold_era`, `xp_era`). An errand must be done within `years_base` years and `years_way` times the way; a new heir has `grace_years` more. A captive is held at most `rescue_years` from the board. `quiet_share` of the escorts meet no one on the road; the open world's ambush comes at a share of the way between `ambush_from` and `ambush_to` (a second one `ambush_again` further on); foes are at `foe_level` of the usual level, two of them for a heir of `pair_level` or more. `site_kinds` are the landmarks a captive is held at, the nearest to the place within `site_reach` tiles. `words` holds the wordings by type ({town}, {to}, {many}, {count}, {item}, {who}, {role}, {material}, {place}; a capital first letter makes the word's one); `from` and `to` keep a wording to a part of the Age. `written` are errands of the usual quest form, once an Age. `text` are the lines, `log` what the list of finished notices calls each type.",
+  "settings": {"turn_years": 3, "more": 2, "errands": 2, "years_base": 5, "years_way": 2, "grace_years": 2, "rescue_years": 1.0, "quiet_share": 0.2, "ambush_from": 0.3, "ambush_to": 0.6, "ambush_again": 0.2, "foe_level": 0.9, "pair_level": 4, "site_kinds": ["bandit_camp", "cave", "ruin", "battlefield"], "site_reach": [40, 80, 160], "captive_reach": 2.5},
+  "pay": {
+    "deliver": {"gold": 35, "gold_year": 35, "xp": 20, "xp_year": 10},
+    "escort": {"gold": 50, "gold_year": 45, "xp": 28, "xp_year": 12},
+    "rescue": {"gold": 75, "gold_year": 45, "xp": 34, "xp_year": 12},
+    "full_at": 500,
+    "gold_era": 1.1,
+    "xp_era": 0.5
+  },
   "towns": {
     "hearthmere": {"posters": ["The Reeve of Hearthmere", "The millers of the Green", "The Hearthmere herders", "The widow at the toll house"]},
     "ironford": {"posters": ["The Ironford foremen", "The Bridge Wardens", "The ore carters", "The smiths' table"]},
@@ -32,6 +40,38 @@
     {"creature": "time_wraith", "count": 3, "gold": 205, "xp": 62, "many": "time wraiths"},
     {"creature": "elder_dragon", "count": 2, "gold": 210, "xp": 64, "many": "elder dragons"}
   ],
+  "parcels": [
+    {"item": "parcel_letters"},
+    {"item": "parcel_medicine"},
+    {"item": "parcel_crate"}
+  ],
+  "travellers": [
+    {"role": "tinker", "class": "rogue", "race": "halfling", "color": "#b8653a"},
+    {"role": "young priest", "class": "cleric", "race": "human", "color": "#c49a3c"},
+    {"role": "scholar", "class": "mage", "race": "elf", "color": "#2f8a84"},
+    {"role": "herbalist", "class": "druid", "race": "half_elf", "color": "#6e8a3c"},
+    {"role": "wool merchant", "class": "rogue", "race": "human", "color": "#b8403a"},
+    {"role": "midwife", "class": "cleric", "race": "human", "color": "#3f7a4a"},
+    {"role": "mason", "class": "warrior", "race": "dwarf", "color": "#b8653a"},
+    {"role": "map maker", "class": "ranger", "race": "human", "color": "#6e8a3c"},
+    {"role": "fiddler", "class": "monk", "race": "gnome", "color": "#c49a3c"}
+  ],
+  "materials": [
+    {"material": "herb", "count": 8, "gold": 48, "xp": 24, "from": 1, "to": 1100},
+    {"material": "oak", "count": 10, "gold": 60, "xp": 26, "from": 1, "to": 1100},
+    {"material": "yew", "count": 6, "gold": 47, "xp": 24, "from": 1, "to": 1100},
+    {"material": "bone", "count": 8, "gold": 43, "xp": 24, "from": 1, "to": 1100},
+    {"material": "iron", "count": 8, "gold": 48, "xp": 24, "from": 1, "to": 1100},
+    {"material": "copper", "count": 6, "gold": 36, "xp": 22, "from": 1, "to": 400},
+    {"material": "leather", "count": 8, "gold": 48, "xp": 24, "from": 1, "to": 1100},
+    {"material": "venom", "count": 5, "gold": 30, "xp": 24, "from": 1, "to": 300},
+    {"material": "glass", "count": 6, "gold": 36, "xp": 22, "from": 1, "to": 1100},
+    {"material": "silver", "count": 5, "gold": 60, "xp": 30, "from": 100, "to": 1100},
+    {"material": "steel", "count": 5, "gold": 48, "xp": 30, "from": 150, "to": 1100},
+    {"material": "crystal", "count": 4, "gold": 48, "xp": 30, "from": 100, "to": 1100},
+    {"material": "shadowsilk", "count": 3, "gold": 72, "xp": 36, "from": 300, "to": 1100},
+    {"material": "relic", "count": 2, "gold": 48, "xp": 36, "from": 350, "to": 1100}
+  ],
   "words": {
     "kill": [
       {"name": "Bounty: {many}", "text": "{Many} have been seen within a day's walk of {town}. The council pays for {count} of them, dead, and asks no questions about how.", "outcome": "The clerk counts what you brought twice, then counts out the gold once."},
@@ -41,12 +81,80 @@
       {"name": "Wanted: {many}", "text": "A purse has been put together in {town}, small coin mostly, for whoever thins the {many}. {count} is the number we agreed on, after some shouting.", "outcome": "The purse is as heavy as promised, though most of it is copper."},
       {"name": "The old bounty on {many}", "text": "Our grandparents posted this notice and their grandparents before them. The {many} change, the price changes, and the work does not: {count} of them, slain.", "outcome": "The clerk adds your name to a list so long that it is kept on a roller.", "from": 300},
       {"name": "{Many} under a strange sky", "text": "The nights are wrong and they bring {many} with them. {town} cannot mend the sky. It can pay for {count} of what comes out of it.", "outcome": "For a night or two the stars over {town} stay where they belong.", "from": 600}
+    ],
+    "deliver": [
+      {"name": "{Item} for {to}", "text": "The carrier who should have taken this {item} to {to} is in bed with a broken leg, and it cannot wait for the bone. Carry it there and they will pay you at the board.", "outcome": "{to} signs for the {item} and pays without haggling, which in {to} is a kind of thanks."},
+      {"name": "Wanted in {to}", "text": "There is a {item} standing in our back room that ought to be in {to}. Everyone here agrees it is urgent. Nobody here agrees to go.", "outcome": "The {item} is opened in front of you, and somebody lets out a long breath."},
+      {"name": "A promise to {to}", "text": "We gave our word that this {item} would reach {to}. The word is still good, but the road is long and the years are not.", "outcome": "A promise made in {town} has been kept, and {to} says so out loud."},
+      {"name": "One more road to {to}", "text": "The post riders stopped going to {to} in our grandparents' time. The {item} still has to get there, so we ask as people used to ask: will you take it?", "outcome": "They hang the {town} wax seal on the wall in {to}, beside a dozen older ones.", "from": 400}
+    ],
+    "escort": [
+      {"name": "Safe road for {who}", "text": "{Who} is a {role} with work waiting in {to} and no wish to walk there alone. Bring them safely to the board there. If it comes to a fight, stand your ground: they cannot outrun what you can.", "outcome": "{Who} shakes your hand twice, says goodbye, and shakes it again."},
+      {"name": "To {to}, not alone", "text": "Two travellers set out for {to} last spring and one arrived. {Who} the {role} has read about it and would like company. {to} pays on arrival.", "outcome": "{Who} walks through the gate of {to} and only then admits to having been afraid."},
+      {"name": "{Who} goes to {to}", "text": "{town} has no work left for a {role}, and {to} has plenty. See {who} there in one piece. Do not run from trouble on the way; {who} is slow, and trouble is not.", "outcome": "By evening {who} has found a room in {to} and is already arguing about the rent."},
+      {"name": "A {role} for {to}", "text": "It has been a lifetime since {to} had a {role} of its own. {Who} has agreed to go, on the one condition that somebody with a blade goes too.", "outcome": "Half of {to} turns out to look at {who}, who bears it well.", "from": 300}
+    ],
+    "gather": [
+      {"name": "{count} {material} wanted", "text": "The stores in {town} are down to sweepings. We will take {count} {material}, wherever it comes from, and pay a fair price at the board.", "outcome": "The {material} is weighed, stacked and half used before you have put your purse away."},
+      {"name": "Short of {material}", "text": "Work has stopped for want of {material}. Bring {count} to the board and it can start again.", "outcome": "The hammering starts again before you reach the end of the street."},
+      {"name": "{Material} before winter", "text": "Every year we say we will lay in {material} early, and every year we post this notice. {count} will see us through.", "outcome": "{town} will be warm, or mended, or both. Until next year."},
+      {"name": "The last of the {material}", "text": "Our books say {town} has never had so little {material}. The books go back a long way. We ask for {count}.", "outcome": "A clerk rules a neat line under the lowest number in the book.", "from": 350}
+    ],
+    "rescue": [
+      {"name": "{Who} has not come home", "text": "{Who} the {role} went out past {place} and did not come back. A shepherd saw smoke, and ropes. Beat whoever is holding them and tell us it is done.", "outcome": "{Who} is at the board before you are, telling the story better than it happened."},
+      {"name": "Held near {place}", "text": "A demand has come from {place}: gold, or we shall not see {who} again. {town} would sooner spend the gold on you.", "outcome": "The ransom is counted out to you instead, to the last coin."},
+      {"name": "Bring back our {role}", "text": "{town} has one {role}, and {who} is tied up near {place}. Get them loose. We do not mind how loudly.", "outcome": "{Who} is back at work the next morning, with a story and a limp."},
+      {"name": "Taken at {place}", "text": "The things that walk near {place} have begun to take people alive. Nobody likes to guess why. {Who} the {role} is the latest. Hurry.", "outcome": "{Who} will not say what was asked of them out there. {town} does not ask twice.", "from": 300}
     ]
   },
+  "written": [
+    {"id": "nb_fever_chest", "name": "The Fever Chest", "giver": "hearthmere", "poster": "The Reeve of Hearthmere", "text": "The fever has gone from Hearthmere and turned up in Ironford. We have a chest of medicines left over. They have a street of closed shutters. Take the one to the other.", "requires": {"min_level": 1, "min_gen": 2, "flags": [], "not_flags": []}, "objective": {"type": "deliver", "target": "ironford", "item": "parcel_medicine", "years": 7, "label": "Carry the chest of medicines to Ironford"}, "reward": {"gold": 110, "xp": 55, "items": [], "flags": []}, "outcome": "One by one the shutters in Ironford open again.", "repeatable": false},
+    {"id": "nb_bell_founder", "name": "The Bell Founder", "giver": "ironford", "poster": "The Bridge Wardens", "text": "Brinehaven's harbour bell has cracked, and the one person who can cast another lives here and hates travelling. See Odda to Brinehaven. She will complain the whole way. Bring her anyway.", "requires": {"min_level": 5, "min_gen": 5, "flags": [], "not_flags": []}, "objective": {"type": "escort", "target": "brinehaven", "years": 7, "label": "Bring Odda safely to Brinehaven"}, "reward": {"gold": 150, "xp": 65, "items": [], "flags": []}, "outcome": "The new bell is hung before the year is out. Odda says the old one was better.", "repeatable": false, "who": {"name": "Odda", "role": "mason", "class": "warrior", "race": "dwarf", "color": "#b8653a"}},
+    {"id": "nb_crown_surveyor", "name": "The Crown's Surveyor", "giver": "kingshold", "poster": "The Crown's Bailiff", "text": "The surveyor Teague was sent to measure Highcrag. Highcrag, it seems, objected. Somebody up there is holding him, and the Crown does not pay ransoms. It does pay you.", "requires": {"min_level": 18, "min_gen": 10, "flags": [], "not_flags": []}, "objective": {"type": "rescue", "target": "highcrag", "years": 8, "label": "Free Teague, held near Highcrag"}, "reward": {"gold": 240, "xp": 95, "items": [], "flags": []}, "outcome": "Teague's map of Highcrag has a new mark on it, and a very rude name beside the mark.", "repeatable": false, "who": {"name": "Teague", "role": "map maker", "class": "ranger", "race": "human", "color": "#6e8a3c"}},
+    {"id": "nb_storm_masts", "name": "Masts Before the Storms", "giver": "brinehaven", "poster": "The Harbour Master", "text": "The last gale took nine masts and the next one is on its way. Fourteen good lengths of oak will put the fleet back on the water in time. Fell it, buy it or find it, but bring it here.", "requires": {"min_level": 1, "min_gen": 2, "flags": [], "not_flags": []}, "objective": {"type": "gather", "material": "oak", "count": 14, "years": 8, "label": "Bring 14 oak to Brinehaven"}, "reward": {"gold": 130, "xp": 50, "items": [], "flags": []}, "outcome": "The fleet rides out the storm at anchor, every mast standing.", "repeatable": false}
+  ],
   "text": {
-    "label_kill": "Slay {count} {many}"
+    "label_kill": "Slay {count} {many}",
+    "label_deliver": "Carry the {item} to {to}",
+    "label_escort": "Bring {who} safely to {to}",
+    "label_gather": "Bring {count} {material} to {town}",
+    "label_rescue": "Free {who}, held near {place}",
+    "joins": "{who} falls in beside {heir}. The road to {place} is said to be watched.",
+    "joins_again": "{who} has waited in {giver}, and falls in beside {heir}.",
+    "waits": "{who} has gone back to {giver}, and waits there for {heir}.",
+    "have_already": "The house's stores already hold enough {material}. It is handed over at the board.",
+    "handed_over": "{heir} hands over the {item} in {at}.",
+    "brought": "{who} has come safely to {at}.",
+    "freed": "{who} is free, and sets off for home in {giver}.",
+    "held_here": "{who} is held near {at}. A fight won here will free them.",
+    "ambush": "The road is watched. {foes} come for {who}!",
+    "shaken": "{who} got away hurt. Another fight lost and {heir} will lose them.",
+    "unhurt": "{who} has come through it without a scratch.",
+    "fell": "{who} did not get away. {title} has failed.",
+    "late": "The time for {title} has run out in {giver}. The notice has failed.",
+    "parcel_gone": "The {item} is not in the pack any more. {title} has failed.",
+    "keep_parcel": "The {item} is not yours to let go. It is for the board of another town.",
+    "captors": "{foes} are guarding {who}!",
+    "captors_won": "The ropes are cut.",
+    "captors_fled": "{who} is still held here.",
+    "hint_captive": "{who} is held here. Press Use to fight for them.",
+    "captive": "{who}, held captive",
+    "traveller": "{who}, travelling with you",
+    "state_deliver": "carry it to {at}",
+    "state_escort": "bring {who} to {at}",
+    "state_waits": "{who} waits in {giver}",
+    "state_gather": "{have} of {count} {material}",
+    "state_rescue": "free {who} near {at}",
+    "left_many": "{n} years left",
+    "left_one": "1 year left",
+    "left_none": "Less than a year left",
+    "limit": "Time: {n} years"
   },
   "log": {
-    "kill": "Bounties"
+    "kill": "Bounties",
+    "deliver": "Deliveries",
+    "escort": "Escorts",
+    "gather": "Stores filled",
+    "rescue": "Rescues"
   }
 }

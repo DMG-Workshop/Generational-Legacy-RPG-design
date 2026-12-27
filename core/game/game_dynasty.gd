@@ -432,11 +432,13 @@ func travel(to: String) -> Array:
 	msgs.append(GameMessages.text("life", "travels", {"name": heir.name, "dest": dest["name"], "span": _span_text(years), "slow": slow}))
 	if first:
 		msgs.append(GameMessages.text("life", "no_one_walked", {"house": dynasty_name, "dest": dest["name"], "description": dest.get("description", "")}))
+	GameErrands.on_road(self)   # a traveller who goes along may be set on (nothing with none)
 	quests.on_arrive(self, to, msgs)
 	msgs = _pass_years(years, msgs)
 	if state == "life":
 		GameUndeadWelcome.on_arrive(self, to, msgs)   # a town's guards turn the dead away or ask a toll (nothing for a house with none)
-		msgs.append_array(GameEvents.on_arrive(self, to))
+		if quests.active.is_empty() or not GameErrands.road_fight(self, msgs):
+			msgs.append_array(GameEvents.on_arrive(self, to))
 	GameRules.fire(self, "arrive", msgs)   # a mod's rules on arriving (nothing at all with none)
 	return msgs
 
@@ -813,6 +815,7 @@ func finish_battle() -> Array:
 	var msgs: Array = []
 	if b == null:
 		return msgs
+	var on_map := map_fight
 	last_result = str(b.result)
 	if b.result != "fled":
 		sandbox_escape = {}   # only a fight that was fled from sends the heir back clear of it
@@ -932,6 +935,11 @@ func finish_battle() -> Array:
 	for m in GameWear.after_battle(self, str(b.result)):   # the weapon and armour worn in it wear a little (nothing in a save from before)
 		_say(m)
 		msgs.append(m)
+	var errand_msgs: Array = []
+	GameErrands.after_battle(self, str(b.result), battle_kind, on_map, errand_msgs)   # a traveller on the road, a captive (nothing with none)
+	for m in errand_msgs:
+		_say(m)
+		msgs.append(m)
 	msgs.append_array(GameTrials.settle_master(self))   # a win over the master of a trial under way wins the trial (nothing at all with none)
 	if b.result == "victory" or b.result == "defeat":   # a mod's rules on a won or lost fight, while the heir lives (nothing at all with none)
 		GameRules.fire(self, "battle_won" if b.result == "victory" else "battle_lost", msgs)
@@ -1003,6 +1011,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameMartial.on_years(self, years, msgs)   # a siege of a house built up (only once the saga has begun)
 	GameFrontier.on_years(self, years, msgs)   # a flood, drought or wildfire; roads finished (only once the saga has begun)
 	GameEstate.on_years(self, years, msgs)   # businesses, caravans, staff, gardens, the vault, prices (only once the estate is opened)
+	GameErrands.on_years(self, msgs)   # an errand of the notice boards whose time has run out (nothing with none)
 	GameKingdom.on_years(self, years, msgs)   # the house's towns: dues, chests, order (nothing with none)
 	GameRules.on_years(self, years, msgs)   # a mod's yearly rules (nothing at all with none)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))

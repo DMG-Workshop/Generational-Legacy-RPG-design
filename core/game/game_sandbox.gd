@@ -15,6 +15,7 @@ var heir := Vector2i.ZERO          # the heir's tile on the open world
 var creatures: Array = []          # GameBehaviour agents
 var companions: Array = []         # GameCompanions agents
 var kept_walkers: Array = []       # kept creatures that follow, walking behind the heir (GameCreatureAllies.step_walkers, indoors step_floor; runtime only, never saved)
+var travellers: Array = []         # those the heir escorts for a notice board, walking behind (GameQuestRoad; runtime only, never saved)
 var kept_waiting: Array = []       # those too big for the building the heir is in, waiting by its door on the open world (runtime only)
 var _heir_from := Vector2i.ZERO    # the tile the heir last stepped from: a creature in the way steps aside to that side (runtime only)
 var dead_walkers: Array = []       # the raised dead: walking behind the heir, or waiting outside a town that turned them away (GameDeadWalk; runtime only, never saved)
@@ -180,6 +181,9 @@ func place_line() -> String:
 		var trial_site := GameTrials.site_hint(d, heir.x, heir.y)
 		if trial_site != "":
 			return trial_site if line == "" else "%s %s" % [line, trial_site]
+		var held := GameQuestRoad.hint(self)   # a captive a notice asks to be freed
+		if held != "":
+			return held if line == "" else "%s %s" % [line, held]
 		var site := GameWildsSites.hint(d, heir.x, heir.y)
 		if site != "":
 			return site if line == "" else "%s %s" % [line, site]
@@ -898,6 +902,9 @@ func use() -> Dictionary:
 		return enter()
 	if storey() == 0 and not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
 		return GameDelve.enter(self)   # down the family's mine, or into a cave mouth
+	var held := GameQuestRoad.use(self)   # a captive a notice asks to be freed: the fight with those who hold them
+	if not held.is_empty():
+		return held
 	if storey() == 0:
 		var mast := GameAirship.mast_near(heir.x, heir.y, d)
 		if mast != "":   # a town's mooring mast: the screen opens the airship panel (AirshipPanel); the world waits
@@ -1025,6 +1032,8 @@ func name_at(fx: float, fz: float) -> Dictionary:
 		if found["best"].is_empty():   # the ground itself, named only when no one stands on it
 			for lm in GameWildsSites.within(d, fx, fz, reach + 2.0):
 				consider.call("landmark", GameWildsSites.name_of(lm), float(lm["x"]) + 0.5, float(lm["z"]) + 0.5, 0.5)
+		for w in GameQuestRoad.people(self, fx, fz, reach + 1.0):   # those the heir escorts, or is asked to free
+			consider.call(str(w["job_id"]), str(w["job"]), float(w["x"]), float(w["z"]))
 		GameRoadside.consider(self, fx, fz, reach, consider)   # a signpost, a caravan, the camp
 		if found["best"].is_empty():   # a standing tree, named by its species so the thing menu can offer to fell it
 			var tx := floori(fx)
@@ -1261,6 +1270,8 @@ func step(ticks: int = 1) -> void:
 		GameBoat.muster(self)   # those who sail with the heir are in the boat (or step ashore with them)
 		if not GameBoat.aboard(d):
 			kept_walkers = GameCreatureAllies.step_walkers(d, kept_walkers, follow_view)
+		if GameQuestRoad.step(self, follow_view):   # and those the heir escorts, whom an ambush may wait for
+			return
 		_walk_dead(follow_view)   # and so do the raised dead, or wait outside the walls
 		for e in out["events"]:
 			if str(e["type"]) == "engage":
@@ -2035,10 +2046,14 @@ func _after_landmark_fight() -> void:
 	if site.has("caravan"):
 		GameTraffic.after_fight(self, site)
 		return
+	if site.has("quest"):
+		GameQuestRoad.after_fight(self, site)
+		return
 	var lm: Dictionary = site["lm"]
 	if d.last_result == "victory":
 		for line in GameWildsFights.won(d, lm):
 			log.append({"kind": "site", "text": str(line)})
+		GameQuestRoad.site_won(self, lm)   # whoever was held there is free
 	else:
 		log.append({"kind": "site", "text": GameWildsFights.fled(d, lm)})
 

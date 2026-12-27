@@ -196,7 +196,12 @@ static func go(sb: GameSandbox, p: Dictionary) -> Dictionary:
 	var path: Array = p["path"]
 	var trip := int(d.world_seconds)
 	var meet := meeting(d, path, trip, GameDay.is_night(d))
-	var n: int = path.size() if meet.is_empty() else int(meet["at"])
+	var ambush := GameQuestRoad.on_path(d, path)   # one the heir escorts is waited for on the way (-1 for none)
+	if ambush >= 0 and (meet.is_empty() or ambush < int(meet["at"])):
+		meet = {}
+	else:
+		ambush = -1
+	var n: int = ambush + 1 if ambush >= 0 else (path.size() if meet.is_empty() else int(meet["at"]))
 	var days := float(n) * days_per_tile(d)
 	var v := {"heir": d.heir.name, "name": str(p["name"]), "tiles": GameText.num(n), "time": GameTravelTime.words(days)}
 	var msgs: Array = []
@@ -227,6 +232,9 @@ static func go(sb: GameSandbox, p: Dictionary) -> Dictionary:
 		line = text("met", v)
 		sb.log.append({"kind": "travel", "text": line})
 		sb._contact()   # the fight, as one met by hand (a heir in a smoke cloud or by a camp fire is not reached: the creature waits)
+	elif ambush >= 0 and GameQuestRoad.spring_here(sb):
+		met = "ambush"
+		line = str(sb.log.back()["text"])
 	else:
 		line = text("arrived" if bool(p["reached"]) else "part", v)
 		sb.log.append({"kind": "travel", "text": line})

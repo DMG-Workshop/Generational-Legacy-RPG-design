@@ -65,6 +65,8 @@ static func _add(d: GameDynasty, kind: String, id: String, n: int) -> void:
 		d.stores.erase(kind)
 	else:
 		d.stores[kind] = table
+	if kind == "materials" and not d.quests.active.is_empty():
+		GameErrands.count_stores(d)   # a notice that asks for some of it
 
 
 ## The stores as they are saved: only known ids and positive whole numbers; {} for anything else.
