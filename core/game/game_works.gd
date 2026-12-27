@@ -368,6 +368,7 @@ static func on_year(d: GameDynasty, h: Dictionary, y: int, told: Array) -> void:
 		var list: Array = of(h)["list"] + [id]
 		_write(h, {"doing": {}, "list": data()["works"].map(func(e): return str(e["id"])).filter(func(e): return e in list)})
 		told.append(text("work_done", {"town": name, "work": str(w["name"]).to_lower()}))
+		GameTownMemory.note(d, str(h["id"]), "work", id)
 	if not h.has("site"):
 		return
 	for s in shops(h):

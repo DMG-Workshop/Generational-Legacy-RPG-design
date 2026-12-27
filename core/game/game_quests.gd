@@ -210,7 +210,10 @@ func abandon(d: GameDynasty, id: String) -> Array:
 	var q := def(id)
 	var msg := GameMessages.text("life", "gives_up", {"name": d.heir.name, "title": q.get("name", id), "place": place_name(q.get("giver", ""))})
 	d._say(msg)
-	return [msg]
+	var msgs: Array = [msg]
+	if not is_complete(e):
+		GameTownMemory.tell(d, msgs, str(q.get("giver", "")), "dropped", id, GameTownMemory.askers(str(q.get("giver", "")), id))   # (a house no town knows: nothing)
+	return msgs
 
 
 func turn_in(d: GameDynasty, id: String) -> Array:
@@ -244,6 +247,7 @@ func turn_in(d: GameDynasty, id: String) -> Array:
 		msgs.append(GameMessages.text("life", "tale_spreads", {"text": text}))
 	for m in msgs:
 		d._say(m)
+	GameTownMemory.tell(d, msgs, str(q["giver"]), "quest", id, GameTownMemory.askers(str(q["giver"]), id))   # (the town remembers it, once the open world has been walked)
 	# Flags last, so any quest they complete reports after this one.
 	for f in r.get("flags", []):
 		d.set_flag(str(f))

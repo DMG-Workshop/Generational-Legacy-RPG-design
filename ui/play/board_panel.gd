@@ -187,6 +187,8 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 	var state := ""
 	if complete:
 		state = "Done. Claim the reward here." if here else "Done. Report to the board in %s." % GameQuests.place_name(q["giver"])
+	if confirm_abandon == id and not complete and GameTownMemory.abandon_line(d, id) != "":
+		v.add_child(_wrap(GameTownMemory.abandon_line(d, id), 13, Kit.bad()))
 	var s := Kit.label(state, 13, Kit.good())
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	buttons.add_child(s)

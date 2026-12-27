@@ -418,6 +418,7 @@ static func build_defence(d: GameDynasty, id: String) -> Dictionary:
 	mine.append(id)
 	all[town] = mine
 	_put(d, "defences", all)
+	GameTownMemory.note(d, town, "work", id)
 	return _done(d, [text("defence_built", {"heir": d.heir.name, "name": data()["disasters"]["defences"][id]["name"], "town": _place_name(town)})])
 
 
@@ -528,6 +529,8 @@ static func fund_road(d: GameDynasty, a: String, b: String) -> Dictionary:
 	var roads := _part(d, "roads")
 	roads[road_key(a, b)] = d.world.year + float(l["build_years"])
 	_put(d, "roads", roads)
+	GameTownMemory.note(d, a, "road", b)
+	GameTownMemory.note(d, b, "road", a)
 	return _done(d, [text("road_funded", {"heir": d.heir.name, "kind": l["kind"], "a": _place_name(a), "b": _place_name(b), "years": GameText.num(int(l["build_years"]))})])
 
 
