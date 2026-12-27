@@ -104,17 +104,34 @@ static func pitch(sb: GameSandbox) -> Dictionary:
 		return {"ok": false, "text": why}
 	sb.camp = {"x": sb.heir.x, "z": sb.heir.y, "since": sb.d.world_seconds, "rests": int(setting("rests")), "cooks": int(setting("cooks"))}
 	var line := text("pitched", {"heir": sb.d.heir.name})
+	var left := sb.camp_left
+	sb.camp_left = {}
+	if not left.is_empty() and sb.d.world_seconds - float(left["since"]) < setting("seconds"):   # the same tent, up again: what was left in it
+		for k in ["rests", "cooks"]:
+			sb.camp[k] = mini(int(sb.camp[k]), int(left[k]))
+		sb.camp["first"] = float(left["since"])
+		line = text("pitched_again", {"heir": sb.d.heir.name, "rests": _rests(int(left["rests"])), "cooks": _meals(int(left["cooks"]))})
 	if GameDay.is_night(sb.d) and setting("night_radius") > 0.0:
 		line += " " + text("safe_night")
 	sb.log.append({"kind": "camp", "text": line})
 	return {"ok": true, "text": line}
 
 
-## Takes the camp down. {ok, text}.
+static func _rests(n: int) -> String:
+	return text("rests_one") if n == 1 else text("rests_many", {"n": n})
+
+
+static func _meals(n: int) -> String:
+	return text("meals_one") if n == 1 else text("meals_many", {"n": n})
+
+
+## Takes the camp down. What it has left is kept for the tent pitched again before the first fire would have burned out. {ok, text}.
 static func strike(sb: GameSandbox, far: bool = false) -> Dictionary:
 	if not active(sb):
 		return {"ok": false, "text": text("no_camp")}
 	var by_spell: bool = sb.camp.has("spell")
+	if not by_spell and (int(sb.camp["rests"]) < int(setting("rests")) or int(sb.camp["cooks"]) < int(setting("cooks"))):
+		sb.camp_left = {"since": float(sb.camp.get("first", sb.camp["since"])), "rests": int(sb.camp["rests"]), "cooks": int(sb.camp["cooks"])}
 	sb.camp = {}
 	var line := text("struck_far", {"heir": sb.d.heir.name}) if far else text("struck_fire" if by_spell else "struck")
 	sb.log.append({"kind": "camp", "text": line})
@@ -235,7 +252,7 @@ static func use(sb: GameSandbox) -> Dictionary:
 		return cook(sb)
 	var rests := int(sb.camp["rests"])
 	var cooks := int(sb.camp["cooks"])
-	var line := text("status", {"rests": text("rests_one") if rests == 1 else text("rests_many", {"n": rests}), "cooks": text("meals_one") if cooks == 1 else text("meals_many", {"n": cooks})})
+	var line := text("status", {"rests": _rests(rests), "cooks": _meals(cooks)})
 	return {"ok": true, "text": line}
 
 
@@ -293,7 +310,7 @@ static func validate() -> Array:
 		bad.append("camp.json: the meal's heal is 0 to 1, its fights and level at least 1")
 	if GameCasting.kind_of(str(c["spell"])) != "blessing":
 		bad.append("camp.json: the meal's spell '%s' is not a blessing" % c["spell"])
-	for k in ["name", "pitched", "struck", "struck_far", "struck_fire", "burned_out", "none", "indoors", "upstairs", "fight", "town", "smoke", "already", "no_camp", "far", "rested", "no_need", "no_rests", "cooked", "cooked_whole", "no_food", "no_cooks", "status", "rests_one", "rests_many", "meals_one", "meals_many", "act_camp", "act_rest", "act_cook", "act_strike", "safe_night"]:
+	for k in ["name", "pitched", "pitched_again", "struck", "struck_far", "struck_fire", "burned_out", "none", "indoors", "upstairs", "fight", "town", "smoke", "already", "no_camp", "far", "rested", "no_need", "no_rests", "cooked", "cooked_whole", "no_food", "no_cooks", "status", "rests_one", "rests_many", "meals_one", "meals_many", "act_camp", "act_rest", "act_cook", "act_strike", "safe_night"]:
 		if not dat["text"].has(k) or str(dat["text"][k]) == "":
 			bad.append("camp.json: text.%s is missing" % k)
 	return bad

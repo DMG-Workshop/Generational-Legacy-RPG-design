@@ -232,11 +232,11 @@ static func _pulse() -> float:
 
 ## The arrow over the open world: a bobbing marker above the goal's tile when it is in view, else an arrow at the edge of the view
 ## pointing the way, with the goal's words. `area` is the map area at `origin`, `centre` the tile at its middle, `cell` a tile's pixels.
-static func paint_world(c: Control, d: GameDynasty, origin: Vector2, area: Vector2, centre: Vector2, cell: float) -> void:
+static func paint_world(c: Control, d: GameDynasty, origin: Vector2, area: Vector2, centre: Vector2, cell: float, keep: Vector2) -> void:
 	var tile := world_tile(d)
 	if tile == GameGoal.NONE:
 		return
-	paint_world_at(c, origin + (Vector2(tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, Vector2i(centre), origin, area, cell)
+	paint_world_at(c, origin + (Vector2(tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, Vector2i(centre), origin, keep, cell)
 
 
 ## The tile the arrow over the world points at: the shown goal's, or GameGoal.NONE for none, a goal with no tile or a map pin set (the

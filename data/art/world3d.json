@@ -114,7 +114,7 @@
   "fog": {"density": 0.7, "depth_begin": 0.0, "depth_end": 70.0},
   "prints": {"size": 0.14, "alpha": 0.4, "color": [0.25, 0.3, 0.4]},
   "smoke": {"lift": 0.9, "size": 2.2, "color": [0.8, 0.8, 0.84]},
-  "props": {"wagon": 1.7, "trader": 1.8, "tent": 1.6, "fire": 0.9, "stall": 2.0, "stone": 1.2, "stones": 6, "ring": 1.6, "master": 2.0},
+  "props": {"wagon": 1.7, "trader": 1.8, "tent": 1.6, "fire": 0.9, "stall": 2.0, "stall_deep": 0.7, "gate_deep": 0.6, "entrance_deep": 0.8, "stone": 1.2, "stones": 6, "ring": 1.6, "master": 2.0},
   "rooms": {"wall_tiles": 2.5, "stub_tiles": 0.35, "floor": [0.55, 0.42, 0.3], "wall": [0.62, 0.6, 0.58], "exit": [0.85, 0.7, 0.35], "door": [0.5, 0.33, 0.2]},
   "perf": {
     "low": {"keep": 0, "lights": false, "light_cap": 0, "weather": false, "decor": 0.4},

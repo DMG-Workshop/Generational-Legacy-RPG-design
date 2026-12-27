@@ -1839,7 +1839,7 @@ static func entrance_props(view: Rect2i, tint: Color) -> Array:
 		var et: Texture2D = DungeonEntranceArt.texture(str(e["place"]))
 		if et != null:
 			out.append({"key": "entrance_%s" % e["place"], "kind": "entrance", "tex": et, "x": float(er.position.x) + float(er.size.x) * 0.5, "z": float(er.end.y) - 0.3,
-				"h": float(er.size.x) * float(et.get_height()) / maxf(1.0, float(et.get_width())), "tint": tint, "place": str(e["place"])})
+				"h": float(er.size.x) * float(et.get_height()) / maxf(1.0, float(et.get_width())), "deep": float(setting("props")["entrance_deep"]), "blind": true, "tint": tint, "place": str(e["place"])})
 	return out
 
 
@@ -2399,11 +2399,17 @@ static func _side_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: floa
 				_vface(st, f[0], f[1], f[2], f[3], f[4], ya, yb, uv, Color.WHITE)
 
 
+const FOOTING_OUT := 0.02   # tiles the footing stands out from the walls: the bank beside a building lies in the walls' own plane, and would show through it
+
 ## The stones under a building from its lowest ground up to its floor (nothing where the ground is level).
 static func _footing(st: SurfaceTool, white: Rect2, x0: float, z0: float, x1: float, z1: float, lo: float, hi: float) -> void:
 	if hi - lo < 0.01:
 		return
 	var c := _rgb(setting("buildings")["footing"])
+	x0 -= FOOTING_OUT
+	z0 -= FOOTING_OUT
+	x1 += FOOTING_OUT
+	z1 += FOOTING_OUT
 	_vface(st, Vector2i(0, 1), x0, z1, x1, z1, lo, hi, white, c)
 	_vface(st, Vector2i(0, -1), x0, z0, x1, z0, lo, hi, white, c)
 	_vface(st, Vector2i(1, 0), x1, z0, x1, z1, lo, hi, white, c)

@@ -28,6 +28,7 @@
   "text": {
     "name": "Camp",
     "pitched": "{heir} pitches a tent and lights a fire.",
+    "pitched_again": "{heir} pitches the tent again: {rests} and {cooks} left in it.",
     "struck": "The camp is struck: the tent rolled up, the fire kicked out.",
     "struck_fire": "The fire is kicked out.",
     "struck_far": "{heir} walks on, and the camp is left behind.",

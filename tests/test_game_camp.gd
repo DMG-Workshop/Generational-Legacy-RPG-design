@@ -32,6 +32,7 @@ func _run() -> void:
 	test_cook()
 	test_strike()
 	test_safety()
+	test_pitched_again()
 	test_escape()
 	test_use_and_menu()
 	test_saving()
@@ -298,6 +299,29 @@ func test_safety() -> void:
 	var none := _sandbox()
 	none.d.world_seconds = NIGHT
 	ok(not GameCamp.covers(none, none.heir_point().x, none.heir_point().y), "with no camp there is no ring")
+
+
+func test_pitched_again() -> void:
+	var s := _sandbox()
+	var full := int(GameCamp.setting("rests"))
+	GameCamp.pitch(s)
+	s.d.heir.hp = 1
+	GameCamp.rest(s)
+	GameCamp.strike(s)
+	var r := GameCamp.pitch(s)
+	ok(bool(r["ok"]) and int(s.camp["rests"]) == full - 1 and str(r["text"]).contains("again"), "a tent struck and pitched again has only what was left in it (%s)" % r["text"])
+	s.d.heir.hp = 1
+	GameCamp.rest(s)
+	GameCamp.strike(s)
+	GameCamp.pitch(s)
+	ok(int(s.camp["rests"]) == full - 2, "however often it is")
+	GameCamp.strike(s)
+	s.d.world_seconds += GameCamp.setting("seconds") + 1.0
+	GameCamp.pitch(s)
+	ok(int(s.camp["rests"]) == full, "and is whole again once the first fire would have burned out")
+	GameCamp.strike(s)
+	GameCamp.pitch(s)
+	ok(int(s.camp["rests"]) == full and int(s.camp["cooks"]) == int(GameCamp.setting("cooks")), "one struck unused loses nothing")
 
 
 func test_escape() -> void:

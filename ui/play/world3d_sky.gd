@@ -368,8 +368,109 @@ func _marks(outdoors: bool) -> void:
 
 # ---------------------------------------------------------------- props
 
-## The props to draw: [{key, tex, x, z, h (world units tall), y? (over the ground), flip?, tint?}], each a Sprite3D standing at its
-## place, turned to the camera. Those not listed are taken away.
+const INSET := 3     # pixels
+const SOLIDS := 48   # the solid pictures' meshes kept, the oldest let go first
+
+static var _solids := {}   # [picture, tiles deep] -> ArrayMesh (`solid_mesh`)
+
+
+## A picture as a thing of its own thickness: its front and, `deep` pixels behind it, its back, with its edges drawn out between them in
+## the colours just inside the picture's outline. With `blind` its back is that of a mound, with nothing of the front's on it. Its foot's
+## middle is at the origin and its front looks south, a pixel to a unit. Kept by the picture.
+static func solid_mesh(tex: Texture2D, deep: float, blind: bool = false) -> ArrayMesh:
+	var key := [tex, deep, blind]
+	if _solids.has(key):
+		return _solids[key]
+	var img := tex.get_image()
+	var w := img.get_width()
+	var h := img.get_height()
+	var full := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < h and img.get_pixel(x, y).a >= 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, e: Vector3, uv: Rect2, shade: float) -> void:
+		var at := [a, b, c, e]
+		var uvs := [uv.position, Vector2(uv.end.x, uv.position.y), uv.end, Vector2(uv.position.x, uv.end.y)]
+		st.set_color(Color(shade, shade, shade))
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(uvs[i])
+			st.add_vertex(at[i] - Vector3(w * 0.5, 0, 0))
+	quad.call(Vector3(0, h, 0), Vector3(w, h, 0), Vector3(w, 0, 0), Vector3(0, 0, 0), Rect2(0, 0, 1, 1), 1.0)
+	var one := Vector2(1.0 / w, 1.0 / h)
+	var inner := func(x: int, y: int, dx: int, dy: int) -> Vector2:   # the texture point `INSET` pixels in from the edge, past the dark outline
+		for n in range(INSET, 0, -1):
+			if full.call(x + dx * n, y + dy * n):
+				return Vector2(x + dx * n + 0.5, y + dy * n + 0.5) * one
+		return Vector2(x + 0.5, y + 0.5) * one
+	if blind:
+		for x in w:
+			var hi := 0
+			while hi < h and not full.call(x, hi):
+				hi += 1
+			if hi < h:
+				quad.call(Vector3(x, h - hi, -deep), Vector3(x + 1, h - hi, -deep), Vector3(x + 1, 0, -deep), Vector3(x, 0, -deep), Rect2(inner.call(x, hi, 0, 1), Vector2.ZERO), 0.8)
+	else:
+		quad.call(Vector3(0, h, -deep), Vector3(w, h, -deep), Vector3(w, 0, -deep), Vector3(0, 0, -deep), Rect2(0, 0, 1, 1), 0.8)
+	for y in h:   # the edges seen from above and below, a run of pixels of one colour row to a quad
+		for up in [true, false]:
+			var from := -1
+			for x in w + 1:
+				var edge: bool = full.call(x, y) and not full.call(x, y - 1 if up else y + 1)
+				if edge and from < 0:
+					from = x
+				elif not edge and from >= 0:
+					var top := float(h - y) - (0.0 if up else 1.0)
+					quad.call(Vector3(from, top, -deep), Vector3(x, top, -deep), Vector3(x, top, 0), Vector3(from, top, 0), Rect2(from * one.x, inner.call((from + x) / 2, y, 0, 1 if up else -1).y, (x - from) * one.x, 0.0), 1.0 if up else 0.6)
+					from = -1
+	for x in w:   # and those to the west and the east
+		for west in [true, false]:
+			var from := -1
+			for y in h + 1:
+				var edge: bool = full.call(x, y) and not full.call(x - 1 if west else x + 1, y)
+				if edge and from < 0:
+					from = y
+				elif not edge and from >= 0:
+					var at := float(x) + (0.0 if west else 1.0)
+					quad.call(Vector3(at, h - from, -deep), Vector3(at, h - from, 0), Vector3(at, h - y, 0), Vector3(at, h - y, -deep), Rect2(inner.call(x, (from + y) / 2, 1 if west else -1, 0).x, from * one.y, 0.0, (y - from) * one.y), 0.88)
+					from = -1
+	var mesh := st.commit()
+	if _solids.size() >= SOLIDS:
+		_solids.erase(_solids.keys()[0])
+	_solids[key] = mesh
+	return mesh
+
+
+## A prop with a thickness (`deep` tiles): it stands as it was built, its front to the south, and shows its side or its back as the view turns.
+func _set_solid(key: String, f: Dictionary) -> void:
+	var tex: Texture2D = f["tex"]
+	var m: MeshInstance3D = props.get(key) as MeshInstance3D
+	if m == null:
+		m = MeshInstance3D.new()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.vertex_color_use_as_albedo = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.material_override = mat
+		props_root.add_child(m)
+		props[key] = m
+	var px := float(f["h"]) / maxf(1.0, float(tex.get_height()))   # a pixel's size in tiles
+	m.mesh = solid_mesh(tex, float(f["deep"]) / px, bool(f.get("blind", false)))
+	m.scale = Vector3.ONE * px
+	var mat: StandardMaterial3D = m.material_override
+	mat.albedo_texture = tex
+	mat.albedo_color = f.get("tint", Color.WHITE)
+	var x := float(f["x"])
+	var z := float(f["z"])
+	var pl: Vector2 = view.lv(x, z)
+	m.position = Vector3(pl.x, view.stand_y(x, z) + float(f.get("y", 0.0)), pl.y)
+	m.set_meta("kind", str(f.get("kind", "")))
+
+
+## The props to draw: [{key, tex, x, z, h (world units tall), y? (over the ground), flip?, tint?, deep?, blind?}], each a Sprite3D standing at its
+## place, turned to the camera, or one with a thickness (`deep`, tiles) that keeps its own facing (`_set_solid`: x, z is its front's foot).
+## Those not listed are taken away.
 func set_props(list: Array) -> void:
 	var seen := {}
 	for f in list:
@@ -378,6 +479,9 @@ func set_props(list: Array) -> void:
 		if tex == null:
 			continue
 		seen[key] = true
+		if f.has("deep"):
+			_set_solid(key, f)
+			continue
 		var s: Sprite3D = props.get(key)
 		if s == null:
 			s = Sprite3D.new()
@@ -408,7 +512,7 @@ func set_props(list: Array) -> void:
 		s.set_meta("kind", str(f.get("kind", "")))
 	for k in props.keys():
 		if not seen.has(k):
-			(props[k] as Sprite3D).queue_free()
+			(props[k] as Node3D).queue_free()
 			props.erase(k)
 
 
@@ -416,6 +520,6 @@ func set_props(list: Array) -> void:
 func props_of(kind: String) -> int:
 	var n := 0
 	for k in props:
-		if str((props[k] as Sprite3D).get_meta("kind", "")) == kind:
+		if str((props[k] as Node3D).get_meta("kind", "")) == kind:
 			n += 1
 	return n

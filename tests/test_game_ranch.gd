@@ -111,6 +111,7 @@ func test_growth() -> void:
 	GameRanch.on_years(d, 1.0, msgs)
 	ok(e["stage"] == "egg" and msgs.is_empty(), "an egg is still an egg after a year, and nothing is said")
 	GameRanch.on_years(d, 1.0, msgs)
+	ok(GameRanch.text("grows_up", {"name": "Ember", "young": "hatchling", "species": "Ash Wyrm"}).ends_with("an Ash Wyrm.") and GameRanch.text("grows_up", {"name": "Dun", "young": "foal", "species": "Horse"}).ends_with("a Horse."), "a line says a or an by the name that follows")
 	ok(e["stage"] == "young" and msgs.size() == 1 and "hatches" in msgs[0] and "Ember" in msgs[0], "it hatches at two years: %s" % str(msgs))
 	ok(d.journal.back() == msgs[0], "and it is journalled")
 	msgs.clear()

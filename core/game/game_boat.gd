@@ -740,9 +740,6 @@ static func docks_in(d: GameDynasty, rect: Rect2i) -> Array:
 static func town_stop(sb: GameSandbox) -> Dictionary:
 	if sb.space != "world" or sb.storey() > 0:
 		return {}
-	var by := launch_tile(sb)
-	if by != NONE and GameSeaLanes.water_body(sb.d.seed_value, by.x, by.y) == "lake":   # (a pond in the town is no harbour)
-		return {}
 	var best := {}
 	var near := float(ferry_setting("reach"))
 	for t in _towns_by(sb.heir.x, sb.heir.y):
@@ -753,6 +750,10 @@ static func town_stop(sb: GameSandbox) -> Dictionary:
 		if off <= near:
 			near = off
 			best = {"id": t["id"], "name": t["name"], "at": t["at"], "harbour": h}
+	if not best.is_empty():   # (asked last: which water it is takes tens of milliseconds the first time, and most shores have no harbour by)
+		var by := launch_tile(sb)
+		if by != NONE and GameSeaLanes.water_body(sb.d.seed_value, by.x, by.y) == "lake":   # (a pond in the town is no harbour)
+			return {}
 	return best
 
 
