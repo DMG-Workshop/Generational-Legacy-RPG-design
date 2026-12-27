@@ -1,0 +1,201 @@
+{
+  "note": "What the people of a town remember of the heir's deeds, and how they treat them for it (core/game/game_town_memory.gd, checked by tools/check_data.gd). It is no second standing: a faction's rank and a town's regard stay what they are; this is a short list of single deeds in each town, with who was there. `kinds`: a deed is `good` or not, weighs `weight`, fades to nothing over `years`, and a `strong` one passes to the next heir at `settings.heir_share` percent of what was left of it. A good deed also takes `mend` percent off everything the town holds against the family. `what` is what {what} names (creature, quest, work, place or none). `first` is said by somebody who was there, `guard` by a guard who was, `heard` by the rest of the town once word has reached them, `kin` to a later heir (a `late` one is only ever told to a later heir, and has only that), `call` is called out in the street, `card` is the deed in a few words for a list. SETTINGS: a town keeps `deeds` deeds with `who` people each, `towns` towns at most; those who were there remember in full, others at `hearsay`, once word has come to them, 1 to `spread_days` days on (or a year). At `thanks` somebody is grateful, at `cool` they mention it, at `short` they are curt. `say_heard` and `call_percent` are how often. Prices in the town's shops move `price_per` percent for each point the town feels, `price_most` at most. Someone who was there gives a small gift once for a deed (`gift_gold`, scaled by the generation, or one of `gift_items`). `amends_gold` (scaled too) given to somebody the family let down takes `amends_mend` percent off what the town holds against it. The same deed again within `merge_years` years counts as more of it, up to `merge_most`, each adding `merge_more`. Words: {heir}, {house}, {town}, {what}, {by} (whose deed it was), {kin} (father, mother or forebear).",
+  "settings": {
+    "deeds": 8,
+    "who": 6,
+    "towns": 12,
+    "hearsay": 0.5,
+    "spread_days": 4,
+    "thanks": 0.5,
+    "cool": 0.5,
+    "short": 1.0,
+    "drop": 0.2,
+    "heir_share": 50,
+    "say_heard": 45,
+    "call_percent": 35,
+    "price_per": 1.0,
+    "price_most": 5,
+    "gift_gold": 6,
+    "gift_items": ["bread_loaf", "honey_cake", "apple_pie", "meat_pie", "apples", "cheese_wheel"],
+    "gift_item_percent": 40,
+    "amends_gold": 40,
+    "amends_mend": 50,
+    "merge_years": 3,
+    "merge_most": 4,
+    "merge_more": 0.25
+  },
+  "kinds": {
+    "beast": {
+      "good": true, "weight": 2.5, "years": 30, "strong": true, "mend": 60, "what": "creature",
+      "first": ["I had that {what} at my heels when you stepped in, {heir}. I have not forgotten it.", "You stood between me and a {what}. That is not a thing I forget.", "I still hear that {what} behind me some nights. Then I remember you were there, {heir}."],
+      "guard": ["You took that {what} on beside us, {heir}. The watch remembers who stood with it.", "We would have had a hard time with that {what} without you. My thanks, again."],
+      "heard": ["They say you met a {what} at our own doorstep, {heir}. Good to have you about.", "My neighbour tells everyone how you saw off that {what}."],
+      "kin": ["Your {kin}, {by}, saved my mother from a {what}. We remember it in our house.", "My people still tell how {by} of House {house} stood between us and a {what}. You are welcome here, {heir}."],
+      "call": ["{heir}! I have not forgotten that {what}. Well met!", "There goes {heir}, who saw off the {what}!"],
+      "card": "{by} drove off a {what} that came for the townspeople"
+    },
+    "fell": {
+      "good": true, "weight": 4.0, "years": 60, "strong": true, "mend": 100, "what": "creature", "late": true,
+      "kin": ["Your {kin}, {by}, died for us with a {what} at the door. There is always a place for you here.", "{by} fell to a {what} so that we could reach our homes. We do not forget that, {heir}."],
+      "call": ["{heir}, of {by}'s blood! Well met, and thank you.", "We have not forgotten {by}, {heir}!"],
+      "card": "{by} died fighting a {what} that came for the townspeople"
+    },
+    "host": {
+      "good": true, "weight": 4.0, "years": 60, "strong": true, "mend": 100, "what": "none",
+      "first": ["I was on the wall when you led us out, {heir}. I would follow you again.", "We held {town} because you came. I was there."],
+      "heard": ["They say you led the defence of {town} yourself, {heir}.", "There is still a {town} because House {house} came to it."],
+      "kin": ["Your {kin}, {by}, held {town} against a host. My father stood in that line.", "We were children when {by} saved {town}. You have the same look, {heir}."],
+      "call": ["{heir}! {town} stands, thanks to you!", "Make way for {heir}, who held {town}!"],
+      "card": "{by} led the defence of the town and held it"
+    },
+    "freed": {
+      "good": true, "weight": 4.0, "years": 60, "strong": true, "mend": 100, "what": "none",
+      "first": ["We had strangers in our streets until you came. I will not forget the morning they left.", "You gave us our own town back, {heir}."],
+      "heard": ["You won {town} back for us, {heir}. Everyone knows it.", "It was House {house} that drove them out of {town}."],
+      "kin": ["Your {kin}, {by}, won {town} back for us. My mother wept that day.", "{by} gave {town} back to its own people. We tell the children."],
+      "call": ["{heir}! Our town is our own, thanks to you!", "Well met, {heir}! We have not forgotten who freed us."],
+      "card": "{by} won the town back from those who held it"
+    },
+    "fought": {
+      "good": true, "weight": 2.0, "years": 25, "strong": true, "mend": 60, "what": "none",
+      "first": ["We asked for help and you came, {heir}. That counts here.", "You fought for us when it was no business of yours."],
+      "heard": ["They say you fought for {town} when it asked, {heir}.", "It is good to know House {house} comes when it is called."],
+      "kin": ["Your {kin}, {by}, fought for {town} when we asked. We have not forgotten.", "{by} came when we called. I hope you are cut from the same cloth, {heir}."],
+      "call": ["{heir}! {town} remembers who fought for it!", "Well met, {heir}! We called and you came."],
+      "card": "{by} fought for the town when it asked"
+    },
+    "quest": {
+      "good": true, "weight": 1.5, "years": 15, "strong": false, "mend": 50, "what": "quest",
+      "first": ["I was one of those who asked for help on the board, over {what}. You did it, {heir}. Thank you.", "{what}: that notice was up for a long time before you took it. I was glad to see it come down."],
+      "heard": ["You answered the notice on our board, they say. {what}, was it not?", "{what}: it was House {house} that saw to it. We noticed."],
+      "call": ["{heir}! Thank you for answering our notice!", "Well met, {heir}! The board is a shorter read since you came."],
+      "card": "{by} did what the town's notice asked: {what}"
+    },
+    "work": {
+      "good": true, "weight": 1.5, "years": 25, "strong": false, "mend": 40, "what": "work",
+      "first": ["I helped to raise the {what}. It would not be there without your house.", "I carried stone for the {what} myself, {heir}. A good thing for {town}."],
+      "heard": ["We have the {what} from House {house}, and we are glad of it.", "It is a better town for what you have built here, {heir}."],
+      "call": ["{heir}! We are glad of what you have built here!", "Well met, {heir}! {town} is the better for your house."],
+      "card": "{by} had the {what} built for the town"
+    },
+    "road": {
+      "good": true, "weight": 1.2, "years": 25, "strong": false, "mend": 40, "what": "place",
+      "first": ["I will use that road to {what} every month of my life. My thanks, {heir}.", "Your road to {what} saves my cart a wheel each year."],
+      "heard": ["The road to {what} was paid for by House {house}, they say.", "A good road to {what}! That was well done, {heir}."],
+      "call": ["{heir}! My cart thanks you for the road!", "Well met, {heir}! That is a fine road you paid for."],
+      "card": "{by} paid for a road between the town and {what}"
+    },
+    "gave": {
+      "good": true, "weight": 1.0, "years": 10, "strong": false, "mend": 40, "what": "none",
+      "first": ["Your gift came to our street too, {heir}. It went a long way.", "I saw what you gave to {town}. It was kindly done."],
+      "heard": ["You gave to {town} when you had no need to. We noticed, {heir}.", "They say House {house} is open-handed. So it seems."],
+      "call": ["Bless you for what you gave, {heir}!", "Well met, {heir}! {town} remembers a gift."],
+      "card": "{by} gave freely to the town"
+    },
+    "cured": {
+      "good": true, "weight": 3.0, "years": 40, "strong": true, "mend": 80, "what": "none",
+      "first": ["I had the fever when you came with your medicine, {heir}. I am here to say so.", "I buried a brother that year. I would have buried more but for you."],
+      "heard": ["It was House {house} that stopped the plague here. We know it.", "You brought medicine to {town} when others kept away."],
+      "kin": ["Your {kin}, {by}, brought medicine in the plague year. My mother lived because of it.", "I would not have been born but for {by} of House {house}. That was the plague year."],
+      "call": ["{heir}! The plague passed us by, thanks to you!", "Health to you, {heir}! You gave us ours."],
+      "card": "{by} stopped a plague in the town"
+    },
+    "paid": {
+      "good": true, "weight": 1.0, "years": 10, "strong": false, "mend": 100, "what": "none",
+      "first": ["Your loan was paid, and on the day. That is worth more to me than a title.", "House {house} pays what it owes. I have it in my book."],
+      "heard": ["They say your house pays its debts. Good.", "The bank speaks well of House {house}, and the bank speaks well of nobody."],
+      "call": ["Good day, {heir}! Your credit is good with me.", "Ah, {heir}, who pays on the day!"],
+      "card": "{by} paid the bank all that was owed, in time"
+    },
+    "fled": {
+      "good": false, "weight": 2.5, "years": 20, "strong": true, "mend": 0, "what": "creature",
+      "first": ["You ran from that {what}, and we were hurt. I saw it.", "I remember the {what}. I remember your back, too.", "When the {what} came you left us to it. What do you want?"],
+      "guard": ["That {what} hurt us, and you had gone. Say what you want and move along.", "I stood my ground against the {what}. You did not."],
+      "heard": ["They say you ran from a {what} and left the guards to bleed.", "You are the one who ran from that {what}. I have work to do."],
+      "kin": ["Your {kin}, {by}, ran from a {what} and left my father to it.", "House {house}. It was {by} who ran when the {what} came. We remember that here."],
+      "call": ["Look who it is. Will you stay this time, {heir}?", "Mind the {what}, {heir}. Oh, you did."],
+      "card": "{by} ran from a {what} and townspeople were hurt"
+    },
+    "ran": {
+      "good": false, "weight": 2.0, "years": 20, "strong": true, "mend": 0, "what": "none",
+      "first": ["You came to fight for us, and then you ran. I was there.", "We counted on you, {heir}. You left the field."],
+      "heard": ["They say you left the field when {town} needed you.", "You ran, I am told. I have nothing to say to you."],
+      "kin": ["Your {kin}, {by}, ran when {town} needed them. My people paid for it.", "It was {by} of your house who left the field. We have long memories."],
+      "call": ["There goes {heir}. Mind you do not blink, they run fast.", "Back, are you, {heir}?"],
+      "card": "{by} ran from a fight for the town"
+    },
+    "dropped": {
+      "good": false, "weight": 1.5, "years": 10, "strong": false, "mend": 0, "what": "quest",
+      "first": ["{what}. You gave your word on that, and I waited.", "You took our notice down and did nothing. {what}: do you remember it at all?"],
+      "heard": ["You are the one who took a notice off the board and let it lie.", "{what}: it was left undone, I hear. By you."],
+      "call": ["Taking down another notice, {heir}? Do this one.", "{heir}. The board is still waiting."],
+      "card": "{by} took on a notice and gave it up: {what}"
+    },
+    "refused": {
+      "good": false, "weight": 1.5, "years": 12, "strong": false, "mend": 0, "what": "none",
+      "first": ["I stood at your door for {town}, and you sent me home with nothing.", "We asked you for help. I carried your answer back."],
+      "heard": ["We asked House {house} for help. We know the answer.", "They say our envoy came home with empty hands."],
+      "call": ["Oh, it is you, {heir}. We managed without you.", "{heir}. {town} asked you once."],
+      "card": "{by} left the town's call for help unanswered"
+    },
+    "broke": {
+      "good": false, "weight": 3.0, "years": 30, "strong": true, "mend": 0, "what": "none",
+      "first": ["I heard you give your word to {town}. I also heard you break it.", "A pact is a pact. You broke ours."],
+      "heard": ["Your house gave {town} its word, and took it back.", "They say the word of House {house} is worth what it costs."],
+      "kin": ["Your {kin}, {by}, gave {town} a promise and broke it. Why would yours be better?", "It was {by} who broke faith with us. The name is the same, {heir}."],
+      "call": ["Come to promise us something, {heir}?", "{heir}. Keep your word in your purse, it is no use here."],
+      "card": "{by} broke a pact with the town"
+    },
+    "debt": {
+      "good": false, "weight": 1.5, "years": 12, "strong": true, "mend": 0, "what": "none",
+      "first": ["Your house owed, and had to be made to pay. I keep a book, you know.", "You let that debt lie until we had to come for it."],
+      "heard": ["They say your house does not pay what it owes. Coin first, please.", "I heard about you and the bank."],
+      "kin": ["Your {kin}, {by}, let the bank come for its money. I will see yours first.", "{by} of House {house} owed half the town, or so my mother said."],
+      "call": ["{heir}. Paying today, are you?", "Mind your purses, it is House {house}."],
+      "card": "{by} let a debt to the bank go unpaid"
+    },
+    "profited": {
+      "good": false, "weight": 3.0, "years": 40, "strong": true, "mend": 0, "what": "none",
+      "first": ["You made money out of our dying. I buried two that year.", "I paid your price for medicine. I remember what it was."],
+      "heard": ["You grew rich on our plague. Do not smile at me.", "They say you sold hope by the spoonful that year."],
+      "kin": ["Your {kin}, {by}, grew rich on our plague year. We have not forgotten.", "My mother sold her ring to pay {by} for medicine. She never got it back."],
+      "call": ["Nobody is sick today, {heir}. Nothing for you here.", "Hide the sick, it is {heir}."],
+      "card": "{by} made money out of a plague in the town"
+    }
+  },
+  "text": {
+    "noted_good": "{town} will remember it: {deed}.",
+    "noted_bad": "{town} will hold it against the house: {deed}.",
+    "evened": "{town} lets an old matter rest: {deed}.",
+    "gift_gold": "Here, take this: {gold} gold. It is little enough for what you did.",
+    "gift_item": "Here, take {item}. It is little enough for what you did.",
+    "gift_note": "Someone in {town} thanks {heir} with {gift}.",
+    "gift_gold_note": "{gold} gold",
+    "ask": "What do people here say of my house?",
+    "amends": "I want to put it right. ({gold} gold)",
+    "amends_done": "Well. That is more than I looked for. I will see it gets to those who need it, and I will say who sent it.",
+    "amends_even": "Well. That is fair of you, {heir}. We will say no more of it.",
+    "amends_poor": "Put it right with what? You have not {gold} gold on you. Help us when help is wanted, and we will call it even.",
+    "amends_note": "{heir} gives {gold} gold to put things right in {town}.",
+    "right": "If you want to put it right, help us when a creature comes, or do what the board asks.",
+    "there": "Was there: {deed} ({when}).",
+    "told": "Has heard: {deed} ({when}).",
+    "town_head": "What {town} remembers of your house:",
+    "town_line": "{deed} ({when})",
+    "town_good": "Its shops ask {pct}% less of you.",
+    "town_bad": "Its shops ask {pct}% more of you. Help the town, or pay somebody there to put it right.",
+    "reply_none": "Nothing, that I have heard. That is no bad thing.",
+    "reply": "What do they say? {deeds}.",
+    "today": "today",
+    "yesterday": "yesterday",
+    "days": "{n} days ago",
+    "year": "a year ago",
+    "years": "{n} years ago",
+    "lately": "this year",
+    "long": "in {by}'s day",
+    "abandon": "{town} will hold it against the house if you give this up.",
+    "father": "father",
+    "mother": "mother",
+    "forebear": "forebear"
+  }
+}

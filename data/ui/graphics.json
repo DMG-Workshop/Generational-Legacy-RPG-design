@@ -1,5 +1,5 @@
 {
-  "note": "Graphics settings (roadmap item 37; ui/play/graphics_settings.gd, checked by tools/check_data.gd). A quality preset sets three things: `pixel_scale` (how many real screen pixels one drawn pixel of the 2.5D world covers, whatever the size of the window (GraphicsSettings.sharpness; a phone counts pixels of the 1280 by 720 layout): a bigger number draws fewer pixels), `effects` (off, some or all: which decorative effects are drawn) and `fps_cap` (frames a second, 0 for as fast as the screen refreshes). The battery saver lies over whichever preset is chosen: its frame cap unless the preset's is lower, effects off, and the engine's low-processor mode, which redraws only when something changes. The choice is kept in settings.cfg, never in the save. An effect names the level it needs (`effect_levels`): `weather_particles` (rain, snow and embers in a fight's painted scene) is drawn at some and all. `pixel_scale` is read by the 2.5D world view (ui/play/world3d_view.gd, when data/art/world3d.json says `use_graphics_scale`). `world_view` is how the open world is drawn: `top` (the map from above) or `25d` (real 3D blocks seen at an isometric angle, the default, kept everywhere: SandboxScreen.wants_3d); its label, names and words are here, the choice in settings.cfg.",
+  "note": "Graphics settings (roadmap item 37; ui/play/graphics_settings.gd, checked by tools/check_data.gd). A quality preset sets three things: `pixel_scale` (how many real screen pixels one drawn pixel of the 2.5D world covers, whatever the size of the window (GraphicsSettings.sharpness; a phone counts pixels of the 1280 by 720 layout): a bigger number draws fewer pixels), `effects` (off, some or all: which decorative effects are drawn) and `fps_cap` (frames a second, 0 for as fast as the screen refreshes). The battery saver lies over whichever preset is chosen: its frame cap unless the preset's is lower, effects off, and the engine's low-processor mode, which redraws only when something changes. The choice is kept in settings.cfg, never in the save. An effect names the level it needs (`effect_levels`): `weather_particles` (rain, snow and embers in a fight's painted scene) is drawn at some and all. `pixel_scale` is read by the 2.5D world view (ui/play/world3d_view.gd, when data/art/world3d.json says `use_graphics_scale`). `world_view` is how the open world is drawn: `top` (the map from above) or `25d` (real 3D blocks seen at an isometric angle, the default, kept everywhere: SandboxScreen.wants_3d); its label, names and words are here, the choice in settings.cfg. `window` is the words of the Window row (ui/play/window_mode.gd), shown on a computer only.",
   "order": ["low", "medium", "high"],
   "default_desktop": "high",
   "default_mobile": "medium",
@@ -10,6 +10,11 @@
     "high": {"name": "High", "pixel_scale": 2, "effects": "all", "fps_cap": 0, "about": "Sharpest picture, every effect, as fast as the screen refreshes."}
   },
   "battery_saver": {"fps_cap": 30, "effects": "off", "low_processor": true, "about": "At most 30 frames a second, no effects, and the screen is redrawn only when something changes."},
+  "window": {
+    "label": "Window",
+    "names": {"windowed": "Windowed", "fullscreen": "Full screen"},
+    "about": "Full screen fills the screen with no frame round it; Windowed goes back to the size it was. {key_world_fullscreen} or Alt+Enter changes it anywhere."
+  },
   "effect_levels": {
     "weather_particles": "some"
   },

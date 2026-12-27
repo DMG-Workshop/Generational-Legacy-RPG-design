@@ -1381,6 +1381,10 @@ func _held_line(col: Control, id: String) -> void:
 	var pact := GameLeague.map_note(dynasty, id)   # a town the house deals with
 	if pact != "":
 		_line(col, pact, "CardPact", 15, Kit.TEXT)
+	var n := 0
+	for m in GameTownMemory.town_lines(dynasty, id):   # what its people remember of the family's deeds
+		_line(col, str(m["text"]), "CardMemory%d" % n, 14, [Kit.bad(), Kit.TEXT, Kit.good()][int(m["tone"]) + 1])
+		n += 1
 
 
 ## The card of a far place: its name and kind, whether the family has been there, how far, and what can be done from here.

@@ -86,7 +86,8 @@ static func nearby(d: GameDynasty, x: float, z: float, hour: float, street: floa
 			"asleep": false, "dist": dist, "where": "gate" if str(w.get("gate", "")) != "" else "street"})
 	var night := GameDay.is_night(d)
 	var rect := Rect2i(floori(x) - 8, floori(z) - 8, 17, 17)
-	for b in GameTown.in_rect(rect):
+	for found in GameTown.in_rect(rect):
+		var b := GameFamilyHome.lived_in(d, found)   # (the family house with the heir's family in it)
 		if str(b["kind"]) == "family" or str(b["kind"]) == "board":
 			continue
 		var body := Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))
@@ -156,6 +157,8 @@ static func gate_name(g: Dictionary) -> String:
 static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 	if who.is_empty():
 		return {"ok": false, "text": "", "who": {}, "choices": []}
+	if GameFamilyHome.is_kin(who):   # one of the heir's own family
+		return GameFamilyHome.talk(d, who, hour)
 	var day := GameDay.day_number(d)
 	var block := int(floor(hour / float(setting("hour_block"))))
 	var base := [d.seed_value, "say", str(who["id"]), day, block]
@@ -164,6 +167,10 @@ static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 	var now := GameTownAlarm.say_now(d, who, _h(base + ["alarm"]), vals) if not bool(who.get("asleep", false)) else ""
 	if now != "":   # running, fighting or hiding: a short word and no more
 		return {"ok": true, "text": text("format.say", {"job": str(who["job"]), "text": now}), "bare": now, "who": who, "choices": []}
+	var memory := GameTownMemory.say(d, who, _h(base + ["memory"]))   # what they remember of the family's deeds ({} for nothing)
+	var choices := choices_of(who) + GameTownMemory.talk_choices(d, who)
+	if bool(memory.get("short", false)):   # somebody the family let down has no more to say to the heir
+		return {"ok": true, "text": text("format.say", {"job": str(who["job"]), "text": memory["text"]}), "bare": memory["text"], "who": who, "choices": choices}
 	if bool(who.get("asleep", false)):
 		parts.append(_variant("asleep", _h(base + ["z"]), vals))
 	elif str(who["creature"]) != "":
@@ -182,6 +189,7 @@ static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 			if line != "":
 				parts.append(line)
 				added += 1
+	parts.append(str(memory.get("text", "")))
 	if not bool(who.get("asleep", false)):
 		parts.append(GameTownAlarm.say_after(d, who, _h(base + ["alarm"]), vals))   # what a creature by the town came to today (nothing when none came)
 	if str(who["creature"]) == "" and not bool(who.get("asleep", false)):
@@ -190,7 +198,7 @@ static func talk(d: GameDynasty, who: Dictionary, hour: float) -> Dictionary:
 		parts.append(GameLeague.say(d, who, _h(base + ["league"])))   # the word of a town the house has a pact with (nothing in any other)
 		parts.append(GameTownLife.say(d, who, _h(base + ["town"])))   # the town's festival or market, or a deed of the family's (GameTownLife)
 	var said := " ".join(parts.filter(func(p): return p != ""))
-	return {"ok": true, "text": text("format.say", {"job": str(who["job"]), "text": said}), "bare": said, "who": who, "choices": choices_of(who)}
+	return {"ok": true, "text": text("format.say", {"job": str(who["job"]), "text": said}), "bare": said, "who": who, "choices": choices}
 
 
 static func _extra(d: GameDynasty, who: Dictionary, kind: String, h: int, vals: Dictionary) -> String:
@@ -237,6 +245,8 @@ static func choices_of(who: Dictionary) -> Array:
 ## (GameTrials.rumour), with its master and how far and which way it lies from the town, and notes it heard (GameTrials.hear: the one
 ## thing talking keeps; it marks the map and is not the way in).
 static func reply(d: GameDynasty, who: Dictionary, choice: String, hour: float) -> Dictionary:
+	if GameFamilyHome.is_kin(who):
+		return GameFamilyHome.reply(d, who, choice, hour)
 	if who.is_empty() or not data()["choices"].has(choice) or not any_choice(who, choice):
 		return {"ok": false, "text": ""}
 	var day := GameDay.day_number(d)
@@ -332,23 +342,28 @@ static func greeting(d: GameDynasty, tile: Vector2i, hour: float, seen: Dictiona
 	for w in list:
 		if bool(w["asleep"]) or str(w["creature"]) != "" or GameTownAlarm.busy(d, str(w["id"])) or int(seen.get(str(w["id"]), -1)) == day:
 			continue
-		var percent := int(setting("gate_percent")) if str(w["gate"]) != "" else int(setting("chance_percent"))
+		var percent := int(setting("gate_percent")) if str(w["gate"]) != "" else GameTownMemory.call_percent(d, w, int(setting("chance_percent")))
 		if not wants(d, str(w["id"]), day, tile, percent):
 			continue
 		var vals := _vals(d, w)
 		var h := _h([d.seed_value, "call", str(w["id"]), day])
 		var bare := ""
-		if str(w["gate"]) != "":
+		if GameFamilyHome.is_kin(w):
+			bare = GameFamilyHome.call_line(d, w, h)
+		elif str(w["gate"]) != "":
 			bare = _variant("gate.call" if str(vals["dest"]) != "" else "gate.call_plain", h, vals)
 		else:
 			bare = _variant(call_group(d, str(w["job_id"])), h, vals)
 			var town_call := GameTownLife.call_line(d, w, day)   # a festival, a deed of the family's or the market day calls out instead
 			if town_call != "":
 				bare = town_call
+			var memory := GameTownMemory.call_line(d, w, day)   # and one who remembers a deed of the family's, that
+			if memory != "":
+				bare = memory
 		if bare == "":
 			continue
-		var offers := not choices_of(w).is_empty()
-		var line := text("format.call", {"job": str(w["job"]), "text": bare})
+		var offers := not (choices_of(w) + GameTownMemory.talk_choices(d, w) + GameFamilyHome.choices(d, w)).is_empty()
+		var line := GameFamilyHome.text("format.call", {"name": str(w["job"]), "text": bare}) if GameFamilyHome.is_kin(w) else text("format.call", {"job": str(w["job"]), "text": bare})
 		if offers:
 			line += " " + text("hint.talk")
 		return {"who": w, "text": bare, "line": line, "offers": offers}

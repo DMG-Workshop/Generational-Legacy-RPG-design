@@ -36,6 +36,11 @@ func _read(args: Array) -> int:
 		print("Note: %s" % report["note"])
 	for e in report["errors"]:
 		print("  ! %s" % e)
+	for part in ["last", "now"]:
+		if not (report["crash"][part] as Array).is_empty():
+			print(GameReport.text("crash_" + part))
+			for e in report["crash"][part]:
+				print("  | %s" % e)
 	var d := GameReport.dynasty(report)
 	if d == null:
 		print(GameReport.text("no_save"))

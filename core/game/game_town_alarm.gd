@@ -426,6 +426,10 @@ static func _settle_fight(c: Dictionary, f: Dictionary, who: Array) -> void:
 	for w in who:
 		if not won:
 			d.town_alarm["hurt"][w["id"]] = float(c["at"]) + _f("hurt_seconds")
+	if not won:   # (the heir may have run from that creature today: they remember it)
+		var held := GameTownMemory.beaten(d, str(c["al"]["town"].get("id", "")), str(f["id"]), who.map(func(w): return w["id"]))
+		if held != "":
+			(c["sb"] as GameSandbox).drop_news.append({"kind": "raid", "text": held})
 	if won:
 		var sb: GameSandbox = c["sb"]
 		sb.rest_until = maxf(sb.rest_until, d.world_seconds + _f("rest_seconds"))
@@ -466,6 +470,7 @@ static func _run_off(c: Dictionary, f: Dictionary, a: Dictionary) -> void:
 static func taken(sb: GameSandbox, gone: Array) -> void:
 	if not stirred(sb.d):
 		return
+	GameTownMemory.met(sb.d, gone)
 	for a in gone:
 		var f: Dictionary = sb.d.town_alarm["foes"].get(int(a["uid"]), {})
 		if not f.is_empty():

@@ -333,6 +333,7 @@ static func meet(d: GameDynasty, id: String, place: String = "") -> Dictionary:
 	if n.has("material"):
 		_give_goods(d, str(n["material"]), int(n["n"]))
 		_touch(d, p, "met", _n("bond", "need"))
+		GameTownMemory.note(d, id, "gave")
 		return GameKingdom._ok(d, text("need_met", {"goods": GameKingdom.sentence(goods(str(n["material"]), int(n["n"]))), "town": p["name"], "bond": _num(int(p["bond"]))}))
 	var ride := 0.0 if place == id else GameWatch.ride(d, p)
 	d._say(text("fighting", {"heir": d.heir.name, "town": p["name"]}))
@@ -409,6 +410,7 @@ static func leave(d: GameDynasty, id: String) -> Dictionary:
 		return GameKingdom._ok(d, text("left", {"town": p["name"]}))
 	_end(p, GameKingdom._year(d))
 	_drop_request(d, id)
+	GameTownMemory.note(d, id, "broke")
 	return GameKingdom._ok(d, text("broke", {"house": d.dynasty_name, "town": p["name"], "n": _num(_n("bond", "broken_years"))}))
 
 
@@ -741,6 +743,7 @@ static func _settle(d: GameDynasty, p: Dictionary, how: String, by: int) -> Dict
 	if open:
 		d.pending_event = {}
 	_touch(d, p, "", by)
+	GameTownMemory.note(d, str(p["id"]), str(GameTownMemory.LEAGUE.get(how, "")))
 	return {"t": text(how, {"town": p["name"], "heir": d.heir.name, "bond": _num(int(p["bond"]))}), "k": "good" if by > 0 else "bad"}
 
 
@@ -768,6 +771,8 @@ static func after_fight(d: GameDynasty, f: Dictionary, result: String, msgs: Arr
 	if line != "":
 		msgs.append(line)
 		d._say(line)
+	if str(f["for"]) == "need" and result in ["victory", "fled"]:
+		GameTownMemory.tell(d, msgs, str(f["id"]), "fought" if result == "victory" else "ran")
 
 
 # ---------------------------------------------------------------- what is said and seen of it

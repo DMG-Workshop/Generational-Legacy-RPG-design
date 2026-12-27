@@ -1,6 +1,7 @@
 ## Report a problem: says what an error report holds and that the game sends it nowhere, takes a note, and makes the
 ## report (GameReport) to copy or to save as a file. Opened from the menu. Rendering only: the report is built by
-## GameReport from the house being played (or none, at the title), the device facts and the error log.
+## GameReport from the house being played (or none, at the title), the device facts, the error log and what the error file holds
+## (GameErrorFile: this run, and the one before when it closed badly), which is shown here first: a report carries the lines shown.
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
@@ -15,6 +16,7 @@ const FILTER := "*.glreport ; Generations error report"
 var app: Node
 var note_box: LineEdit
 var said: Label
+var crash := {}   # the error file's lines the report will carry (GameReport.crash_part), read when the panel opens and shown on it
 
 
 func _ready() -> void:
@@ -53,10 +55,12 @@ func _ready() -> void:
 		var l := Kit.label("- " + str(line), 14, Kit.dim())
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(l)
-	var log_line := "The error log is on: %d remembered." % GameErrorLog.recent().size() if GameErrorLog.installed() else "The error log is off (Options > General > Problems), so this report will carry no errors."
+	var log_line := "The error log is on: %d remembered." % GameErrorLog.recent().size() if GameErrorLog.installed() else "The error log is off (Options > General > Problems)."
 	var ll := Kit.label(log_line, 14, Kit.dim())
 	ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(ll)
+	crash = GameReport.crash_part(GameErrorFile.last_run() if app.closed_badly else [], GameErrorFile.this_run())
+	_show_crash(v)
 	v.add_child(Kit.label("What went wrong?", 15, Kit.ACCENT))
 	note_box = LineEdit.new()
 	note_box.placeholder_text = "A few words (optional)"
@@ -70,10 +74,38 @@ func _ready() -> void:
 	v.add_child(said)
 
 
-## The report as text: the house being played as it is now (none at the title), the device, the errors and the note.
+## The lines of the error file the report will carry. Each can hold the focus, so a pad or the keyboard can read down a long list.
+func _show_crash(v: VBoxContainer) -> void:
+	if app.closed_badly and (crash["last"] as Array).is_empty():
+		v.add_child(_small(GameReport.text("crash_last_none")))
+	if (crash["now"] as Array).is_empty():
+		v.add_child(_small(GameReport.text("crash_none")))
+	for part in ["last", "now"]:
+		if (crash[part] as Array).is_empty():
+			continue
+		var head := Kit.label(GameReport.text("crash_" + part), 15, Kit.ACCENT)
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(head)
+		var box := VBoxContainer.new()
+		box.name = "Crash_" + part
+		box.add_theme_constant_override("separation", 2)
+		v.add_child(box)
+		for line in crash[part]:
+			var l := _small(str(line))
+			l.focus_mode = Control.FOCUS_ALL
+			box.add_child(l)
+
+
+func _small(text: String) -> Label:
+	var l := Kit.label(text, 14, Kit.dim())
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+## The report as text: the house being played as it is now (none at the title), the device, the errors, the note and the lines shown.
 func make() -> String:
 	var d: GameDynasty = app.dynasty if app.menu_mode() != "title" else null
-	return GameReport.to_text(GameReport.build(d, ReportEnv.facts(get_window()), GameErrorLog.recent(), note_box.text))
+	return GameReport.to_text(GameReport.build(d, ReportEnv.facts(get_window()), GameErrorLog.recent(), note_box.text, crash))
 
 
 func _copy() -> void:

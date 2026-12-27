@@ -7,6 +7,9 @@
   "window_title": "{name}",
   "title_sub": "Found a dynasty. Every heir inherits your blood, your curses and your legend.",
   "company": "DMG Workshop",
+  "version_build": "{version} ({commit})",
+  "version_source": "{version} (run from source)",
+  "version_own": "{version} (own build)",
   "splash": {
     "image": "res://assets/product/splash.png",
     "background": "#14121c",
