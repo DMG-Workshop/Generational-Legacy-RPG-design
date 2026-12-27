@@ -113,7 +113,9 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   (coin icon) and the heir's name in an ink badge; the status line is light on the planks. The panel ring is a wooden hub with parchment
   plates (`UiSkin.plate_box`), a gold frame on the one pointed at; the thing menu is a parchment sheet with a lit plate under the choice
   pointed at (`UiSkin.dress_popup`); tooltips and the bubble of a held finger are ink on a small scroll (`UiSkin.scroll_box`); name tags and speech bubbles are plates; the tutorial tip strip dresses itself as a plate when it
-  enters the tree on a wide window with a mouse. `UiSkin.hud_active(host)` is the test (not a pane, so it does not ask for the pane meta).
+  enters the tree. `UiSkin.hud_active(host)` is the test: every device, unless the data's `screens` are switched off. On a phone the bar's text buttons,
+  the thumb's buttons, the build bar and the orders are parchment keys at their fingertip height, the walk stick is an ink and parchment ring
+  (`UiSkin.draw_stick`, faint at rest), and the Report button is a parchment tab (`GameApp._dress_report`).
   The `hud` block of `skin.json` holds the sizes and `UiSkin.validate` checks it, with more contrast pairs for the keys and the gold.
 - **Pixel font:** Silkscreen (`assets/fonts`, OFL) for ribbon titles, bar words, plate and badge text, buttons, tabs and headings, through `UiSkin.font_for`, `font_size_for`, `dress_font` and `pick`; sizes snap to whole multiples of the font's pixel at the player's text size and fall back to the engine's font where none is near; `body` text never uses it; high contrast takes the bold face; the Plain font option turns it off. `tests/test_game_skin_font.gd`.
 - **Step 2, big panels:** the house, chronicle, shops, quest board, tavern and the skill tree's side column draw with `PanelSkin`
@@ -149,7 +151,8 @@ Each step is its own pull request, with the stored screenshots refreshed in it, 
   pointed at, a gold ring for the keyboard or a pad, flat and dim when not available). The rows of a list are inset slots. The log is ink
   on parchment with the newest line on a gold highlight (ink on gold, not gold on parchment, which cannot be read). The bars on the
   plates and the party strip's chips are slim segmented bars, red for health and blue for mana (no picture at this size: the numbers are
-  on the plate). A compact window or a touch screen keeps the older dark frame round the fight; its lists and the result are scrolls there too. Not done: the party strip's chip faces
+  on the plate). A compact window and a touch screen wear it too, with the same pieces at
+  thinner margins (`BattleSkin.small`), so the arena is as high as it was in the older dark frame. Not done: the party strip's chip faces
   (they keep their state colours as edges on a slot-coloured face), the top bar's title and Auto-battle row, the foe name plates.
 - **Step 2, the full-screen text screens:** the title, the life screen, the succession and ending screens and the menu and controls panels wear the
   skin on every device (`SkinScreen.apply`, `UiSkin.screen_active`, the data's `screens`): a night-sky backdrop (colour bands, a tile of stars, a

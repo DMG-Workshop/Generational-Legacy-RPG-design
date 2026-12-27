@@ -112,9 +112,7 @@
     "route": [0.95, 0.85, 0.4],
     "heir": [0.98, 0.9, 0.55],
     "creature": [0.85, 0.3, 0.3],
-    "companion": [0.4, 0.75, 0.95],
-    "stick_base": [0.9, 0.9, 0.9],
-    "stick_knob": [0.98, 0.9, 0.55]
+    "companion": [0.4, 0.75, 0.95]
   },
   "tiles": {
     "note": "The open world drawn as tile chunks (ui/play/tile_view.gd). px is a tile's size in the atlas, chunk the tiles to a TileMapLayer, keep the chunks kept beyond the view. The screen fills what it shows at once and the margin beyond it at most fills_per_frame chunks a frame, about fill_ms milliseconds of work a frame. Each kind (a biome, water, a built piece) has a colour; a stand-in for sprite art, which replaces the atlas and nothing else. Trees, herb patches, bone piles and outcrops (GameWorldGen's nodes) and dug shafts are drawn over the ground in a layer of their own, from `glyphs` (8 by 8 pixel rows, a palette of [r, g, b] or [r, g, b, a], '.' clear); a node that has been gathered is not drawn until it regrows.",

@@ -52,6 +52,7 @@
     "world_turn_right": {"name": "Turn the view right (2.5D)", "keys": ["Apostrophe", "Kp 9"], "was_keys": ["F7"], "pointer_only": true},
     "world_turn_reset": {"name": "The view as it was (2.5D)", "keys": ["Slash", "Kp 5"], "was_keys": ["F8"], "pointer_only": true},
     "world_run": {"name": "Run (hold)", "keys": ["Shift"], "pad_axes": [["trigger_right", 1]]},
+    "world_sneak": {"name": "Sneak, or stand up again", "keys": ["Ctrl"], "was_keys": ["Kp 0"], "pointer_only": true},
     "world_dig": {"name": "Dig", "keys": ["F"], "was_keys": ["E"], "pad_buttons": ["x"]},
     "world_build": {"name": "Build", "keys": ["R"], "pad_buttons": ["y"]},
     "world_interact": {"name": "Use", "keys": ["E"], "was_keys": ["F"], "pad_buttons": ["a"]},

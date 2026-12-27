@@ -78,7 +78,10 @@ static func _strike(sb: GameSandbox, named: Dictionary, a: Dictionary) -> Dictio
 		if not on:
 			text = GameHomeGuard.about(sb)
 	elif named.has("site"):
+		var hid := sb.sneaking   # (they would have set on the heir themselves had they noticed)
 		on = strike_dwellers(sb, GameWildsSites.get_landmark(sb.d, str(named["site"])), text)
+		if on and hid:
+			GameSneak.surprise(sb, sb.d.battle, range(sb.d.battle.enemies.size()))
 	else:
 		on = sb.begin_fight(sb.creatures.find(a), text)
 	return {"ok": on, "text": text, "fight": on}
@@ -100,8 +103,9 @@ static func strike_dwellers(sb: GameSandbox, lm: Dictionary, text: String) -> bo
 
 ## One of those living at a landmark whom the heir has walked right up to ({} for none): they do not stand and be looked at.
 static func dweller_met(sb: GameSandbox, lm: Dictionary) -> Dictionary:
+	var close := GameSneak.scale(sb, float(GameSandbox.setting("contact_range")))   # (nearer still for a heir who sneaks)
 	for a in GameWildsFights.dwellers(sb.d, lm, GameDay.hour(sb.d)):
-		if sb.reaches_heir(a, float(GameSandbox.setting("contact_range"))) and not GameCamp.shields(sb, a) and not GameFieldSpells.wards(sb.d, a):
+		if sb.reaches_heir(a, close) and not GameCamp.shields(sb, a) and not GameFieldSpells.wards(sb.d, a):
 			return a
 	return {}
 

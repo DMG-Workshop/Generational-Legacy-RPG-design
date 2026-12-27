@@ -197,6 +197,7 @@ static func scroll_sheet(host: Control, p: PanelContainer, gap: Vector2 = Vector
 	p.set_meta("skin_face", true)
 	p.set_meta("skin_done", true)
 	p.set_meta("skin_screen_done", true)
+	p.set_meta("keep_clear", true)   # (no small floating thing over a window: FreeSpot)
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if not UiSkin.whole_pixels():   # the paper stays sharp; words drawn at a part of a pixel would not
 		p.child_entered_tree.connect(func(n: Node):
@@ -211,7 +212,6 @@ static func scroll_sheet(host: Control, p: PanelContainer, gap: Vector2 = Vector
 		p.add_child(ghost, false, Node.INTERNAL_MODE_BACK)
 	if not host.has_meta(UiSkin.SCROLL_META):
 		host.set_meta(UiSkin.SCROLL_META, true)
-		host.add_to_group(UiSkin.SCROLL_META)   # (the Report button is told by it that it lies on paper)
 		if not host.has_meta("skin_screen"):   # (SkinScreen dresses the menus by itself)
 			UiSkin.watch(host, "parch")
 

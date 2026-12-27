@@ -20,6 +20,10 @@ var _heir_from := Vector2i.ZERO    # the tile the heir last stepped from: a crea
 var dead_walkers: Array = []       # the raised dead: walking behind the heir, or waiting outside a town that turned them away (GameDeadWalk; runtime only, never saved)
 var dead_inside: Array = []        # those of the raised dead who came into the interior the heir is in (GameDeadWalk.step_floor); dead_walkers stand still outside meanwhile
 var dead_along := false            # the heir has left the ground of the town that minds the dead (GameDeadWalk.note)
+var sneaking := false              # the heir keeps low (GameSneak); runtime only, never saved
+var sight_memo: Dictionary = {}    # a creature's uid -> its last look at the heir (GameSneak.sees); runtime only
+var sight_land: Dictionary = {}    # a tile -> what of it can hide somebody (GameSneak._land); runtime only
+var sight_looks := 0               # how many looks have been worked out (tests: the work of a step)
 var tick := 0
 var next_uid := 1
 var log: Array = []                # {kind, text} lines for the screen, oldest first
@@ -476,7 +480,7 @@ func refresh() -> void:
 ## How the weather scales the seconds between the heir's steps on foot: 1 in clear weather, above 1 in snow (data/world/weather_effects.json).
 ## A mount quickens it and a heavy load slows it (GameCarry.pace). The sandbox screen multiplies its walk and run pace by it; nothing else in the open world's rules does.
 func step_pace() -> float:
-	return _ground_pace() if GameBoat.aboard(d) else _ground_pace() * GameCarry.pace(d.heir)   # a heavy load slows the feet everywhere (a boat carries it)
+	return _ground_pace() if GameBoat.aboard(d) else _ground_pace() * GameCarry.pace(d.heir) * GameSneak.pace(self)   # a heavy load slows the feet everywhere (a boat carries it), and so does sneaking
 
 
 ## The part of `step_pace` the ground and the saddle make: the weather's and the mount's.
@@ -503,7 +507,7 @@ func _pay_step() -> void:
 		foot_hold = float(setting("walk_seconds")) * GameBoat.pace(GameBoat.kind_of(d)) * GameWeatherFx.walk_mult(d)
 		return
 	var pace := GameMount.pace(self)
-	var load_pace := GameCarry.pace(d.heir)   # (worked out once: it weighs the whole pack)
+	var load_pace := GameCarry.pace(d.heir) * GameSneak.pace(self)   # (worked out once: it weighs the whole pack)
 	GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(pace) * load_pace), _foot_lines, false)   # (the day keeps real time: feed_clock moves it)
 	foot_hold = float(setting("walk_seconds")) * GameRoads.pace_for(self) * _ground_pace() * load_pace
 
@@ -1222,6 +1226,7 @@ func dismount() -> Dictionary:
 func step(ticks: int = 1) -> void:
 	for _i in ticks:
 		tick += 1
+		GameSneak.mind(self)
 		for line in GameFieldSpells.tick(d):
 			log.append({"kind": "spell", "text": str(line)})
 		if tick % GameFamilyHome.NOTE_TICKS == 0:
@@ -1254,7 +1259,10 @@ func step(ticks: int = 1) -> void:
 			log.append({"kind": "smoke", "text": GameSmoke.text("thinned")})
 		var hidden := GameSmoke.covers(d, heir_point().x, heir_point().y)   # a heir inside the cloud is not seen from outside it
 		var cview := GameWeatherFx.apply(d, GameBehaviour.world_view(d, [] if hidden else [{"x": heir_point().x, "z": heir_point().y}], night))   # with the weather's sight, speeds and shelter
-		creatures = GameBehaviour.step_all(creatures, cview, d.seed_value, tick)
+		if not creatures.is_empty():
+			cview["notice"] = GameSneak.view(self)   # they must see the heir, and stand a moment under a ! before they charge
+			creatures = GameBehaviour.step_all(creatures, cview, d.seed_value, tick)
+			GameSneak.tell(self)
 		creatures = _smoke_drives(creatures, cview)
 		if GameFieldSpells.active(d, "repel"):
 			creatures = _spell_drives(creatures, cview)
@@ -1844,6 +1852,8 @@ func attack(named: Dictionary) -> Dictionary:
 func begin_fight(first: int, line: String = "") -> bool:
 	if first < 0 or first >= creatures.size():
 		return false
+	var caught: Dictionary = creatures[first] if line != "" and GameSneak.unaware(self, creatures[first]) else {}   # the heir sets on one that never saw them
+	sneaking = false
 	var ids: Array = []
 	var gone: Array = []
 	var levels: Array = []   # each creature's own level (GameLevels), in the order of the ids
@@ -1852,7 +1862,7 @@ func begin_fight(first: int, line: String = "") -> bool:
 		var a: Dictionary = creatures[i]
 		if ids.size() >= int(setting("contact_max")):
 			break
-		if i == first or (str(a["mode"]) == "chase" and reaches_heir(a, float(setting("contact_join"))) and not GameCamp.shields(self, a) and not GameFieldSpells.wards(d, a)):
+		if i == first or (str(a["mode"]) in GameBehaviour.HUNTS and reaches_heir(a, float(setting("contact_join"))) and not GameCamp.shields(self, a) and not GameFieldSpells.wards(d, a)):
 			ids.append(str(a["id"]))
 			levels.append(level_of(a))
 			tiles.append([floori(float(a["x"])), floori(float(a["z"]))])
@@ -1874,6 +1884,8 @@ func begin_fight(first: int, line: String = "") -> bool:
 		creatures.erase(a)
 	var names: Array = fight.enemies.map(func(e): return str(e["name"]))
 	log.append({"kind": "fight", "text": line if line != "" else _text("contact", {"foes": GameMessages.text("life", "list_comma").join(names), "heir": d.heir.name})})
+	if not caught.is_empty():
+		GameSneak.surprise(self, fight, [gone.find(caught)])
 	return true
 
 
@@ -2010,7 +2022,7 @@ func _landmark_approach() -> bool:
 			return true   # walked right up to one of those who live there: seen standing there, they fight, whatever else sets them off
 		if armed.has(str(lm["id"])) or not "approach" in b["triggers"]:
 			continue
-		if Vector2(float(lm["x"]) + 0.5, float(lm["z"]) + 0.5).distance_to(me) > float(b["range"]):
+		if Vector2(float(lm["x"]) + 0.5, float(lm["z"]) + 0.5).distance_to(me) > GameSneak.scale(self, float(b["range"])):   # (its guards notice a heir who sneaks from nearer)
 			continue
 		var plan := GameWildsFights.plan(d, lm, "approach")
 		if plan.is_empty():
@@ -2031,6 +2043,7 @@ func begin_landmark_fight(lm: Dictionary, plan: Dictionary) -> bool:
 	if fight == null:
 		return false
 	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
+	sneaking = false
 	GameWildsFights.mark_fought(d, lm)
 	fight_spots = [Vector2(float(lm["x"]) + 0.5, float(lm["z"]) + 0.5)]
 	fight_site = {"id": str(lm["id"]), "lm": lm, "foes": plan["foes"]}

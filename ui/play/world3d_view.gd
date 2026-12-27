@@ -33,6 +33,11 @@ const PATH := "res://data/art/world3d.json"
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const WHITE := "__white"
 const CARD_STEP := 0.002   # how far apart (world units, along the camera's sight) the upright pictures of two neighbouring rows stand (`_apart`)
+const AHEAD := 48.0          # tiles on the way the view is going a chunk beyond the screen is looked for on it (`due_in`)
+const ASIDE := 2.0           # a tile beyond the screen off that way counts as so many on it: the rider may turn
+const FAR_OFF := 24.0        # while the view goes, nothing due within so many tiles: the ground beyond gets the least of its share
+const SOON := 12.0           # a chunk due within so many tiles gets more of a frame, and within half of them waits for no worker
+const EDGE := 4              # while the view goes, so few chunks at the screen's edge without their trees get them over some frames, not in one
 const CARD_HALF := 32      # the steps start over every 2 * CARD_HALF rows of tiles
 
 static var _cache: Dictionary = {}
@@ -158,6 +163,8 @@ var _plane := Vector2.ZERO      # the focus in the camera's plane (not snapped)
 var _started := false
 var _rebased := false           # the origin moved this sync: the view is built whole
 var _jumped := false            # this sync put the camera somewhere new at once (the first, a gate, a door): that view is built whole
+var _going := Vector2.ZERO      # the way the view has been going over the ground, 1 long at a steady pace
+var _focus_was := Vector2.INF
 var _dirty := {}                # chunk -> true: built again at the next sync
 var _paved_rev := 0            # GameTraffic.paved_rev the built chunks were built with (a road the house built since: built again)
 var _land_rev := -1             # GameWorldGen.land_rev() the built chunks were built with (-1: not yet asked)
@@ -1068,23 +1075,64 @@ func wanted() -> Array:
 ## The chunks whose ground (between `depth` units under and over the focus) shows on the screen: each chunk of the camera's box whose
 ## corners at those heights project onto the map area.
 func screen_chunks(depth: float) -> Array:
-	var n := int(setting("chunk"))
 	var lo := chunk_of(visible_tiles.position.x, visible_tiles.position.y)
 	var hi := chunk_of(visible_tiles.end.x, visible_tiles.end.y)
 	var screen := Rect2(Vector2.ZERO, area)
+	var f := _chunk_frame(depth)
 	var out: Array = []
 	for cz in range(lo.y, hi.y + 1):
 		for cx in range(lo.x, hi.x + 1):
-			var a := Vector2(INF, INF)
-			var b := Vector2(-INF, -INF)
-			for y in [focus.y - depth, focus.y + depth]:
-				for corner in [Vector2(cx * n, cz * n), Vector2((cx + 1) * n, cz * n), Vector2(cx * n, (cz + 1) * n), Vector2((cx + 1) * n, (cz + 1) * n)]:
-					var p := project(corner.x, corner.y, float(y))
-					a = Vector2(minf(a.x, p.x), minf(a.y, p.y))
-					b = Vector2(maxf(b.x, p.x), maxf(b.y, p.y))
-			if Rect2(a, b - a).intersects(screen):
+			if _rect_of(Vector2i(cx, cz), f).intersects(screen):
 				out.append(Vector2i(cx, cz))
 	return out
+
+
+## Where chunks lie on the screen, from which `_rect_of` tells any one's place (the view is parallel, so every chunk's is the same, moved):
+## [the focus's chunk, the rectangle round its corners `depth` under and over the focus, what a chunk east and a chunk south move it by].
+func _chunk_frame(depth: float) -> Array:
+	var n := int(setting("chunk"))
+	var ft := focus_tile()
+	var c := chunk_of(ft.x, ft.y)
+	var a := Vector2(INF, INF)
+	var b := Vector2(-INF, -INF)
+	for y in [focus.y - depth, focus.y + depth]:
+		for corner in [Vector2i(c.x * n, c.y * n), Vector2i((c.x + 1) * n, c.y * n), Vector2i(c.x * n, (c.y + 1) * n), Vector2i((c.x + 1) * n, (c.y + 1) * n)]:
+			var p := project(corner.x, corner.y, float(y))
+			a = Vector2(minf(a.x, p.x), minf(a.y, p.y))
+			b = Vector2(maxf(b.x, p.x), maxf(b.y, p.y))
+	return [c, Rect2(a, b - a), _on_screen_way(Vector2(n, 0)), _on_screen_way(Vector2(0, n))]
+
+
+static func _rect_of(c: Vector2i, f: Array) -> Rect2:
+	var o: Vector2i = c - (f[0] as Vector2i)
+	var r: Rect2 = f[1]
+	return Rect2(r.position + (f[2] as Vector2) * float(o.x) + (f[3] as Vector2) * float(o.y), r.size)
+
+
+## A way over level ground (tiles) as it goes on the screen (pixels).
+func _on_screen_way(v: Vector2) -> Vector2:
+	var l := view_basis.inverse() * Vector3(v.x, 0.0, v.y)
+	return Vector2(l.x, -l.y) * px_per_unit
+
+
+## How many tiles the view has to go before a chunk (`r`, its rectangle on the screen) comes on it: on the way it is going (`way`, a tile of it
+## on the screen, zero when it stands), or off that way as the crow flies, `ASIDE` for each. 0 on the screen.
+func due_in(r: Rect2, way: Vector2) -> float:
+	var gap := Vector2(maxf(maxf(r.position.x - area.x, -r.end.x), 0.0), maxf(maxf(r.position.y - area.y, -r.end.y), 0.0)) / px_per_unit
+	gap.y /= maxf(absf(view_basis.z.y), 0.1)   # (the ground is seen aslant: its depth is drawn shorter than it is)
+	var aside := gap.length() * ASIDE
+	var enter := 0.0   # as the view goes on, the rectangle slides back over the screen: when it is on it across and down at once
+	var leave := AHEAD
+	for axis in 2:
+		if absf(way[axis]) < 0.0001:
+			if gap[axis] > 0.0:
+				return aside
+			continue
+		var t0 := (r.position[axis] - area[axis]) / way[axis]
+		var t1 := r.end[axis] / way[axis]
+		enter = maxf(enter, minf(t0, t1))
+		leave = minf(leave, maxf(t0, t1))
+	return minf(aside, enter) if enter <= leave else aside
 
 
 func _stream() -> void:
@@ -1100,6 +1148,12 @@ func _stream() -> void:
 			_free_chunk(c)
 	var ft := focus_tile()
 	var mid := chunk_of(ft.x, ft.y)
+	var now := Vector2(focus.x, focus.z) + Vector2(org)
+	var gone := now - _focus_was if _focus_was.is_finite() and not _jumped else Vector2.ZERO
+	_going = _going.lerp(gone.normalized(), 0.2) if not _jumped else Vector2.ZERO
+	if _going.length() < 0.05:
+		_going = Vector2.ZERO
+	_focus_was = now
 	if staged and build_budget != 0:
 		_stream_staged(want, mid)
 		return
@@ -1125,9 +1179,12 @@ func _stream() -> void:
 ## The streaming of the screen's view (`staged`): no chunk the screen shows is ever a hole, and no frame does much more than
 ## `build_ms` of work beyond that (`screen_ms` while a chunk on the screen still lacks its detail). First every chunk on the screen
 ## (`screen_chunks` within `first_depth` of the focus) that is not built, or must be built again, is built now: whole when its tiles have been read before (`chunk_tiles`, kept across views), else
-## its ground, water, pieces, walls and buildings only (`lite`). Then, nearest first and the screen's chunks before the rest, the
+## its ground, water, pieces, walls and buildings only (`lite`). Then the screen's chunks and after them the rest, the first to come on the
+## screen as the view goes first (`due_in`: by nearness alone, half of what is kept, which the diamond of the screen never shows, went before
+## what a gallop was about to reach), the
 ## tiles of what is left are read row by row until `build_ms` of the frame is spent, and each chunk whose tiles are all read is built
-## whole (at most `builds_per_frame` a frame, or `build_budget`).
+## whole (at most `builds_per_frame` a frame, or `build_budget`). On the move, with nothing due for `FAR_OFF` tiles, a frame gives the
+## rest only the least of that.
 func _stream_staged(want: Array, mid: Vector2i) -> void:
 	var t0 := Time.get_ticks_usec()
 	var on_screen := {}
@@ -1146,12 +1203,25 @@ func _stream_staged(want: Array, mid: Vector2i) -> void:
 			rest.append(c)
 		elif bool((chunks[c] as Node3D).get_meta("lite", false)):
 			rest.append(c)
+	if rest.is_empty():
+		waiting = 0
+		return
+	var due := {}
+	var f := _chunk_frame(float(setting("first_depth")))
+	var way := _on_screen_way(_going.normalized())
+	for c in rest:
+		due[c] = -1.0 if on_screen.has(c) else due_in(_rect_of(c, f), way)
 	rest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		if on_screen.has(a) != on_screen.has(b):
-			return on_screen.has(a)
+		if due[a] != due[b]:
+			return due[a] < due[b]
 		return (a - mid).length_squared() < (b - mid).length_squared())
 	var ms := TileView.left_of(float(setting("build_ms")), spent_ms)
-	if not rest.is_empty() and on_screen.has(rest[0]):
+	if _going != Vector2.ZERO and float(due[rest[0]]) > FAR_OFF:
+		ms = float(setting("build_ms")) * TileView.LEAST
+	elif _going != Vector2.ZERO:
+		ms *= clampf(3.0 - 2.0 * float(due[rest[0]]) / SOON, 1.0, 3.0)   # (it is seen within the second or two: more of these frames now, the more the nearer, rather than a whole chunk in one then)
+	var bare := rest.filter(func(c: Vector2i) -> bool: return on_screen.has(c)).size()
+	if bare > 0 and (_going == Vector2.ZERO or bare > EDGE):
 		ms = float(setting("screen_ms"))   # the screen still lacks its trees and decoration: a larger share of these few frames
 	var deadline := t0 + int(ms * 1000.0)
 	var cap := build_budget if build_budget > 0 else int(setting("builds_per_frame"))
@@ -1161,7 +1231,7 @@ func _stream_staged(want: Array, mid: Vector2i) -> void:
 	var worked := false
 	waiting = 0
 	for c in rest:
-		if made >= cap or (worked and Time.get_ticks_usec() >= deadline) or (not on_screen.has(c) and TileView.land_coming(d.seed_value, c)):
+		if made >= cap or (worked and Time.get_ticks_usec() >= deadline) or (float(due[c]) > SOON * 0.5 and TileView.land_coming(d.seed_value, c)):
 			waiting += 1   # (no time left, or a worker is about to bring its land)
 			continue
 		var had := int(_tiles_begun(c)["rows"]) >= int(setting("chunk"))   # (read to the end before)

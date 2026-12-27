@@ -56,6 +56,7 @@ const MapFight := preload("res://ui/play/map_fight.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
 const WatchArt := preload("res://ui/play/watch_art.gd")
 const RaidArt := preload("res://ui/play/raid_art.gd")
+const SneakArt := preload("res://ui/play/sneak_art.gd")
 const SpriteMotion := preload("res://ui/play/sprite_motion.gd")
 const Glide := preload("res://ui/play/glide.gd")
 const SkyLife := preload("res://ui/play/sky_life.gd")
@@ -109,9 +110,11 @@ var fingers := TouchControls.new()   # the stick and the pinch of a touch screen
 const TURNS := {"world_turn_left": -1, "world_turn_right": 1, "world_turn_reset": 0}   # the quarter turns of the 2.5D view each key asks for (0: as it was)
 const TURN_PX := 52.0
 var turn_button: Button = null       # Turn the 2.5D view, over the thumb's buttons
+var sneak_button: Button = null      # Sneak (or Stand), beside Turn over the thumb's buttons
+var _stick_click := -10              # the frame a click of the pad's left stick made the heir sneak: it is no climb down then
 var actions: VBoxContainer           # Dig and Place under the thumb, shown only with a touch layout
 var status: Label
-var skinned := false        # the header, the action bar and the ring wear the skin (a wide window with a mouse)
+var skinned := false        # the header, the action bar and the ring wear the skin (on every device)
 var header_plate: Control   # the heir's name and gold in the header (skinned only)
 var map: Control          # clips the tile view to the map area, under the bar and the overlay
 var tile_view: TileView   # the ground, as tile chunks
@@ -147,6 +150,7 @@ var _hover := {}          # the raider under the pointer (GameHomeGuard.figures)
 var _pointer := Vector2(-1, -1)   # where the mouse last was over the map (this screen's own pixels)
 var _name_tag := {}       # what a click just named: {text, point (tiles), until (msec)}; drawn over it for a moment
 var _panes_due: Array = []   # panes still to be refreshed, one a frame (on the move)
+var _pane_held := false   # the pane due has waited for the frame of a step to go by
 var _frame_from := 0         # when this frame's work began (Time.get_ticks_usec)
 var _place_at: Array = []    # where and when the place line was last worked out (_place_now), and what it said
 var _place_said := ""
@@ -243,7 +247,7 @@ func _ready() -> void:
 		status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		status.set_meta("skin_done", true)
 	bar.add_child(status)
-	if skinned:
+	if skinned and not UiSettings.compact(self) and not UiSettings.touch():   # (a small bar has no room to spare for it)
 		header_plate = HeaderPlate.new()
 		header_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		header_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -270,6 +274,8 @@ func _ready() -> void:
 	build_bar.add_child(house_button)
 	_next_house_size(false)
 	build_bar.add_child(Kit.button("Raise house", func(): _raise_house(), Vector2(128, BAR - 12)))
+	for b in bar.get_children() + build_bar.get_children():
+		_key(b)
 	build_bar.visible = false
 	# The orders panel: each companion in the party with the order they hold; a tap moves it to the next.
 	orders_panel = VBoxContainer.new()
@@ -311,7 +317,10 @@ func _process(delta: float) -> void:
 			_panes_due = _panes()   # (on the move: one a frame, so no frame has them all)
 		else:
 			_refresh_panes()
+	elif not _panes_due.is_empty() and not _pane_held and not sb.route.is_empty() and _walk_wait <= delta:
+		_pane_held = true   # (this frame takes a step, which is enough for it: the pane comes in the next, whatever that has to do)
 	elif not _panes_due.is_empty():
+		_pane_held = false
 		var due: Variant = _panes_due.pop_front()
 		if is_instance_valid(due) and not (due as Control).is_queued_for_deletion():
 			_refresh_pane(due)
@@ -336,6 +345,8 @@ func _process(delta: float) -> void:
 		mv = view3d.screen_to_world(mv)   # 2.5D: up the screen is away from the camera, whichever way that is on the ground
 	if mv.length() < 0.001 and mode == "walk" and _walk_held() and not UiSettings.touch():
 		mv = _mouse_walk()   # holding the walk button walks toward the cursor
+	if running and sb.sneaking and mode == "walk" and (step_for(mv) != Vector2i.ZERO or not sb.route.is_empty()):
+		last_line = GameSneak.ran(sb)
 	_walk_wait -= delta
 	var stepped := false
 	if step_for(mv) != Vector2i.ZERO:
@@ -410,7 +421,7 @@ func _process(delta: float) -> void:
 		_use()
 	if inp["climb_up"]:
 		_climb(-1)
-	if inp["climb_down"]:
+	if inp["climb_down"] and Engine.get_process_frames() - _stick_click > 1:
 		_climb(1)
 	if inp["dig"]:
 		_dig()
@@ -617,6 +628,27 @@ func tip_targets() -> Array:
 	return out
 
 
+## A text button over the world as a parchment key of the skin (what is no button, and without the skin all, stays as it is).
+func _key(b: Node) -> void:
+	if skinned and b is Button:
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if UiSkin.whole_pixels() else CanvasItem.TEXTURE_FILTER_LINEAR
+		UiSkin.dress_button(b, "parch")
+
+
+## What the toasts keep clear of on a small screen (Toast._place), as rects of this screen: the tutorial's tip (no area for none), the
+## thumb's buttons, and the heir in the middle of the map (the choice ring up as well). {} where they lie over something else (a fight, a panel).
+func toast_clear() -> Dictionary:
+	if _fight != null or (_modal_open() and _radial == null):
+		return {}
+	var tip := get_node_or_null("TutorialTip") as Control
+	var at := Vector2(size.x * 0.5, BAR + (size.y - BAR) * 0.5)
+	return {
+		"tip": tip.get_rect() if tip != null and tip.visible else Rect2(),
+		"buttons": [actions, turn_button, sneak_button].filter(func(c): return c != null and c.visible).map(func(c): return (c as Control).get_rect()),
+		"heir": Rect2(at - Vector2(28.0, 40.0), Vector2(56.0, 60.0)),
+	}
+
+
 ## The text buttons of the bar, as a touch screen has them.
 func _old_buttons(bar: HBoxContainer) -> void:
 	bar.add_child(Kit.button("Menu", func(): _open_menu(), Vector2(88, BAR - 12)))
@@ -727,6 +759,12 @@ func _camp() -> Dictionary:
 	_refresh_status()
 	queue_redraw()
 	return r
+
+
+## The heir keeps low, or stands up again (GameSneak.toggle): the Sneak key, a click of the pad's left stick, the touch button.
+func _sneak() -> void:
+	last_line = str(GameSneak.toggle(sb)["text"])
+	_refresh_status()
 
 
 func _can_cast() -> bool:
@@ -1192,7 +1230,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_released("world_radial"):
 		_radial_release()
 		return
+	if by_pad and event.is_action_pressed("world_climb_down") and sb.space == "world" and sb.storey() == 0 and mode == "walk" and pad_free() and not _modal_open():
+		get_viewport().set_input_as_handled()   # (nothing to climb down to out here: the left stick's click keeps the heir low)
+		_stick_click = Engine.get_process_frames()
+		_sneak()
 	if by_pad or not event.is_pressed():
+		return
+	if event.is_action_pressed("world_sneak") and not _modal_open() and mode == "walk":
+		get_viewport().set_input_as_handled()
+		_sneak()
 		return
 	for a in TURNS:
 		if event.is_action_pressed(a) and not _modal_open():
@@ -2027,7 +2073,9 @@ func _refresh_orders() -> void:
 		var pts := GameSkillTree.points(d.party.unit(d, m))
 		if pts > 0:   # skill points the player has yet to spend on this companion
 			label += "  (%s skill point%s)" % [GameText.num(pts), "" if pts == 1 else "s"]
-		orders_panel.add_child(Kit.button(label, func(): _cycle(id), Vector2(272, 44)))
+		var b := Kit.button(label, func(): _cycle(id), Vector2(272, 44))
+		_key(b)
+		orders_panel.add_child(b)
 
 
 func _cycle(id: String) -> void:
@@ -2068,12 +2116,22 @@ func _make_action_buttons() -> void:
 	turn_button.offset_top = turn_button.offset_bottom - turn_button.custom_minimum_size.y
 	turn_button.visible = wants_3d()
 	add_child(turn_button)
+	sneak_button = Kit.button(GameSneak.text("button_on"), func(): _sneak(), Vector2(small, UiSettings.tap_h(TURN_PX)))   # beside it, in reach of the same thumb
+	sneak_button.name = "SneakBig"
+	sneak_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	sneak_button.offset_right = -20.0 - small
+	sneak_button.offset_left = -20.0 - small * 2.0
+	sneak_button.offset_bottom = actions.offset_top - 8.0
+	sneak_button.offset_top = sneak_button.offset_bottom - sneak_button.custom_minimum_size.y
+	add_child(sneak_button)
 	var dig := Kit.button("Dig", func(): _dig(), Vector2(small, small))
 	dig.name = "DigBig"
 	row.add_child(dig)
 	var place := Kit.button("Place", func(): _build(), Vector2(small, small))
 	place.name = "PlaceBig"
 	row.add_child(place)
+	for b in [use, turn_button, sneak_button, dig, place]:
+		_key(b)
 
 
 ## Writes where the heir stands onto the dynasty, then saves it.
@@ -2126,6 +2184,9 @@ func _refresh_status(running_on: bool = false, stepped: bool = false) -> void:
 	if smoke_button != null:
 		smoke_button.text = "Smoke %d" % GameSmoke.count(d.heir) if GameSmoke.count(d.heir) > 0 else "Smoke"
 		smoke_button.modulate = Color(1, 1, 1, 1.0 if GameSmoke.count(d.heir) > 0 else 0.45)
+	if sneak_button != null:
+		sneak_button.text = GameSneak.text("button_off" if sb.sneaking else "button_on")
+		sneak_button.visible = sb.space == "world"
 	var pin := _pin_line()
 	if pin == "" and sb.space == "world" and not _pane_up(StatusPane):
 		pin = GoalView.line(sb.heir)   # no status pane to say it (a touch screen, a narrow window): the goal leads the line
@@ -2135,6 +2196,8 @@ func _refresh_status(running_on: bool = false, stepped: bool = false) -> void:
 		sky.append(town_note)
 	if GameFieldSpells.note(d) != "":
 		sky.append(GameFieldSpells.note(d))   # what the heir's spells still do
+	if sb.space == "world" and sb.sneaking:
+		sky.append(GameSneak.note(sb))
 	if sb.space == "world" and GameSight.note(d) != "":
 		sky.append(GameSight.note(d))   # a spyglass, a lantern or the Wayfinder's eye seeing through the weather
 	var warns: Array = [GameCarry.pace_note(d.heir, true), GameWear.note(d)].filter(func(w): return w != "")   # why the walk is slow, and gear that wants a forge
@@ -2579,7 +2642,7 @@ func _figures_3d(look: Dictionary) -> Array:
 			out.append({"key": m["key"], "tex": m["tex"], "x": mp.x, "z": mp.y, "h": float(m["h"]) * World3DView.figure_scale(m["scale"]), "flip": m["flip"], "tint": tint,
 				"lift": _lift("heir", 1.0) + up + (view3d.stand_y(hp.x, hp.y) - view3d.stand_y(mp.x, mp.y) if view3d != null else 0.0)})   # (level with the heir, beside a bank too)
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": _face_x() < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()) + up, "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id) * _crouch(), "flip": _face_x() < 0, "tint": tint, "lift": _lift("heir", 1.0) + World3DView.storey_lift(sb.storey()) + up, "xray": true})
 	for a in sb.companions:
 		var ptex: Texture2D = _party_figure(str(a["id"]))
 		if ptex == null or a.has("aboard"):   # (aboard the boat: `_crew`)
@@ -2623,6 +2686,16 @@ func _figures_3d(look: Dictionary) -> Array:
 		_bubble_pos[str(w["id"])] = Vector2(0, BAR) + view3d.project(gp.x, gp.y, view3d.stand_y(gp.x, gp.y) + vh)
 	out.append_array(_residents_3d(tint, fig_h))
 	return out
+
+
+## How tall the heir is drawn: a little less while they sneak.
+func _crouch() -> float:
+	return float(GameSneak.data()["look"]["crouch"]) if sb.sneaking else 1.0
+
+
+## Where a creature is drawn just now, in tiles (SneakArt).
+func _creature_at(uid: Variant, x: float, z: float) -> Vector2:
+	return _gpos("c%s" % uid, "creature", x, z)
 
 
 ## The people inside the town buildings whose roofs are lifting (GameVillagers: those at home at this hour, where they stand, and by
@@ -2790,6 +2863,8 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2:
 		var at := _gpos(key, kind, x, z)
 		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")), _tag_font().y + 4.0)
+	SneakArt.paint(c, sb, cell, func(x: float, z: float, tall: float, creature: bool) -> Vector2:
+		return origin + v.project(x, z, v.stand_y(x, z) + tall * World3DView.figure_scale("creature_scale" if creature else "person_scale")), _creature_at, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), _tag_font().y + 4.0, _tag_font().x + 1)
 	var heir_at := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 	FamilyArt.paint_names(c, app.dynasty, _bubble_pos, _bubbles, origin + v.project(heir_at.x, heir_at.y, v.stand_y(heir_at.x, heir_at.y)), cell)
 	_paint_bubbles(c)
@@ -2849,7 +2924,7 @@ func _paint(c: Control) -> void:
 	var centre := Vector2(sb.heir) + cam
 	if in_3d():
 		_paint_3d(c, origin, colors)
-		_paint_stick(c, origin, area, colors)
+		_paint_stick(c, origin, area)
 		return
 	if sb.space == "world":
 		WorldLook.paint_grade(c, Rect2(origin, area), look)   # the sun's warmth by day, the night's tint as the light fails (indoors: no night, and none of the open world's route, creatures or companions to draw)
@@ -2884,21 +2959,17 @@ func _paint(c: Control) -> void:
 		var rc := sb.house_rect(int(sz[0]), int(sz[1]), facing_dir.x, facing_dir.y)
 		var rp := origin + (Vector2(rc.position) - centre) * cell + area * 0.5
 		c.draw_rect(Rect2(rp, Vector2(rc.size) * cell), Color(0.95, 0.85, 0.3, 0.9), false, maxf(2.0, cell * 0.1))
-	_paint_stick(c, origin, area, colors)
+	_paint_stick(c, origin, area)
 
 
-## The touch stick: where the thumb steers, or at rest a faint ring where it falls.
-func _paint_stick(c: Control, origin: Vector2, area: Vector2, colors: Dictionary) -> void:
+## The touch stick: where the thumb steers, or at rest a faint ring where it falls (UiSkin.draw_stick).
+func _paint_stick(c: Control, origin: Vector2, area: Vector2) -> void:
 	var radius := WorldInput.setting("touch_stick_radius_px")
 	if fingers.steering():
-		var base := _rgb(colors["stick_base"])
-		c.draw_arc(origin + fingers.origin, radius, 0.0, TAU, 40, Color(base, 0.5), 3.0)
-		c.draw_circle(origin + fingers.knob(), radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.7))
+		UiSkin.draw_stick(c, origin + fingers.origin, origin + fingers.knob(), radius, true)
 	elif UiSettings.touch() and not _modal_open():   # the stick at rest: a faint ring and knob where the thumb falls
 		var rest := origin + TouchControls.home_for(area)
-		c.draw_circle(rest, radius, Color(_rgb(colors["stick_base"]), 0.12))
-		c.draw_arc(rest, radius, 0.0, TAU, 40, Color(_rgb(colors["stick_base"]), 0.4), 3.0)
-		c.draw_circle(rest, radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.4))
+		UiSkin.draw_stick(c, rest, rest, radius, false)
 
 
 ## The night's lights, drawn added to the picture: hearths and anvils the family built, camp fires and other glyphs that shine, and the
@@ -3163,7 +3234,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				if tex == null:
 					c.draw_circle(p - Vector2(0, up), maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
 				else:
-					_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, dim, cell, _lift("heir", cell) + up)
+					_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id) * _crouch(), facing_dir.x < 0, dim, cell, _lift("heir", cell) + up)
 				if ride.has("front"):   # the boat's near side, over the feet of those in her
 					var fs := Vector2(float(ride["w"]), float(ride["h"])) * cell
 					var fp := p + Vector2(0, cell * 0.4 - _lift("heir", cell))
@@ -3172,6 +3243,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_paint_level_tags(c, tags, cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2: return origin + (_gpos(key, kind, x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell))
+	SneakArt.paint(c, sb, cell, func(x: float, z: float, tall: float, _creature: bool) -> Vector2: return origin + (Vector2(x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell), _creature_at, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), 0.0, _tag_font().x + 1)
 	FamilyArt.paint_names(c, d, _bubble_pos, _bubbles, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
 	_paint_bubbles(c)
 	if sb.storey() == 0:

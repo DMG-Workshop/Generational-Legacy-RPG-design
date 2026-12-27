@@ -34,7 +34,6 @@ var boot_in_world := false   # set by main.gd for the real game: launch straight
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
 var current: Control
-const REPORT_TAB := Color(0.05, 0.04, 0.08, 0.6)
 var report_button: Button   # on every screen, over the panels: Report a problem (the report holds the save, a fight in progress included)
 var _report: Control        # the report panel while it is open
 var bg: ColorRect
@@ -416,7 +415,7 @@ func open_report() -> Control:
 	return r
 
 
-## The small Report button every screen has (title, life, fight, open world and its pause screen and panels): faint until looked for,
+## The small Report button the screens have (title, life, fight, open world and its pause screen), a parchment tab a little faint until looked for,
 ## as tall as a touch target on a phone, and set in a corner where no control is (place_report). It takes no focus: a keyboard or a pad
 ## reaches the same report through the menus' Report a problem.
 func _make_report_button() -> void:
@@ -425,15 +424,6 @@ func _make_report_button() -> void:
 	report_button.name = "ReportButton"
 	report_button.focus_mode = Control.FOCUS_NONE
 	report_button.flat = false   # (a flat button draws no tab)
-	report_button.modulate = Color(1, 1, 1, 0.7)
-	var back := StyleBoxFlat.new()   # a dark tab, so the word reads over parchment, the map or a fight alike
-	back.bg_color = REPORT_TAB
-	back.set_corner_radius_all(4)
-	back.content_margin_left = 6
-	back.content_margin_right = 6
-	report_button.add_theme_stylebox_override("normal", back)
-	report_button.add_theme_stylebox_override("hover", back)
-	report_button.add_theme_stylebox_override("pressed", back)
 	report_button.add_theme_font_size_override("font_size", 12)
 	report_button.z_index = 50
 	report_button.custom_minimum_size = Vector2(56, UiSettings.tap_h(22))
@@ -444,16 +434,15 @@ func _make_report_button() -> void:
 
 
 ## Moves the Report button to the first corner of the screens (bottom right, top right, bottom left, top left) that no visible button
-## overlaps, and hides it while the report is open or when every corner is taken (the menus' Report a problem is always there).
+## overlaps, nor a window that is a scroll (Kit.scroll_sheet), and hides it while the report is open or when every corner is taken (a phone's
+## window reaches them all; the menus' Report a problem is always there).
 func place_report() -> void:
 	if report_button == null or not is_inside_tree():
 		return
 	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
 		report_button.visible = false
 		return
-	var on_paper := get_tree().get_first_node_in_group(UiSkin.SCROLL_META) != null   # faint over the world, plain over a parchment window
-	report_button.modulate.a = 1.0 if on_paper else 0.7
-	(report_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(REPORT_TAB, 0.85) if on_paper else REPORT_TAB
+	_dress_report()
 	report_button.custom_minimum_size = Vector2(56, UiSettings.tap_h(22))
 	var sz := report_button.get_combined_minimum_size()
 	report_button.size = sz
@@ -468,6 +457,28 @@ func place_report() -> void:
 	report_button.visible = i >= 0
 	if i >= 0:
 		report_button.position = (spots[i] as Rect2).position
+
+
+var _report_look := ""   # the palette and pixel size the tab was last dressed in
+
+
+## The Report tab as a small parchment plate with ink words (the accessible palette's too), lit under the mouse or a finger.
+func _dress_report() -> void:
+	var look := "%s|%d" % [UiSkin.variant(), UiSkin.pixel()]
+	if look == _report_look:
+		return
+	_report_look = look
+	report_button.modulate.a = 1.0 if UiSettings.high_contrast() else 0.85
+	for state in ["normal", "hover", "pressed"]:
+		var back: StyleBoxTexture = UiSkin.plate_box(state != "normal").duplicate()
+		back.content_margin_left = 2.0 * UiSkin.pixel() + 3.0   # (clear of the plate's edge, whatever size its pixels are drawn at)
+		back.content_margin_right = 2.0 * UiSkin.pixel() + 3.0
+		back.content_margin_top = 2.0
+		back.content_margin_bottom = 2.0
+		report_button.add_theme_stylebox_override(state, back)
+	report_button.add_theme_color_override("font_color", UiSkin.pal("ink"))
+	for state in ["hover", "pressed", "hover_pressed"]:
+		report_button.add_theme_color_override("font_%s_color" % state, UiSkin.pal("crimson_dk"))
 
 
 ## The menu's Tutorial tips: whether the first-heir tips show.

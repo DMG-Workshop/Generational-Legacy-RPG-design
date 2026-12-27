@@ -11,6 +11,7 @@ const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const TileView := preload("res://ui/play/tile_view.gd")
 const MinimapPane := preload("res://ui/play/minimap_pane.gd")
 const Ground := preload("res://ui/play/minimap_ground.gd")
+const World3DView := preload("res://ui/play/world3d_view.gd")
 const FRAME := 1.0 / 60.0
 const TILE_FRAMES := 5   # frames a galloping horse takes to a tile
 
@@ -46,6 +47,8 @@ func _run() -> void:
 	test_spawns()
 	test_trips()
 	test_harbours()
+	test_harbour_hint()
+	await test_chunks_ahead()
 	app = GameApp.new()
 	root.add_child(app)
 	await process_frame
@@ -283,7 +286,123 @@ func test_harbours() -> void:
 			if done:
 				break
 		ok(calls > 1 and calls < 60 and GameSeaLanes.harbour(d.seed_value, at, reach) == whole, "%s: its harbour's land is asked for over %d frames, and it is the same harbour" % [t, calls])
+		ok(look["search"].result == whole, "%s: found over those frames, the harbour is the one found in one go" % t)
 		ok(most <= GameBoat.DOCK_LOOKS + 3 * (GameBoat.DOCK_LOOKS / 13 + 1), "%s: at most %d looks a frame" % [t, GameBoat.DOCK_LOOKS])
+
+
+## At the water's edge by a coastal town the ferry's line comes after some frames' looking, the harbour never looked for in one go, wherever
+## in that part of the world the heir came from; and it is the line it always was.
+func test_harbour_hint() -> void:
+	var d := _fresh()
+	GameWorldGen.sync(d)
+	var shore: Vector2i = GameBoat.harbour(d, "brinehaven", GameTravel.anchor_tile("brinehaven"))["shore"]
+	var sb := GameSandbox.start(d)
+	sb.heir = shore
+	var want := ""
+	for i in 400:   # (the towns round it one after another)
+		want = GameBoat.hint(sb)
+		if want != "":
+			break
+	ok(want != "", "there is a ferry at Brinehaven's shore")
+	for ox in [0, GameBoat.DOCK_CELL - 1]:   # (the part of the world entered at either end)
+		var corner := Vector2i(floori(float(shore.x) / GameBoat.DOCK_CELL), floori(float(shore.y) / GameBoat.DOCK_CELL)) * GameBoat.DOCK_CELL + Vector2i(ox, ox)
+		GameBoat._harbours = {}
+		GameBoat._dock_looks = {}
+		GameBoat._docks = [[], [], []]
+		GameBoat._hinted = [[], ""]
+		var whole := GameBoat.searched_whole
+		GameBoat.docks_in(d, Rect2i(corner, Vector2i.ONE))
+		var calls := 0
+		var most := 0
+		var said := ""
+		while said == "" and calls < 400:
+			var before := _looks()
+			said = GameBoat.hint(sb)
+			calls += 1
+			for k in before:
+				if GameBoat._dock_looks.has(k):
+					most = maxi(most, int(_looks()[k]) - int(before[k]))
+		ok(said == want and calls > 3, "from %s the line comes after %d looks at it" % [corner, calls])
+		ok(GameBoat.searched_whole == whole, "and no harbour was looked for in one go")
+		ok(most > 0 and most <= GameBoat.DOCK_LOOKS + 12, "at most %d looks a frame (%d)" % [GameBoat.DOCK_LOOKS, most])
+
+
+func _looks() -> Dictionary:
+	var out := {}
+	for k in GameBoat._dock_looks:
+		out[k] = int((GameBoat._dock_looks[k][1] as Dictionary).get("i", 0))
+	return out
+
+
+## In 2.5D what is about to come on the screen is read before what only lies near the middle: on a ride with so few chunks built a step that
+## it matters, none comes on the screen unbuilt (each of those is a long frame). Counted in chunks, the time a frame may take set aside.
+func test_chunks_ahead() -> void:
+	var data := World3DView.data()
+	var ms: float = data["build_ms"]
+	data["build_ms"] = 100000.0
+	var d := _fresh()
+	GameWorldGen.sync(d)
+	for way in [Vector2(1, 1), Vector2(1, 0), Vector2(-1, 1)]:
+		var dir: Vector2 = (way as Vector2).normalized()
+		var at := Vector2(300, 260)
+		var v: World3DView = World3DView.new()
+		v.staged = true
+		v.setup(d)
+		root.add_child(v)
+		v.set_heir(at.x, at.y)
+		var look := GameDay.look(d)
+		v.sync(at, 16.0, Vector2(1280, 664), 0.0, look)
+		v.finish()
+		var depth := float(World3DView.setting("first_depth"))
+		var same := true
+		for turn in 2:
+			same = same and v.screen_chunks(depth) == _projected(v, depth)
+			at += dir * 3.0
+			v.sync(at, 16.0, v.area, 1.0, look)
+		ok(same, "the chunks on the screen are those whose corners show there")
+		v.finish()
+		v.build_budget = 1
+		var late := 0
+		var came := {}
+		for i in 30:
+			at += dir * 3.0
+			v.sync(at, 16.0, v.area, 1.0, look)
+			late += v.first_built
+			for c in v.screen_chunks(depth):
+				came[c] = true
+		ok(came.size() > 20, "(%d chunks were on the screen)" % came.size())
+		ok(late == 0, "going %s with a chunk built every three tiles, none came on the screen unbuilt (%d did)" % [way, late])
+		# the order: the way it is going, then aside, by how near the screen
+		var f: Array = v._chunk_frame(depth)
+		var step: Vector2 = v._on_screen_way(dir)
+		var here := World3DView.chunk_of(floori(at.x), floori(at.y))
+		var ahead := here
+		while v.screen_chunks(depth).has(ahead):
+			ahead += Vector2i(way)
+		var behind := here * 2 - ahead
+		ok(v.due_in(World3DView._rect_of(here, f), step) == 0.0, "the heir's chunk is due now")
+		ok(v.due_in(World3DView._rect_of(ahead, f), step) < v.due_in(World3DView._rect_of(behind, f), step), "what lies ahead is due before what lies as far behind")
+		ok(is_equal_approx(v.due_in(World3DView._rect_of(ahead, f), Vector2.ZERO), v.due_in(World3DView._rect_of(ahead, f), -step)), "standing, or going away, only its nearness counts")
+		v.queue_free()
+		await process_frame
+	data["build_ms"] = ms
+
+
+## The chunks on the screen worked out corner by corner.
+func _projected(v: Control, depth: float) -> Array:
+	var n := int(World3DView.setting("chunk"))
+	var lo := World3DView.chunk_of(v.visible_tiles.position.x, v.visible_tiles.position.y)
+	var hi := World3DView.chunk_of(v.visible_tiles.end.x, v.visible_tiles.end.y)
+	var out: Array = []
+	for cz in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var box := Rect2(v.project(cx * n, cz * n, v.focus.y), Vector2.ZERO)
+			for y in [v.focus.y - depth, v.focus.y + depth]:
+				for corner in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+					box = box.expand(v.project((cx + corner.x) * n, (cz + corner.y) * n, y))
+			if box.intersects(Rect2(Vector2.ZERO, v.area)):
+				out.append(Vector2i(cx, cz))
+	return out
 
 
 ## A ride at full gallop, a sixtieth of a second a frame: every chunk the screen shows is there in every frame, the minimap reads no more than
@@ -309,6 +428,13 @@ func test_spread() -> void:
 	for i in panes.size():
 		scr._process(0.001)
 		ok(scr._panes_due.size() == panes.size() - 1 - i, "one a frame")
+	scr._panes_due = [panes[0]]
+	scr.sb.route.append(Vector2i(-9999, -9999))   # (nowhere to step to: the walk just ends)
+	scr._walk_wait = 0.0005
+	scr._process(0.001)
+	ok(scr._panes_due.size() == 1, "none in the frame of a step")
+	scr._process(0.001)
+	ok(scr._panes_due.is_empty(), "but in the next")
 	scr._walk_wait = 0.0
 	scr._hud_wait = 0.0
 	scr._process(0.001)

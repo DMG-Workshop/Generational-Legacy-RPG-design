@@ -88,11 +88,12 @@ var bottom: HBoxContainer       # the log and the command panel
 var cmd_panel: PanelContainer
 var cmd_round: GameRound = null # the command round: whose move is asked, what is queued (null while auto-battle fights)
 var active_by: int = -1         # the member whose command is being chosen: -1 the heir, else a companion's index
-var skinned := false            # the interface skin (BattleSkin): parchment, a ribbon, buttons of the one family; not on a touch screen or a compact window
+var skinned := false            # the interface skin (BattleSkin): parchment, a ribbon, buttons of the one family
 var log_lines: Array = []       # the log as said, so the newest line can be lit when the skin is on
 var strip: PartyStrip = null    # one chip per member, only with companions
 var top_bar: HBoxContainer      # the title (or, on a short screen, the strip) and the Auto-battle button
 var title_label: Label
+var title_box: Control          # the label, or on a small screen the ribbon it lies on
 var root_box: VBoxContainer
 var _held_waiting := false      # a held party's pass is due once held_pass_seconds have gone
 var _guard_until := 0           # msec: a finger's taps on a panel that has just been rebuilt are ignored until then
@@ -123,7 +124,11 @@ func _ready() -> void:
 	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_label.clip_text = true
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_child(title_label)
+	title_box = title_label
+	if skinned and BattleSkin.small(self):   # over the map a phone's fight is played on, gold words alone do not read: they lie on a ribbon
+		title_box = BattleSkin.ribbon(title_label, 18)
+		title_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_bar.add_child(title_box)
 	_build_speed_controls()
 	auto = GameTactics.auto_from_start(d)
 	auto_button = Kit.button("", func(): set_auto(not auto), Vector2(float(UiSettings.setting("party_auto_w")) if _party() else 190.0, 34))
@@ -159,7 +164,7 @@ func _ready() -> void:
 	ap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ap.clip_contents = true
 	if skinned:
-		BattleSkin.frame(ap)
+		BattleSkin.frame(ap, BattleSkin.small(self))
 	root.add_child(ap)
 	arena = Control.new()
 	arena.clip_contents = true
@@ -178,7 +183,7 @@ func _ready() -> void:
 	var lp := Kit.panel(Color("#1a1828"))
 	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if skinned:
-		BattleSkin.parchment(lp)
+		BattleSkin.parchment(lp, BattleSkin.small(self))
 	bottom.add_child(lp)
 	log_label = Kit.rich()
 	if skinned:
@@ -187,14 +192,14 @@ func _ready() -> void:
 	lp.add_child(log_label)
 	cmd_panel = Kit.panel()
 	if skinned:
-		BattleSkin.parchment(cmd_panel)
+		BattleSkin.parchment(cmd_panel, BattleSkin.small(self))
 	bottom.add_child(cmd_panel)
 	var cv := VBoxContainer.new()
 	cmd_panel.add_child(cv)
 	hint = Kit.label("", 14, Kit.dim())
 	hint.clip_text = true
 	if skinned and not _short():   # the panel's title: a ribbon with the move being asked
-		cv.add_child(BattleSkin.ribbon(hint))
+		cv.add_child(BattleSkin.ribbon(hint, 14, 2, BattleSkin.small(self)))
 	else:
 		cv.add_child(hint)
 	command_box = HBoxContainer.new()
@@ -1639,7 +1644,7 @@ func _place_strip() -> void:
 		want.add_child(strip)
 		want.move_child(strip, 1)   # under the top bar, or between the title and the Auto-battle button
 	strip.visible = not auto
-	title_label.visible = not (in_bar and strip.visible)
+	title_box.visible = not (in_bar and strip.visible)
 	_place_orders(_short())
 
 

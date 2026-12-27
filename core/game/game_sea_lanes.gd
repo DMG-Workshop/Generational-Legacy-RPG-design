@@ -232,132 +232,217 @@ static func water_body(seed_value: int, x: int, z: int) -> String:
 ## From a water tile out to the open sea: {found, tiles, at (the deep point come to)}. Steps of `out_step` tiles over water at every tile, the
 ## lowest ground first (the home map: the nearest to its moat first), at most `out_nodes` of them; not found from a lake or a river too narrow.
 static func out_to_sea(seed_value: int, t: Vector2i) -> Dictionary:
-	var none := {"found": false, "tiles": 0, "at": Vector2(t)}
-	var f := GameFarLand.settings()
-	if deep(seed_value, float(t.x), float(t.y), f):
-		return {"found": true, "tiles": 0, "at": Vector2(t)}
-	var home := GameWorldGen.in_home(t.x, t.y)
-	if not home and GameFarLand.continent(seed_value, float(t.x), float(t.y), f) > float(setting("inland")):
-		return none   # (well up on the land: a lake or a river far from any shore)
-	var step := int(setting("out_step"))
-	var budget := int(setting("out_nodes"))
-	var heap := Heap.new()
-	var cost := {t: 0.0}
-	var done := {}
-	var wet := {}
-	heap.push(0.0, t)
-	while not heap.is_empty() and budget > 0:
-		var p: Vector2i = heap.pop()
-		if done.has(p):
-			continue
-		done[p] = true
-		budget -= 1
-		for dir in DIRS:
-			var q: Vector2i = p + dir * step
-			if done.has(q) or cost.has(q):
-				continue
-			var clear := true
-			for i in range(1, step + 1):
-				var m: Vector2i = p + dir * i
-				var w: Variant = wet.get(m)
-				if w == null:
-					w = water_body(seed_value, m.x, m.y) != ""
-					wet[m] = w
-				if not w:
-					clear = false
+	var s := OutSearch.new(seed_value, t)
+	s.advance(-1)
+	return s.result
+
+
+## The search of `out_to_sea`, which can be cut up: `advance` goes on until it has looked at `most` tiles or ways more (-1: to its end) and says
+## whether it is done; `result` is the same however it was cut.
+class OutSearch:
+	var result := {}
+	var looks := 0   # tiles asked for and ways tried so far
+	var _none := {}
+	var _seed := 0
+	var _f := {}
+	var _step := 0
+	var _budget := 0
+	var _heap := Heap.new()
+	var _cost := {}
+	var _done := {}
+	var _wet := {}
+	var _at := Vector2i.ZERO   # the point being gone out from, and the next of the eight ways from it
+	var _way := 8
+
+	func _init(seed_value: int, t: Vector2i) -> void:
+		_seed = seed_value
+		_none = {"found": false, "tiles": 0, "at": Vector2(t)}
+		_f = GameFarLand.settings()
+		if GameSeaLanes.deep(_seed, float(t.x), float(t.y), _f):
+			result = {"found": true, "tiles": 0, "at": Vector2(t)}
+			return
+		if not GameWorldGen.in_home(t.x, t.y) and GameFarLand.continent(_seed, float(t.x), float(t.y), _f) > float(GameSeaLanes.setting("inland")):
+			result = _none   # (well up on the land: a lake or a river far from any shore)
+			return
+		_step = int(GameSeaLanes.setting("out_step"))
+		_budget = int(GameSeaLanes.setting("out_nodes"))
+		_cost[t] = 0.0
+		_heap.push(0.0, t)
+
+	func advance(most: int) -> bool:
+		var from := looks
+		while result.is_empty() and (most < 0 or looks - from < most):
+			if _way >= DIRS.size():
+				if _heap.is_empty() or _budget <= 0:
+					result = _none
 					break
-			if not clear:
-				continue
-			cost[q] = float(cost[p]) + Vector2(dir).length() * float(step)
-			var fq := Vector2(q)
-			if deep(seed_value, fq.x, fq.y, f):
-				return {"found": true, "tiles": ceili(float(cost[q])), "at": fq}
-			var rank: float
-			if GameWorldGen.in_home(q.x, q.y):
-				var side := float(GameWorldGen.home_size())
-				rank = minf(minf(fq.x, side - fq.x), minf(fq.y, side - fq.y))
-			else:
-				rank = GameFarLand.continent(seed_value, fq.x, fq.y, f) * 1000.0
-			heap.push(rank, q)
-	return none
+				looks += 1
+				var p: Vector2i = _heap.pop()
+				if _done.has(p):
+					continue
+				_done[p] = true
+				_budget -= 1
+				_at = p
+				_way = 0
+			var dir: Vector2i = DIRS[_way]
+			_way += 1
+			looks += 1
+			_go(dir)
+		return not result.is_empty()
+
+	func _go(dir: Vector2i) -> void:
+		var q: Vector2i = _at + dir * _step
+		if _done.has(q) or _cost.has(q):
+			return
+		for i in range(1, _step + 1):
+			var m: Vector2i = _at + dir * i
+			var w: Variant = _wet.get(m)
+			if w == null:
+				looks += 1
+				w = GameSeaLanes.water_body(_seed, m.x, m.y) != ""
+				_wet[m] = w
+			if not w:
+				return
+		_cost[q] = float(_cost[_at]) + Vector2(dir).length() * float(_step)
+		var fq := Vector2(q)
+		if GameSeaLanes.deep(_seed, fq.x, fq.y, _f):
+			result = {"found": true, "tiles": ceili(float(_cost[q])), "at": fq}
+			return
+		var rank: float
+		if GameWorldGen.in_home(q.x, q.y):
+			var side := float(GameWorldGen.home_size())
+			rank = minf(minf(fq.x, side - fq.x), minf(fq.y, side - fq.y))
+		else:
+			rank = GameFarLand.continent(_seed, fq.x, fq.y, _f) * 1000.0
+		_heap.push(rank, q)
 
 
 ## The nearest shore of the sea to a point inland, for a place's harbour: {found, shore (the last dry tile on the way to the sea), water (the
 ## first water tile past it), out (`out_to_sea` from there)}. Looked for along 16 ways out to `reach` tiles, the nearest sea first; a way whose
 ## water has no way out to the open sea is passed over (four such at most).
 static func harbour(seed_value: int, at: Vector2i, reach: int) -> Dictionary:
-	var f := GameFarLand.settings()
-	var home := GameWorldGen.in_home(at.x, at.y)
-	var c := Vector2(at)
-	var hop := HOME_HOP if home else 32.0
-	var level := (-3.5 / float(f["sea_floor"]))   # (where the smooth lie of the land meets the sea)
-	var ways: Array = []   # the ways not yet at the sea
-	for k in 16:
-		ways.append(Vector2.RIGHT.rotated(TAU * float(k) / 16.0))
-	var tries := HARBOUR_TRIES
-	var r := hop
-	while r <= float(reach) and tries > 0 and not ways.is_empty():
-		for way in ways.duplicate():
-			var p: Vector2 = c + way * r
-			var sea := false
-			if home:
-				sea = water_body(seed_value, floori(p.x), floori(p.y)) == "sea"
+	var s := HarbourSearch.new(seed_value, at, reach)
+	s.advance(-1)
+	return s.result
+
+
+## The search of `harbour`, which can be cut up as `OutSearch` can: along the ways a ring at a time, then the water's edge of the way that met
+## the sea, then the way out from it.
+class HarbourSearch:
+	var result := {}
+	var looks := 0
+	var _seed := 0
+	var _f := {}
+	var _home := false
+	var _c := Vector2.ZERO
+	var _hop := 0.0
+	var _reach := 0.0
+	var _level := 0.0
+	var _ways: Array = []   # the ways not yet at the sea
+	var _row: Array = []    # those of this ring still to look along
+	var _r := 0.0
+	var _tries := HARBOUR_TRIES
+	var _edge: EdgeWalk = null
+	var _out: OutSearch = null
+
+	func _init(seed_value: int, at: Vector2i, reach: int) -> void:
+		_seed = seed_value
+		_f = GameFarLand.settings()
+		_home = GameWorldGen.in_home(at.x, at.y)
+		_c = Vector2(at)
+		_hop = HOME_HOP if _home else 32.0
+		_reach = float(reach)
+		_level = (-3.5 / float(_f["sea_floor"]))   # (where the smooth lie of the land meets the sea)
+		for k in 16:
+			_ways.append(Vector2.RIGHT.rotated(TAU * float(k) / 16.0))
+
+	func advance(most: int) -> bool:
+		var from := looks
+		while result.is_empty() and (most < 0 or looks - from < most):
+			if _out != null:
+				var was := _out.looks
+				var done := _out.advance(-1 if most < 0 else most - (looks - from))
+				looks += _out.looks - was
+				if done and bool(_out.result["found"]):
+					result = {"found": true, "shore": _edge.result["shore"], "water": _edge.result["water"], "out": _out.result}
+				elif done:
+					_out = null
+					_edge = null
+			elif _edge != null:
+				looks += 1
+				if _edge.step():
+					if _edge.result.is_empty():
+						_edge = null
+					else:
+						_out = OutSearch.new(_seed, _edge.result["water"])
+			elif _tries <= 0:
+				result = {"found": false}
+			elif _row.is_empty():
+				_r += _hop
+				_row = _ways.duplicate()
+				if _r > _reach or _ways.is_empty():
+					result = {"found": false}
 			else:
-				sea = GameFarLand.continent(seed_value, p.x, p.y, f) < level
-			if not sea:
-				continue
-			ways.erase(way)
-			tries -= 1
-			var e := edge(seed_value, c + way * maxf(0.0, r - hop * 2.0), way, int(setting("edge")))
-			if not e.is_empty():
-				var out := out_to_sea(seed_value, e["water"])
-				if bool(out["found"]):
-					return {"found": true, "shore": e["shore"], "water": e["water"], "out": out}
-			if tries <= 0:
-				break
-		r += hop
-	return {"found": false}
+				_look_along(_row.pop_front())
+		return not result.is_empty()
+
+	func _look_along(way: Vector2) -> void:
+		looks += 1
+		var p: Vector2 = _c + way * _r
+		var sea := false
+		if _home:
+			sea = GameSeaLanes.water_body(_seed, floori(p.x), floori(p.y)) == "sea"
+		else:
+			sea = GameFarLand.continent(_seed, p.x, p.y, _f) < _level
+		if sea:
+			_ways.erase(way)
+			_tries -= 1
+			_edge = EdgeWalk.new(_seed, _c + way * maxf(0.0, _r - _hop * 2.0), way, int(GameSeaLanes.setting("edge")))
 
 
-## Asks for the tiles `harbour` will look at round a place of the home map, at most `most` of them, from where `at_look` ({i, wet}, {} to
-## begin) had come to: the land keeps what it was asked, so the search itself is short once this says true (it changes nothing of the answer).
+## Goes on with the search for a place's harbour by about `most` looks, from where `at_look` ({i (looks so far), search}, {} to begin) had come
+## to; true once it is over, and `at_look`'s search has the `result`, the very one `harbour` finds in one go.
 static func look_ahead(seed_value: int, at: Vector2i, reach: int, at_look: Dictionary, most: int) -> bool:
-	if not GameWorldGen.in_home(at.x, at.y):
-		return true
 	if at_look.is_empty():
-		at_look.merge({"i": 0, "wet": {}})
-	var wet: Dictionary = at_look["wet"]
-	var asked := 0
-	while asked < most:
-		var i := int(at_look["i"])
-		var r := HOME_HOP * float(1 + i / 16)
-		if r > float(reach) or wet.size() >= HARBOUR_TRIES:
+		at_look["search"] = HarbourSearch.new(seed_value, at, reach)
+	var s: HarbourSearch = at_look["search"]
+	var done := s.advance(most)
+	at_look["i"] = s.looks
+	return done
+
+
+## The water's edge met walking from a point along a way, at most `most` tiles, a tile a `step` (true once it is over): `result` is {shore (the
+## last dry tile), water (the first of the sea)}, {} for none.
+class EdgeWalk:
+	var result := {}
+	var _seed := 0
+	var _from := Vector2.ZERO
+	var _way := Vector2.ZERO
+	var _most := 0
+	var _i := 0
+	var _prev := Vector2i.ZERO
+
+	func _init(seed_value: int, from: Vector2, way: Vector2, most: int) -> void:
+		_seed = seed_value
+		_from = from
+		_way = way
+		_most = most
+		_prev = Vector2i(roundi(from.x), roundi(from.y))
+
+	func step() -> bool:
+		if _i > _most:
 			return true
-		var k := i % 16
-		at_look["i"] = i + 1
-		if wet.has(k):
-			continue
-		var p := Vector2(at) + Vector2.RIGHT.rotated(TAU * float(k) / 16.0) * r
-		asked += 1
-		if water_body(seed_value, floori(p.x), floori(p.y)) == "sea":
-			wet[k] = true
-	return false
-
-
-## The water's edge met walking from a point along a way, at most `most` tiles: {shore (the last dry tile), water (the first of the sea)}, {} for
-## none. The walk goes in leaps and looks between the last two.
-static func edge(seed_value: int, from: Vector2, way: Vector2, most: int) -> Dictionary:
-	var prev := Vector2i(roundi(from.x), roundi(from.y))
-	if water_body(seed_value, prev.x, prev.y) == "sea":
-		return {}
-	for i in range(1, most + 1):
-		var p := from + way * float(i)
+		var p := _from + _way * float(_i)
 		var t := Vector2i(roundi(p.x), roundi(p.y))
-		if water_body(seed_value, t.x, t.y) == "sea":
-			return {"shore": prev, "water": t}
-		if water_body(seed_value, t.x, t.y) == "":
-			prev = t
-	return {}
+		var body: String = GameSeaLanes.water_body(_seed, t.x, t.y)
+		_i += 1
+		if body == "sea":
+			if _i > 1:   # (it begins in the sea: no edge)
+				result = {"shore": _prev, "water": t}
+			return true
+		if body == "":
+			_prev = t
+		return _i > _most
 
 
 ## The first shore met sailing from a deep point along a way, at most `most` tiles: {coast (the point where the land stands over the sea), tiles},
