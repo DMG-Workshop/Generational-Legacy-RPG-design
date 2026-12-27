@@ -786,6 +786,8 @@ func _thing_act(named: Dictionary, action: String, tile: Vector2i) -> void:
 				last_line = str(sb.tame(str(named.get("id", "")))["text"])
 		"dismount":
 			last_line = str(sb.dismount()["text"])
+		"attack":
+			_attack(named)
 		"stand":
 			_stand_with_guards()
 		"chop":
@@ -875,8 +877,11 @@ func _double_click(p: Vector2, area: Vector2) -> void:
 	if not person.is_empty():
 		named = _named_runner(person)
 		tile = Vector2i(floori(float(person["x"])), floori(float(person["z"])))
-	if not _raider_at(p, area).is_empty() or str(named.get("kind", "")) == "raider":
-		_stand_with_guards()   # nothing to use on a raider: the way to have a hand in it is to stand with those who meet them
+	var raider := _raider_at(p, area)
+	if not raider.is_empty():
+		named = GameHomeGuard.named(sb, raider)
+	if GameAttack.can(named):   # a creature or a raider: set on it, going after it first when it is out of reach
+		_attack(named)
 		return
 	if named.is_empty():
 		_tap(p, area)   # bare ground: a double click only walks there, like a click
@@ -993,6 +998,17 @@ func _stand_with_guards() -> void:
 	queue_redraw()
 
 
+## Sets on a creature or a raider (GameAttack), or goes after it; the line says which, or why not.
+func _attack(named: Dictionary) -> void:
+	_use_when_there = false
+	_chop_when_there = GameWorldGen.NOWHERE
+	last_line = str(sb.attack(named)["text"])
+	_walk_wait = 0.0
+	cam = Vector2.ZERO
+	_refresh_status()
+	queue_redraw()
+
+
 ## The raider under the mouse while there are any (never on a touch screen, or with something over the map there).
 func _hover_raider() -> void:
 	_hover = {}
@@ -1023,7 +1039,11 @@ func _tap(p: Vector2, area: Vector2) -> void:
 		_name_raider(raider)
 		if not UiSettings.touch():
 			return
-		tile = Vector2i(_raider_point(raider).floor())   # (a tap walks to a creature, and so to a raider)
+		_attack(GameHomeGuard.named(sb, raider))   # (a tap on a raider or a creature is an attack)
+		return
+	elif mode == "walk" and UiSettings.touch() and GameAttack.can(sb.name_at(_point_at(p, area).x, _point_at(p, area).y)):
+		_attack(sb.name_at(_point_at(p, area).x, _point_at(p, area).y))
+		return
 	elif mode == "walk" and not UiSettings.touch():   # with a mouse, a click on a thing names it, over it, and goes no further
 		var point := _point_at(p, area)
 		var named := sb.name_at(point.x, point.y)
@@ -1032,7 +1052,8 @@ func _tap(p: Vector2, area: Vector2) -> void:
 			named = _named_runner(person)
 			point = _runner_point(person)
 		if not named.is_empty():
-			_name_tag = {"text": _named_text(named), "point": point, "until": Time.get_ticks_msec() + int(float(setting("name_seconds")) * 1000.0)}
+			var hint := "  (%s)" % str(GameSandbox.data()["text"]["attack_hint"]) if str(named["kind"]) == "creature" else ""
+			_name_tag = {"text": _named_text(named) + hint, "point": point, "until": Time.get_ticks_msec() + int(float(setting("name_seconds")) * 1000.0)}
 			last_line = str(named["name"])
 			if str(named["kind"]) == "companion":
 				last_line = _select(str(named["id"]), str(named["name"]))

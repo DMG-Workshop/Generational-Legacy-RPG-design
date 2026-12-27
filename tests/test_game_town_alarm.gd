@@ -126,7 +126,7 @@ func _purse(d: GameDynasty) -> String:
 func test_data() -> void:
 	ok(GameTownAlarm.validate().is_empty(), "the data are sound (%s)" % str(GameTownAlarm.validate()))
 	var good: Dictionary = GameTownAlarm.data().duplicate(true)
-	var wrong := [["guards", "sight", 0], ["guards", "send", 9], ["guards", "search_cells", 900], ["guards", "touch", 3.0], ["guards", "leash", 30.0], ["guards", "care", 14.0], ["guards", "walk", 0.5], ["guards", "run", 0.9], ["guards", "jobs", ["knight"]], ["guards", "jobs", []],
+	var wrong := [["guards", "sight", 0], ["guards", "send", 9], ["guards", "search_cells", 900], ["guards", "touch", 3.0], ["guards", "leash", 30.0], ["guards", "care", 22.0], ["guards", "walk", 0.5], ["guards", "run", 0.9], ["guards", "jobs", ["knight"]], ["guards", "jobs", []],
 		["fight", "luck", 1.5], ["fight", "gone", 5.0], ["fight", "ticks", "long"], ["folk", "walk", 0.3], ["folk", "run", 1.0], ["folk", "near", 20.0], ["folk", "shy", 9.0], ["", "view_tiles", 90.0], ["", "speak_percent", 200], ["", "look_ticks", 0]]
 	for w in wrong:
 		var bad := good.duplicate(true)
@@ -339,7 +339,7 @@ func test_left_alone() -> void:
 	_quiet(sb, "a creature in the wilds")
 
 
-## A shut gate and a wall are not seen through, and an open gate is.
+## A wall is not seen through, and a gate is, open or shut (its guards have a spyhole and a wicket): by night too they go out to what prowls there.
 func test_walls() -> void:
 	var g := _gate()
 	for hour in [11.0, 23.5]:
@@ -351,13 +351,26 @@ func test_walls() -> void:
 		ok(shut == (hour > 20.0), "the gates are %s at %.0f" % ["shut" if hour > 20.0 else "open", hour])
 		for i in 12:
 			_tick(sb)
-		var outside := false   # (a guard who keeps the outer side of a shut gate sees it still)
-		for w in _who(d, "guard"):
-			outside = outside or GameWalls.line_clear(Vector2(w["trail"][0]), _before(g, 6), shut, 0.25, Callable(), d.built)
-		if shut:
-			ok(_who(d, "guard").is_empty() or outside, "nobody sees it through the shut gate")
-		else:
-			ok(not _who(d, "guard").is_empty(), "it is seen through the open gate")
+		ok(not _who(d, "guard").is_empty(), "it is seen through the gate at %.0f" % hour)
+		ok(_who(d, "folk").is_empty() or not shut, "but the people do not see through a shut one")
+		var fought := false
+		for i in 200:
+			_tick(sb)
+			fought = fought or not _who(d, "guard", "fight").is_empty()
+			if sb.creatures.is_empty():
+				break
+		ok(fought and sb.creatures.is_empty(), "they go out to it and drive it off at %.0f" % hour)
+		for i in 200:
+			_tick(sb)
+		ok(_who(d, "guard").is_empty(), "and are back at their posts within")
+	# behind a wall it is not seen
+	var d2 := _fresh(11.0)
+	var sb2 := _start(d2)
+	var at := (g["centre"] as Vector2i) + (g["dir"] as Vector2i) * 6
+	sb2.heir = (g["centre"] as Vector2i) - (g["dir"] as Vector2i) * 3
+	var c := {"d": d2, "shut": false}
+	var side := Vector2i((g["dir"] as Vector2i).y, (g["dir"] as Vector2i).x)
+	ok(not GameTownAlarm._guard_sees(c, Vector2(sb2.heir + side * 8), Vector2(at + side * 8)), "nothing is seen through the wall itself")
 
 
 ## A host or a raid comes first: nobody new is stirred, and those out go back.

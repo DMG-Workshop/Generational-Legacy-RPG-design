@@ -885,6 +885,9 @@ func use() -> Dictionary:
 					u["text"] = "%s %s" % [u["text"], GameFieldSpells.text("hint_break", {"spell": GameCasting.spell(GameFieldSpells.spell_for(d, "break"))["name"]})]
 				return u
 		return leave()
+	var foe := GameAttack.beside(self) if storey() == 0 else {}
+	if not foe.is_empty():   # a hostile creature at arm's length comes before any door
+		return attack(foe)
 	if door_here() != "":
 		return enter()
 	if storey() == 0 and not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
@@ -977,7 +980,7 @@ func name_at(fx: float, fz: float) -> Dictionary:
 	var reach := float(setting("name_reach"))
 	var here := Vector2(fx, fz)
 	var found := {"best": {}, "dist": reach + 1.0}   # (a lambda changes what it is handed, not the variables around it)
-	var consider := func(kind: String, nm: String, x: float, z: float, slack: float = 0.0, id: String = "", level: int = 0):
+	var consider := func(kind: String, nm: String, x: float, z: float, slack: float = 0.0, id: String = "", level: int = 0, more: Dictionary = {}):
 		var dist := maxf(0.0, Vector2(x, z).distance_to(here) - slack)
 		if dist <= reach and dist < float(found["dist"]) and nm != "":
 			found["dist"] = dist
@@ -985,6 +988,7 @@ func name_at(fx: float, fz: float) -> Dictionary:
 			if level > 0:
 				found["best"]["level"] = level   # a creature's own level and how it stands against the heir's
 				found["best"]["con"] = con(level)
+			(found["best"] as Dictionary).merge(more)   # which one it is (`uid`, and the `site` it lives at), for GameAttack
 	consider.call("heir", d.heir.name, float(heir.x) + 0.5, float(heir.y) + 0.5)
 	if storey() == 0:
 		for s in GameNightLife.stalls_in(d, Rect2i(floori(fx) - 2, floori(fz) - 2, 5, 5)):
@@ -996,9 +1000,13 @@ func name_at(fx: float, fz: float) -> Dictionary:
 		for c in GameData.creatures:
 			if str(c["id"]) == str(a["id"]):
 				def = c
-		consider.call("creature", str(def.get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a))
+		consider.call("creature", str(def.get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a), {"uid": a["uid"]})
+	if storey() == 0:
+		for lm in GameWildsSites.within(d, fx, fz, reach + 6.0):   # those who live at a ruin or a camp
+			for a in GameWildsFights.dwellers(d, lm, GameDay.hour(d)):
+				consider.call("creature", str(GameCombat.creature_def(str(a["id"])).get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), 0, {"uid": a["uid"], "site": str(lm["id"])})
 	for a in GameHomeGuard.raiders(self):   # those come to raid the home, or a town of the house's
-		consider.call("raider", str(GameHomeGuard.named(self, a)["name"]), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a))
+		consider.call("raider", str(GameHomeGuard.named(self, a)["name"]), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a), {"uid": str(a["uid"])})
 	for a in companions:
 		var nm := ""
 		for m in d.party.members:
@@ -1040,7 +1048,7 @@ func thing_actions(named: Dictionary) -> Array:
 	var kind := str(named.get("kind", ""))
 	for id in data()["thing_menu"].get(kind, []):
 		out.append({"id": str(id), "label": _text("act_" + str(id))})
-	if kind == "creature" and GameMount.tameable(str(named.get("id", ""))):
+	if kind == "creature" and not named.has("site") and GameMount.tameable(str(named.get("id", ""))):
 		out.push_front({"id": "tame", "label": GameMount.text("tame")})
 	if kind == "heir" and GameFieldSpells.any(d):
 		out.append({"id": "cast", "label": GameFieldSpells.text("act_cast")})
@@ -1229,7 +1237,7 @@ func step(ticks: int = 1) -> void:
 		if GameFieldSpells.active(d, "repel"):
 			creatures = _spell_drives(creatures, cview)
 		GameTownAlarm.tick(self)   # a town's guards see one of them, and go for it; its people hurry indoors (a glance at a dictionary with none by a town)
-		if _contact():
+		if _contact() or GameAttack.tick(self):
 			return
 		if _landmark_approach():
 			return
@@ -1326,6 +1334,7 @@ func _guard_fights(e: Dictionary) -> void:
 ## route when found and returns {ok, why, steps}; the heir then walks it one tile at a time with `walk_one`.
 func set_route(target: Vector2i) -> Dictionary:
 	route = []
+	prey = {}   # (nor is anything hunted: GameAttack sets it again when the way is to its quarry)
 	walk_goal = GameTravel.NONE   # a route of its own ends a walk in legs
 	if space != "world":
 		return {"ok": false, "why": _text("indoors"), "steps": 0}
@@ -1385,6 +1394,7 @@ func walk_one() -> bool:
 ## Ends any walk the heir is on: the route and the goal of a walk in legs.
 func cancel_walk() -> void:
 	route = []
+	prey = {}
 	walk_goal = GameTravel.NONE
 	walk_place = ""
 	walk_replans = 0
@@ -1795,7 +1805,22 @@ func _contact() -> bool:
 		if str(a["mode"]) == "chase" and reaches_heir(a, float(setting("contact_range"))) and not GameCamp.shields(self, a) and not GameFieldSpells.wards(d, a):
 			first = i
 			break
-	if first < 0:
+	return first >= 0 and begin_fight(first)
+
+
+## What the heir is going after (GameAttack: {named, to, until}), or {}. Runtime only, never saved; any other walk forgets it.
+var prey: Dictionary = {}
+
+
+## The heir attacks what `name_at` named, or goes after it (GameAttack.attack): {ok, text, fight}.
+func attack(named: Dictionary) -> Dictionary:
+	return GameAttack.attack(self, named)
+
+
+## Begins the fight with creature `first` of `creatures`, whatever it was doing, and those hunting the heir close by. `line`: what the log
+## says of it, or "" for the words of a heir who was caught. False when there is no such fight.
+func begin_fight(first: int, line: String = "") -> bool:
+	if first < 0 or first >= creatures.size():
 		return false
 	var ids: Array = []
 	var gone: Array = []
@@ -1826,7 +1851,7 @@ func _contact() -> bool:
 	for a in gone:
 		creatures.erase(a)
 	var names: Array = fight.enemies.map(func(e): return str(e["name"]))
-	log.append({"kind": "fight", "text": _text("contact", {"foes": GameMessages.text("life", "list_comma").join(names), "heir": d.heir.name})})
+	log.append({"kind": "fight", "text": line if line != "" else _text("contact", {"foes": GameMessages.text("life", "list_comma").join(names), "heir": d.heir.name})})
 	return true
 
 
@@ -1956,7 +1981,12 @@ func _landmark_approach() -> bool:
 			armed.erase(id)
 	for lm in GameWildsSites.within(d, me.x, me.y, 8.0):
 		var b := GameWildsFights.block(lm)
-		if b.is_empty() or armed.has(str(lm["id"])) or not "approach" in b["triggers"]:
+		if b.is_empty():
+			continue
+		var met := GameAttack.dweller_met(self, lm) if not GameSmoke.covers(d, me.x, me.y) else {}
+		if not met.is_empty() and GameAttack.strike_dwellers(self, lm, _text("contact", {"foes": str(GameCombat.creature_def(str(met["id"])).get("name", met["id"])), "heir": d.heir.name})):
+			return true   # walked right up to one of those who live there: seen standing there, they fight, whatever else sets them off
+		if armed.has(str(lm["id"])) or not "approach" in b["triggers"]:
 			continue
 		if Vector2(float(lm["x"]) + 0.5, float(lm["z"]) + 0.5).distance_to(me) > float(b["range"]):
 			continue
