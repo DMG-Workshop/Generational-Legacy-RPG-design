@@ -126,6 +126,8 @@ static func door_scale(b: Dictionary) -> float:
 ## stands behind the counter in the middle of the room, near the back. By night a resident is in bed (the first in the top left, the others
 ## by the hearth); by day each is in a cell below the top row, which changes every `slot_hours` hours.
 static func spot(b: Dictionary, i: int, hour: float, night: bool) -> Dictionary:
+	if b.has("family"):   # (the heir's own family keep their own hours)
+		return GameFamilyHome.spot(b, i, hour)
 	var w := int(b["w"])
 	var h := int(b["h"])
 	var r: Array = residents(b)
@@ -279,6 +281,17 @@ static func trip_ahead(d: GameDynasty, b: Dictionary, i: int, cells: int) -> boo
 ## The points of the way on foot through the `stops` (tiles) over a GamePath ground, looked for whole and at once; [] if there is none.
 static func way_through(ground: Dictionary, stops: Array, max_nodes: int) -> Array:
 	return _route({"ground": ground, "legs": {}}, stops, max_nodes)
+
+
+## The same, looking at no more than `cells` cells a call: {done, points}. `kept` ({ground, legs: {}}) holds what was found so far.
+static func way_ahead(kept: Dictionary, stops: Array, max_nodes: int, cells: int) -> Dictionary:
+	_short = maxi(1, cells)
+	_put_off = false
+	var pts := _route(kept, stops, max_nodes)
+	var done := not _put_off
+	_short = -1
+	_put_off = false
+	return {"done": done, "points": pts}
 
 
 ## The points of the way through the `stops` (tiles; a way found by `GamePath` between each pair), or [] if one cannot be found, or
@@ -459,6 +472,7 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 			if not o.is_empty():
 				var r: Dictionary = who[i]
 				out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": r["creature"], "scale": r["scale"], "x": o["x"], "z": o["z"], "dx": o["dx"], "job": r["job"], "job_id": r["job_id"], "place": str(b["place"]), "gate": "", "home": b, "n": i})
+	out.append_array(GameFamilyHome.walkers_near(d, x, z, radius, hour))   # (the heir's own family about their house)
 	return out if d.town_alarm.is_empty() else GameTownAlarm.overlay(d, out, x, z, radius, "street")   # (those a danger has sent running are where they ran to)
 
 

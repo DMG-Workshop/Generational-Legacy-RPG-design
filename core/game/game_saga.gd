@@ -440,6 +440,7 @@ static func cure(d: GameDynasty, town: String) -> Dictionary:
 	_deed(d, "church", float(setting("deed_points")), text("deed_cure"))
 	var line := text("cured", {"heir": d.heir.name, "town": _place_name(town)})
 	d._say(line)
+	GameTownMemory.note(d, town, "cured")
 	return {"ok": true, "message": line}
 
 
@@ -451,6 +452,7 @@ static func profit(d: GameDynasty, town: String) -> Dictionary:
 	_deed(d, "church", -float(setting("deed_points")), text("deed_profit"))
 	var line := text("profited", {"heir": d.heir.name, "town": _place_name(town), "gold": GameText.num(gold)})
 	d._say(line)
+	GameTownMemory.note(d, town, "profited")
 	return {"ok": true, "message": line}
 
 

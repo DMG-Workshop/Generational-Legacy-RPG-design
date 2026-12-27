@@ -6,6 +6,7 @@ extends SceneTree
 
 const WorldMapPanel := preload("res://ui/play/world_map_panel.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
 
 var fails := 0
 var checks := 0
@@ -31,6 +32,10 @@ func _init() -> void:
 
 func _run() -> void:
 	GameData.load_all()
+	# A settings file of this run's own: the view is read from it again whenever the game stores a setting (the zoom, a pane's place), and in the
+	# shared user://settings.cfg another run on this machine may just then have put the 2.5D map, where a click lands on other ground.
+	UiSettings.path = "user://test_world_map_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(UiSettings.path)
 	GraphicsSettings.set_world_view("top")   # this suite checks the top-down screen; 2.5D is the default and has its own suites
 	test_data()
 	test_grid()
@@ -41,6 +46,7 @@ func _run() -> void:
 	await test_screen()
 	await test_town_card()
 	await test_travel_from_the_map()
+	DirAccess.remove_absolute(UiSettings.path)
 	print("world map tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -217,6 +223,7 @@ func test_town_card() -> void:
 	ok(towns.size() == 4, "a key for each of the four towns")
 	ok(panel.find_child("CardNone", true, false) != null and panel.find_child("CardTitle", true, false) == null, "no town selected: the card says to select one")
 	ok(panel.find_child("Legend", true, false) != null and (panel.find_child("Legend", true, false) as Label).text.contains("castle"), "the legend explains the house and the castle")
+	ok(panel.map3d == null, "the map is the flat picture this suite clicks on")
 	# a click on a marker selects it
 	var canvas: Control = panel.canvas
 	canvas.size = Vector2(640, 640)

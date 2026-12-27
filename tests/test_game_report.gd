@@ -31,6 +31,8 @@ func _run() -> void:
 	test_the_save()
 	test_damage()
 	test_error_log()
+	test_crash()
+	test_private()
 	test_pure()
 	print("report tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -204,6 +206,49 @@ func test_error_log() -> void:
 	push_warning("(test) a warning after the log is off")
 	ok(not GameErrorLog.installed() and GameErrorLog.recent().is_empty(), "and taken out again, after which nothing is remembered")
 	ok(GameErrorLog.line_for(2, "Invalid call", "", "_go", "res://x.gd", 12) == "SCRIPT ERROR: Invalid call (_go, res://x.gd:12)" and GameErrorLog.line_for(99, "c", "why", "f", "g", 1).begins_with("ERROR: why"), "a line names the kind, the reason and the place")
+
+
+# ---------------------------------------------------------------- the error file's lines, and the player's own folders
+
+func test_crash() -> void:
+	var last := ["--- session start A", "A SCRIPT ERROR: it broke (_go, res://core/home/x.gd:12)", "   from /home/bob/games/mod.gd"]
+	var r := GameReport.build(null, {}, ["ERROR: no file /home/bob/save.json"], "", {"last": last, "now": ["B ERROR: again"]})
+	ok(r["crash"]["last"].size() == 3 and str(r["crash"]["last"][1]) == last[1] and r["crash"]["now"] == ["B ERROR: again"], "a report carries the last run's lines and this one's: %s" % str(r["crash"]))
+	ok(not JSON.stringify(r).contains("bob"), "with the player's name in none of its errors: %s" % str(r["errors"]))
+	var back := GameReport.from_text(GameReport.to_text(r))
+	ok(back["ok"] and back["report"]["crash"] == r["crash"], "they read back as they were")
+	var many: Array = range(500).map(func(i): return "line %d %s" % [i, "x".repeat(900 if i % 2 == 0 else 50)])
+	var cut: Array = GameReport.build(null, {}, [], "", {"last": many})["crash"]["last"]
+	ok(cut.size() <= int(GameReport.setting("max_crash_lines")) and "".join(PackedStringArray(cut)).length() <= int(GameReport.setting("max_crash_chars")) and str(cut.back()).begins_with("line 499"), "a long file gives only its newest lines (%d of them)" % cut.size())
+	ok(GameReport.build(null)["crash"] == {"last": [], "now": []}, "with no file there are none")
+	var old := GameReport.build(null)
+	old.erase("crash")
+	for v in [old, old.merged({"crash": "junk"}), old.merged({"crash": {"last": 7, "now": [{}, 3]}})]:
+		var read := GameReport.from_text(GameReport.to_text(v))
+		ok(read["ok"] and read["report"]["crash"] == {"last": [], "now": []}, "a report without them, or with damaged ones, still reads")
+
+
+func test_private() -> void:
+	var win := "C:\\Users\\John Smith\\AppData\\Roaming\\Game"
+	for pair in [
+		["Cannot open C:\\Users\\John Smith\\Desktop\\a.glsave (open)", "Cannot open ~\\Desktop\\a.glsave (open)"],
+		["Cannot open C:/Users/John Smith/Desktop/a.glsave", "Cannot open ~/Desktop/a.glsave"],
+		["C:\\\\Users\\\\John Smith\\\\x", "~\\\\x"],
+		["at /Users/jsmith/Games/x.json: gone", "at ~/Games/x.json: gone"],
+		["no folder /home/jsmith, sorry", "no folder ~, sorry"],
+		["file:///home/jsmith/x.png", "file:~/x.png"],
+		["/media/jsmith/USB/x.zip", "~/USB/x.zip"],
+		[win + "\\logs\\a.log", "user:/\\logs\\a.log"],
+		[win.replace("\\", "/") + "/logs/a.log", "user://logs/a.log"],
+		["the device JSMITH-PC and jsmith", "the device (name) and (name)"],
+		["SCRIPT ERROR: x (go, res://ui/home/jsmith.gd:3)", "SCRIPT ERROR: x (go, res://ui/home/jsmith.gd:3)"],
+		["Node not found: /root/GameApp/Panel", "Node not found: /root/GameApp/Panel"],
+		["jsmithy is another word", "jsmithy is another word"],
+	]:
+		var got := GamePrivacy.strip(pair[0], win, "D:\\Folk\\John", ["jsmith", "JSMITH-PC", "", "root", "x"])
+		ok(got == pair[1], "'%s' reads '%s' (got '%s')" % [pair[0], pair[1], got])
+	ok(GamePrivacy.strip("D:/Folk/John/x", "", "D:\\Folk\\John") == "~/x", "a home folder in an unusual place is known from the system")
+	ok(GamePrivacy.clean(OS.get_user_data_dir() + "/save.json") == "user://save.json", "this device's save folder reads user://")
 
 
 # ---------------------------------------------------------------- pure

@@ -11,6 +11,7 @@ const ReportPanel := preload("res://ui/play/report_panel.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const ControlsPanel := preload("res://ui/play/controls_panel.gd")
 const PadFocus := preload("res://ui/play/pad_focus.gd")
+const WindowMode := preload("res://ui/play/window_mode.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
 const Sound := preload("res://ui/play/sound.gd")
@@ -33,7 +34,6 @@ var boot_in_world := false   # set by main.gd for the real game: launch straight
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
 var current: Control
-const REPORT_TAB := Color(0.05, 0.04, 0.08, 0.6)
 var report_button: Button   # on every screen, over the panels: Report a problem (the report holds the save, a fight in progress included)
 var _report: Control        # the report panel while it is open
 var bg: ColorRect
@@ -56,6 +56,7 @@ func _ready() -> void:
 	GameSaves.base = GameDynasty.save_path   # slot 1 is the file the game already saved to
 	use_slot(maxi(1, GameSaves.newest()))   # start on the slot played last
 	UiSettings.fit_window(get_window())   # a computer's first window is sized to its screen
+	WindowMode.apply(get_window())   # and fills it for a player who chose full screen
 	UiSettings.apply(get_window())
 	get_window().title = GameProduct.window_title()
 	GraphicsSettings.apply()
@@ -297,7 +298,37 @@ func _follow_screen() -> void:
 	if UiSettings.refresh_auto(get_window()):
 		UiSettings.apply(get_window())
 		apply_safe_area()
-		_relayout.call_deferred()   # not inside the resize itself
+		_relayout_resized.call_deferred()   # not inside the resize itself
+	_show_window_mode()
+
+
+## The options' Window row, the full screen key and Alt+Enter: the window fills the screen, or goes back to the size it had.
+func set_fullscreen(on: bool) -> void:
+	WindowMode.set_full(get_window(), on)
+	_show_window_mode()
+
+
+## The options show the window as it is (the row alone: nothing else on them changes with it).
+func _show_window_mode() -> void:
+	var m := _open_menu()
+	if m != null:
+		m.refresh_window()
+
+
+## The options, if they are open over the screen.
+func _open_menu() -> Control:
+	if current != null:
+		for c in current.get_children():
+			if c is MenuPanel and not c.is_queued_for_deletion():
+				return c
+	return null
+
+
+## The full screen key works on every screen. (A panel waiting for a key to bind comes first: children read a key before this does.)
+func _input(event: InputEvent) -> void:
+	if WindowMode.asked(event, get_viewport().gui_get_focus_owner() is LineEdit):
+		get_viewport().set_input_as_handled()
+		set_fullscreen(not WindowMode.is_full(get_window()))
 
 
 ## The menu's Touch layout: "auto" (phones and tablets), "on" or "off".
@@ -384,7 +415,7 @@ func open_report() -> Control:
 	return r
 
 
-## The small Report button every screen has (title, life, fight, open world and its pause screen and panels): faint until looked for,
+## The small Report button the screens have (title, life, fight, open world and its pause screen), a parchment tab a little faint until looked for,
 ## as tall as a touch target on a phone, and set in a corner where no control is (place_report). It takes no focus: a keyboard or a pad
 ## reaches the same report through the menus' Report a problem.
 func _make_report_button() -> void:
@@ -393,15 +424,6 @@ func _make_report_button() -> void:
 	report_button.name = "ReportButton"
 	report_button.focus_mode = Control.FOCUS_NONE
 	report_button.flat = false   # (a flat button draws no tab)
-	report_button.modulate = Color(1, 1, 1, 0.7)
-	var back := StyleBoxFlat.new()   # a dark tab, so the word reads over parchment, the map or a fight alike
-	back.bg_color = REPORT_TAB
-	back.set_corner_radius_all(4)
-	back.content_margin_left = 6
-	back.content_margin_right = 6
-	report_button.add_theme_stylebox_override("normal", back)
-	report_button.add_theme_stylebox_override("hover", back)
-	report_button.add_theme_stylebox_override("pressed", back)
 	report_button.add_theme_font_size_override("font_size", 12)
 	report_button.z_index = 50
 	report_button.custom_minimum_size = Vector2(56, UiSettings.tap_h(22))
@@ -412,16 +434,15 @@ func _make_report_button() -> void:
 
 
 ## Moves the Report button to the first corner of the screens (bottom right, top right, bottom left, top left) that no visible button
-## overlaps, and hides it while the report is open or when every corner is taken (the menus' Report a problem is always there).
+## overlaps, nor a window that is a scroll (Kit.scroll_sheet), and hides it while the report is open or when every corner is taken (a phone's
+## window reaches them all; the menus' Report a problem is always there).
 func place_report() -> void:
 	if report_button == null or not is_inside_tree():
 		return
 	if _report != null and is_instance_valid(_report) and not _report.is_queued_for_deletion():
 		report_button.visible = false
 		return
-	var on_paper := get_tree().get_first_node_in_group(UiSkin.SCROLL_META) != null   # faint over the world, plain over a parchment window
-	report_button.modulate.a = 1.0 if on_paper else 0.7
-	(report_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(REPORT_TAB, 0.85) if on_paper else REPORT_TAB
+	_dress_report()
 	report_button.custom_minimum_size = Vector2(56, UiSettings.tap_h(22))
 	var sz := report_button.get_combined_minimum_size()
 	report_button.size = sz
@@ -438,6 +459,28 @@ func place_report() -> void:
 		report_button.position = (spots[i] as Rect2).position
 
 
+var _report_look := ""   # the palette and pixel size the tab was last dressed in
+
+
+## The Report tab as a small parchment plate with ink words (the accessible palette's too), lit under the mouse or a finger.
+func _dress_report() -> void:
+	var look := "%s|%d" % [UiSkin.variant(), UiSkin.pixel()]
+	if look == _report_look:
+		return
+	_report_look = look
+	report_button.modulate.a = 1.0 if UiSettings.high_contrast() else 0.85
+	for state in ["normal", "hover", "pressed"]:
+		var back: StyleBoxTexture = UiSkin.plate_box(state != "normal").duplicate()
+		back.content_margin_left = 2.0 * UiSkin.pixel() + 3.0   # (clear of the plate's edge, whatever size its pixels are drawn at)
+		back.content_margin_right = 2.0 * UiSkin.pixel() + 3.0
+		back.content_margin_top = 2.0
+		back.content_margin_bottom = 2.0
+		report_button.add_theme_stylebox_override(state, back)
+	report_button.add_theme_color_override("font_color", UiSkin.pal("ink"))
+	for state in ["hover", "pressed", "hover_pressed"]:
+		report_button.add_theme_color_override("font_%s_color" % state, UiSkin.pal("crimson_dk"))
+
+
 ## The menu's Tutorial tips: whether the first-heir tips show.
 func set_tutorial(on: bool) -> void:
 	UiSettings.set_tutorial(on)
@@ -450,15 +493,25 @@ func set_goal(on: bool) -> void:
 	_relayout()
 
 
+## The screens laid out again because the window's size changed the text size (full screen, or a window dragged larger): the options come
+## back only if they were open, and the open world is paused only if something open over it held it still.
+func _relayout_resized() -> void:
+	var menu := _open_menu() != null
+	var paused: bool = current is SandboxScreen and current._modal_open()
+	_relayout(menu, paused or menu)
+
+
 ## The screens laid out again after a setting changed, with the menu open on top as before.
-func _relayout() -> void:
+func _relayout(menu: bool = true, paused: bool = true) -> void:
 	# A fight is laid out again in place (rebuilding it would lose its log); other screens are
 	# rebuilt at the new size.
 	if current is SandboxScreen:   # the open world: rebuilt at the new size, paused, with the options on top
 		current._save()
 		show_sandbox()
-		current.open_pause()
-		open_menu()
+		if paused:
+			current.open_pause()
+		if menu:
+			open_menu()
 		return
 	if menu_mode() == "battle":
 		current.relayout()
@@ -469,7 +522,8 @@ func _relayout() -> void:
 		show_title()
 	else:
 		show_state()
-	open_menu()
+	if menu:
+		open_menu()
 
 
 # ---------------------------------------------------------------- lifecycle

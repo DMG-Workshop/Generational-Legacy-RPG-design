@@ -708,8 +708,10 @@ static func after_fight(d: GameDynasty, f: Dictionary, result: String, msgs: Arr
 	if h.is_empty():
 		return
 	var out: Array = []
+	var deed := "ran" if result == "fled" else ""   # (what the town will remember of it)
 	if str(f["for"]) == "free":
 		if occupied(h) and result == "victory":
+			deed = "freed"
 			var o := _n("outcome", "freed_order")
 			_write(h, {"taken": -1, "lost": -1, "foe": "", "rival": "", "tried": -1})
 			h["order"] = maxi(int(h["order"]), o)
@@ -719,12 +721,15 @@ static func after_fight(d: GameDynasty, f: Dictionary, result: String, msgs: Arr
 			out.append(text("freed_not", {"heir": d.heir.name, "town": h["name"]}))
 	elif str(threat(d).get("id", "")) == str(f["id"]):
 		if result == "victory":
+			deed = "host"
 			out = _held(d, h, "led").map(func(l): return l["t"])
 		else:
 			out = [text("led_not", {"heir": d.heir.name})] + _trust(d, GameKingdom._year(d)).map(func(l): return l["t"])
 	for line in out:
 		msgs.append(line)
 		d._say(line)
+	if deed != "":
+		GameTownMemory.tell(d, msgs, str(f["id"]), deed)
 
 
 ## A town leaves the house (GameKingdom._leave): no host is after it for the family's sake.

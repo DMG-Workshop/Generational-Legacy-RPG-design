@@ -66,6 +66,10 @@ const SHOTS := [
 	["battle_town", DESKTOP, false, "battle:kingshold"],
 	["battle_swamp", DESKTOP, false, "battle:mirefen"],
 	["town", DESKTOP, false, "town"],
+	["family_yard", DESKTOP, false, "family:yard"],
+	["family_yard_25d", DESKTOP, false, "world25d_family:yard"],
+	["family_inside", DESKTOP, false, "family:inside"],
+	["family_inside_25d", DESKTOP, false, "world25d_family:inside"],
 	["river", DESKTOP, false, "river"],
 	["lake", DESKTOP, false, "lake"],
 	["gate", DESKTOP, false, "gate"],
@@ -118,11 +122,22 @@ const SHOTS := [
 	["far_market", DESKTOP, false, "far_town_market"],
 	["gate_alarm", DESKTOP, false, "alarm:gate"],
 	["gate_alarm_25d", DESKTOP, false, "alarm:world25d_gate"],
+	["ice_crossing", DESKTOP, false, "field_ice"],
+	["ward", DESKTOP, false, "field_ward"],
+	["sneak", DESKTOP, false, "sneak"],
+	["sneak_25d", DESKTOP, false, "world25d_sneak"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["sneak_phone", PHONE, true, "world25d_sneak"],
+	["family_roof", DESKTOP, false, "family:roof"],
+	["family_roof_25d", DESKTOP, false, "world25d_family:roof"],
+	["family_night", DESKTOP, false, "family:night"],
+	["family_night_25d", DESKTOP, false, "world25d_family:night"],
+	["family_abed", DESKTOP, false, "family:abed"],
+	["family_abed_25d", DESKTOP, false, "world25d_family:abed"],
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
 	["settle_offer_phone", PHONE, true, "settle:offer"],
@@ -212,6 +227,7 @@ const LOOK_SHOTS := [
 	["menu_title_new", DESKTOP, false, "title_new"],
 	["menu_title_phone", PHONE, true, "title"],
 	["menu_options_access", DESKTOP, false, "options:access"],
+	["menu_options_graphics", DESKTOP, false, "options:graphics"],
 	["menu_options_phone", PHONE, true, "options:sound"],
 	["battle_boss", DESKTOP, false, "boss:hollow_king"],
 	["battle_elite", DESKTOP, false, "elite:wolf"],
@@ -515,6 +531,59 @@ func _raise_alarm(scr: Control) -> void:
 	scr.set_process(false)
 
 
+## The heir of an open world held still (`_open_world`) casts a spell for a use outside a fight, as the Cast panel does, and what came of it is
+## drawn. For the ice they first go to the nearest bank it can be cast from; for the ward a wolf is set by them, which some ticks drive off.
+func _cast_field(spell: String, use: String) -> void:
+	var scr: Control = app.current
+	var sb: GameSandbox = scr.sb
+	d.heir.class_id = "mage"   # (a warrior has not the mana)
+	d.heir.spells.append(spell)
+	d.heir.full_heal()
+	if use == "freeze":
+		var best := GameWorldGen.NOWHERE
+		var best_d := INF
+		var ground := GamePath.world_ground(d)
+		for dz in range(-24, 25):
+			for dx in range(-24, 25):
+				var at := sb.heir + Vector2i(dx, dz)
+				if Vector2(dx, dz).length() < best_d and GamePath.passable(ground, Vector3i(at.x, GameBuild.SURFACE, at.y), {"water": false, "ignore_blocks": false}) \
+						and bool(GameFieldSpells.crossing(d, {"x": at.x, "z": at.y, "dx": 0, "dz": 0})["ok"]):
+					best = at
+					best_d = Vector2(dx, dz).length()
+		sb.heir = best
+		scr.zoom = 1.6   # (near enough to see them on the far bank)
+	sb.creatures = []
+	if use == "repel":
+		sb.rest_until = INF   # (no other comes)
+		var wolf := GameBehaviour.new_agent(900, "wolf", sb.heir_point().x + 1.5, sb.heir_point().y + 1.5)
+		wolf["level"] = d.heir.level
+		wolf["mode"] = "chase"
+		sb.creatures = [wolf]
+	var hunter: Array = sb.creatures.duplicate()
+	var r: Dictionary = sb.cast(spell, use, scr.facing_dir)
+	print("cast %s: %s, the heir at %s with %d mana" % [spell, str(r["text"]), str(sb.heir), d.heir.mp])
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	await _settle(scr)
+	if use == "repel":
+		sb.creatures = hunter   # (the settling lets none stay)
+		for i in 2:
+			sb.step(1)
+		sb.creatures = sb.creatures.filter(func(a): return int(a["uid"]) == 900)
+		print("the wolf: ", sb.creatures.map(func(a): return [a["mode"], Vector2(a["x"], a["z"]) - sb.heir_point()]))
+	d.world_seconds = 5.0   # (the status line shows the time; the ward began at 0)
+	d.clock_carry = 0.0
+	scr.last_line = str(r["text"])
+	scr._warm_figures()
+	scr._process(0.0)
+	scr._refresh_status()
+	scr._refresh_panes()
+	scr.queue_redraw()
+	scr.overlay.queue_redraw()
+	await _frames(3)
+	scr.toast.set_process(false)   # (the news, laid out by now, stays however slow the machine is)
+
+
 ## Turns the 2.5D view of a sandbox screen `turn` quarters round, at once (nothing is stored: the next shot is as it always was), and
 ## holds the world still, so a stored picture is the same however many frames the machine makes meanwhile.
 func _turn_view(scr: Control, turn: int) -> void:
@@ -705,6 +774,9 @@ func _screen(what: String) -> void:
 	if what.begins_with("interior:"):
 		await _interior(what)
 		return
+	if what.begins_with("family:") or what.begins_with("world25d_family:"):   # the heir's family about their house by day, in its rooms at supper, or (look-only) abed there (`night`), or seen under its lifted roof at noon (`roof`) and by night (`abed`)
+		await _family(what.get_slice(":", 1))
+		return
 	if what.begins_with("waygate_"):   # (look-only) a waygate: show=waygate_lit, waygate_ruined, waygate_night, waygate_panel or waygate_realm
 		await _waygate(what)
 		return
@@ -717,6 +789,12 @@ func _screen(what: String) -> void:
 				d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
 				app.current._process(0.0)
 				await _frames(2)
+		"field_ice":   # the heir has cast a frost spell at the river's bank (GameFieldSpells) and stands on the other one, the news told
+			await _open_world("river")
+			await _cast_field("cone_of_frost", "freeze")
+		"field_ward":   # a ward laid in the forest: a wolf that was coming for the heir has turned away, and the status pane counts it down
+			await _open_world("wilds_forest")
+			await _cast_field("ward", "repel")
 		"world25d_river", "world25d_lake":   # the 2.5D view beside the river (its fords, the cliffs, the town's wall behind) or (look-only) the lake
 			await _open_world(what.trim_prefix("world25d_"))
 		"mouth", "mouth_mine":   # the heir a few tiles from the nearest cave mouth to Hearthmere (GameDelve's), or (look-only: `show=mouth_mine`) with an adit and a shaft opened beside it
@@ -834,7 +912,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_wilds":
+		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "sneak", "world25d_sneak", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -889,6 +967,7 @@ func _screen(what: String) -> void:
 					app.current.last_line = line
 					await _frames(2)
 		"report":
+			GameErrorFile.clear()   # what this machine's own runs wrote down is not in the picture
 			app.open_menu()
 			app.open_report()
 		"death":   # (look-only) the death summary shown before the succession: a slain heir with a house, an heirloom and a title
@@ -1630,6 +1709,28 @@ func _open_world(what: String) -> void:
 		scr.cam = Vector2.ZERO
 		scr._process(0.0)
 		await _frames(2)
+	if what in ["sneak", "world25d_sneak"]:   # a heir who sneaks on the family's open plot: an ogre that knows nothing (its ring), a wolf that has just noticed, one that looks for them
+		scr.sb.heir = Vector2i(int(GameBuild.base()["x"]), int(GameBuild.base()["z"])) + Vector2i(2, 2)
+		scr.sb.landed += 1
+		scr.sb.companions = []
+		scr.sb.sneaking = true
+		scr.zoom = 1.8
+		scr._warm_figures()
+		scr.cam = Vector2.ZERO
+		scr._process(0.0)
+		scr.sb.creatures.clear()
+		var me: Vector2 = scr.sb.heir_point()
+		for k in [["ogre", -3.5, 1.5, "idle"], ["wolf", 3.5, -2.0, "alert"], ["wolf", 3.0, 2.0, "search"]]:
+			var one := GameBehaviour.new_agent(930 + scr.sb.creatures.size(), str(k[0]), me.x + float(k[1]), me.y + float(k[2]))
+			one["mode"] = str(k[3])
+			one["heading"] = 2.4
+			one["level"] = 12
+			scr.sb.creatures.append(one)
+		scr.set_process(false)
+		scr._warm_figures()
+		scr._sync_tiles()
+		scr._refresh_panes()
+		scr._refresh_status()
 	scr.queue_redraw()
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()
@@ -1781,6 +1882,58 @@ func _send_beasts() -> void:
 		e["age"] = GameRanch.egg_years(e) + float(GameRanch.size_of(str(pair[0]))["young"]) + 0.5
 		e["stage"] = GameRanch.stage_at(e, float(e["age"]))
 		GameCreatureAllies.set_follow(d, int(e["id"]), true)
+
+
+## The heir's family at home (GameFamilyHome): a spouse, a child of every size, and a twin of the heir's who stands by the house.
+func _family(where: String) -> void:
+	d.heir.age = 45.0
+	GameFamilyDrama.begin(d)
+	d.heir.children = d.heir.children.slice(0, 1)
+	var ages := [16, 11, 6, 1]
+	while d.heir.children.size() < ages.size():
+		var c := GameHeir.new()
+		c.id = 900 + d.heir.children.size()
+		c.name = ["Mira", "Corin", "Wynn", "Odo"][d.heir.children.size()]
+		c.surname = d.dynasty_name
+		c.race_id = d.heir.race_id
+		c.class_id = ["ranger", "mage", "warrior", "cleric"][d.heir.children.size()]
+		c.parent_names = [d.heir.name, d.heir.spouse.name]
+		d.heir.children.append(c)
+	d.bloodline["drama"].erase("kids")
+	GameFamilyDrama.note_children(d)
+	for i in ages.size():
+		d.bloodline["drama"]["kids"][i]["born"] = floori(d.world.year) - ages[i]
+	d.bloodline["kin"] = [{"name": "Bram " + d.dynasty_name, "race_id": d.heir.race_id, "class_id": "rogue", "gen": d.gen, "role": "twin"}]
+	d.world.visit("hearthmere")
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	var hour: float = {"yard": 10.6, "inside": 18.5, "roof": 12.5, "night": 23.0, "abed": 23.0}[where]
+	d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(hour / 24.0 - float(GameDay.setting("start_phase")), 1.0)
+	d.clock_carry = 0.0
+	while not GameFamilyHome.warm(d):
+		pass
+	scr.sb.creatures.clear()
+	scr.sb.companions = []
+	var door: Vector2i = GameFamilyHome.house()["door"]
+	scr.sb.heir = door
+	if where in ["inside", "night"]:
+		scr.sb.use()
+		scr.sb.heir = GameInterior.entry() + Vector2i(0, 1)
+		scr.zoom = 2.5
+	elif where == "yard":
+		scr.sb.heir = door + Vector2i(7, 1)
+		scr.zoom = 1.6
+	scr._greet_wait = INF
+	scr._warm_figures()
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	scr._refresh_panes()
+	scr.queue_redraw()
+	await _frames(2)
+	scr.overlay.queue_redraw()
+	await _frames(2)
 
 
 ## The inside of a town building (`interior:<town>/<service>`): the heir at the way out, the person who works there across the floor, both as

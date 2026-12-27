@@ -4,7 +4,8 @@ class_name GameProduct
 extends RefCounted
 
 const PATH := "res://data/ui/product.json"
-const FALLBACK := {"name": "Generations", "short_name": "Generations", "full_name": "Generations", "tagline": "", "window_title": "{name}", "title_sub": ""}
+const FALLBACK := {"name": "Generations", "short_name": "Generations", "full_name": "Generations", "tagline": "", "window_title": "{name}", "title_sub": "",
+	"version_build": "{version} ({commit})", "version_source": "{version} (run from source)", "version_own": "{version} (own build)"}
 
 static var _cache: Dictionary = {}
 
@@ -115,11 +116,14 @@ static func validate() -> Array:
 	var d := data()
 	if d.is_empty():
 		return ["product.json is missing or unreadable"]
-	for k in ["name", "short_name", "full_name", "tagline", "window_title", "title_sub", "company"]:
+	for k in ["name", "short_name", "full_name", "tagline", "window_title", "title_sub", "company", "version_build", "version_source", "version_own"]:
 		if typeof(d.get(k)) != TYPE_STRING or str(d[k]).strip_edges() == "":
 			bad.append("product.json: %s must be a non-empty string" % k)
 	if not bad.is_empty():
 		return bad
+	for k in ["version_build", "version_source", "version_own"]:
+		if not str(d[k]).contains("{version}") or (k == "version_build" and not str(d[k]).contains("{commit}")):
+			bad.append("product.json: %s must hold {version}, and version_build {commit} too" % k)
 	if str(d["name"]).length() > 30:
 		bad.append("product.json: name is over 30 characters (a store title limit)")
 	if str(d["tagline"]).length() > 80:

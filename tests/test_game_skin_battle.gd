@@ -1,7 +1,7 @@
 ## The interface skin on the battle screen (BattleSkin over BattleView; docs/ART_DIRECTION.md): the button piece and its states, the
 ## frame (a parchment command panel under a crimson ribbon, gold-studded buttons, parchment log with the newest line lit, slim
 ## segmented bars on the plates, slots for the rows of a list, the result as a ribbon on parchment), the high-contrast variant, a
-## touch screen and a compact window keeping the older look, and that dressing the screen changes no die, event or log line.
+## touch screen and a compact window wearing it too (the arena no lower for it), and that dressing the screen changes no die, event or log line.
 ## Run: godot --headless --path . -s res://tests/test_game_skin_battle.gd
 extends SceneTree
 
@@ -43,7 +43,7 @@ func _run() -> void:
 	await test_frame()
 	await test_result()
 	await test_hc()
-	await test_old_look()
+	await test_small_screens()
 	await test_same_fight()
 	if app != null:
 		app.queue_free()
@@ -216,37 +216,65 @@ func test_hc() -> void:
 	UiSettings.set_access("colour_blind", false)
 
 
-func test_old_look() -> void:
+## A touch screen, a phone and a compact window wear the skin as well: every button at fingertip height, and the arena no lower than the
+## older frame left it. The older look is what the data's switch gives.
+func test_small_screens() -> void:
 	UiSettings.force_touch = 1
 	var bv: Node = await _battle(true)
-	ok(not bv.skinned, "a touch screen keeps the older look")
-	ok(_textured(bv) == 0, "no parchment or ribbon is drawn on it")
-	ok(not bv.hero_hp.has_meta("skin_bar") and bv.log_lines.is_empty(), "or segmented bars, and the log is plain")
-	var atk := _button(bv.command_box, "Attack")
-	ok(atk != null and not (atk.get_theme_stylebox("normal") is StyleBoxTexture) and atk.custom_minimum_size.y >= float(UiSettings.setting("touch_target_px")), "its buttons stay the kit's, at touch height")
-	UiSettings.force_touch = -1
+	_check_small(bv, "a touch screen")
 	UiSettings.force_mobile = 1
-	var bv2: Node = await _battle(true)
-	ok(not bv2.skinned, "a phone too")
+	bv = await _battle(true)
+	_check_small(bv, "a phone")
+	for s in [1.0, 2.0]:   # a phone on its side: no pixel of the arena is given to the frame
+		root.size = Vector2i(844, 390)
+		UiSettings.set_scale(s)
+		UiSettings.apply(root)
+		await _frames(2)
+		bv = await _battle(true)
+		await _settle(bv)
+		var high: float = bv.arena.size.y
+		UiSkin.data()["screens"]["enabled"] = false
+		var old: Node = await _battle(true)
+		await _settle(old)
+		ok(not old.skinned and high >= old.arena.size.y - 1.0, "at %d%% the arena is as high as in the older look (%.0f, %.0f)" % [int(s * 100.0), high, old.arena.size.y])
+		UiSkin.data()["screens"]["enabled"] = true
+	root.size = Vector2i(1280, 720)
+	UiSettings.force_touch = -1
 	UiSettings.force_mobile = -1
 	UiSettings.set_scale(1.5)   # the same window at 150% has 850 units of room: compact
 	UiSettings.apply(root)
 	await _frames(2)
 	var bv3: Node = await _battle(true)
-	ok(not bv3.skinned, "and a compact window (%s wide)" % str(UiSettings.room(bv3).x))
-	ok(_textured(bv3) == 0, "with nothing in the parchment either")
+	ok(bv3.skinned and UiSettings.compact(bv3) and _textured(bv3) > 0, "and a compact window (%s wide)" % str(UiSettings.room(bv3).x))
 	UiSettings.set_scale(1.0)
 	UiSettings.apply(root)
 	await _frames(2)
+	UiSkin.data()["screens"]["enabled"] = false
 	var bv4: Node = await _battle(true)
-	ok(bv4.skinned, "and back to 100% the skin returns")
+	ok(not bv4.skinned and _textured(bv4) == 0, "switched off in the data, no parchment or ribbon is drawn")
+	ok(not bv4.hero_hp.has_meta("skin_bar") and bv4.log_lines.is_empty(), "or segmented bars, and the log is plain")
+	ok(not (_button(bv4.command_box, "Attack").get_theme_stylebox("normal") is StyleBoxTexture), "and its buttons are the kit's")
+	UiSkin.data()["screens"]["enabled"] = true
+
+
+func _check_small(bv: Node, what: String) -> void:
+	ok(bv.skinned and _textured(bv) > 0, "%s wears the skin" % what)
+	ok(bv.hero_hp.has_meta("skin_bar") and not bv.log_lines.is_empty(), "with its bars and its log")
+	var n := 0
+	for b in bv.command_box.find_children("*", "Button", true, false):
+		if not (b as Button).is_visible_in_tree():
+			continue
+		n += 1
+		ok(b.get_theme_stylebox("normal") is StyleBoxTexture and b.get_theme_stylebox("normal") != b.get_theme_stylebox("disabled"), "%s: %s is a key, another when it is shut" % [what, b.text])
+		ok(b.custom_minimum_size.y >= float(UiSettings.setting("touch_target_px")), "%s: %s is at touch height" % [what, b.text])
+	ok(n > 4, "%s has its commands (%d)" % [what, n])
 
 
 ## The skin dresses the screen and nothing else: the same seed fights the same fight with it on and off.
 func test_same_fight() -> void:
 	var logs: Array = []
-	for touch in [-1, 1]:
-		UiSettings.force_touch = touch
+	for on in [true, false]:
+		UiSkin.data()["screens"]["enabled"] = on
 		var bv: Node = await _battle(true, 31)
 		for k in 6:
 			if bv.b.is_over():
@@ -254,6 +282,7 @@ func test_same_fight() -> void:
 			await _settle(bv)
 			bv._do(func(): GameTactics.auto_turn(bv.b))
 		await _settle(bv)
+		ok(bv.skinned == on, "the skin is %s" % ("on" if on else "off"))
 		logs.append([bv.b.log.duplicate(), bv.b.events.size(), app.dynasty.heir.hp])
-	UiSettings.force_touch = -1
+	UiSkin.data()["screens"]["enabled"] = true
 	ok(logs[0][0].size() > 0 and logs[0] == logs[1], "the log, the events and the heir's health are the same in and out of the skin")

@@ -1,0 +1,65 @@
+{
+  "note": "Sneaking and being noticed on the open world's ground (core/game/game_sneak.gd, drawn by ui/play/sneak_art.gd, checked by tools/check_data.gd; tests/test_game_sneak.gd). A creature notices the heir when they are within its own sight (behaviour.json, by day or night, in the weather) and nothing hides them: `sight` says what does. `notice` is what it does then. `sneak` is what keeping low is worth. Ticks are the open world's (sandbox.json tick_seconds, 0.25 of a second each). Dungeons, mines, realms and the text game never read this.",
+  "sight": {
+    "note": "What a look crosses, sampled every `step` tiles. Walls, towers and buildings stop it at once (walls.json reach.stoppers, the channel `sight`; a shut gate is a grille and does not), and so do the family's built walls. Trees and rocks hide by number: a look that would cross `cover_tiles` tiles of them is stopped, one alone does not. Ground more than `rise` steps over the line between the two hides too. Neither end's own tile counts.",
+    "step": 0.25,
+    "cover": ["oak_tree", "yew_tree", "outcrop"],
+    "cover_tiles": 2,
+    "rise": 2.0
+  },
+  "notice": {
+    "note": "A creature that has just noticed the heir stands still for `alert_ticks` under a ! before it does what it always did; one closer than `close_tiles`, or one that lay in wait (an ambusher), does not wait. A hunter whose look is stopped keeps after the heir for `keep_ticks`, then goes to where it last saw them (for `go_ticks` at most) and looks round there under a ? for `look_ticks`. `mark_ticks` is how long the ! stays up.",
+    "alert_ticks": 3,
+    "close_tiles": 2.5,
+    "keep_ticks": 5,
+    "go_ticks": 32,
+    "look_ticks": 16,
+    "mark_ticks": 5
+  },
+  "sneak": {
+    "note": "`pace` is how much longer a step takes. The distance a creature notices from is multiplied by `notice`, and again by `night` after dark, by `weather` when fog, rain or a storm dims the sight, by `trees` with `trees_needed` trees or rocks right beside the heir, and by one minus the heir's own stealth (at most `stealth_most`), never under `least` altogether. Behind it (outside the `front_degrees` it faces) it is multiplied by `behind` too. A creature looking round multiplies by `wary`. It always notices within `touch_tiles`.",
+    "pace": 1.7,
+    "notice": 0.5,
+    "night": 0.7,
+    "weather": 0.8,
+    "trees": 0.7,
+    "trees_needed": 2,
+    "stealth_most": 0.3,
+    "least": 0.15,
+    "front_degrees": 200,
+    "behind": 0.2,
+    "wary": 1.6,
+    "touch_tiles": 0.8
+  },
+  "surprise": {
+    "note": "A creature set on before it had noticed the heir begins the fight off its guard: this status (data/combat/statuses.json), as a scouted hunt's ambush does (martial.json scouting.ambush_status).",
+    "status": {"id": "vulnerable", "turns": 2, "potency": 0.2}
+  },
+  "look": {
+    "note": "How it is drawn: how tall the heir stands while sneaking (a share of their height), and the colours of the !, the ?, the ring a creature notices within, and the heir's own three states.",
+    "crouch": 0.86,
+    "alert": [0.86, 0.2, 0.14],
+    "search": [0.98, 0.82, 0.36],
+    "ring": [0.98, 0.9, 0.6],
+    "unseen": [0.56, 0.86, 0.62]
+  },
+  "text": {
+    "on": "{heir} keeps low and quiet.",
+    "off": "{heir} stands up straight again.",
+    "run": "{heir} breaks into a run and is no longer sneaking.",
+    "indoors": "{heir} can only sneak out in the open world.",
+    "upstairs": "{heir} can only sneak on the ground.",
+    "riding": "{heir} cannot sneak while riding.",
+    "aboard": "{heir} cannot sneak aboard a boat.",
+    "fight": "It is too late to sneak: the fight is on.",
+    "not_now": "{heir} cannot sneak now.",
+    "seen_by": "The {foe} has seen {heir}!",
+    "surprised": "The {foe} never saw {heir} coming.",
+    "button_on": "Sneak",
+    "button_off": "Stand",
+    "state_unseen": "Unseen",
+    "state_sought": "Being looked for",
+    "state_seen": "Seen",
+    "note": "Sneaking: {state}"
+  }
+}

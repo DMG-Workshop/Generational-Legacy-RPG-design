@@ -65,6 +65,11 @@ func count() -> int:
 	return _shown.size()
 
 
+## How wide a toast is where nothing asks it to be narrower.
+func _width() -> float:
+	return minf(float(MenuKit.toast("width")), maxf(160.0, UiSettings.room(self).x - 2.0 * float(MenuKit.toast("margin"))))
+
+
 func _make(text: String, kind: String) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,7 +78,7 @@ func _make(text: String, kind: String) -> PanelContainer:
 		p.add_theme_stylebox_override("panel", UiSkin.plate_box())
 	else:
 		p.add_theme_stylebox_override("panel", Kit.style(Color(0.10, 0.09, 0.16, 0.92), 6, edge))
-	p.custom_minimum_size.x = minf(float(MenuKit.toast("width")), maxf(160.0, UiSettings.room(self).x - 2.0 * float(MenuKit.toast("margin"))))
+	p.custom_minimum_size.x = _width()
 	var l := Kit.label(text, int(MenuKit.toast("font_size")), Kit.ink(Kit.TEXT) if UiSkin.screen_active(self) else Kit.TEXT)   # ink on the parchment plate
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -82,30 +87,58 @@ func _make(text: String, kind: String) -> PanelContainer:
 	return p
 
 
+## The height of each toast at a width.
+func _heights(w: float) -> Array:
+	var out: Array = []
+	for s in _shown:
+		var n: Control = s["node"]
+		n.custom_minimum_size.x = w
+		n.size = Vector2(w, 0)
+		out.append(maxf(n.get_combined_minimum_size().y, n.size.y))
+	return out
+
+
+static func _sum(heights: Array, gap: float) -> float:
+	return heights.reduce(func(a, h): return a + float(h) + gap, 0.0)
+
+
 ## The toasts stacked in a corner, newest nearest it: the bottom-right on a desktop window (the panes keep the top corners), the
-## top-right on a touch screen or a narrow one (the bottom has the stick and the buttons). `fresh`: the newest slides in from the edge.
+## top-right on a touch screen or a narrow one (the bottom has the stick and the buttons). There they keep clear of what the screen
+## under them says it has up (`toast_clear`): they start under the tutorial's tip where it is as wide as the window, stand on the left
+## where the thumb's buttons reach up under them, and are narrow enough to pass the heir in the middle where they reach that far down.
+## `fresh`: the newest slides in from the edge.
 func _place(fresh: bool) -> void:
+	if _shown.is_empty():
+		return
 	var margin := float(MenuKit.toast("margin"))
 	var gap := float(MenuKit.toast("gap"))
 	var at_top := UiSettings.touch() or UiSettings.compact(self)
-	var heights: Array = []
-	var total := 0.0
-	for i in _shown.size():
-		var n: Control = _shown[i]["node"]
-		n.size = Vector2(n.custom_minimum_size.x, 0)
-		heights.append(maxf(n.get_combined_minimum_size().y, n.size.y))
-		total += float(heights[i]) + gap
+	var wide := _width()
+	var heights := _heights(wide)
+	var total := _sum(heights, gap)
 	var y := float(MenuKit.toast("top")) if at_top else size.y - float(MenuKit.toast("bottom")) - total + gap
+	var left := false
+	var clear: Dictionary = get_parent().toast_clear() if at_top and get_parent().has_method("toast_clear") else {}
+	if not clear.is_empty():
+		var tip: Rect2 = clear["tip"]
+		if tip.has_area() and tip.intersects(Rect2(size.x - wide - margin, y, wide, maxf(total, 1.0))):
+			y = tip.end.y + gap
+		if y + total > (clear["heir"] as Rect2).position.y:   # as low as the heir: beside them
+			wide = clampf((clear["heir"] as Rect2).position.x - margin - gap, 160.0, wide)
+			heights = _heights(wide)
+			total = _sum(heights, gap)
+		var lane := Rect2(size.x - wide - margin, y, wide, total)
+		left = (clear["buttons"] as Array).any(func(r): return (r as Rect2).intersects(lane))
 	for i in _shown.size():
 		var n: Control = _shown[i]["node"]
 		var w := n.custom_minimum_size.x
-		var x := size.x - w - margin
+		var x := margin if left else size.x - w - margin
 		n.position.y = y
 		if not n.has_meta("sliding"):
 			n.position.x = x
 		if fresh and i == _shown.size() - 1 and UiSettings.motion_time(1.0) > 0.0:
 			n.set_meta("sliding", true)
-			n.position.x = x + float(MenuKit.toast("slide_px"))
+			n.position.x = x + float(MenuKit.toast("slide_px")) * (-1.0 if left else 1.0)
 			n.modulate.a = 0.0
 			var tw := n.create_tween()   # bound to the toast: it goes with it
 			tw.set_parallel(true)
