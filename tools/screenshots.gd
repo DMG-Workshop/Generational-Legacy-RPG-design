@@ -118,6 +118,8 @@ const SHOTS := [
 	["far_market", DESKTOP, false, "far_town_market"],
 	["gate_alarm", DESKTOP, false, "alarm:gate"],
 	["gate_alarm_25d", DESKTOP, false, "alarm:world25d_gate"],
+	["ice_crossing", DESKTOP, false, "field_ice"],
+	["ward", DESKTOP, false, "field_ward"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -515,6 +517,59 @@ func _raise_alarm(scr: Control) -> void:
 	scr.set_process(false)
 
 
+## The heir of an open world held still (`_open_world`) casts a spell for a use outside a fight, as the Cast panel does, and what came of it is
+## drawn. For the ice they first go to the nearest bank it can be cast from; for the ward a wolf is set by them, which some ticks drive off.
+func _cast_field(spell: String, use: String) -> void:
+	var scr: Control = app.current
+	var sb: GameSandbox = scr.sb
+	d.heir.class_id = "mage"   # (a warrior has not the mana)
+	d.heir.spells.append(spell)
+	d.heir.full_heal()
+	if use == "freeze":
+		var best := GameWorldGen.NOWHERE
+		var best_d := INF
+		var ground := GamePath.world_ground(d)
+		for dz in range(-24, 25):
+			for dx in range(-24, 25):
+				var at := sb.heir + Vector2i(dx, dz)
+				if Vector2(dx, dz).length() < best_d and GamePath.passable(ground, Vector3i(at.x, GameBuild.SURFACE, at.y), {"water": false, "ignore_blocks": false}) \
+						and bool(GameFieldSpells.crossing(d, {"x": at.x, "z": at.y, "dx": 0, "dz": 0})["ok"]):
+					best = at
+					best_d = Vector2(dx, dz).length()
+		sb.heir = best
+		scr.zoom = 1.6   # (near enough to see them on the far bank)
+	sb.creatures = []
+	if use == "repel":
+		sb.rest_until = INF   # (no other comes)
+		var wolf := GameBehaviour.new_agent(900, "wolf", sb.heir_point().x + 1.5, sb.heir_point().y + 1.5)
+		wolf["level"] = d.heir.level
+		wolf["mode"] = "chase"
+		sb.creatures = [wolf]
+	var hunter: Array = sb.creatures.duplicate()
+	var r: Dictionary = sb.cast(spell, use, scr.facing_dir)
+	print("cast %s: %s, the heir at %s with %d mana" % [spell, str(r["text"]), str(sb.heir), d.heir.mp])
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	await _settle(scr)
+	if use == "repel":
+		sb.creatures = hunter   # (the settling lets none stay)
+		for i in 2:
+			sb.step(1)
+		sb.creatures = sb.creatures.filter(func(a): return int(a["uid"]) == 900)
+		print("the wolf: ", sb.creatures.map(func(a): return [a["mode"], Vector2(a["x"], a["z"]) - sb.heir_point()]))
+	d.world_seconds = 5.0   # (the status line shows the time; the ward began at 0)
+	d.clock_carry = 0.0
+	scr.last_line = str(r["text"])
+	scr._warm_figures()
+	scr._process(0.0)
+	scr._refresh_status()
+	scr._refresh_panes()
+	scr.queue_redraw()
+	scr.overlay.queue_redraw()
+	await _frames(3)
+	scr.toast.set_process(false)   # (the news, laid out by now, stays however slow the machine is)
+
+
 ## Turns the 2.5D view of a sandbox screen `turn` quarters round, at once (nothing is stored: the next shot is as it always was), and
 ## holds the world still, so a stored picture is the same however many frames the machine makes meanwhile.
 func _turn_view(scr: Control, turn: int) -> void:
@@ -717,6 +772,12 @@ func _screen(what: String) -> void:
 				d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.0 - float(GameDay.setting("start_phase")), 1.0)
 				app.current._process(0.0)
 				await _frames(2)
+		"field_ice":   # the heir has cast a frost spell at the river's bank (GameFieldSpells) and stands on the other one, the news told
+			await _open_world("river")
+			await _cast_field("cone_of_frost", "freeze")
+		"field_ward":   # a ward laid in the forest: a wolf that was coming for the heir has turned away, and the status pane counts it down
+			await _open_world("wilds_forest")
+			await _cast_field("ward", "repel")
 		"world25d_river", "world25d_lake":   # the 2.5D view beside the river (its fords, the cliffs, the town's wall behind) or (look-only) the lake
 			await _open_world(what.trim_prefix("world25d_"))
 		"mouth", "mouth_mine":   # the heir a few tiles from the nearest cave mouth to Hearthmere (GameDelve's), or (look-only: `show=mouth_mine`) with an adit and a shaft opened beside it
