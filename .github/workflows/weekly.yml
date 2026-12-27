@@ -97,6 +97,11 @@ jobs:
       - uses: ./.github/actions/setup-godot
         with:
           templates: "true"
+      - name: Stamp the version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT: ${{ github.sha }}
+        run: godot --headless --path . -s res://tools/stamp_version.gd -- event=weekly channel=weekly "run=$RUN_NUMBER" "commit=$COMMIT"
       - name: Build the Windows exe
         run: |
           set -euo pipefail

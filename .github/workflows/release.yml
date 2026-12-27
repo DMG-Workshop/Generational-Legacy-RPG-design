@@ -42,26 +42,18 @@ jobs:
         with:
           templates: "true"
 
-      - name: Work out the version
+      - name: Stamp the version
         env:
           EVENT: ${{ github.event_name }}
           TAG: ${{ github.event.release.tag_name }}
           RUN_NUMBER: ${{ github.run_number }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = "release" ]; then
-            re='^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$'
-            if ! [[ "$TAG" =~ $re ]]; then
-              echo "::error::The release tag must look like v1.2.3 (got '$TAG')."
-              exit 1
-            fi
-            name="${TAG#v}"
-          else
-            name="0.0.0-dev"
-          fi
-          # The Android version code only ever goes up, so a newer build installs over an older one.
-          echo "VERSION_NAME=${name}" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=${RUN_NUMBER}" >> "$GITHUB_ENV"
+          # One version for every build, in the runner's copy of the project only; nothing is committed. A release is its tag,
+          # any other build the project's version with -dev, and both end in this run's number. It also sets VERSION_NAME,
+          # VERSION_CODE, VERSION_SHOWN and VERSION_FILE for the steps below.
+          godot --headless --path . -s res://tools/stamp_version.gd -- "event=$EVENT" "tag=$TAG" "run=$RUN_NUMBER" "commit=$COMMIT" "env=$GITHUB_ENV"
           mkdir -p dist
 
       - name: Build the Windows exe
@@ -73,6 +65,9 @@ jobs:
             exit 1
           fi
           test "$(stat -c %s dist/GenerationalLegacy-windows-x86_64.exe)" -gt 10000000
+          # The file's own version (Properties > Details) is this build's.
+          python3 -c 'import sys; sys.exit(sys.argv[2].encode("utf-16-le") not in open(sys.argv[1], "rb").read())' \
+            dist/GenerationalLegacy-windows-x86_64.exe "$VERSION_FILE" || { echo "::error::The exe does not say it is version ${VERSION_FILE}."; exit 1; }
 
       - name: Build the Linux program
         run: |
@@ -93,15 +88,14 @@ jobs:
             echo "::error::The Linux build printed an error when started."
             exit 1
           fi
+          # Its first line is the name and the version, as About and an error report show it.
+          grep -qF "$VERSION_SHOWN" linux-run.log || { echo "::error::The Linux build does not say it is ${VERSION_SHOWN}."; exit 1; }
           # A tar keeps the program's executable bit, which a bare download would lose.
           tar -C build/linux -czf dist/GenerationalLegacy-linux-x86_64.tar.gz GenerationalLegacy.x86_64
 
       - name: Build the macOS app
         run: |
           set -euo pipefail
-          # The version goes into the runner's copy of the preset only; macOS wants plain numbers.
-          plain="${VERSION_NAME%%-*}"
-          sed -i -E "s#^application/short_version=.*#application/short_version=\"${plain}\"#; s#^application/version=.*#application/version=\"${plain}\"#" export_presets.cfg
           godot --headless --path . --export-release "macOS" dist/GenerationalLegacy-macos-universal.zip 2>&1 | tee macos.log
           if grep -q '^ERROR:' macos.log; then
             echo "::error::The macOS export printed an error."
@@ -166,9 +160,6 @@ jobs:
           fi
           echo "SIGNING=${signing}" >> "$GITHUB_ENV"
 
-          # The version goes into the runner's copy of the preset only; nothing is committed.
-          sed -i -E "s#^version/code=.*#version/code=${VERSION_CODE}#; s#^version/name=.*#version/name=\"${VERSION_NAME}\"#" export_presets.cfg
-
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$keystore" GODOT_ANDROID_KEYSTORE_DEBUG_USER="$alias" GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$password"
           godot --headless --path . --export-debug "Android" dist/GenerationalLegacy-android-debug.apk 2>&1 | tee android.log
           if grep -q '^ERROR:' android.log; then
@@ -194,7 +185,7 @@ jobs:
           {
             echo "### Builds"
             echo
-            echo "Version \`${VERSION_NAME}\` (Android version code ${VERSION_CODE}). Android is signed with ${SIGNING}."
+            echo "Version \`${VERSION_SHOWN}\` (Android version code ${VERSION_CODE}). Android is signed with ${SIGNING}."
             echo
             echo '| File | Size |'
             echo '|---|---|'

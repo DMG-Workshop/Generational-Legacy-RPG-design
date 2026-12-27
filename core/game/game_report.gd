@@ -39,7 +39,7 @@ static func holds() -> Array:
 
 
 static func game_version() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", ""))
+	return GameVersion.text()
 
 
 # ---------------------------------------------------------------- making one

@@ -348,3 +348,5 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
 - Crash reports carry the crash: the errors the game writes down as they happen (`GameErrorFile`) go into Report a problem, this run's and, after a bad close, the last run's. The panel shows those very
   lines before anything is copied, with the player's folders and name taken out (`GamePrivacy`). Each start puts the last file aside, so an old crash is not reported again as new. Not built: native
   crashes (the graphics driver, the engine) leave no line to report.
+- One version for every build (`GameVersion`, `tools/stamp_version.gd`, docs/RELEASING.md): a build from the workflows is `0.2.0+57 (351ab1d)`, the version, the run and the commit, in About, in reports,
+  in the log and in the Windows, Android and Mac files; a run from source and a program exported by hand say that is what they are.

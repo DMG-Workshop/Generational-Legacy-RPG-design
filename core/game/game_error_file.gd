@@ -24,7 +24,7 @@ static func install() -> void:
 		rotate()
 		_installed = GameErrorFile.new()
 		OS.add_logger(_installed)
-		_append("%s %s" % [START, Time.get_datetime_string_from_system()])
+		_append("%s %s, %s" % [START, Time.get_datetime_string_from_system(), GameVersion.line()])
 
 
 static func installed() -> bool:

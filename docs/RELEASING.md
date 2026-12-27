@@ -20,9 +20,20 @@ The **Build and release** workflow (Actions tab) then runs, and when it finishes
 
 The Windows exe and the Mac app take their icon from the project's (`config/icon`, `icon.svg`): their presets' `application/icon` is left empty on purpose, and Godot falls back to it.
 
-The Android version name is the tag without the `v`. The Android version code is the workflow's run number, so it only goes up.
-
 If the build fails, the release stays without files. Fix the problem, then use **Re-run all jobs** on the failed run.
+
+## What a build calls itself
+
+Every build has one version, stamped into the runner's copy of the project before anything is exported (`tools/stamp_version.gd`; nothing is committed). It is the tag without the `v` and the workflow's run number, `0.2.0+57`; a build that is not a release has the version in `project.godot` with `-dev` (the weekly Windows build `-weekly`), `0.1.0-dev+57`. The game shows it with the commit it was made from, `0.2.0+57 (351ab1d)`, in About, in an error report, at the start of each session in its error file and as the first line it prints. A run from source says `0.1.0 (run from source)`, and a program you export yourself `0.1.0 (own build)`.
+
+| Where | What it says |
+|---|---|
+| About, error reports, the log (every platform) | `0.2.0+57 (351ab1d)` |
+| Android version name and code | `0.2.0+57` and `57` (the code only goes up) |
+| Windows file and product version | `0.2.0.57` |
+| macOS version and build | `0.2.0` and `57` |
+
+The base version is `config/version` in `project.godot`; change it there and in the presets' version lines together (`tests/test_game_version.gd` holds them to each other).
 
 ## Try a build without releasing
 
