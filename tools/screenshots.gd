@@ -222,6 +222,7 @@ const LOOK_SHOTS := [
 	["menu_title_new", DESKTOP, false, "title_new"],
 	["menu_title_phone", PHONE, true, "title"],
 	["menu_options_access", DESKTOP, false, "options:access"],
+	["menu_options_graphics", DESKTOP, false, "options:graphics"],
 	["menu_options_phone", PHONE, true, "options:sound"],
 	["battle_boss", DESKTOP, false, "boss:hollow_king"],
 	["battle_elite", DESKTOP, false, "elite:wolf"],
@@ -902,6 +903,7 @@ func _screen(what: String) -> void:
 					app.current.last_line = line
 					await _frames(2)
 		"report":
+			GameErrorFile.clear()   # what this machine's own runs wrote down is not in the picture
 			app.open_menu()
 			app.open_report()
 		"death":   # (look-only) the death summary shown before the succession: a slain heir with a house, an heirloom and a title

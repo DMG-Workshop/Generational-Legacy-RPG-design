@@ -1,11 +1,13 @@
 {
-  "note": "Error reports that carry a save (roadmap item 54; core/game/game_report.gd and core/game/game_error_log.gd, checked by tools/check_data.gd). A report is made only when the player asks for one, and is never sent anywhere by the game: it is a block of text (GLER1: and base64 of the gzipped report) the player copies or saves and passes on themselves. It holds the game's version, the few facts about the device listed in `env_keys` (nothing else the screen offers is kept), the player's own note, the last errors the game logged, the last lines of the journal, and the save itself, so the same house can be opened elsewhere and the problem met again. `text.holds` is what the player is told it holds, before they make one.",
+  "note": "Error reports that carry a save (roadmap item 54; core/game/game_report.gd and core/game/game_error_log.gd, checked by tools/check_data.gd). A report is made only when the player asks for one, and is never sent anywhere by the game: it is a block of text (GLER1: and base64 of the gzipped report) the player copies or saves and passes on themselves. It holds the game's version, the few facts about the device listed in `env_keys` (nothing else the screen offers is kept), the player's own note, the last errors the game logged, the newest lines of the error file (up to `max_crash_lines` lines and `max_crash_chars` characters for this run, and as many for the run before when it closed badly; core/game/game_error_file.gd), with the player's folders and name taken out of both (core/game/game_privacy.gd), the last lines of the journal, and the save itself, so the same house can be opened elsewhere and the problem met again. `text.holds` is what the player is told it holds, before they make one.",
   "settings": {
     "max_errors": 20,
     "max_error_chars": 600,
     "max_note_chars": 500,
     "journal_lines": 30,
-    "max_env_chars": 80
+    "max_env_chars": 80,
+    "max_crash_lines": 40,
+    "max_crash_chars": 4000
   },
   "env_keys": ["os", "os_version", "model", "screen", "text_size", "layout", "renderer", "time"],
   "text": {
@@ -13,11 +15,15 @@
       "The game's version and the save's format.",
       "The kind of device, its screen size and your text size and layout settings.",
       "What you write about the problem.",
-      "The last errors the game logged.",
+      "The last errors the game logged. What it wrote down itself is shown below, with your folders and name taken out.",
       "The last lines of your house's journal.",
       "Your save: the whole house, so the problem can be met again. It has the names you gave your heirs and nothing else about you."
     ],
     "never_sent": "The game does not send this anywhere. You copy it or save it as a file, and pass it on yourself if you choose to.",
+    "crash_last": "Written down before the game closed badly:",
+    "crash_last_none": "The game closed badly last time, but wrote down no error before it did.",
+    "crash_now": "Errors written down since the game was started:",
+    "crash_none": "The game has written down no errors since it was started.",
     "not_a_report": "That is not an error report.",
     "damaged": "The report is damaged: it could not be read.",
     "incomplete": "The report is damaged or incomplete (some of it is missing).",

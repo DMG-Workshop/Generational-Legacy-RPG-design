@@ -147,7 +147,7 @@ static func apply() -> void:
 static func validate() -> Array:
 	var bad: Array = []
 	var dat: Dictionary = data()
-	for k in ["order", "default_desktop", "default_mobile", "levels", "presets", "battery_saver", "effect_levels", "world_view"]:
+	for k in ["order", "default_desktop", "default_mobile", "levels", "presets", "battery_saver", "effect_levels", "world_view", "window"]:
 		if not dat.has(k):
 			bad.append("graphics.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -187,6 +187,13 @@ static func validate() -> Array:
 	for e in dat["effect_levels"]:
 		if not levels.has(str(dat["effect_levels"][e])) or str(dat["effect_levels"][e]) == "off":
 			bad.append("graphics.json: effect '%s' needs a level other than off" % e)
+	var wn: Dictionary = dat["window"]
+	for k in ["label", "about"]:
+		if str(wn.get(k, "")) == "":
+			bad.append("graphics.json: window has no %s" % k)
+	for k in ["windowed", "fullscreen"]:
+		if typeof(wn.get("names")) != TYPE_DICTIONARY or str(wn["names"].get(k, "")) == "":
+			bad.append("graphics.json: window.names has no %s" % k)
 	var wv: Dictionary = dat["world_view"]
 	for k in ["label", "order", "default", "names", "about"]:
 		if not wv.has(k):

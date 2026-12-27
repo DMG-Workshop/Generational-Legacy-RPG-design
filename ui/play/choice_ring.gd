@@ -80,6 +80,8 @@ func choose(id: String) -> void:
 func _input(event: InputEvent) -> void:
 	if over or not event.is_pressed() or event.is_echo() or event is InputEventMouse or event is InputEventScreenTouch:
 		return
+	if event is InputEventKey and (event as InputEventKey).alt_pressed:
+		return   # Alt+Enter is the window's (WindowMode), not a choice
 	var button := (event as InputEventJoypadButton).button_index if event is InputEventJoypadButton else JOY_BUTTON_INVALID
 	if event.is_action_pressed("world_cancel"):
 		choose("")

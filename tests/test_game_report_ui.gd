@@ -56,6 +56,7 @@ func _run() -> void:
 	await test_report_from_the_title()
 	await test_report_in_a_fight()
 	await test_closed_badly()
+	await test_crash_shown()
 	await test_button_everywhere()
 	test_env()
 	GameErrorLog.remove()
@@ -338,6 +339,53 @@ func test_button_everywhere() -> void:
 		_panel().queue_free()
 		await _frames(2)
 	scr.queue_free()
+	await _frames(2)
+
+
+## What the error file holds is on the panel before the player copies anything, and the report carries those lines and no others:
+## this run's always, the run before's only when it closed badly, and with the error log off too.
+func test_crash_shown() -> void:
+	UiSettings.set_error_log(false)
+	GameErrorLog.remove()
+	GameErrorFile.clear()
+	var f := FileAccess.open(GameErrorFile.LAST_PATH, FileAccess.WRITE)
+	f.store_string("--- session start A\nA SCRIPT ERROR: the roof fell in (_go, res://x.gd:3)\nA ERROR: cannot open /home/bob/thing.png\n")
+	f.close()
+	app.show_title()
+	app.closed_badly = false
+	app.open_report()
+	await _frames(3)
+	ok(not str(_texts(_panel())).contains("the roof fell in") and _texts(_panel()).has(GameReport.text("crash_none")), "after a run that ended properly its old errors are not reported")
+	_panel().queue_free()
+	await _frames(2)
+	app.closed_badly = true
+	push_error("(test) the well ran dry")
+	app.open_report()
+	await _frames(3)
+	push_error("(test) after the panel opened")
+	var p := _panel()
+	var texts := _texts(p)
+	ok(texts.has(GameReport.text("crash_last")) and str(texts).contains("the roof fell in"), "after a bad close the panel shows what that run wrote down")
+	ok(str(texts).contains("the well ran dry") and not str(texts).contains("bob"), "and this run's, with no name of the player's")
+	Clipboard.fake_text = ""
+	_btn("Copy report", p).pressed.emit()
+	await _frames(2)
+	var r: Dictionary = GameReport.from_text(Clipboard.fake_text)["report"]
+	var shown := true
+	for line in r["crash"]["last"] + r["crash"]["now"]:
+		shown = shown and texts.has(str(line))
+	ok(r["crash"]["last"].size() == 3 and not r["crash"]["now"].is_empty() and shown, "the report carries the lines that were shown and no others")
+	ok(r["errors"].is_empty(), "(the error log was off)")
+	var lines := p.find_child("Crash_last", true, false)
+	ok(lines != null and (lines.get_child(0) as Control).focus_mode == Control.FOCUS_ALL, "a pad or the keyboard can read down the lines")
+	_panel().queue_free()
+	await _frames(2)
+	GameErrorFile.clear()
+	app.open_report()
+	await _frames(3)
+	ok(_texts(_panel()).has(GameReport.text("crash_last_none")), "a bad close that wrote nothing down says so")
+	_panel().queue_free()
+	app.closed_badly = false
 	await _frames(2)
 
 
