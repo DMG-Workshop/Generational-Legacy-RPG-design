@@ -129,6 +129,9 @@ const SHOTS := [
 	["board", DESKTOP, false, "board"],
 	["errand_road", DESKTOP, false, "errand:gate"],
 	["errand_captive", DESKTOP, false, "captive:gate"],
+	["asker", DESKTOP, false, "asker:town"],
+	["asker_25d", DESKTOP, false, "asker:world25d"],
+	["asker_panel", DESKTOP, false, "asker_panel:town"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -143,6 +146,10 @@ const LOOK_SHOTS := [
 	["family_abed_25d", DESKTOP, false, "world25d_family:abed"],
 	["board_phone", PHONE, true, "board"],
 	["errand_road_25d", DESKTOP, false, "errand:world25d_gate"],
+	["asker_done", DESKTOP, false, "asker_done:town"],
+	["asker_done_25d", DESKTOP, false, "asker_done:world25d"],
+	["asker_phone", PHONE, true, "asker:world25d"],
+	["asker_panel_phone", PHONE, true, "asker_panel:town"],
 	["errand_captive_25d", DESKTOP, false, "captive:world25d_gate"],
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
@@ -464,6 +471,8 @@ func _shoot(shot: Array) -> Image:
 	what = what.trim_prefix("alarm:")
 	var errand := what.get_slice(":", 0) if what.begins_with("errand:") or what.begins_with("captive:") else ""   # a traveller the heir escorts, or a captive to be freed (GameQuestRoad)
 	what = what.trim_prefix("errand:").trim_prefix("captive:")
+	var asker := what.get_slice(":", 0) if what.begins_with("asker") else ""   # somebody of the town with a quest for the heir (GameNpcQuests)
+	what = what.trim_prefix(asker + ":") if asker != "" else what
 	town_trouble = what.get_slice(":", 0) if what.begins_with("host:") or what.begins_with("fallen:") or what.begins_with("told:") or what.begins_with("ally:") or what.begins_with("crown:") else ""
 	held = what.begins_with("held:") or town_trouble != ""   # the house holds towns (GameKingdom)
 	what = what.trim_prefix("held:").trim_prefix("host:").trim_prefix("fallen:").trim_prefix("told:").trim_prefix("ally:").trim_prefix("crown:")
@@ -497,6 +506,8 @@ func _shoot(shot: Array) -> Image:
 			_raise_alarm(app.current)
 		if errand != "" and app.current != null and "sb" in app.current:
 			_show_errand(app.current, errand)
+		if asker != "" and app.current != null and "sb" in app.current:
+			_show_asker(app.current, asker)
 		if town_trouble == "ally":
 			await _show_pacts()
 		if town_trouble == "fallen" and app.current != null and "sb" in app.current:   # before one of the boarded doors
@@ -532,6 +543,40 @@ func _show_errand(scr: Control, which: String) -> void:
 	sb.landed += 1   # (the new ground is drawn whole at once)
 	scr._warm_figures()
 	scr._process(0.0)
+
+
+## The heir comes up to somebody in the street who has a quest for them (GameNpcQuests) and calls out; `asker_done`: whose quest is done;
+## `asker_panel`: and is spoken to.
+func _show_asker(scr: Control, which: String) -> void:
+	var sb: GameSandbox = scr.sb
+	d.heir.level = maxi(d.heir.level, 5)
+	sb.rest_until = INF
+	var npc := ""
+	for n in 40:   # (the first turn of the board that has one of them out of doors, with a thing they lost)
+		var hour := GameDay.hour(d)
+		var c := GameWorldGen.anchor("hearthmere")
+		GameVillagers.walkers_near(d, float(c["x"]), float(c["z"]), 60.0, hour)
+		for w in GameVillagers.walkers_near(d, float(c["x"]), float(c["z"]), 60.0, hour):
+			var s := GameNpcQuests.standing(d, str(w["id"]))
+			var at := Vector2i(floori(float(w["x"])), floori(float(w["z"]))) + Vector2i(2, 1)
+			if npc == "" and not s.is_empty() and GameQuests.kind(s["q"]) == "visit" and GamePath.passable(GamePath.world_ground(d), Vector3i(at.x, GameBuild.SURFACE, at.y), {"water": false, "ignore_blocks": false}):
+				npc = str(w["id"])
+				sb.heir = at
+				if which == "asker_done":
+					d.quests.active = [{"id": s["id"], "progress": 1, "gen": d.gen, "by": d.heir.name, "due": d.world.year + 5.0}]
+		if npc != "":
+			break
+		d.world.year += 3.0
+	sb.creatures = []
+	sb.landed += 1   # (the new ground is drawn whole at once)
+	scr._warm_figures()
+	scr._greet_wait = 60.0   # (nobody else speaks)
+	scr._process(0.0)
+	var talk := GameNpcQuests.talk(d, GameTalk.nearby(d, float(sb.heir.x), float(sb.heir.y), GameDay.hour(d), 6.0, 0.1).filter(func(w): return w["id"] == npc)[0])
+	scr._say(npc, str(talk["bare"]), str(talk["key"]), int(talk["at"]))
+	if which == "asker_panel":
+		scr._open_talk(talk)
+	scr.set_process(false)
 
 
 ## A wolf before the gate the heir stands at, some ticks after its guards have seen it (GameTownAlarm): one calls out, others have heard, and
