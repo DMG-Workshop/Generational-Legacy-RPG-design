@@ -102,6 +102,7 @@ static func build(id: String, p: PackedStringArray) -> Dictionary:
 		vals["item"] = GameItems.item_name(str(o["item"])).to_lower()
 	if o.has("material"):
 		vals["material"] = GameMaterials.name_of(str(o["material"])).to_lower()
+		vals["units"] = str(data()["units"][str(o["material"])])
 	if p[5] == "kill":
 		vals["many"] = str(GameNotices._row("bounties", "creature", p[6])["many"])
 	if q.has("who"):
@@ -261,7 +262,18 @@ static func standing(d: GameDynasty, npc: String) -> Dictionary:
 ## The sign over somebody's head: OFFER, DONE or "" (what is still being done has none).
 static func sign_of(d: GameDynasty, npc: String) -> String:
 	var s := standing(d, npc)
-	return "" if s.is_empty() or s["stage"] == DOING or GameTownAlarm.busy(d, npc) else str(s["stage"])
+	return "" if s.is_empty() or s["stage"] == DOING or GameTownAlarm.busy(d, npc) or not _up(d, npc) else str(s["stage"])
+
+
+## Whether they are about: not in bed, nor gone from behind a counter that is shut.
+static func _up(d: GameDynasty, npc: String) -> bool:
+	var at := find(npc)
+	if at.is_empty():
+		return false
+	var b: Dictionary = at["b"]
+	if str(b["kind"]) != "house":
+		return GameShops.open_at(str(b["kind"]), GameDay.hour(d))
+	return not GameVillagers.seen_outside(d, b, at["i"]).is_empty() or not bool(GameVillagers.spot(b, at["i"], GameDay.hour(d), GameDay.is_night(d))["asleep"])
 
 
 ## Everyone of a town by a point who has a sign: {id: OFFER or DONE}. Cheap enough for every frame: a town by there is asked for its few givers.
@@ -455,7 +467,7 @@ static func validate() -> Array:
 	var bad: Array = []
 	GameData.load_all()
 	var dat := data()
-	for k in ["settings", "weights", "levels", "pay", "keepsakes", "keys", "labels", "say", "words", "choices", "jobs", "text"]:
+	for k in ["settings", "weights", "levels", "pay", "keepsakes", "keys", "units", "labels", "say", "words", "choices", "jobs", "text"]:
 		if not dat.has(k):
 			bad.append("people.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -471,7 +483,10 @@ static func validate() -> Array:
 	for k in dat["keepsakes"]:
 		if str(GameItems.item_def(str(k.get("item", ""))).get("kind", "")) != "parcel":
 			bad.append("people.json: the keepsake '%s' is no item of the kind parcel" % k.get("item", ""))
-	var per := {"visit": ["item", "place"], "deliver": ["item", "to"], "gather": ["material", "count"], "kill": ["many", "count"], "rescue": ["who", "role", "place"]}
+	for m in GameNotices.data()["materials"]:
+		if str(dat["units"].get(str(m["material"]), "")) == "":
+			bad.append("people.json: units has no word for %s" % m["material"])
+	var per := {"visit": ["item", "place"], "deliver": ["item", "to"], "gather": ["material", "count", "units"], "kill": ["many", "count"], "rescue": ["who", "role", "place"]}
 	for t in TYPES:
 		if int(dat["weights"].get(t, 0)) < 1 or int(dat["levels"].get(t, 0)) < 1:
 			bad.append("people.json: %s needs a weight and a level of 1 or more" % t)

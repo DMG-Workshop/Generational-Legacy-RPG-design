@@ -1,5 +1,5 @@
 {
-  "note": "Quests the people of the four towns ask of the heir themselves (core/game/game_npc_quests.gd, checked by tools/check_data.gd), beside the notice boards and by the boards' own rules (notices.json: turns, prisons, parcels, materials, bounties, pay). Every turn of the board `givers` people of a town have one each, of kinds that differ (`weights`), at most `keepers` of them behind a counter; who and what is worked out from the seed, never from the dynasty's dice. `levels` is the heir's level a kind asks for: below it nobody asks. A hunt must be done in `kill_years`. `sign_tiles` is how far the sign over their head is seen, `call_tiles` how near they call out (`call_counter` in a room), once a day each, `call_gap` seconds of the world's clock apart. `keepsakes` are the things lost near a place of the wilds or a dungeon and brought back, for `pay` ({gold} and {xp}, and as much again for each year of the way). `keys` is what each kind is about, the words drawn bold as {key} in `say` (what is called out: `offer`, `doing`, `done`; {key} ends or stands late in the line), `labels` what is asked, `words` the quest's own words by kind, as notices.json has them. `choices` are the heir's answers, `text` the other lines, `jobs` how a trade is said where its name does not serve.",
+  "note": "Quests the people of the four towns ask of the heir themselves (core/game/game_npc_quests.gd, checked by tools/check_data.gd), beside the notice boards and by the boards' own rules (notices.json: turns, prisons, parcels, materials, bounties, pay). Every turn of the board `givers` people of a town have one each, of kinds that differ (`weights`), at most `keepers` of them behind a counter; who and what is worked out from the seed, never from the dynasty's dice. `levels` is the heir's level a kind asks for: below it nobody asks. A hunt must be done in `kill_years`. `sign_tiles` is how far the sign over their head is seen, `call_tiles` how near they call out (`call_counter` in a room), once a day each, `call_gap` seconds of the world's clock apart. `keepsakes` are the things lost near a place of the wilds or a dungeon and brought back, for `pay` ({gold} and {xp}, and as much again for each year of the way). `keys` is what each kind is about (`units` says how a material is counted), the words drawn bold as {key} in `say` (what is called out: `offer`, `doing`, `done`; {key} ends or stands late in the line), `labels` what is asked, `words` the quest's own words by kind, as notices.json has them. `choices` are the heir's answers, `text` the other lines, `jobs` how a trade is said where its name does not serve.",
   "settings": {"givers": 3, "keepers": 1, "kill_years": 6, "sign_tiles": 22, "call_tiles": 5.0, "call_counter": 5.0, "call_gap": 4.0},
   "weights": {"visit": 4, "deliver": 3, "gather": 3, "kill": 2, "rescue": 1},
   "levels": {"visit": 1, "deliver": 1, "gather": 1, "kill": 3, "rescue": 4},
@@ -11,11 +11,12 @@
     {"item": "keepsake_fiddle"},
     {"item": "keepsake_doll"}
   ],
-  "keys": {"visit": "{item}", "deliver": "{item}", "gather": "{count} {material}", "kill": "{many}", "rescue": "my friend {who}"},
+  "keys": {"visit": "{item}", "deliver": "{item}", "gather": "{count} {units}", "kill": "{many}", "rescue": "my friend {who}"},
+  "units": {"herb": "bundles of herbs", "oak": "planks of oak", "yew": "staves of yew", "bone": "good bones", "iron": "pieces of iron", "copper": "pieces of copper", "leather": "pieces of leather", "venom": "vials of venom", "glass": "pieces of glass", "silver": "pieces of silver", "steel": "pieces of steel", "crystal": "crystals", "shadowsilk": "lengths of shadowsilk", "relic": "old relics"},
   "labels": {
     "visit": "Find the {item} at {place} and bring it back",
     "deliver": "Carry the {item} to {to}, then come back",
-    "gather": "Bring {count} {material}",
+    "gather": "Bring {count} {units}",
     "kill": "Slay {count} {many}, then come back",
     "rescue": "Free {who}, held near {place}, then come back"
   },
@@ -58,7 +59,7 @@
       {"name": "From {town} to {to}", "text": "The carriers want more than I have, and they look inside. You do not seem the kind that looks inside. It goes to {to}.", "outcome": "And you did not look inside. I can tell, you know."}
     ],
     "gather": [
-      {"name": "{count} {material}", "text": "I am in the middle of a piece of work and I have run short of {material}. {count} would see me through. I do not mind where it comes from.", "outcome": "That will do nicely. I can have the thing finished by the end of the week."},
+      {"name": "{count} {units}", "text": "I am in the middle of a piece of work and I have run short of {material}. {count} would see me through. I do not mind where it comes from.", "outcome": "That will do nicely. I can have the thing finished by the end of the week."},
       {"name": "Short of {material}", "text": "The shops want the price of a cow for {material} this year. Bring me {count}, and you shall have what it is really worth.", "outcome": "Every piece of it good. You have an eye for {material}."},
       {"name": "{material} for a neighbour", "text": "My neighbour's roof is coming in, and all I could promise was {material}. I promised {count}. I have none.", "outcome": "They will be so pleased. I may let them think I found it all myself."}
     ],

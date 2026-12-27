@@ -35,7 +35,7 @@ func _run() -> void:
 	UiSettings.set_access("reduced_motion", true)
 	UiSettings.force_touch = 0
 	root.size = Vector2i(1280, 720)
-	for t in ["_data", "_who", "_ids", "_signs", "_level", "_not_the_family", "_let_down", "_words", "_take_only_from_them", "_each_kind", "_carry_limit", "_late", "_given_up", "_lost_again", "_keepsake_kept",
+	for t in ["_data", "_who", "_ids", "_signs", "_night", "_level", "_not_the_family", "_let_down", "_words", "_take_only_from_them", "_each_kind", "_carry_limit", "_late", "_given_up", "_lost_again", "_keepsake_kept",
 			"_board_fails_too", "_an_heir_dies", "_gone", "_saves", "_goal", "_no_dice", "_autopilot", "_greeting", "_alarm", "_use", "_counter", "_bold"]:
 		call(t)
 	for how in [["top", 0, 1.0], ["25d", 0, 1.0], ["25d", 1, 1.0], ["top", 1, 2.0], ["top", 0, 2.0]]:
@@ -206,6 +206,22 @@ func _signs() -> void:
 	UiSettings.set_access("reduced_motion", false)
 	ok(QuestSign.bob(npc) >= 0.0 and QuestSign.bob(npc) <= 4.0, "else it bobs a little")
 	UiSettings.set_access("reduced_motion", true)
+
+
+## Nobody asleep has one, nor a keeper whose shop is shut.
+func _night() -> void:
+	var d := fresh()
+	to_hour(d, 23.9)
+	var n := 0
+	for t in 30:
+		for id in GameNpcQuests.ids(d, TOWN):
+			var npc := GameNpcQuests.npc_of(id)
+			var at := GameNpcQuests.find(npc)
+			if at["b"]["kind"] == "house" and GameVillagers.trip_of(d, at["b"], at["i"]).is_empty() or (at["b"]["kind"] != "house" and not GameShops.open_at(at["b"]["kind"], GameDay.hour(d))):
+				n += 1
+				ok(GameNpcQuests.sign_of(d, npc) == "", "%s is in bed or gone home, and has no sign" % npc)
+		d.world.year += 3.0
+	ok(n > 0, "there are such people")
 
 
 func _level() -> void:
