@@ -7,11 +7,15 @@
 ## `alert_radius`, and the pack spreads round the target rather than queueing. Ground creatures are held off ground the
 ## caller says they cannot walk on; fliers are not. Pure functions: every die is keyed on the seed, the creature and the
 ## tick, never the dynasty's; nothing is saved; the autopilot never asks.
+## With `notice` in the view (GameSneak.view: the open world's ground only) a creature must also SEE its target: walls, trees and high
+## ground hide it. One that has just noticed stands `alert` a moment before it charges; one that has lost its target goes to where it last
+## saw it and looks round (`search`), then goes back to its ways. Without `notice` nothing of that is read and every step is as it was.
 class_name GameBehaviour
 extends RefCounted
 
 const PATH := "res://data/creatures/behaviour.json"
-const MODES := ["idle", "wander", "chase", "flee", "return", "herd", "dead"]
+const MODES := ["idle", "wander", "chase", "flee", "return", "herd", "dead", "alert", "search"]   # (the last two only with `notice` in the view: GameSneak)
+const HUNTS := ["chase", "alert"]   # it knows where the heir is: hunting them, or standing a moment before it does
 
 static var _cache: Dictionary = {}
 static var _params: Dictionary = {}
@@ -100,14 +104,16 @@ static func sight_now(id: String, night: bool) -> float:
 
 
 ## One tick for every creature in `agents`, returning the new agents (the old ones are not changed).
-## `view`: {targets: [{x, z}] (what they hunt or fear), night: bool, walkable: Callable(x, z) -> bool (optional), sight_mult: float (optional, 1), router: Callable (optional)}.
+## `view`: {targets: [{x, z}] (what they hunt or fear), night: bool, walkable: Callable(x, z) -> bool (optional), sight_mult: float (optional, 1), router: Callable (optional), notice: Dictionary (optional, GameSneak.view)}.
 static func step_all(agents: Array, view: Dictionary, seed_value: int, tick: int) -> Array:
 	var targets: Array = view.get("targets", [])
 	var night := bool(view.get("night", false))
 	var sight_scale := float(view.get("sight_mult", 1.0))   # the weather's, from GameDay.view: fog and storms shorten every creature's sight
+	var notice: Dictionary = view.get("notice", {})
 	var n := agents.size()
 	var ps: Array = []
 	var seen: Array = []
+	var lost: Array = []   # with `notice`: how many ticks a hunter has gone without a look at its target
 	for a in agents:
 		ps.append(params(str(a["id"])))
 	# what each one sees: a hunter keeps a target it had out to a longer reach; an ambusher stirs only when one is close
@@ -115,12 +121,21 @@ static func step_all(agents: Array, view: Dictionary, seed_value: int, tick: int
 		var a: Dictionary = agents[i]
 		var p: Dictionary = ps[i]
 		var prev := str(a["mode"])
-		var reach := sight_now(str(a["id"]), night) * sight_scale * (float(p["lose_sight_mult"]) if prev in ["chase", "flee"] else 1.0)
+		var reach := sight_now(str(a["id"]), night) * sight_scale * (float(p["lose_sight_mult"]) if prev in ["chase", "flee", "alert"] else 1.0)
 		if prev == "flee":
 			reach = maxf(reach, float(p["flee_dist"]))
-		if float(p["ambush_range"]) > 0.0 and prev != "chase" and prev != "flee":
+		if float(p["ambush_range"]) > 0.0 and prev not in ["chase", "flee", "alert"]:
 			reach = minf(reach, float(p["ambush_range"]))
-		seen.append(_nearest(_pos(a), targets, reach))
+		if not notice.is_empty() and prev not in ["chase", "flee", "alert"]:
+			reach = (notice["reach"] as Callable).call(a, reach)   # (a heir who keeps low is noticed from nearer)
+		var at := _nearest(_pos(a), targets, reach)
+		var blind := 0
+		if not notice.is_empty() and not at.is_empty() and prev != "flee" and not (notice["sees"] as Callable).call(a, Vector2(float(at["x"]), float(at["z"]))):
+			blind = int(a.get("lost", 0)) + 1
+			if prev not in HUNTS or blind > int(notice["keep_ticks"]):   # (a hunter comes on for a moment: it heard which way they went)
+				at = {}
+		lost.append(blind)
+		seen.append(at)
 	# the pack: one that sees a target tells its kind within the alert radius
 	var told: Array = seen.duplicate()
 	for i in n:
@@ -159,6 +174,8 @@ static func step_all(agents: Array, view: Dictionary, seed_value: int, tick: int
 	for i in n:
 		var herd_centre: Variant = centres.get(str(agents[i]["id"]), null)
 		out.append(_act(agents[i], ps[i], told[i], herd_centre, chasers.get(str(agents[i]["id"]), {}), view, seed_value, tick))
+		if not notice.is_empty():
+			out[i]["lost"] = lost[i]
 	return out
 
 
@@ -194,6 +211,10 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 			chasing = true
 		elif held:
 			mode = "return"
+	elif hostile and not scared and prev in ["chase", "alert", "search"] and _search_on(a, next, pos, home_d, leash, view.get("notice", {})):
+		mode = "search"
+	if chasing and view.has("notice"):
+		mode = _take_notice(a, next, p, pos, threat, prev, tick, view["notice"])
 	if mode == "wander":
 		if prev == "return" and leash > 0.0 and home_d > leash * 0.5:
 			mode = "return"
@@ -229,6 +250,16 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 				step_len *= float(p["ambush_speed_mult"])
 				burst -= 1
 			step_len = minf(step_len, maxf(0.0, pos.distance_to(aim)))
+		"alert":
+			pass   # it stands, looking at them
+		"search":
+			var spot := Vector2(float(next["last"]["x"]), float(next["last"]["z"]))
+			if int(next["go"]) > 0:
+				dir = (spot if bool(p["swimmer"]) else _route(view, pos, spot)) - pos
+				step_len = minf(speed, pos.distance_to(spot))
+				heading = dir.angle() if dir.length() > 0.001 else heading
+			elif int(next["look"]) % 4 == 0:   # looks another way
+				heading += PI * (0.4 + 0.5 * _u(seed_value, uid, tick, "look"))
 		"flee":
 			var away := pos - Vector2(float(threat["x"]), float(threat["z"]))
 			if away.length() < 0.001:
@@ -255,14 +286,52 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 		var moved := _move(pos, dir.normalized(), step_len, bool(p["flier"]), _ground_of(p, view), true)
 		if moved == pos and mode == "wander":
 			heading += PI * 0.5   # blocked: turn
+		if mode == "search" and moved.distance_to(pos) < 0.05:
+			next["go"] = 0   # no way there: it looks round where it is
 		pos = moved
 	next["x"] = pos.x
 	next["z"] = pos.y
 	next["mode"] = mode
-	next["target"] = threat if mode in ["chase", "flee"] else {}
+	next["target"] = threat if mode in ["chase", "flee", "alert"] else {}
 	next["heading"] = heading
 	next["burst"] = burst
 	return next
+
+
+## With `notice`: a creature that sees its target. Whether it charges now ("chase") or stands a moment first ("alert"), and where it saw them.
+static func _take_notice(a: Dictionary, next: Dictionary, p: Dictionary, pos: Vector2, threat: Dictionary, prev: String, tick: int, notice: Dictionary) -> String:
+	next["last"] = threat
+	var wait := 0
+	if prev == "alert":
+		wait = int(a.get("wait", 0)) - 1
+	elif prev != "chase":
+		next["saw"] = tick
+		if prev != "search" and float(p["ambush_range"]) <= 0.0:   # (one that was looking for them, or lay in wait, is ready)
+			wait = int(notice["alert_ticks"])
+	if pos.distance_to(Vector2(float(threat["x"]), float(threat["z"]))) <= float(notice["close_tiles"]):
+		wait = 0
+	next["wait"] = maxi(wait, 0)
+	return "alert" if wait > 0 else "chase"
+
+
+## With `notice`: whether a creature that has lost its target still looks for it: first the walk to where it last saw them, then a while of
+## looking round there. False when it has had enough, or has come too far from home.
+static func _search_on(a: Dictionary, next: Dictionary, pos: Vector2, home_d: float, leash: float, notice: Dictionary) -> bool:
+	if notice.is_empty() or not a.has("last") or (leash > 0.0 and home_d > leash):
+		return false
+	var go := int(a.get("go", 0))
+	var look := int(a.get("look", 0))
+	if str(a["mode"]) != "search":
+		go = int(notice["go_ticks"])
+		look = int(notice["look_ticks"])
+	if go > 0 and pos.distance_to(Vector2(float(a["last"]["x"]), float(a["last"]["z"]))) > 1.0:
+		go -= 1
+	else:
+		go = 0
+		look -= 1
+	next["go"] = go
+	next["look"] = look
+	return look > 0
 
 
 ## What a creature may move over: a swimmer's water, else the ground a walker can cross.

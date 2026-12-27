@@ -118,11 +118,14 @@ const SHOTS := [
 	["far_market", DESKTOP, false, "far_town_market"],
 	["gate_alarm", DESKTOP, false, "alarm:gate"],
 	["gate_alarm_25d", DESKTOP, false, "alarm:world25d_gate"],
+	["sneak", DESKTOP, false, "sneak"],
+	["sneak_25d", DESKTOP, false, "world25d_sneak"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["sneak_phone", PHONE, true, "world25d_sneak"],
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
 	["settle_offer_phone", PHONE, true, "settle:offer"],
@@ -834,7 +837,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_wilds":
+		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "sneak", "world25d_sneak", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_wilds":
 			await _open_world(what)
 		"life":
 			pass
@@ -1630,6 +1633,28 @@ func _open_world(what: String) -> void:
 		scr.cam = Vector2.ZERO
 		scr._process(0.0)
 		await _frames(2)
+	if what in ["sneak", "world25d_sneak"]:   # a heir who sneaks on the family's open plot: an ogre that knows nothing (its ring), a wolf that has just noticed, one that looks for them
+		scr.sb.heir = Vector2i(int(GameBuild.base()["x"]), int(GameBuild.base()["z"])) + Vector2i(2, 2)
+		scr.sb.landed += 1
+		scr.sb.companions = []
+		scr.sb.sneaking = true
+		scr.zoom = 1.8
+		scr._warm_figures()
+		scr.cam = Vector2.ZERO
+		scr._process(0.0)
+		scr.sb.creatures.clear()
+		var me: Vector2 = scr.sb.heir_point()
+		for k in [["ogre", -3.5, 1.5, "idle"], ["wolf", 3.5, -2.0, "alert"], ["wolf", 3.0, 2.0, "search"]]:
+			var one := GameBehaviour.new_agent(930 + scr.sb.creatures.size(), str(k[0]), me.x + float(k[1]), me.y + float(k[2]))
+			one["mode"] = str(k[3])
+			one["heading"] = 2.4
+			one["level"] = 12
+			scr.sb.creatures.append(one)
+		scr.set_process(false)
+		scr._warm_figures()
+		scr._sync_tiles()
+		scr._refresh_panes()
+		scr._refresh_status()
 	scr.queue_redraw()
 	await _frames(2)   # (the world is held still, so the map is drawn again by hand once everything is made: a figure made while drawing blanks those drawn before it in that frame)
 	scr.overlay.queue_redraw()

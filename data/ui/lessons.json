@@ -55,6 +55,7 @@
       "ask": "This is the open world. Shall I show you how to get about?",
       "pages": [
         "Walk with WASD or the arrow keys. Hold Shift to run. On a phone, drag a thumb anywhere on the map to walk that way.",
+        "{key_world_sneak} makes the heir sneak: slower, but creatures notice you from much nearer. Trees and walls hide you, and so does the night. A ! means one has seen you, a ? that it looks for you. On a pad, click the left stick; on a phone, tap Sneak.",
         "Click the ground to walk there by yourself. Hold the right mouse button and the heir walks toward the cursor for as long as you hold it.",
         "Click a thing once to name it. Double-click it to use it: a door, a person, a chest. Beside a thing, the Use key ({key_world_interact}) does the same.",
         "The Nearby map in the corner shows the ground around you. M opens the world map: click a town to pin it, walk there or book a coach.",
