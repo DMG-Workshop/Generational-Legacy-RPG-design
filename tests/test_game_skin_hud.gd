@@ -1,7 +1,8 @@
 ## The skin's pieces over the open world that are not panes (ui/play/action_slot.gd, header_plate.gd, radial_menu.gd, tutorial_tip.gd, the
 ## header and the thing menu in sandbox_screen.gd; data/ui/skin.json `hud`, `plate` and `badge`): the data and its validator, the new textures
 ## (kept alive, whole multiples of the pixel), the contrast of the keys, the header's gold and the action pictures in both palettes, the bar
-## on its wooden strip with inset slots, and a touch screen or a compact window keeping the old look.
+## on its wooden strip with inset slots, a touch screen and a compact window wearing it as well (buttons no smaller, their states apart), and
+## the older look where the data switches the skin off.
 ## Run: godot --headless --path . -s res://tests/test_game_skin_hud.gd
 extends SceneTree
 
@@ -44,7 +45,7 @@ func _run() -> void:
 	test_textures()
 	test_contrast()
 	await test_bar()
-	await test_old_look()
+	await test_small_screens()
 	DirAccess.remove_absolute(UiSettings.path)
 	print("skin hud tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -162,17 +163,29 @@ func test_bar() -> void:
 	await _frames(2)
 
 
-func test_old_look() -> void:
-	UiSettings.force_touch = 1
-	var app := await _map()
-	var map: Node = app.current
-	ok(not map.skinned and map.header_plate == null, "a touch screen keeps its header")
+func _strips(map: Node) -> int:
 	var strips := 0
 	for c in map.get_children():
 		if c is TextureRect and c.stretch_mode == TextureRect.STRETCH_TILE:
 			strips += 1
-	ok(strips == 0, "with no wooden strip")
-	ok(map.slots.is_empty(), "and its text buttons")
+	return strips
+
+
+## A touch screen and a compact window wear the skin as well, their buttons no smaller; the older look is what the data's switch gives.
+func test_small_screens() -> void:
+	UiSettings.force_touch = 1
+	var app := await _map()
+	var map: Node = app.current
+	ok(map.skinned and map.header_plate == null, "a touch screen wears the skin (with no name plate: its bar has no room to spare)")
+	ok(_strips(map) == 1, "on the wooden strip")
+	ok(map.slots.is_empty(), "and keeps its text buttons")
+	var keys: Array = [map.turn_button] + map.actions.find_children("*", "Button", true, false) + map.build_bar.find_children("*", "Button", true, false)
+	ok(keys.size() > 6, "the bar, the thumb's buttons and the build bar are there (%d)" % keys.size())
+	for b in keys:
+		ok(b.get_theme_stylebox("normal") is StyleBoxTexture and b.get_theme_stylebox("pressed") is StyleBoxTexture, "%s is a parchment key" % b.text)
+		ok(b.get_theme_stylebox("normal") != b.get_theme_stylebox("pressed") and b.get_theme_stylebox("normal") != b.get_theme_stylebox("disabled"), "%s looks another when it is down or shut" % b.text)
+	for b in map.actions.find_children("*", "Button", true, false) + [map.turn_button]:
+		ok(b.size.y >= float(UiSettings.setting("touch_target_px")), "%s is as tall as a fingertip" % b.text)
 	var tip := TutorialTip.make({"text": "A tip.", "highlight": []}, 400.0, func(): pass)
 	map.add_child(tip)
 	await _frames(2)
@@ -186,10 +199,20 @@ func test_old_look() -> void:
 	await _frames(2)
 	var app2 := await _map()
 	var m2: Node = app2.current
-	ok(UiSettings.compact(m2) and not m2.skinned, "a compact window keeps the old bar")
+	ok(UiSettings.compact(m2) and m2.skinned and _strips(m2) == 1 and m2.header_plate == null, "a compact window wears the skin too")
 	for id in m2.slots:
-		ok(not m2.slots[id].skinned and m2.slots[id].custom_minimum_size.x == ActionSlot.setting("slot_px"), "slot %s keeps its old size and look" % id)
+		ok(m2.slots[id].skinned and m2.slots[id].custom_minimum_size.x >= ActionSlot.setting("slot_px"), "slot %s is skinned and no smaller than it was" % id)
 	app2.queue_free()
+	await _frames(2)
+	# the data's switch: the older look, on every device
+	UiSkin.data()["screens"]["enabled"] = false
+	var app3 := await _map()
+	var m3: Node = app3.current
+	ok(not m3.skinned and m3.header_plate == null and _strips(m3) == 0, "with the skin switched off in the data the older bar is there")
+	for id in m3.slots:
+		ok(not m3.slots[id].skinned and m3.slots[id].custom_minimum_size.x == ActionSlot.setting("slot_px"), "slot %s with its old size and look" % id)
+	UiSkin.data()["screens"]["enabled"] = true
+	app3.queue_free()
 	await _frames(2)
 	UiSettings.set_scale(1.0)
 	UiSettings.apply(root)

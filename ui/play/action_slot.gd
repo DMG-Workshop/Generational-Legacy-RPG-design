@@ -22,7 +22,7 @@ var dim := false           # does not apply now
 var active := false        # its mode is on
 var pressed: Callable = Callable()
 var hover := false
-var skinned := false       # drawn with the interface skin (a wide window with a mouse), set by the screen that makes it
+var skinned := false       # drawn with the interface skin, set by the screen that makes it
 
 
 static func data() -> Dictionary:
@@ -144,7 +144,8 @@ func _draw_skinned() -> void:
 	var inner := Rect2(Vector2.ONE * px * 3.0, size - Vector2.ONE * px * 6.0)
 	if active:
 		draw_rect(inner, Color(UiSkin.pal("gold"), UiSkin.hud("wash")))
-	var gsize := Vector2(8, 8) * px * UiSkin.hud("glyph_pixels")
+	var fits := floorf((minf(size.x, size.y) - px * 6.0) / (px * 8.0))   # (where a pixel is drawn double the slot has room for the smaller picture)
+	var gsize := Vector2(8, 8) * px * clampf(fits, 1.0, UiSkin.hud("glyph_pixels"))
 	var at := (size - gsize) * 0.5 + Vector2(0, px)
 	var tex := texture(glyph)
 	var a := UiSkin.hud("dim_alpha") if dim else 1.0

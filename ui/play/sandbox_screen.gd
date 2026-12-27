@@ -110,7 +110,7 @@ const TURN_PX := 52.0
 var turn_button: Button = null       # Turn the 2.5D view, over the thumb's buttons
 var actions: VBoxContainer           # Dig and Place under the thumb, shown only with a touch layout
 var status: Label
-var skinned := false        # the header, the action bar and the ring wear the skin (a wide window with a mouse)
+var skinned := false        # the header, the action bar and the ring wear the skin (on every device)
 var header_plate: Control   # the heir's name and gold in the header (skinned only)
 var map: Control          # clips the tile view to the map area, under the bar and the overlay
 var tile_view: TileView   # the ground, as tile chunks
@@ -242,7 +242,7 @@ func _ready() -> void:
 		status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		status.set_meta("skin_done", true)
 	bar.add_child(status)
-	if skinned:
+	if skinned and not UiSettings.compact(self) and not UiSettings.touch():   # (a small bar has no room to spare for it)
 		header_plate = HeaderPlate.new()
 		header_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		header_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -269,6 +269,8 @@ func _ready() -> void:
 	build_bar.add_child(house_button)
 	_next_house_size(false)
 	build_bar.add_child(Kit.button("Raise house", func(): _raise_house(), Vector2(128, BAR - 12)))
+	for b in bar.get_children() + build_bar.get_children():
+		_key(b)
 	build_bar.visible = false
 	# The orders panel: each companion in the party with the order they hold; a tap moves it to the next.
 	orders_panel = VBoxContainer.new()
@@ -614,6 +616,13 @@ func tip_targets() -> Array:
 	if actions != null:
 		out.append_array(actions.find_children("*", "Button", true, false))
 	return out
+
+
+## A text button over the world as a parchment key of the skin (what is no button, and without the skin all, stays as it is).
+func _key(b: Node) -> void:
+	if skinned and b is Button:
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if UiSkin.whole_pixels() else CanvasItem.TEXTURE_FILTER_LINEAR
+		UiSkin.dress_button(b, "parch")
 
 
 ## The text buttons of the bar, as a touch screen has them.
@@ -2014,7 +2023,9 @@ func _refresh_orders() -> void:
 		var pts := GameSkillTree.points(d.party.unit(d, m))
 		if pts > 0:   # skill points the player has yet to spend on this companion
 			label += "  (%s skill point%s)" % [GameText.num(pts), "" if pts == 1 else "s"]
-		orders_panel.add_child(Kit.button(label, func(): _cycle(id), Vector2(272, 44)))
+		var b := Kit.button(label, func(): _cycle(id), Vector2(272, 44))
+		_key(b)
+		orders_panel.add_child(b)
 
 
 func _cycle(id: String) -> void:
@@ -2061,6 +2072,8 @@ func _make_action_buttons() -> void:
 	var place := Kit.button("Place", func(): _build(), Vector2(small, small))
 	place.name = "PlaceBig"
 	row.add_child(place)
+	for b in [use, turn_button, dig, place]:
+		_key(b)
 
 
 ## Writes where the heir stands onto the dynasty, then saves it.
@@ -2822,7 +2835,7 @@ func _paint(c: Control) -> void:
 	var centre := Vector2(sb.heir) + cam
 	if in_3d():
 		_paint_3d(c, origin, colors)
-		_paint_stick(c, origin, area, colors)
+		_paint_stick(c, origin, area)
 		return
 	if sb.space == "world":
 		WorldLook.paint_grade(c, Rect2(origin, area), look)   # the sun's warmth by day, the night's tint as the light fails (indoors: no night, and none of the open world's route, creatures or companions to draw)
@@ -2854,21 +2867,17 @@ func _paint(c: Control) -> void:
 		var rc := sb.house_rect(int(sz[0]), int(sz[1]), facing_dir.x, facing_dir.y)
 		var rp := origin + (Vector2(rc.position) - centre) * cell + area * 0.5
 		c.draw_rect(Rect2(rp, Vector2(rc.size) * cell), Color(0.95, 0.85, 0.3, 0.9), false, maxf(2.0, cell * 0.1))
-	_paint_stick(c, origin, area, colors)
+	_paint_stick(c, origin, area)
 
 
-## The touch stick: where the thumb steers, or at rest a faint ring where it falls.
-func _paint_stick(c: Control, origin: Vector2, area: Vector2, colors: Dictionary) -> void:
+## The touch stick: where the thumb steers, or at rest a faint ring where it falls (UiSkin.draw_stick).
+func _paint_stick(c: Control, origin: Vector2, area: Vector2) -> void:
 	var radius := WorldInput.setting("touch_stick_radius_px")
 	if fingers.steering():
-		var base := _rgb(colors["stick_base"])
-		c.draw_arc(origin + fingers.origin, radius, 0.0, TAU, 40, Color(base, 0.5), 3.0)
-		c.draw_circle(origin + fingers.knob(), radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.7))
+		UiSkin.draw_stick(c, origin + fingers.origin, origin + fingers.knob(), radius, true)
 	elif UiSettings.touch() and not _modal_open():   # the stick at rest: a faint ring and knob where the thumb falls
 		var rest := origin + TouchControls.home_for(area)
-		c.draw_circle(rest, radius, Color(_rgb(colors["stick_base"]), 0.12))
-		c.draw_arc(rest, radius, 0.0, TAU, 40, Color(_rgb(colors["stick_base"]), 0.4), 3.0)
-		c.draw_circle(rest, radius * 0.35, Color(_rgb(colors["stick_knob"]), 0.4))
+		UiSkin.draw_stick(c, rest, rest, radius, false)
 
 
 ## The night's lights, drawn added to the picture: hearths and anvils the family built, camp fires and other glyphs that shine, and the

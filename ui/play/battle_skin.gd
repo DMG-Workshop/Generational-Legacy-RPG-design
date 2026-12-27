@@ -1,7 +1,6 @@
 ## The interface skin (ui/play/ui_skin.gd) on the frame around the battle: the command panel, the log, the lists, the result and the
 ## bars on the figures' plates. The look is the same pieces as the panes over the open world (parchment, a crimson ribbon, button-family
-## buttons, segmented bars, inset slots); a touch screen or a compact window keeps the older dark frame (its lists and result are scrolls there too). Nothing
-## here changes a rule, a die or an event: it only dresses what the battle screen builds. Rendering only.
+## buttons, segmented bars, inset slots), on every device and window size. Nothing here changes a rule, a die or an event: it only dresses what the battle screen builds. Rendering only.
 extends RefCounted
 
 const UiSkin := preload("res://ui/play/ui_skin.gd")
@@ -13,28 +12,49 @@ const FACE_META := "battle_face"
 const BUTTONS_META := "battle_buttons"   # a row (the top bar) whose kit buttons are dressed though it is not a parchment panel
 
 
-## Whether the battle screen `host` is drawn in the skin: a window that is wide and has a mouse.
+## Whether the battle screen `host` is drawn in the skin: everywhere, unless the data switches the skin off.
 static func on(host: Control) -> bool:
-	return host != null and not UiSettings.compact(host) and not UiSettings.touch()
+	return UiSkin.hud_active(host)
 
 
-## Makes `p` a parchment panel of the skin, and what is put in it is dressed (see `watch`).
-static func parchment(p: PanelContainer) -> void:
-	p.add_theme_stylebox_override("panel", UiSkin.panel_box())
+## Whether the screen is small (a touch screen or a compact window): its frames then keep the kit's own margins, so the skin takes no height
+## from the fight, whatever size its pixels are drawn at.
+static func small(host: Control) -> bool:
+	return UiSettings.compact(host) or UiSettings.touch()
+
+
+## `box` with the margins the kit's plain panels have.
+static func _tight(box: StyleBoxTexture) -> StyleBoxTexture:
+	var out: StyleBoxTexture = box.duplicate()
+	var kit := Kit.style(Color.BLACK)
+	for side in ["left", "right", "top", "bottom"]:
+		out.set("content_margin_" + side, kit.get("content_margin_" + side))
+	return out
+
+
+## Makes `p` a parchment panel of the skin, and what is put in it is dressed (see `watch`). `tight`: on a small screen (`small`), with the
+## kit's margins and no studs, which would lie under the words.
+static func parchment(p: PanelContainer, tight: bool = false) -> void:
+	p.add_theme_stylebox_override("panel", _tight(UiSkin.card_box()) if tight else UiSkin.panel_box())
 	p.set_meta(FACE_META, true)
 	p.set_meta("skin_face", true)
 
 
 ## The wooden frame round the arena.
-static func frame(p: PanelContainer) -> void:
-	p.add_theme_stylebox_override("panel", UiSkin.frame_box())
+static func frame(p: PanelContainer, tight: bool = false) -> void:
+	p.add_theme_stylebox_override("panel", _tight(UiSkin.frame_box()) if tight else UiSkin.frame_box())
 
 
 ## `l` in a crimson ribbon (a panel's title), the label's words in the gold of a ribbon. Returns the ribbon, to be added where the
-## label would have been.
-static func ribbon(l: Label, size: int = 14, outline: int = 2) -> PanelContainer:
+## label would have been. `slim`: no room above and below the words (a small screen).
+static func ribbon(l: Label, size: int = 14, outline: int = 2, slim: bool = false) -> PanelContainer:
 	var r := PanelContainer.new()
-	r.add_theme_stylebox_override("panel", UiSkin.ribbon_box())
+	var box := UiSkin.ribbon_box()
+	if slim:
+		box = box.duplicate()
+		box.content_margin_top = 0.0
+		box.content_margin_bottom = 0.0
+	r.add_theme_stylebox_override("panel", box)
 	r.size_flags_horizontal = l.size_flags_horizontal
 	r.set_meta("skin_face", true)
 	UiSkin.dress_title(l)

@@ -8,7 +8,7 @@ extends RefCounted
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const PATH := "res://data/ui/skin.json"
 const PIECES := ["panel", "frame", "ribbon", "inset", "bar", "header", "plate", "badge", "button", "tab", "scroll", "window"]
-const HUD_KEYS := ["slot_px", "glyph_pixels", "gap", "badge_size", "dim_alpha", "wash", "header_tile", "bar_y", "plate_text"]
+const HUD_KEYS := ["slot_px", "glyph_pixels", "gap", "badge_size", "dim_alpha", "wash", "header_tile", "bar_y", "plate_text", "stick_rest_alpha", "stick_held_alpha"]
 const PALETTE_KEYS := ["ink", "brown", "parch", "parch_hi", "parch_lo", "wood", "wood_hi", "wood_lo", "gold", "gold_dk", "gold_hi",
 		"crimson", "crimson_hi", "crimson_dk", "slot_bg", "slot_lo", "track", "bar_text", "ink_dim", "ink_good", "ink_bad", "ink_blue",
 		"ink_good_cb", "ink_bad_cb", "wood_text", "wood_dim", "wood_good", "wood_bad", "wood_blue", "wood_accent", "wood_good_cb",
@@ -74,10 +74,11 @@ static func active(host: Control) -> bool:
 	return host.has_meta(SCROLL_META) or (host.has_meta("pane") and not UiSettings.compact(host) and not UiSettings.touch())
 
 
-## Whether the pieces over the open world (action bar, header, ring, thing menu) wear the skin: a wide window with a mouse. They are
-## not panes, so this does not ask for the pane meta.
+## Whether the pieces over the open world (action bar, header, rings, thumb buttons, the stick, thing menu) and the battle screen wear the
+## skin: on every device and window size, like the full-screen screens (`screen_active`). They are not panes, so this does not ask for the
+## pane meta.
 static func hud_active(n: Control) -> bool:
-	return n != null and not UiSettings.compact(n) and not UiSettings.touch()
+	return screen_active(n)
 
 
 ## A number of the `hud` block of the data.
@@ -1032,6 +1033,20 @@ static func bar_text(pb: ProgressBar, text: String, kind: String = "") -> void:
 	v.queue_redraw()
 
 
+## The walk stick of a touch screen, drawn on `c`: a wooden ring round a wash of parchment and a parchment knob with an ink rim at `knob`, faint
+## at rest and plainer while a thumb steers (docs/MOBILE.md). See-through both ways, so the ground under it is not hidden.
+static func draw_stick(c: CanvasItem, middle: Vector2, knob: Vector2, radius: float, held: bool) -> void:
+	var a := hud("stick_held_alpha" if held else "stick_rest_alpha")
+	var px := 2.0   # (a ring in the world, not a piece of a panel: as thick whatever the text size)
+	c.draw_circle(middle, radius, Color(pal("parch"), a * 0.25))
+	for ring in [[radius, "ink", px * 3.0], [radius, "wood_hi", px]]:   # wood between two ink lines, so it shows over grass, snow and water alike
+		c.draw_arc(middle, ring[0], 0.0, TAU, 48, Color(pal(ring[1]), a), ring[2])
+	var r := radius * 0.35
+	c.draw_circle(knob, r, Color(pal("ink"), a))
+	c.draw_circle(knob, r - px, Color(pal("gold") if held else pal("parch"), a))
+	c.draw_arc(knob, r * 0.6, 0.0, TAU, 32, Color(pal("brown"), a), px)
+
+
 # ---------------------------------------------------------------- the full-screen text screens (ui/play/skin_screen.gd)
 
 static func screens() -> Dictionary:
@@ -1314,8 +1329,11 @@ static func _take_back(c: Control) -> void:
 
 ## A control that is clipped in the pixel font (its words are wider than its room) is put back in the engine's font, which is
 ## narrower. It stays so while its text is the same.
-static func _refit(c: Control) -> void:
-	if not is_instance_valid(c) or not c.has_meta("skin_pixel_font") or c.size.x <= 1.0:
+static func _refit(who: Variant) -> void:   # (untyped: a control freed between the call and the end of the frame cannot be passed as one)
+	if not is_instance_valid(who):
+		return
+	var c: Control = who
+	if not c.has_meta("skin_pixel_font") or c.size.x <= 1.0:
 		return
 	if c.get_theme_font_size("font_size") != int(c.get_meta("skin_set_size", -1)):   # a size set since: crisp again
 		c.set_meta("skin_orig_size", c.get_theme_font_size("font_size"))   # (the caller's size is what a fallback goes back to)
