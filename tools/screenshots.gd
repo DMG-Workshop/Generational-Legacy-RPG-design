@@ -120,7 +120,7 @@ const SHOTS := [
 	["gate_alarm_25d", DESKTOP, false, "alarm:world25d_gate"],
 	["board", DESKTOP, false, "board"],
 	["errand_road", DESKTOP, false, "errand:gate"],
-	["errand_captive_25d", DESKTOP, false, "captive:world25d_gate"],
+	["errand_captive", DESKTOP, false, "captive:gate"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -128,7 +128,7 @@ const SHOTS := [
 const LOOK_SHOTS := [
 	["board_phone", PHONE, true, "board"],
 	["errand_road_25d", DESKTOP, false, "errand:world25d_gate"],
-	["errand_captive", DESKTOP, false, "captive:gate"],
+	["errand_captive_25d", DESKTOP, false, "captive:world25d_gate"],
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
 	["settle_offer_phone", PHONE, true, "settle:offer"],
@@ -504,15 +504,16 @@ func _shoot(shot: Array) -> Image:
 func _show_errand(scr: Control, which: String) -> void:
 	var sb: GameSandbox = scr.sb
 	var type := "escort" if which == "errand" else "rescue"
-	var id := "made:hearthmere:1:0:1:%s:%s:%d" % ([type, "ironford", 7] if type == "escort" else [type, "greenvale", 4])
+	var id := "made:hearthmere:1:0:1:%s:%s:%d" % ([type, "ironford", 7] if type == "escort" else [type, "greenvale", 3])
 	d.quests.active = [{"id": id, "progress": 0, "gen": 1, "by": d.heir.name, "due": d.world.year + 6.0}]
 	if type == "escort":
 		var g := aim_gate("hearthmere")
-		sb.heir = (g["outer"] as Vector2i) + (g["dir"] as Vector2i) * 5
-		sb.travellers = [GameCompanions.new_agent(0, id, float(sb.heir.x) + 1.9, float(sb.heir.y) - 0.6)]
+		sb.heir = (g["outer"] as Vector2i) + (g["dir"] as Vector2i) * 7 + Vector2i(4, 0)
+		sb.travellers = [GameCompanions.new_agent(0, id, float(sb.heir.x) + 2.0, float(sb.heir.y) + 0.8)]
 	else:
 		sb.heir = (GameQuestRoad.site(d, GameQuests.def(id))["tile"] as Vector2i) + Vector2i(2, 1)
 	sb.creatures = []
+	sb.landed += 1   # (the new ground is drawn whole at once)
 	scr._warm_figures()
 	scr._process(0.0)
 

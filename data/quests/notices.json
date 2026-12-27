@@ -137,7 +137,7 @@
     "captors": "{foes} are guarding {who}!",
     "captors_won": "The ropes are cut.",
     "captors_fled": "{who} is still held here.",
-    "hint_captive": "{who} is held here. Press Use to fight for them.",
+    "hint_captive": "{who} is held here (Use: fight).",
     "captive": "{who}, held captive",
     "traveller": "{who}, travelling with you",
     "state_deliver": "carry it to {at}",

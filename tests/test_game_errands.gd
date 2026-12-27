@@ -442,7 +442,7 @@ func _rescue_on_the_map() -> void:
 		_put(sb, t + Vector2i(1, 0))
 		var seen := GameQuestRoad.people(sb, float(t.x), float(t.y), 10.0)
 		ok(seen.size() == 1 and str(seen[0]["job_id"]) == "captive", "the captive is there to be seen")
-		ok("Press Use" in GameQuestRoad.hint(sb), "and the place line says what to do")
+		ok("Use: fight" in GameQuestRoad.hint(sb), "and the place line says what to do")
 		if how == "use":
 			sb.creatures = []
 			var r := sb.use()
