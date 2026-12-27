@@ -154,7 +154,7 @@ static func step(sb: GameSandbox, view: Dictionary) -> bool:
 	for e in want:
 		var id := str(e["id"])
 		list.append(have[id] if have.has(id) else GameCompanions.seat(first + list.size(), id, sb.heir_point().x, sb.heir_point().y, view["walkable"]))
-	sb.travellers = list if GameBoat.aboard(d) else GameCompanions.walk_behind(list, view, first)
+	sb.travellers = list if sb.aboard() else GameCompanions.walk_behind(list, view, first)
 	if sb.tick % LOOK_TICKS != 0:
 		return false
 	for e in want:
@@ -191,7 +191,7 @@ static func on_path(d: GameDynasty, path: Array) -> int:
 ## Starts the ambush where the heir stands, if one waits there: true when a fight has begun.
 static func spring(sb: GameSandbox, e: Dictionary) -> bool:
 	var d := sb.d
-	if d.battle != null or d.state != "life" or sb.space != "world" or sb.storey() > 0 or GameBoat.aboard(d) or GameMount.flying(sb) or GameCreative.peaceful(d):
+	if d.battle != null or d.state != "life" or sb.space != "world" or sb.storey() > 0 or sb.aboard() or GameMount.flying(sb) or GameCreative.peaceful(d):
 		return false
 	var line := GameErrands.ambush(d, e)
 	if line == "":
@@ -214,7 +214,7 @@ static func people(sb: GameSandbox, x: float, z: float, reach: float) -> Array:
 	var out: Array = []
 	if d.quests.active.is_empty() or sb.space != "world":
 		return out
-	if not GameBoat.aboard(d):
+	if not sb.aboard():
 		for a in sb.travellers:
 			var q := GameQuests.def(str(a["id"]))
 			if not q.is_empty() and Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(x, z)) <= reach:
