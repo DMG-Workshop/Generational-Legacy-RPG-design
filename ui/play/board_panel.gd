@@ -62,7 +62,7 @@ func _build(news: Array) -> void:
 		_active_card(mine, e)
 	if not qs.done.is_empty():
 		mine.add_child(Kit.label("Completed", 16, Kit.ACCENT))
-		var names: Array = qs.done.map(func(id): return GameQuests.def(id).get("name", id) + (" x%s" % GameText.num(qs.times_done(id)) if qs.times_done(id) > 1 else ""))
+		var names: Array = qs.done.map(func(id): return GameNotices.log_name(id) + (" x%s" % GameText.num(qs.times_done(id)) if qs.times_done(id) > 1 else ""))
 		mine.add_child(_wrap(", ".join(names), 13, Kit.dim()))
 	_restore_scroll.call_deferred(keep)
 

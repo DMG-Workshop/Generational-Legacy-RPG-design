@@ -1,0 +1,52 @@
+{
+  "note": "Notices made to order for the boards (core/game/game_notices.gd, checked by tools/check_data.gd), beside the written quests of quests.json. Every `turn_years` years of the calendar each town's board puts up fresh ones: always one bounty (`bounties`, a creature of the era that roams round the town: `count` of them for `gold` and `xp`, before the generation's scale, and up to `more` further ones for as much more). Which is picked is worked out from the seed, the town, the generation and the turn, never from the dynasty's dice, so the same seed shows the same notices. `many` is how the text names more than one. `towns` are who posts the notices in each town. `words` holds the wordings by type ({town}, {many}, {Many}, {count}); `from` and `to` keep a wording to a part of the Age. `text` are the task lines, `log` what the house's list of finished notices calls each type.",
+  "settings": {"turn_years": 3, "more": 2},
+  "towns": {
+    "hearthmere": {"posters": ["The Reeve of Hearthmere", "The millers of the Green", "The Hearthmere herders", "The widow at the toll house"]},
+    "ironford": {"posters": ["The Ironford foremen", "The Bridge Wardens", "The ore carters", "The smiths' table"]},
+    "kingshold": {"posters": ["The Crown's Bailiff", "The Kingshold wall watch", "The clerks of the lower court", "The guild of carters"]},
+    "brinehaven": {"posters": ["The Harbour Master", "The net menders' row", "The lamp keepers", "The Brinehaven chandlers"]}
+  },
+  "bounties": [
+    {"creature": "slime", "count": 6, "gold": 45, "xp": 25, "many": "green slimes"},
+    {"creature": "wolf", "count": 5, "gold": 60, "xp": 35, "many": "dire wolves"},
+    {"creature": "goblin", "count": 5, "gold": 60, "xp": 32, "many": "goblin raiders"},
+    {"creature": "bandit", "count": 5, "gold": 75, "xp": 35, "many": "road bandits"},
+    {"creature": "plague_rat", "count": 6, "gold": 50, "xp": 28, "many": "plague rats"},
+    {"creature": "thornhound", "count": 4, "gold": 70, "xp": 35, "many": "thornhounds"},
+    {"creature": "skeleton", "count": 6, "gold": 90, "xp": 45, "many": "restless skeletons"},
+    {"creature": "harpy", "count": 4, "gold": 95, "xp": 45, "many": "cliff harpies"},
+    {"creature": "bog_troll", "count": 3, "gold": 100, "xp": 45, "many": "bog trolls"},
+    {"creature": "fire_imp", "count": 5, "gold": 110, "xp": 45, "many": "fire imps"},
+    {"creature": "ghoul", "count": 5, "gold": 105, "xp": 45, "many": "barrow ghouls"},
+    {"creature": "ogre", "count": 4, "gold": 150, "xp": 50, "many": "hill ogres"},
+    {"creature": "wraith", "count": 4, "gold": 140, "xp": 50, "many": "grave wraiths"},
+    {"creature": "frost_wolf", "count": 5, "gold": 140, "xp": 50, "many": "frost wolves"},
+    {"creature": "drake", "count": 2, "gold": 130, "xp": 48, "many": "cinder drakes"},
+    {"creature": "stone_golem", "count": 3, "gold": 200, "xp": 60, "many": "stone golems"},
+    {"creature": "ash_wyrm", "count": 2, "gold": 170, "xp": 58, "many": "ash wyrms"},
+    {"creature": "lich_acolyte", "count": 3, "gold": 190, "xp": 60, "many": "lich acolytes"},
+    {"creature": "void_stalker", "count": 3, "gold": 200, "xp": 60, "many": "void stalkers"},
+    {"creature": "abyssal_knight", "count": 3, "gold": 210, "xp": 62, "many": "abyssal knights"},
+    {"creature": "star_eater", "count": 3, "gold": 210, "xp": 62, "many": "star eaters"},
+    {"creature": "time_wraith", "count": 3, "gold": 205, "xp": 62, "many": "time wraiths"},
+    {"creature": "elder_dragon", "count": 2, "gold": 210, "xp": 64, "many": "elder dragons"}
+  ],
+  "words": {
+    "kill": [
+      {"name": "Bounty: {many}", "text": "{Many} have been seen within a day's walk of {town}. The council pays for {count} of them, dead, and asks no questions about how.", "outcome": "The clerk counts what you brought twice, then counts out the gold once."},
+      {"name": "The {many} are back", "text": "Three farms on the {town} side have lost stock to {many} since the new moon. We want {count} put down before they take to coming nearer.", "outcome": "The farms go to bed with their doors unbarred for the first time in weeks."},
+      {"name": "Too many {many}", "text": "Last year we saw a few {many}. This year nobody can stop seeing them. Slay {count} and the market can go back to complaining about the weather.", "outcome": "By the next market day the talk in {town} is of rain and prices again."},
+      {"name": "Clear the {many}", "text": "The carters will not take the {town} road while {many} are about. Bring down {count} and the wagons will roll again.", "outcome": "Two wagons leave {town} the same afternoon, and their drivers wave."},
+      {"name": "Wanted: {many}", "text": "A purse has been put together in {town}, small coin mostly, for whoever thins the {many}. {count} is the number we agreed on, after some shouting.", "outcome": "The purse is as heavy as promised, though most of it is copper."},
+      {"name": "The old bounty on {many}", "text": "Our grandparents posted this notice and their grandparents before them. The {many} change, the price changes, and the work does not: {count} of them, slain.", "outcome": "The clerk adds your name to a list so long that it is kept on a roller.", "from": 300},
+      {"name": "{Many} under a strange sky", "text": "The nights are wrong and they bring {many} with them. {town} cannot mend the sky. It can pay for {count} of what comes out of it.", "outcome": "For a night or two the stars over {town} stay where they belong.", "from": 600}
+    ]
+  },
+  "text": {
+    "label_kill": "Slay {count} {many}"
+  },
+  "log": {
+    "kill": "Bounties"
+  }
+}

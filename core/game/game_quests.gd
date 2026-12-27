@@ -6,13 +6,16 @@ extends RefCounted
 
 var active: Array = []        # [{"id", "progress", "gen": generation taken up, "by": heir who took it}]
 var done: Array = []          # quest ids the family has completed
-var record: Dictionary = {}   # quest id -> {"times": int, "gen": generation of the last turn-in}
+var record: Dictionary = {}   # quest id -> {"times": int, "gen": generation of the last turn-in}; the made notices (GameNotices) by type
+var taken: Array = []         # made notices of the boards' present turn already ended (saved only when there are any)
 
 
 # ---------------------------------------------------------------- data
 
 static func def(id: String) -> Dictionary:
 	GameData.load_all()
+	if GameNotices.is_made(id):
+		return GameNotices.def(id)
 	for q in GameData.quests:
 		if q["id"] == id:
 			return q
@@ -137,6 +140,8 @@ func total_done() -> int:
 ## Heir level is not checked here (the board shows those notices as out of reach).
 func is_posted(d: GameDynasty, q: Dictionary) -> bool:
 	var id: String = q["id"]
+	if q.has("made"):
+		return not is_active(id) and id not in taken and id in GameNotices.ids(d, str(q["giver"]))
 	var req: Dictionary = q.get("requires", {})
 	var era := d.era_gen()
 	if is_active(id) or era < int(req.get("min_gen", 1)):
@@ -159,8 +164,13 @@ func is_posted(d: GameDynasty, q: Dictionary) -> bool:
 	return achievable(d, q)
 
 
-## Notices on `town`'s board right now.
+## Notices on `town`'s board right now: the written ones, then those made to order (GameNotices).
 func postings(d: GameDynasty, town: String) -> Array:
+	return written(d, town) + GameNotices.posted(d, town)
+
+
+## The written ones alone (quests.json): what the autopilot reads, and what counts as news on the board.
+func written(d: GameDynasty, town: String) -> Array:
 	return GameData.quests.filter(func(q): return q["giver"] == town and is_posted(d, q))
 
 
@@ -223,9 +233,11 @@ func turn_in(d: GameDynasty, id: String) -> Array:
 	if d.world.location != q["giver"]:
 		return [GameMessages.text("life", "paid_at_board", {"title": q["name"], "place": place_name(q["giver"])})]
 	active.erase(e)
-	record[id] = {"times": times_done(id) + 1, "gen": d.gen}
-	if id not in done:
-		done.append(id)
+	var key := GameNotices.log_key(id)
+	record[key] = {"times": times_done(key) + 1, "gen": d.gen}
+	if key not in done:
+		done.append(key)
+	GameNotices.note_taken(d, id)
 	var r: Dictionary = q.get("reward", {})
 	var gold := reward_gold(d, q)
 	var xp := reward_xp(d, q)
@@ -330,7 +342,7 @@ static func bot_tick(d: GameDynasty) -> void:
 		if qs.is_complete(e) and def(e["id"])["giver"] == town:
 			qs.turn_in(d, e["id"])
 	var trip := GameBot._legend_to_hunt(d)
-	for q in qs.postings(d, town):
+	for q in qs.written(d, town):
 		if not _bot_can_do(d, q, trip):
 			continue
 		if qs.active.size() >= int(GameData.bal("quest_max_active")):
@@ -377,7 +389,10 @@ static func _bot_can_do(d: GameDynasty, q: Dictionary, trip: Dictionary) -> bool
 # ---------------------------------------------------------------- save / load
 
 func to_dict() -> Dictionary:
-	return {"active": active, "done": done, "record": record}
+	var out := {"active": active, "done": done, "record": record}
+	if not taken.is_empty():
+		out["taken"] = taken
+	return out
 
 
 static func from_dict(v: Dictionary) -> GameQuests:
@@ -390,6 +405,7 @@ static func from_dict(v: Dictionary) -> GameQuests:
 	for id in GameLoad.arr(v.get("done", [])):
 		if typeof(id) == TYPE_STRING:
 			q.done.append(id)
+	q.taken = GameNotices.load_taken(v.get("taken", []))
 	var rec := GameLoad.dict(v.get("record", {}))
 	for id in rec:
 		var r := GameLoad.dict(rec[id])

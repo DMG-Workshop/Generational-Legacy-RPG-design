@@ -279,7 +279,7 @@ static func _holds(d: GameDynasty, from: Vector2i, ctx: Dictionary, id: String) 
 			var qs := d.quests
 			if qs.active.size() >= int(GameData.bal("quest_max_active")):
 				return false
-			return qs.postings(d, str(d.world.location)).any(func(q): return int(q.get("requires", {}).get("min_level", 1)) <= h.level)
+			return qs.written(d, str(d.world.location)).any(func(q): return int(q.get("requires", {}).get("min_level", 1)) <= h.level)
 	return false
 
 
