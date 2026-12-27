@@ -2286,7 +2286,7 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 	_vface(walls, Vector2i(0, -1), x0, z0, x1, z0, base, top, Rect2(plain.position, Vector2(pw * w, plain.size.y)), Color.WHITE)
 	_vface(walls, Vector2i(1, 0), x1, z0, x1, z1, base, top, Rect2(plain.position, Vector2(pw * h, plain.size.y)), Color.WHITE)
 	_vface(walls, Vector2i(-1, 0), x0, z0, x0, z1, base, top, Rect2(plain.position, Vector2(pw * h, plain.size.y)), Color.WHITE)
-	_far_windows(walls, look, x0, z0, x1, z1, base, wall_h)
+	_side_windows(walls, look, x0, z0, x1, z1, base, wall_h)
 	# the roof
 	var roof := SurfaceTool.new()
 	roof.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2330,21 +2330,21 @@ func _building_meshes(b: Dictionary, look: Dictionary) -> Dictionary:
 		out["glows"] += 1
 	if int(out["glows"]) > 0:
 		if not bool(b.get("dark", false)):
-			_far_windows(glow, look, x0, z0, x1, z1, base, wall_h, _rgb(gd["window"]))
+			_side_windows(glow, look, x0, z0, x1, z1, base, wall_h, _rgb(gd["window"]))
 		out["glow"] = glow.commit()
 	return out
 
 
-## The windows of the two walls the data's camera never sees (the north and the west), seen when the view is turned: the front's own
-## windows, their pictures laid a hair out from the boards, on the west as many as fit its length. With `light` they are the lit ones,
+## The windows of the three walls without the door: the front's own
+## windows, their pictures laid a hair out from the boards, on the east and the west as many as fit their length. With `light` they are the lit ones,
 ## flat in that colour, a hair further out.
-static func _far_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: float, x1: float, z1: float, base: float, wall_h: float, light := Color.TRANSPARENT) -> void:
+static func _side_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: float, x1: float, z1: float, base: float, wall_h: float, light := Color.TRANSPARENT) -> void:
 	var px: Dictionary = look["px"]
 	var crop: Rect2i = px["crop"]
 	var asz: Vector2 = px["atlas"]
 	var fr: Rect2i = px["front"]
 	var lit := light.a > 0.0
-	var out := 0.03 if lit else 0.005   # (the walls keep the size of the building: test_game_world3d_build)
+	var out := 0.03 if lit else 0.004   # (the walls keep the size of the building: test_game_world3d_build)
 	var windows: Array = look["lay"]["windows"]
 	if windows.is_empty():
 		return
@@ -2379,6 +2379,7 @@ static func _far_windows(st: SurfaceTool, look: Dictionary, x0: float, z0: float
 		var faces: Array = [[Vector2i(0, -1), x0 + x1 - xb, z0 - out, x0 + x1 - xa, z0 - out]]   # (as one sees them walking round: the other way about)
 		if _front_x(look, x0, (wr as Rect2i).end.x) - x0 <= last:
 			faces.append([Vector2i(-1, 0), x0 - out, z0 + xa - inward - x0 + shift, x0 - out, z0 + xb - inward - x0 + shift])
+			faces.append([Vector2i(1, 0), x1 + out, z1 - (xa - inward - x0 + shift), x1 + out, z1 - (xb - inward - x0 + shift)])
 		for f in faces:
 			if lit:
 				var p := Vector3(f[1], 0, f[2])

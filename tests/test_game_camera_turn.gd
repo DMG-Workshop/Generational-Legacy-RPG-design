@@ -221,6 +221,8 @@ func test_buildings() -> void:
 	var seen := 0
 	var bare: Array = []
 	var no_window: Array = []
+	var odd: Array = []   # windows in the one side wall and not in the other
+	var sided := 0
 	var v: World3DView = World3DView.new()
 	v.setup(d)
 	for b in GameTown.all():
@@ -238,11 +240,16 @@ func test_buildings() -> void:
 		for s in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]:
 			if not sides.has(s):
 				bare.append([b.get("id", ""), s])
-		if int(sides.get(Vector2i(0, -1), 0)) <= int(sides.get(Vector2i(1, 0), 0)):   # (the east wall has none: the plain wall alone)
+		if int(sides.get(Vector2i(0, -1), 0)) <= 6:   # (a wall of boards alone is one face: six corners)
 			no_window.append(b.get("id", ""))
+		if int(sides.get(Vector2i(1, 0), 0)) > 6 and int(sides.get(Vector2i(-1, 0), 0)) > 6:
+			sided += 1
+		elif int(sides.get(Vector2i(1, 0), 0)) > 6 or int(sides.get(Vector2i(-1, 0), 0)) > 6:
+			odd.append(b.get("id", ""))
 	ok(seen > 5, "there are town buildings (%d)" % seen)
 	ok(bare.is_empty(), "each has a wall to every side: %s" % str(bare))
 	ok(no_window.is_empty(), "and windows in its back: %s" % str(no_window))
+	ok(odd.is_empty() and sided * 10 >= seen * 9, "and in its east wall as in its west (%d of %d; one only: %s)" % [sided, seen, str(odd)])
 	v.free()
 
 

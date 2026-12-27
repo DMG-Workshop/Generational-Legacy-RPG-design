@@ -449,9 +449,12 @@ static func kept_clear(d: GameDynasty, h: Dictionary) -> Dictionary:
 	return out
 
 
-## Where a settlement's well stands, once it has one: by the green, on open ground of nobody's. NOWHERE for none.
+## Where a holding's well stands, once it has one: by a settlement's green, or off the square of a chartered town (GameWorksYard.well_spot), on open
+## ground of nobody's. NOWHERE for none.
 static func well(d: GameDynasty, h: Dictionary) -> Vector2i:
-	return well_place(d, h) if h.has("site") and has(h, "well") else GameWorldGen.NOWHERE
+	if not has(h, "well"):
+		return GameWorldGen.NOWHERE
+	return well_place(d, h) if h.has("site") else GameWorksYard.well_spot(d, h)
 
 
 ## Where a settlement's well stands or would stand.

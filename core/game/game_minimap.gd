@@ -64,6 +64,12 @@ static func kind_of(d: GameDynasty, x: int, z: int) -> String:
 	return built if built != "" else _standing(x, z, GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.ground(d, x, z))))
 
 
+## The kind the minimap's picture shows on a tile: a town's wall and gates are drawn over it as lines (the pane's), the ground under them here.
+static func picture_kind(d: GameDynasty, x: int, z: int) -> String:
+	var k := kind_of(d, x, z)
+	return k if k not in ["city_wall", "gate"] else GameRelief.kind(GameRelief.drawn(d.seed_value, x, z, GameWorldGen.ground(d, x, z)))
+
+
 ## Where the map pin is from a tile, for the minimap (`radius` tiles each way is its picture; the sandbox's `minimap_radius` when -1): {} for no pin,
 ## else {inside (the pin is within the picture), angle (radians, 0 east, turning toward south as the screen does: the way an arrow points),
 ## distance (whole tiles), dir (the compass point), place (its name), offset (the pin's tile less `from_tile`)}. No dice, nothing saved.

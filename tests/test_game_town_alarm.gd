@@ -39,7 +39,7 @@ func _run() -> void:
 	UiSettings.set_access("reduced_motion", true)   # (the view turns at once)
 	UiSettings.force_touch = 0
 	root.size = Vector2i(1280, 720)
-	for t in ["test_data", "test_guard_states", "test_beaten", "test_rule", "test_leash", "test_limits", "test_left_alone", "test_walls", "test_gives_way", "test_heir_fight", "test_folk", "test_folk_turn", "test_words", "test_watch", "test_far_town", "test_settlement", "test_costs", "test_along"]:
+	for t in ["test_data", "test_guard_states", "test_beaten", "test_rule", "test_leash", "test_limits", "test_left_alone", "test_walls", "test_fetched", "test_gives_way", "test_heir_fight", "test_folk", "test_folk_turn", "test_words", "test_watch", "test_far_town", "test_settlement", "test_costs", "test_along"]:
 		call(t)
 	for view in ["top", "25d"]:
 		await test_screen(view)
@@ -371,6 +371,35 @@ func test_walls() -> void:
 	var c := {"d": d2, "shut": false}
 	var side := Vector2i((g["dir"] as Vector2i).y, (g["dir"] as Vector2i).x)
 	ok(not GameTownAlarm._guard_sees(c, Vector2(sb2.heir + side * 8), Vector2(at + side * 8)), "nothing is seen through the wall itself")
+
+
+## One seen by the people alone brings the guards: they are fetched.
+func test_fetched() -> void:
+	var tried := 0
+	var came := 0
+	for k in 20:
+		var hour := 8.0 + float(k) * 0.5
+		var d := _fresh(hour)
+		var sb := _start(d)
+		var all := GameVillagers.walkers_near(d, float(sb.heir.x), float(sb.heir.y), 30.0, hour)
+		var guards := GameVillagers.walkers_near(d, float(sb.heir.x), float(sb.heir.y), 60.0, hour).filter(func(w): return GameTownAlarm.is_guard(w))
+		for w in all:
+			var p := Vector2(float(w["x"]), float(w["z"]))
+			var at := p + Vector2(1.0, 0.0)
+			if GameTownAlarm.is_guard(w) or not w.has("home") or p.distance_to(sb.heir_point()) > 30.0 or guards.any(func(g): return Vector2(float(g["x"]), float(g["z"])).distance_to(at) <= 13.0) \
+					or not guards.any(func(g): return Vector2(float(g["x"]), float(g["z"])).distance_to(p) <= 18.0):
+				continue
+			tried += 1
+			_put(sb, "wolf", at)
+			for i in 40:
+				_tick(sb)
+				if not _who(d, "guard", "chase").is_empty():
+					came += 1
+					break
+			break
+		if tried >= 3:
+			break
+	ok(tried > 0 and came == tried, "somebody frightened where no guard sees fetches one (%d of %d)" % [came, tried])
 
 
 ## A host or a raid comes first: nobody new is stirred, and those out go back.

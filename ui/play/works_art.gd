@@ -1,5 +1,5 @@
-## The works of the house's towns that stand by themselves (GameWorks; rendering only): the wells of its settlements, a ring of stone under a small
-## roof by the green, and its granaries and way-houses (GameWorksYard), with their scaffolding while they are built. The ring of a palisade
+## The works of the house's towns that stand by themselves (GameWorks; rendering only): its wells, a ring of stone under a small
+## roof by a settlement's green or off a chartered town's square, and its granaries and way-houses (GameWorksYard), with their scaffolding while they are built. The ring of a palisade
 ## or wall is drawn with the town walls (WallArt), the shops with the buildings, the market's stalls and bunting with any town's. With no
 ## settlement in view nothing is drawn, asked or made.
 extends RefCounted
@@ -17,7 +17,7 @@ static var _yard: Dictionary = {}   # "id:stage:w x h" -> the picture
 static func wells_in(d: GameDynasty, view: Rect2i) -> Array:
 	if d.kingdom.is_empty():
 		return []
-	return GameSettle.all(d).filter(func(h): return view.grow(12).has_point(Vector2i(int(h["x"]), int(h["z"])))).map(func(h): return GameWorks.well(d, h)).filter(func(w): return view.has_point(w))
+	return GameKingdom.holdings(d).filter(func(h): return view.grow(12 if h.has("site") else 60).has_point(Vector2i(int(h["x"]), int(h["z"])))).map(func(h): return GameWorks.well(d, h)).filter(func(w): return view.has_point(w))
 
 
 static func image() -> Image:
