@@ -89,6 +89,7 @@ static func make(def: Dictionary, number: String, on_press: Callable, skinned_lo
 	var px := UiSkin.hud("slot_px") if skinned_look else setting("slot_px")
 	slot.custom_minimum_size = Vector2(px, px)
 	slot.mouse_filter = Control.MOUSE_FILTER_STOP
+	slot.set_meta("keep_clear", true)   # (a key to press, though no Button: FreeSpot)
 	return slot
 
 

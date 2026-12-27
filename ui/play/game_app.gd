@@ -402,7 +402,8 @@ func _make_report_button() -> void:
 
 
 ## Moves the Report button to the first corner of the screens (bottom right, top right, bottom left, top left) that no visible button
-## overlaps, and hides it while the report is open or when every corner is taken (the menus' Report a problem is always there).
+## overlaps, nor a window that is a scroll (Kit.scroll_sheet), and hides it while the report is open or when every corner is taken (a phone's
+## window reaches them all; the menus' Report a problem is always there).
 func place_report() -> void:
 	if report_button == null or not is_inside_tree():
 		return
