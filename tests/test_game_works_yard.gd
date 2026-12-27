@@ -282,6 +282,14 @@ func _town_has(h: Dictionary, d: GameDynasty, what: String) -> void:
 		ok(GameWalls.inside(str(h["id"]), (s[0]["rect"] as Rect2i).get_center()), "%s: within the walls" % what)
 		var lay := GameTownLife.layout(d, str(h["id"]))
 		ok(not ([lay["fire"]] + lay["stalls"]).any(func(t): return (s[0]["rect"] as Rect2i).has_point(t)), "%s: off the market" % what)
+	# its well: drawn once it is built, on open ground within the walls, the granary where it was
+	ok(GameWorldGen.is_nowhere(GameWorks.well(d, h)) and WorksArt.wells_in(d, _view(h)).is_empty(), "%s: no well before it is dug" % what)
+	_have(d, h, ["granary", "well"])
+	var w := GameWorks.well(d, h)
+	ok(WorksArt.wells_in(d, _view(h)) == [w] and WorksArt.props(d, _view(h), Color.WHITE).any(func(p): return str(p["key"]) == "well_%d_%d" % [w.x, w.y]), "%s: its well is drawn, from above and in 2.5D" % what)
+	ok(GameWorksYard.standing(d, h) == s and not s.is_empty() and not (s[0]["rect"] as Rect2i).grow(1).has_point(w), "%s: beside the granary, which has not moved" % what)
+	ok(GameWalls.inside(str(h["id"]), w) and not GameTown.blocks(w.x, w.y) and not GameTown.street_at(w.x, w.y) and GameWalls.kind_at(w.x, w.y) == "", "%s: on open ground within the walls" % what)
+	ok((GameTownGuard.spots(h, d)["posts"] as Array).all(func(p): return p["at"] != w), "%s: nobody of the watch is posted in it" % what)
 
 
 # ---------------------------------------------------------------- the far towns

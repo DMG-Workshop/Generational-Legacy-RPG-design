@@ -24,6 +24,7 @@ func _run() -> void:
 	GameData.load_all()
 	test_jobs()
 	test_trips()
+	test_rounds()
 	test_house_kit()
 	test_sandbox_house()
 	print("village life tests: %d checks, %d failures" % [checks, fails])
@@ -112,6 +113,39 @@ func test_trips() -> void:
 	var seed_before := d.rng.state
 	GameVillagers.walkers_near(d, 160.0, 290.0, 40.0, 12.0)
 	ok(JSON.stringify(d.to_dict()) == before and d.rng.state == seed_before, "asking draws no dice and changes nothing")
+
+
+## A guard walks the whole of their day: from the walk out to the round, along it, and home from wherever it leaves them, with no jump.
+func test_rounds() -> void:
+	var pace := float(GameVillagers.data()["walk"]["tiles_per_hour"])
+	var n := 0
+	var off := 0
+	for sd in [7, 3, 11]:
+		var d := GameDynasty.new_game(sd, "T", "warrior", "faetouched")
+		GameWorldGen.sync(d)
+		for b in GameTown.all():
+			if str(b["kind"]) != "house":
+				continue
+			for i in GameVillagers.residents(b).size():
+				if str(GameVillagers.job_of(b, i).get("work", "")) != "patrol":
+					continue
+				var trip := GameVillagers.trip_of(d, b, i)
+				if trip.is_empty():
+					continue
+				n += 1
+				var step := 0.02
+				var was := 0.0
+				var hour := float(trip["leave"])
+				while hour < float(trip["back"]) + 0.1:
+					var on := GameVillagers.along(trip, hour)
+					if absf(float(on["s"]) - was) > pace * step + 0.01:
+						off += 1
+					was = float(on["s"])
+					hour += step
+				var last := GameVillagers.along(trip, float(trip["back"]) - 0.001)
+				ok(bool(last["out"]) and float(last["s"]) < 0.1, "seed %d: a guard is at their own door as their day ends (%.2f tiles off)" % [sd, last["s"]])
+				ok(float(trip["back"]) <= float(trip["leave"]) + 2.0 * float(trip["walk"]) + float(trip["hours"]) + 0.001, "and no later than from the far end of the round")
+	ok(n >= 6 and off == 0, "%d guards walk their rounds without a jump (%d jumps)" % [n, off])
 
 
 func test_house_kit() -> void:

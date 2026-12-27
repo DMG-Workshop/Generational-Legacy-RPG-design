@@ -46,7 +46,7 @@ func setup(dyn: GameDynasty, r: int) -> void:
 
 ## The colour of a tile.
 func _color(t: Vector2i) -> Color:
-	var k := GameMiniMap.kind_of(d, t.x, t.y)
+	var k := GameMiniMap.picture_kind(d, t.x, t.y)
 	if not _colors.has(k):
 		var standing: Dictionary = GameSandbox.data()["minimap"]
 		var tiles: Dictionary = GameSandbox.data()["tiles"]["colors"]

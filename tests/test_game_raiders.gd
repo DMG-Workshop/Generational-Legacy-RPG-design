@@ -5,6 +5,7 @@
 ## Run: godot --headless --path . -s res://tests/test_game_raiders.gd
 extends SceneTree
 
+const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const GameApp := preload("res://ui/play/game_app.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
@@ -46,6 +47,7 @@ func _run() -> void:
 			await test_pointer(view, turn)
 		test_touch(view)
 		test_minimap()
+		test_tags()
 		test_no_raid(view)
 		app.queue_free()
 		await process_frame
@@ -194,6 +196,24 @@ func test_minimap() -> void:
 	sb.heir = kept
 	d.world.weather_id = weather
 	ok(MinimapPane.Dots.hostiles(sb).size() == 2, "and back when they are seen")
+
+
+## The level tags of a crowd: none over another, and none lost.
+func test_tags() -> void:
+	var wide := func(t: String) -> Vector2: return Vector2(6.0 * float(t.length()), 14.0)
+	var chip := func(t: String, x: float, y: float) -> Dictionary: return {"text": t, "band": "even", "at": Vector2(x, y)}
+	var one: Array = SandboxScreen.spread_tags([chip.call("Lv 3 =", 100, 100)], wide)
+	ok(one.size() == 1 and one[0]["text"] == "Lv 3 =" and (one[0]["box"] as Rect2).position == Vector2(79, 85), "a tag by itself is where it always was")
+	var far: Array = SandboxScreen.spread_tags([chip.call("Lv 3 =", 100, 100), chip.call("Lv 3 =", 200, 100)], wide)
+	ok(far.size() == 2 and far.all(func(t): return t["n"] == 1), "two of a level apart have one each")
+	var crowd: Array = []
+	for i in 14:
+		crowd.append(chip.call("Lv %d v" % [16 if i % 4 != 0 else 17 + i % 3], 100.0 + 11.0 * float(i % 5), 100.0 + 9.0 * float(i / 5)))
+	var out: Array = SandboxScreen.spread_tags(crowd, wide)
+	ok(out.reduce(func(n, t): return n + int(t["n"]), 0) == 14, "every one of a crowd is counted")
+	ok(range(out.size()).all(func(i): return range(i).all(func(j): return not (out[i]["box"] as Rect2).intersects(out[j]["box"]))), "and no tag lies over another (%d tags)" % out.size())
+	ok(out.any(func(t): return str(t["text"]).contains(" x")), "those that say the same share one: %s" % str(out.map(func(t): return t["text"])))
+	ok(SandboxScreen.spread_tags([], wide).is_empty(), "nobody, no tag")
 
 
 func test_no_raid(view: String) -> void:

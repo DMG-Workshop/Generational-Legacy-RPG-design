@@ -2672,10 +2672,12 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	if move_marker.active:
 		var mt := Vector2(move_marker.tile) + Vector2(0.5, 0.5)
 		move_marker.paint(c, origin + v.project(mt.x, mt.y, v.stand_y(mt.x, mt.y)), cell, _rgb(colors["route"]))
+	var tags: Array = []
 	for f in _last_figures:
 		if f.has("creature") and GameSandbox.level_of(f["creature"]) > 0:
 			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
-			_paint_level_tag(c, head + Vector2(0, cell * 0.75 - 2.0), f["creature"], cell)
+			tags.append([head + Vector2(0, cell * 0.75 - 2.0), f["creature"]])
+	_paint_level_tags(c, tags, cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2:
 		var at := _gpos(key, kind, x, z)
 		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")), _tag_font().y + 4.0)
@@ -3054,8 +3056,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_set_transform(fp, 0.0, Vector2(-1.0 if facing_dir.x >= 0 else 1.0, 1.0))
 					c.draw_texture_rect(ride["front"], Rect2(Vector2(-fs.x * 0.5, -fs.y), fs), false, dim)
 					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for t in tags:
-		_paint_level_tag(c, t[0], t[1], cell)
+	_paint_level_tags(c, tags, cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2: return origin + (_gpos(key, kind, x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell))
 	_paint_bubbles(c)
 	if sb.storey() == 0:
@@ -3091,18 +3092,66 @@ func _tag_font() -> Vector2i:
 	return Vector2i(fs, ceili(ThemeDB.fallback_font.get_height(fs)))
 
 
-## "Lv 12 =" over a creature, coloured by its band (grey, green, white, yellow, red for trivial to deadly) with the band's mark after it,
-## so the colour is never the only cue, on a dark chip so it reads on any ground.
-func _paint_level_tag(c: Control, at: Vector2, a: Dictionary, cell: float) -> void:
-	var id := sb.con(GameSandbox.level_of(a))
-	var text := "Lv %s %s" % [GameText.num(GameSandbox.level_of(a)), GameLevels.mark(id)]
+## "Lv 12 =" over each creature of `tags` ([its point on the screen, the creature]), coloured by its band (grey, green, white, yellow, red for
+## trivial to deadly) with the band's mark after it, so the colour is never the only cue, on a dark chip so it reads on any ground. In a crowd
+## those that say the same share one, with how many they are.
+func _paint_level_tags(c: Control, tags: Array, cell: float) -> void:
 	var fs := _tag_font().x
 	var font := ThemeDB.fallback_font
-	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	var top := at + Vector2(0, -cell * 0.75)
-	var box := Rect2(top + Vector2(-sz.x * 0.5 - 3.0, -sz.y - 1.0), sz + Vector2(6.0, 3.0))
-	c.draw_rect(box, Color(0.04, 0.04, 0.07, 0.72))
-	c.draw_string(font, box.position + Vector2(3.0, sz.y - 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, band_color(id))
+	var wide := func(text: String) -> Vector2: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var chips: Array = []
+	for t in tags:
+		var level := GameSandbox.level_of(t[1])
+		var id := sb.con(level)
+		chips.append({"text": "Lv %s %s" % [GameText.num(level), GameLevels.mark(id)], "band": id, "at": (t[0] as Vector2) - Vector2(0, cell * 0.75)})
+	for t in spread_tags(chips, wide):
+		var box: Rect2 = t["box"]
+		c.draw_rect(box, Color(0.04, 0.04, 0.07, 0.72))
+		c.draw_string(font, box.position + Vector2(3.0, box.size.y - 4.0), t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, band_color(t["band"]))
+
+
+## Where tags go so that none lies over another. `chips`: [{text, band, at (the bottom middle of each)}]; `wide` gives a text's size. Those of the same
+## words that would touch become one over the highest of them ("Lv 16 v x3"); one that would still touch another stands above it.
+## Returns [{text, band, box, n}], the lowest on the screen first.
+static func spread_tags(chips: Array, wide: Callable) -> Array:
+	var box_of := func(text: String, at: Vector2) -> Rect2:
+		var sz: Vector2 = wide.call(text)
+		return Rect2(at + Vector2(-sz.x * 0.5 - 3.0, -sz.y - 1.0), sz + Vector2(6.0, 3.0))
+	var groups: Array = []
+	for t in chips:
+		groups.append({"word": t["text"], "text": t["text"], "band": t["band"], "n": 1, "x": (t["at"] as Vector2).x, "at": t["at"], "box": box_of.call(t["text"], t["at"])})
+	var again := groups.size() > 1
+	while again:   # (a shared one is wider and may touch the next: each round there is one fewer)
+		again = false
+		for i in groups.size():
+			for j in range(i + 1, groups.size()):
+				var a: Dictionary = groups[i]
+				var b: Dictionary = groups[j]
+				if a["word"] != b["word"] or not (a["box"] as Rect2).intersects(b["box"]):
+					continue
+				a["x"] += b["x"]
+				a["n"] += b["n"]
+				a["at"] = Vector2(float(a["x"]) / float(a["n"]), minf((a["at"] as Vector2).y, (b["at"] as Vector2).y))
+				a["text"] = "%s x%d" % [a["word"], a["n"]]
+				a["box"] = box_of.call(a["text"], a["at"])
+				groups.remove_at(j)
+				again = true
+				break
+			if again:
+				break
+	groups.sort_custom(func(a, b): return (a["at"] as Vector2).y > (b["at"] as Vector2).y or ((a["at"] as Vector2).y == (b["at"] as Vector2).y and (a["at"] as Vector2).x < (b["at"] as Vector2).x))
+	for i in groups.size():
+		var box: Rect2 = groups[i]["box"]
+		var moved := true
+		while moved:   # (only ever up, past each of those placed at most once)
+			moved = false
+			for j in i:
+				var under: Rect2 = groups[j]["box"]
+				if box.intersects(under):
+					box.position.y = under.position.y - box.size.y - 1.0
+					moved = true
+		groups[i]["box"] = box
+	return groups
 
 
 ## The smoke pot's cloud, over the zone it covers: soft grey puffs whose places are a hash of their number, drifting a little with the

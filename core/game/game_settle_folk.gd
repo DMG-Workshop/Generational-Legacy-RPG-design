@@ -42,7 +42,9 @@ static func _trip(id: String, pts: Array) -> Dictionary:
 	var walk := length / float(GameVillagers.data()["walk"]["tiles_per_hour"])
 	var leave := float(_p()["leave_from"]) + float(_h(id + "t") % 1000) / 1000.0 * float(_p()["leave_span"])
 	var hours := float(_p()["hours_from"]) + float(_h(id + "h") % 1000) / 1000.0 * float(_p()["hours_span"])
-	return {"leave": leave, "back": leave + 2.0 * walk + hours, "path": pts, "length": length, "walk": walk, "hours": hours, "work": "field" if _h(id + "w") % 3 == 0 else "patrol"}
+	var work := "field" if _h(id + "w") % 3 == 0 else "patrol"
+	var home := GameVillagers.round_end(work, length, hours) / float(GameVillagers.data()["walk"]["tiles_per_hour"])   # (from where the round leaves them)
+	return {"leave": leave, "back": leave + walk + hours + home, "path": pts, "length": length, "walk": walk, "hours": hours, "work": work}
 
 
 static func _mid(t: Vector2i) -> Vector2:

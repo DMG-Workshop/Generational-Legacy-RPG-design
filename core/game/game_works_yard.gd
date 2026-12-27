@@ -11,6 +11,7 @@ const PAST_WALL := 12    # how far past a chartered town's wall, when there is n
 const SHADE := 4         # a house this near on the side the 2.5D view looks from until it is turned (south and east) hides what stands behind it,
 const SHADE_COST := 5.0  # so such ground counts as this many tiles further off for each step nearer the house
 const WALL_SHADE := 3    # and a wall (the town's own, or one that may yet be raised) this near to its south hides it in both views
+const WELL := {"id": "well", "lot": [3, 2]}   # the ground a chartered town's well is given: the well on the middle of its front row, open tiles round it
 const SQUARE := 4        # the middle of a chartered town is kept free this far
 
 static var searches := 0          # how often the ground was looked over (tests: once for each change of a town)
@@ -90,6 +91,12 @@ static func spot(d: GameDynasty, h: Dictionary, work: String) -> Rect2i:
 	return _spots[key].get(work, Rect2i())
 
 
+## Where a chartered town's well stands or would stand; NOWHERE where there is no room.
+static func well_spot(d: GameDynasty, h: Dictionary) -> Vector2i:
+	var r := spot(d, h, "well")
+	return Vector2i(r.position.x + 1, r.end.y - 1) if r.has_area() else GameWorldGen.NOWHERE
+
+
 ## What a settlement's ground turns on: its lots (not what is built on them, so nothing moves as houses go up), its road and its gates.
 static func _ground_mark(h: Dictionary) -> String:
 	var lots: Array = h["site"]["lots"]
@@ -110,7 +117,7 @@ static func _find(d: GameDynasty, h: Dictionary) -> Dictionary:
 			else GameTown.buildings(id).map(func(b): return Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"]))))
 	var within := func(t: Vector2i) -> bool: return GameTownRing._within(round_it, t.x, t.y) if own else GameWalls.inside(id, t)
 	var free := {}   # tile -> whether something can stand on it, as they are asked for
-	for w in GameWorks.works_for(h):
+	for w in GameWorks.works_for(h) + ([] if own else [WELL]):   # (the well last: the others stand where they always did)
 		if not w.has("lot"):
 			continue
 		var size := Vector2i(int(w["lot"][0]), int(w["lot"][1]))

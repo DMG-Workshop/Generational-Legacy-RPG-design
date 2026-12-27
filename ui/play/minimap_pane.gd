@@ -32,6 +32,7 @@ class Dots extends Control:
 		var cell := size / n
 		var c: Dictionary = GameSandbox.data()["colors"]
 		var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
+		_walls(centre, cell)
 		_view()
 		for g in GameMiniMap.gates(pane.dynasty, sb.heir.x, sb.heir.y, pane.radius):   # a waygate the family knows: a diamond in its state's colour
 			var go := (Vector2(float(g["x"]) + 0.5, float(g["z"]) + 0.5) - centre) * cell + size * 0.5
@@ -64,6 +65,41 @@ class Dots extends Control:
 		_dot(centre, centre, cell, n, _rgb(c["heir"]), 3.0)
 		_pin(sb)
 		GoalView.paint_minimap(self, size, pane.radius, GoalView.bearing(pane.dynasty, sb.heir, pane.radius))   # the goal (a map pin wins over it)
+
+	## The towns' walls along the line they are drawn by in the world (WallLine), their towers and, in the gates' colour, the ways through.
+	func _walls(centre: Vector2, cell: Vector2) -> void:
+		var r: int = pane.radius + 2
+		var standing: Dictionary = GameSandbox.data()["minimap"]
+		var stone := _rgb(standing["city_wall"])
+		var frame := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
+		for place in GameWalls.places_in(Rect2i(Vector2i(centre) - Vector2i(r, r), Vector2i(2 * r + 1, 2 * r + 1))):
+			var line := WallLine.of(place)
+			var off := Vector2(float(line["x"]), float(line["z"])) - centre
+			var at := func(p: Vector2) -> Vector2: return (p + off) * cell + size * 0.5
+			var way := PackedVector2Array()
+			for s in line["segs"]:
+				if way.is_empty():
+					way.append(at.call(s["a"]))
+				way.append(at.call(s["b"]))
+				if bool(s["last"]):
+					_line(way, frame, stone, maxf(2.0, cell.x * 0.8))
+					way = PackedVector2Array()
+			_line(way, frame, stone, maxf(2.0, cell.x * 0.8))
+			for g in line["gates"]:
+				_line(PackedVector2Array([at.call(g["a"]), at.call(g["b"])]), frame, _rgb(standing["gate"]), maxf(2.0, cell.x * 0.8))
+			for t in line["towers"]:
+				var half: Vector2 = (t["half"] as Vector2) * cell
+				var box := Rect2((at.call(t["c"]) as Vector2) - half, half * 2.0).intersection(Rect2(Vector2.ZERO, size))
+				if box.has_area():
+					draw_rect(box, stone.lightened(0.18))
+
+	## A line, as much of it as lies within the picture.
+	func _line(way: PackedVector2Array, frame: PackedVector2Array, col: Color, wide: float) -> void:
+		if way.size() < 2:
+			return
+		for part in Geometry2D.intersect_polyline_with_polygon(way, frame):
+			if (part as PackedVector2Array).size() >= 2:
+				draw_polyline(part, col, wide, true)
 
 	## What shows as a hostile dot: the creatures about, and the raiders on the family's ground or before a town of the house's.
 	static func hostiles(sb: GameSandbox) -> Array:
@@ -171,13 +207,12 @@ func _edge() -> void:
 ## The ground as a picture, one pixel a tile, in the tile view's colours.
 static func make_image(d: GameDynasty, cx: int, cz: int, r: int) -> Image:
 	var colors: Dictionary = GameSandbox.data()["tiles"]["colors"]
-	var standing: Dictionary = GameSandbox.data()["minimap"]   # what a town adds over the ground: its buildings, wall and gates
-	var kinds := GameMiniMap.kinds(d, cx, cz, r)
+	var standing: Dictionary = GameSandbox.data()["minimap"]   # what a town adds over the ground: its buildings (its wall and gates are lines: Dots)
 	var n := r * 2 + 1
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for z in n:
 		for x in n:
-			var k := str(kinds[z][x])
+			var k := GameMiniMap.picture_kind(d, cx - r + x, cz - r + z)
 			var c: Array = standing[k] if standing.has(k) else colors.get(k, colors.get("built", [0.5, 0.42, 0.3]))
 			img.set_pixel(x, z, Color(float(c[0]), float(c[1]), float(c[2])))
 	return img

@@ -80,8 +80,11 @@ func test_minimap() -> void:
 			break
 	ok(wall_tile.x != -9999 and GameMiniMap.kinds(d, wall_tile.x, wall_tile.y, 1)[1][1] == "city_wall", "and the wall round it as city wall")
 	var big := MinimapPane.make_image(d, gt.x, gt.y, 3)
-	var gp := big.get_pixel(3, 3)
-	ok(absf(gp.r - 0.95) < 0.01 and absf(gp.g - 0.82) < 0.01 and absf(gp.b - 0.35) < 0.01, "the picture colours a gate from the minimap colours in the data")
+	var standing: Dictionary = GameSandbox.data()["minimap"]
+	var is_of := func(p: Color, k: String) -> bool: return absf(p.r - float(standing[k][0])) < 0.01 and absf(p.g - float(standing[k][1])) < 0.01 and absf(p.b - float(standing[k][2])) < 0.01
+	ok(range(49).all(func(i): return not is_of.call(big.get_pixel(i % 7, i / 7), "gate") and not is_of.call(big.get_pixel(i % 7, i / 7), "city_wall")), "the picture has the ground under a gate and a wall, which are drawn over it as lines")
+	ok(is_of.call(MinimapPane.make_image(d, int(b["x"]), int(b["z"]), 1).get_pixel(1, 1), "building"), "and a building in the data's colour")
+	ok(GameMiniMap.picture_kind(d, wall_tile.x, wall_tile.y) not in ["city_wall", "gate", "building", ""], "the ground's own kind there: %s" % GameMiniMap.picture_kind(d, wall_tile.x, wall_tile.y))
 	var img := MinimapPane.make_image(d, sb.heir.x, sb.heir.y, 5)
 	ok(img.get_width() == 11 and img.get_height() == 11, "and the picture is a pixel a tile")
 

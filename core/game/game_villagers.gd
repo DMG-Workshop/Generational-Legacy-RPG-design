@@ -258,7 +258,7 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 				for j in data()["jobs"]:
 					if str(j["id"]) == str(job["id"]):
 						hours = float(j["hours"])
-				trip = {"leave": leave, "back": leave + 2.0 * walk_h + hours, "path": pts, "length": length, "walk": walk_h, "hours": hours, "work": work}
+				trip = {"leave": leave, "back": leave + walk_h + hours + round_end(work, length, hours) / float(w["tiles_per_hour"]), "path": pts, "length": length, "walk": walk_h, "hours": hours, "work": work}
 	_trips[key] = trip
 	_ahead.erase(key)
 	return trip
@@ -340,11 +340,26 @@ static func along(trip: Dictionary, hour: float) -> Dictionary:
 			"field":
 				return {"s": length, "out": true, "forward": true, "still": true}
 			"patrol":   # to and fro along the streets at walking pace
-				var far := fmod((t - walk_h) * float(data()["walk"]["tiles_per_hour"]), 2.0 * length)
-				var back := far > length
+				var far := _paced(length, t - walk_h)
+				var back := far >= length
 				return {"s": (2.0 * length - far) if back else far, "out": true, "forward": not back, "still": false}
 		return {"s": length, "out": false, "forward": true, "still": false}   # inside the service
-	return {"s": length - (t - walk_h - hours) / walk_h * length, "out": true, "forward": false, "still": false}
+	return {"s": maxf(0.0, round_end(str(trip["work"]), length, hours) - (t - walk_h - hours) / walk_h * length), "out": true, "forward": false, "still": false}
+
+
+## How far a patrol of `length` tiles has paced after `hours` of its shift, within one round (out and back): it begins at the far end, where the
+## walk from home ends, and turns back.
+static func _paced(length: float, hours: float) -> float:
+	return fmod(length + hours * float(data()["walk"]["tiles_per_hour"]), 2.0 * length)
+
+
+## How far from home (tiles along the way) somebody is as their shift of `hours` ends, where the walk home begins: the far end, or for a
+## patrol wherever on the round they are.
+static func round_end(work: String, length: float, hours: float) -> float:
+	if work != "patrol" or length <= 0.0:
+		return length
+	var far := _paced(length, hours)
+	return 2.0 * length - far if far >= length else far
 
 
 ## The point `target` tiles along `pts`, facing the way of travel (reversed when not `forward`).
