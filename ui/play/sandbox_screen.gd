@@ -150,6 +150,7 @@ var _hover := {}          # the raider under the pointer (GameHomeGuard.figures)
 var _pointer := Vector2(-1, -1)   # where the mouse last was over the map (this screen's own pixels)
 var _name_tag := {}       # what a click just named: {text, point (tiles), until (msec)}; drawn over it for a moment
 var _panes_due: Array = []   # panes still to be refreshed, one a frame (on the move)
+var _pane_held := false   # the pane due has waited for the frame of a step to go by
 var _frame_from := 0         # when this frame's work began (Time.get_ticks_usec)
 var _place_at: Array = []    # where and when the place line was last worked out (_place_now), and what it said
 var _place_said := ""
@@ -316,7 +317,10 @@ func _process(delta: float) -> void:
 			_panes_due = _panes()   # (on the move: one a frame, so no frame has them all)
 		else:
 			_refresh_panes()
+	elif not _panes_due.is_empty() and not _pane_held and not sb.route.is_empty() and _walk_wait <= delta:
+		_pane_held = true   # (this frame takes a step, which is enough for it: the pane comes in the next, whatever that has to do)
 	elif not _panes_due.is_empty():
+		_pane_held = false
 		var due: Variant = _panes_due.pop_front()
 		if is_instance_valid(due) and not (due as Control).is_queued_for_deletion():
 			_refresh_pane(due)

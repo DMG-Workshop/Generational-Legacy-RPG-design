@@ -22,7 +22,7 @@
 class_name GameBoat
 extends RefCounted
 
-const DOCK_LOOKS := 24   # tiles of the way to a harbour asked for a frame
+const DOCK_LOOKS := 24   # looks of the search for a town's harbour a frame
 const PATH := "res://data/world/boats.json"
 const NONE := GameWorldGen.NOWHERE
 
@@ -497,6 +497,7 @@ static func _told(sb: GameSandbox, line: String) -> Dictionary:
 ## The harbours worked out (GameSeaLanes.harbour), kept by the world they are of and the place (runtime only, capped).
 static var _harbours: Dictionary = {}
 const HARBOURS_KEEP := 2048
+static var searched_whole := 0   # harbours looked for in one go, not over the frames (tests)
 
 
 ## The harbour of a place: where its nearest shore of the open sea is ({found, shore, water, out}), within `settings.voyage`'s `harbour_reach`
@@ -504,11 +505,20 @@ const HARBOURS_KEEP := 2048
 static func harbour(d: GameDynasty, id: String, at: Vector2i) -> Dictionary:
 	var key := _harbour_key(d, id, at)
 	if not _harbours.has(key):
-		if _harbours.size() >= HARBOURS_KEEP:
-			_harbours = {}
-		var v: Dictionary = setting("voyage")
-		_harbours[key] = GameSeaLanes.harbour(d.seed_value, at, int(v["home_reach"] if GameWorldGen.in_home(at.x, at.y) else v["harbour_reach"]))
+		searched_whole += 1
+		_keep_harbour(key, GameSeaLanes.harbour(d.seed_value, at, _harbour_reach(at)))
 	return _harbours[key]
+
+
+static func _keep_harbour(key: Array, h: Dictionary) -> void:
+	if _harbours.size() >= HARBOURS_KEEP:
+		_harbours = {}
+	_harbours[key] = h
+
+
+static func _harbour_reach(at: Vector2i) -> int:
+	var v: Dictionary = setting("voyage")
+	return int(v["home_reach"] if GameWorldGen.in_home(at.x, at.y) else v["harbour_reach"])
 
 
 static func _harbour_key(d: GameDynasty, id: String, at: Vector2i) -> Array:
@@ -672,62 +682,75 @@ static func ferry_setting(key: String) -> Variant:
 	return (setting("ferry") as Dictionary)[key]
 
 
-## The coastal towns whose harbour could lie near a tile: [{id, name, at}] (the home towns on the home map, else the far towns loaded round it).
-static func _towns_by(x: int, z: int) -> Array:
+## The coastal towns whose harbour could lie near a tile, or within `more` tiles of being so: [{id, name, at}] (the home towns on the home map,
+## else the far towns loaded round it).
+static func _towns_by(x: int, z: int, more: float = 0.0) -> Array:
 	var out: Array = []
 	if GameWorldGen.in_home(x, z):
-		var near := float((setting("voyage") as Dictionary)["home_reach"]) + float(ferry_setting("reach"))
+		var near := float((setting("voyage") as Dictionary)["home_reach"]) + float(ferry_setting("reach")) + more
 		for t in GameTravel.towns():
 			var at := GameTravel.anchor_tile(str(t))
 			if Vector2(at - Vector2i(x, z)).length() <= near:
 				out.append({"id": str(t), "name": GameTravel.name_of(str(t)), "at": at})
 		return out
-	var reach := float((setting("voyage") as Dictionary)["harbour_reach"]) + float(ferry_setting("reach"))
+	var reach := float((setting("voyage") as Dictionary)["harbour_reach"]) + float(ferry_setting("reach")) + more
 	for p in GameFarPlaces.loaded_places():
 		if str(p["type"]) == "town" and Vector2(float(int(p["x"]) - x), float(int(p["z"]) - z)).length() <= reach:
 			out.append({"id": str(p["id"]), "name": str(p["name"]), "at": Vector2i(int(p["x"]), int(p["z"]))})
 	return out
 
 
-## The landing stages near a tile's part of the world: [key, the towns still to look at, those found ({id, shore, water})], kept while the view
-## stays there. A harbour not known yet takes tens of milliseconds to find, so one is looked for every third call (a frame) and no more.
+## The landing stages near a tile's part of the world (`DOCK_CELL` tiles a side): [key, the towns still to look at, those found ({id, shore,
+## water})], kept while the view stays there. A harbour not known yet takes tens of milliseconds to find, so the search for it is cut up over
+## the frames (`_look_ahead`), one harbour at a time. The towns are those of the whole part, not of the tile it was entered by.
 static var _docks: Array = [[], [], []]
-static var _dock_calls := 0
-static var _dock_look := []   # [the harbour looked for, how far the land it is searched over has been asked for (GameSeaLanes.look_ahead)]
+static var _dock_looks := {}   # the harbour looked for (its key) -> [GameWorldGen.land_rev, how far its search has come (GameSeaLanes.look_ahead)]
+const DOCK_CELL := 64
 
 
-## Asks for `DOCK_LOOKS` more of the tiles a home town's harbour is searched over; true once they are all known.
+## Whether a town's harbour is known; if not, its search goes on by `DOCK_LOOKS`.
 static func _look_ahead(d: GameDynasty, id: String, at: Vector2i) -> bool:
-	var key := [_harbour_key(d, id, at), GameWorldGen.land_rev()]
-	if _dock_look.is_empty() or _dock_look[0] != key:
-		_dock_look = [key, {}]
-	return GameSeaLanes.look_ahead(d.seed_value, at, int(setting("voyage")["home_reach"]), _dock_look[1], DOCK_LOOKS)
+	var harb := _harbour_key(d, id, at)
+	if _harbours.has(harb):
+		return true
+	var rev := GameWorldGen.land_rev()
+	if not _dock_looks.has(harb) or _dock_looks[harb][0] != rev:
+		if _dock_looks.size() >= 64:
+			_dock_looks = {}   # (searches left half done as the heir went elsewhere)
+		_dock_looks[harb] = [rev, {}]
+	var look: Dictionary = _dock_looks[harb][1]
+	if not GameSeaLanes.look_ahead(d.seed_value, at, _harbour_reach(at), look, DOCK_LOOKS):
+		return false
+	_keep_harbour(harb, (look["search"] as GameSeaLanes.HarbourSearch).result)
+	_dock_looks.erase(harb)
+	return true
 
 
 static func _look_for_docks(d: GameDynasty, c: Vector2i) -> void:
-	var key := [d.seed_value, d.world_gen, GameFarLand.gen_now(), c.x >> 6, c.y >> 6, GameFarPlaces.loaded_blocks().size()]
+	var key := [d.seed_value, d.world_gen, GameFarLand.gen_now(), floori(float(c.x) / DOCK_CELL), floori(float(c.y) / DOCK_CELL), GameFarPlaces.loaded_blocks().size()]
 	if _docks[0] != key:
 		var towns: Array = []
-		if GameWorldGen.in_home(c.x, c.y) or GameFarLand.continent(d.seed_value, float(c.x), float(c.y), GameFarLand.settings()) < float((data()["lanes"] as Dictionary)["inland"]):   # (well inland no sea is near)
-			towns = _towns_by(c.x, c.y)
+		if _by_the_sea(d, c):
+			towns = _towns_by(c.x, c.y, DOCK_CELL * sqrt(2.0))
 		_docks = [key, towns, []]
 	var left: Array = []
-	_dock_calls += 1
-	var may := _dock_calls % 3 == 0
 	var looked := false
 	for t in _docks[1]:
 		if not _harbours.has(_harbour_key(d, str(t["id"]), t["at"])):
-			if looked:
+			if looked or not _look_ahead(d, str(t["id"]), t["at"]):
+				looked = true
 				left.append(t)
 				continue
 			looked = true
-			if not _look_ahead(d, str(t["id"]), t["at"]) or not may:   # (the land it looks at is asked for a little a frame, the search itself is then short)
-				left.append(t)
-				continue
 		var h := harbour(d, str(t["id"]), t["at"])
 		if bool(h["found"]):
 			_docks[2].append({"id": str(t["id"]), "shore": h["shore"], "water": h["water"]})
 	_docks[1] = left
+
+
+## Whether the sea could be near a tile: anywhere on the home map; well inland beyond it there is none.
+static func _by_the_sea(d: GameDynasty, t: Vector2i) -> bool:
+	return GameWorldGen.in_home(t.x, t.y) or GameFarLand.continent(d.seed_value, float(t.x), float(t.y), GameFarLand.settings()) <= float((data()["lanes"] as Dictionary)["inland"])
 
 
 ## The ferry's landing stages in a rectangle of tiles (for the screens): [{id, shore, water}].
@@ -764,7 +787,7 @@ static func ferry_here(sb: GameSandbox) -> bool:
 	if launch_tile(sb) == NONE:
 		return false
 	var t := sb.heir
-	if not GameWorldGen.in_home(t.x, t.y) and GameFarLand.continent(sb.d.seed_value, float(t.x), float(t.y), GameFarLand.settings()) > float((data()["lanes"] as Dictionary)["inland"]):
+	if not _by_the_sea(sb.d, t):
 		return false   # (a lake or a river well inland)
 	return not town_stop(sb).is_empty() or (not GameWorldGen.in_home(t.x, t.y) and not strait_ends(sb).is_empty())   # (no strait lies near the home map)
 
@@ -782,6 +805,10 @@ static func hint(sb: GameSandbox) -> String:
 			_look_for_docks(d, sb.heir)
 			if not (_docks[1] as Array).is_empty():
 				return ""   # (the harbours round here are still being looked for)
+			if _by_the_sea(d, sb.heir):
+				for t in _towns_by(sb.heir.x, sb.heir.y):   # (those `town_stop` asks for: a far town may have come in since the docks were listed)
+					if not _look_ahead(d, str(t["id"]), t["at"]):
+						return ""
 		var line := ""
 		if aboard(d):
 			line = text("hint_aboard", {"ship": ship_name(d)})

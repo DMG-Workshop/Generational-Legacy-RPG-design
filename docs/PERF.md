@@ -92,7 +92,7 @@ The usual frame costs the same or a little more: the work is spread over it, not
 - **The dots of the way** were placed in 2.5D for tiles far off the screen.
 - **A chunk outrun**: a margin chunk is now judged by where the view will be, and gets up to three times `fill_ms` as it nears. What the screen shows
   is still filled whole, whatever it takes: never a hole.
-- **A town's harbour** (up to 120 ms, once a town) asks for its land `DOCK_LOOKS` tiles a frame first.
+- **A town's harbour** (up to 120 ms, once a town) is searched for `DOCK_LOOKS` looks a frame (all of the search since "The last named pauses" below).
 
 - **Who is out of doors** (`GameVillagers.walkers_near`) worked out every house's people and their jobs at each asking. They are kept now
   (`_household`): one asking in Hearthmere takes 0.3 ms where it took 3.4. A town's alarm (`GameTownAlarm`) asks the same list, at most one time in
@@ -113,6 +113,31 @@ The usual frame costs the same or a little more: the work is spread over it, not
 - **The ground beyond the screen** took its whole share of a frame whatever else the frame had done. It gets what is left of it (`TileView.left_of`, never
   less than `LEAST`), and in 2.5D the share is 8 ms where it was 14 (`world3d.json` `build_ms`): no chunk came late to the screen in any run.
 - What is left: the first time the heir comes to a water's edge it is told whether it is a lake or the sea (`GameSeaLanes.water_body`), about 30 ms, once a shore.
+
+**The last named pauses** (the same way, 35 seconds, 2,100 frames; before and after run side by side, three pairs, on a machine with much other work, so
+every figure is higher than in the tables above; ms a frame):
+
+| View | | Median | p95 | p99 | Worst |
+|---|---|---|---|---|---|
+| From above | before | 21.7, 20.9, 18.8 | 35, 36, 30 | 43, 48, 36 | 118, 131, 90 |
+| | after | 21.6, 20.9, 18.7 | 36, 33, 30 | 46, 40, 40 | 89, 79, 90 |
+| 2.5D | before | 19.5, 18.8, 17.5 | 31, 30, 27 | 45, 41, 38 | 119, 103, 113 |
+| | after | 18.5, 16.5, 14.8 | 29, 25, 23 | 37, 31, 28 | 51, 54, 42 |
+
+- **2.5D: a chunk came on the screen unread** (frames 163, 164, 272, 273, 386: 60 to 106 ms). The margin was read nearest the middle first, but what is kept
+  is a square and what the screen shows a diamond in it, so much of the time went to corners never seen while the chunk ahead had not been begun; then its
+  ground was made at once and its trees with `screen_ms` (90) to spend. The margin is now read by when it will be seen (`World3DView.due_in`: on the way
+  the view is going, or aside). One due within `SOON` tiles gets up to three times `build_ms`, and a chunk or two that is outrun all the same has its ground at
+  once and its trees over a few frames (`EDGE`). With nothing due for `FAR_OFF` tiles a frame gives the margin its least. None of these frames is among the ten longest now.
+- **The harbour of a town by the water** (2.5D frame 183, 68 to 113 ms; from above frame 626, 90 to 131, where it was asked while drawing). Only the first looks
+  were spread; the walk to the water's edge and the way out to the open sea came in one go. And the towns near were listed for the tile a part of the
+  world was entered by, so one could be missed and its harbour then searched whole for the place line. The whole search is cut up now
+  (`GameSeaLanes.HarbourSearch`, `OutSearch`): the same harbours (64 places on four seeds compared with the old search), known some 20 to 35 frames after they are first asked for.
+- **From above at (292, 253)** (frame 1286, 79 to 87 ms) is 45 or less, with both the harbours' search cut up and a pane made to wait
+  a frame when its turn falls on a step (`_pane_held`); how much each gave was not measured apart. What was found left there
+  is the pictures of a town's walls, begun as it comes near (about 11 ms once).
+- What is left: from above, a chunk filled as a town comes into view (frame 609, 43 to 95 ms before and up to 89 after, and once 90 ms at frame 1990); in 2.5D 40 to 54 ms
+  now and then, where a step, a chunk built and what stands in a town fall in one frame.
 
 `tests/test_game_gallop.gd` holds these in counts, not in time: reads a frame, cells a frame, looks a frame, no blank tile in the minimap on a ride, and
 the same creatures, ways and harbours as when done in one go.
