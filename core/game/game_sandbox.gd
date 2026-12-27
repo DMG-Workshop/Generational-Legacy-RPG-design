@@ -156,6 +156,9 @@ func place_line() -> String:
 		var who := GamePeople.near(space, heir.x, heir.y)
 		if not who.is_empty() and heir != GameInterior.entry():
 			return GamePeople.text("near", {"name": str(who["name"])})
+		var kin := GameFamilyHome.beside(d, space, heir)
+		if not kin.is_empty():
+			return GamePeople.text("near", {"name": str(kin["job"])})
 		var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y) if GameDungeons.is_dungeon(space) else {}
 		if not trap.is_empty():
 			return GameDungeons.text("disarm_hint", {"trap": str(GameDungeons.data()["traps"][str(trap["kind"])]["name"]), "pct": roundi(GameDungeons.disarm_chance(d, str(trap["kind"])) * 100.0)})
@@ -875,6 +878,11 @@ func use() -> Dictionary:
 			var rested := GameGoal.home_rest(self)   # the family house's bedroom: use it to rest (the guided start teaches it)
 			if not rested.is_empty():
 				return rested
+			var kin := GameFamilyHome.beside(d, space, heir)   # one of the heir's own family, at home
+			if not kin.is_empty():
+				var kt := GameFamilyHome.talk(d, kin, GameDay.hour(d))
+				log.append({"kind": "talk", "text": str(kt["text"])})
+				return kt
 			var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y)   # a noticed trap beside the heir comes first
 			if not trap.is_empty():
 				return disarm(str(trap["id"]))
@@ -1211,6 +1219,8 @@ func step(ticks: int = 1) -> void:
 		tick += 1
 		for line in GameFieldSpells.tick(d):
 			log.append({"kind": "spell", "text": str(line)})
+		if tick % GameFamilyHome.NOTE_TICKS == 0:
+			GameFamilyHome.note(self)   # (home, or away from it: the family speaks of a long absence)
 		if space != "world":
 			if realm_here() != "":
 				_realm_tick()
