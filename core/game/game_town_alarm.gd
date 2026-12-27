@@ -222,6 +222,22 @@ static func _look(c: Dictionary) -> void:
 		_notice(c, s[1], s[2], "")
 	for s in scared:
 		_frighten(c, s[0], s[1])
+		_fetch(c, s[0], s[1])
+
+
+## Somebody frightened fetches the guards: the nearest within `call` comes, though none has seen the creature, when none is after it yet.
+static func _fetch(c: Dictionary, w: Dictionary, a: Dictionary) -> void:
+	var d: GameDynasty = c["d"]
+	var f: Dictionary = _of(d)["foes"].get(int(a["uid"]), {})
+	if _past(c["town"], _at(a)) > _g("care") or str(f.get("state", "")) in ["driven", "feared"] or (str(f.get("state", "")) == "left" and int(f["t"]) < _g("again_ticks")) or not _out(d, int(a["uid"])).is_empty():
+		return
+	var best := {}
+	for o in c["all"]:
+		if is_guard(o) and not o.has("alarm") and not _hurt(c, str(o["id"])) and not _is_away(d, str(o["id"])) and _at(o).distance_to(_at(w)) <= _g("call") and _free(c, o) \
+				and (best.is_empty() or _at(o).distance_to(_at(w)) < _at(best).distance_to(_at(w))):
+			best = o
+	if not best.is_empty():
+		_notice(c, best, a, str(w["id"]))
 
 
 ## What a guard sees: a shut gate has its spyhole and its wicket, so by night they look and go out through it as by day (the people do not).
