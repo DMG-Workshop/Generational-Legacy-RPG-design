@@ -169,10 +169,21 @@ func test_clicks() -> void:
 	# a double click on the heir uses (nothing to use here, and it says so)
 	_click(map, centre, true)
 	ok(map.last_line == GameBuild.text("nothing_to_use") or map.last_line != "", "a double click on the heir is Use")
-	# a double click on something out of reach walks there and uses it on arrival
+	# a double click on a creature out of reach goes after it, to fight it
 	sb.creatures = [GameBehaviour.new_agent(1, "wolf", float(sb.heir.x) + 0.5, float(sb.heir.y) - 4.5, 1.0)]
 	_click(map, on_wolf, true)
+	ok(not map._use_when_there and not sb.route.is_empty() and int(sb.prey["named"]["uid"]) == 1, "a double click on a creature out of reach goes after it")
+	map._tap(centre + Vector2(0.0, -3.0 * cell) - Vector2(0, map.BAR), area)
+	ok(sb.prey.is_empty(), "and a click elsewhere gives it up")
+	# a double click on something else out of reach walks there and uses it on arrival
+	sb.creatures = []
+	sb.cancel_walk()
+	sb.d.party.members = [{"id": "squire", "name": "Wren"}]
+	sb.companions = [{"id": "squire", "x": float(sb.heir.x) + 0.5, "z": float(sb.heir.y) - 4.5}]
+	_click(map, on_wolf, true)
 	ok(map._use_when_there and not sb.route.is_empty(), "a double click on something out of reach walks toward it, to use it when there")
+	sb.companions = []
+	sb.d.party.members = []
 	map._tap(centre + Vector2(0.0, -3.0 * cell) - Vector2(0, map.BAR), area)
 	ok(not map._use_when_there, "and a new click anywhere cancels the use")
 	app.queue_free()
