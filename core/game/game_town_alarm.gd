@@ -105,7 +105,7 @@ static func _past(town: Dictionary, p: Vector2) -> float:
 
 ## Whether a raid on the home, or a host before a town, is being met before the heir's eyes: it comes first.
 static func gives_way(sb: GameSandbox) -> bool:
-	return str(sb.standoff.get("phase", "posts")) != "posts"
+	return str(sb.standoff.get("phase", "posts")) not in ["posts", "none"]   # ("none": a raid waits for its answer, and nobody is out meeting it)
 
 
 # ---------------------------------------------------------------- the tick
@@ -204,7 +204,7 @@ static func _look(c: Dictionary) -> void:
 				if _past(town, _at(a)) > _g("care") or str(f.get("state", "")) in ["driven", "feared"] or (str(f.get("state", "")) == "left" and int(f["t"]) < calm):
 					continue
 				var far := p.distance_to(_at(a))
-				if far <= best_d and (_sees(c, p, _at(a)) or _from_gate(c, w, _at(a))):
+				if far <= best_d and (_guard_sees(c, p, _at(a)) or _from_gate(c, w, _at(a))):
 					best_d = far
 					best = a
 			if not best.is_empty():
@@ -224,12 +224,17 @@ static func _look(c: Dictionary) -> void:
 		_frighten(c, s[0], s[1])
 
 
-## A guard at an open gate looks out through it, not only from where they stand beside it.
+## What a guard sees: a shut gate has its spyhole and its wicket, so by night they look and go out through it as by day (the people do not).
+static func _guard_sees(c: Dictionary, from: Vector2, to: Vector2) -> bool:
+	return GameWalls.line_clear(from, to, false, 0.25, Callable(), (c["d"] as GameDynasty).built)
+
+
+## A guard at a gate looks out through it, open or shut, not only from where they stand beside it.
 static func _from_gate(c: Dictionary, w: Dictionary, at: Vector2) -> bool:
 	for g in GameWalls.gates(str(w["place"])) if str(w.get("gate", "")) != "" else []:
 		if str(g["id"]) == str(w["gate"]):
 			var mid: Vector2i = g["centre"]
-			return not (bool(c["shut"]) and GameWalls.shuts(mid.x, mid.y)) and _sees(c, Vector2(mid) + Vector2(0.5, 0.5), at)
+			return _guard_sees(c, Vector2(mid) + Vector2(0.5, 0.5), at)
 	return false
 
 
@@ -356,6 +361,9 @@ static func _foes(c: Dictionary) -> void:
 		else:
 			f["x"] = float(a["x"])
 			f["z"] = float(a["z"])
+			if str(f["state"]) == "feared" and float(f["t"]) * float(GameSandbox.setting("tick_seconds")) >= _f("hurt_seconds"):
+				f["state"] = "left"   # (those it beat back have healed: they may try it again)
+				f["t"] = int(_g("again_ticks"))
 			if str(f["state"]) == "seen" and _out(c["d"], uid).is_empty():
 				f["state"] = "left"
 				f["t"] = 0
@@ -465,7 +473,7 @@ static func _guard(c: Dictionary, w: Dictionary) -> void:
 		"chase":
 			if not live or int(w["t"]) >= int(_g("chase_ticks")) or _past(al["town"], _at(f)) > _g("leash") or _past(al["town"], _at(w)) > _g("leash"):
 				_state(w, "back")
-			elif _at(w).distance_to(_at(f)) <= _g("touch") and _sees(c, _at(w), _at(f)):
+			elif _at(w).distance_to(_at(f)) <= _g("touch") and _guard_sees(c, _at(w), _at(f)):
 				_state(w, "fight")
 				_face(w, _at(f))
 				if str(f["state"]) != "fight":
@@ -473,7 +481,7 @@ static func _guard(c: Dictionary, w: Dictionary) -> void:
 					f["n"] = 0
 			else:
 				var was := _at(w)
-				_go(c, w, _at(f), minf(_g("run"), maxf(0.0, was.distance_to(_at(f)) - 0.9)), bool(c["shut"]))
+				_go(c, w, _at(f), minf(_g("run"), maxf(0.0, was.distance_to(_at(f)) - 0.9)), false)
 				_step_on(w, was)
 		"fight":
 			if not live or str(f["state"]) != "fight":

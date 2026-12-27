@@ -129,7 +129,7 @@ func test_core(view: String) -> void:
 	var met: Array = GameEvents._build_foes(d, GameEvents.event_def("raid_thieves")["choices"][1]["outcomes"]["always"]["fight"])
 	ok(int(met[0]["level"]) == level and str(met[0]["id"]) == str(all[0]["id"]), "and the fight's own foes are of that level")
 	var acts := sb.thing_actions(GameHomeGuard.named(sb, all[0])).map(func(x): return x["id"])
-	ok(acts == ["stand", "walk"], "the menu offers to stand with the guards and to walk there, never a fight or taming (%s)" % str(acts))
+	ok(acts == ["attack", "stand", "walk"], "the menu offers to set on them, to stand with the guards and to walk there, never taming (%s)" % str(acts))
 
 
 func test_pointer(view: String, turn: int) -> void:
@@ -163,8 +163,10 @@ func test_pointer(view: String, turn: int) -> void:
 		scr._hover_raider()
 		ok(str(scr._hover.get("uid", "")) == str(got["uid"]), "%s: the mouse resting on it finds it (%s)" % [tag, str(scr._hover)])
 		scr._double_click(p, area())
+		ok(not sb.route.is_empty() and str(sb.prey.get("named", {}).get("uid", "")) == str(got["uid"]) and maxi(absi(sb.route.back().x - floori(float(got["x"]))), absi(sb.route.back().y - floori(float(got["z"])))) <= 1, "%s: a double click goes after it (%s)" % [tag, scr.last_line])
+		scr._stand_with_guards()
 		var g := GameHomeGuard.nearest_guard(sb)
-		ok(not sb.route.is_empty() and maxi(absi(sb.route.back().x - g.x), absi(sb.route.back().y - g.y)) == 1 or maxi(absi(sb.heir.x - g.x), absi(sb.heir.y - g.y)) <= 1, "%s: a double click walks to the guards" % tag)
+		ok(sb.prey.is_empty() and (not sb.route.is_empty() and maxi(absi(sb.route.back().x - g.x), absi(sb.route.back().y - g.y)) == 1 or maxi(absi(sb.heir.x - g.x), absi(sb.heir.y - g.y)) <= 1), "%s: standing with the guards walks to them instead" % tag)
 		sb.cancel_walk()
 	ok(picked.size() >= 1, "%s: raiders were picked (%d)" % [tag, picked.size()])
 	ok(scr._raider_at(Vector2(4, 4), area()).is_empty(), "%s: none in an empty corner" % tag)
@@ -179,7 +181,8 @@ func test_touch(view: String) -> void:
 	scr._name_tag = {}
 	scr._tap(middle(a, view), area())
 	ok(str(scr._name_tag.get("text", "")).begins_with("Road Bandit  Lv "), "%s: a tap on a touch screen names it too" % view)
-	ok(not scr.sb.route.is_empty(), "%s: and walks there, as a tap on any creature does" % view)
+	ok(not scr.sb.route.is_empty(), "%s: and goes after it, as a tap on any creature does" % view)
+	ok(not scr.sb.prey.is_empty(), "%s: to fight it" % view)
 	scr.sb.cancel_walk()
 	UiSettings.force_touch = 0
 
