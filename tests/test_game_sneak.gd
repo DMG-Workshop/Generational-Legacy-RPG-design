@@ -143,6 +143,8 @@ func test_look() -> void:
 	ok(not GameSneak.clear(d, a, a + Vector2(4, 4), false), "no look goes between two walls that meet at a corner")
 	d.built.clear()
 	# trees and rocks, high ground: every kind of answer comes up in the wilds, and the same both when it is asked again
+	var kept := {}   # (what is remembered of the tiles changes no answer)
+	var felled := false
 	var stopped := 0
 	var through := 0
 	var one_ok := 0
@@ -162,6 +164,15 @@ func test_look() -> void:
 		if not flat:
 			continue
 		var c := GameSneak.clear(d, p, q, false)
+		ok(GameSneak.clear(d, p, q, false, kept) == c and GameSneak.clear(d, p, q, false, kept) == c, "asked with the tiles remembered, the answer is the same")
+		if trees == 2 and not felled:   # one of the two is felled: the look goes through, remembered or not
+			felled = true
+			for x in range(1, 6):
+				if str((GameWorldGen.tile(d, floori(p.x) + x, floori(p.y))["node"] as Dictionary).get("kind", "")) in ["oak_tree", "yew_tree"]:
+					d.felled[GameWoods.key(floori(p.x) + x, floori(p.y))] = float(d.world.year)
+					break
+			ok(GameSneak.clear(d, p, q, false, kept) and GameSneak.clear(d, p, q, false), "a felled tree hides nobody any more")
+			d.felled.clear()
 		if trees >= int(GameSneak.data()["sight"]["cover_tiles"]):
 			stopped += 1
 			ok(not c, "%d trees between them hide the heir" % trees)
@@ -169,6 +180,7 @@ func test_look() -> void:
 			through += 1
 			one_ok += 1 if trees == 1 else 0
 			ok(c, "%d trees do not" % trees)
+	ok(felled, "two trees stood in a row to fell one of")
 	ok(stopped > 0 and through > 0 and one_ok > 0, "the wood has all of these (%d hidden, %d not, %d past one tree)" % [stopped, through, one_ok])
 	var hill := false
 	for i in 4000:

@@ -3,7 +3,7 @@
 ## or rocks, high ground). GameBehaviour does the rest from `view`: a short alert before the charge, a search where it last saw them. A heir
 ## who sneaks (`toggle`) is slower and is noticed from nearer, nearer still at night, in bad weather, among trees and from behind.
 ## One set on before it has noticed begins the fight off its guard (`surprise`). The guards of a landmark notice a heir who sneaks
-## from nearer too (`scale`). Everything is runtime state of the GameSandbox (`sneaking`, `sight_memo`, the agents' own keys): nothing is
+## from nearer too (`scale`). Everything is runtime state of the GameSandbox (`sneaking`, `sight_memo`, `sight_land`, the agents' own keys): nothing is
 ## saved, no die is drawn, and the autopilot, dungeons, mines and realms never ask.
 ## Run: godot --headless --path . -s res://tests/test_game_sneak.gd
 class_name GameSneak
@@ -11,6 +11,8 @@ extends RefCounted
 
 const PATH := "res://data/world/sneak.json"
 const MEMO_MOST := 64
+const LAND_MOST := 1024     # tiles kept in `sight_land` before it starts afresh
+const LAND_TICKS := 240     # and it starts afresh this often anyway (a town founded or grown changes its ground)
 
 static var _cache: Dictionary = {}
 
@@ -32,13 +34,14 @@ static func text(key: String, vals: Dictionary = {}) -> String:
 # ---------------------------------------------------------------- what hides the heir
 
 ## Whether nothing on the ground hides `b` from `a` (points in tiles; `shut`: the gates are shut). At most a look's length of tiles is asked.
-static func clear(d: GameDynasty, a: Vector2, b: Vector2, shut: bool) -> bool:
+## `land` keeps what was found of each tile (`_land`) for the next look: the same tiles are asked again and again.
+static func clear(d: GameDynasty, a: Vector2, b: Vector2, shut: bool, land: Dictionary = {}) -> bool:
 	var set: Dictionary = data()["sight"]
 	var from := Vector2i(floori(a.x), floori(a.y))
 	var to := Vector2i(floori(b.x), floori(b.y))
 	var n := maxi(1, ceili(a.distance_to(b) / float(set["step"])))
-	var low := float(GameWorldGen.height_at(d.seed_value, from.x, from.y))
-	var high := float(GameWorldGen.height_at(d.seed_value, to.x, to.y))
+	var low := float(_land(d, from.x, from.y, land)[0])
+	var high := float(_land(d, to.x, to.y, land)[0])
 	var left := int(set["cover_tiles"])
 	var last := from
 	for i in range(1, n):
@@ -52,10 +55,9 @@ static func clear(d: GameDynasty, a: Vector2, b: Vector2, shut: bool) -> bool:
 		last = t
 		if _wall(d, t.x, t.y, shut):
 			return false
-		var g := GameWorldGen.tile(d, t.x, t.y)
-		if float(g["height"]) > lerpf(low, high, k) + float(set["rise"]):
+		if float(_land(d, t.x, t.y, land)[0]) > lerpf(low, high, k) + float(set["rise"]):
 			return false
-		if _covers(d, t.x, t.y, g):
+		if _covers(d, t.x, t.y, land):
 			left -= 1
 			if left <= 0:
 				return false
@@ -66,9 +68,20 @@ static func _wall(d: GameDynasty, x: int, z: int, shut: bool) -> bool:
 	return GameReach.tile_stops(x, z, "sight", shut) or GameWalls.built_stops(d.built, x, z)
 
 
-## Whether a tile has a standing tree or a rock on it.
-static func _covers(d: GameDynasty, x: int, z: int, tile: Dictionary) -> bool:
-	return str((tile["node"] as Dictionary).get("kind", "")) in data()["sight"]["cover"] and not GameWoods.is_down(d, x, z)
+## What never changes of a tile: [its height, whether a tree or a rock grows there].
+static func _land(d: GameDynasty, x: int, z: int, land: Dictionary) -> Array:
+	var key := Vector2i(x, z)
+	var had: Array = land.get(key, [])
+	if had.is_empty():
+		var g := GameWorldGen.tile(d, x, z)
+		had = [int(g["height"]), str((g["node"] as Dictionary).get("kind", "")) in data()["sight"]["cover"]]
+		land[key] = had
+	return had
+
+
+## Whether a tile has a standing tree or a rock on it (a felled tree hides nobody: asked each time).
+static func _covers(d: GameDynasty, x: int, z: int, land: Dictionary) -> bool:
+	return bool(_land(d, x, z, land)[1]) and not GameWoods.is_down(d, x, z)
 
 
 ## `clear` for a creature of the sandbox, worked out again only when it or the heir has come to another tile.
@@ -81,7 +94,7 @@ static func sees(sb: GameSandbox, a: Dictionary, to: Vector2, shut: bool) -> boo
 	if sb.sight_memo.size() >= MEMO_MOST:
 		sb.sight_memo.clear()
 	sb.sight_looks += 1
-	var ok := clear(sb.d, from, to, shut)
+	var ok := clear(sb.d, from, to, shut, sb.sight_land)
 	sb.sight_memo[a["uid"]] = [key, ok]
 	return ok
 
@@ -101,7 +114,7 @@ static func mult(sb: GameSandbox) -> float:
 	var trees := 0
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
-			if (dx != 0 or dz != 0) and _covers(d, sb.heir.x + dx, sb.heir.y + dz, GameWorldGen.tile(d, sb.heir.x + dx, sb.heir.y + dz)):
+			if (dx != 0 or dz != 0) and _covers(d, sb.heir.x + dx, sb.heir.y + dz, sb.sight_land):
 				trees += 1
 	if trees >= int(_s("trees_needed")):
 		m *= _s("trees")
@@ -212,6 +225,8 @@ static func pace(sb: GameSandbox) -> float:
 
 ## Each tick, before anything moves: getting on a mount, a boat, a stair or through a door ends it.
 static func mind(sb: GameSandbox) -> void:
+	if sb.sight_land.size() > LAND_MOST or sb.tick % LAND_TICKS == 0:
+		sb.sight_land.clear()
 	if sb.sneaking and why_not(sb) != "":
 		sb.sneaking = false
 

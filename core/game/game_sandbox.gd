@@ -22,6 +22,7 @@ var dead_inside: Array = []        # those of the raised dead who came into the 
 var dead_along := false            # the heir has left the ground of the town that minds the dead (GameDeadWalk.note)
 var sneaking := false              # the heir keeps low (GameSneak); runtime only, never saved
 var sight_memo: Dictionary = {}    # a creature's uid -> its last look at the heir (GameSneak.sees); runtime only
+var sight_land: Dictionary = {}    # a tile -> what of it can hide somebody (GameSneak._land); runtime only
 var sight_looks := 0               # how many looks have been worked out (tests: the work of a step)
 var tick := 0
 var next_uid := 1
