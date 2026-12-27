@@ -38,8 +38,9 @@ func _ready() -> void:
 	rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(rb)
 	top.add_child(Kit.button("Back", func(): queue_free(), Vector2(100, 34)))
-	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
-	v.add_child(Kit.label("%s%s" % [GameProduct.text("full_name"), ("  v" + ver) if ver != "" else ""], 17, Kit.TEXT))
+	var ver := Kit.label("%s  v%s" % [GameProduct.text("full_name"), GameVersion.text()], 17, Kit.TEXT)
+	ver.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(ver)
 	for line in MenuKit.data()["about"]["lines"]:
 		var l := Kit.label(GameProduct.fill(str(line)), 14, Kit.dim())
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

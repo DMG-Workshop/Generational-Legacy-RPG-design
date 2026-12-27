@@ -437,6 +437,18 @@ func test_thanks_once() -> void:
 	ok(kinds.size() == 2, "sometimes coin, sometimes something to eat")
 
 
+## The heir's own family at home (GameFamilyHome) stand in the town but are no townspeople: no thanks, no grudge, no amends of theirs.
+func test_own_family() -> void:
+	for k in ["beast", "fled"]:
+		var d := _fresh()
+		d.walked = true
+		var kin := _who(GameFamilyHome.ID + "7")
+		M.note(d, TOWN, k, "wolf", [kin["id"], "x:0"])
+		ok(M.say(d, _who("x:0"), 0) != {}, "a townsperson speaks of it (%s)" % k)
+		ok(M.say(d, kin, 0) == {} and M.thank(d, kin) == "" and M.talk_choices(d, kin).is_empty() and M.person_lines(d, kin).is_empty(), "one of the heir's own does not (%s)" % k)
+		ok(M.call_line(d, kin, 1) == "" and M.call_percent(d, kin, 12) == 12, "nor calls out about it (%s)" % k)
+
+
 func test_amends() -> void:
 	var d := _fresh()
 	var who: Dictionary = _people()[0]

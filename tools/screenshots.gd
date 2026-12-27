@@ -66,6 +66,10 @@ const SHOTS := [
 	["battle_town", DESKTOP, false, "battle:kingshold"],
 	["battle_swamp", DESKTOP, false, "battle:mirefen"],
 	["town", DESKTOP, false, "town"],
+	["family_yard", DESKTOP, false, "family:yard"],
+	["family_yard_25d", DESKTOP, false, "world25d_family:yard"],
+	["family_inside", DESKTOP, false, "family:inside"],
+	["family_inside_25d", DESKTOP, false, "world25d_family:inside"],
 	["river", DESKTOP, false, "river"],
 	["lake", DESKTOP, false, "lake"],
 	["gate", DESKTOP, false, "gate"],
@@ -123,6 +127,12 @@ const SHOTS := [
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["family_roof", DESKTOP, false, "family:roof"],
+	["family_roof_25d", DESKTOP, false, "world25d_family:roof"],
+	["family_night", DESKTOP, false, "family:night"],
+	["family_night_25d", DESKTOP, false, "world25d_family:night"],
+	["family_abed", DESKTOP, false, "family:abed"],
+	["family_abed_25d", DESKTOP, false, "world25d_family:abed"],
 	["ring", DESKTOP, false, "ring"],
 	["kingdom_phone", PHONE, true, "held:kingdom"],
 	["settle_offer_phone", PHONE, true, "settle:offer"],
@@ -212,6 +222,7 @@ const LOOK_SHOTS := [
 	["menu_title_new", DESKTOP, false, "title_new"],
 	["menu_title_phone", PHONE, true, "title"],
 	["menu_options_access", DESKTOP, false, "options:access"],
+	["menu_options_graphics", DESKTOP, false, "options:graphics"],
 	["menu_options_phone", PHONE, true, "options:sound"],
 	["battle_boss", DESKTOP, false, "boss:hollow_king"],
 	["battle_elite", DESKTOP, false, "elite:wolf"],
@@ -705,6 +716,9 @@ func _screen(what: String) -> void:
 	if what.begins_with("interior:"):
 		await _interior(what)
 		return
+	if what.begins_with("family:") or what.begins_with("world25d_family:"):   # the heir's family about their house by day, in its rooms at supper, or (look-only) abed there (`night`), or seen under its lifted roof at noon (`roof`) and by night (`abed`)
+		await _family(what.get_slice(":", 1))
+		return
 	if what.begins_with("waygate_"):   # (look-only) a waygate: show=waygate_lit, waygate_ruined, waygate_night, waygate_panel or waygate_realm
 		await _waygate(what)
 		return
@@ -889,6 +903,7 @@ func _screen(what: String) -> void:
 					app.current.last_line = line
 					await _frames(2)
 		"report":
+			GameErrorFile.clear()   # what this machine's own runs wrote down is not in the picture
 			app.open_menu()
 			app.open_report()
 		"death":   # (look-only) the death summary shown before the succession: a slain heir with a house, an heirloom and a title
@@ -1781,6 +1796,58 @@ func _send_beasts() -> void:
 		e["age"] = GameRanch.egg_years(e) + float(GameRanch.size_of(str(pair[0]))["young"]) + 0.5
 		e["stage"] = GameRanch.stage_at(e, float(e["age"]))
 		GameCreatureAllies.set_follow(d, int(e["id"]), true)
+
+
+## The heir's family at home (GameFamilyHome): a spouse, a child of every size, and a twin of the heir's who stands by the house.
+func _family(where: String) -> void:
+	d.heir.age = 45.0
+	GameFamilyDrama.begin(d)
+	d.heir.children = d.heir.children.slice(0, 1)
+	var ages := [16, 11, 6, 1]
+	while d.heir.children.size() < ages.size():
+		var c := GameHeir.new()
+		c.id = 900 + d.heir.children.size()
+		c.name = ["Mira", "Corin", "Wynn", "Odo"][d.heir.children.size()]
+		c.surname = d.dynasty_name
+		c.race_id = d.heir.race_id
+		c.class_id = ["ranger", "mage", "warrior", "cleric"][d.heir.children.size()]
+		c.parent_names = [d.heir.name, d.heir.spouse.name]
+		d.heir.children.append(c)
+	d.bloodline["drama"].erase("kids")
+	GameFamilyDrama.note_children(d)
+	for i in ages.size():
+		d.bloodline["drama"]["kids"][i]["born"] = floori(d.world.year) - ages[i]
+	d.bloodline["kin"] = [{"name": "Bram " + d.dynasty_name, "race_id": d.heir.race_id, "class_id": "rogue", "gen": d.gen, "role": "twin"}]
+	d.world.visit("hearthmere")
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	var hour: float = {"yard": 10.6, "inside": 18.5, "roof": 12.5, "night": 23.0, "abed": 23.0}[where]
+	d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(hour / 24.0 - float(GameDay.setting("start_phase")), 1.0)
+	d.clock_carry = 0.0
+	while not GameFamilyHome.warm(d):
+		pass
+	scr.sb.creatures.clear()
+	scr.sb.companions = []
+	var door: Vector2i = GameFamilyHome.house()["door"]
+	scr.sb.heir = door
+	if where in ["inside", "night"]:
+		scr.sb.use()
+		scr.sb.heir = GameInterior.entry() + Vector2i(0, 1)
+		scr.zoom = 2.5
+	elif where == "yard":
+		scr.sb.heir = door + Vector2i(7, 1)
+		scr.zoom = 1.6
+	scr._greet_wait = INF
+	scr._warm_figures()
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	scr._refresh_panes()
+	scr.queue_redraw()
+	await _frames(2)
+	scr.overlay.queue_redraw()
+	await _frames(2)
 
 
 ## The inside of a town building (`interior:<town>/<service>`): the heir at the way out, the person who works there across the floor, both as

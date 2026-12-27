@@ -8,6 +8,7 @@ const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Clipboard := preload("res://ui/play/clipboard.gd")
 const FilePicker := preload("res://ui/play/file_picker.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const WindowMode := preload("res://ui/play/window_mode.gd")
 const Sound := preload("res://ui/play/sound.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
@@ -23,6 +24,7 @@ var note: Label
 var pages := {}        # tab id -> the page of that tab (all built once; one shows)
 var tab_row: HFlowContainer
 var tab := ""
+var window_row: HBoxContainer   # Windowed / Full screen (null on a phone or the web)
 
 
 func _ready() -> void:
@@ -184,6 +186,15 @@ func _ready() -> void:
 		var view_id: String = vid
 		_choice(vrow, GraphicsSettings.world_view_name(view_id), view_id == GraphicsSettings.world_view(), func(): app.set_world_view(view_id))
 	pg_gfx.add_child(_why(GraphicsSettings.world_view_about(GraphicsSettings.world_view())))
+	if WindowMode.available():
+		var wtext: Dictionary = GraphicsSettings.data()["window"]
+		pg_gfx.add_child(Kit.label(str(wtext["label"]), 17, Kit.ACCENT))
+		window_row = HBoxContainer.new()
+		window_row.name = "WindowRow"
+		window_row.add_theme_constant_override("separation", 8)
+		pg_gfx.add_child(window_row)
+		refresh_window()
+		pg_gfx.add_child(_why(GameText.fill_keys(str(wtext["about"]))))
 
 	var pg_sound: VBoxContainer = pages["sound"]
 	var stext: Dictionary = Sound.data()["text"]
@@ -271,6 +282,24 @@ func _ready() -> void:
 		pages["general"].add_child(_why("The fight is saved as you go: closing the game now reopens it where you left off."))
 	v.add_child(note)
 	_select(last_tab if pages.has(last_tab) else str(MenuKit.rows("options")[0]["id"]), false)
+
+
+## The Window row as the window is now; a focus on it stays, on the one in use.
+func refresh_window() -> void:
+	if window_row == null:
+		return
+	var full := WindowMode.is_full(get_window())
+	if window_row.get_child_count() > 0 and bool(window_row.get_meta("full")) == full:
+		return
+	var owner := get_viewport().gui_get_focus_owner()
+	var held := owner != null and window_row.is_ancestor_of(owner)
+	window_row.set_meta("full", full)
+	Kit.clear(window_row)
+	var names: Dictionary = GraphicsSettings.data()["window"]["names"]
+	_choice(window_row, str(names["windowed"]), not full, func(): app.set_fullscreen(false))
+	_choice(window_row, str(names["fullscreen"]), full, func(): app.set_fullscreen(true))
+	if held:
+		(window_row.get_child(1 if full else 0) as Control).grab_focus()
 
 
 func _why(text: String) -> Label:

@@ -174,6 +174,8 @@ static func _there(al: Dictionary, uid: int, id: String) -> Array:
 	var ran: Array = []
 	var went: Array = []
 	for r in (al["who"] as Dictionary).values():
+		if GameFamilyHome.is_kin(r):
+			continue
 		if r["role"] == "folk" and str(r.get("foe", "")) == id:
 			ran.append(r["id"])
 		elif r["role"] == "guard" and int(r.get("uid", -1)) == uid:
@@ -289,7 +291,7 @@ static func mind(d: GameDynasty, place: String, id: String) -> Dictionary:
 
 
 static func _mind_of(d: GameDynasty, who: Dictionary) -> Dictionary:
-	if d.town_memory.is_empty() or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)):
+	if d.town_memory.is_empty() or str(who.get("creature", "")) != "" or bool(who.get("asleep", false)) or GameFamilyHome.is_kin(who):   # (the heir's own family neither thank them nor want amends)
 		return {}
 	return mind(d, str(who.get("place", "")), str(who.get("id", "")))
 

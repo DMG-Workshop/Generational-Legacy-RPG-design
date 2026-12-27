@@ -1,6 +1,6 @@
 ## The error file (GameErrorFile): an error the game logs is appended to user://crash_errors.txt the moment it happens, with
 ## its time, kind and place; a session start is marked; the file is cut to its last half once it passes max_bytes and never
-## grows past it; and clear() removes it. Nothing is sent.
+## grows past it; a start puts the last run's lines aside, in place of the one before it; and clear() removes both. Nothing is sent.
 ## Run: godot --headless --path . -s res://tests/test_game_error_file.gd
 extends SceneTree
 
@@ -23,6 +23,7 @@ func _run() -> void:
 	GameErrorFile.clear()
 	test_writes()
 	test_trim()
+	test_runs()
 	test_clear()
 	GameErrorFile.max_bytes = 200000
 	GameErrorFile.clear()
@@ -59,7 +60,34 @@ func test_trim() -> void:
 	ok(first.substr(0, 4).is_valid_int() or first.begins_with("GDScript") or first.begins_with(" ") or first.begins_with("--- "), "the cut starts at a whole line")
 
 
+func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+## Each start begins a new file, so an old crash is never taken for the last run's.
+func test_runs() -> void:
+	GameErrorFile.clear()
+	ok(GameErrorFile.this_run().is_empty() and GameErrorFile.last_run().is_empty(), "with no file no run has lines")
+	_write(GameErrorFile.PATH, "--- session start A\nA ERROR: the bridge fell\n   at line 3\n")
+	ok(GameErrorFile.this_run() == ["--- session start A", "A ERROR: the bridge fell", "   at line 3"], "a run's lines, its start first: %s" % str(GameErrorFile.this_run()))
+	GameErrorFile.rotate()
+	ok(GameErrorFile.last_run().size() == 3 and GameErrorFile.this_run().is_empty(), "the next start puts them aside as the last run's")
+	_write(GameErrorFile.PATH, "--- session start B\n")
+	ok(GameErrorFile.this_run().is_empty(), "a run that wrote only its start has no lines")
+	GameErrorFile.rotate()
+	ok(GameErrorFile.last_run().is_empty(), "and the start after that one has forgotten the bridge")
+	_write(GameErrorFile.PATH, "--- session start A\nA ERROR: old\n--- session start B\nB ERROR: new\n")
+	GameErrorFile.rotate()
+	ok(GameErrorFile.last_run() == ["--- session start B", "B ERROR: new"], "of a file from before (every run in one) only the newest run counts")
+	GameErrorFile.rotate()
+	ok(GameErrorFile.last_run().is_empty(), "a run that left no file leaves nothing for the next")
+	_write(GameErrorFile.LAST_PATH, "x")
+
+
 func test_clear() -> void:
 	GameErrorFile.clear()
 	ok(not FileAccess.file_exists(GameErrorFile.PATH), "clear() removes the file")
+	ok(not FileAccess.file_exists(GameErrorFile.LAST_PATH), "and the last run's")
 	ok(GameErrorFile.text() == "", "an empty file reads as nothing")

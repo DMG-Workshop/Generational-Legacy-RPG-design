@@ -39,6 +39,7 @@ var hard: Dictionary = {}       # hard-mode options chosen at the founding (see 
 var creative: Dictionary = {}   # creative-mode switches chosen at the founding (see GameCreative); saved only when one is on
 var world_event: Dictionary = {}    # the war, famine or golden age running now, or the rest after one (see GameWorldEvents); saved only when not empty
 var trials: Dictionary = {}     # the family's trial state: quest steps done, legacy gains, the trial under way, tries and waits (see GameTrials); saved only when not empty
+var homecoming: Dictionary = {}   # when the heir was last at home with their family (see GameFamilyHome.note); saved only when not empty
 var smoke: Dictionary = {}      # the smoke pot's cloud now burning on the open world: {x, z, until (world_seconds)} (see GameSmoke); saved only while it burns
 var field_spells: Dictionary = {}   # what the heir's spells still do on the way: a light, a ward on wild creatures, a lit fire (see GameFieldSpells); saved only while something lasts
 var last_xp_line := ""          # the line a won fight of the open world left about its xp and band (runtime only; the sandbox's journal takes it)
@@ -1314,6 +1315,8 @@ func to_dict() -> Dictionary:
 		out["world_seconds"] = world_seconds
 	if not drops.is_empty():   # only while loot lies on the ground
 		out["drops"] = drops
+	if not homecoming.is_empty():   # only once an heir with a family has been home
+		out["homecoming"] = homecoming
 	if GameSmoke.active(self):   # only while a smoke pot's cloud burns
 		out["smoke"] = smoke
 	if not GameFieldSpells.to_state(self).is_empty():   # only while a spell of the heir's lasts
@@ -1475,6 +1478,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.rival_log = GameRivals.load_log(d.get("rival_log", {}))
 	g.world_event = GameWorldEvents.load_state(d.get("world_event", {}))
 	g.world_seconds = GameDay.load_seconds(d.get("world_seconds", 0.0))
+	g.homecoming = GameFamilyHome.load_homecoming(d.get("homecoming", {}))
 	g.smoke = GameSmoke.load_state(d.get("smoke", {}), g.world_seconds)
 	g.field_spells = GameFieldSpells.load_state(d.get("field_spells", {}), g.world_seconds, g.gen)
 	g.drops = GameDrops.load_list(d.get("drops", []))
