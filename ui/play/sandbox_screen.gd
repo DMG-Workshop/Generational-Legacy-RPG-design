@@ -31,6 +31,7 @@ const SpellPanel := preload("res://ui/play/spell_panel.gd")
 const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
 const TalkPanel := preload("res://ui/play/talk_panel.gd")
+const FamilyArt := preload("res://ui/play/family_art.gd")
 const PaneKit := preload("res://ui/play/pane_kit.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
 const StatusPane := preload("res://ui/play/status_pane.gd")
@@ -1825,8 +1826,20 @@ func _open_talk(r: Dictionary) -> void:
 	panel.who = r["who"]
 	panel.first = str(r.get("bare", ""))
 	panel.on_say = func(line: String): last_line = line
+	panel.on_done = _family_done
 	panel.set_meta("modal", true)
 	_add_pane(panel)
+
+
+## Something was done with one of the heir's family over the talk panel (a year of teaching, the house named to them ...): it is kept, as the
+## life screen keeps it.
+func _family_done() -> void:
+	_save()
+	if app.dynasty.state != "life" and is_instance_valid(app) and app.has_method("show_state"):   # (the year was the heir's last)
+		app.show_state()
+		return
+	_refresh_status()
+	queue_redraw()
 
 
 ## Up or down the stairs the heir stands at (`GameSandbox.climb`); the line says why not.
@@ -2496,6 +2509,15 @@ func _figures_3d_room() -> Array:
 		if tex != null:
 			out.append({"key": "person_%s" % pr.get("id", "%d,%d" % [t.x, t.y]), "tex": tex, "x": float(t.x) + 0.5, "z": float(t.y) + 0.5,
 				"h": fig_h * GameVillagers.scale_of(str(service["race"])), "flip": false, "tint": Color.WHITE})
+	for k in GameFamilyHome.indoors(d) if sb.space == GameGoal.house_space() else []:   # the heir's family at home
+		var ktex := _villager_tex(k)
+		if ktex == null:
+			continue
+		var kh := fig_h * float(k["scale"])
+		var lies: bool = k["asleep"]
+		out.append({"key": "r%s" % k["id"], "tex": ktex if lies else _shown(_villager_frames(k), ktex, "v%s" % k["id"], Vector2(k["cell"])), "x": k["x"], "z": k["z"], "h": kh * (0.9 if lies else 1.0),
+			"flip": not lies and _villager_flip(k, false), "tint": Color.WHITE, "lift": 0.05 if lies else 0.0, "lie": lies})
+		_bubble_pos[str(k["id"])] = Vector2(0, BAR) + view3d.project(k["x"], k["z"], view3d.stand_y(k["x"], k["z"]) + (0.4 if lies else kh))
 	var realm := sb.realm_here()
 	if realm != "":
 		for a in sb.denizens:
@@ -2655,9 +2677,10 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 	var at := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 	var lie_lift := float(World3DView.setting("residents")["lie_lift"])
 	var floor_lift := float(World3DView.setting("buildings")["floor_lift"])
-	for b in GameTown.in_rect(view3d.visible_tiles):
-		if view3d.building_alpha(b, at) >= 1.0:
+	for found in GameTown.in_rect(view3d.visible_tiles):
+		if view3d.building_alpha(found, at) >= 1.0:
 			continue
+		var b := GameFamilyHome.lived_in(d, found)
 		var who: Array = GameVillagers.residents(b)
 		for i in who.size():
 			var r: Dictionary = who[i]
@@ -2674,6 +2697,8 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 			if bool(sp["asleep"]):   # lying along the bed (two tiles long, a tile deep), head to the west
 				out.append({"key": key, "tex": tex, "x": bx + float(cellv.x) + 1.0, "z": bz + float(cellv.y) + 0.5, "h": fig_h * 0.9 * float(r["scale"]),
 					"flip": false, "tint": tint, "lift": lie_lift, "lie": true})
+				if r.has("look"):
+					_bubble_pos[str(r["id"])] = Vector2(0, BAR) + view3d.project(bx + float(cellv.x) + 1.0, bz + float(cellv.y) + 0.2, view3d.stand_y(bx + float(cellv.x) + 1.0, bz + float(cellv.y) + 0.5) + lie_lift)
 			else:
 				var fx := bx + float(cellv.x) + 0.5
 				var fz := bz + float(cellv.y) + 0.85
@@ -2809,6 +2834,8 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")), _tag_font().y + 4.0)
 	SneakArt.paint(c, sb, cell, func(x: float, z: float, tall: float, creature: bool) -> Vector2:
 		return origin + v.project(x, z, v.stand_y(x, z) + tall * World3DView.figure_scale("creature_scale" if creature else "person_scale")), _creature_at, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), _tag_font().y + 4.0, _tag_font().x + 1)
+	var heir_at := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+	FamilyArt.paint_names(c, app.dynasty, _bubble_pos, _bubbles, origin + v.project(heir_at.x, heir_at.y, v.stand_y(heir_at.x, heir_at.y)), cell)
 	_paint_bubbles(c)
 	if GameDungeons.is_dungeon(sb.space):
 		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
@@ -2888,6 +2915,9 @@ func _paint(c: Control) -> void:
 		_paint_dungeon(c, origin, area, centre, cell, colors)
 	else:
 		_paint_interior(c, origin, area, centre, cell, colors)
+		if sb.space == GameGoal.house_space():   # the family's names, and what they say
+			FamilyArt.paint_names(c, d, _bubble_pos, _bubbles, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
+			_paint_bubbles(c)
 	if mode == "build" and outdoors:
 		var gp := origin + (Vector2(sb.heir + facing_dir) - centre) * cell + area * 0.5
 		var legal := sb.build_check(build_kind, facing_dir.x, facing_dir.y) == ""
@@ -3046,7 +3076,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				var inside: Texture2D = BuildingArt.inside(str(b["kind"]), int(b["style"]), int(b["w"]), int(b["h"])) if lid < 1.0 else null
 				if inside != null:   # the roof thins and the rooms show, with the people who live there
 					c.draw_texture_rect(inside, box, false, dim)
-					_paint_residents(c, b, at, cell, dim)
+					_paint_residents(c, GameFamilyHome.lived_in(d, b), at, cell, dim)
 				c.draw_texture_rect(BuildingArt.texture(str(b["kind"]), int(b["style"]), int(b["w"]), int(b["h"]), GameVillagers.door_scale(b)), box, false, Color(dim.r, dim.g, dim.b, lid) if inside != null else dim)
 			"scar":
 				WatchArt.paint_scar(c, it[2], origin + (Vector2(it[2]["door"]) - centre) * cell + area * 0.5, cell, dim)
@@ -3187,6 +3217,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	_paint_level_tags(c, tags, cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2: return origin + (_gpos(key, kind, x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell))
 	SneakArt.paint(c, sb, cell, func(x: float, z: float, tall: float, _creature: bool) -> Vector2: return origin + (Vector2(x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell), _creature_at, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), 0.0, _tag_font().x + 1)
+	FamilyArt.paint_names(c, d, _bubble_pos, _bubbles, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
 	_paint_bubbles(c)
 	if sb.storey() == 0:
 		RoadsideArt.paint_tags(c, d, sb.heir_point(), origin, area, centre, cell, zoom)   # a signpost's name tag, once the heir is near
@@ -3507,11 +3538,30 @@ func _paint_mine(c: Control, origin: Vector2, area: Vector2, centre: Vector2, ce
 			c.draw_rect(Rect2(origin + (Vector2(x, z) - centre) * cell + area * 0.5, Vector2(cell, cell)), Color(0, 0, 0, dark))
 
 
+## One of the heir's family in the rooms of the house, standing or in bed, their middle at `p`.
+func _paint_kin(c: Control, k: Dictionary, p: Vector2, cell: float) -> void:
+	var tex := _villager_tex(k)
+	if tex == null:
+		return
+	var box := _figure_size(tex, cell) * float(k["scale"])
+	if bool(k["asleep"]):   # lying along the bed (two tiles long, a tile deep), head to the west
+		c.draw_set_transform(p, -PI / 2.0, Vector2.ONE)
+		c.draw_texture_rect(tex, Rect2(-box * 0.45, box * 0.9), false)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_bubble_pos[str(k["id"])] = p - Vector2(0, cell * 0.4)
+		return
+	_stand(c, _shown(_villager_frames(k), tex, "v%s" % k["id"], Vector2(k["cell"])), p + Vector2(0, cell * 0.3), box, _villager_flip(k, false), Color.WHITE, cell)
+	_bubble_pos[str(k["id"])] = p + Vector2(0, cell * 0.3 - box.y)
+
+
 func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary) -> void:
 	var d: GameDynasty = app.dynasty
 	var items: Array = []   # [depth, kind, thing]
 	for pr in GamePeople.in_space(sb.space):
 		items.append([float(GamePeople.cell_of(pr).y) + 1.0, "person", pr])
+	_bubble_pos.clear()
+	for k in GameFamilyHome.indoors(d) if sb.space == GameGoal.house_space() else []:   # the heir's family at home
+		items.append([float(k["z"]) + 0.45, "kin", k])
 	var realm := sb.realm_here()
 	if realm != "":   # a realm's floor: its wildlife, its warden, the relic the warden asked for, and the party
 		for a in sb.denizens:
@@ -3539,6 +3589,8 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				c.draw_circle(p, maxf(3.0, cell * 0.35), _rgb(colors["companion"]))
 			else:
 				_stand(c, tex, p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(service["race"])), false, Color.WHITE, cell)
+		elif str(it[1]) == "kin":
+			_paint_kin(c, it[2], origin + (Vector2(it[2]["x"], it[2]["z"]) - centre) * cell + area * 0.5, cell)
 		elif str(it[1]) == "foe":
 			var a: Dictionary = it[2]
 			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
@@ -3620,6 +3672,7 @@ func _warm_figures() -> void:
 func _warm_frames() -> void:
 	var d: GameDynasty = app.dynasty
 	SpriteArt.figure_frames(d.heir)
+	FamilyArt.warm(d, sb.heir, sb.space)
 	for m in d.party.members:
 		_party_frames(str(m["id"]))
 	for pr in GameDungeons.layout(sb.space).get("people", []):
@@ -3672,6 +3725,8 @@ func _busy(a: Dictionary) -> void:
 
 ## A villager's frames, as _villager_tex is their picture.
 func _villager_frames(r: Dictionary) -> Dictionary:
+	if r.has("look"):
+		return SpriteArt.figure_frames(r["look"])
 	if str(r.get("creature", "")) != "":
 		return SpriteArt.creature_frames(str(r["creature"]))
 	return SpriteArt.hero_frames(str(r["race"]), str(r["class"]), Color.html(str(r["color"])))
@@ -3688,6 +3743,8 @@ func _party_frames(id: String) -> Dictionary:
 
 ## A villager's picture: a person's figure in their race's colours, or a monster's own art.
 func _villager_tex(r: Dictionary) -> Texture2D:
+	if r.has("look"):   # one of the heir's own family, in their own look
+		return SpriteArt.figure(r["look"])
 	if str(r.get("creature", "")) != "":
 		return SpriteArt.creature(str(r["creature"]))
 	return SpriteArt.hero(str(r["race"]), str(r["class"]), Color.html(str(r["color"])))
@@ -3718,6 +3775,8 @@ func _paint_residents(c: Control, b: Dictionary, at: Vector2, cell: float, dim: 
 			c.draw_set_transform(at + (Vector2(cellv) + Vector2(1.0, 0.5)) * cell, -PI / 2.0, Vector2.ONE)
 			c.draw_texture_rect(tex, Rect2(-box * 0.5, box), false, dim)
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if r.has("look"):
+				_bubble_pos[str(r["id"])] = at + (Vector2(cellv) + Vector2(1.0, 0.1)) * cell
 		else:
 			var rs := _figure_size(tex, cell) * float(r["scale"])
 			var feet := at + (Vector2(cellv) + Vector2(0.5, 0.85)) * cell

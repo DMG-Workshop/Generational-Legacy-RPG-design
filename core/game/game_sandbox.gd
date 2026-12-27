@@ -57,6 +57,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameTownPlan.use(dyn.seed_value, dyn.town_gen)   # the towns of this dynasty's world (planned, or the authored ones of an old save)
 	var s := GameSandbox.new()
 	s.d = dyn
+	dyn.walked = true
 	GameWorldGen.sync(dyn)   # (the dynasty's own world: its seed and world generation)
 	GameSettle.sync(dyn)   # (and what the family has raised in it)
 	var w := GameSpaces.where(dyn)
@@ -160,6 +161,9 @@ func place_line() -> String:
 		var who := GamePeople.near(space, heir.x, heir.y)
 		if not who.is_empty() and heir != GameInterior.entry():
 			return GamePeople.text("near", {"name": str(who["name"])})
+		var kin := GameFamilyHome.beside(d, space, heir)
+		if not kin.is_empty():
+			return GamePeople.text("near", {"name": str(kin["job"])})
 		var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y) if GameDungeons.is_dungeon(space) else {}
 		if not trap.is_empty():
 			return GameDungeons.text("disarm_hint", {"trap": str(GameDungeons.data()["traps"][str(trap["kind"])]["name"]), "pct": roundi(GameDungeons.disarm_chance(d, str(trap["kind"])) * 100.0)})
@@ -879,6 +883,11 @@ func use() -> Dictionary:
 			var rested := GameGoal.home_rest(self)   # the family house's bedroom: use it to rest (the guided start teaches it)
 			if not rested.is_empty():
 				return rested
+			var kin := GameFamilyHome.beside(d, space, heir)   # one of the heir's own family, at home
+			if not kin.is_empty():
+				var kt := GameFamilyHome.talk(d, kin, GameDay.hour(d))
+				log.append({"kind": "talk", "text": str(kt["text"])})
+				return kt
 			var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y)   # a noticed trap beside the heir comes first
 			if not trap.is_empty():
 				return disarm(str(trap["id"]))
@@ -911,6 +920,10 @@ func use() -> Dictionary:
 		var who := GameTalk.beside(d, heir, GameDay.hour(d))
 		if not who.is_empty():
 			var t := GameTalk.talk(d, who, GameDay.hour(d))
+			var gift := GameTownMemory.thank(d, who)   # one who owes the heir thanks gives them something, once
+			if gift != "":
+				t["text"] = str(t["text"]) + " " + gift
+				t["bare"] = str(t["bare"]) + " " + gift
 			log.append({"kind": "talk", "text": str(t["text"])})
 			return t
 		var stall := GameNightLife.stall_near(d, heir.x, heir.y)   # the day's market stall: its trader's panel
@@ -1216,6 +1229,8 @@ func step(ticks: int = 1) -> void:
 		GameSneak.mind(self)
 		for line in GameFieldSpells.tick(d):
 			log.append({"kind": "spell", "text": str(line)})
+		if tick % GameFamilyHome.NOTE_TICKS == 0:
+			GameFamilyHome.note(self)   # (home, or away from it: the family speaks of a long absence)
 		if space != "world":
 			if realm_here() != "":
 				_realm_tick()

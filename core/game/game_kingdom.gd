@@ -309,7 +309,9 @@ static func give(d: GameDynasty, id: String) -> Dictionary:
 		r["given"] = 0
 	r["given"] = int(r["given"]) + _n("regard", "gift_points")
 	r["gifts"] = int(r["gifts"]) + _n("regard", "gift_points")
-	return _ok(d, text("gifted", {"heir": d.heir.name, "gold": GameText.num(gold), "town": r["name"]}))
+	var done := _ok(d, text("gifted", {"heir": d.heir.name, "gold": GameText.num(gold), "town": r["name"]}))
+	GameTownMemory.note(d, id, "gave")
+	return done
 
 
 static func service_error(d: GameDynasty, id: String) -> String:
@@ -362,6 +364,8 @@ static func after_fight(d: GameDynasty, result: String, msgs: Array) -> void:
 		line = text("served", {"town": r["name"]})
 	msgs.append(line)
 	d._say(line)
+	if result in ["victory", "fled"]:
+		GameTownMemory.tell(d, msgs, str(f["id"]), "fought" if result == "victory" else "ran")
 
 
 ## Stops courting a town: what was given there is gone.
@@ -776,7 +780,8 @@ static func mult(d: GameDynasty, key: String) -> float:
 ## other one opens no trade with itself. `at_best` is asked only then. Any other price is left as it is.
 static func fair_price(d: GameDynasty, gold: int, at_best: Callable) -> int:
 	if d.kingdom.is_empty() or not rules(d, price_place(d)):
-		return gold
+		var kind := GameTownMemory.price_mult(d)   # (nor does what a grateful town takes off open one: up to what it was without that)
+		return gold if kind >= 1.0 else maxi(gold, mini(int(at_best.call()), int(roundf(float(gold) / kind))))
 	return maxi(gold, int(at_best.call()))
 
 

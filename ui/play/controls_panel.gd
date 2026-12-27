@@ -6,6 +6,7 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const WorldInput := preload("res://ui/play/world_input.gd")
+const WindowMode := preload("res://ui/play/window_mode.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
 
@@ -79,6 +80,8 @@ func _rebuild() -> void:
 		rows.add_child(mrow)
 	for action in WorldInput.actions():
 		var a: String = action
+		if a == WindowMode.KEY and not WindowMode.available():
+			continue   # a phone has no window to change
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		var name := Kit.label(str(WorldInput.data()["actions"][a]["name"]), 15, Kit.TEXT)

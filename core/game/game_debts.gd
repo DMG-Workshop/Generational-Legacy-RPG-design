@@ -144,6 +144,7 @@ static func repay(d: GameDynasty, most: int = -1) -> Dictionary:
 		if dt.has("terms") and not behind(d) and int(dt["from"]) >= 0 and _year(d) > int(dt["from"]):   # a loan carried and paid in time
 			var r := record(d)
 			d.bloodline["credit"] = {"kept": mini(int(GameBloodline.setting("loan_kept_max")), int(r["kept"]) + 1), "broken": int(r["broken"])}
+			GameTownMemory.bank(d, "paid", [])
 		d.bloodline.erase("debt")
 		line = GameBloodline.text("repaid", {"heir": d.heir.name, "gold": GameText.num(pay)})
 	else:
@@ -213,6 +214,7 @@ static func after_years(d: GameDynasty, msgs: Array) -> void:
 			var r := record(d)
 			d.bloodline["credit"] = {"kept": int(r["kept"]), "broken": mini(int(GameBloodline.setting("loan_harms_max")), int(r["broken"]) + 1)}
 			_tell(d, msgs, GameBloodline.text("bank_harms", {"house": d.dynasty_name, "faction": GameFactions.name_of(str(GameBloodline.setting("loan_faction")))}))
+			GameTownMemory.bank(d, "debt", msgs)
 		_take(d, dt, msgs)
 
 
