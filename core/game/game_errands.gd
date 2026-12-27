@@ -19,19 +19,24 @@ const FULL_NERVE := 2                # fights lost or fled from before a travell
 
 
 static func is_errand(q: Dictionary) -> bool:
-	return GameQuests.kind(q) in KINDS
+	return GameQuests.kind(q) in KINDS or q.has("npc")   # (what a townsperson asks has a time limit, whatever its kind)
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:
 	return GameNotices.text(key, vals)
 
 
+## A line about a quest: in the words for one a townsperson asked, where those have their own.
+static func _line(q: Dictionary, key: String, vals: Dictionary) -> String:
+	return GameNpcQuests.text(key, vals) if q.has("npc") and GameNpcQuests.data()["text"].has(key) else text(key, vals)
+
+
 ## The words a line may use for a quest: {heir, title, who, place (where it is paid), giver, item, at (where it is to be done)}.
 static func _vals(d: GameDynasty, q: Dictionary) -> Dictionary:
 	var o: Dictionary = q["objective"]
 	return {"heir": d.heir.name, "title": str(q["name"]), "who": who_name(q), "place": GameQuests.place_name(GameQuests.pay_town(q)), "giver": GameQuests.place_name(str(q["giver"])),
-		"at": GameQuests.place_name(str(o.get("target", ""))), "item": GameItems.item_name(str(o["item"])).to_lower() if o.has("item") else "",
-		"material": GameMaterials.name_of(str(o["material"])).to_lower() if o.has("material") else "", "count": GameQuests.goal(q)}
+		"at": GameQuests.place_name(str(o.get("target", ""))) if o.get("target") is String else "", "item": GameItems.item_name(str(o["item"])).to_lower() if o.has("item") else "",
+		"material": GameMaterials.name_of(str(o["material"])).to_lower() if o.has("material") else "", "count": GameQuests.goal(q), "asker": GameNpcQuests.asker(d, q) if q.has("npc") else "", "town": GameQuests.place_name(str(q["giver"]))}
 
 
 static func who_name(q: Dictionary) -> String:
@@ -63,7 +68,7 @@ static func begin(d: GameDynasty, q: Dictionary, e: Dictionary) -> Array:
 			e["progress"] = mini(GameQuests.goal(q), GameCraft.have(d, str(o["material"])))
 			if int(e["progress"]) >= GameQuests.goal(q):
 				e["told"] = true
-				return [text("have_already", _vals(d, q))]
+				return [_line(q, "have_already", _vals(d, q))]
 	return []
 
 
@@ -90,9 +95,13 @@ static func _finish(d: GameDynasty, q: Dictionary, e: Dictionary, line: String, 
 
 
 static func _fail(d: GameDynasty, q: Dictionary, e: Dictionary, line: String, out: Variant) -> void:
-	var said := text(line, _vals(d, q))
+	var said := _line(q, line, _vals(d, q))
 	d.quests.close(d, e, GameQuests.FAILED)
 	_tell(d, said, out)
+	var town := str(q["giver"])   # (the town holds it against the heir as one given up; a house no town knows: nothing)
+	var held := GameTownMemory.note(d, town, "dropped", str(q["id"]), GameTownMemory.askers(town, str(q["id"])), true)
+	if held != "":
+		_tell(d, held, out)
 
 
 ## Said at once, or added to `out` when the caller journals its own lines first.
@@ -289,6 +298,9 @@ static func clear_up(d: GameDynasty, q: Dictionary, e: Dictionary, how: String) 
 		"gather":
 			if how == GameQuests.PAID:
 				GameCraft.add_material(d, str(q["objective"]["material"]), -GameQuests.goal(q))
+		"visit":
+			if q.has("npc") and d.quests.is_complete(e):   # (the thing found goes back to whoever lost it, or is let go)
+				GameBags._remove(d.heir, str(q["objective"]["item"]))
 
 
 # ---------------------------------------------------------------- saving
@@ -314,7 +326,7 @@ static func state_line(q: Dictionary, e: Dictionary) -> String:
 	var o: Dictionary = q["objective"]
 	var v := {"who": who_name(q), "at": GameQuests.place_name(str(o.get("target", ""))), "giver": GameQuests.place_name(str(q["giver"])), "have": int(e["progress"]), "count": GameQuests.goal(q),
 		"material": GameMaterials.name_of(str(o["material"])).to_lower() if o.has("material") else ""}
-	return text("state_" + ("waits" if e.has("waits") else GameQuests.kind(q)), v)
+	return _line(q, "state_" + ("waits" if e.has("waits") else GameQuests.kind(q)), v)
 
 
 ## "3 years left", "less than a year left"; "" for a quest with no limit or one that is done.

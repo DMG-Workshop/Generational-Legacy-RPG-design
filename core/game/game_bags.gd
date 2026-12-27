@@ -241,6 +241,8 @@ static func why_not_let_go(h: GameHeir, id: String) -> String:
 	if is_bag(id) and not is_empty(h, id):
 		return text("bag_not_empty", {"bag": GameItems.item_name(id)})
 	if str(GameItems.item_def(id).get("kind", "")) == "parcel":   # a notice's, on its way to another town
+		if GameNpcQuests.is_keepsake(id):
+			return GameNpcQuests.text("keep_keepsake", {"item": GameItems.item_name(id).to_lower()})
 		return GameErrands.text("keep_parcel", {"item": GameItems.item_name(id).to_lower()})
 	return ""
 

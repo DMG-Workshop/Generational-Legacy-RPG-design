@@ -61,7 +61,7 @@ func _build(news: Array) -> void:
 	if qs.active.is_empty():
 		mine.add_child(_wrap("The house owes no one anything. Take down a notice to add it here; unfinished ones pass to the next heir.", 14, Kit.dim()))
 	# Rewards claimable here first, then other finished ones, then the rest.
-	var claim_here := func(e): return qs.is_complete(e) and GameQuests.pay_town(GameQuests.def(e["id"])) == town
+	var claim_here := func(e): return qs.is_complete(e) and _pays_here(GameQuests.def(e["id"]))
 	for e in qs.active.filter(claim_here):
 		_active_card(mine, e)
 	for e in qs.active.filter(func(e): return qs.is_complete(e) and not claim_here.call(e)):
@@ -188,12 +188,14 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 		row.add_child(pb)
 		row.add_child(Kit.label("%d / %d" % [int(e["progress"]), goal], 14))
 	var by := "Taken up by %s in generation %s, from the board in %s." % [e["by"], GameText.num(int(e["gen"])), GameQuests.place_name(q["giver"])]
+	if q.has("npc"):   # (promised to one of the townspeople: GameNpcQuests)
+		by = GameNpcQuests.line(d, q, "board_by", {"by": e["by"], "gen": GameText.num(int(e["gen"]))})
 	v.add_child(_wrap(by, 13, Kit.dim()))
 	var left := GameErrands.time_line(d, e)
 	if left != "":
 		v.add_child(_wrap("%s: %s." % [left, GameErrands.state_line(q, e)], 13, Kit.bad() if GameErrands.years_left(d, e) < 1 else Kit.TEXT))
 	v.add_child(_wrap("Reward: %s" % GameQuests.reward_text(d, q), 14, Kit.good()))
-	var here: bool = d.world.location == GameQuests.pay_town(q)
+	var here := _pays_here(q)
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 10)
 	buttons.add_theme_constant_override("v_separation", 6)
@@ -202,7 +204,7 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 		var turn := PanelSkin.button(self, "Turn in", func(): _turn_in(id), Vector2(110, 32))
 		turn.disabled = not here
 		buttons.add_child(turn)
-	if GameErrands.is_errand(q) and (complete and not here or not complete and GameQuests.kind(q) != "gather"):
+	if GameErrands.is_errand(q) and (complete and not here or not complete and GameQuests.kind(q) not in ["gather", "kill"]):
 		buttons.add_child(PanelSkin.button(self, "Pin on map", func(): _pin(id), Vector2(120, 32)))
 	if confirm_abandon == id:
 		buttons.add_child(PanelSkin.button(self, "Really abandon", func(): _abandon(id), Vector2(150, 32)))
@@ -212,6 +214,8 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 	var state := ""
 	if complete:
 		state = "Done. Claim the reward here." if here else "Done. Report to the board in %s." % GameQuests.place_name(GameQuests.pay_town(q))
+	if complete and q.has("npc"):
+		state = GameNpcQuests.line(d, q, "board_done" if GameNpcQuests.found_still(d, q) else ("board_pays" if here else "quest_done_board"))
 	if confirm_abandon == id and not complete and GameTownMemory.abandon_line(d, id) != "":
 		v.add_child(_wrap(GameTownMemory.abandon_line(d, id), 13, Kit.bad()))
 	var s := Kit.label(state, 13, Kit.good())
@@ -219,11 +223,16 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 	buttons.add_child(s)
 
 
+## Whether this town's board pays for a quest. What a townsperson asked they pay themselves, unless they can no longer be found.
+func _pays_here(q: Dictionary) -> bool:
+	return dynasty.world.location == GameQuests.pay_town(q) and not (q.has("npc") and GameNpcQuests.found_still(dynasty, q))
+
+
 ## Turning a notice in: when a rival house was also after it, the win over them pays a little more (GameRivals.beat_quest).
 func _turn_in(id: String) -> void:
 	var was_active := dynasty.quests.is_active(id)
 	var msgs: Array = dynasty.quests.turn_in(dynasty, id)
-	if was_active and not dynasty.quests.is_active(id):   # it was paid
+	if was_active and not dynasty.quests.is_active(id) and GameNpcQuests.npc_of(id) == "":   # it was paid
 		var extra := GameRivals.beat_quest(dynasty, id)
 		if extra != "":
 			msgs.append(extra)
@@ -254,7 +263,7 @@ static func summary_lines(d: GameDynasty) -> Array:
 		var q := GameQuests.def(e["id"])
 		var giver := GameQuests.place_name(GameQuests.pay_town(q))
 		if d.quests.is_complete(e):
-			out.append("%s: done, report to %s" % [q["name"], giver])
+			out.append(GameNpcQuests.line(d, q, "quest_done") if q.has("npc") and GameNpcQuests.found_still(d, q) else "%s: done, report to %s" % [q["name"], giver])
 			continue
 		match GameQuests.kind(q):
 			"kill":

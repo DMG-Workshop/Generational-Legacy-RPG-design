@@ -64,7 +64,7 @@
       "call": ["{heir}! {town} remembers who fought for it!", "Well met, {heir}! We called and you came."],
       "card": "{by} fought for the town when it asked"
     },
-    "quest": {
+    "quest": {"asked": ["{what}: I asked, and you did it, {heir}. I tell people about it.", "I still think of {what}. You need not have done that for me."], "asked_call": ["{heir}! Thank you again!", "Well met, {heir}! I have not forgotten what you did for me."], "asked_card": "{by} did what one of the townspeople asked: {what}", 
       "good": true, "weight": 1.5, "years": 15, "strong": false, "mend": 50, "what": "quest",
       "first": ["I was one of those who asked for help on the board, over {what}. You did it, {heir}. Thank you.", "{what}: that notice was up for a long time before you took it. I was glad to see it come down."],
       "heard": ["You answered the notice on our board, they say. {what}, was it not?", "{what}: it was House {house} that saw to it. We noticed."],
@@ -124,7 +124,7 @@
       "call": ["There goes {heir}. Mind you do not blink, they run fast.", "Back, are you, {heir}?"],
       "card": "{by} ran from a fight for the town"
     },
-    "dropped": {
+    "dropped": {"asked": ["{what}. You gave me your word on that, and I waited.", "I asked you for one thing. {what}: do you remember it at all?"], "asked_call": ["{heir}. I am still waiting.", "You gave me your word, {heir}."], "asked_card": "{by} gave one of the townspeople their word and did not keep it: {what}", 
       "good": false, "weight": 1.5, "years": 10, "strong": false, "mend": 0, "what": "quest",
       "first": ["{what}. You gave your word on that, and I waited.", "You took our notice down and did nothing. {what}: do you remember it at all?"],
       "heard": ["You are the one who took a notice off the board and let it lie.", "{what}: it was left undone, I hear. By you."],

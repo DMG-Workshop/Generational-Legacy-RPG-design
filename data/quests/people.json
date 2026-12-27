@@ -1,0 +1,109 @@
+{
+  "note": "Quests the people of the four towns ask of the heir themselves (core/game/game_npc_quests.gd, checked by tools/check_data.gd), beside the notice boards and by the boards' own rules (notices.json: turns, prisons, parcels, materials, bounties, pay). Every turn of the board `givers` people of a town have one each, of kinds that differ (`weights`), at most `keepers` of them behind a counter; who and what is worked out from the seed, never from the dynasty's dice. `levels` is the heir's level a kind asks for: below it nobody asks. A hunt must be done in `kill_years`. `sign_tiles` is how far the sign over their head is seen, `call_tiles` how near they call out (`call_counter` in a room), once a day each, `call_gap` seconds of the world's clock apart. `keepsakes` are the things lost near a place of the wilds or a dungeon and brought back, for `pay` ({gold} and {xp}, and as much again for each year of the way). `keys` is what each kind is about, the words drawn bold as {key} in `say` (what is called out: `offer`, `doing`, `done`; {key} ends or stands late in the line), `labels` what is asked, `words` the quest's own words by kind, as notices.json has them. `choices` are the heir's answers, `text` the other lines, `jobs` how a trade is said where its name does not serve.",
+  "settings": {"givers": 3, "keepers": 1, "kill_years": 6, "sign_tiles": 22, "call_tiles": 5.0, "call_counter": 5.0, "call_gap": 4.0},
+  "weights": {"visit": 4, "deliver": 3, "gather": 3, "kill": 2, "rescue": 1},
+  "levels": {"visit": 1, "deliver": 1, "gather": 1, "kill": 3, "rescue": 4},
+  "pay": {"gold": 45, "gold_year": 45, "xp": 24, "xp_year": 12},
+  "keepsakes": [
+    {"item": "keepsake_ring"},
+    {"item": "keepsake_lantern"},
+    {"item": "keepsake_ledger"},
+    {"item": "keepsake_fiddle"},
+    {"item": "keepsake_doll"}
+  ],
+  "keys": {"visit": "{item}", "deliver": "{item}", "gather": "{count} {material}", "kill": "{many}", "rescue": "my friend {who}"},
+  "labels": {
+    "visit": "Find the {item} at {place} and bring it back",
+    "deliver": "Carry the {item} to {to}, then come back",
+    "gather": "Bring {count} {material}",
+    "kill": "Slay {count} {many}, then come back",
+    "rescue": "Free {who}, held near {place}, then come back"
+  },
+  "say": {
+    "offer": {
+      "visit": "Hello {heir}, I have a quest for a {key}!",
+      "deliver": "Hello {heir}, I have a quest for a {key}!",
+      "gather": "Hello {heir}, I have a quest for {key}!",
+      "kill": "Hello {heir}, I have a quest for {key}!",
+      "rescue": "Hello {heir}, I have a quest for {key}!"
+    },
+    "doing": {
+      "visit": "Have you found the {key}?",
+      "deliver": "Has the {key} reached {to}?",
+      "gather": "Have you got the {key} together?",
+      "kill": "Have you dealt with the {key}?",
+      "rescue": "Is there any word of {key}?"
+    },
+    "done": {
+      "visit": "{heir}! You have found the {key}!",
+      "deliver": "{heir}! Did they get the {key}?",
+      "gather": "{heir}! Is that the {key}?",
+      "kill": "{heir}! I hear you have dealt with the {key}!",
+      "rescue": "{heir}! You have freed {key}!"
+    },
+    "taken": ["Thank you, {heir}. I will be here.", "I knew I was asking the right one. Come back to me when it is done.", "Good. Then I can stop asking strangers."],
+    "thanks": ["Thank you, {heir}.", "I will not forget this, {heir}.", "You kept your word, {heir}. Thank you."],
+    "drop": ["You gave me your word, {heir}. Are you sure?", "Are you giving it up? People here will hear of it."],
+    "dropped": ["I see. I will ask somebody else, then.", "That is a pity. I had told everyone it was as good as done."]
+  },
+  "words": {
+    "visit": [
+      {"name": "The {item}", "text": "I had it with me at {place}, and I had it no longer when I came home. I have looked everywhere that is not {place}. Would you look there?", "outcome": "It is a little the worse for {place}, and so was I. It is the same one."},
+      {"name": "Left at {place}", "text": "It was my mother's, and I dropped it at {place} because I was running. I would go back myself, if I were a braver person.", "outcome": "I had already thought of what I would tell her. Now I need not."},
+      {"name": "A {item} gone missing", "text": "It is worth nothing to anyone but me. That is why it is still lying at {place}, and why I can only pay what I have.", "outcome": "There. Now it is back where it belongs, and you have what I promised."}
+    ],
+    "deliver": [
+      {"name": "The {item} for {to}", "text": "It has to go to my brother in {to}, and I cannot leave {town} just now. They know there to look out for it. Come and tell me when he has it.", "outcome": "Then he has it. I have been sleeping badly over that."},
+      {"name": "Somebody waits in {to}", "text": "I said I would bring it to {to} myself, and that was a year ago. Take it there for me, and tell me what they said.", "outcome": "They said that? Well. I suppose I was a year late."},
+      {"name": "From {town} to {to}", "text": "The carriers want more than I have, and they look inside. You do not seem the kind that looks inside. It goes to {to}.", "outcome": "And you did not look inside. I can tell, you know."}
+    ],
+    "gather": [
+      {"name": "{count} {material}", "text": "I am in the middle of a piece of work and I have run short of {material}. {count} would see me through. I do not mind where it comes from.", "outcome": "That will do nicely. I can have the thing finished by the end of the week."},
+      {"name": "Short of {material}", "text": "The shops want the price of a cow for {material} this year. Bring me {count}, and you shall have what it is really worth.", "outcome": "Every piece of it good. You have an eye for {material}."},
+      {"name": "{material} for a neighbour", "text": "My neighbour's roof is coming in, and all I could promise was {material}. I promised {count}. I have none.", "outcome": "They will be so pleased. I may let them think I found it all myself."}
+    ],
+    "kill": [
+      {"name": "The {many} by the road", "text": "I walk that way every week, and every week there are more of them. If {count} were gone, I could stop taking the long way round.", "outcome": "I walked the short way this morning. I had forgotten how short it is."},
+      {"name": "An end to the {many}", "text": "They came into the yard at night, and now the children will not sleep. {count} of them less would let us all shut our eyes.", "outcome": "The whole house slept until noon. Nobody has scolded anybody for it."},
+      {"name": "{count} {many}", "text": "The council says it has more pressing business. So I am asking you, with my own money: {count} of them, and I will ask nothing about how.", "outcome": "The council would like it known that this was their idea."}
+    ],
+    "rescue": [
+      {"name": "{who} has not come home", "text": "{who} is a {role}, and as harmless as they come. They were taken near {place}, and those who have them do not answer letters.", "outcome": "{who} came in by the back door and ate everything there was. I have never been so glad to see an empty shelf."},
+      {"name": "Taken near {place}", "text": "We were on the road by {place}, {who} and I. I got away. {who} did not. Please.", "outcome": "{who} says I ran very well. We are both laughing about it, a little."}
+    ]
+  },
+  "choices": {
+    "quest_take": "I will do it.",
+    "quest_later": "Not now.",
+    "quest_give": "It is done.",
+    "quest_drop": "I cannot do this after all.",
+    "quest_drop_yes": "Yes, I give it up.",
+    "quest_keep": "No, I will see it done.",
+    "quest_wares": "Show me what you have."
+  },
+  "jobs": {"homekeeper": "householder"},
+  "text": {
+    "asker": "the {job}",
+    "asker_none": "somebody who has moved away",
+    "poster": "One of the townspeople",
+    "task": "Task: {task}",
+    "limit": "Time: {n} years",
+    "reward": "Reward: {reward}",
+    "accept": "{heir} gives {asker} in {town} their word: {title}. {objective}.",
+    "quest_done": "Quest done: {title}. Go back to {asker} in {town}.",
+    "quest_done_board": "Quest done: {title}. Whoever asked has moved away: the board in {town} pays.",
+    "go_back": "{title} is paid by {asker} in {town}, who asked for it.",
+    "ask_them": "You must speak to {asker} in {town}.",
+    "gives_up": "{heir} gives up {title}, and {asker} in {town} must ask somebody else.",
+    "rotted": "Nothing came of {title}: none of that quarry is left.",
+    "have_already": "The house's stores already hold enough {material}. It only has to be handed over.",
+    "late": "The time for {title} has run out, and {asker} in {town} has stopped waiting. It has failed.",
+    "found": "{heir} finds the {item} at {place}.",
+    "keep_keepsake": "The {item} is not yours to let go. Somebody is waiting for it.",
+    "state_visit": "find it at {at}",
+    "state_kill": "{have} of {count} slain",
+    "board_by": "Promised by {by} in generation {gen}, to {asker} in {town}.",
+    "board_done": "Done. Go back to {asker} in {town}.",
+    "board_pays": "Done. Whoever asked has moved away. Claim the reward here."
+  }
+}

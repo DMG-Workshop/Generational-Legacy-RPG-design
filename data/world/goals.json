@@ -36,6 +36,7 @@
     "rest_here": {"label": "Rest in the bedroom: press Use"},
     "board_new": {"label": "Read the notice board"},
     "quest_pay": {"label": "Claim your pay: {title}"},
+    "quest_back": {"label": "{title}: go back to {who}"},
     "quest_hunt": {"label": "{title}: hunt {names}"},
     "quest_find": {"label": "{title}: find {names}"},
     "quest_visit": {"label": "{title}: go to {place}"},

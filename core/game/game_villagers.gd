@@ -22,6 +22,7 @@ static func reset_layout() -> void:
 	_trips = {}
 	_ahead = {}
 	_households = {}
+	GameNpcQuests.reset_layout()
 
 
 static func data() -> Dictionary:
@@ -264,6 +265,11 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 	_trips[key] = trip
 	_ahead.erase(key)
 	return trip
+
+
+## Where resident `i` of `b` is out of doors now, when that is already known: {} indoors, or for a trip nobody has worked out yet (this never does).
+static func seen_outside(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
+	return outside(d, b, i, GameDay.hour(d)) if _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i]) else {}
 
 
 ## Works on the trip of resident `i` ahead of need, looking at no more than `cells` cells of the ways it runs: true once it is known (`trip_of`

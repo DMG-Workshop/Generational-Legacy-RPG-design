@@ -213,6 +213,10 @@ static func _quest_goals(d: GameDynasty, from: Vector2i, ctx: Dictionary) -> Arr
 		var giver := str(q["giver"])
 		var vals := {"title": str(q["name"]), "place": GameQuests.place_name(giver), "who": GameErrands.who_name(q)}
 		if qs.is_complete(e):
+			if q.has("npc") and GameNpcQuests.found_still(d, q):   # (whoever asked pays, where they are now)
+				vals["who"] = GameNpcQuests.asker(d, q)
+				out.append(_goal("quest_back", "quest", vals, GameNpcQuests.spot(d, q)))
+				continue
 			out.append(_goal("quest_pay", "quest", vals, service_tile(GameQuests.pay_town(q), "board")))
 			continue
 		match GameQuests.kind(q):
@@ -311,7 +315,7 @@ static func all(d: GameDynasty, from: Vector2i, ctx: Dictionary = {}) -> Array:
 	for id in data()["order"]:
 		var sid := str(id)
 		match sid:
-			"quest_pay", "quest_hunt", "quest_visit":
+			"quest_pay", "quest_hunt", "quest_visit":   # (`quest_back` comes with them)
 				if seen.has("quests"):
 					continue
 				seen["quests"] = true
@@ -399,7 +403,7 @@ static func validate() -> Array:
 	for id in dat["order"]:
 		if not (dat["goals"] as Dictionary).has(str(id)):
 			bad.append("goals.json: order names '%s', which is not a goal" % id)
-	for id in ["guide_marker", "guide_foe", "rest_home", "rest_here", "store_sell", "board_new", "quest_pay", "quest_hunt", "quest_find", "quest_visit", "quest_fetch", "quest_free", "quest_gather", "landmark_use", "hunt_near"]:
+	for id in ["guide_marker", "guide_foe", "rest_home", "rest_here", "store_sell", "board_new", "quest_pay", "quest_back", "quest_hunt", "quest_find", "quest_visit", "quest_fetch", "quest_free", "quest_gather", "landmark_use", "hunt_near"]:
 		if not (dat["goals"] as Dictionary).has(id):
 			bad.append("goals.json: the goal '%s' is missing" % id)
 	var s: Dictionary = dat["settings"]
