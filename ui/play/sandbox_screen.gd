@@ -31,6 +31,7 @@ const SpellPanel := preload("res://ui/play/spell_panel.gd")
 const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
 const TalkPanel := preload("res://ui/play/talk_panel.gd")
+const QuestSign := preload("res://ui/play/quest_sign.gd")
 const FamilyArt := preload("res://ui/play/family_art.gd")
 const PaneKit := preload("res://ui/play/pane_kit.gd")
 const GoalView := preload("res://ui/play/goal_view.gd")
@@ -65,6 +66,7 @@ const WorldCamera := preload("res://ui/play/world_camera.gd")
 const World3DView := preload("res://ui/play/world3d_view.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const PLACE_SECONDS := 0.25   # how old the place line may grow while the heir stands (_place_now)
+const BUBBLE_W := 200.0   # how wide a speech bubble's words run
 const BAR := 56.0
 
 ## Someone near the heir took a step, for the sound to answer (drawing only; see Glide): `who` is how the screen names them, `kind` heir,
@@ -161,6 +163,7 @@ var _chop_when_there := GameWorldGen.NOWHERE   # a tree chosen to fell out of re
 var _double := false      # the press now down was the second of a double click
 var _bubbles := {}        # a person's id -> {text, until (msec)}: what they just said, over their head
 var _bubble_pos := {}     # a person's id -> where their head was drawn last (screen)
+var _bubble_top := {}     # a person's id -> the top of the bubble drawn over them (screen y): their quest sign stands on it
 var _banners := {}        # place -> the colour of its gate guards and banners
 var _tick_wait := 0.0
 var _save_wait := 0.0
@@ -378,13 +381,13 @@ func _process(delta: float) -> void:
 	if stepped:
 		cam = Vector2.ZERO   # a step drops the look offset; the camera follows the heir on its own
 	_greet_wait -= delta
-	if sb.space == "world" and mode == "walk" and (stepped or _greet_wait <= 0.0):
+	if (sb.space == "world" or not _bubble_pos.is_empty()) and mode == "walk" and (stepped or _greet_wait <= 0.0):   # (indoors only a keeper with a quest does)
 		_greet_wait = 1.0
 		var g := sb.greeting()   # someone in the town may call out (never in a fight or with a panel open: both return above)
 		if not g.is_empty():
-			_say(str(g["who"]["id"]), str(g["text"]))
+			_say(str(g["who"]["id"]), str(g["text"]), str(g.get("key", "")), int(g.get("at", -1)))
 			last_line = str(g["line"])
-		else:
+		elif sb.space == "world":
 			var rm := sb.rival_meeting()   # or a rival house crosses the heir's path in the town
 			if not rm.is_empty():
 				last_line = str(rm["line"])
@@ -1815,6 +1818,17 @@ func _use() -> void:
 		_warm_figures()   # inside: the figures of this building are made before they are drawn
 	last_line = str(r["text"])
 	cam = Vector2.ZERO
+	if r.has("stage"):   # somebody with a quest for the heir (GameNpcQuests), the keeper of a shop before it opens too
+		_say(str(r["who"]["id"]), str(r["bare"]), str(r["key"]), int(r["at"]))
+		_open_talk(r)
+	else:
+		_open_used(r)
+	_refresh_status()
+	queue_redraw()
+
+
+## Opens what using a thing or a person asks for.
+func _open_used(r: Dictionary) -> void:
 	if str(r.get("open", "")) == "workshop":
 		_open_workshop(str(r.get("forge", "")), str(r.get("stand_in", "")))
 	elif str(r.get("open", "")) in ["shop", "tavern", "board"]:
@@ -1837,13 +1851,13 @@ func _use() -> void:
 		_say(str(r["who"]["id"]), str(r.get("bare", "")))   # a villager answered: their words show over their head
 		if not (r["choices"] as Array).is_empty():
 			_open_talk(r)
-	_refresh_status()
-	queue_redraw()
 
 
-## Puts words over a person's head for a few seconds.
-func _say(id: String, said: String) -> void:
+## Puts words over a person's head for a few seconds. `key`, standing at `at` in them, is drawn bold.
+func _say(id: String, said: String, key: String = "", at: int = -1) -> void:
 	_bubbles[id] = {"text": said, "until": Time.get_ticks_msec() + int(float(GameTalk.setting("bubble_seconds")) * 1000.0)}
+	if key != "" and at >= 0:
+		_bubbles[id]["rich"] = QuestSign.paragraph(said, key, at, BUBBLE_W, 13)
 
 
 ## A short conversation with a villager over the map: the world waits while it is open.
@@ -1852,6 +1866,11 @@ func _open_talk(r: Dictionary) -> void:
 	panel.dynasty = app.dynasty
 	panel.who = r["who"]
 	panel.first = str(r.get("bare", ""))
+	panel.key = str(r.get("key", ""))
+	panel.key_at = int(r.get("at", -1))
+	if str(r.get("open", "")) != "":   # (a keeper: the shop is one answer away, and a quest put off is not asked again there today)
+		panel.on_wares = func(): _open_used(r); _refresh_status()
+		panel.on_later = func(): sb.put_off[str(r["who"]["id"])] = GameDay.day_number(app.dynasty)
 	panel.on_say = func(line: String): last_line = line
 	panel.on_done = _family_done
 	panel.set_meta("modal", true)
@@ -2524,6 +2543,13 @@ func _props_3d(look: Dictionary) -> Array:
 	return out
 
 
+## Where the head of the keeper of the shop the heir is in is drawn, when they have a quest for the heir (their words and their sign go over it).
+func _note_keeper(head: Vector2) -> void:
+	var who := GameNpcQuests.keeper(app.dynasty, sb.space)
+	if not who.is_empty() and (_bubbles.has(str(who["id"])) or GameNpcQuests.sign_of(app.dynasty, str(who["id"])) != ""):
+		_bubble_pos[str(who["id"])] = head
+
+
 ## The figures of an interior or a realm's arrival ground in 2.5D (batch 3): the person who works there, the realm's wildlife, its
 ## warden and the party, and the heir, standing on the room's floor in full light, as `_paint_interior` draws them from above.
 func _figures_3d_room() -> Array:
@@ -2540,6 +2566,7 @@ func _figures_3d_room() -> Array:
 		if tex != null:
 			out.append({"key": "person_%s" % pr.get("id", "%d,%d" % [t.x, t.y]), "tex": tex, "x": float(t.x) + 0.5, "z": float(t.y) + 0.5,
 				"h": fig_h * GameVillagers.scale_of(str(service["race"])), "flip": false, "tint": Color.WHITE})
+			_note_keeper(Vector2(0, BAR) + view3d.project(float(t.x) + 0.5, float(t.y) + 0.5, view3d.stand_y(float(t.x) + 0.5, float(t.y) + 0.5) + fig_h * GameVillagers.scale_of(str(service["race"]))))
 	for k in GameFamilyHome.indoors(d) if sb.space == GameGoal.house_space() else []:   # the heir's family at home
 		var ktex := _villager_tex(k)
 		if ktex == null:
@@ -2868,6 +2895,7 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	var heir_at := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
 	FamilyArt.paint_names(c, app.dynasty, _bubble_pos, _bubbles, origin + v.project(heir_at.x, heir_at.y, v.stand_y(heir_at.x, heir_at.y)), cell)
 	_paint_bubbles(c)
+	_paint_signs(c, origin + v.project(heir_at.x, heir_at.y, v.stand_y(heir_at.x, heir_at.y)), cell)
 	if GameDungeons.is_dungeon(sb.space):
 		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
 	for t in drop_tags_3d():   # the drops' rarity words, the signposts' tags and the goal's arrow, as from above
@@ -2949,6 +2977,9 @@ func _paint(c: Control) -> void:
 		if sb.space == GameGoal.house_space():   # the family's names, and what they say
 			FamilyArt.paint_names(c, d, _bubble_pos, _bubbles, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
 			_paint_bubbles(c)
+		elif not _bubble_pos.is_empty():   # (a keeper with a quest for the heir)
+			_paint_bubbles(c)
+			_paint_signs(c, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
 	if mode == "build" and outdoors:
 		var gp := origin + (Vector2(sb.heir + facing_dir) - centre) * cell + area * 0.5
 		var legal := sb.build_check(build_kind, facing_dir.x, facing_dir.y) == ""
@@ -3246,6 +3277,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	SneakArt.paint(c, sb, cell, func(x: float, z: float, tall: float, _creature: bool) -> Vector2: return origin + (Vector2(x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell), _creature_at, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), 0.0, _tag_font().x + 1)
 	FamilyArt.paint_names(c, d, _bubble_pos, _bubbles, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
 	_paint_bubbles(c)
+	_paint_signs(c, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
 	if sb.storey() == 0:
 		RoadsideArt.paint_tags(c, d, sb.heir_point(), origin, area, centre, cell, zoom)   # a signpost's name tag, once the heir is near
 	_paint_name(c, origin, area, centre, cell)
@@ -3397,6 +3429,7 @@ func _banner(place: String) -> Color:
 
 ## What people have just said, in a bubble over their heads (a few seconds; one line each, the longest wrapped).
 func _paint_bubbles(c: Control) -> void:
+	_bubble_top.clear()
 	var now := Time.get_ticks_msec()
 	var font := ThemeDB.fallback_font
 	for id in _bubbles.keys():
@@ -3408,8 +3441,9 @@ func _paint_bubbles(c: Control) -> void:
 			continue
 		var head: Vector2 = _bubble_pos[id]
 		var line := str(b["text"])
-		var width := 200.0
-		var sz := font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, width, 13)
+		var width := BUBBLE_W
+		var rich: TextParagraph = b.get("rich")   # (some of the words are bold: QuestSign.paragraph)
+		var sz := rich.get_size() if rich != null else font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, width, 13)
 		var box := Rect2(head + Vector2(-sz.x * 0.5 - 6.0, -sz.y - 16.0), sz + Vector2(12.0, 8.0))
 		var paper := Color(0.96, 0.94, 0.86, 0.95)
 		var ink := Color(0.1, 0.09, 0.14)
@@ -3420,7 +3454,28 @@ func _paint_bubbles(c: Control) -> void:
 		else:
 			c.draw_style_box(Kit.style(paper, 6, ink), box)
 		c.draw_colored_polygon(PackedVector2Array([head + Vector2(-4, -8), head + Vector2(4, -8), head + Vector2(0, -2)]), paper)
+		_bubble_top[id] = box.position.y - (5.0 if skinned else 0.0)
+		if rich != null:
+			rich.draw(c.get_canvas_item(), box.position + Vector2(6.0, 3.0), ink)
+			continue
 		c.draw_multiline_string(font, box.position + Vector2(6.0, 4.0 + 13.0), line, HORIZONTAL_ALIGNMENT_LEFT, width, 13, -1, ink)
+
+
+## The signs over the people of a town who have a quest for the heir, or whose quest is done (GameNpcQuests), where they are drawn.
+func _paint_signs(c: Control, heir_at: Vector2, cell: float) -> void:
+	if _bubble_pos.is_empty():
+		return
+	var signs := {}
+	if sb.space == "world":
+		signs = GameNpcQuests.signs(app.dynasty, float(sb.heir.x), float(sb.heir.y))
+	else:
+		for id in _bubble_pos:
+			signs[id] = GameNpcQuests.sign_of(app.dynasty, str(id))
+			if signs[id] == "":
+				signs.erase(id)
+	if signs.is_empty():
+		return
+	QuestSign.paint(c, signs, _bubble_pos, _bubble_top, heir_at, cell)
 
 
 ## One of the kept creatures or raised dead, as a wild one is drawn from above: on the open world and in any interior.
@@ -3616,6 +3671,7 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				c.draw_circle(p, maxf(3.0, cell * 0.35), _rgb(colors["companion"]))
 			else:
 				_stand(c, tex, p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(service["race"])), false, Color.WHITE, cell)
+				_note_keeper(p + Vector2(0, cell * 0.3 - _figure_size(tex, cell).y * GameVillagers.scale_of(str(service["race"]))))
 		elif str(it[1]) == "kin":
 			_paint_kin(c, it[2], origin + (Vector2(it[2]["x"], it[2]["z"]) - centre) * cell + area * 0.5, cell)
 		elif str(it[1]) == "foe":

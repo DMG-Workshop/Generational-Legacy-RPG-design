@@ -130,6 +130,14 @@ static func pin(d: GameDynasty, id: String) -> String:
 		var s := site(d, q)
 		var nm := "%s (%s)" % [GameErrands.who_name(q), s["name"]]
 		return nm if GameTravel.set_pin_point(d, s["tile"].x, s["tile"].y, nm) else ""
+	if q.has("npc"):
+		if not d.quests.is_complete(e) and GameQuests.kind(q) in ["visit", "deliver"]:
+			var place := str(q["objective"]["target"])
+			return GameQuests.place_name(place) if GameTravel.set_pin(d, place) else ""
+		if GameNpcQuests.found_still(d, q):   # (back to whoever asked)
+			var at := GameNpcQuests.spot(d, str(q["npc"]))
+			var who := GameText.cap_first(GameNpcQuests.asker(d, q))
+			return who if GameTravel.set_pin_point(d, at.x, at.y, who) else ""
 	var town := str(q["giver"]) if e.has("waits") else GameQuests.pay_town(q)
 	return GameQuests.place_name(town) if GameTravel.set_pin(d, town) else ""
 

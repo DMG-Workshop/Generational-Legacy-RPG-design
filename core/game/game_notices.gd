@@ -3,6 +3,7 @@
 ## years of the calendar a board puts up fresh ones, picked by dice keyed on the
 ## seed, the town, the generation and the turn (never the dynasty's own): the same seed shows the same notices, and nothing is saved for
 ## one until it is taken up.
+## (The same kinds of quest asked by a townsperson in person are GameNpcQuests, with a ninth part in the id: who asks.)
 ## A made notice is known by an id that says all of it, "made:<town>:<gen>:<turn>:<slot>:<type>:<target>:<n>", so GameQuests.def can build
 ## it again from the id alone (an old save, the board and the goal arrow need no more). An id that does not hold together is no quest.
 ## The log keeps the made notices a house has finished by type ("made.kill"), not one by one, so it stays small however long the house
@@ -187,6 +188,8 @@ static func _whole(s: String, least: int) -> bool:
 
 static func _build(id: String) -> Dictionary:
 	var p := id.split(":")
+	if p.size() == 9:   # (asked by one of the townspeople, whose id is the last part)
+		return GameNpcQuests.build(id, p)
 	if p.size() != 8 or not data()["towns"].has(p[1]) or not _whole(p[2], 1) or not _whole(p[3], 0) or not _whole(p[4], 0) or not _whole(p[7], 1):
 		return {}
 	var q := {"id": id, "giver": p[1], "made": p[5], "repeatable": true, "requires": {"min_level": 1, "min_gen": 1, "flags": [], "not_flags": []}}
@@ -245,7 +248,7 @@ static func limit(from: String, to: String) -> int:
 
 ## What an errand of a type pays for a way of so many years, in a generation of an Age, before the generation's scale (to the nearest 5 gold).
 static func _errand_pay(type: String, years: float, era: int) -> Dictionary:
-	var p: Dictionary = data()["pay"][type]
+	var p: Dictionary = GameNpcQuests.data()["pay"] if type == "visit" else data()["pay"][type]
 	var grown := clampf(float(era) / float(data()["pay"]["full_at"]), 0.0, 1.0)
 	var gold := (float(p["gold"]) + float(p["gold_year"]) * years) * (1.0 + float(data()["pay"]["gold_era"]) * grown)
 	var xp := (float(p["xp"]) + float(p["xp_year"]) * years) * (1.0 + float(data()["pay"]["xp_era"]) * grown)

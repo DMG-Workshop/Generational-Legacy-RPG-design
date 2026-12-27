@@ -64,8 +64,8 @@ static func town_name(d: GameDynasty, place: String) -> String:
 
 # ---------------------------------------------------------------- noting a deed
 
-## Notes a deed in a town, with who was there (ids), and says so in the journal: the line, or "" for a house no town knows.
-static func note(d: GameDynasty, place: String, k: String, what: String = "", who: Array = []) -> String:
+## Notes a deed in a town, with who was there (ids), and says so in the journal (`quiet`: the caller does): the line, or "" for a house no town knows.
+static func note(d: GameDynasty, place: String, k: String, what: String = "", who: Array = [], quiet: bool = false) -> String:
 	var def := kind(k)
 	if place == "" or def.is_empty() or d.heir == null or not awake(d):
 		return ""
@@ -92,7 +92,8 @@ static func note(d: GameDynasty, place: String, k: String, what: String = "", wh
 	prune(d)
 	lines.push_front(text("noted_good" if bool(def["good"]) else "noted_bad", {"town": town_name(d, place), "deed": card(d, e)}))
 	var line := " ".join(lines)
-	d._say(line)
+	if not quiet:
+		d._say(line)
 	return line
 
 
@@ -214,8 +215,11 @@ static func beaten(d: GameDynasty, place: String, what: String, who: Array) -> S
 
 # ---------------------------------------------------------------- the notices, and the bank
 
-## Those who asked on the board: two people of the town's houses, always the same ones for a notice.
+## Those who asked on the board: two people of the town's houses, always the same ones for a notice. What somebody asked in person is theirs alone.
 static func askers(place: String, quest: String) -> Array:
+	var npc := GameNpcQuests.npc_of(quest)
+	if npc != "":
+		return [npc]
 	var homes := GameTown.buildings(place).filter(func(b): return str(b["kind"]) == "house")
 	var out: Array = []
 	for i in mini(2, homes.size()):
@@ -298,6 +302,11 @@ static func _mind_of(d: GameDynasty, who: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- the words
 
+## Whether a deed is about something one of the townspeople asked in person (GameNpcQuests).
+static func _asked(e: Dictionary) -> bool:
+	return str(kind(e["k"])["what"]) == "quest" and GameNpcQuests.npc_of(str(e["w"])) != ""
+
+
 static func _what(d: GameDynasty, e: Dictionary) -> String:
 	var w := str(e["w"])
 	match str(kind(e["k"])["what"]):
@@ -331,7 +340,7 @@ static func _line(d: GameDynasty, place: String, e: Dictionary, group: String, h
 
 ## A deed in a few words ("Tess drove off a dire wolf that came for the townspeople").
 static func card(d: GameDynasty, e: Dictionary) -> String:
-	return GameText.fill(str(kind(e["k"])["card"]), {"by": e["by"], "what": _what(d, e)})
+	return GameText.fill(str(kind(e["k"])["asked_card" if _asked(e) else "card"]), {"by": e["by"], "what": _what(d, e)})
 
 
 static func when(d: GameDynasty, e: Dictionary) -> String:
@@ -354,6 +363,8 @@ static func say(d: GameDynasty, who: Dictionary, h: int) -> Dictionary:
 		return {}
 	var e: Dictionary = top["e"]
 	var group := "kin" if int(e["g"]) != d.gen else ("first" if bool(top["first"]) else "heard")
+	if group == "first" and _asked(e):   # (what they asked for themselves, not on the board)
+		group = "asked"
 	if group == "first" and GameTownAlarm.is_guard(who) and kind(e["k"]).has("guard"):
 		group = "guard"
 	var line := _line(d, str(who["place"]), e, group, h / 100)
@@ -370,7 +381,7 @@ static func call_line(d: GameDynasty, who: Dictionary, day: int) -> String:
 	var h := _h([d.seed_value, "memory call", str(who["id"]), day])
 	if not bool(m["top"]["first"]) and h % 100 >= int(_s("say_heard")):
 		return ""
-	return _line(d, str(who["place"]), m["top"]["e"], "call", h / 100)
+	return _line(d, str(who["place"]), m["top"]["e"], "asked_call" if _asked(m["top"]["e"]) and bool(m["top"]["first"]) else "call", h / 100)
 
 
 ## How likely somebody is to call out: more, for one who was there and still thinks of it; else `percent` as it was.
@@ -591,6 +602,11 @@ static func validate() -> Array:
 		if e.has("guard"):
 			groups.append("guard")
 		var all: Array = [str(e["card"])]
+		if str(e["what"]) == "quest":   # (a quest may have been asked in person)
+			groups.append_array(["asked", "asked_call"])
+			all.append(str(e.get("asked_card", "")))
+			if str(e.get("asked_card", "")) == "":
+				bad.append("town_memory.json: %s needs an asked_card" % k)
 		for g in groups:
 			if typeof(e.get(g)) != TYPE_ARRAY or (e[g] as Array).size() < 2:
 				bad.append("town_memory.json: %s.%s needs at least 2 lines" % [k, g])

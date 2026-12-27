@@ -62,6 +62,9 @@ class Dots extends Control:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["companion"]), 2.0)
 		for a in sb.followers():
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["companion"]), 2.0)
+		var asking := GameNpcQuests.signs(pane.dynasty, centre.x, centre.y)   # who has a quest for the heir, or one done: a small scroll (ticked when done)
+		for npc in asking:
+			_scroll((Vector2(GameNpcQuests.spot(pane.dynasty, npc)) + Vector2(0.5, 0.5) - centre) * cell + size * 0.5, asking[npc] == GameNpcQuests.DONE)
 		_dot(centre, centre, cell, n, _rgb(c["heir"]), 3.0)
 		_pin(sb)
 		GoalView.paint_minimap(self, size, pane.radius, GoalView.bearing(pane.dynasty, sb.heir, pane.radius))   # the goal (a map pin wins over it)
@@ -155,6 +158,16 @@ class Dots extends Control:
 		var pts := PackedVector2Array([tip + dir * 2.0, back + side_v * 8.0, back - dir * 4.0, back - side_v * 8.0])
 		draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, back + side_v * 10.0, back - dir * 5.0, back - side_v * 10.0]), ink)
 		draw_colored_polygon(pts, col)
+
+	func _scroll(o: Vector2, done: bool) -> void:
+		if not Rect2(Vector2.ZERO, size).grow(-5.0).has_point(o):
+			return
+		draw_rect(Rect2(o - Vector2(6, 6), Vector2(12, 12)), Color(0.05, 0.04, 0.08))
+		draw_rect(Rect2(o - Vector2(3, 5), Vector2(6, 10)), Color(0.96, 0.89, 0.71))
+		for y in [-5.0, 3.0]:
+			draw_rect(Rect2(o + Vector2(-5, y), Vector2(10, 2)), Color(0.95, 0.74, 0.24))
+		if done:
+			draw_polyline(PackedVector2Array([o + Vector2(-2, 0), o + Vector2(-0.5, 2), o + Vector2(2.5, -2)]), Color(0.10, 0.42, 0.20), 1.5)
 
 	func _dot(p: Vector2, centre: Vector2, cell: Vector2, n: float, col: Color, r: float) -> void:
 		var o := (p - centre) * cell + size * 0.5

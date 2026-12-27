@@ -155,6 +155,7 @@
     "deliver": "Deliveries",
     "escort": "Escorts",
     "gather": "Stores filled",
-    "rescue": "Rescues"
+    "rescue": "Rescues",
+    "visit": "Things found"
   }
 }

@@ -882,6 +882,7 @@ func use() -> Dictionary:
 			var p := GamePeople.near(space, heir.x, heir.y)
 			if not p.is_empty():
 				var t := GamePeople.talk(d, space, p)
+				t.merge(_counter_quest(), true)   # (a keeper with a quest for the heir says so before the shop opens)
 				log.append({"kind": "talk", "text": str(t["text"])})
 				return t
 			var rested := GameGoal.home_rest(self)   # the family house's bedroom: use it to rest (the guided start teaches it)
@@ -926,8 +927,11 @@ func use() -> Dictionary:
 			return {"ok": true, "text": ml, "open": "airship", "town": mast}
 		var who := GameTalk.beside(d, heir, GameDay.hour(d))
 		if not who.is_empty():
-			var t := GameTalk.talk(d, who, GameDay.hour(d))
-			var gift := GameTownMemory.thank(d, who)   # one who owes the heir thanks gives them something, once
+			var t := GameNpcQuests.talk(d, who)   # (one with a quest for the heir speaks of that, and of nothing else first)
+			var asks := not t.is_empty()
+			if not asks:
+				t = GameTalk.talk(d, who, GameDay.hour(d))
+			var gift := "" if asks else GameTownMemory.thank(d, who)   # one who owes the heir thanks gives them something, once
 			if gift != "":
 				t["text"] = str(t["text"]) + " " + gift
 				t["bare"] = str(t["bare"]) + " " + gift
@@ -1118,15 +1122,48 @@ var talk_last := GameTalk.NEVER
 ## greeting is noted, or {} when nobody does. Never indoors, upstairs, in a fight or with the heir fallen; the screen also holds it off
 ## while a panel is open.
 func greeting() -> Dictionary:
-	if space != "world" or storey() > 0 or d.battle != null or d.state != "life":
+	if storey() > 0 or d.battle != null or d.state != "life":
 		return {}
-	var g := GameTalk.greeting(d, heir, GameDay.hour(d), talk_seen, talk_last)
+	var g := _quest_call()   # (somebody with a quest for the heir comes before any other word)
+	if not g.is_empty():
+		quest_seen[str(g["who"]["id"])] = GameNpcQuests.note_of(d, str(g["stage"]))
+		quest_last = GameDay.seconds(d)
+	elif space == "world":
+		g = GameTalk.greeting(d, heir, GameDay.hour(d), talk_seen, talk_last)
 	if g.is_empty():
 		return {}
 	talk_seen[str(g["who"]["id"])] = GameDay.day_number(d)
 	talk_last = GameDay.seconds(d)
 	log.append({"kind": "talk", "text": str(g["line"])})
 	return g
+
+
+## Who has called out about a quest (their id -> the day and the stage: GameNpcQuests.note_of), when anyone last did, and the keepers whose
+## quest the heir has put off (their id -> the day): runtime only.
+var quest_seen := {}
+var quest_last := GameTalk.NEVER
+var put_off := {}
+
+
+func _quest_call() -> Dictionary:
+	if space == "world":
+		return GameNpcQuests.greeting(d, heir, quest_seen, quest_last)
+	if GameDay.seconds(d) - quest_last < GameNpcQuests.setting("call_gap"):
+		return {}
+	var who := GameNpcQuests.keeper(d, space)
+	var stage := "" if who.is_empty() else GameNpcQuests.sign_of(d, str(who["id"]))
+	if stage == "" or quest_seen.get(str(who["id"]), "") == GameNpcQuests.note_of(d, stage) or Vector2(float(who["x"]), float(who["z"])).distance_to(Vector2(heir) + Vector2(0.5, 0.5)) > GameNpcQuests.setting("call_counter"):
+		return {}
+	return GameNpcQuests.calls(d, who)
+
+
+## What the keeper of the shop the heir is in says of a quest of theirs (GameNpcQuests.talk), {} for none, or one the heir has put off today: then the
+## shop opens as ever.
+func _counter_quest() -> Dictionary:
+	var who := GameNpcQuests.keeper(d, space)
+	if who.is_empty() or GameNpcQuests.sign_of(d, str(who["id"])) == "" or int(put_off.get(str(who["id"]), -1)) == GameDay.day_number(d):
+		return {}
+	return GameNpcQuests.talk(d, who)
 
 
 ## A rival house met in the town the heir is in (GameRivals.meet): its line, kept in the log and the house's record, once per rival and
