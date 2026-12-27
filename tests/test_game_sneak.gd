@@ -178,8 +178,7 @@ func test_look() -> void:
 			hill = true
 			ok(not GameSneak.clear(d, p, p + Vector2(8, 0), false), "a rise between them hides the heir")
 			break
-	if not hill:
-		print("note: no rise found to look over")
+	ok(hill, "there is a rise in the wilds to look over")
 
 
 func test_walls() -> void:
@@ -286,7 +285,7 @@ func test_sneak_range() -> void:
 	ok(day < 0.7, "sneaking, they are noticed from much nearer (%.2f)" % day)
 	d.world.weather_id = "fog"
 	var fog := GameSneak.mult(sb)
-	ok(GameDay.sight_mult(d) >= 1.0 or fog < day, "nearer still in fog (%.2f)" % fog)
+	ok(GameDay.sight_mult(d) < 1.0 and fog < day, "nearer still in fog (%.2f)" % fog)
 	var n := _fresh(0.0)
 	var sn := _start(n)
 	sn.sneaking = true
