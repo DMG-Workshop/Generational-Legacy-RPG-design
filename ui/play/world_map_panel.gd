@@ -361,15 +361,9 @@ class MapCanvas extends Control:
 			if str(m["id"]) == panel.selected:
 				draw_arc(at, mpx * 1.9, 0.0, TAU, 28, Kit.ACCENT, 3.0)
 			if bool(m["known"]):
-				if v.is_home():   # (the home map: its names as they have always been drawn)
-					draw_string_outline(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
-					draw_string(font, at + Vector2(mpx * 1.1, -mpx * 0.7), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-				else:
-					labels.append({"at": at, "name": str(m["name"]), "rank": label_rank(m, str(m["id"]) == panel.selected)})
+				labels.append({"at": at, "name": str(m["name"]), "rank": label_rank(m, str(m["id"]) == panel.selected)})
 		_draw_far(d, v, mpx, font, ink, labels)
-		for l in place_labels(labels, font, 12, mpx, size):
-			draw_string_outline(font, l["pos"], str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
-			draw_string(font, l["pos"], str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		_draw_names(place_labels(labels, font, 12, mpx, size, HOME_EDGE if v.is_home() else 40.0), font, ink)
 		for m in GameWorldMap.landmark_markers(d):
 			var lp := _mark(m)
 			var q := maxf(2.0, mpx * 0.4)
@@ -483,6 +477,13 @@ class MapCanvas extends Control:
 			if bool(m["known"]) and (v.tile_span() < 20000.0 or v.zoom >= 2.0):
 				labels.append({"at": at, "name": str(m["name"]), "rank": label_rank(m, str(m["id"]) == panel.selected_far or str(m["id"]) == here_id)})
 
+	const HOME_EDGE := 2.0   # the home map's names stay on its picture
+
+	func _draw_names(placed: Array, font: Font, ink: Color) -> void:
+		for l in placed:
+			draw_string_outline(font, l["pos"], str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+			draw_string(font, l["pos"], str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+
 	## How much a place's name matters on a crowded window (lower goes first): the place the heir is in or the one selected, then the towns
 	## and cities, then the places the family has been to, then the rest it knows.
 	static func label_rank(m: Dictionary, first: bool) -> int:
@@ -495,7 +496,8 @@ class MapCanvas extends Control:
 	## Where the names go (each {at, name, rank}: `at` the mark's pixel): in order of rank (then from the top left), each at the first of
 	## right, left, above and below its mark where it lies on no name already placed and stays on the picture, else left out. Returns
 	## [{name, pos (the baseline's start), rect}]. A pure function of the list, the font and the picture's size.
-	static func place_labels(labels: Array, font: Font, font_size: int, mpx: float, area: Vector2) -> Array:
+	## A label with a `first` is tried there before the four; a name may stand `edge` pixels over the picture's edge.
+	static func place_labels(labels: Array, font: Font, font_size: int, mpx: float, area: Vector2, edge: float = 40.0) -> Array:
 		var order := labels.duplicate()
 		order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			if int(a["rank"]) != int(b["rank"]):
@@ -509,12 +511,12 @@ class MapCanvas extends Control:
 			return str(a["name"]) < str(b["name"]))
 		var asc := font.get_ascent(font_size)
 		var h := font.get_height(font_size)
-		var room := Rect2(Vector2.ZERO, area).grow(40.0)
+		var room := Rect2(Vector2.ZERO, area).grow(edge)
 		var placed: Array = []
 		for l in order:
 			var at: Vector2 = l["at"]
 			var w := font.get_string_size(str(l["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-			for pos in [at + Vector2(mpx * 1.1, -mpx * 0.7), at + Vector2(-mpx * 1.1 - w, -mpx * 0.7), at + Vector2(-w * 0.5, -mpx * 1.4 - h + asc),
+			for pos in ([l["first"]] if l.has("first") else []) + [at + Vector2(mpx * 1.1, -mpx * 0.7), at + Vector2(-mpx * 1.1 - w, -mpx * 0.7), at + Vector2(-w * 0.5, -mpx * 1.4 - h + asc),
 					at + Vector2(-w * 0.5, mpx * 1.2 + asc)]:
 				var r := Rect2(pos - Vector2(0, asc), Vector2(w, h)).grow(1.0)
 				if not room.encloses(r) or placed.any(func(p): return (p["rect"] as Rect2).intersects(r)):
@@ -556,6 +558,7 @@ class MapCanvas extends Control:
 		var mpx := float(GameWorldMap.setting("marker_px"))
 		var font := ThemeDB.fallback_font
 		var ink := Color(0.1, 0.08, 0.14)
+		var labels: Array = []
 		for m in GameWorldMap.markers(d):
 			var at: Vector2 = m3.marker_px(m)
 			if not _near_screen(at):
@@ -565,8 +568,8 @@ class MapCanvas extends Control:
 			if bool(m["known"]):
 				KingdomArt.town_mark(self, d, str(m["id"]), at + Vector2(0, -m3.half_w_px(WorldMap3D.icon_of(m)) - 2.0), mpx)
 				var lp := at + Vector2(m3.half_w_px(WorldMap3D.icon_of(m)) + 3.0, 4.0)
-				draw_string_outline(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
-				draw_string(font, lp, str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+				labels.append({"at": at, "name": str(m["name"]), "rank": label_rank(m, str(m["id"]) == panel.selected), "first": lp})
+		_draw_names(place_labels(labels, font, 12, m3.half_w_px("town"), size, HOME_EDGE), font, ink)
 		for m in GameWorldMap.trial_markers(d):
 			var tp := _tile(Vector2i(int(m["x"]), int(m["z"])))
 			var tq := maxf(3.0, mpx * 0.55)

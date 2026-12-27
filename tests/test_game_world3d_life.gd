@@ -450,6 +450,21 @@ func test_screen() -> void:
 	d.smoke = {}
 	map._process(0.016)
 	ok(v.sky.props_of("camp") == 0 and v.sky.puffs() == 0, "struck camp and a cloud burned out are gone")
+	# a stall, a waygate and an entrance have a thickness and keep their facing as the view turns; the rest face the camera
+	var tex: Texture2D = World3DView.Art.stall_texture()
+	var list := [{"key": "s", "kind": "stall", "tex": tex, "x": p.x, "z": p.y, "h": 1.6, "deep": 0.7}, {"key": "f", "kind": "fire", "tex": tex, "x": p.x + 3.0, "z": p.y, "h": 1.0}]
+	v.sky.set_props(list)
+	var solid: Node3D = v.sky.props["s"]
+	var stood := solid.basis
+	ok(solid is MeshInstance3D and v.sky.props["f"] is Sprite3D and v.sky.props_of("stall") == 1, "the solid one is a mesh, the other a picture")
+	var box: AABB = solid.transform * (solid as MeshInstance3D).mesh.get_aabb()
+	ok(absf(box.size.z - 0.7) < 0.001 and absf(box.size.y - 1.6) < 0.001 and absf(box.end.z - solid.position.z) < 0.001, "it is as deep and as tall as asked, behind its front (%s)" % box)
+	v.turn_to(1, true)
+	v.sky.set_props(list)
+	ok(v.sky.props["s"] == solid and solid.basis == stood, "and stands as it stood when the view has turned")
+	v.turn_to(0, true)
+	v.sky.set_props([])
+	ok(v.sky.props.is_empty(), "both are gone when no longer listed")
 	# an interior
 	var forge := "world/hearthmere/forge"
 	sb.heir = Vector2i(int(GameSpaces.space(forge)["door"]["x"]), int(GameSpaces.space(forge)["door"]["z"]))

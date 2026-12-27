@@ -11,6 +11,7 @@ extends Node
 signal changed   # pad mode, the pad in use or its style changed: the fight screen words its line again
 
 const MenuPanel := preload("res://ui/play/menu_panel.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
 const HintBar := preload("res://ui/play/pad_hint_bar.gd")
 
 const STICK_DEADZONE := 0.5
@@ -21,6 +22,7 @@ var on := false
 var used := false        # a pad was the last thing touched (a click or a touch puts it away): the button hints are shown
 var style := ""          # the glyph style of that pad (GamePadHints)
 var bar: Control
+var _roomed: Variant = null   # the panel made shorter for the strip (a Variant: it may be freed)
 var _last: Variant = null   # the last thing that had the focus where it belongs
 var _free_for := 0       # frames the world has had the pad while pad mode was still on
 
@@ -147,6 +149,25 @@ func _process(_delta: float) -> void:
 			refocus()
 	if is_instance_valid(bar) and bar.is_inside_tree():
 		bar.show_for(hints_of() if used else "", style, used)
+		_make_room()
+
+
+## How much of the screen's foot the strip of hints takes, 0 with none.
+func strip_h() -> float:
+	return bar.size.y - bar.offset_bottom if is_instance_valid(bar) and bar.is_inside_tree() and bar.visible else 0.0
+
+
+## On a window too small for panes a panel fills the screen: it ends above the strip while that shows, so no key of its lies under a hint.
+func _make_room() -> void:
+	var top := layer() if app.current != null else null
+	var room := strip_h() if UiSettings.compact(app) else 0.0
+	if _roomed != null and is_instance_valid(_roomed) and (_roomed != top or room == 0.0):
+		(_roomed as Control).offset_bottom = 0.0
+		_roomed = null
+	if room > 0.0 and top != null and top != app.current and top.has_meta("back_close") and not top.has_meta("pane_hud") \
+			and top.anchor_top == 0.0 and top.anchor_bottom == 1.0 and (top.offset_bottom == 0.0 or top == _roomed):
+		top.offset_bottom = -room
+		_roomed = top
 
 
 ## Whether the open world has the pad: its screen says so when nothing is over the map (no panel, popup or fight), the panel ring

@@ -789,6 +789,11 @@ func test_labels() -> void:
 	rev.reverse()
 	var back: Array = WorldMapPanel.MapCanvas.place_labels(rev, font, 12, 6.0, area)
 	ok(str(again) == str(placed) and str(back) == str(placed), "the same names wherever they come in the list")
+	# a small picture: a name that would run off its edge goes on the mark's other side, one that fits nowhere is left out
+	var small: Array = WorldMapPanel.MapCanvas.place_labels([{"at": Vector2(170, 60), "name": "Kingshold", "rank": 1}, {"at": Vector2(20, 60), "name": "Ironford", "rank": 1, "first": Vector2(24, 64)}], font, 12, 6.0, Vector2(200, 120), 2.0)
+	ok(small.size() == 2 and small.all(func(l): return Rect2(-2, -2, 204, 124).encloses(l["rect"])), "names stay on the home map's picture (%s)" % str(small))
+	ok(small.any(func(l): return l["pos"] == Vector2(24, 64)), "a name goes where its mark asks when there is room")
+	ok(WorldMapPanel.MapCanvas.place_labels([{"at": Vector2(20, 20), "name": "Kingshold", "rank": 1}], font, 12, 6.0, Vector2(40, 40), 2.0).is_empty(), "and one that fits nowhere is left out")
 	var lone: Array = WorldMapPanel.MapCanvas.place_labels([{"at": Vector2(100, 100), "name": "Alone", "rank": 2}], font, 12, 6.0, area)
 	ok(lone.size() == 1 and (lone[0]["pos"] as Vector2).is_equal_approx(Vector2(100 + 6.0 * 1.1, 100 - 6.0 * 0.7)), "a name with room is where it always was, right of its mark")
 	# the edge arrow

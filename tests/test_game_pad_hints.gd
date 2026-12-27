@@ -211,6 +211,27 @@ func test_world() -> void:
 				c.queue_free()
 		await _frames(2)
 	ok(opened == items.size(), "every panel on the ring can be opened by pad (%d of %d)" % [opened, items.size()])
+	# in a window too small for panes a panel ends above the strip, and has its room back when the strip goes
+	root.size = Vector2i(800, 600)
+	UiSettings.scale = 1.5
+	UiSettings.apply(root)
+	await _frames(3)
+	ok(UiSettings.compact(map), "(the window is too small for panes)")
+	map._open_world_map()
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	await _frames(4)
+	var big: Control = null
+	for c in map.get_children():
+		if c.get_script() == load("res://ui/play/world_map_panel.gd") and not c.is_queued_for_deletion():
+			big = c
+	ok(big != null and bar.visible and big.get_global_rect().end.y <= bar.get_global_rect().position.y + 0.5 and big.size.y > 100.0, "the map ends above the strip of hints")
+	ok(map.goal_area().y <= bar.get_global_rect().position.y, "and the goal's words keep above it")
+	await _click()
+	await _frames(2)
+	ok(big != null and big.offset_bottom == 0.0 and not bar.visible, "with a mouse it has the whole window")
+	if big != null:
+		big.queue_free()
+	await _press(JOY_BUTTON_DPAD_DOWN)
 	# a mouse puts the strip away
 	await _click()
 	ok(not app.pad.used and not bar.visible, "a click puts the hints away")

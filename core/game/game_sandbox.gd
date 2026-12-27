@@ -43,6 +43,7 @@ var walk_place := ""               # the town that walk is for
 var walk_replans := 0              # how many times it has been planned again after being stopped
 var _occupied := {}                # "x,z" -> true, the tiles a creature stands on at spawn time
 var camp: Dictionary = {}          # the camp pitched on the open world (GameCamp): {x, z, since, rests, cooks}, {} for none; runtime only, never saved
+var camp_left: Dictionary = {}     # what a tent struck half spent has left (GameCamp.strike): {since (its first fire), rests, cooks}; runtime only
 var delve_at := GameWorldGen.NOWHERE   # the entrance of the mine or cave the heir is down (GameDelve), NOWHERE for none; runtime only
 var delve_y := 0                   # the depth the heir stands at down there (GameDelve); runtime only
 

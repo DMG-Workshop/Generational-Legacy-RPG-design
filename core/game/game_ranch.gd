@@ -23,7 +23,7 @@ static func setting(key: String) -> Variant:
 
 
 static func text(key: String, vals: Dictionary) -> String:
-	return str(data()["text"][key]).format(vals)
+	return GameText.fill(str(data()["text"][key]), vals)   # ("an Ash Wyrm")
 
 
 ## The size class of a species: what sets how long each part of its life lasts and what it costs to keep.

@@ -2404,13 +2404,12 @@ func _props_3d(look: Dictionary) -> Array:
 		if st.has("family"):   # the house's own: its banner on the wagon, and the guard it hired behind
 			out.append_array(RoadsideArt.family_props(st, key, dir, pd, tint))
 	var i := 0
-	var front := view3d.as_turned(Vector2(0.0, 0.15))   # the stall before its trader, however the view is turned
-	var behind := view3d.as_turned(Vector2(0.0, -0.2))
+	var deep := float(pd["stall_deep"])   # the stall looks south, its trader beside it
 	for stl in GameNightLife.stalls_in(d, view) + GameTownLife.stalls_in(d, view):
 		var sx := float(int(stl["x"])) + 0.5
 		var sz := float(int(stl["z"])) + 0.5
-		out.append({"key": "stall%d" % i, "kind": "stall", "tex": World3DView.Art.stall_texture(), "x": sx + front.x, "z": sz + front.y, "h": float(pd["stall"]) * 0.8, "tint": tint})
-		out.append({"key": "stall%d_trader" % i, "kind": "stall", "tex": SpriteArt.hero("human", "rogue", Color(0.8, 0.55, 0.2)), "x": sx + behind.x, "z": sz + behind.y, "h": float(pd["trader"]), "tint": tint})
+		out.append({"key": "stall%d" % i, "kind": "stall", "tex": World3DView.Art.stall_texture(), "x": sx, "z": sz + deep * 0.5, "h": float(pd["stall"]) * 0.8, "deep": deep, "tint": tint})
+		out.append({"key": "stall%d_trader" % i, "kind": "stall", "tex": SpriteArt.hero("human", "rogue", Color(0.8, 0.55, 0.2)), "x": sx + 1.0, "z": sz + deep * 0.5, "h": float(pd["trader"]), "tint": tint})
 		i += 1
 	for f in GameTownLife.fires_in(d, view) + GameTownGuard.fires_in(d, view):
 		out.append({"key": "fest%d_%d" % [int(f["x"]), int(f["z"])], "kind": "fire", "tex": RoadsideArt.glyph_texture("campfire"), "x": float(int(f["x"])) + 0.5, "z": float(int(f["z"])) + 0.5, "h": float(pd["fire"]) * 1.4})
@@ -2430,7 +2429,7 @@ func _props_3d(look: Dictionary) -> Array:
 		var gr: Rect2i = g["rect"]
 		var gt: Texture2D = GateArt.texture_of(d, str(g["id"]))
 		if gt != null:
-			out.append({"key": "gate_%s" % g["id"], "kind": "gate", "tex": gt, "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.5,
+			out.append({"key": "gate_%s" % g["id"], "kind": "gate", "tex": gt, "x": float(gr.position.x) + float(gr.size.x) * 0.5, "z": float(gr.end.y) - 0.6, "deep": float(pd["gate_deep"]),   # (its front just behind the middle of the passage, so who stands in it is seen)
 				"h": float(gr.size.x) * float(gt.get_height()) / maxf(1.0, float(gt.get_width())), "tint": tint})
 	for k in GameBoat.docks_in(d, view.grow(4)):   # the ferry's landing stages
 		var kp := Vector2(k["water"]) + Vector2(k["water"] - k["shore"]) + Vector2(0.5, 0.5)   # (a tile further out than from above, clear of the bank's side)
@@ -2735,7 +2734,12 @@ func goal_mark_3d() -> Dictionary:
 	var gy := v.stand_y(gx, gz) if v.visible_tiles.has_point(tile) else v.focus.y
 	var origin := Vector2(0, BAR)
 	var p := origin + v.project(gx, gz, gy)
-	return {"tile": tile, "p": p, "mark": GoalView.mark_at(p, GoalView.world_rect(overlay, origin, Vector2(size.x, size.y - BAR)))}
+	return {"tile": tile, "p": p, "mark": GoalView.mark_at(p, GoalView.world_rect(overlay, origin, goal_area()))}
+
+
+## The part of the map the goal's arrow and its words keep to: all of it but the strip of a pad's hints along its foot.
+func goal_area() -> Vector2:
+	return Vector2(size.x, size.y - BAR - (app.pad.strip_h() if "pad" in app and app.pad != null else 0.0))
 
 
 ## What is drawn over the 2.5D view: the route and the mark where a click walks to, the creatures' level tags, the speech bubbles, the
@@ -2770,7 +2774,7 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 		RoadsideArt.paint_tag(c, t["view"], t["at"], float(t["alpha"]), RoadsideArt.tag_font_size(zoom))
 	var gm := goal_mark_3d()
 	if not gm.is_empty():
-		GoalView.paint_world_at(c, gm["p"], sb.heir, Vector2(0, BAR), Vector2(size.x, size.y - BAR), cell)
+		GoalView.paint_world_at(c, gm["p"], sb.heir, Vector2(0, BAR), goal_area(), cell)
 	if mode == "build":   # the piece's cell (or the house's plot) at the storey being built on, green where it may go
 		var lift := World3DView.storey_lift(sb.build_level)
 		var cell_t: Vector2i = sb.heir + facing_dir
@@ -2833,7 +2837,7 @@ func _paint(c: Control) -> void:
 	if outdoors:
 		SkyLife.paint_prints(c, d, sb.prints, origin, area, centre, cell)   # footprints in the snow (the look only)
 		_paint_standing(c, origin, area, centre, cell, colors, float(look["light"]))
-		GoalView.paint_world(c, d, origin, area, centre, cell)   # the goal arrow (a map pin wins over it)
+		GoalView.paint_world(c, d, origin, area, centre, cell, goal_area())   # the goal arrow (a map pin wins over it)
 	elif GameDelve.in_mine(sb):
 		_paint_mine(c, origin, area, centre, cell, colors)
 	elif GameDungeons.is_dungeon(sb.space):
