@@ -120,6 +120,7 @@ func _here() -> void:
 		_reason(_t("from_" + str(p[0]), {"n": GameText.num(int(p[1])), "max": GameText.num(int(GameKingdom.data()["regard"]["gift_max"])), "heir": d.heir.name}))
 	if parts.is_empty():
 		_reason(_t("from_none"))
+	_memory(id)
 	var keeper := GameKingdom.keeper(id)
 	if keeper != "":
 		_line(_t("keeper_line", {"faction": GameKingdom.sentence(GameFactions.name_of(keeper)), "rank": GameKingdom.rank_name(GameFactions.rank(d, keeper)), "need": GameKingdom.rank_name(str(GameKingdom.data()["charter"]["rank"]))}), true)
@@ -147,6 +148,14 @@ func _buy(id: String) -> void:
 
 
 # ---------------------------------------------------------------- the house's towns
+
+## What the people of a town remember of the family's deeds (GameTownMemory): nothing where there is none.
+func _memory(id: String) -> void:
+	for m in GameTownMemory.town_lines(dynasty, id):
+		var l := _wrapped(Kit.label(str(m["text"]), 15, [Kit.bad(), Kit.TEXT, Kit.good()][int(m["tone"]) + 1]))
+		l.name = "Memory"
+		_body.add_child(l)
+
 
 func _held() -> void:
 	var d := dynasty
@@ -197,6 +206,8 @@ func _card(h: Dictionary) -> void:
 		var w := _wrapped(Kit.label(warn, 15, Kit.bad()))
 		w.name = "Warning_" + key
 		_body.add_child(w)
+	if open:
+		_memory(id)
 	SettlePanel.row(self, h)   # (a settlement's homes and people: nothing for a chartered town)
 	for p in GameKingdom.PARTS + SECTIONS:   # the later stages' sections
 		if (p as Script).get_script_method_list().any(func(m): return str(m["name"]) == "row"):

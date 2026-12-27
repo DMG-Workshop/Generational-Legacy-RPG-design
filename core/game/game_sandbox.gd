@@ -53,6 +53,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameTownPlan.use(dyn.seed_value, dyn.town_gen)   # the towns of this dynasty's world (planned, or the authored ones of an old save)
 	var s := GameSandbox.new()
 	s.d = dyn
+	dyn.walked = true
 	GameWorldGen.sync(dyn)   # (the dynasty's own world: its seed and world generation)
 	GameSettle.sync(dyn)   # (and what the family has raised in it)
 	var w := GameSpaces.where(dyn)
@@ -907,6 +908,10 @@ func use() -> Dictionary:
 		var who := GameTalk.beside(d, heir, GameDay.hour(d))
 		if not who.is_empty():
 			var t := GameTalk.talk(d, who, GameDay.hour(d))
+			var gift := GameTownMemory.thank(d, who)   # one who owes the heir thanks gives them something, once
+			if gift != "":
+				t["text"] = str(t["text"]) + " " + gift
+				t["bare"] = str(t["bare"]) + " " + gift
 			log.append({"kind": "talk", "text": str(t["text"])})
 			return t
 		var stall := GameNightLife.stall_near(d, heir.x, heir.y)   # the day's market stall: its trader's panel

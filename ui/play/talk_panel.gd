@@ -14,7 +14,15 @@ var _asked := {}
 
 
 func _ready() -> void:
-	body = Kit.overlay(self, str(who.get("job", "")))
+	var scroll := ScrollContainer.new()   # (a small window with large words scrolls to the last of the choices)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	Kit.overlay(self, str(who.get("job", ""))).add_child(scroll)
+	body = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	scroll.add_child(body)
 	_said = Kit.label(first, 17)
 	_said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(_said)
@@ -26,7 +34,13 @@ func _rebuild() -> void:
 		if c.has_meta("choice"):
 			body.remove_child(c)
 			c.queue_free()
-	for c in GameTalk.choices_of(who) + GameUndeadWelcome.talk_choices(dynasty, who):   # a gate guard may take the toll for the dead
+	for line in GameTownMemory.person_lines(dynasty, who):   # what they remember of the family's deeds, in a few words
+		var l := Kit.label(str(line), 14, Kit.dim())
+		l.name = "Memory"
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.set_meta("choice", true)
+		body.add_child(l)
+	for c in GameTalk.choices_of(who) + GameTownMemory.talk_choices(dynasty, who) + GameUndeadWelcome.talk_choices(dynasty, who):   # a gate guard may take the toll for the dead
 		var id := str(c["id"])
 		if _asked.has(id):
 			continue
@@ -40,7 +54,7 @@ func _rebuild() -> void:
 
 func _ask(id: String) -> void:
 	_asked[id] = true
-	var r := GameUndeadWelcome.talk_reply(dynasty, who) if id == "undead_pay" else GameTalk.reply(dynasty, who, id, GameDay.hour(dynasty))
+	var r := GameUndeadWelcome.talk_reply(dynasty, who) if id == "undead_pay" else (GameTownMemory.talk_reply(dynasty, who, id) if id.begins_with("memory_") else GameTalk.reply(dynasty, who, id, GameDay.hour(dynasty)))
 	if r["ok"]:
 		_said.text = str(r["bare"])
 		if on_say.is_valid():

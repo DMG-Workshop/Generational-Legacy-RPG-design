@@ -82,6 +82,10 @@ var noticed_traps: Dictionary = {}   # the traps seen on this dungeon visit, {"p
 var raid_end: Dictionary = {}      # runtime only: how the last raid left to the home's defence came out ({kind, held}; GameRaids.defend), for the open world to show
 var town_alarm: Dictionary = {}    # runtime only: the guards and people of a town whom a hostile creature has stirred, and what they will say of it (GameTownAlarm)
 var wicket: Dictionary = {}    # the town whose watch lets the family through its shut gates tonight: {place, at} (GameWalls.note_wicket)
+var town_memory: Dictionary = {}   # what the people of the towns remember of the family's deeds, {town: [deed]} (GameTownMemory); saved only when not empty
+var town_met: Dictionary = {}      # runtime only: the creature of a town's alarm the heir is fighting, and who was there (GameTownMemory.met)
+var town_left: Dictionary = {}     # runtime only: the same of one they ran from, until the day is over (GameTownMemory.beaten)
+var walked := false                # runtime only: the heir is or has been in the open world since the game was loaded (GameSandbox.start)
 var last_result: String = ""    # runtime only: how the last battle ended (victory, fled, defeat), for the sandbox
 var stores: Dictionary = {}     # materials and essences the family has gathered, and how many pieces it has made (see GameCraft); saved only when not empty
 var world: GameWorld
@@ -928,6 +932,7 @@ func finish_battle() -> Array:
 			_say(m)
 			msgs.append(m)
 	GameFamilyDrama.after_fight(self, str(b.result), msgs)   # a rival house's riders met in the lane (nothing at all for any other fight)
+	GameTownMemory.after_fight(self, str(b.result), msgs)   # a creature a town was afraid of (nothing at all for any other fight)
 	GameKingdom.after_fight(self, str(b.result), msgs)   # a service to a town the house courts (nothing at all for any other fight)
 	for m in GameWear.after_battle(self, str(b.result)):   # the weapon and armour worn in it wear a little (nothing in a save from before)
 		_say(m)
@@ -1010,6 +1015,8 @@ func _pass_years(years: float, msgs: Array) -> Array:
 		_check_milestone("midlife")
 	if heir.age >= heir.lifespan * float(GameData.bal("elder_fraction")):
 		_check_milestone("elder_years")
+	if not town_memory.is_empty():
+		GameTownMemory.prune(self)   # what has faded is let go
 	if ageless:
 		return msgs   # no sickness and no death roll: the line passes on only when the player passes the torch
 	GameDisease.on_years(self, years, msgs)
@@ -1215,6 +1222,7 @@ func choose_heir(index: int) -> Array:
 		GameBeasts.on_succession(self, msgs)   # the familiar grieves, or takes revenge on the heir's slayer
 		GameEstate.on_succession(self, c, msgs)   # the will is read, the vault passes less its tax, the staff serve on
 		GameArts.on_succession(self, c, msgs)
+	GameTownMemory.on_succession(self)   # the towns remember the strongest of it (nothing with none)
 	GameKingdom.on_succession(self, c, msgs)   # the house's towns pass whole (nothing with none)
 	msgs.append_array(realm)
 	GameMount.sync(self)   # the mount stays with the house
@@ -1278,6 +1286,8 @@ func to_dict() -> Dictionary:
 		out["gathered"] = gathered
 	if not sandbox_at.is_empty():   # and only once the heir has walked the open world
 		out["sandbox_at"] = sandbox_at
+	if not town_memory.is_empty():   # and only once a town has something to remember
+		out["town_memory"] = town_memory
 	if not shop_sold.is_empty():   # and only once something was bought off a shelf
 		out["shop_sold"] = shop_sold
 	if not GameFishing.to_save(self).is_empty():   # and only once something is caught
@@ -1454,6 +1464,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.blessing = GameCasting.load_blessing(d.get("blessing", {}))
 	g.rule_state = GameRules.load_state(d.get("rules", {}))
 	g.casts_used = GameCasting.load_used(d.get("casts_used", {}))
+	g.town_memory = GameTownMemory.load_state(d.get("town_memory", {}))
 	g.shop_sold = GameShops.load_sold(d.get("shop_sold", {}))
 	g.dungeon_marks = GameDungeons.load_marks(d.get("dungeon_marks", {}))
 	g.delve_gen = GameDungeonPlan.load_gen(d.get("delve_gen", 0))
