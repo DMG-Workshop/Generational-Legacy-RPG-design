@@ -212,6 +212,7 @@ const LOOK_SHOTS := [
 	["menu_title_new", DESKTOP, false, "title_new"],
 	["menu_title_phone", PHONE, true, "title"],
 	["menu_options_access", DESKTOP, false, "options:access"],
+	["menu_options_graphics", DESKTOP, false, "options:graphics"],
 	["menu_options_phone", PHONE, true, "options:sound"],
 	["battle_boss", DESKTOP, false, "boss:hollow_king"],
 	["battle_elite", DESKTOP, false, "elite:wolf"],
