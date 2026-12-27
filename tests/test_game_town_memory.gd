@@ -37,7 +37,7 @@ func _run() -> void:
 	UiSettings.set_access("reduced_motion", true)
 	UiSettings.force_touch = 0
 	root.size = Vector2i(1280, 720)
-	for t in ["test_data", "test_unknown_house", "test_drove_off", "test_fell", "test_fled", "test_fled_first", "test_word_spreads", "test_quests", "test_kingdom_and_league", "test_debts", "test_fades", "test_heirs", "test_talk", "test_short", "test_every_line", "test_call", "test_thanks_once", "test_amends", "test_mended_by_help", "test_prices", "test_counter", "test_caps", "test_save", "test_damaged", "test_no_dice", "test_cards"]:
+	for t in ["test_data", "test_unknown_house", "test_drove_off", "test_fell", "test_fled", "test_fled_first", "test_word_spreads", "test_quests", "test_kingdom_and_league", "test_debts", "test_fades", "test_heirs", "test_talk", "test_short", "test_every_line", "test_call", "test_thanks_once", "test_own_family", "test_amends", "test_mended_by_help", "test_prices", "test_counter", "test_caps", "test_save", "test_damaged", "test_no_dice", "test_cards"]:
 		call(t)
 	for view in ["top", "25d"]:
 		await test_screen(view, 0, 1.0)
