@@ -350,3 +350,5 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
   crashes (the graphics driver, the engine) leave no line to report.
 - One version for every build (`GameVersion`, `tools/stamp_version.gd`, docs/RELEASING.md): a build from the workflows is `0.2.0+57 (351ab1d)`, the version, the run and the commit, in About, in reports,
   in the log and in the Windows, Android and Mac files; a run from source and a program exported by hand say that is what they are.
+- Full screen on a computer (`ui/play/window_mode.gd`, `tests/test_game_fullscreen.gd`): a Window row under Options, Graphics, and F11 (in the controls list, any key) or Alt+Enter anywhere. The choice is
+  kept in settings.cfg; leaving full screen gives the window its size and place back. A window whose size changes the Auto text size no longer opens the options by itself.
