@@ -27,7 +27,7 @@
     "stealth_most": 0.3,
     "least": 0.15,
     "front_degrees": 200,
-    "behind": 0.3,
+    "behind": 0.2,
     "wary": 1.6,
     "touch_tiles": 0.8
   },

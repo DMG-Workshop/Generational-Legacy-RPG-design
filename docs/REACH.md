@@ -67,13 +67,14 @@ names (`burst`, `cone`, `line`, `all`, `party` in `data/spells/spells.json` `tar
 
 Inside the **battle screen** nothing is clipped: a fight is a closed arena with no terrain, as now.
 
-### AI target and pathing checks (specified; the creature step is not changed yet)
+### AI target and pathing checks (rule 1 is built for the open world: `GameSneak`, `data/world/sneak.json`; the rest is specified only)
 
 `GameBehaviour.step_all` decides `chase` from `sight` (a distance, with `sight_night`/`sight_day`) and steers by the router when there is one
-(`GamePath.router`), which already refuses walls and shut gates. Today a creature **sees through** a wall (distance only). Rules:
+(`GamePath.router`), which already refuses walls and shut gates. On the open world's ground walls, trees and high ground hide the heir; in dungeons,
+mines and realms a creature still **sees through** a wall (distance only). Rules:
 
 1. **Seeing** needs a clear line as well as distance: a creature whose line to the target is stopped does not *acquire* a new target by sight. It
-   keeps an existing one for `lose_sight_mult` times its sight, as now, so a chase round a corner is not dropped at once.
+   keeps an existing one for `keep_ticks` without a look, then goes to where it last saw it and searches there.
 2. **Smell and hearing** (`alert_radius`, pack calls, a heard fight) are not line-of-sight rules and ignore walls; they raise a `chase`, not a strike.
 3. A creature in `chase` whose strike line is blocked and whose *path* is long (the wall's far side is more than `chase_detour_mult` times the
    straight distance away by `GamePath.find`) **loses interest** and returns (`return` mode): it does not stand against the wall for ever.
