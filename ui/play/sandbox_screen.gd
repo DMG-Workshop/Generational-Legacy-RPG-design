@@ -2800,7 +2800,7 @@ func _warm_trips(centre: Vector2, radius: float) -> void:
 	var reach := radius + float(GameTown.setting("max_reach")) + float(setting("trip_warm_tiles"))
 	for place in GameTown.towns() + GameTown.far_ids():
 		var far := GameFarTravel.is_far_town(str(place))   # (a town of the far world may be come to with no warning, so its ways are looked for faster)
-		var tk := "%d|%s|%d" % [d.seed_value, place, GameVillagers.forgets if far else 0]
+		var tk := "%d|%s" % [d.seed_value, place] + ("|%d" % GameVillagers.forgets if far else "")   # (a far town let go is worked out again)
 		if _trips_warm.has(tk):
 			continue
 		if Vector2(GameTown.middle(str(place))).distance_to(centre) > reach:
