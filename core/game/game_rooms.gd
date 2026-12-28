@@ -20,7 +20,7 @@ static func data() -> Dictionary:
 
 
 static func text(key: String, vals: Dictionary = {}) -> String:
-	return str(data()["text"][key]).format(vals)
+	return GameText.fill(str(data()["text"][key]), vals)
 
 
 ## What a kind of room does ({} for one with no row: the forge, the kennel and the bedroom have their own).
