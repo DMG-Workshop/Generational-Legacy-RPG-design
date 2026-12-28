@@ -12,6 +12,7 @@ signal changed   # pad mode, the pad in use or its style changed: the fight scre
 
 const MenuPanel := preload("res://ui/play/menu_panel.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const Rumble := preload("res://ui/play/rumble.gd")
 const HintBar := preload("res://ui/play/pad_hint_bar.gd")
 
 const STICK_DEADZONE := 0.5
@@ -223,14 +224,18 @@ func _input(ev: InputEvent) -> void:
 		if ev.is_pressed():
 			var was_used := used
 			used = false
+			Rumble.use(-1)
 			if on:
 				set_on(false)
 			elif was_used:
 				changed.emit()
 		return
+	if ev is InputEventKey and ev.is_pressed():
+		Rumble.use(-1)
 	if (ev is InputEventJoypadButton and ev.is_pressed()) or (ev is InputEventJoypadMotion and absf((ev as InputEventJoypadMotion).axis_value) >= STICK_DEADZONE):
 		var was_style := style if used else ""
 		used = true
+		Rumble.use(ev.device)
 		style = GamePadHints.style_of(Input.get_joy_name(ev.device))
 		if style != was_style:
 			changed.emit()

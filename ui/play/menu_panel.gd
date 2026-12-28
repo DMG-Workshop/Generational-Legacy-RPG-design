@@ -5,6 +5,7 @@ extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const Rumble := preload("res://ui/play/rumble.gd")
 const Clipboard := preload("res://ui/play/clipboard.gd")
 const SaveCopies := preload("res://ui/play/save_copies.gd")
 const FilePicker := preload("res://ui/play/file_picker.gd")
@@ -151,6 +152,15 @@ func _ready() -> void:
 		var palette_id: String = pid
 		_choice(palrow, "Blue and orange" if palette_id == "blue_orange" else "Teal and red", UiSettings.palette() == palette_id, func(): app.set_palette(palette_id))
 	pg_access.add_child(_why("Used while Colour-blind colours is on. Blue and orange suit red-green colour blindness; teal and red suit blue-yellow."))
+	pg_access.add_child(Kit.label(Rumble.text("title"), 15, Kit.TEXT))
+	var rumrow := HBoxContainer.new()
+	rumrow.name = "RumbleRow"
+	rumrow.add_theme_constant_override("separation", 8)
+	pg_access.add_child(rumrow)
+	for st in Rumble.data()["strengths"]:
+		var strength_id := str(st["id"])
+		_choice(rumrow, str(st["name"]), Rumble.strength() == strength_id, func(): app.set_rumble(strength_id))
+	pg_access.add_child(_why(Rumble.text("about")))
 	if GameLocale.offered().size() > 1:   # nothing to choose until there is a second language
 		pg_gen.add_child(Kit.label("Language", 17, Kit.ACCENT))
 		var lrow := HBoxContainer.new()

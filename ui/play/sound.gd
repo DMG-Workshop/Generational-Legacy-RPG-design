@@ -15,6 +15,7 @@
 extends Node
 
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const Rumble := preload("res://ui/play/rumble.gd")
 const SoundScape := preload("res://ui/play/sound_scape.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const PATH := "res://data/ui/sound.json"
@@ -426,6 +427,7 @@ func cue(name: String, pitch: float = 1.0) -> void:
 	if not data()["cues"].has(name):
 		return
 	_caption_cue(name)
+	Rumble.cue(name)
 	if not on("sound"):
 		return
 	cue_log.append(name)
@@ -452,6 +454,7 @@ func fx(name: String, pitch: float = 1.0, db_extra: float = 0.0) -> bool:
 	if not data()["cues"].has(name):
 		return false
 	_caption_cue(name)
+	Rumble.cue(name)
 	if not on("sound"):
 		return false
 	if not prepare(name):

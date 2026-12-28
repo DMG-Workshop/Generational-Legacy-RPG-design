@@ -5,6 +5,7 @@ extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const Rumble := preload("res://ui/play/rumble.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const MenuPanel := preload("res://ui/play/menu_panel.gd")
 const ReportPanel := preload("res://ui/play/report_panel.gd")
@@ -361,6 +362,13 @@ func set_touch_layout(t: String) -> void:
 ## stored, then the screen is laid out again so the colours and motion follow it.
 func set_access(key: String, on: bool) -> void:
 	UiSettings.set_access(key, on)
+	_relayout()
+
+
+## The menu's Controller rumble; a pad in use shakes once at the new strength.
+func set_rumble(id: String) -> void:
+	Rumble.set_strength(id)
+	Rumble.feel("test")
 	_relayout()
 
 

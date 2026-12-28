@@ -13,6 +13,7 @@ const QuickRings := preload("res://ui/play/quick_rings.gd")
 const RadialMenu := preload("res://ui/play/radial_menu.gd")
 const ActionSlot := preload("res://ui/play/action_slot.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const Rumble := preload("res://ui/play/rumble.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
 const HeaderPlate := preload("res://ui/play/header_plate.gd")
 const TouchControls := preload("res://ui/play/touch_controls.gd")
@@ -1989,6 +1990,7 @@ func _dig() -> void:
 	last_line = str(r.get("text", r.get("why", "")))
 	if r["ok"]:
 		_walk_wait = maxf(_walk_wait, float(r.get("wait", 0.0)))
+		Rumble.feel("dig")
 		_save()
 	_refresh_status()
 	queue_redraw()
@@ -2022,6 +2024,7 @@ func _chop(at: Vector2i = GameWorldGen.NOWHERE) -> Dictionary:
 	var r := sb.chop(at)
 	last_line = str(r["text"])
 	if r["ok"]:
+		Rumble.feel("fell")
 		for e in r.get("lines", []):
 			if e is Dictionary and str(e.get("text", "")) != "":
 				last_line = "%s %s" % [last_line, str(e["text"])]

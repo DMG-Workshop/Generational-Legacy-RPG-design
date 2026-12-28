@@ -371,3 +371,4 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
   the prototype. The game's own licence is all rights reserved (`LICENSE`).
 - Gems set in gear (`GameGems`, `data/items/gems.json`, `tests/test_game_gems.gd`): nine kinds that each help in their own way (to hit, hit damage, crits, spells, skills, health, mana, healing, defense) in five grades, cut from raw stones,
   joined three into one, found on the dead and left by legends; a smith sets them and takes them out. Left: a pack window way to set one without the shop, and the autopilot does not use them.
+- Controller rumble (`ui/play/rumble.gd`, `data/ui/rumble.json`, `tests/test_game_rumble.gd`): heavy blows, wounds, kills, digging, felling, a bite; Off, Light or Full in Settings, Accessibility.
