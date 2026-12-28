@@ -27,6 +27,7 @@ const MerchantPanel := preload("res://ui/play/merchant_panel.gd")
 const GatePanel := preload("res://ui/play/gate_panel.gd")
 const AirshipPanel := preload("res://ui/play/airship_panel.gd")
 const BoatPanel := preload("res://ui/play/boat_panel.gd")
+const RoomPanel := preload("res://ui/play/room_panel.gd")
 const SpellPanel := preload("res://ui/play/spell_panel.gd")
 const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
@@ -263,6 +264,7 @@ func _ready() -> void:
 	add_child(build_bar)
 	piece_button = Kit.button("", func(): _next_piece(), Vector2(136, BAR - 12))
 	build_bar.add_child(piece_button)
+	build_bar.add_child(Kit.button("Rooms", func(): _open_room(""), Vector2(80, BAR - 12)))
 	_pick(build_kind)
 	level_button = Kit.button("", func(): _next_level(), Vector2(104, BAR - 12))
 	build_bar.add_child(level_button)
@@ -1512,6 +1514,17 @@ func _open_boat() -> void:
 	_add_pane(panel)
 
 
+## What can be done in a room the family built (GameRooms), or with "" the guide to every kind of room, whose pieces go to the build bar.
+func _open_room(id: String) -> void:
+	var panel: Control = RoomPanel.new()
+	panel.dynasty = app.dynasty
+	panel.room = id
+	panel.on_change = _family_done
+	panel.on_pick = _pick
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
 ## A wilds trader's panel over the map (GameWildsTrade): the world waits while it is open.
 func _open_merchant(lm: Dictionary) -> void:
 	var panel: Control = MerchantPanel.new()
@@ -1845,6 +1858,8 @@ func _open_used(r: Dictionary) -> void:
 		_open_airship(str(r["town"]))
 	elif str(r.get("open", "")) == "boat":
 		_open_boat()
+	elif str(r.get("open", "")) == "room":
+		_open_room(str(r["room"]))
 	elif str(r.get("open", "")) == "fishing":
 		_open_fishing(r["spot"])
 	elif r.has("who") and not (r["who"] as Dictionary).is_empty():

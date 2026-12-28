@@ -185,6 +185,7 @@
 		"trials_done": "{name} has faced every trial of this life. The priests say prayer can change nothing now.",
 		"fate_light": "The priests say {name}'s fate is as light as prayer can make it.",
 		"offering_needed": "An offering of {price} gold is needed to pray.",
+		"vigil_home": "{name} keeps a vigil at the family's shrine and offers {price} gold. Fate Value {before}% -> {after}%.",
 		"vigil": "{name} keeps a vigil at the temple and offers {price} gold. Fate Value {before}% -> {after}%.",
 		"effect_text": "{sign}{num}% {label}",
 		"no_effect": "no effect",

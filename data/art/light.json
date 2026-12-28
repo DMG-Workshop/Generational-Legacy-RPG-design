@@ -28,7 +28,8 @@
     "flicker_hz": 3.1,
     "tiles": {
       "hearth": {"color": [1.0, 0.56, 0.2], "radius": 3.2, "strength": 0.75},
-      "anvil": {"color": [1.0, 0.45, 0.15], "radius": 2.4, "strength": 0.5}
+      "anvil": {"color": [1.0, 0.45, 0.15], "radius": 2.4, "strength": 0.5},
+      "altar": {"color": [1.0, 0.82, 0.45], "radius": 2.4, "strength": 0.5}
     },
     "glyphs": {
       "campfire": {"color": [1.0, 0.6, 0.22], "radius": 3.4, "strength": 0.8},

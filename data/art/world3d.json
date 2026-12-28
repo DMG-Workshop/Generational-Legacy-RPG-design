@@ -56,7 +56,7 @@
   "walls": {"merlon_tiles": 0.375, "merlon_depth": 0.3, "cutout_radius": 2.6, "cutout_keep": 0.35, "leaf_depth": 0.2},
   "pieces": {
     "storey_tiles": 3.0,
-    "heights": {"wall": 3.0, "door": 3.0, "floor": 0.12, "road": 0.06, "stairs": 3.0, "roof": 0.35, "bed": 0.5, "anvil": 0.8, "hearth": 0.9, "trough": 0.6},
+    "heights": {"wall": 3.0, "door": 3.0, "floor": 0.12, "road": 0.06, "stairs": 3.0, "roof": 0.35, "bed": 0.5, "anvil": 0.8, "hearth": 0.9, "trough": 0.6, "dummy": 1.6, "bookshelf": 1.9, "table": 0.75, "altar": 1.0, "cabinet": 1.7, "strongbox": 0.7},
     "inset": 0.16,
     "lintel": 2.3,
     "lift_tiles": 3.0,

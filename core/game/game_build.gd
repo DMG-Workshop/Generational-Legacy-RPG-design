@@ -693,8 +693,10 @@ static func validate() -> Array:
 			var u: Variant = t["use"]
 			if typeof(u) != TYPE_DICTIONARY or not (u as Dictionary).has("kind") or not (u as Dictionary).has("hint"):
 				bad.append("building.json: room type '%s' use needs a kind and a hint" % t["id"])
-			elif not str(u["kind"]) in ["rest", "craft", "keep"]:
+			elif not str(u["kind"]) in ["rest", "craft", "keep", "room"]:
 				bad.append("building.json: room type '%s' use kind '%s' is not one the game knows" % [t["id"], u["kind"]])
+			elif str(u["kind"]) == "room" and GameRooms.def(str(t["id"])).is_empty():
+				bad.append("building.json: room type '%s' has the use 'room', but rooms.json has no row for it" % t["id"])
 			elif str(u["kind"]) == "rest" and (not (u as Dictionary).has("years") or float(u["years"]) <= 0.0 or float(u["years"]) > 1.0):
 				bad.append("building.json: room type '%s' rests for years above 0 and at most 1" % t["id"])
 	if int(s.get("max_kennels", 0)) < 1:
