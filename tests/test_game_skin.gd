@@ -336,6 +336,13 @@ func test_small_and_touch() -> void:
 	UiSettings.force_touch = 1
 	var app2 := await _map()
 	var map2: Node = app2.current
+	for n in _all(map2, []):   # (a townsperson may have called out as the map came up: that is a parchment plate on every device)
+		if n is Label and "calls out" in str((n as Label).text):
+			var plate: Node = n
+			while plate != map2 and not plate is PanelContainer:
+				plate = plate.get_parent()
+			if plate != map2:
+				plate.name = "CalledOutTip"
 	map2._open_popup(HousePanel)
 	await _frames(3)
 	var h2 := _pane_of(map2, HousePanel)

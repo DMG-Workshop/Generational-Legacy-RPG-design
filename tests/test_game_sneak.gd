@@ -201,7 +201,13 @@ func test_walls() -> void:
 	var side := Vector2(-dir.y, dir.x)
 	var hidden := 0
 	for k in range(4, 9):
-		var a := c + side * float(k) + dir * 5.0
+		var wall := c + side * float(k)   # (the wall may slant away from its gate: the look is across where it stands in this column)
+		for off in range(-12, 13):
+			var at := c + side * float(k) + dir * float(off)
+			if GameWalls.blocks(floori(at.x), floori(at.y)):
+				wall = at
+				break
+		var a := wall + dir * 5.0
 		hidden += 1 if not GameSneak.clear(d, a, a - dir * 9.0, false) else 0
 	ok(hidden >= 3, "a town's wall hides the heir (%d of 5 looks beside the gate)" % hidden)
 

@@ -245,6 +245,7 @@ func _river_spot(d: GameDynasty) -> Array:
 func test_river() -> void:
 	var d := GameDynasty.new_game(4, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.world_gen = 2   # (the land this river was found on)
 	GameWorldGen.sync(d)
 	d.house[GameHouse.RANCH] = 3
 	var wolf := _kept(d, "wolf", "Ash")

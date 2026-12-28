@@ -186,6 +186,7 @@ func test_buy_sell() -> void:
 	ok(s.roster.size() == 1 and str(s.roster[0]["species"]) == "horse", "a horse joins the roster")
 	# the town's prices and the heir's haggling reach the price
 	var cheap := _fresh("hearthmere")
+	cheap.world_gen = 2   # (a world with no farms: a good harvest takes a coin off the loaf, tests/test_game_farmland.gd)
 	var e0 := GameShops.entry(cheap, "bakery", "bread_loaf")
 	var p0 := GameShops.price(cheap, "bakery", e0)
 	cheap.gen = 12

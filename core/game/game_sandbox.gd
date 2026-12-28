@@ -949,12 +949,12 @@ func use() -> Dictionary:
 			log.append({"kind": "talk", "text": str(t["text"])})
 			return t
 		var stall := GameNightLife.stall_near(d, heir.x, heir.y)   # the day's market stall: its trader's panel
-		if not stall.is_empty():
+		if not stall.is_empty() and not _sign_nearer(stall):
 			var st := GameNightLife.stall_use(d, stall)
 			log.append({"kind": "site", "text": str(st["text"])})
 			return st
 		var mstall := GameTownLife.stall_near(d, heir.x, heir.y)   # a town's market day: its stalls in the square
-		if not mstall.is_empty():
+		if not mstall.is_empty() and not _sign_nearer(mstall):
 			var mt := GameTownLife.stall_use(mstall)
 			log.append({"kind": "site", "text": str(mt["text"])})
 			return mt
@@ -1020,6 +1020,12 @@ func use() -> Dictionary:
 				log.append({"kind": "rest", "text": str(m)})
 			return {"ok": true, "text": str(msgs[0]) if not msgs.is_empty() else ""}
 	return {"ok": false, "text": GameBuild.text("nothing_to_use")}
+
+
+## Whether a signpost to read stands nearer the heir than a town's stall does: Use reads it then.
+func _sign_nearer(stall: Dictionary) -> bool:
+	var off := Vector2(float(int(stall["x"]) - heir.x), float(int(stall["z"]) - heir.y)).length()
+	return not GameRoads.post_near(d, heir_point().x, heir_point().y, minf(GameRoads.setting("read_reach"), off - 0.01)).is_empty()
 
 
 ## What stands at a point of the open world, for the screen to name when it is clicked: {kind, name}, or {} for bare ground. The

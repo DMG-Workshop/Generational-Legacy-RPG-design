@@ -342,13 +342,13 @@ static func _mult(d: GameDynasty, kinds: Array) -> float:
 
 
 ## A price of the shops here once the town's farms have had their say. `gold` is what it was and `kinds` the farms it comes from (`grown_by`,
-## `material_by`). Never brought down below what any shop pays for the thing (`at_best`), so plenty is no way to make money.
+## `material_by`). Never brought down to what any shop pays for the thing (`at_best`), so plenty is no way to make money.
 static func price(d: GameDynasty, kinds: Array, gold: int, at_best: Callable) -> int:
 	var m := _mult(d, kinds)
 	if m == 1.0:
 		return gold
 	var g := maxi(1, int(round(float(gold) * m)))
-	return g if m > 1.0 else maxi(g, mini(gold, int(at_best.call())))
+	return g if m > 1.0 else maxi(g, mini(gold, int(at_best.call()) + 1))
 
 
 ## What the shop's panel says of it, "" when a shop sells none of it or it is an ordinary year. `items` are the ids and `materials` those it sells.

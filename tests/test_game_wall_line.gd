@@ -39,6 +39,15 @@ const DIGESTS := {
 	"settlement of seed 303, 10 homes, wall": "1f7995ef980b", "settlement of seed 304, 2 homes, palisade": "434b0748a0ab", "settlement of seed 304, 2 homes, wall": "69d1ea0216d3",
 	"settlement of seed 304, 6 homes, palisade": "434b0748a0ab", "settlement of seed 304, 6 homes, wall": "69d1ea0216d3", "settlement of seed 304, 10 homes, palisade": "be3017000afb",
 	"settlement of seed 304, 10 homes, wall": "5898c36b0c74",
+	# the home towns of world generation 3, taken when it came in
+	"seed 77, world 3": "e8aa116ce2cc",
+	"seed 24, world 3": "070074ff4233",
+	"seed 14, world 3": "75c2c32b06eb",
+	"seed 5, world 3": "80fe4975625f",
+	"seed 7, world 3": "f8e1eeb5b00c",
+	"seed 41, world 3": "168627e65f0d",
+	"seed 42, world 3": "855ec6d2f001",
+	"seed 3, world 3": "a99b96f3f3fa",
 	# the towns of town_gen 4, taken when it came in
 	"seed 77, town_gen 4": "c92c99dd49e1",
 	"seed 77 far 1, town_gen 4": "78faaf89af5a",
@@ -99,10 +108,11 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func _dyn(seed_value: int, old: bool = false, town_gen: int = GameTownPlan.CURRENT) -> GameDynasty:
+func _dyn(seed_value: int, old: bool = false, town_gen: int = GameTownPlan.CURRENT, world_gen: int = 2) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
 	d.town_gen = town_gen
+	d.world_gen = world_gen   # (2: the home map most of the digests were taken on)
 	if old:
 		d.world_gen = 0
 		d.far_gen = 0
@@ -124,10 +134,15 @@ func test_old_save() -> void:
 	_mesh_checks("old save", "hearthmere")
 
 
-## The towns of town_gen 2 and 3 (saves keep them) and those of a new game.
+## The towns of town_gen 2 and 3 (saves keep them), those of world generation 2, and those of a new game's home map.
 func test_home_and_far() -> void:
 	_home_and_far(3, "")
 	_home_and_far(GameTownPlan.CURRENT, ", town_gen %d" % GameTownPlan.CURRENT)
+	for sd in SEEDS:
+		_dyn(sd, false, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)
+		for place in GameWalls.walled():
+			_line_checks("seed %d, world %d" % [sd, GameWorldGen.WORLD_GEN], str(place))
+		_digest_check("seed %d, world %d" % [sd, GameWorldGen.WORLD_GEN], GameWalls.walled())
 
 
 func _home_and_far(town_gen: int, tail: String) -> void:
