@@ -76,7 +76,7 @@ func sweep(sd: int) -> void:
 			if GameWorldGen.body_at(sd, int(at.x), int(at.y)) != "":
 				bad.append("%s has water on its ground" % a["id"])
 				break
-		if str(a["type"]) != "plot":
+		if not str(a["type"]) in ["plot", "farm"]:   # (ground of the land's own, no place)
 			var t := GameWorldGen.tile(d, x, z)
 			if str(t["biome"]) != str(a["biome"]) or str(t["place"]) != str(a["id"]):
 				bad.append("%s is not in its own biome (%s)" % [a["id"], t["biome"]])

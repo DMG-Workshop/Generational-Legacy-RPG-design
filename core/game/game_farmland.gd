@@ -83,6 +83,7 @@ static func home_spots(seed_value: int, places: Array, roads: Array, edge: float
 	var out := {}
 	var block: Dictionary = setting("home")
 	var r := float(setting("radius"))
+	var hold := float(GameWorldGen.setting("water")["clear_inner"])   # (how far past its ground a place is kept level and dry)
 	var laid := places.duplicate()
 	for p in places:
 		if not bool(p[3]):
@@ -92,7 +93,8 @@ static func home_spots(seed_value: int, places: Array, roads: Array, edge: float
 				var s := minf(minf(at.x, at.y), minf(n - 1.0 - at.x, n - 1.0 - at.y)) - edge - r
 				for q in laid:
 					if q[0] != p[0]:
-						s = minf(s, at.distance_to(q[1]) - float(q[2]) - r - float(block["clear"]))
+						var apart := at.distance_to(q[1])
+						s = minf(s, minf(apart - float(q[2]) - r - float(block["clear"]), apart - 2.0 * (float(q[2]) + hold)))   # (the land goes by the nearest middle: past half way it is the other's)
 				return minf(s, _road_room(roads, at))
 			var got := _spot(p[1], _u(seed_value, str(p[0]), KINDS[ki], "place"), block, score)
 			if float(got["score"]) < 0.0:

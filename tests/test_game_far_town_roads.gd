@@ -140,6 +140,8 @@ const NEW_DIGEST := 906555249
 func test_old_save() -> void:
 	var d := GameDynasty.new_game(2, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.world_gen = 2   # (as the saves these were taken from: the towns of a later world have farms, tests/test_game_farmland.gd)
+	GameWorldGen.sync(d)
 	var new_digest := far_digest(d)
 	ok(d.town_gen == GameTownPlan.CURRENT and GameTownPlan.CURRENT >= GameFarPlaces.ROADS_GEN and GameFarPlaces.clear_roads(), "a new game's far roads are walkable (town_gen %d)" % d.town_gen)
 	ok(new_digest == NEW_DIGEST, "a new game's far land along those roads is as when walkable far roads came in (%d)" % new_digest)

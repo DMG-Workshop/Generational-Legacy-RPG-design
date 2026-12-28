@@ -24,7 +24,7 @@ const SEEDED := {5: 1484814768, 1234: 1577101847, 77: 1642749357}
 const SEEDED_CLEAR := {5: 1572422023, 1234: 114277909, 77: 389418176}
 # And a new game's (world generation 3: the towns set well apart, each with its farms), with the towns of town generation 4. Regenerate (only
 # for a change to how a new home map is laid out) from this suite's FAIL lines.
-const APART := {5: 0, 1234: 0, 77: 0}
+const APART := {5: 1250231525, 1234: 1206874066, 77: 760466752}
 # Over the far land itself (500 tiles scattered over the world, three small windows of it and the far places of five blocks: `_far_digest`).
 # FAR_OLD is an old save's (far generation 0, settings.far): taken before far generations came in and never regenerated, so a save made
 # before them sees exactly the far land it had. FAR_1 is far generation 1's (broader continents and land bridges), taken before generation 2
