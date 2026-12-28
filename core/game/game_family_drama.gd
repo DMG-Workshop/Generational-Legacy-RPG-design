@@ -392,13 +392,21 @@ static func sit_cost(d: GameDynasty) -> int:
 	return _gold(d, setting("sit_gold"))
 
 
-static func sit_error(d: GameDynasty) -> String:
+## `paid` leaves the gold out: a feast in the family's own dining hall comes from the stores (GameRooms).
+static func sit_error(d: GameDynasty, paid: bool = false) -> String:
 	if not on(d) or d.state != "life" or at_home(d).size() < 2:
 		return text("sit_none")
 	var again := int(_state(d).get("sat", -1000000)) + int(setting("sit_rest_years"))
 	if _year(d) < again:
 		return text("sit_wait", {"year": GameText.num(again)})
-	return text("poor", {"gold": GameText.num(sit_cost(d))}) if d.heir.gold < sit_cost(d) else ""
+	return text("poor", {"gold": GameText.num(sit_cost(d))}) if not paid and d.heir.gold < sit_cost(d) else ""
+
+
+## The children at one table (whoever set it): every bond is a little better, and it is not done again for some years.
+static func sit_together(d: GameDynasty) -> void:
+	for p in pairs(d):
+		_shift_bond(d, p[0], p[1], int(setting("sit_bond")))
+	_state(d)["sat"] = _year(d)
 
 
 ## Brings the children to one table: every bond is a little better. Returns {ok, message}.
@@ -407,9 +415,7 @@ static func sit_down(d: GameDynasty) -> Dictionary:
 	if why != "":
 		return _no(why)
 	d.heir.gold -= sit_cost(d)
-	for p in pairs(d):
-		_shift_bond(d, p[0], p[1], int(setting("sit_bond")))
-	_state(d)["sat"] = _year(d)
+	sit_together(d)
 	var line := text("sit_done", {"heir": d.heir.name})
 	d._say(line)
 	return {"ok": true, "message": line}

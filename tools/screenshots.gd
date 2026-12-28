@@ -90,6 +90,11 @@ const SHOTS := [
 	["old_save_river", DESKTOP, false, "oldsave:river"],
 	["homestead", DESKTOP, false, "homestead"],
 	["dollhouse", DESKTOP, false, "dollhouse"],
+	["family_rooms", DESKTOP, false, "rooms"],
+	["family_rooms_25d", DESKTOP, false, "world25d_rooms"],
+	["room_kitchen", DESKTOP, false, "rooms:kitchen"],
+	["room_guide", DESKTOP, false, "rooms:guide"],
+	["room_guide_phone", PHONE, true, "rooms:guide"],
 	["trial_site", DESKTOP, false, "trial_site"],
 	["turned", DESKTOP, false, "turned"],
 	["wilds_forest", DESKTOP, false, "wilds_forest"],
@@ -347,6 +352,7 @@ var held := false      # the shot's house holds towns (`held:<screen>`)
 var shot_kind := ""   # the screen of the shot being taken, its prefixes gone
 var alarm := false    # a wolf has come before the shot's gate, and the town has seen it (`alarm:<screen>`)
 var town_trouble := "" # and what is the matter in one of them (`told:<screen>`: one is told of, the heir in that town; `host:<screen>`: a host before its gate; `fallen:<screen>`: it has just fallen; `ally:<screen>`: one is told of, an ally's riders stand there and its envoy waits)
+var many_rooms := false   # the family house being raised is one of a room of each kind (_build_rooms)
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
 
@@ -993,6 +999,20 @@ func _screen(what: String) -> void:
 			await _frames(3)
 		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "sneak", "world25d_sneak", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_wilds":
 			await _open_world(what)
+		"rooms", "world25d_rooms", "rooms:kitchen", "rooms:guide", "rooms:build":   # a house of one room of each kind (GameRooms), its kitchen in use, the guide of the build bar, or (look-only) that bar
+			many_rooms = true
+			await _open_world("homestead")
+			many_rooms = false
+			var ms: Control = app.current
+			ms.zoom = 1.2
+			if what in ["rooms:guide", "rooms:build"]:
+				ms._set_mode("build")
+			ms._process(0.0)
+			ms.queue_redraw()
+			ms.overlay.queue_redraw()
+			await _frames(3)
+			if what in ["rooms:kitchen", "rooms:guide"]:
+				ms._open_room(what.trim_prefix("rooms:") if what == "rooms:kitchen" else "")
 		"life":
 			pass
 		"jobs", "world25d_jobs":   # (look-only) a companion at the build job by the family's house, the orders panel open, and the menu on them up
@@ -1644,7 +1664,11 @@ func _open_world(what: String) -> void:
 	if what == "homestead" or what == "dollhouse":
 		var plot := GameBuild.base()
 		spot = Vector2i(int(plot["x"]), int(plot["z"])) + (Vector2i.ZERO if what == "homestead" else Vector2i(0, 4))   # inside the house, or at its door with the roof half lifted
-		_build_house()
+		if many_rooms:
+			_build_rooms()
+			spot = Vector2i(int(plot["x"]) + 1, int(plot["z"]) - 3)   # in the training hall
+		else:
+			_build_house()
 	if what == "turned" and d.world_gen > 0:   # on the family's plot (ground the town and the wilds leave alone), a few tiles from where the house stands
 		var tp := GameBuild.base()
 		spot = Vector2i(int(tp["x"]), int(tp["z"])) + Vector2i(7, 5)
@@ -2200,6 +2224,26 @@ func _mine(levels: int) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+
+
+## A house of eight rooms on the homestead plot, a room of each kind that is used by hand (GameRooms), with no roof over them.
+func _build_rooms() -> void:
+	var base := GameBuild.base()
+	var ox := int(base["x"]) - 9
+	var oz := int(base["z"]) - 5
+	var s := GameBuild.SURFACE
+	for x in 17:
+		for z in 9:
+			d.built[GameBuild.key(ox + x, s, oz + z)] = "wall" if x % 4 == 0 or z % 4 == 0 else "floor"
+	var furnish := [["hearth", "table"], ["bookshelf", "bookshelf", "table"], ["dummy", "dummy"], ["anvil", "hearth"], ["altar"], ["cabinet", "bed"], ["strongbox"], ["table", "table"]]
+	for m in {"meat": 6, "herb": 4, "wheat": 1}:
+		GameCraft.add_material(d, m, {"meat": 6, "herb": 4, "wheat": 1}[m])
+	for i in furnish.size():
+		var rx := ox + (i % 4) * 4
+		var rz := oz + (i / 4) * 4
+		for k in furnish[i].size():
+			d.built[GameBuild.key(rx + 1 + k + (1 if furnish[i].size() == 1 else 0), s, rz + 1)] = furnish[i][k]
+		d.built[GameBuild.key(rx + 2, s, oz + 4 if i < 4 else oz + 8)] = "door"
 
 
 ## A family house on the homestead plot: walls round floor, two doors, a bed, an anvil and hearth, a trough, stairs, a road to the door, and an upper floor and roof.

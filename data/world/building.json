@@ -22,13 +22,26 @@
     "anvil": {"name": "Anvil", "cost": {"iron": 4}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
     "hearth": {"name": "Hearth", "cost": {"copper": 2, "iron": 1}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
     "roof": {"name": "Roof", "cost": {"oak": 2}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "roof": true},
-    "trough": {"name": "Trough", "cost": {"oak": 2}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true}
+    "trough": {"name": "Trough", "cost": {"oak": 2}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
+    "dummy": {"name": "Training dummy", "cost": {"oak": 3, "linen": 1}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
+    "bookshelf": {"name": "Bookshelf", "cost": {"oak": 2, "paper": 2}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
+    "table": {"name": "Table", "cost": {"oak": 3}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
+    "altar": {"name": "Altar", "cost": {"stone": 4, "linen": 1}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
+    "cabinet": {"name": "Medicine cabinet", "cost": {"oak": 2, "glass": 2}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true},
+    "strongbox": {"name": "Strongbox", "cost": {"oak": 1, "iron": 5}, "gold": 0, "refund": 0.5, "max_slope": 1, "over_water": false, "needs_frame": false, "inside": true}
   },
   "repair": {"max_damage": 2, "repair_share": 0.5, "repair_gold_min": 1, "vandal_hits": 2, "built_piece_value": 4},
   "room_types": [
-    {"id": "forge", "name": "Forge", "phrase": "a forge", "needs": {"anvil": 1, "hearth": 1}, "min_area": 4, "use": {"kind": "craft", "hint": "Use to work at the forge."}},
-    {"id": "kennel", "name": "Kennel", "phrase": "a kennel", "needs": {"trough": 1}, "min_area": 6, "places": 2, "use": {"kind": "keep", "hint": "Use to see who is kept."}},
-    {"id": "bedroom", "name": "Bedroom", "phrase": "a bedroom", "needs": {"bed": 1}, "min_area": 4, "use": {"kind": "rest", "years": 0.25, "hint": "Use to rest."}}
+    {"id": "forge", "name": "Forge", "phrase": "a forge", "about": "Work gear and brew at your own forge, for half a town forge's fee.", "needs": {"anvil": 1, "hearth": 1}, "min_area": 4, "use": {"kind": "craft", "hint": "Use to work at the forge."}},
+    {"id": "kitchen", "name": "Kitchen", "phrase": "a kitchen", "needs": {"hearth": 1, "table": 1}, "min_area": 4, "use": {"kind": "room", "hint": "Use to cook."}},
+    {"id": "kennel", "name": "Kennel", "phrase": "a kennel", "about": "Two more places for creatures (up to three kennels).", "needs": {"trough": 1}, "min_area": 6, "places": 2, "use": {"kind": "keep", "hint": "Use to see who is kept."}},
+    {"id": "training_hall", "name": "Training hall", "phrase": "a training hall", "needs": {"dummy": 1}, "min_area": 6, "use": {"kind": "room", "hint": "Use to train."}},
+    {"id": "library", "name": "Library", "phrase": "a library", "needs": {"bookshelf": 2, "table": 1}, "min_area": 6, "use": {"kind": "room", "hint": "Use to study."}},
+    {"id": "dining_hall", "name": "Dining hall", "phrase": "a dining hall", "needs": {"table": 2}, "min_area": 9, "use": {"kind": "room", "hint": "Use to hold a feast."}},
+    {"id": "shrine", "name": "Shrine", "phrase": "a shrine", "needs": {"altar": 1}, "min_area": 4, "use": {"kind": "room", "hint": "Use to pray."}},
+    {"id": "infirmary", "name": "Infirmary", "phrase": "an infirmary", "needs": {"cabinet": 1, "bed": 1}, "min_area": 4, "use": {"kind": "room", "hint": "Use to treat the sick."}},
+    {"id": "strongroom", "name": "Strongroom", "phrase": "a strongroom", "needs": {"strongbox": 1}, "min_area": 4, "use": {"kind": "room", "hint": "Use to open the vault."}},
+    {"id": "bedroom", "name": "Bedroom", "phrase": "a bedroom", "about": "Rest for a season: the heir and the party are made whole.", "needs": {"bed": 1}, "min_area": 4, "use": {"kind": "rest", "years": 0.25, "hint": "Use to rest."}}
   ],
   "text": {
     "house_built": "You raise a house of {w} by {h} tiles ({count} pieces).",

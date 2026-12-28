@@ -6,6 +6,7 @@ extends RefCounted
 static var save_path: String = "user://dynasty_save.json"
 const JOURNAL_SAVED := 120   # journal lines a save keeps; the Chronicle shows the same span
 
+const TRAIN_STAT := 1.5             # what a training adds to the stat trained
 var seed_value: int = 0
 var world_gen: int = 0          # how the home map is made (GameWorldGen.use_world): 0 the authored map, as in every save before it; new games get GameWorldGen.WORLD_GEN; saved only when above 0
 var traffic_gen: int = 0            # the open world's road traffic rules (GameTraffic.GEN: the house's built roads are walked quicker, its caravans can be rescued): 0 in saves from before; saved only when above 0
@@ -537,10 +538,15 @@ func work() -> Array:
 	return _finish_time("work", [GameMessages.text("life", "works_odd_jobs", {"name": heir.name, "gold": GameText.num(g)})])
 
 
+## The experience an ordinary training brings the heir now.
+func train_xp() -> float:
+	return float(GameData.bal("train_xp")) * GameData.xp_level_scale(heir.level) * GameHouse.train_xp_mult(self) * GameFactions.town_mult(self, "train") * GameSubclass.perk(heir, "train_mult")
+
+
 func train(stat: String) -> Array:
-	heir.training[stat] += 1.5
+	heir.training[stat] += TRAIN_STAT
 	var msgs: Array = [GameMessages.text("life", "trains", {"name": heir.name, "stat": stat.to_upper()})]
-	var lv := heir.gain_xp(int(round(float(GameData.bal("train_xp")) * GameData.xp_level_scale(heir.level) * GameHouse.train_xp_mult(self) * GameFactions.town_mult(self, "train") * GameSubclass.perk(heir, "train_mult"))))
+	var lv := heir.gain_xp(int(round(train_xp())))
 	if lv > 0:
 		msgs.append(GameMessages.text("life", "level_up_now", {"level": GameText.num(heir.level)}))
 	return _finish_time("train", msgs)

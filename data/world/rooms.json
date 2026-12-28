@@ -1,0 +1,99 @@
+{
+  "note": "What the rooms a family builds are for (core/game/game_rooms.gd, checked by tools/check_data.gd). A room is what stands in it: `room_types` in building.json names each kind, the furniture it needs and its least size; a type whose `use` is `room` has a row here by its id. `about` says what it does (the Rooms guide of the build bar), `lead` is said when the heir uses it, and `kind` picks the rule: `train` (`options`: a stat or none, the `years` it takes, and `bonus` on the experience the same years of ordinary training bring; the stat grows by those years' share too), `cook` (`options`: a meal's `takes` from the stores, what its `effect` is in words, the share of health it `heal`s, and the blessing `spell` it lays on the next `fights`), `pray` (`fee_mult` of a temple's price for the same prayer), `heal` (herbs from the stores for a sickness: `herbs`, and more for each stage and for a deadly one), `vault` (the family vault, by the `steps` given, 0 being all of it; `loss_mult` is what thieves and sieges take while it stands) and `feast` (`takes` from the stores: the whole party is made whole, and the children sit down together, as often as they may).",
+  "rooms": {
+    "training_hall": {
+      "kind": "train",
+      "about": "Train strength, vitality or agility a year at a time, for a quarter more experience.",
+      "lead": "The boards are swept and the dummy waits.",
+      "options": [
+        {"id": "str", "stat": "str", "label": "Train strength", "years": 1.0, "bonus": 1.25},
+        {"id": "vit", "stat": "vit", "label": "Train vitality", "years": 1.0, "bonus": 1.25},
+        {"id": "agi", "stat": "agi", "label": "Train agility", "years": 1.0, "bonus": 1.25}
+      ]
+    },
+    "library": {
+      "kind": "train",
+      "about": "Study magic a year at a time, or read for half a year, for more experience than training brings elsewhere.",
+      "lead": "The family's books stand in their rows.",
+      "options": [
+        {"id": "mag", "stat": "mag", "label": "Study magic", "years": 1.0, "bonus": 1.25},
+        {"id": "read", "stat": "", "label": "Read the old accounts", "years": 0.5, "bonus": 1.5}
+      ]
+    },
+    "kitchen": {
+      "kind": "cook",
+      "about": "Cook a meal from the stores. It mends the heir and helps the party in its next fights.",
+      "lead": "The pot is on the fire.",
+      "options": [
+        {"id": "stew", "label": "Hearty stew", "effect": "The party mends each round", "takes": {"meat": 1, "herb": 1}, "heal": 0.3, "spell": "rejuvenation", "level": 3, "fights": 2, "years": 1.0},
+        {"id": "roast", "label": "Hunter's roast", "effect": "The party is quicker", "takes": {"meat": 3, "salt": 1}, "heal": 0.2, "spell": "haste", "level": 2, "fights": 2, "years": 1.0},
+        {"id": "pie", "label": "Harvest pie", "effect": "The party is warded", "takes": {"wheat": 2, "produce": 1}, "heal": 0.2, "spell": "ward", "level": 2, "fights": 2, "years": 1.0}
+      ]
+    },
+    "shrine": {
+      "kind": "pray",
+      "about": "Keep a vigil to lighten the heir's fate, for half of what a temple asks.",
+      "lead": "The candles on the altar are lit.",
+      "label": "Keep a vigil",
+      "fee_mult": 0.5
+    },
+    "infirmary": {
+      "kind": "heal",
+      "about": "Cure a sickness of the heir, their spouse or a child, with herbs from the stores and no gold.",
+      "lead": "Jars and clean linen stand ready.",
+      "herbs": 2,
+      "herbs_per_stage": 1,
+      "herbs_deadly": 2
+    },
+    "strongroom": {
+      "kind": "vault",
+      "about": "Put gold in the family vault or take it out. While it stands, thieves and sieges take a third less.",
+      "lead": "The strongbox is locked and the key is yours.",
+      "steps": [100, 1000, 0],
+      "loss_mult": 0.67
+    },
+    "dining_hall": {
+      "kind": "feast",
+      "about": "Hold a feast from the stores: the whole party is made whole, and the children grow closer.",
+      "lead": "The tables are laid for the whole house.",
+      "label": "Hold a feast",
+      "takes": {"meat": 2, "produce": 2}
+    }
+  },
+  "text": {
+    "guide_title": "Rooms to build",
+    "guide_lead": "Shut a space in with walls and a door, then put furniture in it. Tap a piece to have it ready to place.",
+    "guide_size": "{n} tiles or more inside",
+    "guide_built": "You have {n}.",
+    "piece": "{piece} ({cost})",
+    "piece_n": "{n} x {piece} ({cost})",
+    "cost_part": "{n} {name}",
+    "leave": "Leave",
+    "busy": "Not now.",
+    "no_room": "That room no longer stands.",
+    "years_1": "a year",
+    "years_half": "half a year",
+    "train_note": "Takes {years}.",
+    "trained": "{heir} trains {stat} in the family's hall for {years}.",
+    "studied": "{heir} studies in the family's library for {years}.",
+    "takes_note": "Takes {list}.",
+    "takes_have": "{n} {name} (you have {have})",
+    "short": "Not enough {name} ({need} needed, {have} held).",
+    "still_fed": "The party still has the good of the last one.",
+    "cooked": "{heir} cooks a {meal} at the family's hearth.",
+    "cooked_heal": "{heir} cooks a {meal} at the family's hearth and is healed by {heal}.",
+    "meal_note": "{effect} in the next {n} fights.",
+    "pray_note": "An offering of {gold} gold.",
+    "cure_label": "Treat {who}: {sickness}",
+    "all_well": "No one in the family is sick.",
+    "cured": "{heir} treats {who} in the family's infirmary. The {sickness} is gone.",
+    "cured_self": "{heir} takes a cure in the family's infirmary. The {sickness} is gone.",
+    "vault_holds": "The vault holds {gold} gold. {heir} carries {purse}.",
+    "put": "Put in {gold} gold",
+    "take": "Take out {gold} gold",
+    "put_all": "Put in all of it",
+    "take_all": "Take out all of it",
+    "feast": "{heir} feasts the whole house. Everyone rises from the table mended.",
+    "feast_children": "The children laugh together, and get on a little better."
+  }
+}

@@ -552,16 +552,17 @@ static func vault(d: GameDynasty) -> int:
 	return int(estate(d).get("vault", 0))
 
 
-static func vault_error(d: GameDynasty) -> String:
+## `own` is the family's own strongroom (GameRooms), which reaches the vault from where it stands.
+static func vault_error(d: GameDynasty, own: bool = false) -> String:
 	if _busy(d):
 		return text("busy")
-	if d.world.location != home() and not d.world.has_service(str(data()["vault"]["service"])):
+	if not own and d.world.location != home() and not d.world.has_service(str(data()["vault"]["service"])):
 		return text("vault_where")
 	return ""
 
 
-static func deposit(d: GameDynasty, gold: int) -> Dictionary:
-	var why := vault_error(d)
+static func deposit(d: GameDynasty, gold: int, own: bool = false) -> Dictionary:
+	var why := vault_error(d, own)
 	if why != "":
 		return _no(why)
 	if gold <= 0 or d.heir.gold < gold:
@@ -571,8 +572,8 @@ static func deposit(d: GameDynasty, gold: int) -> Dictionary:
 	return _ok(d, text("vault_in", {"heir": d.heir.name, "gold": GameText.num(gold)}))
 
 
-static func withdraw(d: GameDynasty, gold: int) -> Dictionary:
-	var why := vault_error(d)
+static func withdraw(d: GameDynasty, gold: int, own: bool = false) -> Dictionary:
+	var why := vault_error(d, own)
 	if why != "":
 		return _no(why)
 	if gold <= 0 or vault(d) < gold:

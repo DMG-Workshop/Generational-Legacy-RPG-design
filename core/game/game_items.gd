@@ -323,8 +323,9 @@ static func cleanse_price(d: GameDynasty) -> int:
 	return maxi(1, int(round(p)))
 
 
-static func prayer_price(d: GameDynasty) -> int:
-	var p := float(GameData.bal("prayer_cost")) * price_mult(d) * pow(float(GameData.bal("prayer_cost_growth")), temple_uses(d, "prayer"))
+## `mult` is the share of it the family's own shrine asks (GameRooms).
+static func prayer_price(d: GameDynasty, mult: float = 1.0) -> int:
+	var p := float(GameData.bal("prayer_cost")) * mult * price_mult(d) * pow(float(GameData.bal("prayer_cost_growth")), temple_uses(d, "prayer"))
 	return maxi(1, int(round(p)))
 
 
@@ -359,23 +360,33 @@ static func cleanse(d: GameDynasty, trait_id: String) -> String:
 	return "The priests of %s lift %s from %s for %s gold. No child born after this will carry it." % [d.world.here()["name"], GameData.trait_name(trait_id), h.name, GameText.num(cost)]
 
 
-## Prayer lowers the heir's Fate Value, never below the floor.
-static func pray(d: GameDynasty) -> String:
+## Why the heir cannot pray, or "" when they can. `own` above 0 is the family's own shrine (GameRooms), which needs no temple and asks that share of its price.
+static func pray_error(d: GameDynasty, own: float = 0.0) -> String:
 	var h := d.heir
-	if not d.world.has_service("temple"):
+	if own <= 0.0 and not d.world.has_service("temple"):
 		return GameMessages.text("life", "no_temple", {"place": d.world.here()["name"]})
 	if trials_left(h) == 0:
 		return GameMessages.text("life", "trials_done", {"name": h.name})
 	if not can_pray(d):
 		return GameMessages.text("life", "fate_light", {"name": h.name})
-	var cost := prayer_price(d)
+	var cost := prayer_price(d, own if own > 0.0 else 1.0)
 	if h.gold < cost:
 		return GameMessages.text("life", "offering_needed", {"price": GameText.num(cost)})
+	return ""
+
+
+## Prayer lowers the heir's Fate Value, never below the floor. `own` as in `pray_error`.
+static func pray(d: GameDynasty, own: float = 0.0) -> String:
+	var why := pray_error(d, own)
+	if why != "":
+		return why
+	var h := d.heir
+	var cost := prayer_price(d, own if own > 0.0 else 1.0)
 	h.gold -= cost
 	var before := h.fate_value
 	h.fate_value = snappedf(maxf(float(GameData.bal("fate_min")), h.fate_value - float(GameData.bal("prayer_fate_drop"))), GameFate.STEP)
 	_count_use(d, "prayer")
-	return GameMessages.text("life", "vigil", {"name": h.name, "price": GameText.num(cost), "before": int(int(round(before * 100.0))), "after": int(int(round(h.fate_value * 100.0)))})
+	return GameMessages.text("life", "vigil_home" if own > 0.0 else "vigil", {"name": h.name, "price": GameText.num(cost), "before": int(int(round(before * 100.0))), "after": int(int(round(h.fate_value * 100.0)))})
 
 
 # ---------------------------------------------------------------- autopilot

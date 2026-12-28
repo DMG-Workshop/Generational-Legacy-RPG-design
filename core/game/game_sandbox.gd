@@ -997,6 +997,9 @@ func use() -> Dictionary:
 		"craft":
 			# The screen opens the workshop for it (GameCraft with forge "home"); nothing changes here.
 			return {"ok": true, "text": GameBuild.text("forge_lit"), "open": "workshop", "forge": "home"}
+		"room":
+			# What a room is for (GameRooms): the screen opens its panel; nothing changes here.
+			return {"ok": true, "text": GameRooms.lead(d, str(u["type"])), "open": "room", "room": str(u["type"])}
 		"rest":
 			var msgs := d.rest_for(float(u["years"]))
 			for m in msgs:

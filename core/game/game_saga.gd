@@ -709,9 +709,9 @@ static func _god_year(d: GameDynasty, msgs: Array) -> void:
 
 ## The saga's share of a number the rules already have (price, work gold, fight XP, sickness): exactly 1.0 for a house with none.
 static func mult(d: GameDynasty, key: String) -> float:
+	var m := GameRooms.mult(d, key)   # a strongroom the family built (1.0 without one)
 	if d.saga.is_empty():
-		return 1.0
-	var m := 1.0
+		return m
 	var here := d.world.location if d.world != null else ""
 	if key == "price_mult":
 		m *= 1.0 - float(setting("prosper_price")) * float(town_level(d, here))
