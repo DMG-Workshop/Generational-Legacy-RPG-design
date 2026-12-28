@@ -48,6 +48,7 @@ var drops: Array = []           # loot lying on the open world's ground (see Gam
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
 var mods: Array = []            # the mods this house was last saved with, as GameMods.stamp() gives them ([] with none; never written then)
 var saga: Dictionary = {}       # the advisor, last words, nemesis, quest, prophecy, towns, plague, war, office, god, Legacy Arts (see GameSaga, GameLife, GameArts); saved only when not empty
+var farmland: Dictionary = {}   # the farms of the towns the house owns, and the raids it drove off (see GameFarmland); saved only when not empty
 var kingdom: Dictionary = {}    # the towns the house holds and those it courts (see GameKingdom); saved only when not empty
 var far_at: String = ""         # where the heir is out in the far world: a far town of the house's, or GameKingdom.OUT (runtime only; see GameKingdom.note_at)
 var bloodline: Dictionary = {}  # motto, crest, traditions, marriage ties, kin, hidden heirs, a regent, debts and oaths (see GameBloodline); saved only when not empty
@@ -1025,6 +1026,7 @@ func _pass_years(years: float, msgs: Array) -> Array:
 	GameFrontier.on_years(self, years, msgs)   # a flood, drought or wildfire; roads finished (only once the saga has begun)
 	GameEstate.on_years(self, years, msgs)   # businesses, caravans, staff, gardens, the vault, prices (only once the estate is opened)
 	GameErrands.on_years(self, msgs)   # an errand of the notice boards whose time has run out (nothing with none)
+	GameFarmland.on_years(self, years, msgs)   # the farms the house owns pay (nothing with none)
 	GameKingdom.on_years(self, years, msgs)   # the house's towns: dues, chests, order (nothing with none)
 	GameRules.on_years(self, years, msgs)   # a mod's yearly rules (nothing at all with none)
 	heir.mp = mini(heir.max_mp(), heir.mp + int(ceil(float(heir.max_mp()) * 0.1)))
@@ -1386,6 +1388,8 @@ func to_dict() -> Dictionary:
 		out["bloodline"] = bloodline
 	if not saga.is_empty():   # only once the player has begun something of the saga (GameSaga, GameLife, GameArts)
 		out["saga"] = saga
+	if not farmland.is_empty():   # only once a farm is owned or saved (GameFarmland)
+		out["farmland"] = farmland.duplicate(true)
 	if not kingdom.is_empty():   # only once a town is courted or held (GameKingdom)
 		out["kingdom"] = GameKingdom.saved(kingdom)
 	if kingdom_gen > 0:   # only once the house has held a town
@@ -1522,6 +1526,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.rivals = GameGrudges.load_list(d.get("rivals", []))
 	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	g.saga = GameSaga.load_state(d.get("saga", {}))
+	g.farmland = GameFarmland.load_state(d.get("farmland"))
 	g.kingdom = GameKingdom.load_state(d.get("kingdom", {}))
 	g.kingdom_gen = GameKingdom.load_gen(d.get("kingdom_gen"), g.kingdom)
 	g.mods = GameMods.load_stamp(d.get("mods", []))

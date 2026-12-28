@@ -172,10 +172,11 @@ static func price(d: GameDynasty, shop_id: String, e: Dictionary) -> int:
 	var markup := float(def(shop_id).get("markup", 1.0))
 	match str(e["kind"]):
 		"item":
-			return GameKingdom.fair_price(d, maxi(1, int(round(float(GameItems.item_def(str(e["id"])).get("price", 0)) * markup * GameItems.price_mult(d)))), func(): return best_price(d, str(e["id"])))
+			var best := func(): return best_price(d, str(e["id"]))
+			return GameFarmland.price(d, GameFarmland.grown_by(str(e["id"])), GameKingdom.fair_price(d, maxi(1, int(round(float(GameItems.item_def(str(e["id"])).get("price", 0)) * markup * GameItems.price_mult(d)))), best), best)
 		"material":
-			return GameKingdom.fair_price(d, maxi(1, int(round(unit_price(str(e["id"])) * int(e["n"]) * markup * float(setting("bundle_markup")) * GameItems.price_mult(d)))),
-				func(): return best_material_price(d, str(e["id"])) * int(e["n"]))
+			var most := func(): return best_material_price(d, str(e["id"])) * int(e["n"])
+			return GameFarmland.price(d, GameFarmland.material_by(str(e["id"])), GameKingdom.fair_price(d, maxi(1, int(round(unit_price(str(e["id"])) * int(e["n"]) * markup * float(setting("bundle_markup")) * GameItems.price_mult(d)))), most), most)
 		"animal":
 			return GameFarm.price(str(e["id"]))
 		"mount":

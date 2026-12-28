@@ -278,7 +278,10 @@ static func glyph_at(d: GameDynasty, x: int, z: int) -> String:
 		_glyphs_last = got
 		_glyphs_key = key
 		_glyphs_any = true
-	return "" if _glyphs_last.is_empty() else str(_glyphs_last.get(_key(x, z), ""))
+	if _glyphs_last.is_empty():
+		return ""
+	var g := str(_glyphs_last.get(_key(x, z), ""))
+	return g if g != GameFarmland.CROP else GameFarmland.look(d, x, z)   # (a crop looks as the season has it)
 
 
 ## The landmark glyphs of a 16 x 16 block of tiles, by tile key: a fixed landmark's first, else those of the cells round the tile, the
@@ -292,6 +295,7 @@ static func _block_glyphs(d: GameDynasty, bx: int, bz: int) -> Dictionary:
 				var k := _key(x, z)
 				if _foot.has(k):
 					out[k] = str(_foot[k])
+	out.merge(GameFarmland.glyphs_in(rect))   # (a farm's ground holds no landmark: neither covers the other)
 	var cell := int(GameWilds.setting("cell"))
 	var margin := int(GameWilds.setting("margin"))
 	var over := Rect2i()   # what a landmark covers round its center, whichever kind it is

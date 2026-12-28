@@ -16,7 +16,7 @@ extends RefCounted
 const PATH := "res://data/world/town_memory.json"
 const WHATS := ["creature", "quest", "work", "place", "none"]
 ## The kinds the code notes.
-const KINDS := ["beast", "fell", "host", "freed", "fought", "quest", "work", "road", "gave", "cured", "paid", "fled", "ran", "dropped", "refused", "broke", "debt", "profited"]
+const KINDS := ["beast", "fell", "host", "freed", "fought", "farm", "quest", "work", "road", "gave", "cured", "paid", "fled", "ran", "dropped", "refused", "broke", "debt", "profited"]
 ## What an ally's or a neighbour's call for help came to (GameLeague), as a deed.
 const LEAGUE := {"helped": "gave", "ask_won": "fought", "ask_fled": "ran", "refused": "refused", "unanswered": "refused"}
 const TEXTS := ["noted_good", "noted_bad", "evened", "gift_gold", "gift_item", "gift_note", "gift_gold_note", "ask", "amends", "amends_done", "amends_even", "amends_poor", "amends_note", "right", "there", "told",

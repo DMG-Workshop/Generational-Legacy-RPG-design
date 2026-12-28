@@ -19,6 +19,8 @@
 class_name GameHomeLand
 extends RefCounted
 
+## The world generation from which two towns stand `layout.towns_apart` tiles from each other (their middles).
+const APART_GEN := 3
 const T_TURN := 501
 const T_WARP_X := 511
 const T_WARP_Z := 521
@@ -88,19 +90,19 @@ static func forget_all() -> void:
 static func stash(seed_value: int) -> void:
 	if not _grid_built or _grid_seed != seed_value or not _coasts_built or _coasts_seed != seed_value:
 		return
-	_kept[seed_value] = {"net": _net if _net_seed == seed_value else {}, "grid": _grid, "coasts": _coasts, "sides": _sides, "inset_max": _inset_max,
+	_kept[_kept_key(seed_value)] = {"net": _net if _net_seed == seed_value else {}, "grid": _grid, "coasts": _coasts, "sides": _sides, "inset_max": _inset_max,
 		"ponds": _ponds if _ponds_built and _ponds_levelled and _ponds_seed == seed_value else null}
-	_kept_order.erase(seed_value)
-	_kept_order.append(seed_value)
+	_kept_order.erase(_kept_key(seed_value))
+	_kept_order.append(_kept_key(seed_value))
 	while _kept_order.size() > KEEP_WORLDS:
 		_kept.erase(_kept_order.pop_front())
 
 
 ## Takes back what `stash` kept for a seed, if anything.
 static func restore(seed_value: int) -> void:
-	if not _kept.has(seed_value):
+	if not _kept.has(_kept_key(seed_value)):
 		return
-	var k: Dictionary = _kept[seed_value]
+	var k: Dictionary = _kept[_kept_key(seed_value)]
 	_grid = k["grid"]
 	_grid_seed = seed_value
 	_grid_built = true
@@ -117,6 +119,11 @@ static func restore(seed_value: int) -> void:
 		_ponds_seed = seed_value
 		_ponds_built = true
 		_ponds_levelled = true
+
+
+## What a world's land is kept by: its seed, and whether its towns stand apart (the same seed's land is another then).
+static func _kept_key(seed_value: int) -> String:
+	return "%d%s" % [seed_value, "|apart" if GameWorldGen.world_gen() >= APART_GEN else ""]
 
 
 ## Builds what a worker thread reads (the net and the harbours) on the calling thread, for the seed in force.
@@ -158,6 +165,7 @@ static func place_positions(seed_value: int) -> Dictionary:
 		town.append(str(l["type"]) == "town")
 	var gap := float(s["gap"])
 	var town_gap := float(s["town_gap"])
+	var towns_apart := float(s["towns_apart"]) if GameWorldGen.world_gen() >= APART_GEN else 0.0   # middle to middle
 	var fan := _road_ends(locs)
 	var fan_min := deg_to_rad(float(s["road_spread"]))
 	for it in int(s["relax"]):
@@ -182,6 +190,8 @@ static func place_positions(seed_value: int) -> Dictionary:
 		for i in pts.size():
 			for j in range(i + 1, pts.size()):
 				var want: float = float(rad[i]) + float(rad[j]) + (town_gap if bool(town[i]) or bool(town[j]) else gap)
+				if bool(town[i]) and bool(town[j]):
+					want = maxf(want, towns_apart)
 				var dv: Vector2 = pts[j] - pts[i]
 				var dl := dv.length()
 				if dl >= want:
@@ -201,6 +211,20 @@ static func place_positions(seed_value: int) -> Dictionary:
 		if near == null:
 			continue
 		out[str(p["id"])] = _plot_spot(seed_value, p, near, out, locs, rad, edge, n)
+	if GameWorldGen.world_gen() >= GameFarmland.GEN:   # and the farms outside the towns, clear of all of it and of the roads
+		var laid: Array = []
+		for i in locs.size():
+			laid.append([str(locs[i]["id"]), out[str(locs[i]["id"])], rad[i], town[i]])
+		for p in GameWorldGen.setting("plots"):
+			if out.has(str(p["id"])):
+				laid.append([str(p["id"]), out[str(p["id"])], float(p["radius"]), false])
+		var ways: Array = []
+		var ends := _road_ends(locs)
+		for i in ends.size():
+			for j in ends[i]:
+				if int(j) > i:
+					ways.append([laid[i][1].x, laid[i][1].y, laid[j][1].x, laid[j][1].y])
+		out.merge(GameFarmland.home_spots(seed_value, laid, ways, edge, n))
 	return out
 
 
@@ -1284,7 +1308,7 @@ static func validate(s: Dictionary) -> Array:
 	if not s.has("home") or typeof(s["home"]) != TYPE_DICTIONARY:
 		return ["worldgen.json: settings.home is missing"]
 	var keys := {
-		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "road_spread", "relax", "grade", "grade_reach", "spot_keep", "spot_clear", "spot_search", "spot_step"],
+		"layout": ["edge", "warp", "warp_scale", "jitter", "gap", "town_gap", "towns_apart", "road_spread", "relax", "grade", "grade_reach", "spot_keep", "spot_clear", "spot_search", "spot_step"],
 		"coast": ["corner", "fine", "keep_slope", "coast_warp", "coast_warp_scale", "inset", "side_extra", "side_reach", "bay_amp", "bay_scale", "bay_octaves", "border_sea", "harbour_gap", "harbour_near", "harbour_reach", "keep", "road_keep", "sea_floor", "shelf", "rise", "beach_width", "beach_rise"],
 		"rivers": ["step", "basin_from", "basin_scale", "basin_depth", "basin_top", "place_rise", "route_noise", "route_scale", "lake_eps", "lake_nodes", "lake_depth", "lake_road_keep", "lake_sea_keep", "lake_share", "lake_edge", "lake_wobble", "pond_radius", "pond_depth", "pond_rise", "acc_min", "acc_full", "head_min", "min_rivers", "spring", "spring_len", "spring_half", "min_half", "max_half", "valley", "bank", "ford_half", "smooth", "meander", "meander_wave", "bucket"],
 	}
@@ -1319,6 +1343,8 @@ static func validate(s: Dictionary) -> Array:
 		bad.append("worldgen.json: settings.home.rivers step must be 4 to 32, bucket 8 or more and smooth 0 to 4")
 	if float(r["min_half"]) <= 0.4 or float(r["max_half"]) < float(r["min_half"]) or float(r["acc_full"]) <= float(r["acc_min"]) or int(r["min_rivers"]) < 1:
 		bad.append("worldgen.json: settings.home.rivers needs min_half above 0.4, max_half at least min_half, acc_full above acc_min and min_rivers 1 or more")
+	if float(l["towns_apart"]) < 0.0 or float(l["towns_apart"]) > half:   # (four towns further apart than that do not fit)
+		bad.append("worldgen.json: settings.home.layout.towns_apart must be 0 to half the map")
 	if float(l["grade"]) < 0.5 or float(l["grade"]) > 2.0 or float(l["grade_reach"]) < 8.0 or float(l["grade_reach"]) > 128.0:
 		bad.append("worldgen.json: settings.home.layout grade must be 0.5 to 2 (a walker climbs 2 a tile) and grade_reach 8 to 128")
 	if float(l["spot_keep"]) < 0.0 or float(l["spot_clear"]) < 0.0 or int(l["spot_step"]) < 1 or int(l["spot_search"]) < int(l["spot_step"]) or int(l["spot_search"]) > half:

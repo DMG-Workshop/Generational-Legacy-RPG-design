@@ -29,6 +29,7 @@ const GatePanel := preload("res://ui/play/gate_panel.gd")
 const AirshipPanel := preload("res://ui/play/airship_panel.gd")
 const BoatPanel := preload("res://ui/play/boat_panel.gd")
 const RoomPanel := preload("res://ui/play/room_panel.gd")
+const FarmPanel := preload("res://ui/play/farm_panel.gd")
 const SpellPanel := preload("res://ui/play/spell_panel.gd")
 const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
@@ -1583,6 +1584,16 @@ func _open_boat() -> void:
 	_add_pane(panel)
 
 
+## A farm that feeds a town (GameFarmland): how it stands, and what the heir can do there.
+func _open_farm(id: String) -> void:
+	var panel: Control = FarmPanel.new()
+	panel.dynasty = app.dynasty
+	panel.farm = id
+	panel.on_change = _family_done
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
 ## What can be done in a room the family built (GameRooms), or with "" the guide to every kind of room, whose pieces go to the build bar.
 func _open_room(id: String) -> void:
 	var panel: Control = RoomPanel.new()
@@ -1930,6 +1941,8 @@ func _open_used(r: Dictionary) -> void:
 		_open_airship(str(r["town"]))
 	elif str(r.get("open", "")) == "boat":
 		_open_boat()
+	elif str(r.get("open", "")) == "farm":
+		_open_farm(str(r["farm"]))
 	elif str(r.get("open", "")) == "room":
 		_open_room(str(r["room"]))
 	elif str(r.get("open", "")) == "fishing":
@@ -2784,7 +2797,7 @@ func _figures_3d(look: Dictionary) -> Array:
 			continue
 		var key := "c%s" % a["uid"]
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
-		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
+		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale") * float(a.get("scale", 1.0))
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
@@ -3337,7 +3350,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["creature"]))
 				else:
 					var s := cell / 16.0 * float(setting("creature_pixel"))
-					var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
+					var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles"))) * float(a.get("scale", 1.0))   # (a farm's hens are small)
 					var h := w * float(tex.get_height()) / float(tex.get_width())
 					_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), dim, cell, _lift("c%s" % a["uid"], cell))   # the art faces left
 				if GameSandbox.level_of(a) > 0:

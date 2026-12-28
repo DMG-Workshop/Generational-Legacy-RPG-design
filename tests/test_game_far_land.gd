@@ -20,8 +20,11 @@ const SEEDED_CLEAR_4 := {5: 1572422023, 1234: 446335073, 77: 389418176}
 # And over a new game's home map, laid out from the seed (world generation 1: the places, the land and the water) with its towns laid out
 # by the seed too. Regenerate (only for a change to how the home map is laid out) from this suite's FAIL lines.
 const SEEDED := {5: 1484814768, 1234: 1577101847, 77: 1642749357}
-# And with world generation 2 (a new game's: the same land with nothing standing on the roads, GameRoads.home_way).
+# And with world generation 2 (the saves from before the towns stood apart: the same land with nothing standing on the roads, GameRoads.home_way).
 const SEEDED_CLEAR := {5: 1572422023, 1234: 114277909, 77: 389418176}
+# And a new game's (world generation 3: the towns set well apart, each with its farms), with the towns of town generation 4. Regenerate (only
+# for a change to how a new home map is laid out) from this suite's FAIL lines.
+const APART := {5: 0, 1234: 0, 77: 0}
 # Over the far land itself (500 tiles scattered over the world, three small windows of it and the far places of five blocks: `_far_digest`).
 # FAR_OLD is an old save's (far generation 0, settings.far): taken before far generations came in and never regenerated, so a save made
 # before them sees exactly the far land it had. FAR_1 is far generation 1's (broader continents and land bridges), taken before generation 2
@@ -89,14 +92,17 @@ func test_home_unchanged() -> void:
 		var got2 := _home_digest(sd, 3)
 		ok(got2 == int(HOME_TOWNS[sd]), "seed %d, towns laid out by the seed: the home map is what it was when town plans came in (%d)" % [sd, got2])
 	for sd in SEEDED_CLEAR:
-		var got4 := _home_digest(sd, 3, GameWorldGen.WORLD_GEN)
+		var got4 := _home_digest(sd, 3, 2)
 		print("SEEDED_CLEAR DIGEST ", sd, " ", got4)
 		ok(got4 == int(SEEDED_CLEAR[sd]), "seed %d, world generation 2 (the same land, nothing on the roads): the home map is what it was when the roads were cleared (%d)" % [sd, got4])
 	for sd in SEEDED:
 		var got3 := _home_digest(sd, 3, 1)
 		ok(got3 == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): the home map, its moat and its edge are what they were when it was made (%d)" % [sd, got3])
-		var now := [_home_digest(sd, GameTownPlan.CURRENT), _home_digest(sd, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN), _home_digest(sd, GameTownPlan.CURRENT, 1)]
+		var now := [_home_digest(sd, GameTownPlan.CURRENT), _home_digest(sd, GameTownPlan.CURRENT, 2), _home_digest(sd, GameTownPlan.CURRENT, 1)]
 		ok(now == [HOME_TOWNS_4[sd], SEEDED_CLEAR_4[sd], SEEDED_4[sd]], "seed %d, with the towns of town generation 4: the same three maps are what they were when it came in (%s)" % [sd, str(now)])
+	for sd in APART:
+		var apart := _home_digest(sd, GameTownPlan.CURRENT, 3)
+		ok(apart == int(APART[sd]), "seed %d, world generation 3 (the towns well apart, with their farms): the home map is what it was when it came in (%d)" % [sd, apart])
 	# The legacy ocean tile, everywhere in the moat, whatever the seed.
 	var d := dyn(5)
 	var t := GameWorldGen.tile(d, -200, 300)

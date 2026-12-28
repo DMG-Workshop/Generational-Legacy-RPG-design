@@ -369,6 +369,9 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
 - Four fixes (`tests/test_game_opening.gd`): the open world opens behind a loading screen instead of freezing the window (`WorldOpening`, figures in docs/PERF.md); on Android each house is copied to Documents/Generations when the
   game is left, as an uninstall takes the saves (`SaveCopies`; not yet tried on a phone, and a fixed signing key is still the real cure); About has credits and every licence the game must show; README, GDD and PROGRESS no longer describe
   the prototype. The game's own licence is all rights reserved (`LICENSE`).
+- Towns further apart, and farms that feed them (`GameFarmland`, `data/world/farmland.json`, `tests/test_game_farmland.gd`), in new games: the home towns stand 200 tiles or more from each other, and every town has a crop farm and a stock
+  farm outside its wall, with fields that follow the season, animals and a farmer. Each year's harvest and each season's raiders move the price of that town's food; the heir can work there, own farms and drive raiders off. Left: old saves
+  have no farms, no building up of a farm the house owns, no guard to hire for one, and the farms are not on the big map.
 - Gems set in gear (`GameGems`, `data/items/gems.json`, `tests/test_game_gems.gd`): nine kinds that each help in their own way (to hit, hit damage, crits, spells, skills, health, mana, healing, defense) in five grades, cut from raw stones,
   joined three into one, found on the dead and left by legends; a smith sets them and takes them out. Left: a pack window way to set one without the shop, and the autopilot does not use them.
 - Controller rumble (`ui/play/rumble.gd`, `data/ui/rumble.json`, `tests/test_game_rumble.gd`): heavy blows, wounds, kills, digging, felling, a bite; Off, Light or Full in Settings, Accessibility.

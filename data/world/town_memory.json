@@ -56,6 +56,15 @@
       "call": ["{heir}! Our town is our own, thanks to you!", "Well met, {heir}! We have not forgotten who freed us."],
       "card": "{by} won the town back from those who held it"
     },
+    "farm": {
+      "good": true, "weight": 2.5, "years": 25, "strong": true, "mend": 60, "what": "none",
+      "first": ["Those were my brother's fields the raiders had, {heir}. He sends his thanks.", "We ate because of you, {heir}. I have not forgotten it."],
+      "guard": ["You cleared the farm before we could spare the men, {heir}. The watch owes you one.", "Raiders on the farm and none of us free to go. You went, {heir}. Thank you."],
+      "heard": ["They say you ran the raiders off the farm, {heir}. Bread was dear until then.", "My neighbour buys from that farm. She says you saved it."],
+      "kin": ["Your {kin}, {by}, drove raiders off our farm once. We still tell it at harvest.", "{by} of House {house} saved this town's fields. You are welcome here, {heir}."],
+      "call": ["{heir}! The fields are safe, thanks to you!", "There goes {heir}, who saved the farm!"],
+      "card": "{by} drove raiders off the farm that feeds the town"
+    },
     "fought": {
       "good": true, "weight": 2.0, "years": 25, "strong": true, "mend": 60, "what": "none",
       "first": ["We asked for help and you came, {heir}. That counts here.", "You fought for us when it was no business of yours."],

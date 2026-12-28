@@ -21,6 +21,9 @@ static func _find(sb: GameSandbox, named: Dictionary) -> Dictionary:
 	var among: Array = sb.creatures
 	if str(named["kind"]) == "raider":
 		among = GameHomeGuard.raiders(sb)
+	elif str(named.get("site", "")).begins_with(GameFarmland.PREFIX):
+		var farm := GameFarmland.get_farm(sb.d, str(named["site"]))
+		among = [] if farm.is_empty() else GameFarmland.raiders_at(sb.d, farm)
 	elif named.has("site"):
 		among = GameWildsFights.dwellers(sb.d, GameWildsSites.get_landmark(sb.d, str(named["site"])), GameDay.hour(sb.d))
 	for a in among:
@@ -79,7 +82,10 @@ static func _strike(sb: GameSandbox, named: Dictionary, a: Dictionary) -> Dictio
 			text = GameHomeGuard.about(sb)
 	elif named.has("site"):
 		var hid := sb.sneaking   # (they would have set on the heir themselves had they noticed)
-		on = strike_dwellers(sb, GameWildsSites.get_landmark(sb.d, str(named["site"])), text)
+		if str(named["site"]).begins_with(GameFarmland.PREFIX):
+			on = bool(GameFarmland.drive(sb, str(named["site"]))["ok"])
+		else:
+			on = strike_dwellers(sb, GameWildsSites.get_landmark(sb.d, str(named["site"])), text)
 		if on and hid:
 			GameSneak.surprise(sb, sb.d.battle, range(sb.d.battle.enemies.size()))
 	else:
