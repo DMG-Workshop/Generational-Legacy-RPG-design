@@ -1033,6 +1033,13 @@ static func _trim_surface() -> void:
 ## Builds on the calling thread everything a worker thread reads through `surface_chunk_values` (the data, the places and roads and their
 ## spatial indexes), so no worker ever builds a lazy static. Call it on the main thread before the first worker starts; cheap once built.
 static func prepare_threads() -> void:
+	prepare_places()
+	if _gen >= 1:
+		GameHomeLand.prepare(_gen_seed)
+
+
+## The part of `prepare_threads` that is where things are, not the land: quick, and always made on the main thread, which may ask it any time.
+static func prepare_places() -> void:
 	data()
 	anchors()
 	zones()
@@ -1041,8 +1048,6 @@ static func prepare_threads() -> void:
 	_blend_index()
 	_anchor_index()
 	_road_index()
-	if _gen >= 1:
-		GameHomeLand.prepare(_gen_seed)
 
 
 ## The surface of every tile of one 16 x 16 chunk (row by row, `SURF_SIDE` squared entries, each [biome, height, body, depth]), worked out from

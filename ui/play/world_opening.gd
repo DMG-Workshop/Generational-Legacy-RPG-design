@@ -11,7 +11,7 @@ var screen: Control = null   # the open world's screen, once it is made
 var step := "shores"
 var _jobs := {}              # the town plans on workers
 var _begun := false
-var _task := -1              # the shores and rivers on a worker: until it is done nothing else asks anything of the land
+var _asked := false          # the shores and rivers are being made on a worker: until they are done nothing else asks anything of the land
 var _patience := 20.0        # seconds the land is waited for at most
 var _heir := Vector2i.ZERO
 var _was: Control = null     # the screen it stands over, held still
@@ -26,15 +26,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_wait_shores()
+	if _asked:
+		GameChunkStream.wait_shores()
 	if _was != null and is_instance_valid(_was):
 		_was.process_mode = Node.PROCESS_MODE_INHERIT
-
-
-func _wait_shores() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
 
 
 func _say(id: String, share: float) -> void:
@@ -54,12 +49,12 @@ func _process(delta: float) -> void:
 	var d: GameDynasty = app.dynasty
 	match step:
 		"shores":
-			if _task < 0:
+			if not _asked:
 				GameTownPlan.use(d.seed_value, d.town_gen)
 				GameWorldGen.sync(d)
-				_task = WorkerThreadPool.add_task(GameWorldGen.prepare_threads, true, "shores and rivers")
-			elif WorkerThreadPool.is_task_completed(_task):
-				_wait_shores()
+				GameChunkStream.begin_shores()
+				_asked = true
+			elif GameChunkStream.shores_done():
 				_say("towns", 0.0)
 		"towns":
 			if not has_meta("towns"):

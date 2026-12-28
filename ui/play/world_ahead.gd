@@ -12,7 +12,7 @@ const MS := 8.0             # how much of a frame the work on the main thread ma
 
 var d: GameDynasty = null   # a house read or founded only to ask by; never the one that is played
 var step := ""              # "shores", "towns", "people", "art" or "done"; "" before anything is asked for
-var _task := -1
+var _begun := false          # the shores have been asked for
 var _jobs := {}
 var _heir := Vector2i.ZERO
 var _homes: Array = []      # [house, resident] whose way is still to be found
@@ -35,14 +35,15 @@ static func _world(x: GameDynasty) -> Array:
 
 ## Whether a worker is at the shores and rivers, and the land may not be asked for.
 func busy() -> bool:
-	return _task >= 0 and not WorkerThreadPool.is_task_completed(_task)
+	return step == "shores" and not GameChunkStream.shores_done()
 
 
 ## Lets go of the work, waiting for the shores if they are being made: what is made stays.
 func finish() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	if _begun:
+		GameChunkStream.drain()
+		GameFarPlaces.wait_prefetch()   # (its workers read the same land)
+	_begun = false
 	_jobs = {}
 	_homes = []
 	d = null
@@ -54,15 +55,16 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _begun and (GameWorldGen.world_seed() != d.seed_value or GameWorldGen.world_gen() != d.world_gen):
+		finish()   # (another world has been put in force: it is not wanted any more)
 	match step:
 		"shores":
-			if _task < 0:
+			if not _begun:
 				GameTownPlan.use(d.seed_value, d.town_gen)
 				GameWorldGen.sync(d)
-				_task = WorkerThreadPool.add_task(GameWorldGen.prepare_threads, false, "shores and rivers, ahead")
-			elif WorkerThreadPool.is_task_completed(_task):
-				WorkerThreadPool.wait_for_task_completion(_task)
-				_task = -1
+				GameChunkStream.begin_shores()
+				_begun = true
+			elif GameChunkStream.shores_done():
 				_jobs = GameTownPlan.start_homes()
 				step = "towns"
 		"towns":

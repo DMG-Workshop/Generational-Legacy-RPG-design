@@ -234,13 +234,14 @@ func look_ahead(founding: bool = false) -> void:
 
 ## A frame after it is asked for, and not while a worker is at the shores of the world asked for before.
 func _look_now() -> void:
-	if _look == "" or _land_busy() or not current is TitleScreen:
+	if _look == "" or _land_busy() or opening_world != null or not current is TitleScreen:
 		return
 	var founding := _look == "new"
 	_look = ""
 	if ahead == null:
 		ahead = WorldAhead.new()
 		add_child(ahead)
+	ahead.finish()   # (reading a house puts its world in force: no worker may be at another)
 	var house: GameDynasty = null
 	if founding:
 		house = GameDynasty.new_game(next_seed(), "", "warrior", "faetouched")
@@ -290,6 +291,7 @@ func set_open_world_first(on: bool) -> void:
 func show_sandbox(at_once: bool = false) -> void:
 	if opening_world != null and is_instance_valid(opening_world) and not at_once:
 		return   # (it is on its way)
+	_drop_ahead()   # (from here the land is the opening's)
 	if stage_opening and not at_once and GameFarPlaces.threaded():
 		opening_world = WorldOpening.new()
 		opening_world.app = self
@@ -303,6 +305,7 @@ func show_sandbox(at_once: bool = false) -> void:
 
 ## Show the screen that matches the dynasty's current state.
 func show_state() -> void:
+	GameChunkStream.wait_shores()   # (a screen may ask something of the land: not while a worker makes it)
 	if dynasty.battle == null and dynasty.state == "life":
 		GameTitles.announce(dynasty)   # titles earned since the last screen are told in the journal
 	if dynasty.battle != null:

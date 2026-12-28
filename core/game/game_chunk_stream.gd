@@ -26,6 +26,7 @@ static var _tcz := 0
 static var _queue: Array = []        # Vector2i chunks still to work out, nearest the heir first
 static var _qi := 0
 static var _jobs: Dictionary = {}    # tile_key of the chunk -> Job on a worker
+static var _shores := -1   # the task that makes the shores (`begin_shores`)
 static var _side: Array = []         # Jobs of others that read the land on a worker (`side`)
 static var _held := false            # between `hold` and `release`: every job is finished and no new one starts (the places are changing)
 static var installed := 0            # chunks taken into the store (tests)
@@ -107,6 +108,27 @@ static func fill_now(seed_value: int, cx: int, cz: int) -> bool:
 	return true
 
 
+## Makes what every worker reads (GameWorldGen.prepare_threads: the shores and rivers, a second or more) on a worker of its own, for the world in
+## force. Until `shores_done` says so nothing else may ask anything of the land; whatever changes the world, or asks for a job, waits for it.
+static func begin_shores() -> void:
+	wait_shores()
+	_ensure_guard()
+	GameWorldGen.prepare_places()
+	_shores = WorkerThreadPool.add_task(GameWorldGen.prepare_threads, true, "shores and rivers")
+
+
+static func shores_done() -> bool:
+	if _shores >= 0 and WorkerThreadPool.is_task_completed(_shores):
+		wait_shores()
+	return _shores < 0
+
+
+static func wait_shores() -> void:
+	if _shores >= 0:
+		WorkerThreadPool.wait_for_task_completion(_shores)
+		_shores = -1
+
+
 ## Asks for a chunk on a worker thread (nothing if it is kept or already asked for, or the mode has no threads). True when a job started.
 static func request(seed_value: int, cx: int, cz: int) -> bool:
 	if effective() != Mode.THREADED or _held:
@@ -114,6 +136,7 @@ static func request(seed_value: int, cx: int, cz: int) -> bool:
 	var key := GameWorldGen.tile_key(cx, cz)
 	if _jobs.has(key) or GameWorldGen.has_whole_chunk(seed_value, cx, cz):   # (one with a few tiles asked of it is worked out like any other)
 		return false
+	wait_shores()
 	GameWorldGen.prepare_threads()
 	_ensure_guard()
 	var job := Job.new()
@@ -137,6 +160,7 @@ static func _work(job: Job) -> void:
 static func side(work: Callable) -> Job:
 	if effective() != Mode.THREADED or _held:
 		return null
+	wait_shores()
 	GameWorldGen.prepare_threads()
 	_ensure_guard()
 	var job := Job.new()
@@ -187,6 +211,7 @@ static func poll() -> int:
 ## Waits for every job and drops their results: before the data or the places change under the workers. The chunks they were for are
 ## asked for again (the plan starts over; a chunk kept or asked for is skipped).
 static func drain() -> void:
+	wait_shores()
 	for key in _jobs.keys():
 		(_jobs[key] as Job).stop()
 	for key in _jobs.keys():

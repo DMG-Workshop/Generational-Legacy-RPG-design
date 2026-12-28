@@ -53,6 +53,8 @@ static func validate() -> Array:
 	for k in ["shores", "towns", "land", "people", "view"]:
 		if str(d["opening"].get("steps", {}).get(k, "")) == "":
 			bad.append("menus.json: opening.steps.%s has no words" % k)
+	if str(d["opening"].get("arrive", "")) == "":
+		bad.append("menus.json: opening.arrive has no words")
 	if int(d["opening"].get("land_chunks", 0)) < 1 or int(d["opening"].get("land_chunks", 0)) > 5:
 		bad.append("menus.json: opening.land_chunks must be 1 to 5")
 	if (d["about"].get("credits", []) as Array).is_empty():

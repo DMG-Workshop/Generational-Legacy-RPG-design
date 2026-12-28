@@ -36,8 +36,14 @@ identical (`tests/test_game_perf.gd` compares both).
 - The screen's opening froze the window for about 5 seconds. In the real game it is now made in steps behind a loading screen (`WorldOpening`): the
   shores and rivers and the town plans on workers, the land by `GameChunkStream`, then figures, the ways of the people near and the first view a
   share a frame (`SandboxScreen.open_step`, `sandbox.json` `opening_ms`). Same machine (software drawing), old and new in turn: from above 5.4 s frozen, now 5.4 s
-  with the bar moving; 2.5D 4.9 s frozen, now 6.6 s with it moving, the longest single frame about 0.8 s (the first 2.5D chunk). Making it shorter as
-  well is what is left: the figures' pictures (0.3 s) and the people's ways (about 1 s) are the largest parts still on the main thread.
+  with the bar moving; 2.5D 4.9 s frozen, now 6.6 s with it moving, the longest single frame about 0.8 s (the first 2.5D chunk).
+- That opening is shorter as well since the world is worked out behind the title (`WorldAhead`: the shores, the town plans, the land where the heir
+  stands, the ways of the people of the town there, 8 ms a frame on the main thread; the newest save's world, or that of the seed the next new house
+  will get). It is done about 3.5 s after the title comes up. Seed 77, a quiet machine, software drawing: 2.5D 5.9 s to 3.0 s, from above 5.1 s to 2.4 s. An opening
+  with nothing ready (the game set to start in the open world, or Continue pressed at once) has its people made while the land is worked out: 5.7 s and
+  4.5 s. What is left is the first view itself (2.1 s in 2.5D, 1.2 s from above) and the figures' pictures (0.3 s).
+- Coming to a place far off (a flight, a waygate, a voyage) was one frame of 1.2 s in 2.5D; it is made behind a loading screen now (`SandboxScreen._arrive`,
+  `LoadingCover`), its longest frame about 0.2 s. Entering and leaving a house or a dungeon and starting a life are 0.03 to 0.2 s and have none.
 - Caching `GameRelief.step_at` and the decor lookups per chunk would cut a fill itself.
 
 # New land while travelling

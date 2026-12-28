@@ -1,6 +1,7 @@
 ## Opening the open world behind its loading screen (ui/play/world_opening.gd): it ends on the open world's screen with the view whole and the
 ## panes up; the town plans made on workers are those made when asked; the world waits meanwhile and no key gets through; a test or a tool gets
-## the screen at once; another screen coming first ends it. Also the copies of the saves (save_copies.gd) and the licences (licences_panel.gd).
+## the screen at once; another screen coming first ends it. What is worked out ahead behind the title (world_ahead.gd), and the loading screen on
+## coming to a place far off (loading_cover.gd). Also the copies of the saves (save_copies.gd) and the licences (licences_panel.gd).
 ## Run: godot --headless --path . -s res://tests/test_game_opening.gd
 extends SceneTree
 
@@ -43,6 +44,8 @@ func _run() -> void:
 		await test_opening(view)
 	await test_ahead()
 	await test_cover()
+	for view in ["top", "25d"]:
+		await test_arrive(view)
 	await test_at_once()
 	await test_overtaken()
 	await test_copies()
@@ -168,6 +171,7 @@ func test_ahead() -> void:
 	await _until_step(app, "done")
 	ok(app.ahead.step == "done" and GameTownPlan._home.size() == 4 and GameWorldGen.world_gen() == GameWorldGen.WORLD_GEN, "its towns are planned")
 	var trips := var_to_str(GameVillagers._trips)
+	var kept: Dictionary = GameVillagers._trips.duplicate(true)   # (text rounds a number's last digit)
 	ok(GameVillagers._trips.size() > 10, "and the ways of the people of the start town known (%d)" % GameVillagers._trips.size())
 	app.new_game("Tess", "warrior", "faetouched", sd, "human")
 	ok(app.ahead == null and app.dynasty.seed_value == sd, "the house is founded on it")
@@ -183,7 +187,6 @@ func test_ahead() -> void:
 				GameVillagers.trip_of(app.dynasty, b, i)
 	for k in GameVillagers._trips:
 		again[k] = GameVillagers._trips[k]
-	var kept: Dictionary = str_to_var(trips)
 	ok(not again.is_empty() and again.keys().all(func(k): return not kept.has(k) or var_to_str(kept[k]) == var_to_str(again[k])), "the ways are those found when asked")
 	# a house is saved: the title begins on it, the founding form on the next seed, and going on at once waits for the shores
 	app.dynasty.save_to_disk()
@@ -227,6 +230,45 @@ func _until_step(app: Node, step: String) -> void:
 		if app.ahead == null or app.ahead.step == step:
 			return
 		await process_frame
+
+
+## Set down far off (a flight, a waygate), the new view is made behind a loading screen while the world waits; a step or a door puts none up.
+func test_arrive(view: String) -> void:
+	GameChunkStream.mode = GameChunkStream.Mode.THREADED
+	GraphicsSettings.set_world_view(view)
+	var app: Node = await _app(21)
+	app.show_sandbox(true)
+	var s: Control = app.current
+	for i in 3:
+		await process_frame
+	s.sb.heir += Vector2i(1, 0)
+	await process_frame
+	await process_frame
+	ok(s.arriving == null, "%s: none for a step" % view)
+	var to := GameWorldGen.anchor("ironford")
+	s.sb.heir = Vector2i(int(to["x"]), int(to["z"]))
+	await process_frame
+	await process_frame
+	ok(s.arriving != null and s.arriving.line.text == str(LoadingCover.words()["arrive"]), "%s: one comes up on a jump" % view)
+	var clock: float = app.dynasty.world_seconds
+	var still := true
+	for i in 3000:
+		if s.arriving == null:
+			break
+		still = still and app.dynasty.world_seconds == clock
+		await process_frame
+	ok(s.arriving == null and still, "%s: it goes, and no time has passed" % view)
+	ok(s._view_share() >= 1.0 and s.tile_view.opening_ms == 0.0 and (s.view3d == null or s.view3d.opening_ms == 0.0), "%s: with the view whole and at its usual pace" % view)
+	app.stage_opening = false
+	to = GameWorldGen.anchor("kingshold")
+	s.sb.heir = Vector2i(int(to["x"]), int(to["z"]))
+	await process_frame
+	await process_frame
+	ok(s.arriving == null, "%s: a test or a tool gets the view at once" % view)
+	app.queue_free()
+	await process_frame
+	GameChunkStream.mode = GameChunkStream.Mode.AUTO
+	GameChunkStream.reset()
 
 
 func test_cover() -> void:
