@@ -660,6 +660,7 @@ func _menus() -> void:
 	await _open_plain("about_panel.gd", {})
 	await _open("licences_panel.gd", {}, "the licences")
 	await _open("world_opening.gd", {"app": app}, "the loading screen")   # (held still with the screen it stands on, so it takes no step)
+	await _open("loading_cover.gd", {"_until": func(): return false}, "the loading screen over a far jump")   # (waiting, so it stays)
 	await _open_plain("report_panel.gd", {"app": app})
 	await _open_plain("slots_panel.gd", {"app": app, "screen": app.current})
 	await _open_plain("pause_panel.gd", {"app": app, "screen": app.current})
