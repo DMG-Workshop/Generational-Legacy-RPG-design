@@ -129,13 +129,13 @@ static func ahead(view: Rect2i) -> void:
 
 
 ## The shadows of the pieces on the ground, before anything that stands there.
-static func shadows(c: CanvasItem, pieces: Array, origin: Vector2, area: Vector2, centre: Vector2, cell: float) -> void:
+static func shadows(c: CanvasItem, pieces: Array, origin: Vector2, area: Vector2, centre: Vector2, cell: float, dark := 1.0) -> void:
 	for p in pieces:
 		if p["kind"] == "seg" or p["kind"] == "tower":
 			if not p.has("shadow"):
 				_shadow(p)
 			if p["shadow"] != null:
-				_put(c, p["shadow"], p["shadow_at"], p, origin, area, centre, cell, Color.WHITE)
+				_put(c, p["shadow"], p["shadow_at"], p, origin, area, centre, cell, Color(1, 1, 1, maxf(dark, 0.35)))
 
 
 ## Whether a leaf or a lintel is that of a gate of GameWalls ({}: of none).

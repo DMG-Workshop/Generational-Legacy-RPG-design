@@ -117,6 +117,9 @@ const SHOTS := [
 	["world_map_crown", DESKTOP, false, "crown:worldmap"],
 	["world_map_crown_25d", DESKTOP, false, "crown:worldmap25d"],
 	["town_turned", DESKTOP, false, "turn1:world25d"],
+	["autumn_25d", DESKTOP, false, "season1:world25d_homestead"],
+	["winter", DESKTOP, false, "season2:town"],
+	["winter_25d", DESKTOP, false, "season2:world25d"],
 	["gate_turned", DESKTOP, false, "turn1:world25d_gate"],
 	["river_turned", DESKTOP, false, "turn2:world25d_river"],
 	["night_turned", DESKTOP, false, "turn2:world25d_night"],
@@ -353,6 +356,7 @@ var shot_kind := ""   # the screen of the shot being taken, its prefixes gone
 var alarm := false    # a wolf has come before the shot's gate, and the town has seen it (`alarm:<screen>`)
 var town_trouble := "" # and what is the matter in one of them (`told:<screen>`: one is told of, the heir in that town; `host:<screen>`: a host before its gate; `fallen:<screen>`: it has just fallen; `ally:<screen>`: one is told of, an ally's riders stand there and its envoy waits)
 var many_rooms := false   # the family house being raised is one of a room of each kind (_build_rooms)
+var season := 0
 var old_save := false   # the shot being drawn is an old save's (see SHOTS): the authored world
 
 
@@ -468,6 +472,10 @@ func _shoot(shot: Array) -> Image:
 	if what.begins_with("turn") and what.substr(5, 1) == ":":
 		turn = int(what.substr(4, 1))
 		what = what.substr(6)
+	season = int(_arg("season", "0"))   # (look-only: `season=1` to 3, the seasons after the summer the shots open in; a stored one says so itself, `season2:<screen>`)
+	if what.begins_with("season") and what.substr(7, 1) == ":":
+		season = int(what.substr(6, 1))
+		what = what.substr(8)
 	old_save = what.begins_with("oldsave:")
 	if old_save:
 		what = what.trim_prefix("oldsave:")
@@ -701,6 +709,7 @@ func _screens25d(what: String) -> void:
 ## all 0, so the authored map, towns and dungeon floors. (Look-only: seed=N draws another world, towns=authored keeps the authored towns in a new world.)
 func _game() -> void:
 	app.new_game("Tess", "warrior", "faetouched", int(_arg("seed", str(SEED))), "human")
+	app.dynasty.world.seasons_turned += season
 	d = app.dynasty
 	if old_save or _arg("world", "") == "0":
 		d.world_gen = 0

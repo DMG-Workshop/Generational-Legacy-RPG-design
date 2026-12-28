@@ -1,0 +1,40 @@
+{
+  "note": "The sun's shadows and the seasons' colours in the open world, both views (ui/play/season_look.gd, checked by tools/check_data.gd; looks only). `cast`: by day a shadow falls away from the sun, west at `from` o'clock and east at `to`, `longest` tiles for each tile of height at either end and always a little toward the viewer (`fall`); by night the moon gives a faint one along `moon.dir`. From above the shadow tiles are painted again `steps` times a day. `tall`: how high (tiles) a shadow shape of light.json counts for from above, `building_tall` a building, `figure_tall` a person. `threed` is the 2.5D view's: the darkest a shadow gets, a building's height as a share of its real one. `ground`: for a season, a ground kind's colour drawn `amount` of the way `to` another, with `fleck` [share of pixels, color] scattered on it. `leaves`: what a tree that sheds turns to (`autumn`), what its leaves are from above in winter, and the evergreens that carry snow. Spring is the look of ground.json itself.",
+  "cast": {
+    "from": 6.0, "to": 18.0, "longest": 1.3, "fall": 0.3, "steps": 48,
+    "moon": {"dir": [0.4, 0.3], "alpha": 0.35},
+    "tall": {"tree": 1.0, "small_tree": 0.8, "rock": 0.35, "bush": 0.25, "block": 0.7},
+    "building_tall": 1.3, "figure_tall": 1.0,
+    "threed": {"alpha": 0.34, "building_share": 0.75, "color": [0.04, 0.03, 0.09]}
+  },
+  "ground": {
+    "summer": {
+      "plains": {"to": [0.42, 0.52, 0.22], "amount": 0.4},
+      "hills": {"to": [0.52, 0.5, 0.26], "amount": 0.4},
+      "forest": {"to": [0.18, 0.4, 0.15], "amount": 0.35}
+    },
+    "autumn": {
+      "plains": {"to": [0.56, 0.46, 0.2], "amount": 0.6, "fleck": [0.03, [0.72, 0.42, 0.14]]},
+      "hills": {"to": [0.54, 0.42, 0.22], "amount": 0.55, "fleck": [0.02, [0.7, 0.4, 0.14]]},
+      "forest": {"to": [0.42, 0.3, 0.13], "amount": 0.55, "fleck": [0.1, [0.74, 0.4, 0.12]]},
+      "swamp": {"to": [0.34, 0.32, 0.2], "amount": 0.4}
+    },
+    "winter": {
+      "plains": {"to": [0.74, 0.78, 0.8], "amount": 0.62, "fleck": [0.09, [0.93, 0.95, 0.99]]},
+      "hills": {"to": [0.74, 0.76, 0.78], "amount": 0.62, "fleck": [0.09, [0.93, 0.95, 0.99]]},
+      "forest": {"to": [0.62, 0.68, 0.68], "amount": 0.55, "fleck": [0.08, [0.9, 0.93, 0.97]]},
+      "mountains": {"to": [0.74, 0.76, 0.8], "amount": 0.45, "fleck": [0.1, [0.93, 0.95, 0.99]]},
+      "swamp": {"to": [0.46, 0.52, 0.52], "amount": 0.4, "fleck": [0.05, [0.85, 0.89, 0.94]]},
+      "tundra": {"to": [0.86, 0.9, 0.95], "amount": 0.5}
+    }
+  },
+  "leaves": {
+    "autumn": {
+      "oak_tree": [0.74, 0.42, 0.14], "birch_tree": [0.88, 0.7, 0.2], "elm_tree": [0.84, 0.6, 0.18], "ash_tree": [0.8, 0.54, 0.16],
+      "willow_tree": [0.76, 0.64, 0.24], "ancient_tree": [0.68, 0.34, 0.14], "maple_tree": [0.84, 0.28, 0.12], "sapling": [0.8, 0.58, 0.2]
+    },
+    "winter": [0.5, 0.46, 0.43],
+    "snowy": ["pine_tree", "yew_tree", "cedar_tree"],
+    "snow": [0.93, 0.95, 0.99]
+  }
+}

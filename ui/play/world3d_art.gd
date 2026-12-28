@@ -42,15 +42,51 @@ static func tree_atlas(spec: Dictionary) -> Dictionary:
 	var img := Image.create_empty(total_w, max_h, false, Image.FORMAT_RGBA8)
 	var uv := {}
 	var tiles := {}
+	var spots := {}
 	var x := 0
 	for id in ids:
 		var px: Vector2i = sizes[id]
-		paint_tree(img, x, max_h - px.y, px.x, px.y, looks[id], str(id).hash())
+		paint_tree(img, x, max_h - px.y, px.x, px.y, SeasonLook.tree(id, looks[id]), str(id).hash())
+		spots[id] = Rect2i(x, max_h - px.y, px.x, px.y)
 		uv[id] = Rect2(Vector2(float(x) + 0.02, float(max_h - px.y) + 0.02) / Vector2(total_w, max_h), Vector2(float(px.x) - 0.04, float(px.y) - 0.04) / Vector2(total_w, max_h))
 		tiles[id] = Vector2(float(looks[id]["w"]), float(looks[id]["h"]))
 		x += px.x + 1
-	_trees = {"tex": ImageTexture.create_from_image(img), "uv": uv, "size": tiles, "image": img}
+	_trees = {"tex": ImageTexture.create_from_image(img), "uv": uv, "size": tiles, "image": img, "spots": spots, "looks": looks}
 	return _trees
+
+
+## What a change of season paints over (SeasonLook; after GroundArt's own, whose ground this copies): a tree a job, their texture, the ground.
+static func season_jobs() -> Array:
+	var jobs: Array = []
+	if not _trees.is_empty():
+		for id in SeasonLook.glyphs():
+			if _trees["spots"].has(id):
+				jobs.append(_paint_again.bind(id))
+		jobs.append(_trees_done)
+	if not _ground.is_empty():
+		jobs.append(_ground_again)
+	return jobs
+
+
+static func _paint_again(id: String) -> void:
+	var img: Image = _trees["image"]
+	var r: Rect2i = _trees["spots"][id]
+	img.fill_rect(r, Color(0, 0, 0, 0))
+	paint_tree(img, r.position.x, r.position.y, r.size.x, r.size.y, SeasonLook.tree(id, _trees["looks"][id]), str(id).hash())
+
+
+static func _trees_done() -> void:
+	(_trees["tex"] as ImageTexture).update(_trees["image"])
+
+
+static func _ground_again() -> void:
+	var img: Image = _ground["image"]
+	var now: Image = GroundArt.ground_image(TileView.kinds()).duplicate()
+	var px := int(_ground["px"])
+	var size := Vector2i(now.get_width() / GroundArt.px() * px, now.get_height() / GroundArt.px() * px)
+	now.resize(size.x, size.y, Image.INTERPOLATE_NEAREST)
+	img.blit_rect(now, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
+	(_ground["tex"] as ImageTexture).update(img)
 
 
 static func _put(img: Image, x: int, y: int, c: Color) -> void:
@@ -158,6 +194,27 @@ static func paint_tree(img: Image, ox: int, oy: int, w: int, h: int, l: Dictiona
 				for i in reach:
 					_put(img, ox + int(cx) + dir * i, oy + y0 - i * 2 / 3, trunk if i % 3 != 2 else tdark)
 					_put(img, ox + int(cx) + dir * i, oy + y0 - i * 2 / 3 - 1, tdark)
+		"winter":   # a tree that has shed: a trunk that narrows to its top, boughs reaching up and out with twigs on them, snow along some
+			for y in range(int(h * 0.14), h):
+				var up := 1.0 - float(y) / float(h)
+				var half := maxf(0.5, float(tw) * 0.5 * (1.0 - up * 0.85))
+				for x in range(int(floorf(cx - half)), int(ceilf(cx + half))):
+					_put(img, ox + x, oy + y, trunk if float(x) + 0.5 < cx + half * 0.3 else tdark)
+			for b in 7:
+				var y0 := int(h * (0.62 - 0.07 * b))
+				var dir := 1 if b % 2 == 0 else -1
+				var reach := int(w * (0.46 - 0.045 * b))
+				for i in reach:
+					var px := ox + int(cx) + dir * i
+					var py := oy + y0 - i * 3 / 4
+					_put(img, px, py, trunk)
+					if i < reach / 2:
+						_put(img, px, py + 1, tdark)
+					if i > 2 and i % 4 == 3:   # twigs
+						for k in range(1, 4):
+							_put(img, px + dir * (k / 2), py - k, tdark)
+					elif _u(i, b, seed_value) < 0.2:
+						_put(img, px, py - 1, _rgb(l["snow"]))
 		"cap":
 			var sw := maxi(3, w / 4)
 			var cap_h := int(h * 0.42)
@@ -196,7 +253,7 @@ static func ground_atlas(px: int) -> Dictionary:
 	img.blit_rect(src, Rect2i(0, 0, cols * px, rows * px), Vector2i.ZERO)
 	img.fill_rect(Rect2i(cols * px, 0, px, px), Color.WHITE)
 	var sz := Vector2(img.get_size())
-	_ground = {"tex": ImageTexture.create_from_image(img), "cols": all, "px": px, "size": sz,
+	_ground = {"tex": ImageTexture.create_from_image(img), "image": img, "cols": all, "px": px, "size": sz,
 		"white": Rect2((Vector2(cols * px, 0) + Vector2(1.5, 1.5)) / sz, Vector2(1, 1) / sz)}
 	return _ground
 

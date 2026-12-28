@@ -56,6 +56,7 @@ func _run() -> void:
 	test_edges_drawn()
 	test_water()
 	test_shadows()
+	test_seasons()
 	await test_drawn()
 	test_weather()
 	test_validator()
@@ -334,27 +335,39 @@ func test_shadows() -> void:
 	v.show_view(Vector2(plain_tile.x, plain_tile.y), Vector2(1, 1))
 	var pl := Vector2i(plain_tile.x - pc.x * n, plain_tile.y - pc.y * n)
 	ok((v.shadows[pc] as TileMapLayer).get_cell_source_id(pl) == -1, "bare ground has none")
-	# The shadow is a soft low-alpha shape, offset to the south-east of the middle (the sun is in the north-west).
-	var ts: TileSet = GroundArt.overlay_set()
-	var img := (ts.get_source(0) as TileSetAtlasSource).texture.get_image()
-	var px := GroundArt.px()
+	# The shadow is a soft low-alpha shape that falls away from the sun: west in the morning, east in the evening, short at noon, faint by night.
 	var shapes := GroundArt.shadow_shapes()
 	ok(shapes.size() >= 3, "there are shadow shapes")
+	var was := SeasonLook.cast_step(GameDay.look(d))
+	var wide := {}
+	for hour in [8.0, 12.0, 16.0, 0.0]:
+		var sun := GameDay.sun_light(hour / 24.0)
+		GroundArt.light_shadows(SeasonLook.cast_step({"hour": hour, "sun": sun, "light": sun}), true)
+		GroundArt.overlay_set()
+		var img := GroundArt._shadow_image   # (without a screen a texture does not take what is painted over it: the picture it is made from)
+		var big := GroundArt.px() * GroundArt.SHADOW_TILES
+		for sh in shapes:
+			var cell := GroundArt.shadow_cell(sh)
+			var west := 0.0
+			var east := 0.0
+			var peak := 0.0
+			for y in big:
+				for x in big:
+					var a := img.get_pixel(cell.x * big + x, cell.y * big + y).a
+					peak = maxf(peak, a)
+					if x < big / 2:
+						west += a
+					else:
+						east += a
+			wide["%s%d" % [sh, int(hour)]] = west + east
+			ok(peak > 0.02 and peak < 0.6, "the %s shadow is soft and light at %d: %.2f" % [sh, int(hour), peak])
+			if hour == 8.0:
+				ok(west > east, "the %s shadow falls to the west in the morning" % sh)
+			elif hour == 16.0:
+				ok(east > west, "the %s shadow falls to the east in the evening" % sh)
 	for sh in shapes:
-		var cell := GroundArt.shadow_cell(sh)
-		var west := 0.0
-		var east := 0.0
-		var peak := 0.0
-		for y in px:
-			for x in px:
-				var a := img.get_pixel(cell.x * px + x, cell.y * px + y).a
-				peak = maxf(peak, a)
-				if x < px / 2:
-					west += a
-				else:
-					east += a
-		ok(peak > 0.1 and peak < 0.6, "the %s shadow is soft and light: %.2f" % [sh, peak])
-		ok(east > west, "the %s shadow falls to the east (the light is from the north-west)" % sh)
+		ok(wide[sh + "8"] > wide[sh + "12"] and wide[sh + "12"] > wide[sh + "0"], "the %s shadow is longer in the morning than at noon, and faint by night" % sh)
+	GroundArt.light_shadows(was, true)
 	ok(GroundArt.shadow_of("oak_tree") == "tree" and GroundArt.shadow_of("dug") == "", "trees cast, a dug shaft does not")
 	# What is built over a standing thing takes its shadow away.
 	d.built[GameBuild.key(cast_tile.x, GameBuild.SURFACE, cast_tile.y)] = "floor"
@@ -363,6 +376,49 @@ func test_shadows() -> void:
 	ok((v.shadows[c] as TileMapLayer).get_cell_source_id(local) == -1, "a piece built there covers it")
 	v.set_level(1)
 	ok(not (v.shadows[c] as TileMapLayer).visible, "a storey above is not shaded by the ground's trees")
+	v.queue_free()
+
+
+## The ground and the trees turn with the season, a little at a time, in both views, and are the same again when the year comes round.
+func test_seasons() -> void:
+	ok(SeasonLook.validate().is_empty(), "the seasons' data passes its checks: %s" % str(SeasonLook.validate()))
+	var d := _dyn(5)
+	var v := TileView.new()
+	root.add_child(v)
+	v.setup(d)
+	var Art3 := preload("res://ui/play/world3d_art.gd")
+	var trees: Dictionary = Art3.tree_atlas(preload("res://ui/play/world3d_view.gd").setting("trees"))
+	var ground3: Dictionary = Art3.ground_atlas(8)
+	GroundArt.overlay_set()
+	var pictures := func() -> Array:
+		return [GroundArt._ground_image.get_data(), (v.tile_set.get_source(0).get_meta("image") as Image).get_data(),
+			GroundArt._overlay_image.get_data(), (trees["image"] as Image).get_data(), (ground3["image"] as Image).get_data()]
+	ok(str(d.world.season()["id"]) == "spring" and SeasonLook.season == "", "a game opens in spring, the look of ground.json")
+	var spring: Array = pictures.call()
+	var seen: Array = [spring]
+	var fills := v.fills
+	for id in ["summer", "autumn", "winter", "spring"]:
+		d.world.seasons_turned += 1
+		ok(str(d.world.season()["id"]) == id, "the season is %s" % id)
+		v._follow_light(false)
+		ok(not SeasonLook.settled(), "%s does not come in all in one frame" % id)
+		var frames := 1
+		while not SeasonLook.settled() and frames < 2000:
+			v._follow_light(false)
+			frames += 1
+		v._follow_light(false)
+		var now: Array = pictures.call()
+		if id == "spring":
+			for i in now.size():
+				ok(now[i] == spring[i], "picture %d is as it was when spring comes again" % i)
+		else:
+			for i in now.size():
+				if i in [3, 1] and id == "summer":
+					continue   # (the leaves are green in summer as in spring)
+				ok(seen.all(func(s): return s[i] != now[i]), "picture %d is its own in %s" % [i, id])
+			seen.append(now)
+	ok(v.fills == fills, "no chunk was filled again for a season")
+	ok(SeasonLook.tree("oak_tree", {"shape": "round", "trunk": [0.4, 0.3, 0.2]})["shape"] == "round", "an oak has its leaves in spring")
 	v.queue_free()
 
 
@@ -438,9 +494,14 @@ func test_drawn() -> void:
 		if str(b["kind"]) == "forge":
 			forge_at = true
 	ok(forge_at and GroundArt.light_data()["glow"]["buildings"].has("forge"), "a forge glows its own colour")
-	# the shadow of a building lies to its south-east and is made of soft layers
-	var sb: Dictionary = GroundArt.light_data()["shadow"]["building"]
-	ok(float(sb["dx"]) > 0.0 and float(sb["dy"]) > 0.0, "a building's shadow falls south-east")
+	# the shadow of a building is its box swept along the light, whichever way that falls
+	for by in [Vector2(3, 1), Vector2(-3, 1), Vector2(0, 1)]:
+		var box := Rect2(10, 10, 6, 4)
+		var out := SeasonLook.swept(box, by)
+		var all := Rect2(out[0], Vector2.ZERO)
+		for p in out:
+			all = all.expand(p)
+		ok(all.is_equal_approx(box.merge(Rect2(box.position + by, box.size))) and Geometry2D.is_point_in_polygon(box.get_center() + by * 0.9, out), "a building's shadow falls along the light %s" % by)
 	# the vignette is clear in the middle and dark at the corner
 	var vt := GroundArt.vignette_texture().get_image()
 	ok(vt.get_pixel(vt.get_width() / 2, vt.get_height() / 2).a < 0.01 and vt.get_pixel(0, 0).a > 0.9, "the vignette is clear in the middle and dark in the corners")

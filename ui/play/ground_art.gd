@@ -197,6 +197,8 @@ static func paint_ground(img: Image, ox: int, oy: int, size: int, kind: String, 
 			var col := base.lerp(lit, float(pulse[(frame + phase) % pulse.size()]))
 			for i in int(g["len"]):
 				img.set_pixel(ox + posmod(x0 + int(sway[frame % sway.size()]) + i, size), oy + y, col)
+	if SeasonLook.season != "":
+		SeasonLook.over_ground(img, ox, oy, size, kind, base, mix(kseed, variant))
 
 
 ## The ground atlas: a column for each kind (the kind's index in `all`), a row for each variant, and for water the frames of each
@@ -207,17 +209,38 @@ static func ground_image(all: Array) -> Image:
 	var size := px()
 	var img := Image.create(size * all.size(), size * _rows_needed(), false, Image.FORMAT_RGBA8)
 	for kind in ground_kinds():
-		var col := all.find(kind)
-		if col < 0:
-			continue
-		for v in variant_count(kind):
-			if is_water(kind):
-				for f in frames():
-					paint_ground(img, col * size, (v * frames() + f) * size, size, kind, v, f)
-			else:
-				paint_ground(img, col * size, v * size, size, kind, v, 0)
+		_paint_kind(img, all.find(kind), kind)
 	_ground_image = img
 	return img
+
+
+static func _paint_kind(img: Image, col: int, kind: String) -> void:
+	if col < 0:
+		return
+	var size := px()
+	for v in variant_count(kind):
+		if is_water(kind):
+			for f in frames():
+				paint_ground(img, col * size, (v * frames() + f) * size, size, kind, v, f)
+		else:
+			paint_ground(img, col * size, v * size, size, kind, v, 0)
+
+
+## What a change of season paints over (SeasonLook): each land kind of the ground atlas, then its row of the soft edges. The tile sets' own
+## copies of the ground are renewed by their TileView once all is done.
+static func season_jobs() -> Array:
+	var jobs: Array = []
+	if _ground_image == null:
+		return jobs
+	var all := TileView.kinds()
+	for kind in ground_kinds():
+		if not is_water(kind):
+			jobs.append(func(): _paint_kind(_ground_image, all.find(kind), kind))
+	if _overlay_set != null:
+		for r in edge_sources().size():
+			jobs.append(func(): _paint_edge_row(_overlay_image, r))
+		jobs.append(func(): ((_overlay_set.get_source(0) as TileSetAtlasSource).texture as ImageTexture).update(_overlay_image))
+	return jobs
 
 
 ## The atlas source of the ground in its variants (source 1 of the tile set). Water's tiles play their frames, or hold the first one
@@ -393,19 +416,86 @@ static func shadow_of(glyph: String) -> String:
 	return str(light_data()["shadow"]["kinds"].get(glyph, ""))
 
 
-## The overlay atlas cell of a shadow shape.
+## The cell of a shadow shape in the overlay set's source 1.
 static func shadow_cell(shape: String) -> Vector2i:
-	return Vector2i(0, edge_sources().size() + 1 + shadow_shapes().find(shape))
+	return Vector2i(0, shadow_shapes().find(shape))
 
 
-static func _paint_shadow(img: Image, ox: int, oy: int, size: int, s: Dictionary, color: Color) -> void:
-	for y in size:
-		for x in size:
-			var ex := (float(x) + 0.5 - float(s["cx"])) / float(s["rx"])
-			var ey := (float(y) + 0.5 - float(s["cy"])) / float(s["ry"])
-			var r2 := ex * ex + ey * ey
+const SHADOW_TILES := 3   # a shadow's picture is this many tiles across, its thing in the middle one: a low sun's reaches over the next tile
+
+static var _overlay_image: Image = null
+static var _shadow_image: Image = null
+static var _shadow_cast := Vector3(0.4, 0.3, 1.0)   # SeasonLook.cast_step the pictures are painted for
+static var _shadow_left: Array = []                 # the shapes still to paint for it
+
+
+## One shape's shadow in its picture at (0, oy): its foot's ellipse drawn out along the light, softer and lighter toward its end.
+static func _paint_shadow(img: Image, oy: int, size: int, s: Dictionary, tall: float, light: Vector3, color: Color) -> void:
+	var wide := size * SHADOW_TILES
+	img.fill_rect(Rect2i(0, oy, wide, wide), Color(color.r, color.g, color.b, 0.0))
+	if light.z <= 0.0:
+		return
+	var foot := Vector2(float(size) * 1.5, float(size) + float(s["cy"]))
+	var by := Vector2(light.x, light.y) * tall * float(size)
+	var rx := float(s["rx"]) * 0.8
+	var ry := float(s["ry"])
+	var grow := Vector2(rx, ry)
+	var r := Rect2(foot, Vector2.ZERO).expand(foot + by)
+	r = Rect2(r.position - grow, r.size + grow * 2.0)
+	var sq := Vector2(by.x / rx, by.y / ry)
+	var most := maxf(0.0001, sq.length_squared())
+	for y in range(maxi(0, floori(r.position.y)), mini(wide, ceili(r.end.y))):
+		for x in range(maxi(0, floori(r.position.x)), mini(wide, ceili(r.end.x))):
+			var e := Vector2((float(x) + 0.5 - foot.x) / rx, (float(y) + 0.5 - foot.y) / ry)
+			var t := clampf(e.dot(sq) / most, 0.0, 1.0)
+			var r2 := e.distance_squared_to(sq * t)
 			if r2 < 1.0:
-				img.set_pixel(ox + x, oy + y, Color(color.r, color.g, color.b, float(s["alpha"]) * clampf((1.0 - r2) / 0.6, 0.0, 1.0)))
+				img.set_pixel(x, oy + y, Color(color.r, color.g, color.b, float(s["alpha"]) * light.z * (1.0 - 0.4 * t) * clampf((1.0 - r2) / 0.6, 0.0, 1.0)))
+
+
+static func _paint_shape(i: int) -> void:
+	var shape: String = shadow_shapes()[i]
+	var sh: Dictionary = light_data()["shadow"]
+	var c: Array = sh["color"]
+	_paint_shadow(_shadow_image, i * px() * SHADOW_TILES, px(), sh["shapes"][shape], float(SeasonLook.setting("tall")[shape]), _shadow_cast, Color(float(c[0]), float(c[1]), float(c[2])))
+
+
+## The shadow tiles follow the light: when SeasonLook.cast_step has moved, a shape a call is painted again (all with `whole`).
+static func light_shadows(light: Vector3, whole := false) -> void:
+	if light != _shadow_cast:
+		_shadow_cast = light
+		_shadow_left = range(shadow_shapes().size())
+	if _shadow_left.is_empty() or _overlay_set == null:
+		return
+	while not _shadow_left.is_empty():
+		_paint_shape(_shadow_left.pop_front())
+		if not whole:
+			break
+	((_overlay_set.get_source(1) as TileSetAtlasSource).texture as ImageTexture).update(_shadow_image)
+
+
+static func _paint_edge_row(img: Image, r: int) -> void:
+	var size := px()
+	var e: Dictionary = data()["edges"]
+	var sources := edge_sources()
+	var foam: Dictionary = e["foam"]
+	var is_foam := r == sources.size()
+	var color := _rgb3(foam["color"]) if is_foam else SeasonLook.ground_color(str(sources[r]), base_color(str(sources[r])))
+	for c in SIDE_COLS + CORNER_COLS:
+		var key := "%s%d" % ["f" if is_foam else "m", c]
+		if not _edge_al.has(key):
+			_edge_al[key] = edge_alphas(c, foam["profile"], foam["alphas"], int(foam["corner_reach"]), size) if is_foam else edge_alphas(c, e["profile"], e["alphas"], int(e["corner_reach"]), size)
+		var al: PackedFloat32Array = _edge_al[key]
+		for i in size * size:
+			if al[i] > 0.0:
+				img.set_pixel(c * size + i % size, r * size + i / size, Color(color.r, color.g, color.b, al[i]))
+
+
+static var _edge_al := {}   # an edge's alphas, by its column
+
+
+static func _rgb3(v: Array) -> Color:
+	return Color(float(v[0]), float(v[1]), float(v[2]))
 
 
 ## The tile set of what is drawn over the ground but under what stands on it: the soft edges (a row for each kind that can bleed, then
@@ -414,28 +504,20 @@ static func overlay_set() -> TileSet:
 	if _overlay_set != null:
 		return _overlay_set
 	var size := px()
-	var e: Dictionary = data()["edges"]
 	var sources := edge_sources()
 	var shapes := shadow_shapes()
-	var rows := sources.size() + 1 + shapes.size()
+	var rows := sources.size() + 1
 	var img := Image.create(size * (SIDE_COLS + CORNER_COLS), size * rows, false, Image.FORMAT_RGBA8)
 	var cols := SIDE_COLS + CORNER_COLS
-	var main_a := []
-	var foam: Dictionary = e["foam"]
-	var foam_a := []
-	for c in cols:
-		main_a.append(edge_alphas(c, e["profile"], e["alphas"], int(e["corner_reach"]), size))
-		foam_a.append(edge_alphas(c, foam["profile"], foam["alphas"], int(foam["corner_reach"]), size))
-	for r in sources.size() + 1:
-		var color: Color = Color(float(foam["color"][0]), float(foam["color"][1]), float(foam["color"][2])) if r == sources.size() else base_color(str(sources[r]))
-		for c in cols:
-			var al: PackedFloat32Array = foam_a[c] if r == sources.size() else main_a[c]
-			for i in size * size:
-				if al[i] > 0.0:
-					img.set_pixel(c * size + i % size, r * size + i / size, Color(color.r, color.g, color.b, al[i]))
-	var sc: Array = light_data()["shadow"]["color"]
+	_edge_al.clear()
+	for r in rows:
+		_paint_edge_row(img, r)
+	_overlay_image = img
+	var big := size * SHADOW_TILES
+	_shadow_image = Image.create(big, big * shapes.size(), false, Image.FORMAT_RGBA8)
+	_shadow_left.clear()
 	for i in shapes.size():
-		_paint_shadow(img, 0, (sources.size() + 1 + i) * size, size, light_data()["shadow"]["shapes"][shapes[i]], Color(float(sc[0]), float(sc[1]), float(sc[2])))
+		_paint_shape(i)
 	var src := TileSetAtlasSource.new()
 	src.texture = ImageTexture.create_from_image(img)
 	src.texture_region_size = Vector2i(size, size)
@@ -451,11 +533,15 @@ static func overlay_set() -> TileSet:
 				src.create_alternative_tile(at, alt)
 				var m := GameRelief.light(step)
 				src.get_tile_data(at, alt).modulate = Color(m, m, m)
+	var cast := TileSetAtlasSource.new()
+	cast.texture = ImageTexture.create_from_image(_shadow_image)
+	cast.texture_region_size = Vector2i(big, big)
 	for i in shapes.size():
-		src.create_tile(Vector2i(0, sources.size() + 1 + i))
+		cast.create_tile(Vector2i(0, i))
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(size, size)
 	ts.add_source(src, 0)
+	ts.add_source(cast, 1)
 	_overlay_set = ts
 	return ts
 
@@ -618,7 +704,7 @@ static func _light_problems(light: Dictionary) -> Array:
 			bad.append("light.json: shadow of '%s' is the unknown shape '%s'" % [g, sh["kinds"][g]])
 		if not glyphs.has(g):
 			bad.append("light.json: shadow names '%s', which is not a glyph" % g)
-	for k in ["dx", "dy", "grow", "alpha", "layers"]:
+	for k in ["grow", "alpha", "layers"]:
 		if not sh["building"].has(k):
 			bad.append("light.json: shadow.building.%s is missing" % k)
 	var gl: Dictionary = light["glow"]

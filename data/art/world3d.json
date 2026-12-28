@@ -117,7 +117,7 @@
   "props": {"wagon": 1.7, "trader": 1.8, "tent": 1.6, "fire": 0.9, "stall": 2.0, "stall_deep": 0.7, "gate_deep": 0.6, "entrance_deep": 0.8, "stone": 1.2, "stones": 6, "ring": 1.6, "master": 2.0},
   "rooms": {"wall_tiles": 2.5, "stub_tiles": 0.35, "floor": [0.55, 0.42, 0.3], "wall": [0.62, 0.6, 0.58], "exit": [0.85, 0.7, 0.35], "door": [0.5, 0.33, 0.2]},
   "perf": {
-    "low": {"keep": 0, "lights": false, "light_cap": 0, "weather": false, "decor": 0.4},
+    "low": {"keep": 0, "lights": false, "light_cap": 0, "weather": false, "shadows": false, "decor": 0.4},
     "medium": {"keep": 1, "lights": true, "light_cap": 4, "weather": true, "decor": 0.7},
     "high": {"keep": 1, "lights": true, "light_cap": 8, "weather": true, "decor": 1.0}
   },

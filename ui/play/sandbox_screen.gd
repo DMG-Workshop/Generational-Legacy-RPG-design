@@ -76,6 +76,7 @@ const BAR := 56.0
 ## 0 or 1 in turn, `speed` their pace in tiles a second and `near` their distance from the heir in tiles.
 signal footstep(who: String, kind: String, ground: String, foot: int, speed: float, near: float)
 
+var _cast := Vector3.ZERO   # where shadows fall in the frame being drawn (SeasonLook.cast)
 var app: Node
 var glide := Glide.new()           # what is drawn gliding between tiles, bobbing and stepping (the look only)
 var move_marker := MoveMarker.new()   # the mark where a click walks to
@@ -3169,7 +3170,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	var tags: Array = []    # [screen point, creature agent]: the level tags, drawn over everything standing
 	_bubble_pos.clear()
 	var walls := WallPaint.pieces_in(view)   # the towns' walls, a stretch, tower or lintel at a time
-	WallPaint.shadows(c, walls, origin, area, centre, cell)
+	_cast = SeasonLook.cast(GameDay.look(app.dynasty))
+	WallPaint.shadows(c, walls, origin, area, centre, cell, _cast.z)
 	WallPaint.ahead(view)
 	for p in walls:
 		items.append([float(p["depth"]), "wall", p])
@@ -3244,7 +3246,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				var at := origin + (Vector2(float(b["x"]), float(b["z"])) - centre) * cell + area * 0.5
 				var box := Rect2(at, Vector2(float(b["w"]), float(b["h"])) * cell)
 				var lid := GameReveal.alpha(GameReveal.distance_to(Rect2i(int(b["x"]), int(b["z"]), int(b["w"]), int(b["h"])), float(sb.heir.x) + 0.5, float(sb.heir.y) + 0.5))
-				WorldLook.paint_building_shadow(c, box, cell)
+				WorldLook.paint_building_shadow(c, box, cell, _cast)
 				var inside: Texture2D = BuildingArt.inside(str(b["kind"]), int(b["style"]), int(b["w"]), int(b["h"])) if lid < 1.0 else null
 				if inside != null:   # the roof thins and the rooms show, with the people who live there
 					c.draw_texture_rect(inside, box, false, dim)
@@ -4039,6 +4041,11 @@ func _figure_size(tex: Texture2D, cell: float) -> Vector2:
 ## Draws a sprite standing with its feet at `feet`, on a shadow, turned the other way when `flip`. A turned figure is drawn through a transform that mirrors
 ## it about the middle of its box, so it stands on the same ground as the unturned one (a rect with a negative width does not: it is drawn a box to the right).
 func _stand(c: Control, tex: Texture2D, feet: Vector2, box: Vector2, flip: bool, tint: Color, cell: float, lift: float = 0.0) -> void:
+	if _cast.z > 0.01 and sb.space == "world":   # the sun's shadow, away from the feet
+		var by := Vector2(_cast.x, _cast.y) * cell * float(SeasonLook.setting("figure_tall"))
+		var r := box.x * 0.3
+		c.draw_set_transform(feet + by * 0.5, by.angle(), Vector2((by.length() * 0.5 + r) / r, 0.5))
+		c.draw_circle(Vector2.ZERO, r, Color(0, 0, 0, float(setting("shadow_alpha")) * 0.8 * _cast.z))
 	c.draw_set_transform(feet, 0.0, Vector2(1.0, 0.4))
 	c.draw_circle(Vector2.ZERO, box.x * 0.4, Color(0, 0, 0, float(setting("shadow_alpha"))))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
