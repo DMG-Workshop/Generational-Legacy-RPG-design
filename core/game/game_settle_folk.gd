@@ -1,14 +1,9 @@
-## The people of the family's settlements (GameSettle), and those seen in the streets of the far towns the house holds (data/world/settle.json
-## `people`, `far_strollers`). They are what GameVillagers makes of a home town's houses: a building with `people` and `trips` of its own is
+## The people of the family's settlements (GameSettle; data/world/settle.json `people`; those of a far town are GameVillagers' own, held or
+## not). They are what GameVillagers makes of a home town's houses: a building with `people` and `trips` of its own is
 ## read by residents, job_of, trip_of and outside in place of the town's tables, so they are drawn, talked to and go in and out like anyone.
-## In a settlement the ways are the lanes the site was laid out with, so nothing is searched for. In a far town each stroller's way is found
-## once, one for each time it is asked who is about, and kept. Everything is a hash of who they are: no dice, nothing saved.
+## In a settlement the ways are the lanes the site was laid out with, so nothing is searched for. Everything is a hash of who they are: no dice, nothing saved.
 class_name GameSettleFolk
 extends RefCounted
-
-static var _far: Dictionary = {}     # "<seed>|<far town>" -> [a copy of a house with its people and trips, or {} for one with no way out]
-static var routes := 0               # how many ways were searched for (tests)
-
 
 static func _p() -> Dictionary:
 	return GameSettle.data()["people"]
@@ -73,7 +68,7 @@ static func move_in(d: GameDynasty, h: Dictionary, b: Dictionary, l: Array, n: i
 		b["trips"].append(_trip(id, pts))
 
 
-## Those out of doors within `radius` tiles of (x, z) in the family's settlements and in the far towns it holds, as GameVillagers.walkers_near.
+## Those out of doors within `radius` tiles of (x, z) in the family's settlements, as GameVillagers.walkers_near.
 static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour: float) -> Array:
 	var out: Array = []
 	if d.kingdom.is_empty():
@@ -82,7 +77,7 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 	for h in GameKingdom.holdings(d):
 		if here.distance_to(Vector2(float(h["x"]), float(h["z"]))) > radius + float(GameTown.setting("max_reach")):
 			continue
-		var houses: Array = GameTown.buildings(str(h["id"])) if h.has("site") else (_far_houses(d, h) if GameFarTravel.is_far_town(str(h["id"])) else [])
+		var houses: Array = GameTown.buildings(str(h["id"])) if h.has("site") else []
 		for b in houses:
 			var who: Array = b.get("people", [])
 			for i in who.size():
@@ -93,40 +88,6 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 				out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": "", "scale": r["scale"], "x": o["x"], "z": o["z"], "dx": o["dx"],
 					"job": str(r["job"]["name"]), "job_id": str(r["job"]["id"]), "place": str(b["place"]), "gate": "", "home": b, "n": i})
 	return out
-
-
-## The houses of a far town the house holds whose people are seen in its streets, as many as are worked out: one more for each time it is asked.
-static func _far_houses(d: GameDynasty, h: Dictionary) -> Array:
-	var id := str(h["id"])
-	var list := GameTown.buildings(id)
-	if list.is_empty():   # (not loaded: the heir is far away)
-		return []
-	var key := "%d|%d|%s" % [d.seed_value, list.size(), id]
-	var got: Array = _far.get(key, [])
-	if got.size() >= int(GameSettle.data()["far_strollers"]):
-		return got
-	var houses := list.filter(func(b): return str(b["kind"]) == "house")
-	if got.size() >= houses.size():
-		return got
-	if not _far.has(key):
-		if _far.size() > 8:
-			_far.clear()
-		_far[key] = got
-	var step := maxi(1, houses.size() / int(GameSettle.data()["far_strollers"]))   # (spread over the town, not one street's)
-	var b: Dictionary = (houses[got.size() * step] as Dictionary).duplicate()
-	var o: Dictionary = list[_h(str(b["id"]) + "o") % list.size()]
-	b["people"] = []
-	b["trips"] = []
-	if o["door"] != b["door"]:
-		routes += 1
-		var pts := GameVillagers.way_through(GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false), [b["door"], o["door"]], int(_p()["max_nodes"]))
-		var who := str(b["id"]) + ":0"
-		var trip := _trip(who, pts) if not pts.is_empty() else {}
-		if not trip.is_empty():
-			b["people"].append(_person(who, _p()["races"]))
-			b["trips"].append(trip)
-	got.append(b)
-	return got
 
 
 static func validate() -> Array:
@@ -149,6 +110,4 @@ static func validate() -> Array:
 			out.append("settle.json: people.trades: '%s' is no job of villagers.json" % t)
 	if int(p["most"]) < 1 or int(p["max_nodes"]) < 100 or float(p["leave_from"]) + float(p["leave_span"]) + float(p["hours_from"]) + float(p["hours_span"]) > 21.0:
 		out.append("settle.json: people: at least one to a home, max_nodes of 100 or more, and home again before the night is out")
-	if int(GameSettle.data()["far_strollers"]) < 0 or int(GameSettle.data()["far_strollers"]) > 20:
-		out.append("settle.json: far_strollers is 0 to 20")
 	return out

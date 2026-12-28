@@ -366,11 +366,16 @@ static func deed_def(id: String) -> Dictionary:
 
 ## Whether the people of a place speak of its calendar and of the family's deeds: a town's, and a settlement's that holds a market.
 static func _speaks(d: GameDynasty, place: String) -> bool:
-	return data()["towns"].has(place) or _keeps_market(d, place)
+	return data()["towns"].has(place) or _keeps_market(d, place) or GameFarTravel.is_far_town(place)
+
+
+## The deeds of the family's the people of a place speak of: in a far town the house does not hold, the few that are heard of there.
+static func _told(d: GameDynasty, place: String) -> Array:
+	return GameFarFolk.heard_of(deeds(d)) if GameFarTravel.is_far_town(place) and GameKingdom.holding(d, place).is_empty() else deeds(d)
 
 
 static func _called(d: GameDynasty, place: String) -> String:
-	return str(GameKingdom.holding(d, place).get("name", place)) if GameSettle.is_own(place) or GameFarTravel.is_far_town(place) else town_name(place)
+	return str(GameKingdom.holding(d, place).get("name", GameTalk.town_name(place))) if GameSettle.is_own(place) or GameFarTravel.is_far_town(place) else town_name(place)
 
 
 static func _vals(d: GameDynasty, place: String, festival: String = "") -> Dictionary:
@@ -390,7 +395,7 @@ static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
 	var f := festival_on(d, place)
 	if not f.is_empty():
 		return _pick(data()["festival_lines"][str(f["id"])]["say"], h / 7, _vals(d, place, str(f["name"])))
-	var list := deeds(d)
+	var list := _told(d, place)
 	if not list.is_empty() and h % 100 < int(setting("deed_say_percent")):
 		var dd := deed_def(str(list[(h / 100) % list.size()]))
 		return _pick(dd["say"], h / 10007, _vals(d, place))
@@ -408,7 +413,7 @@ static func call_line(d: GameDynasty, who: Dictionary, day: int) -> String:
 	var f := festival_on(d, place)
 	if not f.is_empty():
 		return _pick(data()["festival_lines"][str(f["id"])]["call"], h, _vals(d, place, str(f["name"])))
-	var list := deeds(d)
+	var list := _told(d, place)
 	if not list.is_empty() and h % 100 < int(setting("deed_call_percent")):
 		return _pick(deed_def(str(list[(h / 100) % list.size()]))["call"], h / 10007, _vals(d, place))
 	if market_open(d, place):
@@ -495,6 +500,9 @@ static func validate() -> Array:
 			bad.append("town_life.json: %s is missing" % k)
 	if not bad.is_empty():
 		return bad
+	for id in GameFarFolk.data().get("deeds", []):   # (those heard of in the far world)
+		if deed_def(str(id)).is_empty():
+			bad.append("far_folk.json: the deed '%s' is none of town_life.json" % id)
 	var s: Dictionary = dat["settings"]
 	for k in ["market_every", "open", "close", "closed_weather", "stalls", "stall_reach", "stall_kind", "discount", "festival_cycle", "from", "fire_lit_from", "fire_reach", "feast_gold", "feast_xp",
 			"honour_deeds", "deed_say_percent", "deed_call_percent", "market_say_percent", "note_reach", "ring_min", "ring_max", "spacing", "door_clear", "flag_festival", "flag_gift"]:

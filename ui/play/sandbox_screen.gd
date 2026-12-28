@@ -2730,6 +2730,14 @@ func _figures_3d(look: Dictionary) -> Array:
 	return out
 
 
+## Puts things to draw ([the row they stand in, ...]) in the order they are drawn, the furthest back first. Two in the same row keep the order they
+## came in: left to the sort they changed places whenever anyone else came into view.
+static func _by_row(items: Array) -> void:
+	for i in items.size():
+		(items[i] as Array).append(i)
+	items.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p.back() < q.back()))
+
+
 ## How tall the heir is drawn: a little less while they sneak.
 func _crouch() -> float:
 	return float(GameSneak.data()["look"]["crouch"]) if sb.sneaking else 1.0
@@ -2786,24 +2794,29 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 ## `radius` of `centre`, they took seconds in one frame (2.6 s in the 2.5D view, which sees further than the view from above, at the
 ## family plot in the phone layout). So while a town is within `trip_warm_tiles` more than that, its trips are worked out one after
 ## another ahead of need, `trip_cells` cells of the way looked at a frame (one way can be hundreds). It only reads (no die, nothing saved), and once a town's trips are all known it costs nothing.
+## A far town takes `trip_cells_far`, and those of its people not worked out yet are indoors (GameVillagers.not_yet).
 func _warm_trips(centre: Vector2, radius: float) -> void:
 	var d: GameDynasty = app.dynasty
 	var reach := radius + float(GameTown.setting("max_reach")) + float(setting("trip_warm_tiles"))
-	for place in GameTown.towns():
-		var tk := "%d|%s" % [d.seed_value, place]
+	for place in GameTown.towns() + GameTown.far_ids():
+		var far := GameFarTravel.is_far_town(str(place))   # (a town of the far world may be come to with no warning, so its ways are looked for faster)
+		var tk := "%d|%s|%d" % [d.seed_value, place, GameVillagers.forgets if far else 0]
 		if _trips_warm.has(tk):
 			continue
-		var a := GameWorldGen.anchor(str(place))
-		if Vector2(float(a["x"]), float(a["z"])).distance_to(centre) > reach:
+		if Vector2(GameTown.middle(str(place))).distance_to(centre) > reach:
 			continue
-		for b in GameTown.buildings(str(place)):
+		var homes := GameTown.buildings(str(place))
+		if far:   # (those who live by the heir first)
+			homes = homes.duplicate()
+			homes.sort_custom(func(p, q): return Vector2(p["door"]).distance_squared_to(centre) < Vector2(q["door"]).distance_squared_to(centre))
+		for b in homes:
 			if str(b["kind"]) != "house":
 				continue
 			for i in GameVillagers.residents(b).size():
 				var key := "%s|%s|%d" % [tk, b["id"], i]
 				if _trips_warm.has(key):
 					continue
-				if GameVillagers.trip_ahead(d, b, i, int(setting("trip_cells"))):
+				if GameVillagers.trip_ahead(d, b, i, int(setting("trip_cells_far" if far else "trip_cells"))):
 					_trips_warm[key] = true
 				return
 		_trips_warm[tk] = true   # every trip of this town is known
@@ -3135,7 +3148,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 		if not a.has("aboard"):
 			items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
-	items.sort_custom(func(p, q): return p[0] < q[0])
+	_by_row(items)
 	for it in items:
 		match str(it[1]):
 			"wall":
@@ -3535,7 +3548,7 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 	for a in sb.followers():
 		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
-	items.sort_custom(func(p, q): return p[0] < q[0])
+	_by_row(items)
 	for it in items:
 		if str(it[1]) == "person":
 			var pr: Dictionary = it[2]
@@ -3601,7 +3614,7 @@ func _paint_mine(c: Control, origin: Vector2, area: Vector2, centre: Vector2, ce
 	for a in sb.followers():
 		items.append([float(a["z"]) + 0.5, a])
 	items.append([float(sb.heir.y) + 1.0, null])
-	items.sort_custom(func(p, q): return p[0] < q[0])
+	_by_row(items)
 	for it in items:
 		if it[1] != null and (it[1] as Dictionary).has("cid"):
 			_stand_kept(c, it[1], origin, area, centre, cell, colors, Color.WHITE)
@@ -3671,7 +3684,7 @@ func _paint_interior(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	for a in sb.followers():
 		items.append([float(a["z"]) + 0.5, "kept", a])
 	items.append([float(sb.heir.y) + 1.0, "heir", null])
-	items.sort_custom(func(p, q): return p[0] < q[0])
+	_by_row(items)
 	var service: Dictionary = GameVillagers.data()["service"].get(str(GameSpaces.space(sb.space).get("layout", "")), {})
 	if sb.realm_here() != "":   # a realm's arrival ground: its own colours over the plain floor, the return gate over the way in
 		GateArt.paint_arrival(c, sb.realm_here(), sb.interior, origin, area, centre, cell)

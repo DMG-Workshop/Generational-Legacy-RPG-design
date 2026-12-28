@@ -36,8 +36,22 @@ func _run() -> void:
 	test_day()
 	test_build_and_orders()
 	test_levels_ui()
+	test_rows()
 	print("sandbox screen tests: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## Things drawn go from the furthest row to the nearest, and two in one row keep their order whoever else is about.
+func test_rows() -> void:
+	var screen: GDScript = load("res://ui/play/sandbox_screen.gd")
+	for others in 60:
+		var items: Array = [[5.0, "a", null], [5.0, "b", null]]
+		for i in others:
+			items.append([float(i * 7 % 11), "x%d" % i, null])
+		screen._by_row(items)
+		var names := items.map(func(it): return it[1])
+		ok(names.find("a") < names.find("b"), "with %d others about, a is still drawn before b" % others)
+		ok(range(1, items.size()).all(func(i): return items[i - 1][0] <= items[i][0]), "the furthest first")
 
 
 func _house() -> GameDynasty:

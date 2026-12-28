@@ -1720,6 +1720,10 @@ func _open_world(what: String) -> void:
 		var ground := GamePath.world_ground(d)
 		spot = GameFarTravel.free_near(spot, 24, func(c: Vector2i) -> bool: return GameFarTravel.standable(ground, c))
 		GameTravel.set_down(scr.sb, spot, "")
+		for place in GameTown.far_ids():   # (a window has their days worked out over the next seconds: here they are known at once)
+			for b in GameTown.far_buildings(place) if Vector2(GameTown.middle(place)).distance_to(Vector2(spot)) < 200.0 else []:
+				for i in GameVillagers.residents(b).size():
+					GameVillagers.trip_of(d, b, i)
 		if what.begins_with("far_town_market"):
 			d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.46 - float(GameDay.setting("start_phase")), 1.0)
 			for i in 4:

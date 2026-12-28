@@ -60,18 +60,20 @@ static func count_for(area: int) -> int:
 static func residents(b: Dictionary) -> Array:
 	var out: Array = []
 	var kind := str(b["kind"])
-	if b.has("people"):   # (a settlement of the family's, or a far town it holds: GameSettleFolk)
+	if b.has("people"):   # (a settlement of the family's: GameSettleFolk)
 		return b["people"]
-	if kind == "family" or kind == "board" or bool(b.get("far", false)):   # (a far town's buildings hold nobody yet: no walkers, trips or talk there)
+	if kind == "family" or kind == "board":
 		return out
 	if kind == "house":
 		var place := str(b["place"])
-		var races: Array = data()["races"].get(place, ["human"])
+		var far := bool(b.get("far", false))   # (a town of the far world: GameFarFolk)
+		var races: Array = GameFarFolk.races(place) if far else data()["races"].get(place, ["human"])
+		var kin := GameFarFolk.kin_of(place) if far else place
 		var classes: Array = data()["classes"]
 		var colors: Array = data()["colors"]
 		var monsters: Array = []
 		for m in data()["monsters"]:
-			if place in m["places"]:
+			if kin in m["places"]:
 				monsters.append(m)
 		var room := float(int(b["w"]) * int(b["h"]))
 		var cap := int(data()["settings"]["max_residents"])
@@ -155,6 +157,8 @@ static func present(d: GameDynasty, b: Dictionary, i: int, hour: float) -> bool:
 		var now := GameTownAlarm.at_home(d, b, i)
 		if now >= 0:
 			return now == 1
+	if not_yet(d, b, i):
+		return true
 	var trip := trip_of(d, b, i)
 	if trip.is_empty():
 		return true
@@ -214,7 +218,7 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 	if not job.is_empty() and str(job["work"]) != "":
 		var id := str(residents(b)[i]["id"])
 		var from: Vector2i = b["door"]
-		var anchor := GameWorldGen.anchor(str(b["place"]))
+		var anchor := GameTown.middle(str(b["place"]))
 		if not _ahead.has(key):
 			_ahead[key] = {"ground": GamePath.world_ground(d, {}, GameWorldGen.MINE_SITE, false), "legs": {}}
 		var kept: Dictionary = _ahead[key]
@@ -224,7 +228,7 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 			for attempt in 8:   # a spot at the edge of the town's ground, in a direction the id picks, that can be reached
 				var ang := float(_h(id + "a") % 360) / 360.0 * TAU + float(attempt) * TAU / 8.0   # each try turns an eighth round (hashes of nearby strings agree, so a river in the way beat all eight)
 				var r := float(w["field_from"]) + float(_h(id + "r%d" % attempt) % 100) / 100.0 * float(w["field_span"])
-				var spot := Vector2i(int(round(float(anchor["x"]) + cos(ang) * r)), int(round(float(anchor["z"]) + sin(ang) * r)))
+				var spot := Vector2i(int(round(float(anchor.x) + cos(ang) * r)), int(round(float(anchor.y) + sin(ang) * r)))
 				if GameWorldGen.in_world(spot.x, spot.y):
 					legs = [spot]
 					if _route(kept, [from, spot], int(w["max_nodes"])).is_empty():
@@ -239,7 +243,7 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 				if str(o["kind"]) != "house" and str(o["kind"]) != "board":
 					sv.append(o)
 			if not sv.is_empty():
-				legs = [Vector2i(int(anchor["x"]), int(anchor["z"])), (sv[_h(id + "p") % sv.size()] as Dictionary)["door"]]
+				legs = [anchor, (sv[_h(id + "p") % sv.size()] as Dictionary)["door"]]
 		else:
 			for o in GameTown.buildings(str(b["place"])):
 				if str(o["kind"]) == work:
@@ -261,6 +265,8 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 				for j in data()["jobs"]:
 					if str(j["id"]) == str(job["id"]):
 						hours = float(j["hours"])
+				if work == "field":   # (a field a long way round is left early enough to be home the same night)
+					hours = maxf(0.5, minf(hours, 23.5 - leave - 2.0 * walk_h))
 				trip = {"leave": leave, "back": leave + walk_h + hours + round_end(work, length, hours) / float(w["tiles_per_hour"]), "path": pts, "length": length, "walk": walk_h, "hours": hours, "work": work}
 	_trips[key] = trip
 	_ahead.erase(key)
@@ -270,6 +276,28 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 ## Where resident `i` of `b` is out of doors now, when that is already known: {} indoors, or for a trip nobody has worked out yet (this never does).
 static func seen_outside(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 	return outside(d, b, i, GameDay.hour(d)) if _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i]) else {}
+
+
+## Whether the day of resident `i` of a far town's house is still to be worked out by `trip_ahead`, and they are taken to be indoors until it
+## is: a flight sets the heir down in a town nobody could get ready, and all of its ways at once are seconds. Only where the far world itself is
+## made ahead of need (a window: GameFarPlaces.threaded); headless every day is known when it is asked for.
+static func not_yet(d: GameDynasty, b: Dictionary, i: int) -> bool:
+	return bool(b.get("far", false)) and GameFarPlaces.threaded() and str(b["kind"]) == "house" and not _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i])
+
+
+static var forgets := 0   # how often a far town was let go (a screen that keeps count of the days it has had worked out begins again)
+
+
+## Lets go of what is kept of a far town's people (GameTown.remove_far): who walks the far world for years passes many towns.
+static func forget(place: String) -> void:
+	forgets += 1
+	for k in _households.keys():
+		if (k as String).begins_with(place + "/"):
+			_households.erase(k)
+	for kept in [_trips, _ahead]:
+		for k in kept.keys():
+			if (k as String).get_slice("|", 1).begins_with(place + "/"):
+				kept.erase(k)
 
 
 ## Works on the trip of resident `i` ahead of need, looking at no more than `cells` cells of the ways it runs: true once it is known (`trip_of`
@@ -461,11 +489,15 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 			out.append({"id": r["id"], "class": r["class"], "race": r["race"], "color": r["color"], "creature": "", "scale": r["scale"], "x": r["x"], "z": r["z"], "dx": r["dx"],
 				"job": r["job"], "job_id": r["job_id"], "place": r["place"], "gate": r["gate"]})
 	out.append_array(GameSettleFolk.walkers_near(d, x, z, radius, hour))   # (nobody without a kingdom)
-	for b in GameTown.all():
+	var about := maxf(float(GameTown.setting("max_reach")), float(data()["walk"]["field_from"]) + float(data()["walk"]["field_span"]))   # (as far out as the fields its farmers stand in)
+	var list := GameTown.all()
+	for place in GameTown.far_ids():   # (the towns of the far world that stand near)
+		if Vector2(GameTown.middle(place)).distance_to(Vector2(x, z)) <= radius + about:
+			list = list + GameTown.far_buildings(place)
+	for b in list:
 		if str(b["kind"]) != "house":
 			continue
-		var a := GameWorldGen.anchor(str(b["place"]))
-		if Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(x, z)) > radius + float(GameTown.setting("max_reach")):
+		if Vector2(GameTown.middle(str(b["place"]))).distance_to(Vector2(x, z)) > radius + about:
 			continue
 		var who := _household(b)
 		for i in who.size():
@@ -474,6 +506,8 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 				cells = 0   # (one of them at a time)
 				if not known:
 					continue
+			elif not_yet(d, b, i):
+				continue
 			var o := outside(d, b, i, hour)
 			if not o.is_empty():
 				var r: Dictionary = who[i]
