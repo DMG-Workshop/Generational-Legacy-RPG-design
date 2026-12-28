@@ -19,6 +19,8 @@ static func item_def(id: String) -> Dictionary:
 		id = id.get_slice("#", 0)
 	if GameLoot.is_generated(id):
 		return GameLoot.build(id)
+	if id.begins_with(GameGems.PREFIX):
+		return GameGems.build(id)
 	return GameData.items.get(id, {})
 
 
@@ -102,6 +104,8 @@ static func describe_effects(effects: Array) -> String:
 
 ## Short effects text for an item, for shop rows and reward messages; consumables have a note.
 static func describe(id: String) -> String:
+	if GameGems.is_gem(id):
+		return GameGems.describe(id)
 	var it := item_def(id)
 	if (it.get("effects", []) as Array).is_empty() and it.has("note"):
 		return str(it["note"])
@@ -260,7 +264,7 @@ static func sell(d: GameDynasty, id: String) -> String:
 		h.tainted_gear.erase(id)
 	GameWear.forget(h, id)
 	h.gold += gold
-	return GameMessages.text("life", "sells", {"name": h.name, "item": item_name(id), "price": GameText.num(gold)})
+	return _with(GameGems.let_go(h, id), GameMessages.text("life", "sells", {"name": h.name, "item": item_name(id), "price": GameText.num(gold)}))
 
 
 ## Moves `id` from the pack into its slot. Returns the item it replaced ("" if none).
@@ -419,6 +423,10 @@ static func gear_score(id: String, style: String, h: GameHeir = null) -> float:
 		s += float(GameData.bal("bot_favored_weapon_bonus"))
 	for e in item_def(id).get("effects", []):
 		s += float(e["value"]) * float(weights.get(e["stat"], 0.0))
+	if h != null and h.gems.has(id):   # what is set in it counts too
+		for g in h.gems[id]:
+			for e in GameGems.effects(str(g)):
+				s += float(e["value"]) * float(weights.get(e["stat"], 0.0))
 	return s
 
 

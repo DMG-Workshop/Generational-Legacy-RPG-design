@@ -944,6 +944,7 @@ func finish_battle() -> Array:
 	GameFamilyDrama.after_fight(self, str(b.result), msgs)   # a rival house's riders met in the lane (nothing at all for any other fight)
 	GameTownMemory.after_fight(self, str(b.result), msgs)   # a creature a town was afraid of (nothing at all for any other fight)
 	GameKingdom.after_fight(self, str(b.result), msgs)   # a service to a town the house courts (nothing at all for any other fight)
+	GameGems.prune(heir)   # the gems of gear that is gone (nothing with none)
 	for m in GameWear.after_battle(self, str(b.result)):   # the weapon and armour worn in it wear a little (nothing in a save from before)
 		_say(m)
 		msgs.append(m)
@@ -1222,6 +1223,7 @@ func choose_heir(index: int) -> Array:
 	c.equipment = parent.equipment.duplicate()
 	c.inventory = parent.inventory.duplicate()
 	c.bags = parent.bags.duplicate(true)   # and what is in the bags
+	c.gems = parent.gems.duplicate(true)   # and what is set in it
 	c.gear_wear = parent.gear_wear.duplicate()   # as worn as it was left
 	GameDisease.on_succession(self, parent, c, msgs)
 	if family_gen > 0 and str(last_death.get("cause", "")) != "stepped down":   # the new heir mourns (before full_heal, so it shows in their health)

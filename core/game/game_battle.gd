@@ -816,12 +816,21 @@ func foe_dodge(i: int) -> float:
 	return clampf(chance, 0.0, float(GameCombat.setting("foe_dodge_max")))
 
 
+## The crit chance a bonus to hit gives beyond what the foe could have dodged.
+static func spare_hit(sure: float, dodge: float) -> float:
+	return maxf(0.0, sure - dodge) * float(GameGems.setting("spare_hit_to_crit"))
+
+
 ## One blow on a foe, with its own dodge, crit and damage roll. Returns the HP it took, or -1
 ## when the foe dodged.
 func _hit_enemy(idx: int, power: float, mult: float, pierce: float, crit_bonus: float, by: int = -1, element: String = "", cast: int = 0) -> int:
 	var e: Dictionary = enemies[idx]
 	var ref := enemy_ref(idx)
 	var dodge := foe_dodge(idx)
+	var sure: float = unit_numbers(by)["accuracy"]
+	if sure > 0.0:   # a surer hand: the foe dodges less, and what is left over finds a weak spot
+		crit_bonus += spare_hit(sure, dodge)
+		dodge = maxf(0.0, dodge - sure)
 	if dodge > 0.0 and rng.randf() < dodge:
 		events.append({"type": "miss", "side": "enemy", "index": idx, "by": by, "cast": cast})
 		_say(GameMessages.line("foe_dodged", {"foe": e["name"], "name": _unit(by).name}))
@@ -1187,7 +1196,7 @@ func resolve_ability(by: int, ab: Dictionary, target: int, power: float = -1.0) 
 	uses[key] = int(uses.get(key, 0)) + 1
 	var dealt := 0
 	var missed := {}   # foes that dodged every blow: what rides on the blow misses them too
-	var mult := float(ab.get("mult", 0.0))
+	var mult := float(ab.get("mult", 0.0)) * (1.0 + float(unit_numbers(by)["skill"]))
 	if mult > 0.0 and not hits.is_empty():
 		var el := str(ab.get("element", ""))
 		var pierce := float(ab.get("pierce", 0.0))
@@ -1852,7 +1861,7 @@ func unit_numbers(by: int) -> Dictionary:
 			"breath": float(GameSkillTree.rule(u, "dragon_breath").get("mult", 0.0)), "dealt": 1.0 + float(glass.get("dealt", 0.0)),
 			"taken": 1.0 + float(glass.get("taken", 0.0)), "mom": float(GameSkillTree.rule(u, "mind_over_matter").get("share", 0.0)),
 			"mom_per_mp": float(GameSkillTree.rule(u, "mind_over_matter").get("hp_per_mp", 1.0)),
-			"mp_regen": u.trait_total("mp_regen"),
+			"mp_regen": u.trait_total("mp_regen"), "accuracy": u.trait_total("accuracy"), "skill": u.trait_total("skill_damage"),
 			"resist": clampf(u.trait_total("resist"), 0.0, 0.9)}
 		if not u.equipped_feats.is_empty():
 			var fn := GameFeats.numbers(u)
@@ -1871,6 +1880,8 @@ func expected_hits(by: int, ab: Dictionary, target: int, hits: Array = [], nums:
 		return []
 	if nums.is_empty():
 		nums = unit_numbers(by)
+	if not ab.is_empty():
+		mult *= 1.0 + float(nums["skill"])
 	var power: float = nums["str"] if ab.is_empty() else nums.get(str(ab.get("stat", "str")), nums["str"])
 	if hits.is_empty():
 		hits = [[_valid_target(target), 1.0]] if ab.is_empty() else aoe_hits(ab, by, target)
@@ -1886,7 +1897,14 @@ func expected_hits(by: int, ab: Dictionary, target: int, hits: Array = [], nums:
 		if i < 0:
 			continue
 		var e: Dictionary = enemies[i]
-		var dmg := maxf(1.0, power * mult * float(h[1]) * _foe_mult(ab, i) - float(e["def"]) * (1.0 - pierce) * 0.5) * base * (1.0 - foe_dodge(i))
+		var dmg := maxf(1.0, power * mult * float(h[1]) * _foe_mult(ab, i) - float(e["def"]) * (1.0 - pierce) * 0.5) * base
+		var dodge := foe_dodge(i)
+		var sure := float(nums["accuracy"])
+		if sure > 0.0:
+			var more := clampf(crit + spare_hit(sure, dodge), 0.0, 1.0)
+			dmg *= (1.0 + more * (float(nums["crit_mult"]) - 1.0)) / (1.0 + crit * (float(nums["crit_mult"]) - 1.0))
+			dodge = maxf(0.0, dodge - sure)
+		dmg *= 1.0 - dodge
 		if by < 0:
 			dmg *= 1.0 + damage_bonus + float(slayer_bonus.get(e["id"], 0.0))
 		if el != "":

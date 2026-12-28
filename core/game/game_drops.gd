@@ -176,6 +176,8 @@ static func rarity_of(p: Dictionary) -> String:
 
 ## The shape a drop is drawn as: its kind's, but an item of `gem_from` or better is a gem.
 static func shape_of(p: Dictionary) -> String:
+	if str(p["kind"]) == "item" and GameGems.is_gem(str(p.get("item", ""))):
+		return "gem"
 	if str(p["kind"]) == "item" and _rank(rarity_of(p)) >= _rank(str(setting("gem_from"))):
 		return "gem"
 	return str(data()["kinds"][str(p["kind"])]["shape"])

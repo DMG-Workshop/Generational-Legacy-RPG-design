@@ -1482,7 +1482,15 @@
      "rarity_min": "common"
     }
    ],
-   "services": []
+   "services": [
+    {
+     "id": "gems",
+     "kind": "gems",
+     "name": "Gem work",
+     "desc": "Raw stones cut, gems joined, and gems set in gear or taken out.",
+     "price": 0
+    }
+   ]
   },
   {
    "id": "gem_cutter",
@@ -1564,7 +1572,15 @@
      "bundle": 2
     }
    ],
-   "services": []
+   "services": [
+    {
+     "id": "gems",
+     "kind": "gems",
+     "name": "Gem work",
+     "desc": "Raw stones cut, gems joined, and gems set in gear or taken out.",
+     "price": 0
+    }
+   ]
   },
   {
    "id": "scribe",

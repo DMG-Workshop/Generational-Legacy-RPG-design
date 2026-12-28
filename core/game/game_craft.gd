@@ -86,7 +86,7 @@ static func load_stores(v: Variant) -> Dictionary:
 				clean[str(id)] = int(n)
 		if not clean.is_empty():
 			out[kind] = clean
-	for counter in ["crafted", "brewed", "enchanted"]:
+	for counter in ["crafted", "brewed", "enchanted", GameGems.COUNTER]:
 		var made: Variant = v.get(counter, 0)
 		if typeof(made) in [TYPE_INT, TYPE_FLOAT] and int(made) > 0:
 			out[counter] = int(made)
@@ -221,6 +221,7 @@ static func salvage(d: GameDynasty, item_id: String) -> String:
 	h.inventory.erase(item_id)
 	if not GameItems.owns(h, item_id):
 		h.tainted_gear.erase(item_id)
+	var kept := GameGems.let_go(h, item_id)
 	var parts: Array = []
 	for m in y["materials"]:
 		add_material(d, str(m), int(y["materials"][m]))
@@ -228,7 +229,7 @@ static func salvage(d: GameDynasty, item_id: String) -> String:
 	for a in y["essences"]:
 		add_essence(d, str(a), 1)
 		parts.append(GameMessages.text("life", "essence_of_one", {"affix": _affix_label(str(a))}))
-	var line := text("salvaged", {"h": h.name, "name": name, "list": GameMessages.text("life", "list_comma").join(parts)})
+	var line := GameItems._with(kept, text("salvaged", {"h": h.name, "name": name, "list": GameMessages.text("life", "list_comma").join(parts)}))
 	d._say(line)
 	return line
 

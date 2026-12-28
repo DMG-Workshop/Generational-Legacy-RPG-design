@@ -369,3 +369,5 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
 - Four fixes (`tests/test_game_opening.gd`): the open world opens behind a loading screen instead of freezing the window (`WorldOpening`, figures in docs/PERF.md); on Android each house is copied to Documents/Generations when the
   game is left, as an uninstall takes the saves (`SaveCopies`; not yet tried on a phone, and a fixed signing key is still the real cure); About has credits and every licence the game must show; README, GDD and PROGRESS no longer describe
   the prototype. The game's own licence is all rights reserved (`LICENSE`).
+- Gems set in gear (`GameGems`, `data/items/gems.json`, `tests/test_game_gems.gd`): nine kinds that each help in their own way (to hit, hit damage, crits, spells, skills, health, mana, healing, defense) in five grades, cut from raw stones,
+  joined three into one, found on the dead and left by legends; a smith sets them and takes them out. Left: a pack window way to set one without the shop, and the autopilot does not use them.

@@ -334,7 +334,7 @@ static func sell(d: GameDynasty, shop_id: String, id: String) -> String:
 	if not GameItems.owns(h, id):
 		h.tainted_gear.erase(id)
 	h.gold += gold
-	return text("sold", {"name": h.name, "item": GameItems.item_name(id), "shop": name_of(shop_id), "price": GameText.num(gold)})
+	return GameItems._with(GameGems.let_go(h, id), text("sold", {"name": h.name, "item": GameItems.item_name(id), "shop": name_of(shop_id), "price": GameText.num(gold)}))
 
 
 static func buys_material(shop_id: String, material: String) -> bool:

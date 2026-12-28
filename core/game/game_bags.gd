@@ -234,6 +234,7 @@ static func lose(h: GameHeir, item: String) -> void:
 	_remove(h, item)
 	for bag in gone:
 		h.bags.erase(str(bag))
+		GameGems.lost(h, str(bag))   # (gear is taken with what is set in it)
 
 
 ## Why a bag may not be sold or left behind, "" if it may (a bag holding something would lose it).

@@ -43,8 +43,9 @@ const MAX_COMMANDS := 200000
 ##   cast {spell} or cast {spell, use, space, x, z, dx, dz, depth}    the heir casts outside a fight: a heal, a cure or a blessing (GameCasting.self_cast), or a use at a spot (GameFieldSpells.apply)
 ##   pair {id, mate}, name_line {id, name}                            choose the two kept creatures that breed (mate 0: the ranch's pick), or name a bloodline
 ##   mend {item, home?}                                               have a worn weapon or armour mended at the town's forge, or (home) the family's own (GameWear.repair)
+##   gem {work, shop, gem?, item?}                                    gem work (GameGems): set or take a gem and a piece, cut a raw stone (gem: its material), join three gems
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend", "cast"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend", "cast", "gem"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -435,6 +436,24 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 			if why_mend != "":
 				return _no(why_mend)
 			GameWear.repair(d, str(cmd["item"]), at)
+		"gem":
+			for k in ["work", "shop", "gem"]:
+				if typeof(cmd.get(k)) != TYPE_STRING:
+					return _no(GameMessages.text("life", "not_a_choice"))
+			var done := {}
+			match str(cmd["work"]):
+				"set":
+					done = GameGems.set_gem(d, cmd["shop"], str(cmd.get("item", "")), cmd["gem"])
+				"take":
+					done = GameGems.take_out(d, cmd["shop"], str(cmd.get("item", "")), cmd["gem"])
+				"cut":
+					done = GameGems.cut(d, cmd["shop"], cmd["gem"])
+				"join":
+					done = GameGems.combine(d, cmd["shop"], cmd["gem"])
+				_:
+					return _no(GameMessages.text("life", "not_a_choice"))
+			if not done["ok"]:
+				return _no(str(done["text"]))
 		"undead_toll":
 			var why_pay := GameUndeadWelcome.pay_why(d)
 			if why_pay != "":
