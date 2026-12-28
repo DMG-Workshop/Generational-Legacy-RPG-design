@@ -215,7 +215,7 @@ static func add_far(place: String, x: int, z: int, doors: Dictionary) -> Array:
 		for dz in int(b["h"]):
 			for dx in int(b["w"]):
 				_far_index[GameWorldGen.tile_key(int(b["x"]) + dx, int(b["z"]) + dz)] = b
-	_far[place] = {"rect": rect.grow(1), "buildings": out}
+	_far[place] = {"rect": rect.grow(1), "buildings": out, "at": Vector2i(x, z)}
 	return out
 
 
@@ -242,7 +242,7 @@ static func add_far_plan(place: String, x: int, z: int, plan: Dictionary) -> Arr
 		keys.append(k)
 		_streets[k] = true
 	_far_streets[place] = keys
-	_far[place] = {"rect": rect.grow(1), "buildings": out}
+	_far[place] = {"rect": rect.grow(1), "buildings": out, "at": Vector2i(x, z)}
 	return out
 
 
@@ -264,6 +264,7 @@ static func remove_far(place: String) -> void:
 			for dx in int(b["w"]):
 				_far_index.erase(GameWorldGen.tile_key(int(b["x"]) + dx, int(b["z"]) + dz))
 	_far.erase(place)
+	GameVillagers.forget(place)
 
 
 ## The far town's buildings (or []), and how many far towns stand now.
@@ -273,6 +274,18 @@ static func far_buildings(place: String) -> Array:
 
 static func far_count() -> int:
 	return _far.size()
+
+
+static func far_ids() -> Array:
+	return _far.keys()
+
+
+## The middle of a town, of the home map or of the far world while it stands (GameWorldGen.NOWHERE for neither).
+static func middle(place: String) -> Vector2i:
+	if _far.has(place):
+		return _far[place]["at"]
+	var a := GameWorldGen.anchor(place)
+	return GameWorldGen.NOWHERE if a.is_empty() else Vector2i(int(a["x"]), int(a["z"]))
 
 
 # ---------------------------------------------------------------- the family's settlements

@@ -35,7 +35,7 @@
     "news": {"label": "choice.news", "reply": "rumour"},
     "fear": {"label": "choice.fear", "reply": "warn"},
     "wares": {"label": "choice.wares", "reply": "wares"},
-    "trials": {"label": "choice.trials", "reply": "trial"}
+    "trials": {"label": "choice.trials", "reply": "trial"}, "roads": {"label": "choice.roads", "reply": "road"}
   },
   "extras": ["weather", "standing", "house", "size", "race", "town"],
   "directions": ["e", "se", "s", "sw", "w", "nw", "n", "ne"]

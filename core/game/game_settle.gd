@@ -908,7 +908,7 @@ static func homes_max(site: Dictionary) -> int:
 static func validate() -> Array:
 	var out: Array = []
 	var d := data()
-	for k in ["survey", "hall", "home", "timber", "stone", "settlers", "tiers", "leave_below", "ground", "smoke_hours", "cart_hours", "people", "far_strollers", "text"]:
+	for k in ["survey", "hall", "home", "timber", "stone", "settlers", "tiers", "leave_below", "ground", "smoke_hours", "cart_hours", "people", "text"]:
 		if not d.has(k):
 			out.append("settle.json has no %s" % k)
 	if not out.is_empty():

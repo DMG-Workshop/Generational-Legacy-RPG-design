@@ -1,0 +1,16 @@
+{
+	"note": "The people of the far world's towns (core/game/game_far_folk.gd, checked by tools/check_data.gd). A far town is lived in as a home town is (GameVillagers): its houses hold residents with work and a day of their own, its services their keepers. This file is what is theirs alone. `races`: who else lives there by the biome round the town, beside the races of the authored town it is a copy of. `asks`: the jobs whose people can be asked what lies near (the choice `roads` of talk.json, in place of `trials`, which are all by the home towns): they name the nearest place of the town's block the family has not on its map, and it is charted. `deeds`: the deeds of the family's (town_life.json) that are spoken of so far away, once it has `deeds_from` of any kind to its name. Their words are the `far.` and `road.` lines of data/text/talk.json.",
+	"races": {
+		"plains": ["halfling", "human"],
+		"forest": ["elf", "half_elf"],
+		"hills": ["dwarf", "gnome"],
+		"mountains": ["dwarf", "dwarf"],
+		"swamp": ["half_orc", "gnome"],
+		"tundra": ["dwarf", "beastkin"],
+		"coast": ["half_orc", "half_elf"],
+		"volcanic": ["dragonborn", "orc"]
+	},
+	"asks": ["farmer", "guard", "gate_guard", "tavern_hand", "tavern", "store", "cartographer", "stables"],
+	"deeds_from": 2,
+	"deeds": ["slayer", "legend", "veteran", "champion", "keeper", "realm_walker", "warden_friend", "rift"]
+}

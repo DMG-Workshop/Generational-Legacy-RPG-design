@@ -636,7 +636,7 @@ func test_maps() -> void:
 	ok(GameFarTravel.marks(d, GameWorldGen.bounds()).all(func(m): return str(m["id"]) != str(h["id"])), "and not twice")
 
 
-## In a far town the house holds, some of its people are seen in the streets; their ways are found once.
+## A far town's people are about its streets whether the house holds it or not, and nobody is there twice for being held.
 func test_far_streets() -> void:
 	var d := _house()
 	var t := {}
@@ -648,14 +648,14 @@ func test_far_streets() -> void:
 	var id := str(t["id"])
 	var before := GameVillagers.walkers_near(d, float(t["x"]), float(t["z"]), 60.0, 12.0).size()
 	GameKingdom._put(d, "holdings", [{"id": id, "kind": "town", "name": t["name"], "x": int(t["x"]), "z": int(t["z"]), "arch": str(t["archetype"]), "since": 1, "paid": 100, "homes": 10, "order": 60, "low": 0, "tax": "fair", "share": 0, "chest": 0, "feast": -1}])
-	for i in 30:
-		GameVillagers.walkers_near(d, float(t["x"]), float(t["z"]), 60.0, 12.0)
-	var n := GameSettleFolk.routes
 	var after := GameVillagers.walkers_near(d, float(t["x"]), float(t["z"]), 60.0, 12.0)
-	ok(after.size() > before and GameSettleFolk.routes == n and n <= int(GameSettle.data()["far_strollers"]), "its people are about (%d, from %d), %d ways found" % [after.size(), before, n])
+	var ids := {}
+	for w in after:
+		ids[str(w["id"])] = true
+	ok(before > 4 and after.size() == before and ids.size() == before, "its people are about (%d, %d of them unlike, %d before it was held)" % [after.size(), ids.size(), before])
 	ok(after.all(func(w): return not GameTown.blocks(floori(float(w["x"])), floori(float(w["z"])))), "none of them in a wall")
 	GameKingdom.give_up(d, id)
-	ok(GameVillagers.walkers_near(d, float(t["x"]), float(t["z"]), 60.0, 12.0).size() == before, "and no more once it is given up")
+	ok(GameVillagers.walkers_near(d, float(t["x"]), float(t["z"]), 60.0, 12.0).size() == before, "and the same once it is given up")
 
 
 # ---------------------------------------------------------------- the panel
