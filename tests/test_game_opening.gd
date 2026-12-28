@@ -1,0 +1,241 @@
+## Opening the open world behind its loading screen (ui/play/world_opening.gd): it ends on the open world's screen with the view whole and the
+## panes up; the town plans made on workers are those made when asked; the world waits meanwhile and no key gets through; a test or a tool gets
+## the screen at once; another screen coming first ends it. Also the copies of the saves (save_copies.gd) and the licences (licences_panel.gd).
+## Run: godot --headless --path . -s res://tests/test_game_opening.gd
+extends SceneTree
+
+const GameApp := preload("res://ui/play/game_app.gd")
+const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
+const TitleScreen := preload("res://ui/play/title_screen.gd")
+const MenuPanel := preload("res://ui/play/menu_panel.gd")
+const AboutPanel := preload("res://ui/play/about_panel.gd")
+const LicencesPanel := preload("res://ui/play/licences_panel.gd")
+const SaveCopies := preload("res://ui/play/save_copies.gd")
+const UiSettings := preload("res://ui/play/ui_settings.gd")
+const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+
+const DIR := "user://test_copies"
+
+var fails := 0
+var checks := 0
+
+
+func ok(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", what)
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	GameData.load_all()
+	UiSettings.path = "user://test_opening.cfg"
+	DirAccess.remove_absolute(UiSettings.path)
+	GameDynasty.save_path = "user://test_opening_save.json"
+	GameSaves.base = GameDynasty.save_path
+	test_plans()
+	for view in ["top", "25d"]:
+		await test_opening(view)
+	await test_at_once()
+	await test_overtaken()
+	await test_copies()
+	await test_licences()
+	GameChunkStream.mode = GameChunkStream.Mode.AUTO
+	GameChunkStream.reset()
+	print("opening tests: %d checks, %d failures" % [checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _dyn(seed_value: int) -> GameDynasty:
+	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.pending_event = {}
+	return d
+
+
+func _plans(d: GameDynasty) -> String:
+	var out := []
+	for a in GameWorldGen.anchors():
+		if str(a["type"]) == "town":
+			out.append([a["id"], var_to_str(GameTownPlan.home(str(a["id"])))])
+	return str(out)
+
+
+func test_plans() -> void:
+	for sd in [7, 11, 4242]:
+		var d := _dyn(sd)
+		GameChunkStream.mode = GameChunkStream.Mode.OFF
+		GameTownPlan.use(d.seed_value, d.town_gen)
+		GameWorldGen.sync(d)
+		ok(GameTownPlan.start_homes().is_empty(), "no worker, no jobs")
+		GameTownPlan.reset()
+		var asked := _plans(d)
+		GameTownPlan.reset()
+		GameChunkStream.mode = GameChunkStream.Mode.THREADED
+		var jobs := GameTownPlan.start_homes()
+		ok(jobs.size() == 4, "seed %d: the four towns are planned side by side (%d)" % [sd, jobs.size()])
+		while GameTownPlan.take_homes(jobs, d.seed_value, d.town_gen) > 0:
+			OS.delay_msec(5)
+		ok(GameTownPlan._home.size() == 4, "all are kept")
+		ok(_plans(d) == asked, "seed %d: they are the very plans made when asked" % sd)
+		# a world changed under them
+		GameTownPlan.reset()
+		jobs = GameTownPlan.start_homes()
+		while GameTownPlan.take_homes(jobs, d.seed_value + 1, d.town_gen) > 0:
+			OS.delay_msec(5)
+		ok(GameTownPlan._home.is_empty(), "plans of another world are dropped")
+		GameTownPlan.reset()
+	GameChunkStream.mode = GameChunkStream.Mode.AUTO
+
+
+func _app(sd: int) -> Node:
+	var app: Node = GameApp.new()
+	app.stage_opening = true
+	root.add_child(app)
+	await process_frame
+	app.dynasty = _dyn(sd)
+	return app
+
+
+func test_opening(view: String) -> void:
+	GraphicsSettings.set_world_view(view)
+	GameChunkStream.mode = GameChunkStream.Mode.THREADED
+	var app: Node = await _app(21)
+	var before: Control = app.current
+	app.show_sandbox()
+	var w: Control = app.opening_world
+	ok(w != null and app.current == before and before.process_mode == Node.PROCESS_MODE_DISABLED, "%s: the loading screen stands over the screen before, which is held still" % view)
+	app.show_sandbox()
+	ok(app.opening_world == w, "asked for twice it opens once")
+	var seen := {}
+	var bar := 0.0
+	var back := false
+	var clock: float = app.dynasty.world_seconds
+	var frames := 0
+	while is_instance_valid(w) and not w.is_queued_for_deletion() and frames < 4000:
+		seen[w.step] = true
+		back = back or w.bar.value < bar
+		bar = w.bar.value
+		if app.current is SandboxScreen and app.current.opening:
+			ok(app.dynasty.world_seconds == clock, "no time passes behind it") if not seen.has("clock") else null
+			seen["clock"] = true
+		frames += 1
+		await process_frame
+	ok(seen.has_all(["shores", "towns", "land", "people", "view"]) and not back, "%s: every step is taken and the bar never goes back (%s, %d frames)" % [view, seen.keys(), frames])
+	var s: Control = app.current
+	ok(s is SandboxScreen and not s.opening and app.opening_world == null, "it ends on the open world")
+	ok(s.overlay.visible and s.map.visible and s.glow_layer.visible and s.sky_layer.visible, "with everything shown")
+	ok(s.tile_view.opening_ms == 0.0 and (s.view3d == null or s.view3d.opening_ms == 0.0), "and the views at their usual pace")
+	if view == "25d":
+		ok(s.in_3d() and s.view3d.screen_whole() and s.view3d.viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the 2.5D view whole and drawn")
+	else:
+		ok(s.tile_view.screen_share(Vector2(s.sb.heir) + s.cam, Vector2(s.size.x, s.size.y - s.BAR) * 0.5 / s._cell() + Vector2(1, 1)) == 1.0, "the view whole")
+	var panes := s.get_children().filter(func(c): return c.has_meta("pane_hud")).size()
+	ok(panes == s.HUD.size(), "the panes that stay up are up (%d)" % panes)
+	var at: Vector2i = s.sb.heir
+	await process_frame
+	await process_frame
+	ok(app.dynasty.world_seconds > clock, "and the world goes on")
+	app.stage_opening = false
+	app.show_sandbox()
+	ok(app.current.sb.heir == at, "the heir stands where a world opened at once would have them")
+	app.queue_free()
+	await process_frame
+	GameChunkStream.mode = GameChunkStream.Mode.AUTO
+	GameChunkStream.reset()
+
+
+func test_at_once() -> void:
+	GraphicsSettings.set_world_view("top")
+	var app: Node = await _app(21)
+	app.show_sandbox()
+	ok(app.current is SandboxScreen and not app.current.opening and app.opening_world == null, "without worker threads the screen is there at once")
+	GameChunkStream.mode = GameChunkStream.Mode.THREADED
+	app.show_sandbox(true)
+	ok(app.current is SandboxScreen and app.opening_world == null, "and when it is asked for at once")
+	app.queue_free()
+	await process_frame
+
+
+func test_overtaken() -> void:
+	GameChunkStream.mode = GameChunkStream.Mode.THREADED
+	var app: Node = await _app(22)
+	app.show_sandbox()
+	for i in 3:
+		await process_frame
+	app.show_title()
+	await process_frame
+	await process_frame
+	ok(app.current is TitleScreen and app.opening_world == null and app.current.process_mode != Node.PROCESS_MODE_DISABLED, "another screen coming first ends it")
+	app.queue_free()
+	await process_frame
+	GameChunkStream.mode = GameChunkStream.Mode.AUTO
+	GameChunkStream.reset()
+
+
+func test_copies() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	for f in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR.path_join(f))
+	ok(not SaveCopies.available() and SaveCopies.keep() == 0, "a computer keeps no copies")
+	SaveCopies.fake_dir = DIR
+	var app: Node = await _app(23)
+	app.stage_opening = false
+	app.use_slot(1)
+	app.dynasty.save_to_disk()
+	ok(SaveCopies.on() and SaveCopies.keep() == 1, "a house is copied")
+	var files := DirAccess.get_files_at(DIR)
+	ok(files.size() == 1 and files[0].ends_with("-slot1.glsave") and not files[0].contains("-gen"), "to one file whatever the generation: %s" % str(files))
+	var r := GameSaves.import_file(DIR.path_join(files[0]))
+	ok(r["ok"] and JSON.parse_string(r["json"])["seed"] == JSON.parse_string(FileAccess.get_file_as_string(GameSaves.path_for(1)))["seed"], "which Import from file reads back")
+	ok(SaveCopies.keep() == 0, "a save that has not changed is not copied again")
+	app.dynasty.heir.gold += 5
+	app.dynasty.save_to_disk()
+	ok(SaveCopies.keep() == 1 and DirAccess.get_files_at(DIR).size() == 1, "one that has is, over the last")
+	app.dynasty.heir.gold += 5
+	app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	ok(SaveCopies.last["ok"] and SaveCopies.keep() == 0, "leaving the app writes them")
+	app.show_state()
+	MenuPanel.last_tab = "save"
+	var m: Control = app.open_menu()
+	ok(m.find_child("SaveCopiesRow", true, false) != null, "the options have the switch")
+	app.set_save_copies(false)
+	app.dynasty.heir.gold += 5
+	app.dynasty.save_to_disk()
+	ok(not SaveCopies.on() and SaveCopies.keep() == 0, "switched off, nothing is written")
+	SaveCopies.set_on(true)
+	FileAccess.open("user://test_not_a_folder", FileAccess.WRITE).store_string("x")
+	SaveCopies.fake_dir = "user://test_not_a_folder/in"
+	SaveCopies._paths.clear()
+	ok(SaveCopies.keep() == 0 and not SaveCopies.last["ok"] and SaveCopies.line().contains("Export to file"), "a folder that cannot be written is told of, and nothing breaks")
+	SaveCopies.fake_dir = ""
+	app.queue_free()
+	await process_frame
+
+
+func test_licences() -> void:
+	var parts := LicencesPanel.parts()
+	var all := str(parts)
+	ok(all.contains("Permission is hereby granted") and all.contains("Juan Linietsky") and all.contains("SIL OPEN FONT LICENSE") and all.contains("FreeType"), "the engine's, the font's and the parts' notices are there")
+	ok(parts.all(func(p): return str(p[0]) != "" and str(p[1]).length() > 20), "none of them empty")
+	var host := Control.new()
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(host)
+	var about: Control = AboutPanel.new()
+	host.add_child(about)
+	await process_frame
+	var words := " ".join(about.find_children("*", "Label", true, false).map(func(l): return l.text))
+	ok(words.contains("DMG Workshop") and not words.contains("{"), "the credits name who made it")
+	var b: Button = about.find_children("*", "Button", true, false).filter(func(x): return x.text == "Licences")[0]
+	b.pressed.emit()
+	await process_frame
+	ok(about.get_children().any(func(c): return c.get_script() == LicencesPanel), "About opens them")
+	host.queue_free()
+	var cf := ConfigFile.new()
+	cf.load("res://export_presets.cfg")
+	for i in 6:
+		ok(str(cf.get_value("preset.%d" % i, "include_filter", "")).contains("assets/fonts/LICENSE-*.txt"), "build %d carries the font's licence" % i)
+	ok(not bool(cf.get_value("preset.0.options", "package/retain_data_on_uninstall")), "Android is not asked to keep data that the next key could not read")

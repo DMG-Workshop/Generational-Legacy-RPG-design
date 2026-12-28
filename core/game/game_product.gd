@@ -42,7 +42,7 @@ static func window_title() -> String:
 
 ## A line from data with {name} filled in.
 static func fill(line: String) -> String:
-	return line.replace("{name}", text("name"))
+	return line.replace("{name}", text("name")).replace("{company}", text("company"))
 
 
 static func store() -> Dictionary:

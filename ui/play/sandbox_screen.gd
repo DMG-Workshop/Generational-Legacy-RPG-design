@@ -195,6 +195,15 @@ static func step_for(move: Vector2) -> Vector2i:
 	return WorldInput.facing(move)
 
 
+const HUD := [StatusPane, MinimapPane, JournalPane]   # the panes that stay up
+
+var opening := false   # set before it enters the tree by the loading screen: the first view is then made by `open_step`, not in `_ready`
+var _figures_warm := false   # the first two steps of `open_step`: the figures' pictures are made, the ways of the people near are known
+var _ways_warm := false
+var _ways_share := 0.02
+var _hud_left := -1    # how many of HUD are still to be opened by `open_step` (-1: not counted yet)
+
+
 func _ready() -> void:
 	if not WorldInput.installed():
 		WorldInput.install()   # the app installs them at start; a screen made on its own installs them itself
@@ -203,7 +212,8 @@ func _ready() -> void:
 	LessonOffer.offer.call_deferred(self, "open_world")   # the council's first lesson here: getting about (GameLessons)
 	if UiSettings.tutorial_on():
 		GameGoal.begin(app.dynasty)   # a brand new first heir: the guided start (its flag, a smoke pot)
-	_warm_figures()
+	if not opening:
+		_warm_figures()
 	zoom = WorldCamera.saved_zoom(zoom)   # the zoom the player last chose (settings.cfg, never the save)
 	camera.stored_zoom = zoom
 	camera.turns = WorldCamera.saved_turn()   # and how far round they last turned the 2.5D view
@@ -293,14 +303,71 @@ func _ready() -> void:
 	if UiSettings.touch():
 		_make_action_buttons()
 	_refresh_status()
-	_sync_tiles()
+	if not opening:
+		_sync_tiles()
 	tile_view.staged = true   # (what the screen shows is filled at once, the margin round it read ahead)
 	tile_view.fill_budget = int(TileView.settings().get("fills_per_frame", 0))   # the first view is whole; after it new chunks come in a few a frame (no hitch crossing a chunk border)
 	toast = Toast.attach(self)
-	_open_hud.call_deferred()   # the panes that stay up (once the screen has its size)
+	if opening:
+		for layer in [map, overlay, glow_layer, sky_layer]:
+			layer.visible = false   # (nothing is painted that is not seen)
+	else:
+		_open_hud.call_deferred()   # the panes that stay up (once the screen has its size)
+
+
+## A frame of opening the world behind the loading screen (WorldOpening): what the view shows first is made bit by bit, then each pane that stays
+## up in a frame of its own. Nothing in the world moves meanwhile. Returns how far it has come, 1 when the world is there to be played.
+func open_step() -> float:
+	if not opening:
+		return 1.0
+	_frame_from = Time.get_ticks_usec()
+	_frame_dt = 0.0
+	var ms := float(setting("opening_ms"))
+	if not _figures_warm:
+		_figures_warm = true
+		_warm_figures()
+		return 0.02
+	if sb.space == "world":
+		GameChunkStream.follow(app.dynasty.seed_value, sb.heir.x, sb.heir.y)   # (the land of the view goes on being worked out meanwhile)
+	if sb.space == "world" and not _ways_warm:   # (the ways of the people near, before the view asks for them: all of them in one frame is a second)
+		_ways_warm = _all_warm(ms)
+		_ways_share = lerpf(_ways_share, 0.3, 0.1)
+		return _ways_share
+	tile_view.opening_ms = ms
+	if view3d != null:
+		view3d.opening_ms = ms
+	_sync_tiles()
+	if view3d != null:
+		view3d.opening_ms = ms   # (made just now)
+		view3d.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED   # (no picture of it is wanted yet)
+	var share := 1.0
+	if in_3d():
+		share = view3d.screen_share()
+	elif sb.space == "world":
+		share = tile_view.screen_share(Vector2(sb.heir) + cam, Vector2(size.x, size.y - BAR) * 0.5 / _cell() + Vector2(1, 1))
+	if share < 1.0:
+		return 0.3 + share * 0.5
+	if view3d != null:
+		view3d.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	map.visible = true   # (whole: its first picture is drawn while the scroll still stands before it)
+	if _hud_left < 0:
+		_hud_left = 0 if UiSettings.compact(self) or UiSettings.touch() else HUD.size()
+	if _hud_left > 0:
+		_hud_up(HUD[HUD.size() - _hud_left])
+		_hud_left -= 1
+		return 0.85 + 0.14 * (1.0 - float(_hud_left) / HUD.size())
+	for layer in [overlay, glow_layer, sky_layer]:
+		layer.visible = true
+	tile_view.opening_ms = 0.0
+	if view3d != null:
+		view3d.opening_ms = 0.0
+	opening = false
+	return 1.0
 
 
 func _process(delta: float) -> void:
+	if opening:
+		return   # (behind its loading screen, which works on it with `open_step`: the world waits)
 	var d: GameDynasty = app.dynasty
 	_frame_dt = delta
 	_frame_from = Time.get_ticks_usec()
@@ -1688,12 +1755,15 @@ func _open_panels_menu() -> void:
 ## The panes that stay up while you play: status, the ground nearby and the journal (each one the player has not closed), in a window
 ## wide enough for panes and with a mouse.
 func _open_hud() -> void:
-	if UiSettings.compact(self) or UiSettings.touch():
+	if not is_inside_tree() or UiSettings.compact(self) or UiSettings.touch():   # (another screen may have come in the same frame)
 		return
-	for script in [StatusPane, MinimapPane, JournalPane]:
-		var key: String = script.resource_path.get_file().get_basename()
-		if PaneKit.wanted(key):
-			_open_hud_pane(script)
+	for script in HUD:
+		_hud_up(script)
+
+
+func _hud_up(script: Script) -> void:
+	if PaneKit.wanted(script.resource_path.get_file().get_basename()):
+		_open_hud_pane(script)
 
 
 func _open_hud_pane(script: Script) -> void:
@@ -2715,7 +2785,8 @@ func _figures_3d(look: Dictionary) -> Array:
 			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
 	var wr := view3d.view_radius()
-	_warm_trips(centre, wr)
+	if not opening:   # (`open_step` sees to them)
+		_warm_trips(centre, wr)
 	for w in GameVillagers.walkers_near(d, centre.x, centre.y, wr, GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, wr) + GameQuestRoad.people(sb, centre.x, centre.y, wr):
 		var vtex := _villager_tex(w)
 		if vtex == null:
@@ -2795,7 +2866,8 @@ func _residents_3d(tint: Color, fig_h: float) -> Array:
 ## family plot in the phone layout). So while a town is within `trip_warm_tiles` more than that, its trips are worked out one after
 ## another ahead of need, `trip_cells` cells of the way looked at a frame (one way can be hundreds). It only reads (no die, nothing saved), and once a town's trips are all known it costs nothing.
 ## A far town takes `trip_cells_far`, and those of its people not worked out yet are indoors (GameVillagers.not_yet).
-func _warm_trips(centre: Vector2, radius: float) -> void:
+## `cells` over 0 looks at that many instead. Returns whether there was anything left to work on.
+func _warm_trips(centre: Vector2, radius: float, cells: int = 0) -> bool:
 	var d: GameDynasty = app.dynasty
 	var reach := radius + float(GameTown.setting("max_reach")) + float(setting("trip_warm_tiles"))
 	for place in GameTown.towns() + GameTown.far_ids():
@@ -2816,10 +2888,21 @@ func _warm_trips(centre: Vector2, radius: float) -> void:
 				var key := "%s|%s|%d" % [tk, b["id"], i]
 				if _trips_warm.has(key):
 					continue
-				if GameVillagers.trip_ahead(d, b, i, int(setting("trip_cells_far" if far else "trip_cells"))):
+				if GameVillagers.trip_ahead(d, b, i, cells if cells > 0 else int(setting("trip_cells_far" if far else "trip_cells"))):
 					_trips_warm[key] = true
-				return
+				return true
 		_trips_warm[tk] = true   # every trip of this town is known
+	return false
+
+
+## Works on the trips of the people the first view may show for `ms`: true once they are all known.
+func _all_warm(ms: float) -> bool:
+	var until := Time.get_ticks_usec() + int(ms * 1000.0)
+	var half := (Vector2(size.x, size.y - BAR) / (2.0 * _cell()) + Vector2(3, 3)).length()
+	while Time.get_ticks_usec() < until:
+		if not _warm_trips(Vector2(sb.heir) + cam, half + 16.0 - float(setting("trip_warm_tiles")), 200):   # (the towns the first view can show; those further off on the way, as ever)
+			return true
+	return false
 
 
 ## The loot lying where the dead fell in sight, for the 2.5D view to draw as small models by its shape, in its rarity's colour, a beam

@@ -117,18 +117,67 @@ static func home(place: String) -> Dictionary:
 		return {}
 	if _anchor_ref.is_empty():
 		_anchor_ref = GameWorldGen.anchors()
-	GameData.load_all()
-	var services: Array = GameWorld.place(place).get("services", [])
-	var reserve := _reserve(place)
-	var ax := int(a["x"])
-	var az := int(a["z"])
-	var sd := GameWorldGen.world_seed() if GameWorldGen.world_gen() >= 1 else _seed   # (the land of the world in force: asking another seed's would switch the world under the plan)
-	var dry := func(t: Vector2i) -> bool: return not GameWorldGen.water_at(sd, ax + t.x, az + t.y)   # (a gate with no road opens on dry ground)
-	var p := make(_seed, place, road_angles(place), services, place == str(GameData.world["start"]), is_city_home(place), reserve, dry, _gen)
+	return _keep_home(place, _home_work(place, false).call())
+
+
+static func _keep_home(place: String, p: Dictionary) -> Dictionary:
 	if not bool(p["ok"]):
 		p = {}   # no room for every service on any try (never seen; the tests try many seeds): the town keeps its authored layout
 	_home[place] = p
 	return p
+
+
+## The making of a home town's plan, ready to call: everything it asks of the world is read here. With `apart` it may be called on a worker
+## (once GameWorldGen.prepare_threads has run): the land is then worked out for it alone, the same answers from the same seed.
+static func _home_work(place: String, apart: bool) -> Callable:
+	GameData.load_all()
+	var a := GameWorldGen.anchor(place)
+	var ax := int(a["x"])
+	var az := int(a["z"])
+	var sd := GameWorldGen.world_seed() if GameWorldGen.world_gen() >= 1 else _seed   # (the land of the world in force: asking another seed's would switch the world under the plan)
+	var dry := func(t: Vector2i) -> bool: return not GameWorldGen.water_at(sd, ax + t.x, az + t.y)   # (a gate with no road opens on dry ground)
+	if apart:
+		dry = func(t: Vector2i) -> bool: return not GameWorldGen.is_water(str(GameWorldGen._compute_surface(sd, ax + t.x, az + t.y)[2]))
+	return make.bind(_seed, place, road_angles(place), GameWorld.place(place).get("services", []).duplicate(), place == str(GameData.world["start"]), is_city_home(place), _reserve(place), dry, _gen)
+
+
+## Starts the plans of the home towns that are not made yet on workers, side by side: {place: GameChunkStream.Job}, for `take_homes`. {} when
+## there is nothing to plan or no worker to be had (they are then made when they are asked for, as ever).
+static func start_homes() -> Dictionary:
+	var jobs := {}
+	if not active():
+		return jobs
+	sync()
+	data()
+	GameTown.data()
+	GameWalls.data()
+	warm()
+	for a in GameWorldGen.anchors():
+		var place := str(a["id"])
+		if str(a["type"]) != "town" or _home.has(place):
+			continue
+		var work := _home_work(place, true)
+		var job := GameChunkStream.side(func(_j: GameChunkStream.Job) -> Array: return [work.call()])
+		if job != null:
+			jobs[place] = job
+	return jobs
+
+
+## Takes the plans `start_homes` has finished (never waits) and returns how many are still being made. One whose world has been changed
+## under it is dropped.
+static func take_homes(jobs: Dictionary, seed_value: int, gen: int) -> int:
+	for place in jobs.keys():
+		var job: GameChunkStream.Job = jobs[place]
+		if not GameChunkStream.side_done(job):
+			continue
+		jobs.erase(place)
+		if active() and seed_value == _seed and gen == _gen and not job._stop and not job.values.is_empty():
+			sync()
+			if _anchor_ref.is_empty():
+				_anchor_ref = GameWorldGen.anchors()
+			if not _home.has(place):
+				_keep_home(place, job.values[0])
+	return jobs.size()
 
 
 ## The tiles a home town's plan keeps open (offsets from its anchor): its mooring mast and the tile beside it where the heir is set down.

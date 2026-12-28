@@ -61,14 +61,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	dyn.walked = true
 	GameWorldGen.sync(dyn)   # (the dynasty's own world: its seed and world generation)
 	GameSettle.sync(dyn)   # (and what the family has raised in it)
-	var w := GameSpaces.where(dyn)
-	var t := Vector2i(int(w["x"]), int(w["z"]))
-	if GameWorldGen.is_nowhere(t):
-		var a := GameWorldGen.anchor(dyn.world.location)
-		t = Vector2i(int(a.get("x", 0)), int(a.get("z", 0)))
-	var back := s._remembered()
-	if back != GameWorldGen.NOWHERE:
-		t = back
+	var t := s.stands_at()
 	var got_away := false
 	if not dyn.sandbox_escape.is_empty() and dyn.battle == null:
 		# A fight the heir fled from: they come back to the open world clear of it, not beside the creature.
@@ -87,6 +80,19 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	if got_away:
 		s.log.append({"kind": "fight", "text": s._text("escaped", {"heir": dyn.heir.name})})
 	return s
+
+
+## The tile the open world opens on: where the heir was left there, or the place they are at.
+func stands_at() -> Vector2i:
+	var back := _remembered()
+	if back != GameWorldGen.NOWHERE:
+		return back
+	var w := GameSpaces.where(d)
+	var t := Vector2i(int(w["x"]), int(w["z"]))
+	if GameWorldGen.is_nowhere(t):
+		var a := GameWorldGen.anchor(d.world.location)
+		t = Vector2i(int(a.get("x", 0)), int(a.get("z", 0)))
+	return t
 
 
 ## The saved position, checked: whole numbers inside the world, a generation and a place name; {} when anything is missing or
@@ -362,7 +368,7 @@ static func validate() -> Array:
 			bad.append("sandbox.json: settings.%s must be a number of 0 or more" % k)
 	bad.append_array(GameLevels.validate())
 	bad.append_array(GameSmoke.validate())
-	for k in ["minimap_radius", "minimap_reads", "minimap_ms", "trip_warm_tiles", "trip_cells", "trip_cells_far"]:
+	for k in ["minimap_radius", "minimap_reads", "minimap_ms", "trip_warm_tiles", "trip_cells", "trip_cells_far", "opening_ms"]:
 		var v: Variant = (data()["view"] as Dictionary).get(k)
 		if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) <= 0.0:
 			bad.append("sandbox.json: view.%s must be a number above 0" % k)

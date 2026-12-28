@@ -45,11 +45,18 @@ static func hint_of(kind: String, id: String) -> String:
 static func validate() -> Array:
 	var bad: Array = []
 	var d := data()
-	for k in ["toast", "save_icon", "main", "pause", "options", "slots_panel", "about", "confirm"]:
+	for k in ["toast", "save_icon", "main", "pause", "options", "slots_panel", "opening", "about", "confirm"]:
 		if not d.has(k):
 			bad.append("menus.json: %s is missing" % k)
 	if not bad.is_empty():
 		return bad
+	for k in ["shores", "towns", "land", "people", "view"]:
+		if str(d["opening"].get("steps", {}).get(k, "")) == "":
+			bad.append("menus.json: opening.steps.%s has no words" % k)
+	if int(d["opening"].get("land_chunks", 0)) < 1 or int(d["opening"].get("land_chunks", 0)) > 5:
+		bad.append("menus.json: opening.land_chunks must be 1 to 5")
+	if (d["about"].get("credits", []) as Array).is_empty():
+		bad.append("menus.json: about.credits names nobody")
 	var t: Dictionary = d["toast"]
 	for k in ["max_visible", "seconds", "fade_seconds", "slide_px", "width", "margin", "top", "bottom", "gap", "history_max", "font_size", "repeat_seconds"]:
 		if not t.has(k) or typeof(t[k]) not in [TYPE_INT, TYPE_FLOAT]:

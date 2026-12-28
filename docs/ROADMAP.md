@@ -366,3 +366,6 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
   in the log and in the Windows, Android and Mac files; a run from source and a program exported by hand say that is what they are.
 - Full screen on a computer (`ui/play/window_mode.gd`, `tests/test_game_fullscreen.gd`): a Window row under Options, Graphics, and F11 (in the controls list, any key) or Alt+Enter anywhere. The choice is
   kept in settings.cfg; leaving full screen gives the window its size and place back. A window whose size changes the Auto text size no longer opens the options by itself.
+- Four fixes (`tests/test_game_opening.gd`): the open world opens behind a loading screen instead of freezing the window (`WorldOpening`, figures in docs/PERF.md); on Android each house is copied to Documents/Generations when the
+  game is left, as an uninstall takes the saves (`SaveCopies`; not yet tried on a phone, and a fixed signing key is still the real cure); About has credits and every licence the game must show; README, GDD and PROGRESS no longer describe
+  the prototype. Left: the game's own licence, which is the owner's to choose.

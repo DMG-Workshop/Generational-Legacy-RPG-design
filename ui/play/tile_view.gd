@@ -19,6 +19,7 @@ var layers := {}          # Vector2i chunk -> TileMapLayer
 var tile_set: TileSet
 var fills := 0            # chunks filled so far (for tests)
 var fill_budget := 0      # most chunks one show_view may fill (0: no limit); the nearest to the view come first, the rest on the next calls (roadmap item 36)
+var opening_ms := 0.0   # over 0 while the world opens behind its loading screen: the first view too is filled bit by bit, this long a frame
 var staged := false       # the open world screen's view: what it shows is always filled at once, the margin beyond it is read ahead a few rows a frame (_show_staged)
 var rows_read := 0        # rows of tiles read so far (tests)
 const MARGIN_FRAMES := 60
@@ -353,7 +354,7 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -
 	for c in missing:
 		if not seen.has(c):
 			rest.append(c)
-		elif _jumped and filled >= fill_budget:
+		elif (_jumped and filled >= fill_budget) or (opening_ms > 0.0 and worked and Time.get_ticks_usec() - t0 >= int(opening_ms * 1000.0)):
 			waiting += 1
 		else:
 			_fill(c)
@@ -398,6 +399,12 @@ func _show_staged(missing: Array, centre: Vector2, half: Vector2, whole: bool) -
 		else:
 			waiting += 1   # (the rest of its rows, or its layers, next frame)
 		worked = true
+
+
+## How much of what a view shows (centre and half-size in tiles) is filled, 0 to 1.
+func screen_share(centre: Vector2, half: Vector2) -> float:
+	var seen := wanted(centre, half, 0)
+	return float(seen.filter(func(c: Vector2i) -> bool: return layers.has(c)).size()) / maxf(1.0, float(seen.size()))
 
 
 ## What a frame gives to the ground beyond the screen: its share, less what the rest of the frame has already taken (a step, a creature come,

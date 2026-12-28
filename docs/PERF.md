@@ -33,9 +33,11 @@ identical (`tests/test_game_perf.gd` compares both).
 
 ## Leftovers
 
-- The screen's opening (2 s headless) is the tile set (`make_tileset`), figure warming and the first whole view. Making the
-  first view smaller (the nearest chunks first, the rest as the budget allows) and caching the tile set between screens is the
-  next step.
+- The screen's opening froze the window for about 5 seconds. In the real game it is now made in steps behind a loading screen (`WorldOpening`): the
+  shores and rivers and the town plans on workers, the land by `GameChunkStream`, then figures, the ways of the people near and the first view a
+  share a frame (`SandboxScreen.open_step`, `sandbox.json` `opening_ms`). Same machine (software drawing), old and new in turn: from above 5.4 s frozen, now 5.4 s
+  with the bar moving; 2.5D 4.9 s frozen, now 6.6 s with it moving, the longest single frame about 0.8 s (the first 2.5D chunk). Making it shorter as
+  well is what is left: the figures' pictures (0.3 s) and the people's ways (about 1 s) are the largest parts still on the main thread.
 - Caching `GameRelief.step_at` and the decor lookups per chunk would cut a fill itself.
 
 # New land while travelling

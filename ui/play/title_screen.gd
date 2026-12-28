@@ -3,6 +3,7 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Clipboard := preload("res://ui/play/clipboard.gd")
+const SaveCopies := preload("res://ui/play/save_copies.gd")
 const FilePicker := preload("res://ui/play/file_picker.gd")
 const HardModePanel := preload("res://ui/play/hard_mode_panel.gd")
 const CreativeModePanel := preload("res://ui/play/creative_mode_panel.gd")
@@ -320,6 +321,8 @@ func _build_slots() -> void:
 	slot_note = Kit.label("", 14, Kit.dim())
 	slot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slot_box.add_child(slot_note)
+	if SaveCopies.on():
+		slot_note.text = SaveCopies.line()
 	if no_export != "":   # the reason the backup buttons are shut, as text
 		slot_note.text = "%s %s" % [no_export, no_restore]
 	cont.disabled = not here["valid"]

@@ -657,6 +657,8 @@ func _menus() -> void:
 	om.queue_free()
 	await _open_plain("controls_panel.gd", {})
 	await _open_plain("about_panel.gd", {})
+	await _open("licences_panel.gd", {}, "the licences")
+	await _open("world_opening.gd", {"app": app}, "the loading screen")   # (held still with the screen it stands on, so it takes no step)
 	await _open_plain("report_panel.gd", {"app": app})
 	await _open_plain("slots_panel.gd", {"app": app, "screen": app.current})
 	await _open_plain("pause_panel.gd", {"app": app, "screen": app.current})
