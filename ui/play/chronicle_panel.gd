@@ -16,6 +16,8 @@ var _titles_box: VBoxContainer
 var _creatures_box: VBoxContainer
 var _subclass_box: VBoxContainer
 var _factions_box: VBoxContainer
+var _milestones_box: VBoxContainer = null
+var _name_milestones: Callable = Callable()   # puts the count of waiting rewards on the tab
 var _naming := 0   # the creature whose bloodline is being named (0: none)
 var _sure := {}   # creature id -> "sell" or "free", asked once and waiting for the second tap
 
@@ -61,7 +63,12 @@ func _ready() -> void:
 
 
 	tabs.add_child(_titles_tab())
-	tabs.add_child(_milestones_tab())
+	var stones := _milestones_tab()
+	tabs.add_child(stones)
+	_name_milestones = func():   # how many rewards wait, on the tab
+		var n := GameAchievements.waiting(dynasty).size()
+		tabs.set_tab_title(tabs.get_tab_idx_from_control(stones), GameAchievements.text("tab", {"n": n}) if n > 0 else "Milestones")
+	_name_milestones.call()
 	tabs.add_child(_factions_tab())
 	tabs.add_child(_creatures_tab())
 	tabs.add_child(_subclass_tab())
@@ -419,21 +426,37 @@ func _milestones_tab() -> Control:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
 	scroll.add_child(box)
-	var note := Kit.label("A milestone belongs to the whole house and is kept for good once reached. Some bring a house title.", 14, Kit.dim())
+	_milestones_box = box
+	_fill_milestones()
+	return scroll
+
+
+func _fill_milestones() -> void:
+	var box := _milestones_box
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+	var note := Kit.label("A milestone belongs to the whole house and is kept for good once reached. Each has a reward to take once, and some bring a house title.", 14, Kit.dim())
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
 	var ids: Array = GameAchievements.defs().map(func(a): return str(a["id"]))
 	var done: Array = ids.filter(func(id): return GameAchievements.reached(dynasty, id))
 	box.add_child(Kit.label("Reached (%d of %d)" % [done.size(), ids.size()], 18, Kit.ACCENT))
+	var due := GameAchievements.waiting(dynasty)
+	if due.size() > 1:
+		var all := Kit.button(GameAchievements.text("btn_all", {"n": due.size()}), func(): _take_rewards(due), Vector2(150, 0))
+		all.name = "TakeAll"
+		all.disabled = GameAchievements.why_not_take(dynasty, str(due[0])) != ""
+		all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		box.add_child(all)
 	if done.is_empty():
 		box.add_child(Kit.label("None yet.", 14, Kit.dim()))
-	for id in done:
+	for id in due + done.filter(func(x): return x not in due):   # what waits to be taken first
 		_milestone_row(box, id)
 	box.add_child(Kit.label("Still ahead (%d)" % (ids.size() - done.size()), 18, Kit.dim()))
 	for id in ids:
 		if id not in done:
 			_milestone_row(box, id)
-	return scroll
 
 
 func _milestone_row(box: VBoxContainer, id: String) -> void:
@@ -448,6 +471,33 @@ func _milestone_row(box: VBoxContainer, id: String) -> void:
 	var line := Kit.label("%s  %s" % [str(m["about"]), str(m["line"])], 14, Kit.TEXT if m["done"] else Kit.dim())
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(line)
+	var why := GameAchievements.why_not_take(dynasty, id)
+	var taken: bool = m["done"] and dynasty.achievements[id].get("taken", false)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var prize := Kit.label(GameAchievements.text("reward", {"list": GameAchievements.reward_text(dynasty, id)}) if not taken else GameAchievements.text("already"), 14, Kit.ACCENT if m["done"] and not taken else Kit.dim())
+	prize.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prize.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prize.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(prize)
+	if m["done"] and not taken:
+		var b := Kit.button(GameAchievements.text("btn_take"), func(): _take_rewards([id]), Vector2(110, 0))
+		b.name = "Take_" + id
+		b.disabled = why != ""
+		b.tooltip_text = why
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(b)
+
+
+func _take_rewards(ids: Array) -> void:
+	for id in ids:
+		GameAchievements.take(dynasty, str(id))
+	GameTitles.announce(dynasty)   # (gold and levels can earn a title or another milestone)
+	if on_change.is_valid():
+		on_change.call()
+	_fill_milestones()
+	_name_milestones.call()
 
 
 ## The Factions tab: how each faction holds the heir, what it remembers of the house, and the gift it offers once

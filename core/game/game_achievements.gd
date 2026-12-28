@@ -122,7 +122,63 @@ static func announce(d: GameDynasty) -> Array:
 	var fresh := update(d)
 	for id in fresh:
 		d._say(text("reached", {"name": str(def(id)["name"])}))
+	if not fresh.is_empty():
+		d._say(text("waits"))
 	return fresh
+
+
+# ---------------------------------------------------------------- rewards (each taken once, from the Chronicle; no die)
+
+## What a milestone's reward is worth to the living heir: {gold, potions, xp} as the house goals pay, {items} and {materials}.
+static func worth(d: GameDynasty, id: String) -> Dictionary:
+	var r: Dictionary = def(id).get("reward", {})
+	var w := GameHouseGoals.worth(d, r)
+	w["items"] = (r.get("items", []) as Array).duplicate()
+	w["materials"] = (r.get("materials", {}) as Dictionary).duplicate()
+	return w
+
+
+## The reward in words: "150 gold, 1 Cut Garnet".
+static func reward_text(d: GameDynasty, id: String) -> String:
+	var w := worth(d, id)
+	var parts: Array = [GameHouseGoals.gift_text(w)] if int(w["gold"]) + int(w["potions"]) + int(w["xp"]) > 0 else []
+	for item in w["items"]:
+		parts.append(GameItems.item_name(str(item)))
+	for m in w["materials"]:
+		parts.append("%s %s" % [GameText.num(int(w["materials"][m])), GameMaterials.name_of(str(m))])
+	return ", ".join(parts)
+
+
+## The milestones reached whose reward has not been taken, in the data's order. One reached before there were rewards counts too.
+static func waiting(d: GameDynasty) -> Array:
+	return defs().map(func(a): return str(a["id"])).filter(func(id): return d.achievements.has(id) and not d.achievements[id].get("taken", false))
+
+
+## Why the reward cannot be taken now, "" if it can.
+static func why_not_take(d: GameDynasty, id: String) -> String:
+	if not known(id) or not d.achievements.has(id):
+		return text("not_reached")
+	if d.achievements[id].get("taken", false):
+		return text("already")
+	if d.heir == null or d.state != "life" or d.battle != null:
+		return text("not_now")
+	return ""
+
+
+## Gives the reward to the living heir, once a dynasty. {ok, text}.
+static func take(d: GameDynasty, id: String) -> Dictionary:
+	var why := why_not_take(d, id)
+	if why != "":
+		return {"ok": false, "text": why}
+	var said := text("took", {"h": d.heir.name, "name": str(def(id)["name"]), "list": reward_text(d, id)})
+	var w := worth(d, id)
+	d.achievements[id]["taken"] = true
+	GameHouseGoals._pay(d, w)
+	d.heir.inventory.append_array(w["items"])
+	for m in w["materials"]:
+		GameCraft.add_material(d, str(m), int(w["materials"][m]))
+	d._say(said)
+	return {"ok": true, "text": said}
 
 
 ## What a screen says of one milestone: {name, about, done, line}. `line` is who reached it and when, or how far along.
@@ -150,6 +206,8 @@ static func load_state(v: Variant) -> Dictionary:
 			continue
 		out[id] = {"gen": maxi(1, _int(got.get("gen"), 1)), "year": maxi(0, _int(got.get("year"), 0)),
 			"heir": str(got["heir"]) if typeof(got.get("heir")) == TYPE_STRING else ""}
+		if got.get("taken") is bool and got["taken"]:   # its reward was taken
+			out[id]["taken"] = true
 	return out
 
 
@@ -162,7 +220,7 @@ static func validate() -> Array:
 	var list: Array = defs()
 	if list.is_empty():
 		return ["achievements: the list is empty or unreadable"]
-	for k in ["reached", "when", "progress"]:
+	for k in ["reached", "when", "progress", "waits", "tab", "reward", "took", "btn_take", "btn_all", "not_reached", "already", "not_now"]:
 		if str(data().get("text", {}).get(k, "")) == "":
 			bad.append("achievements: the text '%s' is missing" % k)
 	var seen := {}
@@ -192,6 +250,24 @@ static func validate() -> Array:
 		by_goal[key] = id
 		if c == "milestones" and goal(a) >= float(list.size()):
 			bad.append("achievement %s: asks for more milestones than there are besides itself" % id)
+		var r: Variant = a.get("reward")
+		if typeof(r) != TYPE_DICTIONARY or r.is_empty():
+			bad.append("achievement %s: needs a reward" % id)
+		else:
+			for k in r:
+				if k in ["gold", "potions", "xp"]:
+					if not GameLoad.is_num(r[k]) or float(r[k]) <= 0.0:
+						bad.append("achievement %s: the reward's %s must be above 0" % [id, k])
+				elif k == "items" and typeof(r[k]) == TYPE_ARRAY:
+					for item in r[k]:
+						if GameItems.item_def(str(item)).is_empty():
+							bad.append("achievement %s: the reward's item '%s' does not exist" % [id, item])
+				elif k == "materials" and typeof(r[k]) == TYPE_DICTIONARY:
+					for m in r[k]:
+						if not GameMaterials.has(str(m)) or not GameLoad.is_num(r[k][m]) or int(r[k][m]) < 1:
+							bad.append("achievement %s: the reward's material '%s' is unknown or not counted" % [id, m])
+				else:
+					bad.append("achievement %s: a reward has no '%s'" % [id, k])
 		if a.has("title"):
 			var t := GameTitles.def(str(a["title"]))
 			if t.is_empty():
