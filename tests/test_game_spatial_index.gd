@@ -24,7 +24,7 @@ const SEEDED_CLEAR := {5: 852651179, 1234: 223775957, 77: 71273369}
 # square), taken when it came in ("DIGESTS 4" lines).
 const TOWNS_4 := {5: [2107671674, 462155577, 1836048225], 1234: [281315912, 1925663399, 1895018401], 77: [1787626957, 320251272, 1661119097]}
 # And a new game's (world generation 3: the towns set well apart, each with its farms), "APART DIGEST" lines.
-const APART := {5: 0, 1234: 0, 77: 0}
+const APART := {5: 545735851, 1234: 524086759, 77: 1062273321}
 
 var fails := 0
 var checks := 0
