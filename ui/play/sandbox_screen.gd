@@ -12,6 +12,7 @@ const WorldInput := preload("res://ui/play/world_input.gd")
 const QuickRings := preload("res://ui/play/quick_rings.gd")
 const RadialMenu := preload("res://ui/play/radial_menu.gd")
 const ActionSlot := preload("res://ui/play/action_slot.gd")
+const LoadingCover := preload("res://ui/play/loading_cover.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Rumble := preload("res://ui/play/rumble.gd")
 const UiSkin := preload("res://ui/play/ui_skin.gd")
@@ -200,10 +201,13 @@ static func step_for(move: Vector2) -> Vector2i:
 
 const HUD := [StatusPane, MinimapPane, JournalPane]   # the panes that stay up
 
+var arriving: Control = null   # the loading screen while the view of a place far off is made (`_arrive`)
+var _arrive_until := 0
+var _stood := GameWorldGen.NOWHERE   # where the last frame had the heir on the open world
 var opening := false   # set before it enters the tree by the loading screen: the first view is then made by `open_step`, not in `_ready`
-var _figures_warm := false   # the first two steps of `open_step`: the figures' pictures are made, the ways of the people near are known
+var _figures_warm := false   # what `warm_step` makes: the figures' pictures are made, the ways of the people near are known
 var _ways_warm := false
-var _ways_share := 0.02
+var _ways_share := 0.3
 var _hud_left := -1    # how many of HUD are still to be opened by `open_step` (-1: not counted yet)
 
 
@@ -318,6 +322,21 @@ func _ready() -> void:
 		_open_hud.call_deferred()   # the panes that stay up (once the screen has its size)
 
 
+## A frame of what the first view needs of its people, made while workers are still at the land: the figures' pictures, then the ways of those
+## near (all of them in one frame is a second). Returns how far it is, 0 to 1.
+func warm_step() -> float:
+	if not _figures_warm:
+		_figures_warm = true
+		_warm_figures()
+		return 0.3
+	if sb.space != "world" or _ways_warm:
+		return 1.0
+	GameChunkStream.follow(app.dynasty.seed_value, sb.heir.x, sb.heir.y)   # (the land of the view goes on being worked out meanwhile)
+	_ways_warm = _all_warm(float(setting("opening_ms")))
+	_ways_share = lerpf(_ways_share, 0.95, 0.1)
+	return 1.0 if _ways_warm else _ways_share
+
+
 ## A frame of opening the world behind the loading screen (WorldOpening): what the view shows first is made bit by bit, then each pane that stays
 ## up in a frame of its own. Nothing in the world moves meanwhile. Returns how far it has come, 1 when the world is there to be played.
 func open_step() -> float:
@@ -326,16 +345,8 @@ func open_step() -> float:
 	_frame_from = Time.get_ticks_usec()
 	_frame_dt = 0.0
 	var ms := float(setting("opening_ms"))
-	if not _figures_warm:
-		_figures_warm = true
-		_warm_figures()
+	if warm_step() < 1.0:   # (WorldOpening has it done before the land is there; asked for on its own, it comes first)
 		return 0.02
-	if sb.space == "world":
-		GameChunkStream.follow(app.dynasty.seed_value, sb.heir.x, sb.heir.y)   # (the land of the view goes on being worked out meanwhile)
-	if sb.space == "world" and not _ways_warm:   # (the ways of the people near, before the view asks for them: all of them in one frame is a second)
-		_ways_warm = _all_warm(ms)
-		_ways_share = lerpf(_ways_share, 0.3, 0.1)
-		return _ways_share
 	tile_view.opening_ms = ms
 	if view3d != null:
 		view3d.opening_ms = ms
@@ -343,13 +354,9 @@ func open_step() -> float:
 	if view3d != null:
 		view3d.opening_ms = ms   # (made just now)
 		view3d.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED   # (no picture of it is wanted yet)
-	var share := 1.0
-	if in_3d():
-		share = view3d.screen_share()
-	elif sb.space == "world":
-		share = tile_view.screen_share(Vector2(sb.heir) + cam, Vector2(size.x, size.y - BAR) * 0.5 / _cell() + Vector2(1, 1))
+	var share := _view_share()
 	if share < 1.0:
-		return 0.3 + share * 0.5
+		return share * 0.8
 	if view3d != null:
 		view3d.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	map.visible = true   # (whole: its first picture is drawn while the scroll still stands before it)
@@ -368,7 +375,57 @@ func open_step() -> float:
 	return 1.0
 
 
+## Whether the heir has been set down a long way from where the last frame had them (a flight, a waygate, a voyage), so nothing of the view is
+## there yet. Only in the real game: a test or a tool has the new view whole at once.
+func _far_off() -> bool:
+	if sb.space != "world":
+		return false
+	var was := _stood
+	_stood = sb.heir
+	return was != GameWorldGen.NOWHERE and app.get("stage_opening") == true and GameFarPlaces.threaded() \
+		and Vector2(was - sb.heir).length() > float(setting("arrive_tiles"))
+
+
+## The view of the place the heir has come to is made behind a loading screen, a share a frame, once workers have its land; the world waits.
+func _arrive() -> void:
+	arriving = LoadingCover.hold(self, str(LoadingCover.words()["arrive"]), func():
+		arriving = null
+		tile_view.opening_ms = 0.0
+		if view3d != null:
+			view3d.opening_ms = 0.0
+		_refresh_status(), _arrived)
+	arriving.z_index = 25
+	_arrive_until = Time.get_ticks_msec() + 15000
+
+
+func _arrived() -> bool:
+	GameChunkStream.follow(app.dynasty.seed_value, sb.heir.x, sb.heir.y)
+	if Time.get_ticks_msec() < _arrive_until:   # (what is not there by then is worked out as it is drawn)
+		for z in range(-1, 2):
+			for x in range(-1, 2):
+				if not GameWorldGen.has_whole_chunk(app.dynasty.seed_value, (sb.heir.x >> GameWorldGen.SURF_SHIFT) + x, (sb.heir.y >> GameWorldGen.SURF_SHIFT) + z):
+					return false
+	var ms := float(setting("opening_ms"))
+	tile_view.opening_ms = ms
+	if view3d != null:
+		view3d.opening_ms = ms
+	_sync_tiles()
+	arriving.bar.value = maxf(arriving.bar.value, _view_share())
+	return _view_share() >= 1.0
+
+
+## How much of what the screen shows has been drawn, 0 to 1.
+func _view_share() -> float:
+	if in_3d():
+		return view3d.screen_share()
+	if sb.space == "world":
+		return tile_view.screen_share(Vector2(sb.heir) + cam, Vector2(size.x, size.y - BAR) * 0.5 / _cell() + Vector2(1, 1))
+	return 1.0
+
+
 func _process(delta: float) -> void:
+	if arriving != null:
+		return
 	if opening:
 		return   # (behind its loading screen, which works on it with `open_step`: the world waits)
 	var d: GameDynasty = app.dynasty
@@ -381,6 +438,9 @@ func _process(delta: float) -> void:
 		return
 	if d.battle != null and not RaidArt.asking(self):
 		_open_fight()   # a creature has caught the heir: the fight is played over the map, which stays where it is
+		return
+	if _far_off():
+		_arrive()
 		return
 	_hud_wait -= delta
 	if _hud_wait <= 0.0:

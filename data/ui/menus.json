@@ -82,6 +82,7 @@
   },
   "opening": {
     "title": "The world opens",
+    "arrive": "The land comes into sight.",
     "land_chunks": 1,
     "steps": {"shores": "The rivers find the sea.", "towns": "The towns are laid out.", "land": "The land takes shape.", "people": "The people wake.", "view": "The roads are drawn."}
   },

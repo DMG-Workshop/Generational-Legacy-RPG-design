@@ -105,6 +105,7 @@
     "trip_warm_tiles": 96,
     "trip_cells": 12,
     "trip_cells_far": 30,
+    "arrive_tiles": 90,
     "opening_ms": 80
   },
   "colors": {

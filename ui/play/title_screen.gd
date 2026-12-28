@@ -433,7 +433,7 @@ func _start() -> void:
 
 func _begin() -> void:
 	var s := seed_edit.text.strip_edges()
-	var seed_value: int = int(s) if s.is_valid_int() else int(Time.get_unix_time_from_system()) % 1000000
+	var seed_value: int = int(s) if s.is_valid_int() else app.next_seed()
 	app.new_game(name_edit.text.strip_edges(), class_ids[class_pick.selected], bloodline_ids[bloodline_pick.selected], seed_value, race_ids[race_pick.selected], GameSex.SEXES[sex_pick.selected], subclass_ids[subclass_pick.selected], hard_opts, UiSettings.open_world_first(), {}, creative_opts)
 
 
@@ -529,6 +529,8 @@ func _show_page(id: String) -> void:
 	new_box.visible = id != "menu"
 	form_panel.visible = id == "new"
 	begin_row.visible = id == "new"
+	if app != null and app.has_method("look_ahead"):
+		app.look_ahead(id == "new")   # (the world that comes next is worked out meanwhile)
 	if app != null and app.pad != null and app.pad.on:
 		app.pad.refocus.call_deferred()
 

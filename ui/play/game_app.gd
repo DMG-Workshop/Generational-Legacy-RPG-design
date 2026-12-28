@@ -24,6 +24,8 @@ const DeathPanel := preload("res://ui/play/death_panel.gd")
 const EndingScreen := preload("res://ui/play/ending_screen.gd")
 const SaveCopies := preload("res://ui/play/save_copies.gd")
 const WorldOpening := preload("res://ui/play/world_opening.gd")
+const WorldAhead := preload("res://ui/play/world_ahead.gd")
+const LoadingCover := preload("res://ui/play/loading_cover.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const Toast := preload("res://ui/play/toast.gd")
 const SaveIcon := preload("res://ui/play/save_icon.gd")
@@ -35,6 +37,9 @@ var dynasty: GameDynasty
 var slot := 1   # the save slot in use (GameSaves); GameDynasty.save_path is its file
 var stage_opening := false   # the open world opens behind a loading screen (main.gd; never in a test, which wants it at once)
 var opening_world: Control = null   # that loading screen while it is up (WorldOpening)
+var ahead: Node = null   # works out the world that is likely to be opened next while the title is up (WorldAhead; only with `stage_opening`)
+var _look := ""   # which world is to be begun on: "save", "new" or none
+var _next_seed := -1   # the seed the next house founded without one gets, once its world is being worked out
 var boot_in_world := false   # set by main.gd for the real game: launch straight into the open world when a house is saved (see _ready)
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
@@ -137,6 +142,7 @@ func apply_safe_area() -> void:
 
 ## Turning a phone end over moves the notch to the other side without resizing the window.
 func _process(delta: float) -> void:
+	_look_now()
 	_report_check += delta
 	if _report_check >= 0.2:
 		_report_check = 0.0
@@ -179,11 +185,17 @@ func show_title() -> void:
 	var s := TitleScreen.new()
 	s.app = self
 	_swap(s)
+	look_ahead()
 	_stung = ""
 	sound.music(Sound.track_for(null))
 
 
 func new_game(p_name: String, class_id: String, bloodline: String, p_seed: int, race_id: String = "human", p_sex: String = GameSex.MALE, p_subclass: String = "", p_hard: Dictionary = {}, open_world: bool = false, p_legacy: Dictionary = {}, p_creative: Dictionary = {}) -> void:
+	if _land_busy():
+		LoadingCover.hold(frame, _shores_text(), new_game.bind(p_name, class_id, bloodline, p_seed, race_id, p_sex, p_subclass, p_hard, open_world, p_legacy, p_creative), func(): return not _land_busy())
+		return
+	_drop_ahead()
+	_next_seed = -1
 	dynasty = GameDynasty.new_game(p_seed, p_name, class_id, bloodline, race_id, p_sex, p_subclass, p_hard, p_creative if GameCreative.conflict(p_hard, p_legacy) == "" else {})
 	GameLegacyPlay.apply_founding(dynasty, p_legacy)   # a challenge or a New Game+ (GameLegacyPlay), nothing otherwise
 	save_icon.watch(dynasty)
@@ -194,6 +206,10 @@ func new_game(p_name: String, class_id: String, bloodline: String, p_seed: int, 
 
 
 func continue_game(open_world: bool = false, booting: bool = false) -> void:
+	if _land_busy():
+		LoadingCover.hold(frame, _shores_text(), continue_game.bind(open_world, booting), func(): return not _land_busy())
+		return
+	_drop_ahead()
 	var d := GameDynasty.load_from_disk()
 	if d == null:
 		return
@@ -207,6 +223,54 @@ func continue_game(open_world: bool = false, booting: bool = false) -> void:
 	show_state()
 	if open_world:
 		_open_world_first()
+
+
+## While the title is up, the world likely to be opened next is worked out behind it (WorldAhead): the newest save's, or with `founding` (the
+## form of a new house) that of the seed it will get (`next_seed`). Only in the real game.
+func look_ahead(founding: bool = false) -> void:
+	if stage_opening and GameFarPlaces.threaded():
+		_look = "new" if founding or GameSaves.newest() <= 0 else "save"
+
+
+## A frame after it is asked for, and not while a worker is at the shores of the world asked for before.
+func _look_now() -> void:
+	if _look == "" or _land_busy() or opening_world != null or not current is TitleScreen:
+		return
+	var founding := _look == "new"
+	_look = ""
+	if ahead == null:
+		ahead = WorldAhead.new()
+		add_child(ahead)
+	ahead.finish()   # (reading a house puts its world in force: no worker may be at another)
+	var house: GameDynasty = null
+	if founding:
+		house = GameDynasty.new_game(next_seed(), "", "warrior", "faetouched")
+	else:
+		house = GameSaves.load_file(GameSaves.path_for(GameSaves.newest()))
+	ahead.want(house)
+
+
+## The seed a house founded without one gets.
+func next_seed() -> int:
+	if _next_seed < 0:
+		_next_seed = int(Time.get_unix_time_from_system()) % 1000000
+	return _next_seed
+
+
+func _land_busy() -> bool:
+	return ahead != null and ahead.busy()
+
+
+func _drop_ahead() -> void:
+	_look = ""
+	if ahead != null:
+		ahead.finish()
+		ahead.queue_free()
+		ahead = null
+
+
+func _shores_text() -> String:
+	return str(LoadingCover.words()["steps"]["shores"])
 
 
 ## Opens the 2D open world over the life, for a house that is in its life (not mid-fight, between heirs or at the saga's end: those
@@ -227,6 +291,7 @@ func set_open_world_first(on: bool) -> void:
 func show_sandbox(at_once: bool = false) -> void:
 	if opening_world != null and is_instance_valid(opening_world) and not at_once:
 		return   # (it is on its way)
+	_drop_ahead()   # (from here the land is the opening's)
 	if stage_opening and not at_once and GameFarPlaces.threaded():
 		opening_world = WorldOpening.new()
 		opening_world.app = self
@@ -240,6 +305,7 @@ func show_sandbox(at_once: bool = false) -> void:
 
 ## Show the screen that matches the dynasty's current state.
 func show_state() -> void:
+	GameChunkStream.wait_shores()   # (a screen may ask something of the land: not while a worker makes it)
 	if dynasty.battle == null and dynasty.state == "life":
 		GameTitles.announce(dynasty)   # titles earned since the last screen are told in the journal
 	if dynasty.battle != null:
