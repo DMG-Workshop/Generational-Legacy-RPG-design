@@ -105,7 +105,7 @@ This is a solo project. Work through one item of the roadmap at a time, with its
 
 ## License
 
-**No licence has been chosen for the game yet**, so its code and content are not free to reuse. What it is made with has its own: the Godot Engine (MIT) and the Silkscreen font (SIL Open Font License 1.1, `assets/fonts/`). The game shows both, and every part of the engine, under **About > Licences**.
+Copyright (c) 2026 DMG Workshop. **All rights reserved**: the code and content may not be reused without permission (`LICENSE`). What it is made with has its own: the Godot Engine (MIT) and the Silkscreen font (SIL Open Font License 1.1, `assets/fonts/`). The game shows both, and every part of the engine, under **About > Licences**.
 
 ---
 

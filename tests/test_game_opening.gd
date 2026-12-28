@@ -228,7 +228,7 @@ func test_licences() -> void:
 	host.add_child(about)
 	await process_frame
 	var words := " ".join(about.find_children("*", "Label", true, false).map(func(l): return l.text))
-	ok(words.contains("DMG Workshop") and not words.contains("{"), "the credits name who made it")
+	ok(words.contains("DMG Workshop. All rights reserved") and not words.contains("{"), "the credits name who made it")
 	var b: Button = about.find_children("*", "Button", true, false).filter(func(x): return x.text == "Licences")[0]
 	b.pressed.emit()
 	await process_frame
