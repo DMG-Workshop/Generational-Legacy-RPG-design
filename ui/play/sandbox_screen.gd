@@ -382,7 +382,7 @@ func _far_off() -> bool:
 		return false
 	var was := _stood
 	_stood = sb.heir
-	return was != GameWorldGen.NOWHERE and bool(app.get("stage_opening")) and GameFarPlaces.threaded() \
+	return was != GameWorldGen.NOWHERE and app.get("stage_opening") == true and GameFarPlaces.threaded() \
 		and Vector2(was - sb.heir).length() > float(setting("arrive_tiles"))
 
 
