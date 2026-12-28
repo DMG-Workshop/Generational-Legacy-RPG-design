@@ -33,6 +33,7 @@ func _run() -> void:
 	test_progress()
 	test_titles()
 	test_saving()
+	test_rewards()
 	test_autopilot()
 	await test_screen()
 	print("achievements tests: %d checks, %d failures" % [checks, fails])
@@ -123,8 +124,8 @@ func test_reaching() -> void:
 	var got := GameAchievements.announce(d)
 	ok(got == ["line_5", "years_50"], "the fifth generation and fifty years are reached, in the data's order: %s" % str(got))
 	ok(d.achievements["line_5"] == {"gen": 5, "year": 52, "heir": d.heir.name}, "with the generation, the year and the heir: %s" % str(d.achievements["line_5"]))
-	ok(d.journal.size() == journal + 2 and "The house reaches a milestone: A Line of Five." in d.journal, "and each is told in the journal")
-	ok(GameAchievements.announce(d).is_empty() and d.journal.size() == journal + 2, "once only")
+	ok(d.journal.size() == journal + 3 and "The house reaches a milestone: A Line of Five." in d.journal and d.journal.count(GameAchievements.text("waits")) == 1, "each is told in the journal, and once that rewards wait")
+	ok(GameAchievements.announce(d).is_empty() and d.journal.size() == journal + 3, "once only")
 	d.world.year = 3.0
 	d.gen = 1
 	ok(GameAchievements.reached(d, "years_50") and GameAchievements.update(d).is_empty(), "a milestone reached is kept though the count falls")
@@ -226,6 +227,42 @@ func test_saving() -> void:
 	ok(got["years_50"] == {"gen": 1, "year": 0, "heir": ""} and got["line_25"] == {"gen": 3, "year": 12, "heir": "Ann"}, "and damaged fields fall back: %s" % str(got))
 
 
+func test_rewards() -> void:
+	for e in [[func(x): _a(x, "line_5").erase("reward"), "line_5"], [func(x): _a(x, "line_5")["reward"] = {"gold": 0}, "line_5"], [func(x): _a(x, "line_5")["reward"] = {"items": ["cheese_wheel_9"]}, "cheese_wheel_9"],
+			[func(x): _a(x, "line_5")["reward"] = {"materials": {"moonjam": 2}}, "moonjam"], [func(x): _a(x, "line_5")["reward"] = {"fame": 2}, "fame"]]:
+		ok(_broken(e[0], e[1]), "a broken reward is found (%s)" % e[1])
+	var d := dyn()
+	ok(not GameAchievements.take(d, "line_5")["ok"] and not GameAchievements.take(d, "nonesuch")["ok"] and GameAchievements.waiting(d).is_empty(), "nothing is given for what is not reached")
+	for a in GameAchievements.defs():
+		d.achievements[str(a["id"])] = {"gen": 1, "year": 1, "heir": "Tess"}
+	ok(GameAchievements.waiting(d).size() == GameAchievements.defs().size(), "what was reached before there were rewards waits too")
+	var rng := d.rng.state
+	for a in GameAchievements.defs():
+		var id := str(a["id"])
+		var h := d.heir
+		var w := GameAchievements.worth(d, id)
+		var gold := h.gold
+		var pots := h.potions
+		var pack := h.inventory.size()
+		var stores := {}
+		for m in w["materials"]:
+			stores[m] = GameCraft.have(d, m)
+		d.state = "succession"
+		ok(not GameAchievements.take(d, id)["ok"], "%s: not between heirs" % id)
+		d.state = "life"
+		var said := GameAchievements.reward_text(d, id)
+		var res := GameAchievements.take(d, id)
+		ok(res["ok"] and said in res["text"] and said != "", "%s is given: %s" % [id, res["text"]])
+		ok(h.gold == gold + int(w["gold"]) and h.potions == pots + int(w["potions"]) and h.inventory.size() == pack + w["items"].size(), "%s: all of it" % id)
+		for m in w["materials"]:
+			ok(GameCraft.have(d, m) == stores[m] + int(w["materials"][m]), "%s: %s in the stores" % [id, m])
+		ok(not GameAchievements.take(d, id)["ok"] and h.inventory.size() == pack + w["items"].size(), "%s: only once" % id)
+	ok(d.rng.state == rng, "no die is drawn")
+	var back := GameDynasty.from_dict(JSON.parse_string(JSON.stringify(d.to_dict())))
+	ok(GameAchievements.waiting(back).is_empty() and back.achievements == d.achievements, "what was taken stays taken in a save")
+	ok(not GameAchievements.load_state({"line_5": {"gen": 1, "year": 1, "heir": "x", "taken": "yes"}})["line_5"].has("taken"), "a damaged mark is no mark")
+
+
 func test_autopilot() -> void:
 	var a := GameDynasty.new_game(31, "Auto", "warrior", "noble", "human")
 	for i in 20000:
@@ -318,5 +355,20 @@ func test_screen() -> void:
 	ok(texts.has("A Thousand Years  (title: the Millennial House)"), "and names the title a milestone brings")
 	for a in GameAchievements.defs():
 		ok(texts.any(func(t): return t.begins_with(str(a["name"]))), "%s is listed" % a["id"])
+	d.achievements["legend_1"] = {"gen": 5, "year": 3, "heir": "Tess"}
+	c._fill_milestones()
+	c._name_milestones.call()
+	var bar := tab.get_parent() as TabContainer
+	var at := bar.get_tab_idx_from_control(tab)
+	ok(bar.get_tab_title(at) == "Milestones (2)", "the tab counts the rewards that wait: %s" % bar.get_tab_title(at))
+	var gold := d.heir.gold
+	(tab.find_child("Take_line_5", true, false) as Button).pressed.emit()
+	await _frames(2)
+	ok(d.heir.gold > gold and d.achievements["line_5"].get("taken", false) and tab.find_child("Take_line_5", true, false) == null and bar.get_tab_title(at) == "Milestones (1)", "Take gives it, once")
+	d.achievements["ages_2"] = {"gen": 5, "year": 3, "heir": "Tess"}
+	c._fill_milestones()
+	(tab.find_child("TakeAll", true, false) as Button).pressed.emit()
+	await _frames(2)
+	ok(GameAchievements.waiting(d).is_empty() and bar.get_tab_title(at) == "Milestones", "Take all gives the rest")
 	app.queue_free()
 	await _frames(2)

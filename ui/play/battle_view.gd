@@ -10,6 +10,7 @@ const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const Kit := preload("res://ui/play/ui_kit.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const Rumble := preload("res://ui/play/rumble.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
 const SceneryArt := preload("res://ui/play/scenery_art.gd")
 const FigurePose := preload("res://ui/play/figure_pose.gd")
@@ -2586,6 +2587,7 @@ func _play_one(ev: Dictionary) -> void:
 			if en2["pose"] != null:
 				en2["pose"].fall()
 			HitFx.shake(arena, maxf(HitFx.shake_px(ev, 0, true), _last_shake), "kill%d" % _fx_seq)
+			Rumble.feel("kill")
 			HitFx.collapse(en2["root"], "foe%d:%d" % [int(ev["index"]), _fx_seq])
 			var t := create_tween()
 			t.tween_property(en2["root"], "modulate:a", 0.0, BattleSpeed.time(HitFx.num("collapse", "seconds")))
@@ -2654,6 +2656,8 @@ func _feel(ev: Dictionary, max_hp: int, body: Control, dir: float) -> void:
 	_fx_seq += 1
 	_last_shake = HitFx.shake_px(ev, max_hp, false)
 	HitFx.shake(arena, _last_shake, "hit%d" % _fx_seq)
+	if _last_shake > 0.0:
+		Rumble.feel("heavy")
 	HitFx.nudge(body, dir * HitFx.nudge_px(ev, max_hp))
 
 

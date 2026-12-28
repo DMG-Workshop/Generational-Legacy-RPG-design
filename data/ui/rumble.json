@@ -1,0 +1,33 @@
+{
+  "note": "Controller rumble (ui/play/rumble.gd, checked by tools/check_data.gd). `cues` are sounds of sound.json a controller also feels; `feels` are moments asked for by name: a heavy blow, a kill, a dig, a felled tree, a bite on the line. Each is the light motor, the strong motor (0 to 1) and its seconds (at most `max_seconds`). `strengths` are the menu's steps (Settings, Accessibility), times both motors; `default` is the one before a choice.",
+  "max_seconds": 0.8,
+  "default": "full",
+  "strengths": [
+    {"id": "off", "name": "Off", "scale": 0.0},
+    {"id": "light", "name": "Light", "scale": 0.45},
+    {"id": "full", "name": "Full", "scale": 1.0}
+  ],
+  "cues": {
+    "hurt": {"weak": 0.35, "strong": 0.35, "seconds": 0.16},
+    "crit": {"weak": 0.4, "strong": 0.55, "seconds": 0.18},
+    "guard": {"weak": 0.3, "strong": 0.0, "seconds": 0.08},
+    "ko": {"weak": 0.4, "strong": 0.8, "seconds": 0.4},
+    "death": {"weak": 0.4, "strong": 0.9, "seconds": 0.7},
+    "level_up": {"weak": 0.5, "strong": 0.2, "seconds": 0.35},
+    "quest_done": {"weak": 0.4, "strong": 0.1, "seconds": 0.25},
+    "alert_fight": {"weak": 0.4, "strong": 0.4, "seconds": 0.25},
+    "alarm_bell": {"weak": 0.2, "strong": 0.3, "seconds": 0.3}
+  },
+  "feels": {
+    "heavy": {"weak": 0.3, "strong": 0.7, "seconds": 0.2},
+    "kill": {"weak": 0.4, "strong": 0.8, "seconds": 0.25},
+    "dig": {"weak": 0.25, "strong": 0.35, "seconds": 0.1},
+    "fell": {"weak": 0.3, "strong": 0.6, "seconds": 0.3},
+    "bite": {"weak": 0.7, "strong": 0.4, "seconds": 0.3},
+    "test": {"weak": 0.5, "strong": 0.6, "seconds": 0.25}
+  },
+  "text": {
+    "title": "Controller rumble",
+    "about": "The controller shakes with heavy blows, wounds, digging and a bite on the line. Only while a controller is in use."
+  }
+}

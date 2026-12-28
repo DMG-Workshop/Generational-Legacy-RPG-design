@@ -9,6 +9,7 @@ const Kit := preload("res://ui/play/ui_kit.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
 const ItemIcon := preload("res://ui/play/item_icon.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
+const Rumble := preload("res://ui/play/rumble.gd")
 const WIDE := 520.0
 const SCENE_H := 150.0
 const SCENE_H_COMPACT := 110.0
@@ -112,6 +113,7 @@ func step(delta: float) -> void:
 				stage = "bite"
 				t = 0.0
 				line = GameFishing.text("bite")
+				Rumble.feel("bite")
 			_refresh()
 	elif stage == "bite":
 		t += delta
