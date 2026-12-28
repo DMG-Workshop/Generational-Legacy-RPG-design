@@ -53,9 +53,9 @@ Every open note in this file and the other docs was checked against the code on 
 
 **Look and 2.5D**
 - 2.5D small gaps: night glowcaps, the veil and vignette in the world rather than over the screen. S each
-- 2.5D larger gaps: shadows and soft edges, building sides and backs, lifting roofs and stairs, underground built pieces, solid dungeon pieces. M each
+- 2.5D larger gaps: soft edges, shadows of the family's own pieces and the town walls, building sides and backs, lifting roofs and stairs, underground built pieces, solid dungeon pieces. M each
 - Trees and decoration as models rather than cards. L
-- From above: tiles still flat colours (39, L); moving foam, shadows by the hour, wind in the trees, seasonal ground (docs/WORLD_LOOK.md, S to M).
+- From above: tiles still flat colours (39, L); moving foam, wind in the trees (docs/WORLD_LOOK.md, S to M).
 - Gear drawn as layers (38, M); shop sign art (66, S); the crest on banners (76, S); scene art for Age endings and photo poses (128, 129, S to M); landmark glyph art (64, M).
 - The skin on the touch controls and the battle frame on touch (its windows are scrolls), the battle frame's last parts, panels for the smithy, pens, hatchery and nursery (docs/ART_DIRECTION.md). M
 - Scenery pictures outside the texture atlas, and atlas pages never freed (34). S

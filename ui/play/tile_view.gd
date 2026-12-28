@@ -42,6 +42,7 @@ var things := {}          # Vector2i chunk -> TileMapLayer of what stands on the
 var roofs := {}           # Vector2i chunk -> TileMapLayer of the roofs seen from outside (a doll house's lid): shown on the ground floor only
 var roof_steps := {}      # "x,z" -> how far a roof has lifted (GameReveal: 1 to steps; a roof not listed is whole)
 var edges := {}           # Vector2i chunk -> TileMapLayer of the soft edges between kinds of ground and the foam along a shore (GroundArt), under the decor
+var _season_rev := 0      # SeasonLook.rev this view's tile set is painted for
 var shadows := {}         # Vector2i chunk -> TileMapLayer of the soft shadows under what stands on the ground (light from the north-west)
 var glows := {}           # Vector2i chunk -> {Vector2i tile: glyph} of the standing things that shine at night (light.json glow.glyphs), for WorldLook
 var _all: Array = []      # kinds(), made once
@@ -143,7 +144,7 @@ static func make_tileset() -> TileSet:
 	var glyphs: Dictionary = all_glyphs()
 	for i in all.size():
 		if glyphs.has(all[i]):
-			_paint_glyph(img, i * px, px, glyphs[all[i]])   # a thing on the ground: clear but for its drawing
+			_paint_glyph(img, i * px, px, SeasonLook.glyph(all[i], glyphs[all[i]]))   # a thing on the ground: clear but for its drawing
 			continue
 		var c := Color(float(colors[all[i]][0]), float(colors[all[i]][1]), float(colors[all[i]][2]))
 		img.fill_rect(Rect2i(i * px, 0, px, px), c.darkened(0.12))
@@ -151,6 +152,7 @@ static func make_tileset() -> TileSet:
 	_paint_joins(img, all.find("wall") * px, all.size() * px, px)
 	var src := TileSetAtlasSource.new()
 	src.texture = ImageTexture.create_from_image(img)
+	src.set_meta("image", img)   # (a change of season paints its trees over: `_follow_light`)
 	src.texture_region_size = Vector2i(px, px)
 	var steps := int(GameRelief.setting("steps"))
 	for i in all.size():
@@ -248,6 +250,9 @@ static func _paint_glyph(img: Image, x0: int, px: int, glyph: Dictionary) -> voi
 
 func setup(dyn: GameDynasty) -> void:
 	d = dyn
+	SeasonLook.follow(str(d.world.season()["id"]))
+	SeasonLook.finish()
+	_season_rev = SeasonLook.rev
 	_reads.clear()
 	_land_rev = GameWorldGen.land_rev()
 	_paved_rev = GameTraffic.paved_rev(d)
@@ -256,12 +261,36 @@ func setup(dyn: GameDynasty) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
+## The season's colours and the shadows' fall, a little of each a frame (all now with `whole`).
+func _follow_light(whole: bool) -> void:
+	SeasonLook.follow(str(d.world.season()["id"]))
+	if whole:
+		SeasonLook.finish()
+	SeasonLook.tick()
+	GroundArt.light_shadows(SeasonLook.cast_step(GameDay.look(d)), whole or layers.is_empty())
+	if _season_rev == SeasonLook.rev or not SeasonLook.settled():
+		return
+	_season_rev = SeasonLook.rev
+	((tile_set.get_source(1) as TileSetAtlasSource).texture as ImageTexture).update(GroundArt.ground_image(_all_kinds()))
+	var flat := tile_set.get_source(0) as TileSetAtlasSource
+	var img: Image = flat.get_meta("image")
+	var px := int(settings()["px"])
+	var glyphs := all_glyphs()
+	for id in SeasonLook.glyphs():
+		var x0 := _all_kinds().find(id) * px
+		if x0 >= 0:
+			img.fill_rect(Rect2i(x0, 0, px, px), Color(0, 0, 0, 0))
+			_paint_glyph(img, x0, px, SeasonLook.glyph(id, glyphs[id]))
+	(flat.texture as ImageTexture).update(img)
+
+
 ## Keeps the chunks of a view (centre and half-size in tiles) and frees the others. `whole` (the view just after the heir was set
 ## down somewhere new: a flight, a coach, a waygate) fills every chunk on screen now, whatever the budget; only the margin waits.
 func show_view(centre: Vector2, half: Vector2, whole: bool = false) -> void:
 	_rebase(Vector2i.ZERO if interior_id != "" else RenderOrigin.next(org, centre.x, centre.y))
 	if dungeon != null:
 		return   # a dungeon is drawn whole
+	_follow_light(whole)
 	if interior_id == "":
 		GameChunkStream.follow(d.seed_value, floori(centre.x), floori(centre.y))   # the land round the view is worked out ahead (nothing in a test)
 	if _still != UiSettings.reduced_motion():
@@ -686,7 +715,7 @@ func _fill(c: Vector2i) -> void:
 				continue
 			var shape := _shadow_shape(thing, ground)
 			if shape != "":
-				cast.set_cell(Vector2i(dx, dz), 0, GroundArt.shadow_cell(shape))
+				cast.set_cell(Vector2i(dx, dz), 1, GroundArt.shadow_cell(shape))
 			var shine := _shining(thing, ground)
 			if shine != "":
 				shining[Vector2i(x, z)] = shine
@@ -941,7 +970,7 @@ func refresh_cell(x: int, z: int, spread: bool = true) -> void:
 		if shape == "":
 			cast.erase_cell(local)
 		else:
-			cast.set_cell(local, 0, GroundArt.shadow_cell(shape))
+			cast.set_cell(local, 1, GroundArt.shadow_cell(shape))
 		var shine := _shining(thing_now, ground_now)
 		if shine == "":
 			(glows[c] as Dictionary).erase(Vector2i(x, z))

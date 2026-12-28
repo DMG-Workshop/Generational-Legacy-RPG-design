@@ -92,15 +92,17 @@ static func paint_vignette(c: Control, rect: Rect2, look: Dictionary) -> void:
 
 ## The soft shadow of a building: its footprint `box` moved to the south-east (the sun is in the north-west) and grown a little in
 ## each of `layers` fading boxes. Drawn before the building, which covers all but its south and east sides.
-static func paint_building_shadow(c: Control, box: Rect2, cell: float) -> void:
+static func paint_building_shadow(c: Control, box: Rect2, cell: float, cast := Vector3(0.4, 0.3, 1.0)) -> void:
 	var s: Dictionary = data()["shadow"]
 	var b: Dictionary = s["building"]
 	var layers := int(b["layers"])
-	var col := _rgb(s["color"], float(b["alpha"]) / float(layers))
+	var col := _rgb(s["color"], float(b["alpha"]) * cast.z / float(layers))
+	if cast.z <= 0.01:
+		return
+	var by := Vector2(cast.x, cast.y) * float(SeasonLook.setting("building_tall")) * cell
 	for i in layers:
 		var grow := float(b["grow"]) * cell * float(layers - i) / float(layers)
-		var r := Rect2(box.position + Vector2(float(b["dx"]), float(b["dy"])) * cell, box.size).grow(grow)
-		c.draw_rect(r, col)
+		c.draw_colored_polygon(SeasonLook.swept(box.grow(grow), by), col)
 
 
 # ---------------------------------------------------------------- glow

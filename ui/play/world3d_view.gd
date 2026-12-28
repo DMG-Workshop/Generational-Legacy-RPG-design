@@ -22,6 +22,7 @@ extends Control
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const RenderOrigin := preload("res://ui/play/render_origin.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
+const Shadows := preload("res://ui/play/world3d_shadows.gd")
 const Art := preload("res://ui/play/world3d_art.gd")
 const SkyNode := preload("res://ui/play/world3d_sky.gd")
 const Rooms := preload("res://ui/play/world3d_rooms.gd")
@@ -129,6 +130,8 @@ var _drop_meshes := {}                   # "shape|colour" -> a drop's model stan
 var _drop_glint: Array = []              # each shown drop's glint node (a child of its model's node; null for all but a gem), shared mesh
 var _glint_mesh: ArrayMesh               # a gem's glint: a cross standing across the camera's view, made once
 var _mat_glint: StandardMaterial3D
+var _mat_shade: ShaderMaterial          # the shadows (World3DShadows), laid along the sun
+var figure_shadows: MeshInstance3D      # those of the figures, laid again each frame
 var _mat_beam: StandardMaterial3D        # the beams' material, its brightness pulsing (DropArt.beam_pulse)
 var _mat_blink: StandardMaterial3D       # a drop's model in the dim half of its blink (DropArt.BLINK_ALPHA of it shows)
 var beams: MeshInstance3D       # the columns of light over the drops that beam (a child of `markers`)
@@ -208,6 +211,8 @@ var _shade := 1.0
 var _shut := false                # the town gates are shut (their leaves are drawn)
 var _through := GameWorldGen.NOWHERE   # the middle of the gate the watch has open for the heir by night (GameWalls.let_through)
 var spent_ms := 0.0               # what this frame has already taken before the view is synced: the margin gets the less (`left_of`)
+var _shades := true
+var _shaded := true               # whether the ground's shadows show (not indoors, nor with a preset that has none)
 var _glow_on := false             # the windows glow (night)
 
 
@@ -442,6 +447,14 @@ func setup(dyn: GameDynasty) -> void:
 	beams.name = "Beams"
 	markers.add_child(beams)
 	_perf = perf()
+	SeasonLook.follow(str(dyn.world.season()["id"]))
+	SeasonLook.finish()
+	_mat_shade = Shadows.material()
+	figure_shadows = MeshInstance3D.new()
+	figure_shadows.name = "FigureShadows"
+	figure_shadows.material_override = _mat_shade
+	figure_shadows.extra_cull_margin = 8.0
+	world.add_child(figure_shadows)
 	_mat_ground = StandardMaterial3D.new()
 	_mat_ground.vertex_color_use_as_albedo = true
 	_mat_ground.roughness = 1.0
@@ -603,6 +616,15 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 	_ease_turn(dt)
 	_place_camera()
 	_light(look)
+	if look.has("season"):
+		SeasonLook.follow(str(look["season"]))
+	SeasonLook.tick()
+	Shadows.set_cast(_mat_shade, look)
+	_shades = indoor == "" and bool(_perf.get("shadows", true))
+	if _shades != _shaded:
+		_shaded = _shades
+		for c in chunks:
+			_show_shades(chunks[c])
 	if indoor == "":
 		_watch_built()
 		_set_lights(look)
@@ -617,6 +639,12 @@ func sync(target: Vector2, cell: float, map_area: Vector2, dt: float, look: Dict
 	for m in [_mat_walls, _mat_pieces]:
 		(m as ShaderMaterial).set_shader_parameter("heir", _heir_mid)
 		(m as ShaderMaterial).set_shader_parameter("feet", _heir_feet)
+
+
+func _show_shades(node: Node3D) -> void:
+	var s := node.get_node_or_null("Shades") as Node3D
+	if s != null:
+		s.visible = _shaded
 
 
 ## The things that change with the hour: the gates' leaves while they are shut, and the windows' glow as the light fails.
@@ -1358,8 +1386,8 @@ func _build(c: Vector2i) -> void:
 	builds += 1
 	var meshes := chunk_meshes(c, false)
 	var mats := {"ground": _mat_ground, "water": _mat_water, "nodes": _mat_nodes, "pieces": _mat_pieces, "walls": _mat_walls, "leaves": _mat_walls,
-		"trees": _mat_trees, "decor": _mat_decal, "holes": _mat_plain}
-	for part in ["ground", "holes", "decor", "water", "nodes", "trees", "pieces", "walls", "leaves"]:
+		"trees": _mat_trees, "decor": _mat_decal, "holes": _mat_plain, "shades": _mat_shade}
+	for part in ["ground", "holes", "decor", "shades", "water", "nodes", "trees", "pieces", "walls", "leaves"]:
 		var m: ArrayMesh = meshes[part]
 		if m == null:
 			continue
@@ -1371,6 +1399,9 @@ func _build(c: Vector2i) -> void:
 		node.add_child(mi)
 		if part == "leaves":
 			mi.visible = _shut and not _by_gate(c)
+		if part == "shades":
+			mi.extra_cull_margin = 8.0   # (the shader lays them past the corners the mesh is built with)
+			mi.visible = _shaded
 	for bm in meshes["buildings"]:
 		var rec := _place_building(node, bm)
 		rec["chunk"] = c
@@ -1669,6 +1700,9 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var holes := SurfaceTool.new()
 	holes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shades := SurfaceTool.new()
+	shades.begin(Mesh.PRIMITIVE_TRIANGLES)
+	faces["shade"] = 0
 	faces["tree"] = 0
 	faces["decor"] = 0
 	faces["stand"] = 0
@@ -1796,10 +1830,15 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 				has_post = bool(gh[2])
 			if look != "":
 				faces[_stand_node(cards, trees, look, mid, x, z)] += 1
+				var tall := _tall_of(look)
+				Shadows.post(shades, mid, tall.x, tall.y)
+				faces["shade"] += 1
 				continue
 			# what lies on the ground (a landmark's glyph, a road's trail, a signpost, the wilds' own tones and decoration)
 			if has_post:
 				_stand_card(cards, mid, z, float(standing["signpost"]), _glyph_uv("signpost"), Color.WHITE)
+				Shadows.post(shades, mid, 0.2, float(standing["signpost"]))
+				faces["shade"] += 1
 				faces["stand"] += 1
 			if not road_lines.is_empty() and (glyph == "" or thin or glyph.begins_with("trail_")):   # (dynasty state, so asked here and not cached)
 				var paving := GameTraffic.glyph_at(d, road_lines, x, z)
@@ -1815,8 +1854,12 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			if house_glyphs.has(glyph):   # a part of a cottage's picture (GameWildsSites draws it over several tiles): the door's tile stands it up whole
 				if glyph == str(house["door"]):
 					faces["house"] += _house(cards, house, x, z)
+					Shadows.post(shades, mid + Vector3(0, 0, -0.5), 1.4, 2.0)
+					faces["shade"] += 1
 			elif standing.has(glyph):
 				_stand_card(cards, mid, z, float(standing[glyph]), _glyph_uv(glyph), Color.WHITE)
+				Shadows.post(shades, mid, float(standing[glyph]) * 0.35, float(standing[glyph]))
+				faces["shade"] += 1
 				faces["stand"] += 1
 			else:
 				var ly := surf + lift
@@ -1842,6 +1885,9 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 			faces["glow"] += int(bm["glows"])
 			faces["building"] += 1
 			blds.append(bm)
+			var br: Rect2i = bm["rect"]
+			Shadows.box(shades, Rect2(Vector2(br.position - org), Vector2(br.size)), float(bm["base"]), (float(bm["top"]) - float(bm["base"])) * float(SeasonLook.setting("threed")["building_share"]))
+			faces["shade"] += 1
 		var r: Rect2i = (bm["rect"] as Rect2i).intersection(rect)   # and solid in every chunk it stands in (a click asks the chunk of the tile)
 		for bz in range(r.position.y, r.end.y):
 			for bx in range(r.position.x, r.end.x):
@@ -1864,6 +1910,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 	return {"ground": ground, "water": water.commit() if faces["water"] > 0 else null,
 		"nodes": cards.commit() if faces["node"] + faces["stand"] + faces["house"] + faces["mouth"] > 0 else null, "trees": trees.commit() if faces["tree"] > 0 else null,
 		"decor": flat.commit() if faces["decor"] > 0 else null, "holes": holes.commit() if faces["hole"] > 0 else null, "glows": glows,
+		"shades": shades.commit() if faces["shade"] > 0 else null,
 		"pieces": pieces.commit() if faces["piece"] > 0 else null,
 		"walls": walls.commit() if faces["wall"] > 0 else null, "leaves": leaves.commit() if faces["leaf"] > 0 else null,
 		"buildings": blds, "solids": solids, "faces": faces, "lite": lite}
@@ -2100,6 +2147,18 @@ func _stand_node(cards: SurfaceTool, trees: SurfaceTool, look: String, mid: Vect
 	var h := float(nd.get("tiles", setting("placeholders")["node_tiles"]))
 	_stand_card(cards, mid, z, h, _glyph_uv(look), Color.WHITE)
 	return "node"
+
+
+## Half the width and the height (tiles) a node's shadow is drawn for.
+func _tall_of(look: String) -> Vector2:
+	var looks: Dictionary = setting("trees")["looks"]
+	if looks.has(look):
+		return Vector2(float(looks[look]["w"]) * (0.2 if str(looks[look]["shape"]) == "bare" else 0.36), float(looks[look]["h"]) * 0.7)
+	var nd: Dictionary = setting("nodes").get(look, {})
+	if nd.has("block"):
+		return Vector2(float(nd["block"][0]) * 0.55, float(nd["block"][1]))
+	var h := float(nd.get("tiles", setting("placeholders")["node_tiles"]))
+	return Vector2(h * 0.35, h * 0.8)
 
 
 ## The glyph a node is drawn with on a tile, "" for none: as the tile view's things layer (a node not gathered and nothing built).
@@ -3088,6 +3147,26 @@ func set_figures(list: Array) -> void:
 			(ghosts[k] as Sprite3D).queue_free()
 			ghosts.erase(k)
 	_part_ties()
+	_lay_figure_shadows(list)
+
+
+## A shadow on the ground under each figure that stands (not one asleep, nor any indoors).
+func _lay_figure_shadows(list: Array) -> void:
+	figure_shadows.mesh = null
+	if not _shades:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var laid := 0
+	for f in list:
+		var s: Sprite3D = sprites[str(f["key"])]
+		if bool(f.get("lie", false)) or not s.visible:
+			continue
+		var h: float = s.get_meta("h")
+		Shadows.post(st, s.position - Vector3(0, float(f.get("lift", 0.0)), 0), float(s.get_meta("w")) * 0.3, h * 0.8)
+		laid += 1
+	if laid > 0:
+		figure_shadows.mesh = st.commit()
 
 
 ## The see-through copy of a figure, drawn over whatever stands in front of it (no depth test), so the heir and the party show
@@ -3634,6 +3713,6 @@ static func _validate_life(dat: Dictionary) -> Array:
 			bad.append("world3d.json: perf has no row for the graphics preset '%s'" % preset)
 			continue
 		if int(row.get("keep", -1)) < 0 or int(row.get("light_cap", -1)) < 0 or float(row.get("decor", -1.0)) < 0.0 or float(row.get("decor", 2.0)) > 1.0 \
-				or typeof(row.get("lights")) != TYPE_BOOL or typeof(row.get("weather")) != TYPE_BOOL:
+				or typeof(row.get("lights")) != TYPE_BOOL or typeof(row.get("weather")) != TYPE_BOOL or typeof(row.get("shadows", true)) != TYPE_BOOL:
 			bad.append("world3d.json: perf.%s needs keep and light_cap 0 or more, decor 0 to 1, lights and weather true or false" % preset)
 	return bad
