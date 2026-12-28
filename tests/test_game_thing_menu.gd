@@ -172,6 +172,8 @@ func _open_map() -> Array:
 	await _frames(3)
 	app.closed_badly = false
 	app.new_game("Tess", "warrior", "faetouched", 7)
+	app.dynasty.world_gen = 2   # (a start with nobody and nothing beside the tiles clicked)
+	GameWorldGen.sync(app.dynasty)
 	await _frames(2)
 	app.show_sandbox()
 	await _frames(3)

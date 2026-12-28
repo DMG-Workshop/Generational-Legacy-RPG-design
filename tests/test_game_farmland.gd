@@ -210,7 +210,7 @@ func test_prices() -> void:
 	d.world.year = float(year_of(d, CROPS, "good")) + 0.1
 	ok(GameFarmland.price(d, GameFarmland.grown_by("bread_loaf"), 100, none) == 80, "a good harvest: bread is cheaper")
 	ok(GameFarmland.shop_note(d, ["bread_loaf"], []) != "" and GameFarmland.shop_note(d, ["iron_sword"], []) == "", "the baker says so, the smith does not")
-	ok(GameFarmland.price(d, GameFarmland.grown_by("bread_loaf"), 100, func(): return 95) == 95 and GameFarmland.price(d, GameFarmland.grown_by("bread_loaf"), 100, func(): return 300) == 100, "never below what a shop pays for it, nor above what it was for that")
+	ok(GameFarmland.price(d, GameFarmland.grown_by("bread_loaf"), 100, func(): return 95) == 96 and GameFarmland.price(d, GameFarmland.grown_by("bread_loaf"), 100, func(): return 300) == 100, "always more than a shop pays for it, and not above what it was for that")
 	d.world.year = float(year_of(d, CROPS, "poor")) + 0.1
 	ok(GameFarmland.price(d, GameFarmland.grown_by("bread_loaf"), 100, none) == 120 and GameFarmland.price(d, GameFarmland.material_by("wheat"), 100, none) == 120, "a poor one: bread and wheat are dearer")
 	ok(GameFarmland.grown_by("milk_jug") == ["stock"] and GameFarmland.grown_by("meat_pie") == ["crops", "stock"] and GameFarmland.grown_by("iron_sword").is_empty() and GameFarmland.material_by("iron").is_empty(), "each food from its own farm, and nothing else from any")

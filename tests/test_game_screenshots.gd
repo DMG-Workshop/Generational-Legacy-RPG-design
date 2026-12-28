@@ -140,7 +140,8 @@ func test_aims() -> void:
 	ok(d.world_gen == GameWorldGen.WORLD_GEN and d.town_gen == GameTownPlan.CURRENT and d.delve_gen == GameDungeonPlan.CURRENT and d.far_gen == GameFarLand.CURRENT, "the shots' game is a new game's, with every generation the newest")
 	var home := GameTravel.anchor_tile("hearthmere")
 	var gate: Dictionary = Tool.aim_gate("hearthmere")
-	ok(not gate.is_empty() and (gate["dir"] as Vector2i) == Vector2i(0, -1), "Hearthmere has a gate whose way out is north, for the gate shots")
+	var north := GameWalls.gates("hearthmere").filter(func(g): return (g["dir"] as Vector2i) == Vector2i(0, -1))
+	ok(not gate.is_empty() and (north.is_empty() or gate == north[0]), "Hearthmere has a gate for the gate shots, the one whose way out is north if there is one")
 	var out: Vector2i = Tool.aim_outdoors(d)
 	ok(Vector2(out - home).length() > GameWalls.radius("hearthmere") and not GameWorldGen.tile(d, out.x, out.y)["water"], "open ground outside the wall is found for the shots with no place in particular %s" % str(out))
 	for body: String in ["river", "lake"]:

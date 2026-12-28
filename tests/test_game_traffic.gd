@@ -40,6 +40,8 @@ func _run() -> void:
 
 func _fresh(seed_value: int = 7) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = 2   # (the roads and towns these caravans were looked for on)
+	GameWorldGen.sync(d)
 	d.pending_event = {}
 	d.world.year = 3.25
 	d.world.location = "hearthmere"

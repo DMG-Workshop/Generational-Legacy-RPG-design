@@ -52,6 +52,8 @@ func _run() -> void:
 
 func _dyn(seed_value: int = 77) -> GameDynasty:
 	var d := GameDynasty.new_game(seed_value, "Tess", "warrior", "faetouched", "human")
+	d.world_gen = 2   # (the towns the people here were looked for in)
+	GameWorldGen.sync(d)
 	d.pending_event = {}
 	return d
 

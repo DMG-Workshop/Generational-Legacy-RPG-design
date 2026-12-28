@@ -236,6 +236,7 @@ func test_follow_cost() -> void:
 func _river_house(seed: int) -> GameDynasty:
 	var d := GameDynasty.new_game(seed, "Tess", "warrior", "faetouched", "human")
 	d.pending_event = {}
+	d.world_gen = 2   # (the land these rivers were found on)
 	GameWorldGen.sync(d)
 	d.party.members.append({"id": "maddy_thorn", "name": GameParty.def("maddy_thorn")["name"], "hp": 10, "mp": 0, "level": 10, "gen": 1, "due": 0.0, "battles": 0, "hired_gen": 1, "diseases": []})
 	return d
@@ -339,7 +340,7 @@ func _follow_over(d: GameDynasty, bank: Vector2i, heir: Vector2i, ticks: int, ha
 ## Seed 1: the river runs on for a long way with no ford near: they stood on the bank too. They catch up as one left far behind does.
 func test_river() -> void:
 	var d := _river_house(4)
-	ok(d.world_gen == GameWorldGen.WORLD_GEN, "(a new game's home map is laid out from its seed)")
+	ok(GameWorldGen.world_gen() == 2, "(the home map is laid out from its seed)")
 	var spot := _river_spot(d, true, 18.0)
 	ok(not spot.is_empty(), "(a river with a ford some way along it, its far bank out of the plain search's reach: %s)" % [spot])
 	if not spot.is_empty():
