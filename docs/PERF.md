@@ -39,7 +39,7 @@ identical (`tests/test_game_perf.gd` compares both).
   with the bar moving; 2.5D 4.9 s frozen, now 6.6 s with it moving, the longest single frame about 0.8 s (the first 2.5D chunk).
 - That opening is shorter as well since the world is worked out behind the title (`WorldAhead`: the shores, the town plans, the land where the heir
   stands, the ways of the people of the town there, 8 ms a frame on the main thread; the newest save's world, or that of the seed the next new house
-  will get). It is done about 3.5 s after the title comes up. Seed 77, a quiet machine, software drawing: 2.5D 5.9 s to 3.0 s, from above 5.1 s to 2.4 s. An opening
+  will get). It is done about 3.5 s after the title comes up. Seed 77, a quiet machine, software drawing: 2.5D 5.9 s to about 2.8 s, from above 5.1 s to about 2 s. An opening
   with nothing ready (the game set to start in the open world, or Continue pressed at once) has its people made while the land is worked out: 5.7 s and
   4.5 s. What is left is the first view itself (2.1 s in 2.5D, 1.2 s from above) and the figures' pictures (0.3 s).
 - Coming to a place far off (a flight, a waygate, a voyage) was one frame of 1.2 s in 2.5D; it is made behind a loading screen now (`SandboxScreen._arrive`,
