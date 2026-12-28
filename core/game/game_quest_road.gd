@@ -220,7 +220,10 @@ static func spring_here(sb: GameSandbox) -> bool:
 static func people(sb: GameSandbox, x: float, z: float, reach: float) -> Array:
 	var d := sb.d
 	var out: Array = []
-	if d.quests.active.is_empty() or sb.space != "world":
+	if sb.space != "world":
+		return out
+	out.append_array(GameFarmland.folk(d, x, z, reach))   # (and the farmers at work outside the towns)
+	if d.quests.active.is_empty():
 		return out
 	if not sb.aboard():
 		for a in sb.travellers:

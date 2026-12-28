@@ -52,8 +52,8 @@ static var _link_memo_gen := -1
 const LINK_MEMO_KEEP := 8192
 ## The world generation a new game gets (GameDynasty.world_gen): 0 is the authored home map (old saves), 1 the home map made from the seed
 ## (GameHomeLand: places, coast, rivers and lakes laid out per seed), 2 the same land as 1 with nothing standing on the roads
-## (GameRoads.home_way).
-const WORLD_GEN := 2
+## (GameRoads.home_way), 3 the towns set well apart (GameHomeLand's `towns_apart`), with open land between them for their farms.
+const WORLD_GEN := 3
 static var _gen := 0                    # the world generation in force (use_world): what anchors(), roads() and the land answer for
 static var _gen_seed := 0               # and the seed it is in force for (generation 1 lays the places out by it)
 
@@ -74,6 +74,7 @@ class SurfaceChunk extends RefCounted:
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)
+		GameFarmland.data()   # (read with this: a worker laying the far towns' farms only reads it)
 		GameFarLand.build_sets(_cache.get("settings", {}))   # (the far land's settings of each generation, with the data: a worker only reads them)
 		_anchors = []
 		_roads = []
@@ -324,7 +325,13 @@ static func plots() -> Array:
 				at = laid[str(p["id"])]
 			_zones.append({"id": str(p["id"]), "type": "plot", "name": "%s's homestead" % near["name"], "place": str(near["id"]), "biome": str(near["biome"]),
 				"x": at.x, "z": at.y, "radius": int(p["radius"])})
-	return _zones.slice(_anchors.size())
+		if _gen >= GameFarmland.GEN:   # the farms that feed the towns: ground of the same sort
+			for id in laid:
+				var q := GameFarmland.parse(str(id))
+				if not q.is_empty():
+					var town := anchor(str(q["town"]))
+					_zones.append(GameFarmland.zone(str(id), str(town["name"]), str(town["biome"]), laid[id]))
+	return _zones.slice(_anchors.size()).filter(func(z): return str(z["type"]) == "plot")
 
 
 ## The plot beside a place, or {}.
@@ -335,7 +342,7 @@ static func plot(place_id: String) -> Dictionary:
 	return {}
 
 
-## Every piece of ground the land treats as an anchor's: the places and the plots.
+## Every piece of ground the land treats as an anchor's: the places, the plots and the home towns' farms (GameFarmland).
 static func zones() -> Array:
 	plots()
 	return _zones

@@ -35,6 +35,8 @@ var interior: Dictionary = {}      # the cells of the interior the heir is in (G
 var denizens: Array = []           # the creatures of the dungeon the heir is in (GameBehaviour agents with a key, room and boss flag), never saved
 var fight_foes: Array = []         # the dungeon creatures in the fight now on, for after_fight
 var standoff: Dictionary = {}      # the home's guards meeting a raid while the heir is there (GameHomeGuard; runtime only, never saved)
+var farm_seen: Dictionary = {}     # how the farms near the heir looked last (GameFarmland.follow); never saved
+var told_farms: Dictionary = {}    # the farms whose raiders the player has been told of (GameFarmland.news); never saved
 var fight_site: Dictionary = {}    # the landmark of the wilds whose guards are the fight now on ({} for none), for after_fight (GameWildsFights)
 var told_beset := {}               # the house's caravans whose trouble the heir has heard of, and the herd they last watched (GameTraffic): runtime only
 var watched_herd := -1
@@ -201,6 +203,9 @@ func place_line() -> String:
 		var site := GameWildsSites.hint(d, heir.x, heir.y)
 		if site != "":
 			return site if line == "" else "%s %s" % [line, site]
+		var farm := GameFarmland.hint(self)   # a farm that feeds a town
+		if farm != "":
+			return farm if line == "" else "%s %s" % [line, farm]
 		var tree := GameWoods.hint(d, heir.x, heir.y)   # the tree beside the heir, its wood and what fells it
 		if tree != "":
 			return tree if line == "" else "%s %s" % [line, tree]
@@ -944,12 +949,12 @@ func use() -> Dictionary:
 			log.append({"kind": "talk", "text": str(t["text"])})
 			return t
 		var stall := GameNightLife.stall_near(d, heir.x, heir.y)   # the day's market stall: its trader's panel
-		if not stall.is_empty():
+		if not stall.is_empty() and not _sign_nearer(stall):
 			var st := GameNightLife.stall_use(d, stall)
 			log.append({"kind": "site", "text": str(st["text"])})
 			return st
 		var mstall := GameTownLife.stall_near(d, heir.x, heir.y)   # a town's market day: its stalls in the square
-		if not mstall.is_empty():
+		if not mstall.is_empty() and not _sign_nearer(mstall):
 			var mt := GameTownLife.stall_use(mstall)
 			log.append({"kind": "site", "text": str(mt["text"])})
 			return mt
@@ -986,6 +991,9 @@ func use() -> Dictionary:
 				route = []
 				refresh()
 			return r
+		var farm := GameFarmland.use(self) if storey() == 0 else {}   # a farm that feeds a town: the farmer (FarmPanel), or the raiders on it
+		if not farm.is_empty():
+			return farm
 		if GameBoat.owned(d) and storey() == 0 and (GameBoat.aboard(d) or GameBoat.launch_tile(self) != GameBoat.NONE):   # the water's edge, or the water itself: the screen opens the boat's panel
 			var bl := GameBoat.text("panel_aboard" if GameBoat.aboard(d) else "panel_ashore", {"heir": d.heir.name, "ship": GameBoat.ship_name(d), "hull": GameBoat.hull_name(GameBoat.kind_of(d))})
 			log.append({"kind": "site", "text": bl})
@@ -1012,6 +1020,12 @@ func use() -> Dictionary:
 				log.append({"kind": "rest", "text": str(m)})
 			return {"ok": true, "text": str(msgs[0]) if not msgs.is_empty() else ""}
 	return {"ok": false, "text": GameBuild.text("nothing_to_use")}
+
+
+## Whether a signpost to read stands nearer the heir than a town's stall does: Use reads it then.
+func _sign_nearer(stall: Dictionary) -> bool:
+	var off := Vector2(float(int(stall["x"]) - heir.x), float(int(stall["z"]) - heir.y)).length()
+	return not GameRoads.post_near(d, heir_point().x, heir_point().y, minf(GameRoads.setting("read_reach"), off - 0.01)).is_empty()
 
 
 ## What stands at a point of the open world, for the screen to name when it is clicked: {kind, name}, or {} for bare ground. The
@@ -1048,6 +1062,8 @@ func name_at(fx: float, fz: float) -> Dictionary:
 		for lm in GameWildsSites.within(d, fx, fz, reach + 6.0):   # those who live at a ruin or a camp
 			for a in GameWildsFights.dwellers(d, lm, GameDay.hour(d)):
 				consider.call("creature", str(GameCombat.creature_def(str(a["id"])).get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), 0, {"uid": a["uid"], "site": str(lm["id"])})
+		for a in GameFarmland.agents(self):   # a farm's animals, or the raiders on it
+			consider.call("creature" if str(a["farm"]) == "raider" else "animal", str(GameCombat.creature_def(str(a["id"])).get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), 0, {"uid": a["uid"], "site": a["site"]})
 	for a in GameHomeGuard.raiders(self):   # those come to raid the home, or a town of the house's
 		consider.call("raider", str(GameHomeGuard.named(self, a)["name"]), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a), {"uid": str(a["uid"])})
 	for a in companions:
@@ -1305,6 +1321,12 @@ func step(ticks: int = 1) -> void:
 			if word != "":
 				log.append({"kind": "talk", "text": word})
 				drop_news.append({"text": word, "kind": "news", "bad": true})   # (the screen toasts it)
+		if tick % int(GameFarmland.setting("note_ticks")) == 0 and d.world_gen >= GameFarmland.GEN:
+			GameFarmland.follow(self)   # the fields follow the season, and show it when raiders come
+			var raid := GameFarmland.news(self)
+			if raid != "":
+				log.append({"kind": "talk", "text": raid})
+				drop_news.append({"text": raid, "kind": "news", "bad": true})
 		_take_drops()
 		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it
@@ -1324,7 +1346,7 @@ func step(ticks: int = 1) -> void:
 		GameTownAlarm.tick(self)   # a town's guards see one of them, and go for it; its people hurry indoors (a glance at a dictionary with none by a town)
 		if _contact() or GameAttack.tick(self):
 			return
-		if _landmark_approach():
+		if _landmark_approach() or GameFarmland.meet(self):
 			return
 		if not GameTownGuard.tick(self, GameBoat.aboard(d)):   # a host before a town of the house's while the heir is by: its watch goes out to meet it
 			GameHomeGuard.tick(self, GameBoat.aboard(d))   # a raid on the home while the heir is there: the guards go out to meet it
@@ -2055,6 +2077,7 @@ func landmark_dwellers() -> Array:
 	var me := heir_point()
 	for lm in GameWildsSites.within(d, me.x, me.y, float(GameWilds.setting("see_range"))):
 		out.append_array(GameWildsFights.dwellers(d, lm, GameDay.hour(d)))
+	out.append_array(GameFarmland.agents(self))   # a farm's animals, or the raiders on it
 	out.append_array(GameTraffic.agents(self))   # the season's herds going by, bandits round the house's caravan
 	return out
 
@@ -2119,6 +2142,9 @@ func _after_landmark_fight() -> void:
 	route = []
 	if site.has("caravan"):
 		GameTraffic.after_fight(self, site)
+		return
+	if site.has("farm"):
+		GameFarmland.after_fight(self, site)
 		return
 	if site.has("quest"):
 		GameQuestRoad.after_fight(self, site)

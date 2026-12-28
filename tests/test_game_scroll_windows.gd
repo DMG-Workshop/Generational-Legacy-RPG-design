@@ -566,6 +566,7 @@ func _travel_windows() -> void:
 	await _open("gate_panel.gd", {"sandbox": sb, "gate": GameGates.ids()[0]})
 	await _open("airship_panel.gd", {"sandbox": sb, "town": "kingshold"})
 	await _open("boat_panel.gd", {"sandbox": sb})
+	await _open("farm_panel.gd", {"farm": GameFarmland.make_id("hearthmere", "crops")}, "a farm")
 	await _open("room_panel.gd", {}, "the rooms guide")
 	for id in GameRooms.data()["rooms"]:
 		await _open("room_panel.gd", {"room": id}, "a room: " + id)

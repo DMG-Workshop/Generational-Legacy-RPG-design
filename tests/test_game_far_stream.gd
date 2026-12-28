@@ -213,7 +213,7 @@ func test_follow_keeps_ground() -> void:
 	var after := GameWorldGen.surface_chunks()
 	ok(after > 0 and after < before, "the chunks in the places' footprints went (%d of %d kept)" % [after, before])
 	var rects: Array = []
-	for p in GameFarPlaces.loaded_places():
+	for p in GameWorldGen.runtime_places():   # (the towns' farms too)
 		rects.append_array(GameWorldGen.place_footprint(p))
 	for r in GameWorldGen.runtime_roads():
 		rects.append(GameWorldGen.road_footprint(r))

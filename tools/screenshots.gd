@@ -120,6 +120,11 @@ const SHOTS := [
 	["autumn_25d", DESKTOP, false, "season1:world25d_homestead"],
 	["winter", DESKTOP, false, "season2:town"],
 	["winter_25d", DESKTOP, false, "season2:world25d"],
+	["farm", DESKTOP, false, "farm"],
+	["farm_25d", DESKTOP, false, "season1:world25d_farm"],
+	["farm_stock_25d", DESKTOP, false, "world25d_farm_stock"],
+	["farm_raid_25d", DESKTOP, false, "world25d_farm_raid"],
+	["farm_panel_phone", PHONE, true, "farm_panel"],
 	["gate_turned", DESKTOP, false, "turn1:world25d_gate"],
 	["river_turned", DESKTOP, false, "turn2:world25d_river"],
 	["night_turned", DESKTOP, false, "turn2:world25d_night"],
@@ -951,6 +956,12 @@ func _screen(what: String) -> void:
 				ke["stage"] = GameRanch.stage_at(ke, float(ke["age"]))
 				GameCreatureAllies.set_follow(d, int(ke["id"]), true)
 			await _open_world("boat25d")
+		"farm", "farm_stock", "farm_raid", "world25d_farm", "world25d_farm_stock", "world25d_farm_raid":   # a farm that feeds a town
+			await _open_world(what.trim_prefix("world25d_"))
+		"farm_panel":
+			await _open_world("farm")
+			app.current._open_used(GameFarmland.use(app.current.sb))
+			await _frames(4)
 		"boat_dock", "world25d_boat_dock", "boat_ferry", "boat_panel":   # (look-only) the ferry's landing stage at Brinehaven's harbour, the ferryman's panel, and the boat's with its voyages
 			await _open_world(what.trim_prefix("world25d_"))
 		"sea_life", "world25d_sea_life", "sea_fight", "world25d_sea_fight":   # (look-only) the cutter with the creatures of the sea round her (GameSeaLife), and a fight with three of them on her deck
@@ -1654,6 +1665,13 @@ func _open_world(what: String) -> void:
 					if str(lm["kind"]) == "farm" and Vector2(float(lm["x"]) - float(ga["x"]), float(lm["z"]) - float(ga["z"])).length() < best:
 						best = Vector2(float(lm["x"]) - float(ga["x"]), float(lm["z"]) - float(ga["z"])).length()
 						spot = Vector2i(int(lm["x"]) + 2, int(lm["z"]) + 1)
+	if what.begins_with("farm"):   # a farm outside Hearthmere (GameFarmland): its crops, its stock, or raiders on it
+		var kind := "stock" if what.ends_with("stock") else "crops"
+		var farm := GameFarmland.get_farm(d, GameFarmland.make_id("hearthmere", kind))
+		if what.ends_with("raid"):
+			while not GameFarmland.raided(d, str(farm["id"])) or str(d.world.season()["id"]) != "summer":
+				d.world.year += 0.25
+		spot = Vector2i(int(farm["x"]) - 1, int(farm["z"]) + 1)
 	if what == "airship" or what == "airship25d":   # (look-only) the family's airship at the mooring mast of Hearthmere (a skiff from above, a galleon in 2.5D)
 		d.airship = {"kind": "skiff" if what == "airship" else "galleon", "name": "Lark", "moored": "hearthmere"}
 		spot = GameAirship.arrival("hearthmere") + Vector2i(-3, 3)

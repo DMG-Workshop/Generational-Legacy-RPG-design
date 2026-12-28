@@ -99,7 +99,7 @@
     "house": {"door": "cot_door_low", "rows": [["cot_peak_l", "cot_peak_m", "cot_peak_r"], ["cot_roof_l", "cot_roof_m", "cot_roof_r"], ["cot_win", "cot_door_up", "cot_win"], ["cot_wall", "cot_door_low", "cot_wall"]], "walls": 2, "side": "cot_wall", "roof": "cot_roof_m", "row_tiles": 0.75, "depth": 1.5, "front": 0.2},
     "standing": {"boulder": 0.8, "cairn": 1.0, "crystal": 1.0, "fallen_log": 0.6, "fern": 0.7, "haystack": 1.2, "mushrooms": 0.5,
       "reeds": 0.9, "scarecrow": 1.6, "standing_stone": 1.6, "fae_stone": 1.4, "ruin_wall": 1.5, "shrine": 1.6, "well": 1.3,
-      "tent_red": 1.5, "tent_green": 1.5, "tent_blue": 1.5, "wagon": 1.5, "crate": 0.7, "hedge": 1.0, "wheat": 0.7,
+      "tent_red": 1.5, "tent_green": 1.5, "tent_blue": 1.5, "wagon": 1.5, "crate": 0.7, "hedge": 1.0, "wheat": 0.7, "farm_fence": 0.8, "farm_young": 0.35, "farm_green": 0.6,
       "fishing_post": 1.2, "banner": 2.0, "herb_grove": 0.9, "merchant": 1.6, "hermit": 1.6, "signpost": 1.3, "wisp": 0.8,
       "lair": 1.6, "cave": 1.6, "driftwood": 0.5, "old_bones": 0.5, "campfire": 0.8, "wreck": 1.2}
   },

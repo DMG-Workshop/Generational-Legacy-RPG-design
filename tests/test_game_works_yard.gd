@@ -39,6 +39,8 @@ func _house(seed_value: int = 7, town_gen: int = -1) -> GameDynasty:
 		d.town_gen = town_gen
 		d.world_gen = 0
 		d.far_gen = 0
+	else:
+		d.world_gen = 2   # (the land these ruins were chosen on)
 	GameWorldGen.sync(d)
 	GameTownPlan.use(d.seed_value, d.town_gen)
 	d.pending_event = {}

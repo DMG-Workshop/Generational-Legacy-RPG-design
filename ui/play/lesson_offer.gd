@@ -124,16 +124,16 @@ func _place() -> void:
 	size = Vector2(custom_minimum_size.x, 0)
 	var sz := Vector2(custom_minimum_size.x, get_combined_minimum_size().y)
 	var area := Rect2(UiSettings.insets.position, UiSettings.room(self))
-	var m := 12.0
-	var l := area.position.x + m
-	var r := area.end.x - sz.x - m
-	var t := area.position.y + m
-	var b := area.end.y - sz.y - m
 	var mid_y := area.position.y + (area.size.y - sz.y) * 0.5
 	var mid_x := area.position.x + (area.size.x - sz.x) * 0.5
 	var spots: Array = []
-	for p in [Vector2(r, b), Vector2(r, t), Vector2(l, b), Vector2(l, t), Vector2(r, mid_y), Vector2(l, mid_y), Vector2(mid_x, b), Vector2(mid_x, t)]:
-		spots.append(Rect2(p, sz))
+	for m in [12.0, 4.0]:   # (hard by the edge where that is what it takes: under the result of a long fight)
+		var l: float = area.position.x + m
+		var r: float = area.end.x - sz.x - m
+		var t: float = area.position.y + m
+		var b: float = area.end.y - sz.y - m
+		for p in [Vector2(r, b), Vector2(r, t), Vector2(l, b), Vector2(l, t), Vector2(r, mid_y), Vector2(l, mid_y), Vector2(mid_x, b), Vector2(mid_x, t)]:
+			spots.append(Rect2(p, sz))
 	var i := FreeSpot.first_free(spots, FreeSpot.button_rects(top, [self]))
 	_show(i >= 0)
 	if i >= 0:

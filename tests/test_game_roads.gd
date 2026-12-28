@@ -114,8 +114,10 @@ func test_land_unchanged() -> void:
 func test_clear_ways() -> void:
 	var seen := [Vector2i(299, 189), Vector2i(275, 197), Vector2i(270, 198)]   # (the oaks seen on the trails near Hearthmere, seed 77)
 	for sd in [77, 7, 12]:
+		ok(GameWorldGen.WORLD_GEN >= GameRoads.CLEAR_GEN, "a new game clears its roads")
 		var d := _fresh(sd)
-		ok(d.world_gen >= GameRoads.CLEAR_GEN, "a new game clears its roads")
+		d.world_gen = GameRoads.CLEAR_GEN   # (the generation that cleared them, beside the one before on the same land)
+		GameWorldGen.sync(d)
 		var roads: Array = []
 		var grown: Array = []
 		var blocked := 0
@@ -300,7 +302,7 @@ func test_use() -> void:
 	var acts := s.thing_actions(named)
 	ok(acts.size() == 2 and str(acts[0]["id"]) == "use", "and the menu offers to go and read it")
 	var r := s.use()
-	ok(bool(r["ok"]) and str(r["text"]) == GameRoads.read(p), "Use beside it reads it")
+	ok(bool(r["ok"]) and str(r["text"]) == GameRoads.read(p), "Use beside it reads it (%s)" % [r])
 	ok(str(s.log[-1]["text"]) == GameRoads.read(p), "and the journal keeps the words")
 	s.heir = Vector2i(5, 5)
 	ok(s.name_at(5.5, 5.5).is_empty() or str(s.name_at(5.5, 5.5).get("kind", "")) != "sign", "far from any post there is none to name")

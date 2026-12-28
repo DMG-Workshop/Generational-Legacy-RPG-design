@@ -18,11 +18,13 @@ const FIRST_PLANS := {5: 1554432082, 1234: 1955961087, 77: 1641745562}
 # And over a new game's home map, the places, land and water laid out from the seed (world generation 1) and the towns too: taken when it was
 # made. Regenerate (only for a change to how the home map is laid out) from this suite's "SEEDED DIGEST" lines.
 const SEEDED := {5: 1626242179, 1234: 254420955, 77: 877889192}
-# The same with world generation 2 (a new game's: nothing stands on the roads).
+# The same with world generation 2 (the saves from before the towns stood apart: nothing stands on the roads).
 const SEEDED_CLEAR := {5: 852651179, 1234: 223775957, 77: 71273369}
 # PLANNED, SEEDED and SEEDED_CLEAR hold for the towns of town_gen 2 and 3; these are the same three with those of town_gen 4 (more towns
 # square), taken when it came in ("DIGESTS 4" lines).
 const TOWNS_4 := {5: [2107671674, 462155577, 1836048225], 1234: [281315912, 1925663399, 1895018401], 77: [1787626957, 320251272, 1661119097]}
+# And a new game's (world generation 3: the towns set well apart, each with its farms), "APART DIGEST" lines.
+const APART := {5: 545735851, 1234: 524086759, 77: 1062273321}
 
 var fails := 0
 var checks := 0
@@ -120,12 +122,15 @@ func test_locked() -> void:
 		print("SEEDED DIGEST ", sd, " ", seeded)
 		ok(seeded == int(SEEDED[sd]), "seed %d, laid out from the seed (places, land and towns): every answer of the places is what the index gave when it was made (%d)" % [sd, seeded])
 	for sd in SEEDED_CLEAR:
-		var cleared := _home_digest(sd, 9, 3, GameWorldGen.WORLD_GEN)
+		var cleared := _home_digest(sd, 9, 3, 2)
 		print("SEEDED_CLEAR DIGEST ", sd, " ", cleared)
 		ok(cleared == int(SEEDED_CLEAR[sd]), "seed %d, world generation 2 (nothing on the roads): every answer of the places is what it was when the roads were cleared (%d)" % [sd, cleared])
 	for sd in TOWNS_4:
-		var now := [_home_digest(sd, 9, GameTownPlan.CURRENT), _home_digest(sd, 9, GameTownPlan.CURRENT, 1), _home_digest(sd, 9, GameTownPlan.CURRENT, GameWorldGen.WORLD_GEN)]
+		var now := [_home_digest(sd, 9, GameTownPlan.CURRENT), _home_digest(sd, 9, GameTownPlan.CURRENT, 1), _home_digest(sd, 9, GameTownPlan.CURRENT, 2)]
 		print("DIGESTS 4 ", sd, " ", now)
+		var apart := _home_digest(sd, 9, GameTownPlan.CURRENT, 3)
+		print("APART DIGEST ", sd, " ", apart)
+		ok(apart == int(APART[sd]), "seed %d, world generation 3 (the towns well apart, with their farms): every answer of the places is what it was when it came in (%d)" % [sd, apart])
 		ok(now == TOWNS_4[sd], "seed %d, with the towns of town generation 4: every answer of the places is what it was when it came in (%s)" % [sd, str(now)])
 	GameTownPlan.use(5, 0)
 

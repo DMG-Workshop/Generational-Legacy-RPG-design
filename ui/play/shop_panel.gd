@@ -135,7 +135,14 @@ func _tab_name(t: String) -> String:
 
 
 func _tab_note(t: String) -> String:
-	return str(GameShops.def(t)["note"]) if GameShops.is_shop(t) else str(TAB_NOTES[t])
+	if not GameShops.is_shop(t):
+		return str(TAB_NOTES[t])
+	var goods := {"item": [], "material": []}
+	for e in GameShops.stock(dynasty, t):
+		if goods.has(str(e["kind"])):
+			(goods[str(e["kind"])] as Array).append(str(e["id"]))
+	var farms := GameFarmland.shop_note(dynasty, goods["item"], goods["material"])   # what the town's farms make of the prices here
+	return str(GameShops.def(t)["note"]) if farms == "" else "%s %s" % [GameShops.def(t)["note"], farms]
 
 
 func _show(t: String) -> void:
