@@ -166,6 +166,9 @@ static func tooltip(d: GameDynasty, id: String) -> String:
 	var worn := GameWear.line(d, id)   # its condition ("" for what does not wear)
 	if worn != "":
 		base += "\n" + worn
+	var set_in := GameGems.line(d.heir, id) if d != null else ""
+	if set_in != "":
+		base += "\n" + set_in
 	var cmp := compare_text(d, id) if d != null else ""
 	return base if cmp == "" else base + "\n" + cmp
 
@@ -176,7 +179,7 @@ static func tooltip(d: GameDynasty, id: String) -> String:
 ## not unique and not a bag.
 static func is_junk(d: GameDynasty, id: String) -> bool:
 	var def := GameItems.item_def(id)
-	if def.is_empty() or bool(def.get("unique", false)) or GameBags.is_bag(id) or id not in d.heir.inventory:
+	if def.is_empty() or d.heir.gems.has(id) or bool(def.get("unique", false)) or GameBags.is_bag(id) or id not in d.heir.inventory:
 		return false
 	if GameItems.slot_of(id) not in GameItems.SLOTS:
 		return false

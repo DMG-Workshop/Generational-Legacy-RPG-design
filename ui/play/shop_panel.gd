@@ -3,6 +3,7 @@ extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
 const PanelSkin := preload("res://ui/play/panel_skin.gd")
+const ItemIcon := preload("res://ui/play/item_icon.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 
 const TAB_NAMES := {"forge": "Forge", "store": "Store", "temple": "Temple", "black_market": "Black Market", "gear": "Gear"}
@@ -33,6 +34,7 @@ var tab_note: Label
 var scroll: ScrollContainer
 var rows: VBoxContainer
 var side: VBoxContainer
+var gem_pick: String = ""       # the piece chosen for gem work (GameGems)
 var ench_pick: String = ""      # the made piece chosen on an enchanting shop's tab (GameEnchant)
 var confirm_sell: String = ""   # a unique item waiting for a second click before it is sold
 var confirm_drop: String = ""   # a piece of gear waiting for a second click before it is left behind
@@ -178,6 +180,8 @@ func _rebuild() -> void:
 				if tab == "forge":
 					_build_mend()
 				_build_wares(tab)
+				if tab == "forge":
+					_build_gems("forge")
 	_build_side()
 	_restore_scroll.call_deferred(keep)
 
@@ -282,6 +286,66 @@ func _build_mend() -> void:
 		rows.add_child(_service_row(GameItems.item_name(iid), sub, GameWear.line(dynasty, iid), "%sg" % GameText.num(cost), Kit.bad() if GameWear.is_bad(dynasty.heir, iid) else Kit.TEXT, sub, b, _afford(cost)))
 
 
+## Gem work (GameGems): a piece is chosen, then its gems are taken out or those of the pack set in it. A gem-cutter or jeweller also cuts raw
+## stones and joins gems. A forge shows nothing while the heir carries no gem and has none set.
+func _build_gems(shop: String) -> void:
+	var h := dynasty.heir
+	var cutter := GameGems.is_cutter(shop)
+	var stones := GameGems.carried(dynasty)
+	if not cutter and stones.is_empty() and h.gems.is_empty():
+		return
+	rows.add_child(_section(GameGems.text("head")))
+	rows.add_child(_wrap(Kit.label(GameGems.text("about"), 14, Kit.dim())))
+	if cutter:
+		_build_cutting(shop, stones)
+	var pcs := GameGems.pieces(dynasty)
+	if pcs.is_empty():
+		rows.add_child(Kit.label(GameGems.text("no_gear", {"h": h.name}), 15, Kit.dim()))
+		return
+	if gem_pick not in pcs:
+		gem_pick = str(pcs[0])
+	for p in pcs:
+		var pid: String = p
+		var chosen := pid == gem_pick
+		var pb := Kit.button(GameGems.text("btn_chosen" if chosen else "btn_choose"), func(): gem_pick = pid; _rebuild(), Vector2(96, 34))
+		pb.name = "GemPick"
+		pb.disabled = chosen
+		rows.add_child(_service_row(GameItems.item_name(pid), GameGems.text("worn" if pid in h.equipment.values() else "carried"), GameGems.line(h, pid), "", Kit.ACCENT if chosen else Kit.TEXT, "", pb))
+		if chosen:
+			for g in GameGems.in_piece(h, pid):
+				_gem_row(str(g), "btn_take", "GemTake", GameGems.fee(dynasty, str(g), "take_share"), GameGems.why_not_take(dynasty, shop, pid, str(g)), func(): _act(str(GameGems.take_out(dynasty, shop, pid, str(g))["text"])))
+			if stones.is_empty():
+				rows.add_child(Kit.label(GameGems.text("no_gems", {"h": h.name}), 14, Kit.dim()))
+			for g in stones:
+				_gem_row(str(g), "btn_set", "GemSet", GameGems.fee(dynasty, str(g), "set_share"), GameGems.why_not_set(dynasty, shop, pid, str(g)), func(): _act(str(GameGems.set_gem(dynasty, shop, pid, str(g))["text"])))
+
+
+func _build_cutting(shop: String, stones: Array) -> void:
+	for m in GameGems.raw(dynasty):
+		var mat: String = m
+		var item := str(GameGems.kind(mat)["item"])
+		_gem_row(item, "btn_cut", "GemCut", GameGems.cut_fee(dynasty, mat), GameGems.why_not_cut(dynasty, shop, mat), func(): _act(str(GameGems.cut(dynasty, shop, mat)["text"])),
+			"%s: %s" % [GameGems.text("cut_head"), GameMaterials.name_of(mat)], GameGems.text("cut_note", {"n": GameCraft.have(dynasty, mat)}))
+	for g in stones:
+		var gid: String = g
+		var made := GameGems.next_id(gid)
+		var held := dynasty.heir.inventory.count(gid)
+		if made == "" or held < 2:
+			continue
+		_gem_row(gid, "btn_combine", "GemJoin", GameGems.fee(dynasty, made, "combine_share"), GameGems.why_not_combine(dynasty, shop, gid), func(): _act(str(GameGems.combine(dynasty, shop, gid)["text"])),
+			"%s: %s" % [GameGems.text("combine_head"), GameItems.item_name(gid)], GameGems.text("combine_note", {"n": int(GameGems.setting("combine")), "have": held, "next": GameItems.item_name(made)}))
+
+
+func _gem_row(gem: String, btn: String, id: String, cost: int, why: String, on: Callable, title: String = "", sub: String = "") -> void:
+	var b := Kit.button(GameGems.text(btn), on, Vector2(96, 34))
+	b.name = id
+	b.disabled = why != ""
+	b.tooltip_text = why
+	var n := dynasty.heir.inventory.count(gem)
+	var head := title if title != "" else GameItems.item_name(gem) + ("  x%d" % n if n > 1 and id == "GemSet" else "")
+	rows.add_child(_service_row(head, sub if sub != "" else why, GameItems.describe_effects(GameGems.effects(gem)), "%sg" % GameText.num(cost), ItemIcon.color_of(gem), "", b, _afford(cost)))
+
+
 ## One of the new shops: what is on its shelves today, its services, and what it buys from the pack and the stores.
 func _build_shop(shop: String) -> void:
 	var h := dynasty.heir
@@ -322,6 +386,8 @@ func _build_shop(shop: String) -> void:
 		_build_casting(shop)
 	if not GameEnchant.row(shop).is_empty():
 		_build_enchant(shop)
+	if GameGems.is_cutter(shop):
+		_build_gems(shop)
 	if shop in GameWoods.setting("saw_shops"):
 		_build_saw()
 	if not GameAirship.row(shop).is_empty():
@@ -711,9 +777,12 @@ func _item_row(id: String, price_text: String, buttons: Array, slot_title: Strin
 	var cond := GameWear.short(dynasty, id) if tab == "gear" or GameWear.wear_of(dynasty.heir, id) > 0 else ""   # ("" for what the heir does not have)
 	if cond != "":
 		sub = "%s  -  %s" % [cond.left(1).to_upper() + cond.substr(1), sub]
+	var set_in := GameGems.line(dynasty.heir, id) if tab == "gear" else ""
+	if set_in != "":
+		sub = "%s  -  %s" % [set_in, sub]
 	var effects := _effects_rich(def.get("effects", []))
 	if (def.get("effects", []) as Array).is_empty() and def.has("note"):
-		effects.text = str(def["note"])
+		effects.text = GameItems.describe(id)
 	return _row(title, Color(TIER_COLORS[tier]), sub, effects, price_text, buttons, "%s\n%s" % [def.get("name", id), def.get("description", "")], price_color)
 
 

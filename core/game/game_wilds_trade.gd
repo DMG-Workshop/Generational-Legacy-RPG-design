@@ -165,7 +165,7 @@ static func sell(d: GameDynasty, lm: Dictionary, id: String) -> String:
 	vals["price"] = price
 	d.heir.inventory.erase(id)
 	d.heir.gold += price
-	var line := GameWilds.text("sold", vals)
+	var line := GameItems._with(GameGems.let_go(d.heir, id), GameWilds.text("sold", vals))
 	d._say(line)
 	return line
 

@@ -332,6 +332,7 @@ static func search_dead(d: GameDynasty) -> Array:
 	var lines := GameFinding.search_dead(d)
 	lines.append_array(after_search(d, foes))
 	lines.append_array(GameCraft.after_search(d, foes))   # and what the dead are made of
+	lines.append_array(GameGems.after_search(d, foes))
 	return lines
 
 
@@ -370,6 +371,7 @@ static func after_legend(d: GameDynasty, result: String, enemies: Array) -> Arra
 		var ir := RandomNumberGenerator.new()
 		ir.seed = hash([d.seed_value, "loot_legend", id])
 		out.append(_give(d, roll_item(ir, d.gen, float(setting("source_boost")["legend"]) * GameSubclass.perk(d.heir, "rarity_mult"))))
+		out.append(GameGems.after_legend(d, id))
 	return out
 
 

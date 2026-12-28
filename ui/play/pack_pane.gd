@@ -84,7 +84,7 @@ func _items() -> Array:
 
 func signature() -> String:
 	var h := dynasty.heir
-	return "%s|%s|%s|%s|%d|%s|%d" % [str(h.gear_wear), str(h.inventory), str(h.bags), _picked, int(GameCarry.carried(h) * 10.0), str(h.equipment), h.gold if bag == "" else 0]
+	return "%s|%s|%s|%s|%s|%d|%s|%d" % [str(h.gems), str(h.gear_wear), str(h.inventory), str(h.bags), _picked, int(GameCarry.carried(h) * 10.0), str(h.equipment), h.gold if bag == "" else 0]
 
 
 func refresh() -> void:

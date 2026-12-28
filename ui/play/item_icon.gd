@@ -35,6 +35,8 @@ static func color_of(id: String) -> Color:
 	var base: Array = data()["default_color"]
 	if data().get("item_color", {}).has(id):   # a colour of its own (the fish)
 		base = data()["item_color"][id]
+	elif str(GameItems.item_def(id).get("kind", "")) == "gem" and data().get("material_color", {}).has(GameItems.material_of(id)):   # a gem is known by its colour
+		base = data()["material_color"][GameItems.material_of(id)]
 	else:
 		for t in GameMaterials.tags_of(GameItems.material_of(id)):
 			if data()["tag_colors"].has(str(t)):

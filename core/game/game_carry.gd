@@ -107,7 +107,7 @@ static func drop(d: GameDynasty, id: String) -> String:
 	if not GameItems.owns(h, id):
 		h.tainted_gear.erase(id)
 	GameWear.forget(h, id)
-	return text("dropped", {"h": h.name, "name": GameItems.item_name(id)})
+	return GameItems._with(GameGems.let_go(h, id), text("dropped", {"h": h.name, "name": GameItems.item_name(id)}))
 
 
 ## A find that does not fit is sold where it lies: the gold and the line to tell. {} when it fits.

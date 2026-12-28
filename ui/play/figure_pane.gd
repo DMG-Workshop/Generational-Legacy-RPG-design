@@ -31,7 +31,7 @@ func _ready() -> void:
 
 func signature() -> String:
 	var h := dynasty.heir
-	return "%s|%s|%s|%d|%d|%d|%d" % [str(h.gear_wear), str(h.equipment), str(h.inventory.size()), h.level, h.hp, h.mp, int(GameCarry.carried(h) * 10.0)]
+	return "%s|%s|%s|%s|%d|%d|%d|%d" % [str(h.gems), str(h.gear_wear), str(h.equipment), str(h.inventory.size()), h.level, h.hp, h.mp, int(GameCarry.carried(h) * 10.0)]
 
 
 func refresh() -> void:
@@ -81,6 +81,8 @@ func _build() -> void:
 		var nm := Kit.label(GameItems.item_name(worn) if worn != "" else "Nothing worn", 13, Kit.TEXT if worn != "" else Kit.dim())
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if worn != "" and h.gems.has(worn):   # what is set in it, under its name
+			nm.text += "\n" + GameMessages.text("life", "list_comma").join(GameGems.in_piece(h, worn).map(func(g): return GameItems.item_name(str(g))))
 		if GameWear.line(dynasty, worn) != "":   # its condition under its name, red once it is badly worn
 			var bad := GameWear.is_bad(h, worn)
 			var names := VBoxContainer.new()

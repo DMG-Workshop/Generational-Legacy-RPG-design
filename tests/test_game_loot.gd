@@ -317,7 +317,9 @@ func test_legend() -> void:
 	var d := dyn()
 	d.slain_bosses["dragon"] = d.gen
 	var lines := GameLoot.after_legend(d, "victory", [{"id": "dragon", "boss": true, "name": "Dragon"}])
-	ok(lines.size() == 1 and d.heir.inventory.size() == 1 and d.flags.has("legend_loot_dragon"), "a slain legend leaves one thing: %s" % str(lines))
+	var made: Array = d.heir.inventory.filter(func(x): return GameLoot.is_generated(str(x)))
+	var gems: Array = d.heir.inventory.filter(func(x): return GameGems.is_gem(str(x)))
+	ok(lines.size() == 2 and made.size() == 1 and gems.size() == 1 and d.heir.inventory.size() == 2 and d.flags.has("legend_loot_dragon"), "a slain legend leaves one made thing and one gem: %s" % str(lines))
 	ok(GameLoot.after_legend(d, "victory", [{"id": "dragon", "boss": true}]).is_empty(), "once per legend")
 	var f := dyn()
 	ok(GameLoot.after_legend(f, "defeat", [{"id": "dragon", "boss": true}]).is_empty() and GameLoot.after_legend(f, "victory", [{"id": "slime", "boss": false}]).is_empty(), "not on a defeat, and not for a plain foe")

@@ -831,6 +831,7 @@ static func part_with(d: GameDynasty, g: Dictionary) -> void:
 			if not GameItems.owns(h, id):
 				h.tainted_gear.erase(id)
 			GameWear.forget(h, id)
+			GameGems.let_go(h, id)
 		"goods":
 			_dict(d, "market")["goods"] = 0
 

@@ -4,7 +4,8 @@
     "dark_magic_power": "dark power", "max_hp": "max HP", "max_mp": "max MP", "defense": "defense", "luck": "crit",
     "reflexes": "dodge", "fire_resistance": "fire resistance", "xp_gain": "XP", "healing_power": "healing",
     "persuasion": "persuasion", "stealth": "escape", "work_gold": "work pay",
-    "craft_quality": "craftsmanship"
+    "craft_quality": "craftsmanship", "accuracy": "to hit", "skill_damage": "skill and spell damage",
+    "crit_damage": "crit damage", "mp_regen": "max MP each turn", "resist": "resistance to ailments"
   },
   "items": [
     {"id": "iron_sword", "name": "Iron Sword", "slot": "weapon", "tier": 1, "material": "iron", "weight": 3.5, "shop": "forge", "price": 50, "description": "Plain, honest steel's poorer cousin.", "effects": [{"stat": "melee_damage", "value": 0.1}]},
