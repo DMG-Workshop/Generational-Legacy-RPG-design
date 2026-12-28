@@ -43,7 +43,7 @@ On the Actions tab, open **Build and release**, press **Run workflow**, and when
 
 These APKs are **debug-signed**: fine for installing on your own phone, not for the Play Store (a signed release build is item 9 on the roadmap list).
 
-Android installs an update over an installed app only when both are signed with the same key. Unless you give the workflow a key, each build makes a one-off key for itself, so a new APK will not install over an older one: **uninstall the old one first** (its saved games go with it). To keep one key for every build, store a keystore in the repository secrets once:
+Android installs an update over an installed app only when both are signed with the same key. Unless you give the workflow a key, each build makes a one-off key for itself, so a new APK will not install over an older one: **uninstall the old one first**. That takes the game's own saves with it, so the game keeps copies: each time it is left, every house is written to `Documents/Generations` (`ui/play/save_copies.gd`; an iron-man house has none), and **Import from file** on the title's save slots brings one back after the new install. (Not yet tried on a phone.) The preset's `retain_data_on_uninstall` stays off on purpose: kept data belongs to the old key, and an APK signed with another would then not install at all. To keep one key for every build, store a keystore in the repository secrets once:
 
 ```bash
 keytool -genkeypair -keystore game.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000

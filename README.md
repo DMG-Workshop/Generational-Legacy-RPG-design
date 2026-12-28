@@ -18,7 +18,8 @@ Play one heir's full life, then continue as their child while your old character
 - **Feats:** martial techniques bought with feat points earned at level milestones and readied in a few slots, changed only in a town or right after a rest: cleaves, charges, stuns and rallies that cost no MP but wait out a cooldown, and tricks of the ground such as a rockslide in the mountains or caltrops that keep biting
 - **First-heir tips:** a short tip above the actions names what to do next (hunt, train, rest when hurt, found a family, retire) and marks its button; a tip on the succession screen follows. Skip them any time, or turn them on and off under Menu
 - **Auto-battle:** a switch beside Hunt (and in every battle) that lets hunts fight themselves turn by turn with the autopilot's choices, one hunt after another, until the player presses Stop, takes over, or the heir's health runs low
-- **Dig & Build:** Terraria-style exploration with persistent structures that decay across generations
+- **An open world:** walk, ride, sail or fly over a world far wider than one life can cross, in 2.5D or from above; walled towns with people who work, sleep, talk and ask for help; dungeons, mines, weather, seasons and night
+- **Dig & build:** raise a homestead with rooms of use, farm and breed creatures, rebuild ruins into towns, and rule a kingdom with its own market, watch and allies
 - **Data-Driven:** All content (traits, classes, jobs, creatures) in JSON; logic independent of rendering
 
 ## Getting Started
@@ -46,13 +47,11 @@ Play one heir's full life, then continue as their child while your old character
 
 The game's code is `core/game/` (the rules) and `ui/play/` (the screens). See CLAUDE.md.
 
-## Play the Test Game
-
-A self-contained playable slice (lineage, fate, echoes, heirlooms, turn-based battles, save/load).
+## Play it
 
 1. Open the project in Godot 4.x once (so it registers the script classes), then press **F5**.
    Or from a terminal: `godot --path .`
-2. Found a dynasty (class + bloodline + optional seed), then each ~2-year action: hunt, train, work, rest, found a family.
+2. Found a dynasty (class, people, bloodline and an optional seed). The game opens in the open world; the menu (Escape) leads to the family's panels and to the text game, where an heir lives a year or two at a time.
 3. When an heir dies, choose which child carries the legacy. Traits pass on, go dormant, mutate and conflict; failures at Fate milestones shape the next heir.
 
 Code: `core/game/` (logic, no rendering), `ui/play/` (screens), data in `data/classes`, `data/creatures`, `data/game`, `data/traits`, `data/spells`, `data/feats` and `data/combat` (statuses, elements, formations and packs).
@@ -80,7 +79,7 @@ the files are attached to it. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Development Roadmap
 
-The text game's queue is done: feats, battle diseases, a whole-game bug hunt, skill trees, mobile Android and iOS support (apart from testing on a real device), and party-command battles. What is left, and the sandbox that follows the text game, are in `docs/ROADMAP.md`.
+What is built and what is left is in `docs/ROADMAP.md`. Nobody has yet recorded a test on a real phone.
 
 ## Design Principles
 
@@ -102,12 +101,12 @@ Read `docs/GDD.md` for the complete design. It covers:
 
 ## Contributing
 
-This is a solo project scaffolding. Work through one roadmap phase at a time. Build and test each system before the next depends on it.
+This is a solo project. Work through one item of the roadmap at a time, with its tests; `CLAUDE.md` has the rules of the code.
 
 ## License
 
-MIT (to be added)
+Copyright (c) 2026 DMG Workshop. **All rights reserved**: the code and content may not be reused without permission (`LICENSE`). What it is made with has its own: the Godot Engine (MIT) and the Silkscreen font (SIL Open Font License 1.1, `assets/fonts/`). The game shows both, and every part of the engine, under **About > Licences**.
 
 ---
 
-**Status:** Early development | **Started:** Oct 2026
+**Status:** In development, playable | **Started:** Oct 2026

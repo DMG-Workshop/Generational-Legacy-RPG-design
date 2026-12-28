@@ -138,6 +138,7 @@ var ghosts := {}                # figure key -> its see-through copy, drawn over
 var build_budget := -1          # most chunks one sync may build (0: no limit; -1: the data's, after the first view)
 var builds := 0                 # chunks built so far (tests)
 var waiting := 0                # chunks the last sync wanted but left for later
+var opening_ms := 0.0   # over 0 while the world opens behind its loading screen: the screen's own chunks too are built bit by bit, this long a frame
 var staged := false             # the screen's view: the chunks on the screen first and at once, the rest over the next frames (_stream_staged)
 var first_built := 0            # chunks on the screen the last staged sync had to build at once
 var org := Vector2i.ZERO        # the render origin (whole tiles, RenderOrigin): everything is drawn at world - org, so float32 stays fine far from (0, 0); (0, 0) over the home
@@ -1196,6 +1197,11 @@ func _stream_staged(want: Array, mid: Vector2i) -> void:
 		var built := chunks.has(c)
 		if not built or _dirty.has(c):
 			if on_screen.has(c):
+				if opening_ms > 0.0 and first_built > 0 and Time.get_ticks_usec() - t0 >= int(opening_ms * 1000.0):
+					waiting = want.size() - chunks.size()   # (behind the loading screen: the next frame goes on)
+					return
+				if opening_ms > 0.0:
+					chunk_tiles(c, -1)   # (whole at once: nobody sees it bare, so it is not built twice)
 				_build(c)
 				first_built += 1
 				if not bool((chunks[c] as Node3D).get_meta("lite", false)):
@@ -1316,10 +1322,17 @@ func finish() -> void:
 
 ## Whether every chunk the screen shows is built whole (none missing or `lite`).
 func screen_whole() -> bool:
-	for c in screen_chunks(float(setting("first_depth"))):
-		if not chunks.has(c) or bool((chunks[c] as Node3D).get_meta("lite", false)):
-			return false
-	return true
+	return screen_share() >= 1.0
+
+
+## How much of what the screen shows is built, 0 to 1: a chunk without its detail counts for half.
+func screen_share() -> float:
+	var seen := screen_chunks(float(setting("first_depth")))
+	var have := 0.0
+	for c in seen:
+		if chunks.has(c):
+			have += 0.5 if bool((chunks[c] as Node3D).get_meta("lite", false)) else 1.0
+	return have / maxf(1.0, float(seen.size()))
 
 
 ## Whether every wanted chunk is built whole (none missing, none `lite`, none waiting to be built again).

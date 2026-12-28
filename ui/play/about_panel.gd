@@ -4,6 +4,7 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const SkinScreen := preload("res://ui/play/skin_screen.gd")
+const LicencesPanel := preload("res://ui/play/licences_panel.gd")
 const MenuKit := preload("res://ui/play/menu_kit.gd")
 
 
@@ -45,4 +46,10 @@ func _ready() -> void:
 		var l := Kit.label(GameProduct.fill(str(line)), 14, Kit.dim())
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(l)
+	v.add_child(Kit.label("Credits", 17, Kit.ACCENT))
+	for line in MenuKit.data()["about"]["credits"]:
+		var l := Kit.label(GameProduct.fill(str(line)), 14, Kit.TEXT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(l)
+	v.add_child(Kit.button("Licences", func(): add_child(LicencesPanel.new()), Vector2(140, 36)))
 	v.add_child(Kit.label("Settings: %s" % UiSettings.path.get_base_dir(), 13, Kit.dim()))

@@ -2,6 +2,8 @@
 
 Oct 2, 2026 · @Dennis the Leprechaun
 
+> This is the design the game started from, kept as its compass. What was built went further in places: the saga runs 999,999 generations in Ages of 1,100, and the world is seen from above or in 2.5D with fights on a side-view stage. `docs/ROADMAP.md` says what is built.
+
 ## Vision and Core Premise
 
 The player lives one family's life across 999 generations in a high-magic fantasy world: you play a full life, have children, then continue as one of your kids while your old character becomes an NPC parent. Every choice ripples forward through traits, curses, wealth, reputation, and the world itself.

@@ -21,6 +21,8 @@ const BattleView := preload("res://ui/play/battle_view.gd")
 const SuccessionScreen := preload("res://ui/play/succession_screen.gd")
 const DeathPanel := preload("res://ui/play/death_panel.gd")
 const EndingScreen := preload("res://ui/play/ending_screen.gd")
+const SaveCopies := preload("res://ui/play/save_copies.gd")
+const WorldOpening := preload("res://ui/play/world_opening.gd")
 const SandboxScreen := preload("res://ui/play/sandbox_screen.gd")
 const Toast := preload("res://ui/play/toast.gd")
 const SaveIcon := preload("res://ui/play/save_icon.gd")
@@ -30,6 +32,8 @@ var save_icon: Control   # the "Saved" icon (watches the dynasty in use)
 
 var dynasty: GameDynasty
 var slot := 1   # the save slot in use (GameSaves); GameDynasty.save_path is its file
+var stage_opening := false   # the open world opens behind a loading screen (main.gd; never in a test, which wants it at once)
+var opening_world: Control = null   # that loading screen while it is up (WorldOpening)
 var boot_in_world := false   # set by main.gd for the real game: launch straight into the open world when a house is saved (see _ready)
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
@@ -154,6 +158,12 @@ func _swap(screen: Control) -> void:
 	current = screen
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(screen)
+	if opening_world != null and is_instance_valid(opening_world):
+		if opening_world.screen == screen:
+			frame.move_child(opening_world, -1)   # (the loading screen stays over the world it is making)
+		else:
+			opening_world.queue_free()   # (another screen came first)
+			opening_world = null
 	place_report.call_deferred()
 
 
@@ -211,7 +221,17 @@ func set_open_world_first(on: bool) -> void:
 
 
 ## The open world (roadmap items 39 and 51): the sandbox screen over the life. Its Menu (Escape) opens the family's screens as popups over the map; "The text screen" returns to the state's screen.
-func show_sandbox() -> void:
+## In the real game (`stage_opening`) a loading screen stands over it while its towns, land and first view are made (WorldOpening); `at_once`,
+## and in every test, it is made whole before this returns.
+func show_sandbox(at_once: bool = false) -> void:
+	if opening_world != null and is_instance_valid(opening_world) and not at_once:
+		return   # (it is on its way)
+	if stage_opening and not at_once and GameFarPlaces.threaded():
+		opening_world = WorldOpening.new()
+		opening_world.app = self
+		opening_world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		frame.add_child(opening_world)
+		return
 	var s := SandboxScreen.new()
 	s.app = self
 	_swap(s)
@@ -488,6 +508,13 @@ func set_tutorial(on: bool) -> void:
 
 
 ## The menu's Goal arrow: whether the arrow, the goal line and the map's marker show.
+func set_save_copies(on: bool) -> void:
+	SaveCopies.set_on(on)
+	if on:
+		SaveCopies.keep()
+	_relayout()
+
+
 func set_goal(on: bool) -> void:
 	UiSettings.set_goal(on)
 	_relayout()
@@ -507,7 +534,7 @@ func _relayout(menu: bool = true, paused: bool = true) -> void:
 	# rebuilt at the new size.
 	if current is SandboxScreen:   # the open world: rebuilt at the new size, paused, with the options on top
 		current._save()
-		show_sandbox()
+		show_sandbox(true)
 		if paused:
 			current.open_pause()
 		if menu:
@@ -541,6 +568,7 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			autosave()
+			SaveCopies.keep()   # (Android: outside the game's folder, where an uninstall leaves them)
 			GameSessionMark.end(session_mark_path())   # from here the system may kill the app without a word: that is not a crash
 		NOTIFICATION_APPLICATION_RESUMED:
 			GameSessionMark.begin(session_mark_path())

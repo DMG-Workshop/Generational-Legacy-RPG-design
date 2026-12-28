@@ -6,6 +6,7 @@ extends Control
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const Clipboard := preload("res://ui/play/clipboard.gd")
+const SaveCopies := preload("res://ui/play/save_copies.gd")
 const FilePicker := preload("res://ui/play/file_picker.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 const WindowMode := preload("res://ui/play/window_mode.gd")
@@ -275,6 +276,15 @@ func _ready() -> void:
 				note.text = "Saved to %s." % path if r["ok"] else r["error"] + " Copy backup works too."), Vector2(0, 40))
 		export.disabled = no_export != ""
 		pg_save.add_child(export)
+		if SaveCopies.available():
+			pg_save.add_child(Kit.label("Copies in Documents", 17, Kit.ACCENT))
+			var crow := HBoxContainer.new()
+			crow.name = "SaveCopiesRow"
+			crow.add_theme_constant_override("separation", 8)
+			pg_save.add_child(crow)
+			_choice(crow, "On", SaveCopies.on(), func(): app.set_save_copies(true))
+			_choice(crow, "Off", not SaveCopies.on(), func(): app.set_save_copies(false))
+			pg_save.add_child(_why(SaveCopies.line()))
 		if no_export != "":   # an iron-man house: the reason the two buttons are shut
 			pg_save.add_child(_why(no_export))
 		pg_save.add_child(Kit.button("Title screen", func(): app.show_title(), Vector2(0, 40)))

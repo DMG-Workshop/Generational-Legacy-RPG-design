@@ -1,3 +1,5 @@
+> **History only.** This file describes the first prototype (its engine, screens and 488 tests), which the game in `core/game/` and `ui/play/` has since replaced. Nothing below says what the game does now. For that see `docs/ROADMAP.md` (what is built and what is left), `CLAUDE.md` (how it is put together) and `TESTING.md` (the tests).
+
 # Generations — Development Progress
 
 **Status:** Phase 6 (Progression & Item Systems) in progress. **Core engine complete, dialogue and consequence systems complete, animations and polish added, UI foundations solid, economy systems implemented, procedural legendary item generator complete.**

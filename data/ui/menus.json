@@ -80,12 +80,22 @@
     "empty": "empty",
     "damaged": "damaged"
   },
+  "opening": {
+    "title": "The world opens",
+    "land_chunks": 1,
+    "steps": {"shores": "The rivers find the sea.", "towns": "The towns are laid out.", "land": "The land takes shape.", "people": "The people wake.", "view": "The roads are drawn."}
+  },
   "about": {
     "title": "About",
     "lines": [
       "{name}: live a life, die, and your heir carries the house on.",
-      "Made with Godot 4. Pixel font: Silkscreen.",
       "Saves and settings stay on this device; nothing is sent anywhere."
+    ],
+    "credits": [
+      "A game by {company}. Copyright (c) 2026 {company}. All rights reserved.",
+      "Pictures, sounds and music are drawn and played by the game itself.",
+      "Godot Engine: Juan Linietsky, Ariel Manzur and the Godot Engine contributors (MIT licence).",
+      "Silkscreen, the pixel font: Jason Kottke and the Silkscreen Project Authors (SIL Open Font License 1.1)."
     ]
   },
   "confirm": {

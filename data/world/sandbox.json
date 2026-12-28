@@ -104,7 +104,8 @@
     "night_dim": 0.45,
     "trip_warm_tiles": 96,
     "trip_cells": 12,
-    "trip_cells_far": 30
+    "trip_cells_far": 30,
+    "opening_ms": 80
   },
   "colors": {
     "water": [0.12, 0.27, 0.42],
