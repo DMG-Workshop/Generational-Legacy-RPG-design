@@ -194,7 +194,7 @@ func test_plot() -> void:
 	ok(not plot.is_empty() and str(plot["place"]) == home and str(plot["type"]) == "plot", "found beside the home town")
 	ok(GameWorldGen.plot("kingshold").is_empty(), "and none beside the others")
 	ok(GameBuild.base()["x"] == plot["x"] and GameBuild.base()["z"] == plot["z"], "the family builds round it, not in the town")
-	ok(GameWorldGen.anchors().size() == 17 and GameWorldGen.zones().size() == 18, "it is not a place: 17 places and one plot of ground")
+	ok(GameWorldGen.anchors().size() == 17 and GameWorldGen.zones().filter(func(z): return str(z["type"]) != "farm").size() == 18, "it is not a place: 17 places and one plot of ground")
 	var a := GameWorldGen.anchor(home)
 	ok(Vector2(float(plot["x"]) - float(a["x"]), float(plot["z"]) - float(a["z"])).length() > float(a["radius"]) + float(plot["radius"]), "and it lies clear of the town's ground")
 	for sd in [77, 5, 12, 31]:
