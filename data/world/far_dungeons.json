@@ -1,5 +1,5 @@
 {
- "note": "The dungeons of the far world (core/game/game_far_dungeons.gd, checked by tools/check_data.gd). Every dungeon GameFarPlaces puts in a block is a real one: `likes` says which of the six authored dungeons it takes its look, rooms, contents and loot from (a weight for each word its name can end in, times those of its land in `lands` and of the word its name starts with in `firsts`; 1 where nothing is said); `floors` how many floors, by weight. `danger` is what the level of its creatures is multiplied by on its first floor: from `near` at the edge of the home map to `far` at `reach` tiles from it (rising fast at first: `curve`), a keyed `spread` either way, held between `least` and `most`; each floor down adds `level_per_floor`, and no floor goes past `bottom_most`. `ranks` turns the danger of the last floor into words, easiest first: `up_to` that much, the chests' `lift` in floors (dungeon_floors.json tier_every), the best chest tier (`tier_most`), what the guardian leaves (`guardian`), and how much likelier the rare is (`rarity`). `beasts` is the share of a floor's creatures that come from the land round it. `titles`, `lairs` and `features` are what a far dungeon says instead of its model's own. The legends, keys, locks, captives and unique things of the six stay theirs alone.",
+ "note": "The dungeons of the far world (core/game/game_far_dungeons.gd, checked by tools/check_data.gd). Every dungeon GameFarPlaces puts in a block is a real one: `likes` says which of the six authored dungeons it takes its look, rooms, contents and loot from (a weight for each word its name can end in, times those of its land in `lands` and of the word its name starts with in `firsts`; 1 where nothing is said); `floors` how many floors, by weight. `danger` is what the level of its creatures is multiplied by on its first floor: from `near` at the edge of the home map to `far` at `reach` tiles from it (rising fast at first: `curve`), a keyed `spread` either way, held between `least` and `most`; each floor down adds `level_per_floor`, and no floor goes past `bottom_most`. `ranks` turns the danger of the last floor into words, easiest first: `up_to` that much, the chests' `lift` in floors (dungeon_floors.json tier_every), the best chest tier (`tier_most`), what the guardian leaves (`guardian`), and how much likelier the rare is (`rarity`). `beasts` is the share of a floor's creatures that come from the land round it. `titles`, `lairs` and `features` are what a far dungeon says instead of its model's own. The legends, keys, locks, captives and unique things of the six stay theirs alone; a far dungeon has its own. Each rank's `fight` is its guardian's: `hp`, `atk` and `def` times those of an ordinary creature of its lair in this Age, `guards` lesser creatures beside it at `guard_level` times its level, `pay` times the reward, and the `patterns` and `phases` of elites.json; `captive` is the loot tier a freed captive gives there and `treasure` how likely its guardian holds a one-of-a-kind treasure (data/items/relics.json). `captives`: the `share` of dungeons that hold one, the `rooms` (roles) they are kept in, best first, who they can be in each land, and how many blocks round the dungeon their home town is looked for in. `locks`: the `share` with a locked room (always a dead end added to a floor, so nothing the heir must reach is ever behind it), how many floors `apart` the key may lie, how likely a `treasure` is in it, and what each model calls its rooms, doors and keys. `deep` opens the dungeons of a land to creatures its open ground does not have in that part of the Age. `kept_max` bounds the captives freed and the treasures taken that a family remembers, of each; past it no more are met.",
  "settings": {
   "reach": 40000,
   "curve": 0.5,
@@ -13,7 +13,8 @@
   "beasts": 0.35,
   "sight": 9,
   "hint": 3,
-  "marks_max": 800
+  "marks_max": 800,
+  "kept_max": 200
  },
  "floors": {
   "1": 12,
@@ -33,7 +34,27 @@
    "lift": 0,
    "tier_most": "fine",
    "guardian": "fine",
-   "rarity": 0.9
+   "rarity": 0.9,
+   "fight": {
+    "hp": 2.4,
+    "atk": 1.18,
+    "def": 1.0,
+    "guards": 0,
+    "guard_level": 1.0,
+    "pay": 1.2,
+    "patterns": [
+     "heavy"
+    ],
+    "phases": [
+     {
+      "at": 0.4,
+      "atk": 1.1
+     }
+    ],
+    "epithet": "Keeper of the last floor"
+   },
+   "captive": "fine",
+   "treasure": 0
   },
   {
    "id": "fair",
@@ -42,7 +63,27 @@
    "lift": 0,
    "tier_most": "rich",
    "guardian": "rich",
-   "rarity": 1.0
+   "rarity": 1.0,
+   "fight": {
+    "hp": 2.3,
+    "atk": 1.18,
+    "def": 1.0,
+    "guards": 0,
+    "guard_level": 1.0,
+    "pay": 1.4,
+    "patterns": [
+     "heavy"
+    ],
+    "phases": [
+     {
+      "at": 0.4,
+      "atk": 1.15
+     }
+    ],
+    "epithet": "Keeper of the last floor"
+   },
+   "captive": "fine",
+   "treasure": 0
   },
   {
    "id": "hard",
@@ -51,7 +92,31 @@
    "lift": 1,
    "tier_most": "rich",
    "guardian": "rich",
-   "rarity": 1.2
+   "rarity": 1.2,
+   "fight": {
+    "hp": 2.0,
+    "atk": 0.95,
+    "def": 1.0,
+    "guards": 1,
+    "guard_level": 1.0,
+    "pay": 1.7,
+    "patterns": [
+     "heavy"
+    ],
+    "phases": [
+     {
+      "at": 0.6,
+      "pattern": "brace"
+     },
+     {
+      "at": 0.3,
+      "atk": 1.2
+     }
+    ],
+    "epithet": "Dread keeper of the last floor"
+   },
+   "captive": "rich",
+   "treasure": 0.12
   },
   {
    "id": "grim",
@@ -60,7 +125,31 @@
    "lift": 2,
    "tier_most": "hoard",
    "guardian": "hoard",
-   "rarity": 1.4
+   "rarity": 1.4,
+   "fight": {
+    "hp": 2.1,
+    "atk": 1.0,
+    "def": 1.0,
+    "guards": 1,
+    "guard_level": 1.0,
+    "pay": 2.0,
+    "patterns": [
+     "heavy"
+    ],
+    "phases": [
+     {
+      "at": 0.6,
+      "pattern": "sweep"
+     },
+     {
+      "at": 0.3,
+      "atk": 1.2
+     }
+    ],
+    "epithet": "Dread keeper of the last floor"
+   },
+   "captive": "rich",
+   "treasure": 0.18
   },
   {
    "id": "deadly",
@@ -69,7 +158,32 @@
    "lift": 3,
    "tier_most": "hoard",
    "guardian": "hoard",
-   "rarity": 1.7
+   "rarity": 1.7,
+   "fight": {
+    "hp": 2.0,
+    "atk": 0.94,
+    "def": 1.0,
+    "guards": 2,
+    "guard_level": 1.0,
+    "pay": 2.5,
+    "patterns": [
+     "heavy",
+     "sweep"
+    ],
+    "phases": [
+     {
+      "at": 0.65,
+      "pattern": "ward"
+     },
+     {
+      "at": 0.3,
+      "atk": 1.25
+     }
+    ],
+    "epithet": "Terror of the last floor"
+   },
+   "captive": "hoard",
+   "treasure": 0.3
   }
  ],
  "likes": {
@@ -284,6 +398,286 @@
   "hint_door": "{name}: {floors}, {word} for {h}. Use to go in.",
   "hint_near": "{name}: {floors}, {word} for {h}.",
   "found": "{h} finds the door of {name}: {floors}, {word}.",
-  "card": "A dungeon of {floors}, {word} for {h}."
+  "card": "A dungeon of {floors}, {word} for {h}.",
+  "captive_name": "{first} {trade}",
+  "captive_home": "{who} sets out for home in {town}.",
+  "captive_lost": "{who} knows the way home from here.",
+  "captive_marks": "{who} marks {town} on the family's map.",
+  "captive_tells": "\"They keep a treasure here: {name}. It is {where}.\"",
+  "tells_vault": "behind the {door}",
+  "tells_guardian": "with the one who holds the last floor",
+  "locked": "The {door} is locked. It wants the {key}, which is {where}.",
+  "key_here": "somewhere on this floor",
+  "key_floor": "somewhere on floor {n}",
+  "treasure": "{h} finds {name}. There is no other like it."
+ },
+ "captives": {
+  "share": 0.3,
+  "rooms": [
+   "prison",
+   "guard_room",
+   "barracks",
+   "nest",
+   "crypt",
+   "armoury",
+   "forge",
+   "cistern",
+   "shrine"
+  ],
+  "races": {
+   "human": 10,
+   "dwarf": 3,
+   "elf": 3,
+   "halfling": 3,
+   "gnome": 2,
+   "half_elf": 2,
+   "half_orc": 1,
+   "orc": 1
+  },
+  "colors": [
+   "#a05a3a",
+   "#5a7a3a",
+   "#4a7a8a",
+   "#8a6a9a",
+   "#9a8a4a",
+   "#6a6a7a",
+   "#8a4a4a",
+   "#3a6a5a"
+  ],
+  "home_blocks": 2,
+  "who": {
+   "plains": [
+    {
+     "trade": "the shepherd",
+     "class": "druid",
+     "greet": "\"They took me with my flock. The flock went first.\""
+    },
+    {
+     "trade": "the carter",
+     "class": "warrior",
+     "greet": "\"My cart was on the road at dusk. I should have stopped sooner.\""
+    },
+    {
+     "trade": "the miller",
+     "class": "cleric",
+     "greet": "\"I counted forty meals since the light. Not good ones.\""
+    }
+   ],
+   "forest": [
+    {
+     "trade": "the forester",
+     "class": "ranger",
+     "greet": "\"I know every tree up there, and I walked into the one hole.\""
+    },
+    {
+     "trade": "the charcoal burner",
+     "class": "warrior",
+     "greet": "\"Is my fire still smoking? I never got to cover it.\""
+    },
+    {
+     "trade": "the herb gatherer",
+     "class": "druid",
+     "greet": "\"I only came for the moss by the door.\""
+    }
+   ],
+   "hills": [
+    {
+     "trade": "the goatherd",
+     "class": "ranger",
+     "greet": "\"One goat strayed in here. I went after it. Stupid goat.\""
+    },
+    {
+     "trade": "the quarryman",
+     "class": "warrior",
+     "greet": "\"I have cut stone all my life. I could not cut this chain.\""
+    },
+    {
+     "trade": "the peddler",
+     "class": "rogue",
+     "greet": "\"They have my pack. I will not ask for it back.\""
+    }
+   ],
+   "mountains": [
+    {
+     "trade": "the pathfinder",
+     "class": "ranger",
+     "greet": "\"I lead folk over the passes. This time I led myself wrong.\""
+    },
+    {
+     "trade": "the prospector",
+     "class": "warrior",
+     "greet": "\"I was looking for silver. I found the owners.\""
+    },
+    {
+     "trade": "the hermit",
+     "class": "monk",
+     "greet": "\"I wanted quiet. Not this much.\""
+    }
+   ],
+   "swamp": [
+    {
+     "trade": "the eel catcher",
+     "class": "rogue",
+     "greet": "\"My boat is tied up outside, if it has not sunk.\""
+    },
+    {
+     "trade": "the reed cutter",
+     "class": "druid",
+     "greet": "\"The water rose, and I came in here to keep dry.\""
+    },
+    {
+     "trade": "the bog priest",
+     "class": "cleric",
+     "greet": "\"I kept a light for the lost. Then I was one.\""
+    }
+   ],
+   "tundra": [
+    {
+     "trade": "the trapper",
+     "class": "ranger",
+     "greet": "\"I came in out of the storm. It was warmer outside.\""
+    },
+    {
+     "trade": "the sledge driver",
+     "class": "warrior",
+     "greet": "\"Did my dogs get home? Tell me they got home.\""
+    },
+    {
+     "trade": "the bone carver",
+     "class": "mage",
+     "greet": "\"They let me live for my hands. I carved them nothing good.\""
+    }
+   ],
+   "coast": [
+    {
+     "trade": "the fisher",
+     "class": "rogue",
+     "greet": "\"A wave put me on the rocks, and something carried me in.\""
+    },
+    {
+     "trade": "the lamp keeper",
+     "class": "cleric",
+     "greet": "\"My lamp has been dark for days. Ships are out there.\""
+    },
+    {
+     "trade": "the salt boiler",
+     "class": "warrior",
+     "greet": "\"I can still smell the sea. It kept me going.\""
+    }
+   ],
+   "volcanic": [
+    {
+     "trade": "the glass smith",
+     "class": "mage",
+     "greet": "\"I came for black sand. They wanted a smith.\""
+    },
+    {
+     "trade": "the sulphur digger",
+     "class": "warrior",
+     "greet": "\"You get used to the smell. Not to the teeth.\""
+    },
+    {
+     "trade": "the ash priest",
+     "class": "cleric",
+     "greet": "\"I prayed for the mountain to sleep. Something else woke.\""
+    }
+   ]
+  }
+ },
+ "locks": {
+  "share": 0.35,
+  "apart": 2,
+  "treasure": 0.25,
+  "size": [
+   4,
+   4
+  ],
+  "tries": 60,
+  "like": {
+   "goblin_warrens": {
+    "rooms": [
+     "The Boss's Stash",
+     "Locked Den"
+    ],
+    "doors": [
+     "door of stolen planks",
+     "iron-bound den door"
+    ],
+    "keys": [
+     "Bent key",
+     "Greasy key"
+    ]
+   },
+   "hollow_barrow": {
+    "rooms": [
+     "Sealed Vault",
+     "Grave-Goods Room"
+    ],
+    "doors": [
+     "sealed grave door",
+     "bone-set door"
+    ],
+    "keys": [
+     "Bone key",
+     "Grave key"
+    ]
+   },
+   "emberpeak": {
+    "rooms": [
+     "Cooled Vault",
+     "Smith's Strongroom"
+    ],
+    "doors": [
+     "heat-warped iron door",
+     "blackened strongroom door"
+    ],
+    "keys": [
+     "Slag key",
+     "Scorched key"
+    ]
+   },
+   "sunken_temple": {
+    "rooms": [
+     "Dry Reliquary",
+     "Tithe Room"
+    ],
+    "doors": [
+     "coral-crusted door",
+     "green bronze door"
+    ],
+    "keys": [
+     "Tide key",
+     "Barnacled key"
+    ]
+   },
+   "deepstone_halls": {
+    "rooms": [
+     "Counting House",
+     "Steward's Vault"
+    ],
+    "doors": [
+     "runed stone door",
+     "banded vault door"
+    ],
+    "keys": [
+     "Runed key",
+     "Steward's key"
+    ]
+   },
+   "the_rift": {
+    "rooms": [
+     "Folded Room",
+     "Glass Vault"
+    ],
+    "doors": [
+     "door of black glass",
+     "door with no hinges"
+    ],
+    "keys": [
+     "Shard key",
+     "Key that hums"
+    ]
+   }
+  }
  }
 }

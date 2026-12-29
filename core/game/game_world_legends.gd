@@ -452,10 +452,14 @@ static func dress(d: GameDynasty, foe: Dictionary, one: Dictionary) -> void:
 
 ## The phases of a champion, by what its foe carries ([] for a lesser one).
 static func phases(champion: String) -> Array:
+	if champion.begins_with(GameFarDungeons.MARK):   # (the guardian of a far dungeon, by its rank)
+		return GameFarDungeons.phases(champion)
 	return minor(champion).get("phases", [])
 
 
 static func epithet(champion: String) -> String:
+	if champion.begins_with(GameFarDungeons.MARK):
+		return GameFarDungeons.epithet(champion)
 	return str(minor(champion).get("epithet", text("lesser_epithet")))
 
 

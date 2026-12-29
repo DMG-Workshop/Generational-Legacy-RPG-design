@@ -776,7 +776,7 @@ func start_champion(creature_id: String, level: int, lair: Dictionary) -> GameBa
 		return null
 	var foe := _make_enemy(GameWorldLegends.champion_def(c, str(lair["rank"])), 1.0, 1.0, maxi(1, level))
 	GameWorldLegends.dress(self, foe, lair)
-	var fight := _begin_battle([foe], "hunt")
+	var fight := _begin_battle([foe] + GameFarDungeons.arm(self, foe, lair), "hunt")   # (the guardian of a far dungeon: harder, and not alone)
 	fight.variety = true
 	return fight
 

@@ -961,6 +961,9 @@ func use() -> Dictionary:
 				if u.has("opened"):   # a door unlocked: it can be walked through now
 					var oc: Vector2i = u["opened"]
 					interior[GameInterior.key(oc.x, oc.y)] = "door"
+				if u.has("cleared"):   # a captive freed, who leaves
+					var cc: Vector2i = u["cleared"]
+					interior[GameInterior.key(cc.x, cc.y)] = "floor"
 				for c in u["dirty"]:
 					dirty.append(c)
 				if str(thing["type"]) == "lock" and not bool(u["ok"]) and GameFieldSpells.spell_for(d, "break") != "":
@@ -2237,7 +2240,7 @@ func _spawn_denizens(id: String) -> Array:
 		var a := GameBehaviour.new_agent(next_uid, str(h["creature"]), float(h["x"]) + 0.5, float(h["z"]) + 0.5)
 		a["key"] = str(h["key"])
 		a["room"] = str(h["room"])
-		a["boss"] = bool(h["boss"]) or bool(h.get("guardian", false))   # (a guardian is left to the heir, and fights alone, as a legend is)
+		a["boss"] = bool(h["boss"]) or bool(h.get("guardian", false))   # (a guardian is left to the heir, as a legend is; those who fight beside it are its lair's: GameFarDungeons.arm)
 		if h.has("guardian"):
 			a["guardian"] = true
 		next_uid += 1
@@ -2365,7 +2368,7 @@ func _after_dungeon_fight() -> void:
 			if guards:
 				log.append({"kind": "dungeon", "text": GameDungeonFloors.text("guardian_falls", {"foe": str(a["guardian_name"]), "place": GameSpaces.space(space)["name"]})})
 			var got := GameDungeonLoot.roll_guardian(d, place, str(a["key"])) if guards else GameDungeonLoot.roll_drop(d, place, str(a["key"]), str(a["id"]), bool(a["boss"]))
-			for line in GameDungeonLoot.give(d, got):
+			for line in GameDungeonLoot.give(d, got) + (GameFarFinds.take(d, place, "guardian") if guards else []):
 				log.append({"kind": "dungeon", "text": str(line)})
 	else:
 		for a in foes:

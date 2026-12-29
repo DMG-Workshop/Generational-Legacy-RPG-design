@@ -1,0 +1,424 @@
+{
+ "note": "One-of-a-kind treasures of the far dungeons (core/game/game_relics.gd, checked by tools/check_data.gd). There is no list of them: a treasure is built from its own id, `relic:<form>:<material>:<first>+<last>:<trait>:<place first>+<place last>:<tier>`, out of loot.json's forms, materials.json's materials and the words and traits here, so a save holds nothing but the id. Which one lies in a dungeon is from the world's seed and the place alone; its tier is the highest the world has open when it is taken. `budget` is what its bonuses add up to by slot and tier, `main` the share of it that is the form's own and the rest the trait's, and `most` the most of one stat by tier: never more than the best unique things of items.json give at that tier. `traits`: the words after the name, the models (the six dungeons) whose far kin may hold it, its share of each stat, a line of its story, and its look: a `glow` for a weapon, a `cape` for armour. `metals`, `woods` and `leathers` give a material its finish of gear.json. `never_of`: materials too humble for one.",
+ "settings": {
+  "main": 0.7,
+  "price": [
+   120,
+   230,
+   450,
+   900
+  ],
+  "rarity": "epic",
+  "budget": {
+   "weapon": [
+    0.17,
+    0.24,
+    0.33,
+    0.54
+   ],
+   "armor": [
+    0.13,
+    0.24,
+    0.37,
+    0.6
+   ],
+   "trinket": [
+    0.1,
+    0.18,
+    0.28,
+    0.4
+   ]
+  },
+  "most": {
+   "melee_damage": [
+    0.13,
+    0.24,
+    0.29,
+    0.47
+   ],
+   "element_power": [
+    0.09,
+    0.13,
+    0.28,
+    0.43
+   ],
+   "dark_magic_power": [
+    0.08,
+    0.14,
+    0.28,
+    0.33
+   ],
+   "defense": [
+    0.09,
+    0.19,
+    0.28,
+    0.38
+   ],
+   "max_hp": [
+    0.06,
+    0.11,
+    0.12,
+    0.24
+   ],
+   "max_mp": [
+    0.07,
+    0.14,
+    0.2,
+    0.2
+   ],
+   "luck": [
+    0.04,
+    0.06,
+    0.07,
+    0.08
+   ],
+   "reflexes": [
+    0.02,
+    0.04,
+    0.055,
+    0.06
+   ],
+   "strength": [
+    0.02,
+    0.035,
+    0.04,
+    0.04
+   ],
+   "healing_power": [
+    0.05,
+    0.11,
+    0.12,
+    0.19
+   ],
+   "persuasion": [
+    0.04,
+    0.07,
+    0.1,
+    0.28
+   ],
+   "xp_gain": [
+    0.03,
+    0.05,
+    0.07,
+    0.14
+   ],
+   "fire_resistance": [
+    0.06,
+    0.1,
+    0.2,
+    0.38
+   ],
+   "stealth": [
+    0.03,
+    0.045,
+    0.05,
+    0.05
+   ]
+  },
+  "never_of": [
+   "herb",
+   "venom",
+   "glass"
+  ]
+ },
+ "forms": [
+  "sword",
+  "dagger",
+  "mace",
+  "warhammer",
+  "bow",
+  "staff",
+  "wand",
+  "mail",
+  "plate",
+  "leathers",
+  "robe",
+  "scale",
+  "ring",
+  "amulet",
+  "charm",
+  "brooch"
+ ],
+ "first": [
+  "Grey",
+  "Ash",
+  "Night",
+  "Gloom",
+  "Iron",
+  "Thorn",
+  "Raven",
+  "Frost",
+  "Ember",
+  "Dusk",
+  "Bone",
+  "Salt",
+  "Storm",
+  "Hollow",
+  "Bitter",
+  "Long",
+  "Crow",
+  "Rust",
+  "Moon",
+  "Star",
+  "Wolf",
+  "Grave",
+  "Silver",
+  "Oath",
+  "Rain",
+  "Winter",
+  "Shadow",
+  "Bright",
+  "Stone",
+  "Cinder",
+  "Moss",
+  "Tide"
+ ],
+ "last": {
+  "weapon": [
+   "bite",
+   "fang",
+   "song",
+   "reaper",
+   "kiss",
+   "edge",
+   "whisper",
+   "caller",
+   "breaker",
+   "bane",
+   "talon",
+   "sorrow",
+   "spite",
+   "tongue",
+   "brand",
+   "light"
+  ],
+  "armor": [
+   "ward",
+   "hide",
+   "shell",
+   "mantle",
+   "shroud",
+   "wall",
+   "guard",
+   "skin",
+   "coat",
+   "weave",
+   "bark",
+   "keep"
+  ],
+  "trinket": [
+   "eye",
+   "tear",
+   "heart",
+   "promise",
+   "knot",
+   "spark",
+   "seal",
+   "drop",
+   "star",
+   "coin",
+   "tooth",
+   "bell"
+  ]
+ },
+ "finish": {
+  "metal": {
+   "iron": "iron",
+   "steel": "steel",
+   "copper": "rust",
+   "silver": "steel",
+   "gold": "sun",
+   "mithril": "mithril",
+   "starmetal": "sun",
+   "dragonscale": "dragon",
+   "bone": "barrow",
+   "relic": "barrow"
+  },
+  "wood": {
+   "oak": "oak",
+   "yew": "yew",
+   "crystal": "pale"
+  },
+  "leather": {
+   "leather": "brown"
+  }
+ },
+ "traits": [
+  {
+   "id": "kings",
+   "name": "of the Buried King",
+   "like": [
+    "hollow_barrow",
+    "deepstone_halls"
+   ],
+   "effects": {
+    "persuasion": 0.6,
+    "max_hp": 0.4
+   },
+   "story": "It was laid in the ground with someone who meant to keep it.",
+   "glow": "#e8d890",
+   "cape": "#4a4a6a"
+  },
+  {
+   "id": "grave",
+   "name": "of the Open Grave",
+   "like": [
+    "hollow_barrow",
+    "sunken_temple"
+   ],
+   "effects": {
+    "dark_magic_power": 1.0
+   },
+   "story": "It is never quite warm, even by the fire.",
+   "glow": "#a8e0a0",
+   "cape": "#34403a"
+  },
+  {
+   "id": "thief",
+   "name": "of Nine Owners",
+   "like": [
+    "goblin_warrens",
+    "hollow_barrow"
+   ],
+   "effects": {
+    "luck": 0.6,
+    "stealth": 0.4
+   },
+   "story": "Eight names are scratched out on the back of it.",
+   "glow": "#f0d870",
+   "cape": "#4a3a2a"
+  },
+  {
+   "id": "chief",
+   "name": "of the Loud Chief",
+   "like": [
+    "goblin_warrens"
+   ],
+   "effects": {
+    "strength": 0.4,
+    "max_hp": 0.6
+   },
+   "story": "It has teeth marks. Whose, nobody will say.",
+   "glow": "#c8e070",
+   "cape": "#5a6a2a"
+  },
+  {
+   "id": "coals",
+   "name": "of Banked Coals",
+   "like": [
+    "emberpeak"
+   ],
+   "effects": {
+    "fire_resistance": 0.7,
+    "element_power": 0.3
+   },
+   "story": "Snow does not settle on it.",
+   "glow": "#ff9a4a",
+   "cape": "#8a3218"
+  },
+  {
+   "id": "forge",
+   "name": "of the Last Forging",
+   "like": [
+    "emberpeak",
+    "deepstone_halls"
+   ],
+   "effects": {
+    "defense": 0.5,
+    "strength": 0.5
+   },
+   "story": "The smith who made it broke the hammer after.",
+   "glow": "#ffc070",
+   "cape": "#6a3a2a"
+  },
+  {
+   "id": "tide",
+   "name": "of the Slow Tide",
+   "like": [
+    "sunken_temple"
+   ],
+   "effects": {
+    "healing_power": 0.6,
+    "max_mp": 0.4
+   },
+   "story": "Held to the ear, it sounds of deep water.",
+   "glow": "#70d0e0",
+   "cape": "#2a5a6a"
+  },
+  {
+   "id": "drowned",
+   "name": "of the Drowned Choir",
+   "like": [
+    "sunken_temple",
+    "the_rift"
+   ],
+   "effects": {
+    "max_mp": 1.0
+   },
+   "story": "It hums one note, very low, when it rains.",
+   "glow": "#90c8ff",
+   "cape": "#2a3a6a"
+  },
+  {
+   "id": "rune",
+   "name": "of the Ninth Rune",
+   "like": [
+    "deepstone_halls"
+   ],
+   "effects": {
+    "defense": 0.4,
+    "xp_gain": 0.6
+   },
+   "story": "Eight runes can be read. The ninth looks back.",
+   "glow": "#80e0f0",
+   "cape": "#3a4a6a"
+  },
+  {
+   "id": "steward",
+   "name": "of the Patient Steward",
+   "like": [
+    "deepstone_halls",
+    "goblin_warrens"
+   ],
+   "effects": {
+    "max_hp": 1.0
+   },
+   "story": "It was oiled every morning for a hundred years after the hall fell.",
+   "glow": "#d8d0b0",
+   "cape": "#5a5040"
+  },
+  {
+   "id": "tear",
+   "name": "of the Far Side",
+   "like": [
+    "the_rift"
+   ],
+   "effects": {
+    "element_power": 0.6,
+    "reflexes": 0.4
+   },
+   "story": "Its shadow is a moment late.",
+   "glow": "#c090ff",
+   "cape": "#4a2a6a"
+  },
+  {
+   "id": "unsaid",
+   "name": "of the Unsaid Name",
+   "like": [
+    "the_rift",
+    "hollow_barrow"
+   ],
+   "effects": {
+    "xp_gain": 0.6,
+    "luck": 0.4
+   },
+   "story": "Whoever holds it is sure they have held it before.",
+   "glow": "#e0b0e8",
+   "cape": "#3a2a4a"
+  }
+ ],
+ "text": {
+  "name": "{word}, {form} {trait}",
+  "description": "From the {place}. {story}"
+ }
+}

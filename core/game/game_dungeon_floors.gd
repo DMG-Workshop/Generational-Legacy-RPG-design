@@ -133,6 +133,22 @@ static func plan(place: String, n: int) -> Dictionary:
 		return _plans[ck]
 	if _plans.size() > 600:
 		_plans = {}
+	if not GameFarDungeons.is_far(place):
+		return _lay_out(place, n, ck)
+	# a far dungeon's: where its stairs stand is kept with the plan, found before anything of its own (GameFarFinds) is on the floor
+	var space := space_of(place, n)
+	GameFarFinds.begin()
+	var p := _lay_out(place, n, ck)
+	GameDungeonArt.forget(space)
+	p["stairs"] = _find_stairs(space, place)
+	p = GameFarFinds.hang(place, n, p, func(q: Dictionary) -> void: _plans[ck] = q)
+	_plans[ck] = p
+	GameFarFinds.done(space)
+	return p
+
+
+static func _lay_out(place: String, n: int, ck: String) -> Dictionary:
+	var seed_value := GameDungeonPlan.deep_seed()
 	var space := space_of(place, n)
 	for attempt in int(setting("attempts")):
 		var r := RandomNumberGenerator.new()
@@ -205,6 +221,8 @@ static func stairs(space: String) -> Dictionary:
 	var place := GameDungeons.place_of(space)
 	if place == "" or (count(place) < 2 and not GameFarDungeons.is_far(place)):
 		return {"down": NOWHERE, "out": NOWHERE}
+	if GameFarDungeons.is_far(place):
+		return plan(place, floor_of(space))["stairs"]
 	var ck := GameDungeonPlan.context_of(space)
 	if not _stairs.has(ck):
 		if _stairs.size() > 200:
@@ -349,7 +367,12 @@ static func guardian(d: GameDynasty, place: String, key: String) -> Dictionary:
 	var names: Array = data()["names"]
 	var name := str(g["title"]).format({"name": str(names[h % names.size()]), "place": str(GameSpaces.space("world/" + place).get("name", ""))})
 	var level := maxi(1, int(round(float(d.heir.level) * float(GameWorld.place(place).get("danger", 1.0)) * level_mult(last(place)))))
-	return {"creature": id, "name": name, "level": level, "lair": {"rank": "lesser", "legend": "", "name": name, "key": "dungeon:%s:%d" % [place, span], "roll": h / 97}}
+	var lair := {"rank": "lesser", "legend": "", "name": name, "key": "dungeon:%s:%d" % [place, span], "roll": h / 97}
+	if far:   # (how hard its fight is, by the dungeon's rank, and who stands with it: GameFarDungeons.arm)
+		lair["far"] = str(GameFarDungeons.rank(place)["id"])
+		lair["guards"] = GameFarDungeons.guards(d, place, key, h)
+		lair["kin"] = GameFarDungeons.kin(place, d.era_gen())
+	return {"creature": id, "name": name, "level": level, "lair": lair}
 
 
 # ---------------------------------------------------------------- Use, and what the heir is told

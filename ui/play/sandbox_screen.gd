@@ -2621,7 +2621,7 @@ func _figures_3d_dungeon() -> Array:
 		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
-	for pr in GameDungeons.layout(sb.space).get("people", []):
+	for pr in GameDungeons.people(sb.d, sb.space):
 		var px := int(pr["x"])
 		var pz := int(pr["z"])
 		if not room.shows(px, pz):
@@ -3731,7 +3731,7 @@ func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2,
 	var items: Array = []
 	for a in sb.denizens:
 		items.append([float(a["z"]) + 0.5, "foe", a])
-	for pr in GameDungeons.layout(sb.space).get("people", []):
+	for pr in GameDungeons.people(sb.d, sb.space):
 		items.append([float(pr["z"]) + 0.5, "person", pr])
 	for a in sb.companions:
 		items.append([float(a["z"]) + 0.5, "companion", a])
@@ -3945,7 +3945,7 @@ func _warm_figures() -> void:
 	SpriteArt.begin_batch()
 	var d: GameDynasty = app.dynasty
 	SpriteArt.figure(d.heir)
-	for pr in GameDungeons.layout(sb.space).get("people", []):
+	for pr in GameDungeons.people(sb.d, sb.space):
 		SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
 	if sb.realm_here() != "":
 		var w := GameRealmLife.warden(sb.realm_here())
@@ -3976,7 +3976,7 @@ func _warm_frames() -> void:
 	FamilyArt.warm(d, sb.heir, sb.space)
 	for m in d.party.members:
 		_party_frames(str(m["id"]))
-	for pr in GameDungeons.layout(sb.space).get("people", []):
+	for pr in GameDungeons.people(sb.d, sb.space):
 		SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
 	for a in sb.creatures:
 		SpriteArt.creature_frames(str(a["id"]))

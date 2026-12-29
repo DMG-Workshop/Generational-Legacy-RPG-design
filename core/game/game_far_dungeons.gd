@@ -5,7 +5,7 @@
 ## many floors it has, how dangerous it is and what that is in words, what of its own land lives in it, how good its chests are, who guards
 ## its last floor; and where its door stands on the open world while its block is loaded (`open`, `close`: GameFarPlaces). GameDungeons,
 ## GameDungeonFloors, GameDungeonLoot and GameDungeonArt ask here for any place that is not one of the six (`row_*`, `is_far`). The six keep
-## their legends, keys, locks, captives and unique things. Nothing is worked out for a dungeon until the heir's block holds it (its spec) or
+## their legends, keys, locks, captives and unique things; what a far one has of its own is GameFarFinds'. Nothing is worked out for a dungeon until the heir's block holds it (its spec) or
 ## the heir goes in (its floors); nothing is saved but the marks of what was opened or slain (GameDynasty.dungeon_marks), held to
 ## `marks_max` for all of them together (`tidy`). No die of the dynasty's is drawn.
 ## Run: godot --headless --path . -s res://tests/test_game_far_dungeons.gd
@@ -14,7 +14,8 @@ extends RefCounted
 
 const PATH := "res://data/world/far_dungeons.json"
 const MARK := "far_"   # what a far dungeon's id starts with in a mark's key (GameDungeons.mark_key: no colon may stand in it)
-const TEXTS := ["one_floor", "floors", "hint_door", "hint_near", "found", "card"]
+const TEXTS := ["one_floor", "floors", "hint_door", "hint_near", "found", "card", "captive_name", "captive_home", "captive_lost", "captive_marks", "captive_tells", "tells_vault", "tells_guardian", "locked",
+	"key_here", "key_floor", "treasure"]
 
 static var _cache: Dictionary = {}
 static var _seed := -1
@@ -247,28 +248,107 @@ static func beasts(biome: String, era: int) -> Array:
 	return _beasts[ck]
 
 
+## Who may stand in a room of this pool in this Age, with their weights: those of its model's pool, and a share of them from the land round it (all
+## of them where no creature of the pool lives in this Age).
+static func _here(place: String, pool: Array, era: int) -> Array:
+	var rows := GameDungeons._era_rows(pool, era)
+	var land := beasts(str(of(place).get("biome", "plains")), era)
+	var sum := 0.0
+	for row in rows:
+		sum += float(row["weight"])
+	var share := setting("beasts")
+	var each := (sum * share / (1.0 - share) if sum > 0.0 else 1.0) / float(land.size())
+	for c in land:
+		rows.append({"id": str(c["id"]), "weight": each})
+	return rows
+
+
 ## Who stands at `key`: of the room's pool in this Age (its model's), a share of them from the land round it, or all of them where no creature
 ## of the pool lives in this Age. The guardian is of its own pool, else the strongest of the land. Keyed as GameDungeons' own.
 static func creature(d: GameDynasty, place: String, key: String, pool: Array, era: int, guardian: bool = false) -> String:
 	var rows := GameDungeons._era_rows(pool, era)
-	var land := beasts(str(of(place).get("biome", "plains")), era)
 	if guardian and rows.is_empty():
+		var land := beasts(str(of(place).get("biome", "plains")), era)
 		var best: Dictionary = land[0]
 		for c in land:
 			if float(c["hp"]) > float(best["hp"]):
 				best = c
 		return str(best["id"])
 	if not guardian:
-		var sum := 0.0
-		for row in rows:
-			sum += float(row["weight"])
-		var share := setting("beasts")
-		var each := (sum * share / (1.0 - share) if sum > 0.0 else 1.0) / float(land.size())
-		for c in land:
-			rows.append({"id": str(c["id"]), "weight": each})
+		rows = _here(place, pool, era)
 	var r := RandomNumberGenerator.new()
 	r.seed = GameDungeons._hash([d.seed_value, "dungeon_foe", place, key, era])
 	return str(GameLoot.pick_weighted(r, rows)["id"])
+
+
+# ---------------------------------------------------------------- the guardian's fight
+
+## What a rank says of its guardian's fight (`fight`), by the rank's id or the champion's mark ("far_deadly"); {} for none.
+static func fight_of(id: String) -> Dictionary:
+	for r in data()["ranks"]:
+		if str(r["id"]) == id.trim_prefix(MARK):
+			return r["fight"]
+	return {}
+
+
+## Who stands with the guardian: as many as the rank says, of what lives in its lair. Keyed as the guardian is.
+static func guards(d: GameDynasty, place: String, key: String, h: int) -> Array:
+	var out: Array = []
+	var pool: Array = GameDungeonFloors.contents(place, "boss_lair").get("foes", {}).get("pool", [])
+	for i in int(rank(place)["fight"]["guards"]):
+		out.append(creature(d, place, "%s#guard%d|%d" % [key, i, h], pool, d.era_gen()))
+	return out
+
+
+## What an ordinary creature of a far dungeon's lair is in an Age, on the whole: {hp, atk, defense}, as a hunt would make them.
+static func kin(place: String, era: int) -> Dictionary:
+	var rows := _here(place, GameDungeonFloors.contents(place, "boss_lair").get("foes", {}).get("pool", []), era)
+	var out := {"hp": 0.0, "atk": 0.0, "defense": 0.0}
+	var sum := 0.0
+	for row in rows:
+		sum += float(row["weight"])
+	var scale := float(GameData.bal("hunt_rewards")["hunt"]["scale"])
+	for row in rows:
+		var c := GameBehaviour._def(str(row["id"]))
+		for k in out:
+			out[k] += float(c[k]) * scale * float(row["weight"]) / sum
+	return out
+
+
+## Makes a guardian's foe (GameDynasty.start_champion) what its rank says: stronger, with more patterns and phases of its own, and worth more.
+## The guards it brings, made here (lesser ones of their kind: GameVariety.kin); [] and no change for any other champion.
+static func arm(d: GameDynasty, foe: Dictionary, lair: Dictionary) -> Array:
+	var f := fight_of(str(lair.get("far", "")))
+	if f.is_empty():
+		return []
+	var kin: Dictionary = lair["kin"]   # (measured by what lives on its own floor, so it is the hardest of them in every Age)
+	var own: Dictionary = GameWorldLegends.power(str(lair["rank"]))
+	foe["max_hp"] = maxi(1, roundi(float(foe["max_hp"]) * float(f["hp"]) * float(kin["hp"]) / float(own["hp"])))
+	foe["hp"] = foe["max_hp"]
+	foe["atk"] = float(foe["atk"]) * float(f["atk"]) * float(kin["atk"]) / float(own["atk"])
+	foe["def"] = float(foe["def"]) * float(f["def"]) * float(kin["defense"]) / float(own["defense"])
+	for k in ["xp", "gold"]:
+		foe[k] = roundi(float(foe[k]) * float(f["pay"]))
+	foe["champion"] = MARK + str(lair["far"])
+	for i in (f["patterns"] as Array).size():
+		var p := str(f["patterns"][i])
+		if not (GameVariety._v(foe).get("pt", {}) as Dictionary).has(p):
+			GameVariety.add_pattern(d, foe, p, GameVariety.keyed(d.seed_value, "guardian", [str(lair["key"]), i]))
+	GameVariety.dress_boss(d, foe)
+	var out: Array = []
+	for id in lair.get("guards", []):
+		var g := GameVariety.kin(d, str(id), maxi(1, roundi(float(foe["level"]) * float(f["guard_level"]))))
+		if not g.is_empty():
+			out.append(g)
+	return out
+
+
+static func phases(champion: String) -> Array:
+	return fight_of(champion).get("phases", [])
+
+
+static func epithet(champion: String) -> String:
+	return str(fight_of(champion).get("epithet", ""))
 
 
 # ---------------------------------------------------------------- its door on the open world
@@ -372,16 +452,27 @@ static func _far_mark(k: String) -> bool:
 	return k.get_slice(":", 1).begins_with(MARK)
 
 
-## Holds the marks of the far dungeons to `marks_max`: what has come back since goes first, then the dungeons left alone the longest, whole.
+## Holds the marks of the far dungeons to `marks_max`: what has come back since goes first, then the dungeons left alone the longest, whole. The
+## captives freed and treasures taken stay (GameFarFinds, `kept_max` of each).
 static func tidy(marks: Dictionary, year: float) -> void:
 	var most := int(setting("marks_max"))
 	if marks.size() <= most:
 		return
+	for kind in GameFarFinds.KEPT:   # (what is kept for good has a bound of its own: only a changed file passes it)
+		var over := GameFarFinds.kept(marks, kind) - int(setting("kept_max"))
+		if over > 0:
+			var all: Array = marks.keys().filter(func(k): return str(k).begins_with(kind + ":"))
+			all.sort_custom(func(a, b): return marks[a] < marks[b] if marks[a] != marks[b] else str(a) < str(b))
+			for i in over:
+				marks.erase(all[i])
 	var last := {}    # dungeon -> the year of its newest mark
 	var mine := {}    # dungeon -> its marks
 	var n := 0
 	for k in marks.keys():
 		if not _far_mark(str(k)):
+			continue
+		if str(k).get_slice(":", 0) in GameFarFinds.KEPT:
+			most -= 1
 			continue
 		if year - float(marks[k]) >= GameDungeons._span(str(k).get_slice(":", 0)):
 			marks.erase(k)
@@ -410,7 +501,7 @@ static func validate() -> Array:
 static func problems(dat: Dictionary) -> Array:
 	var bad: Array = []
 	var w := "far_dungeons.json: "
-	for k in ["settings", "floors", "ranks", "likes", "lands", "firsts", "titles", "lairs", "features", "text"]:
+	for k in ["settings", "floors", "ranks", "likes", "lands", "firsts", "titles", "lairs", "features", "captives", "locks", "text"]:
 		if not dat.has(k):
 			bad.append(w + k + " is missing")
 	if not bad.is_empty():
@@ -418,7 +509,8 @@ static func problems(dat: Dictionary) -> Array:
 	GameData.load_all()
 	var s: Dictionary = dat["settings"]
 	var spans := {"reach": [100.0, 200000.0], "curve": [0.1, 4.0], "near": [0.5, 2.0], "far": [0.5, 2.0], "spread": [0.0, 0.5], "least": [0.5, 1.0], "most": [1.0, 2.0],
-		"level_per_floor": [0.001, 0.5], "bottom_most": [1.0, 2.5], "beasts": [0.0, 0.9], "sight": [1.0, 40.0], "hint": [1.0, 10.0], "marks_max": [100.0, 5000.0]}
+		"level_per_floor": [0.001, 0.5], "bottom_most": [1.0, 2.5], "beasts": [0.0, 0.9], "sight": [1.0, 40.0], "hint": [1.0, 10.0], "marks_max": [100.0, 5000.0],
+		"kept_max": [10.0, 2000.0]}
 	for k in spans:
 		if not GameDungeonFloors._num(s.get(k), spans[k][0], spans[k][1]):
 			bad.append("%ssettings.%s must be from %s to %s" % [w, k, spans[k][0], spans[k][1]])
@@ -479,6 +571,9 @@ static func problems(dat: Dictionary) -> Array:
 	for f in dat["features"]:
 		if not known.has(f) or str(dat["features"][f]) == "":
 			bad.append("%sfeatures names '%s', which no dungeon has" % [w, f])
+	if 2.0 * float(s.get("kept_max", 0)) > 0.6 * float(s.get("marks_max", 0)):
+		bad.append(w + "kept_max of each of the two kept marks must leave marks_max room for the rest")
+	bad.append_array(GameFarFinds.problems(dat))
 	for k in TEXTS:
 		if str(dat["text"].get(k, "")) == "":
 			bad.append("%sthe text '%s' is missing" % [w, k])
