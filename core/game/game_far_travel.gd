@@ -217,22 +217,24 @@ static func note(d: GameDynasty, p: Dictionary, visited: bool) -> bool:
 
 
 ## The heir stands at (x, z): a far place whose ground holds the tile is a place visited. The step is cheap while the heir stays on the
-## ground of the place last noted for this same dynasty (another game or a loaded save is noted afresh).
-static func note_visit(d: GameDynasty, x: int, z: int) -> void:
+## ground of the place last noted for this same dynasty (another game or a loaded save is noted afresh). The place's id when the heir has just
+## come to it, else "".
+static func note_visit(d: GameDynasty, x: int, z: int) -> String:
 	if d.get_instance_id() != _last_owner:
 		_last_owner = d.get_instance_id()
 		_last_visit = ""
 	if GameFarPlaces.loaded_blocks().is_empty() or GameWorldGen.in_home(x, z):
-		return
+		return ""
 	var p := GameFarPlaces.place_at(x, z)
 	if p.is_empty():
 		_last_visit = ""
-		return
+		return ""
 	var id := str(p["id"])
 	if id == _last_visit and int(record(d, id).get("v", 0)) == 1:
-		return   # (and still in the record: nothing has taken it out meanwhile)
+		return ""   # (and still in the record: nothing has taken it out meanwhile)
 	_last_visit = id
 	note(d, p, true)
+	return id
 
 
 ## The marks of the far world in a rectangle of tiles for the maps: [{id, name, type, kind, x, z, visited, known, charted, here}]. The family's

@@ -118,7 +118,9 @@ static func use_world(seed_value: int, gen: int) -> void:
 static func sync(d: GameDynasty) -> void:
 	if d != null:
 		use_world(d.seed_value, d.world_gen)
+		var land := GameFarLand.gen_now()
 		use_far(d.far_gen)
+		GameFarLife.use(d.seed_value, land != GameFarLand.gen_now())
 
 
 ## Puts a far land generation in force (GameFarLand; GameDynasty.far_gen: 0 the far land of every save from before it, 1 broader continents

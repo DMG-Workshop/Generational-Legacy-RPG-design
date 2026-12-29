@@ -6,7 +6,8 @@
 ## a house built, creatures kept, story flags): they speak of one when the heir talks to them (GameTalk.talk) or calls out first (GameTalk.greeting), and on a
 ## festival or market day may speak of that instead. Where the stalls and the fire stand is a hash of the seed and the town (never the dynasty's dice); what is
 ## said is a hash of the seed, the person, the day and the heir's tile. Only the festival flags are saved (story flags, already saved). Logic only: the screens
-## ask, the rules of a life never do, so the autopilot and the golden digests do not move.
+## ask, the rules of a life never do, so the autopilot and the golden digests do not move. The towns of the far world keep the same calendar while the heir
+## is by them, with festivals of their own (GameFarLife).
 class_name GameTownLife
 extends RefCounted
 
@@ -52,16 +53,30 @@ static func towns() -> Array:
 
 ## The town's festival ({id, name, day, gift}), or {}.
 static func festival_def(place: String) -> Dictionary:
-	return data()["towns"].get(place, {}).get("festival", {})
+	return GameFarLife.festival(place) if GameFarTravel.is_far_town(place) else data()["towns"].get(place, {}).get("festival", {})
 
 
-## The towns whose market days come round for a dynasty: the four of the home map, and the settlements and far towns the house has granted one (GameWorks).
+## The towns whose market days come round for a dynasty: the four of the home map, the towns of the far world the heir is by, and the settlements
+## the house has granted one (GameWorks).
 static func markets(d: GameDynasty) -> Array:
-	return towns() + GameWorks.market_places(d)
+	return towns() + GameTown.far_ids() + GameWorks.market_places(d).filter(func(id): return not GameFarTravel.is_far_town(str(id)))
+
+
+## The words of a festival: {say, call}.
+static func festival_words(id: String) -> Dictionary:
+	return data()["festival_lines"][id] if data()["festival_lines"].has(id) else GameFarLife.festival_lines(id)
 
 
 static func town_name(place: String) -> String:
-	return str(GameWorldGen.anchor(place).get("name", place))
+	return GameTalk.town_name(place)
+
+
+## Where a town stands: a home town's anchor, the middle of one of the far world the heir is by ({} for neither).
+static func _at(place: String) -> Dictionary:
+	if not GameFarTravel.is_far_town(place):
+		return GameWorldGen.anchor(place)
+	var m := GameTown.middle(place)
+	return {} if GameWorldGen.is_nowhere(m) else {"x": m.x, "z": m.y}
 
 
 ## Whether today is the town's market day.
@@ -73,7 +88,9 @@ static func market_today(d: GameDynasty, place: String) -> bool:
 
 ## Whether a town holds a market at all: none does while another holds it against the house (GameWatch).
 static func _keeps_market(d: GameDynasty, place: String) -> bool:
-	return (data()["towns"].has(place) and not GameWorks.closed_town(d, place)) or ((GameSettle.is_own(place) or GameFarTravel.is_far_town(place)) and place in GameWorks.market_places(d))
+	if GameFarTravel.is_far_town(place):
+		return GameFarPlaces.raised(place) and not GameWorks.closed_town(d, place)
+	return (data()["towns"].has(place) and not GameWorks.closed_town(d, place)) or (GameSettle.is_own(place) and place in GameWorks.market_places(d))
 
 
 static func _market_day(place: String) -> int:
@@ -89,7 +106,7 @@ static func market_open(d: GameDynasty, place: String) -> bool:
 ## The festival kept in the town today, from its hour on: its definition, or {}.
 static func festival_on(d: GameDynasty, place: String) -> Dictionary:
 	var f := festival_def(place)
-	if f.is_empty() or GameDay.hour(d) < float(setting("from")):
+	if f.is_empty() or GameDay.hour(d) < float(setting("from")) or (GameFarTravel.is_far_town(place) and GameWorks.closed_town(d, place)):
 		return {}
 	return f if posmod(GameDay.day_number(d) - 1, int(setting("festival_cycle"))) + 1 == int(f["day"]) else {}
 
@@ -118,20 +135,20 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 	if _layouts.has(key):
 		return _layouts[key]
 	var out := {"fire": GameWorldGen.NOWHERE, "stalls": []}
-	var a := GameWorldGen.anchor(place)
+	var a := _at(place)
 	var no := {}   # what a settlement of the family's keeps clear: its lots, doors and lanes, its well, the ground by its gates
 	if GameSettle.is_own(place):
 		var h := GameKingdom.holding(d, place)
 		a = {"x": h["site"]["green"][0], "z": h["site"]["green"][1]} if h.has("site") else {}
 		no = GameWorks.kept_clear(d, h) if h.has("site") else {}
-	elif GameFarTravel.is_far_town(place):   # (a chartered town of the far world, asked for while it is raised: GameWorks.market_places)
-		var h := GameKingdom.holding(d, place)
-		a = {"x": h["x"], "z": h["z"]} if not h.is_empty() else a
 	if not a.is_empty():
 		var ax := int(a["x"])
 		var az := int(a["z"])
 		var doors: Array = GameTown.buildings(place).map(func(b): return b["door"])
 		var mast := GameTownPlan.kept_open(place) if not GameFarTravel.is_far_town(place) else GameTownPlan.far_mast_tiles(d.seed_value, place).map(func(t: Vector2i) -> Vector2i: return t + Vector2i(ax, az))   # (a planned town's mooring mast and the tile where the heir is set down)
+		if GameFarTravel.is_far_town(place):   # (nor in the ground behind the mast, which is three tiles tall and would hide it)
+			var pole := GameFarTravel.mast(place)
+			mast = mast + [pole + Vector2i(0, -1), pole + Vector2i(0, -2), pole + Vector2i(0, -3)]
 		var cands: Array = []
 		var rmax := int(setting("ring_max"))
 		for dz in range(-rmax, rmax + 1):
@@ -157,6 +174,8 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 					apart = false
 			if apart:
 				picked.append(t)
+		if GameFarTravel.is_far_town(place):   # (the fire nearest the middle of the square)
+			picked.sort_custom(func(p, q): return maxi(absi(p.x - ax), absi(p.y - az)) < maxi(absi(q.x - ax), absi(q.y - az)) or (maxi(absi(p.x - ax), absi(p.y - az)) == maxi(absi(q.x - ax), absi(q.y - az)) and (p.y < q.y or (p.y == q.y and p.x < q.x))))
 		if not picked.is_empty():
 			out["fire"] = picked[0]
 			out["stalls"] = picked.slice(1)
@@ -178,12 +197,15 @@ static func stalls(d: GameDynasty) -> Array:
 
 
 static func _town_stalls(d: GameDynasty, place: String) -> Array:
-	var key := _key(d, place)
+	var most := int(setting("stalls"))
+	if GameFarTravel.is_far_town(place) and place not in GameWorks.market_places(d):   # (its own small market, until the family grants it a greater)
+		most = int(GameFarLife.setting("stalls"))
+	var key := "%s|%d" % [_key(d, place), most]
 	if _stall_cache.has(key):
 		return _stall_cache[key]
 	var out: Array = []
 	var i := 0
-	for t in layout(d, place)["stalls"]:
+	for t in layout(d, place)["stalls"].slice(0, most):
 		var tile := GameWorldGen.tile(d, t.x, t.y)
 		out.append({"id": "market:%s:%d" % [place, i], "kind": str(setting("stall_kind")), "name": text("stall_name"), "place": place,
 			"area": GameWilds.area_of(t.x, t.y, str(tile["biome"])), "biome": str(tile["biome"]), "x": t.x, "z": t.y})
@@ -227,7 +249,7 @@ static func market_price(lm: Dictionary, price: int) -> int:
 ## The festival fires of the world today: [{id, place, festival, name, x, z}], one in each town that keeps a festival now.
 static func fires(d: GameDynasty) -> Array:
 	var out: Array = []
-	for place in towns():
+	for place in towns() + GameTown.far_ids():
 		var f := festival_on(d, str(place))
 		if f.is_empty():
 			continue
@@ -249,7 +271,7 @@ static func squares_in_bunting(d: GameDynasty) -> Array:
 		if h.has("site") and market_open(d, str(id)):
 			out.append({"place": id, "x": int(h["site"]["green"][0]), "z": int(h["site"]["green"][1]), "name": h["name"], "half": 3, "off": 2})
 	for f in fires(d):
-		var a := GameWorldGen.anchor(str(f["place"]))
+		var a := _at(str(f["place"]))
 		out.append({"place": str(f["place"]), "x": int(a["x"]), "z": int(a["z"]), "name": str(f["name"])})
 	return out
 
@@ -394,14 +416,14 @@ static func say(d: GameDynasty, who: Dictionary, h: int) -> String:
 		return ""
 	var f := festival_on(d, place)
 	if not f.is_empty():
-		return _pick(data()["festival_lines"][str(f["id"])]["say"], h / 7, _vals(d, place, str(f["name"])))
+		return _pick(festival_words(str(f["id"]))["say"], h / 7, _vals(d, place, str(f["name"])))
 	var list := _told(d, place)
 	if not list.is_empty() and h % 100 < int(setting("deed_say_percent")):
 		var dd := deed_def(str(list[(h / 100) % list.size()]))
 		return _pick(dd["say"], h / 10007, _vals(d, place))
 	if market_open(d, place) and (h / 100) % 100 < int(setting("market_say_percent")):
 		return _pick(data()["market_lines"]["say"], h / 7, _vals(d, place))
-	return ""
+	return GameFarLife.soon(d, place, h / 1009, _vals(d, place)) if GameFarTravel.is_far_town(place) else ""
 
 
 ## What a person of a town calls out to the heir before they are spoken to (GameTalk.greeting): the festival, else a deed (`deed_call_percent`), else the market. "" for none.
@@ -412,7 +434,7 @@ static func call_line(d: GameDynasty, who: Dictionary, day: int) -> String:
 	var h := _h([d.seed_value, "town call", str(who.get("id", "")), day])
 	var f := festival_on(d, place)
 	if not f.is_empty():
-		return _pick(data()["festival_lines"][str(f["id"])]["call"], h, _vals(d, place, str(f["name"])))
+		return _pick(festival_words(str(f["id"]))["call"], h, _vals(d, place, str(f["name"])))
 	var list := _told(d, place)
 	if not list.is_empty() and h % 100 < int(setting("deed_call_percent")):
 		return _pick(deed_def(str(list[(h / 100) % list.size()]))["call"], h / 10007, _vals(d, place))
@@ -427,8 +449,8 @@ static func call_line(d: GameDynasty, who: Dictionary, day: int) -> String:
 static func town_near(x: int, z: int) -> String:
 	var best := ""
 	var best_d := float(setting("note_reach"))
-	for place in towns():
-		var a := GameWorldGen.anchor(str(place))
+	for place in towns() + GameTown.far_ids():
+		var a := _at(str(place))
 		if a.is_empty():
 			continue
 		var dist := Vector2(float(x) - float(a["x"]), float(z) - float(a["z"])).length()
@@ -449,7 +471,7 @@ static func note(d: GameDynasty, heir: Vector2i) -> String:
 		return ""
 	var f := festival_on(d, place)
 	if not f.is_empty():
-		return text("note_festival", {"festival": str(f["name"]), "town": town_name(place)})
+		return GameText.cap_first(text("note_festival", {"festival": str(f["name"]), "town": town_name(place)}))
 	if market_today(d, place):
 		return text("note_market", {"town": _called(d, place), "open": "%d:00" % int(setting("open")), "close": "%d:00" % int(setting("close"))})
 	return ""

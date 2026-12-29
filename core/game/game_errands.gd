@@ -46,7 +46,7 @@ static func who_name(q: Dictionary) -> String:
 ## Whether a board the heir reads as a town of the far world, or as a settlement of the house's, leaves this one out: its roads run between the four towns
 ## of the text game, so there only hunts and materials are asked for.
 static func out_of_reach(d: GameDynasty, q: Dictionary) -> bool:
-	return d.world.standing_in() and GameQuests.kind(q) in ["deliver", "escort", "rescue"]
+	return d.world.standing_in() and not GameFarTravel.is_far_town(str(q["giver"])) and GameQuests.kind(q) in ["deliver", "escort", "rescue"]
 
 
 # ---------------------------------------------------------------- taken up
@@ -195,7 +195,7 @@ static func ambush(d: GameDynasty, e: Dictionary) -> String:
 static func fight(d: GameDynasty, q: Dictionary, place: String, n: int) -> bool:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([d.seed_value, "errand_fight", str(q["id"]), n])
-	var pool: Array = GameSpawn.hunt_pool(d.era_gen(), GameWorld.place(place).get("biomes", [])).map(func(c): return str(c["id"])).filter(func(id): return bool(GameBehaviour.params(id)["hostile"]))
+	var pool: Array = GameSpawn.hunt_pool(d.era_gen(), GameFarLife.biomes(place) if place.begins_with("far:") else GameWorld.place(place).get("biomes", [])).map(func(c): return str(c["id"])).filter(func(id): return bool(GameBehaviour.params(id)["hostile"]))
 	if pool.is_empty():
 		return false
 	var kind: String = pool[r.randi() % pool.size()]

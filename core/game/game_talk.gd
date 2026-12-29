@@ -144,7 +144,7 @@ static func _vals(d: GameDynasty, who: Dictionary) -> Dictionary:
 
 ## A town's name by its place (a far town's or a settlement's name is its ground's).
 static func town_name(place: String) -> String:
-	return str(GameWorldGen.anchor(place).get("name", GameSpaces.space(GameSpaces.of_place(place)).get("name", place)))
+	return str(GameWorldGen.anchor(place).get("name", GameSpaces.space(GameSpaces.of_place(place)).get("name", GameFarLife.name_of(place) if GameFarLife.is_town(place) else place)))
 
 
 ## A gate's name ("North Gate").
