@@ -127,6 +127,47 @@ static func _tile_ok(d: GameDynasty, x: int, z: int) -> bool:
 	return not t["water"] and (t["node"] as Dictionary).is_empty()
 
 
+## The middle of a town's square ({} for no town here): a settlement of the family's has its green.
+static func _square(d: GameDynasty, place: String) -> Dictionary:
+	if not GameSettle.is_own(place):
+		return _at(place)
+	var h := GameKingdom.holding(d, place)
+	return {"x": h["site"]["green"][0], "z": h["site"]["green"][1]} if h.has("site") else {}
+
+
+## The open ground of a town's square, from `rmin` to `rmax` tiles from its middle: off every building, `door_clear` tiles from a door and off what is kept
+## open there, in an order a hash of the seed and the town gives.
+static func clear_ground(d: GameDynasty, place: String, rmin: int, rmax: int) -> Array:
+	var cands: Array = []
+	var a := _square(d, place)
+	if a.is_empty():
+		return cands
+	var no := {}   # what a settlement of the family's keeps clear: its lots, doors and lanes, its well, the ground by its gates
+	if GameSettle.is_own(place):
+		no = GameWorks.kept_clear(d, GameKingdom.holding(d, place))
+	var ax := int(a["x"])
+	var az := int(a["z"])
+	var doors: Array = GameTown.buildings(place).map(func(b): return b["door"])
+	var mast := GameTownPlan.kept_open(place) if not GameFarTravel.is_far_town(place) else GameTownPlan.far_mast_tiles(d.seed_value, place).map(func(t: Vector2i) -> Vector2i: return t + Vector2i(ax, az))   # (a planned town's mooring mast and the tile where the heir is set down)
+	if GameFarTravel.is_far_town(place):   # (nor in the ground behind the mast, which is three tiles tall and would hide it)
+		var pole := GameFarTravel.mast(place)
+		mast = mast + [pole + Vector2i(0, -1), pole + Vector2i(0, -2), pole + Vector2i(0, -3)]
+	for dz in range(-rmax, rmax + 1):
+		for dx in range(-rmax, rmax + 1):
+			if maxi(absi(dx), absi(dz)) < rmin:
+				continue
+			var t := Vector2i(ax + dx, az + dz)
+			var near_door := false
+			for dr in doors:
+				if maxi(absi(t.x - dr.x), absi(t.y - dr.y)) <= int(setting("door_clear")):
+					near_door = true
+					break
+			if not near_door and not (t in mast) and not no.has(t) and _tile_ok(d, t.x, t.y):
+				cands.append(t)
+	cands.sort_custom(func(p, q): return _h([d.seed_value, "town_life", place, p.x, p.y]) < _h([d.seed_value, "town_life", place, q.x, q.y]))
+	return cands
+
+
 ## Where a town keeps its feast fire and its market stalls: {fire: Vector2i, stalls: [Vector2i]}, ordinary ground in the ring `ring_min` to `ring_max` tiles
 ## from the anchor, off every building, `door_clear` tiles from a door and off what a planned town keeps open (its mooring mast), at least
 ## `spacing` apart, in an order a hash of the seed and the town gives.
@@ -135,35 +176,11 @@ static func layout(d: GameDynasty, place: String) -> Dictionary:
 	if _layouts.has(key):
 		return _layouts[key]
 	var out := {"fire": GameWorldGen.NOWHERE, "stalls": []}
-	var a := _at(place)
-	var no := {}   # what a settlement of the family's keeps clear: its lots, doors and lanes, its well, the ground by its gates
-	if GameSettle.is_own(place):
-		var h := GameKingdom.holding(d, place)
-		a = {"x": h["site"]["green"][0], "z": h["site"]["green"][1]} if h.has("site") else {}
-		no = GameWorks.kept_clear(d, h) if h.has("site") else {}
-	if not a.is_empty():
-		var ax := int(a["x"])
-		var az := int(a["z"])
-		var doors: Array = GameTown.buildings(place).map(func(b): return b["door"])
-		var mast := GameTownPlan.kept_open(place) if not GameFarTravel.is_far_town(place) else GameTownPlan.far_mast_tiles(d.seed_value, place).map(func(t: Vector2i) -> Vector2i: return t + Vector2i(ax, az))   # (a planned town's mooring mast and the tile where the heir is set down)
-		if GameFarTravel.is_far_town(place):   # (nor in the ground behind the mast, which is three tiles tall and would hide it)
-			var pole := GameFarTravel.mast(place)
-			mast = mast + [pole + Vector2i(0, -1), pole + Vector2i(0, -2), pole + Vector2i(0, -3)]
-		var cands: Array = []
-		var rmax := int(setting("ring_max"))
-		for dz in range(-rmax, rmax + 1):
-			for dx in range(-rmax, rmax + 1):
-				if maxi(absi(dx), absi(dz)) < int(setting("ring_min")):
-					continue
-				var t := Vector2i(ax + dx, az + dz)
-				var near_door := false
-				for dr in doors:
-					if maxi(absi(t.x - dr.x), absi(t.y - dr.y)) <= int(setting("door_clear")):
-						near_door = true
-						break
-				if not near_door and not (t in mast) and not no.has(t) and _tile_ok(d, t.x, t.y):
-					cands.append(t)
-		cands.sort_custom(func(p, q): return _h([d.seed_value, "town_life", place, p.x, p.y]) < _h([d.seed_value, "town_life", place, q.x, q.y]))
+	var cands := clear_ground(d, place, int(setting("ring_min")), int(setting("ring_max")))
+	if not cands.is_empty():
+		var mid := _square(d, place)
+		var ax := int(mid["x"])
+		var az := int(mid["z"])
 		var picked: Array = []
 		for t in cands:
 			if picked.size() > int(setting("stalls")):
@@ -474,7 +491,7 @@ static func note(d: GameDynasty, heir: Vector2i) -> String:
 		return GameText.cap_first(text("note_festival", {"festival": str(f["name"]), "town": town_name(place)}))
 	if market_today(d, place):
 		return text("note_market", {"town": _called(d, place), "open": "%d:00" % int(setting("open")), "close": "%d:00" % int(setting("close"))})
-	return ""
+	return GameFestival.note(d, place) if place in towns() or GameFarTravel.is_far_town(place) else ""   # (a festival in the next days)
 
 
 ## The hint the place line adds beside an open stall or a feast fire.

@@ -382,7 +382,11 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
   snow, painted boards, clay over basalt, and Kingshold's own; cities have a stone ground floor and taller walls. Both views show them. Left: insides are the same everywhere, and so are the towns' walls.
 - The far towns have quests, festivals and market days of their own (`GameFarLife`, `data/world/far_life.json`, `tests/test_game_far_life.gd`): notices on their boards and people with a sign over their
   head, leading to the towns, dungeons and wilds their own roads reach; sixteen festivals, two for each land, with a gift the first time; a small market every fourth day, greater once the family has
-  granted one. The board says when both are, and the people speak of them. Left: villagers who gather at a festival, and longer stories told over several quests.
+  granted one. The board says when both are, and the people speak of them. Left: longer stories told over several quests.
+- Festivals to take part in (`GameFestival`, `data/world/festival.json`, `tests/test_game_festival.gd`): five stands round the feast fire of every town on its day, by the festival: wrestling, the stone lift, archery,
+  a foot race or a dance in three rounds with a choice in each, a dish for the judges, a tale of the family's own, and a stall with things sold only that day. Prizes, a garland, a blessing for two wins in a day,
+  two titles, a deed the town remembers, the family along, and the wins kept in the Chronicle. The square is dressed in the land's colours in both views, and word of the next one comes in time. Left: music of its own,
+  the townspeople leaving their work for it, and rivals who come back from year to year.
 - More legends and bosses, in three ranks (`GameWorldLegends`, `data/world/world_legends.json`, `tests/test_game_world_legends.gd`): six major ones far out in the wide world, twelve named minor ones nearer home (five on the home map) and a
   lesser one or two in every stretch of land, each asleep in a lair until the heir wakes it. New ways of fighting (a blow at the whole party, a ward to break, wounds that close unless burned, bled or poisoned), heirlooms, titles and milestones.
   Guards and tavern-keepers tell where one lairs and what it fears. Left: the fight's music is the same as any legend's, and the autopilot does not seek them out.

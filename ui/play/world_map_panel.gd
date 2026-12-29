@@ -356,6 +356,7 @@ class MapCanvas extends Control:
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5, Vector2(mpx, mpx)), ink)
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5 + Vector2.ONE, Vector2(mpx, mpx) - Vector2(2, 2)), col)
 			KingdomArt.town_mark(self, d, str(m["id"]), at + Vector2(0, -mpx * 1.15), mpx)
+			FestivalArt.map_mark(self, d, str(m["id"]), at + Vector2(mpx * 0.9, -mpx * 0.2), mpx)
 			if bool(m["here"]):
 				draw_arc(at, mpx * 1.4, 0.0, TAU, 20, Color.WHITE, 2.0)
 			if str(m["id"]) == panel.selected:
@@ -464,6 +465,7 @@ class MapCanvas extends Control:
 			if kind == "town" or kind == GameSettle.KIND:
 				_house(at, mpx, ink)
 				KingdomArt.town_mark(self, panel.dynasty, str(m["id"]), at + Vector2(0, -mpx * 1.15), mpx)
+				FestivalArt.map_mark(self, panel.dynasty, str(m["id"]), at + Vector2(mpx * 0.9, -mpx * 0.2), mpx)
 			elif kind == "dungeon":
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5, Vector2(mpx, mpx)), ink)
 				draw_rect(Rect2(at - Vector2(mpx, mpx) * 0.5 + Vector2.ONE, Vector2(mpx, mpx) - Vector2(2, 2)), Kit.ACCENT if visited else Kit.dim())
@@ -585,6 +587,7 @@ class MapCanvas extends Control:
 				draw_arc(at, mpx * 2.2, 0.0, TAU, 28, Kit.ACCENT, 3.0)
 			if bool(m["known"]):
 				KingdomArt.town_mark(self, d, str(m["id"]), at + Vector2(0, -m3.half_w_px(WorldMap3D.icon_of(m)) - 2.0), mpx)
+				FestivalArt.map_mark(self, d, str(m["id"]), at + Vector2(mpx * 0.9, -m3.half_w_px(WorldMap3D.icon_of(m)) * 0.6), mpx)
 				var lp := at + Vector2(m3.half_w_px(WorldMap3D.icon_of(m)) + 3.0, 4.0)
 				labels.append({"at": at, "name": str(m["name"]), "rank": label_rank(m, str(m["id"]) == panel.selected), "first": lp})
 		_draw_names(place_labels(labels, font, 12, m3.half_w_px("town"), size, HOME_EDGE), font, ink)
@@ -823,6 +826,16 @@ func _from() -> Vector2i:
 
 ## What the mouse's tooltip (and a long press) says of a town.
 func tip_for(id: String) -> String:
+	return _with_festival(id, _card_tip(id))
+
+
+## A town's tip with a word on its festival, today or in the next days.
+func _with_festival(id: String, tip: String) -> String:
+	var fest := GameFestival.map_line(dynasty, id) if tip != "" else ""
+	return tip if fest == "" else "%s\n%s" % [tip, fest]
+
+
+func _card_tip(id: String) -> String:
 	var c := GameTravel.card(dynasty, _from(), id)
 	if c.is_empty():
 		return ""
@@ -1069,8 +1082,8 @@ func far_tip(id: String) -> String:
 		return ""
 	var from := _from()
 	var at := Vector2i(int(m["x"]), int(m["z"]))
-	return "%s\n%s" % [GameFarTravel.text("far_title", {"name": m["name"], "kind": GameFarTravel.kind_name(str(m["kind"]))}),
-		GameFarTravel.text("far_distance", {"distance": GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at)), "heir": dynasty.heir.name})]
+	return _with_festival(id, "%s\n%s" % [GameFarTravel.text("far_title", {"name": m["name"], "kind": GameFarTravel.kind_name(str(m["kind"]))}),
+		GameFarTravel.text("far_distance", {"distance": GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at)), "heir": dynasty.heir.name})])
 
 
 ## A tap or key on a waygate the family knows.

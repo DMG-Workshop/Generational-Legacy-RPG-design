@@ -31,6 +31,7 @@ const AirshipPanel := preload("res://ui/play/airship_panel.gd")
 const BoatPanel := preload("res://ui/play/boat_panel.gd")
 const RoomPanel := preload("res://ui/play/room_panel.gd")
 const FarmPanel := preload("res://ui/play/farm_panel.gd")
+const FestivalPanel := preload("res://ui/play/festival_panel.gd")
 const SpellPanel := preload("res://ui/play/spell_panel.gd")
 const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
@@ -523,6 +524,10 @@ func _process(delta: float) -> void:
 			var rm := sb.rival_meeting()   # or a rival house crosses the heir's path in the town
 			if not rm.is_empty():
 				last_line = str(rm["line"])
+			else:
+				var word := sb.festival_news()   # or word comes of a festival near here
+				if word != "":
+					last_line = word
 	if not sb.dirty.is_empty():
 		for c in sb.dirty:
 			_refresh_cell(int(c.x), int(c.y))   # a node gathered, a shaft dug: its tile looks different
@@ -1656,6 +1661,18 @@ func _open_farm(id: String) -> void:
 	_add_pane(panel)
 
 
+## A town's festival (GameFestival): what there is to do, or with `act` one stand of it; `told` is what using the feast fire came to.
+func _open_festival(place: String, act: String, told: Array = []) -> void:
+	var panel: Control = FestivalPanel.new()
+	panel.dynasty = app.dynasty
+	panel.place = place
+	panel.act = act
+	panel.told = told
+	panel.on_change = _family_done
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
 ## What can be done in a room the family built (GameRooms), or with "" the guide to every kind of room, whose pieces go to the build bar.
 func _open_room(id: String) -> void:
 	var panel: Control = RoomPanel.new()
@@ -2006,6 +2023,8 @@ func _open_used(r: Dictionary) -> void:
 		_open_boat()
 	elif str(r.get("open", "")) == "farm":
 		_open_farm(str(r["farm"]))
+	elif str(r.get("open", "")) == "festival":
+		_open_festival(str(r["place"]), str(r["act"]), [str(r["text"])] if str(r["act"]) == "" else [])
 	elif str(r.get("open", "")) == "room":
 		_open_room(str(r["room"]))
 	elif str(r.get("open", "")) == "fishing":
@@ -2637,6 +2656,7 @@ func _festival_glows() -> Array:
 	var spec: Dictionary = GroundArt.light_data()["glow"]["glyphs"]["campfire"]
 	for f in GameTownLife.fires_in(app.dynasty, view3d.visible_tiles) + GameTownGuard.fires_in(app.dynasty, view3d.visible_tiles):
 		out.append({"pos": Vector2(float(int(f["x"])) + 0.5, float(int(f["z"])) + 0.5), "spec": spec})
+	out.append_array(FestivalArt.glows(app.dynasty, view3d.visible_tiles))
 	out.append_array(SettleArt.glows(app.dynasty, view3d.visible_tiles))   # (and a camp of the house's own)
 	return out
 
@@ -2700,6 +2720,7 @@ func _props_3d(look: Dictionary) -> Array:
 	out.append_array(World3DView.entrance_props(view, tint))
 	out.append_array(WatchArt.props(d, view.grow(4), tint))   # boards and smoke in a town of the house's that has fallen
 	out.append_array(KingdomArt.props(d, view.grow(4), tint))   # the family's banner on the gate towers of its towns (none without one)
+	out.append_array(FestivalArt.props(d, view, tint))   # a festival's stands, tables, lanterns and bunting
 	out.append_array(SettleArt.props(d, view, tint))   # the fire, cart and smoke of its settlements
 	out.append_array(WorksArt.props(d, view, tint))   # and their wells, granaries and way-houses
 	for p in out:
@@ -3209,6 +3230,7 @@ func _paint_glow(c: Control) -> void:
 	var view := Rect2i(floori(centre.x - half.x), floori(centre.y - half.y), ceili(half.x * 2.0), ceili(half.y * 2.0))
 	var lights := WorldLook.glow_sources(app.dynasty, tile_view, view)
 	lights.append_array(RoadsideArt.glow_sources(sb, heir_off))   # the camp fire
+	lights.append_array(FestivalArt.glows(app.dynasty, view))   # a festival's lanterns
 	lights.append_array(SettleArt.glows(app.dynasty, view))   # and the fire of a camp of the house's own
 	WorldLook.paint_glow(c, lights, look, cell, Vector2(0, BAR), area, centre)
 	SkyLife.paint_glow_halos(c, app.dynasty, view, Vector2(0, BAR), area, centre, cell)   # the glowcaps shine
@@ -3272,10 +3294,12 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 			items.append([float(int(s["z"])) + 0.9, "stall", s])
 		for f in GameTownLife.fires_in(d, view) + GameTownGuard.fires_in(d, view):   # a town's festival: the feast fire; a threatened town's watch fires
 			items.append([float(int(f["z"])) + 0.8, "fire", f])
+		for s in FestivalArt.items_in(d, view):   # its stands, tables and lantern poles
+			items.append([float(s["depth"]), "festival", s])
 		for sq in GameTownLife.squares_in_bunting(d):   # and the bunting across its square
 			for j in 2:
 				var off := int(sq.get("off", 3))
-				var row := {"x": int(sq["x"]), "z": int(sq["z"]) + (-off if j == 0 else off), "half": int(sq.get("half", 6)), "shift": j}
+				var row := {"x": int(sq["x"]), "z": int(sq["z"]) + (-off if j == 0 else off), "half": int(sq.get("half", 6)), "shift": j, "flags": FestivalArt.flags_of(d, sq)}
 				if view.grow(8).has_point(Vector2i(row["x"], row["z"])):
 					items.append([float(row["z"]) + 0.2, "bunting", row])
 	if sb.storey() == 0:
@@ -3348,6 +3372,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				SkyLife.paint_stall(c, it[2], origin, area, centre, cell, dim)
 			"fire":
 				TownLifeArt.paint_fire(c, it[2], origin, area, centre, cell, dim)
+			"festival":
+				FestivalArt.paint(c, it[2], origin, area, centre, cell, dim)
 			"bunting":
 				TownLifeArt.paint_bunting(c, it[2], origin, area, centre, cell, dim)
 			"gate":

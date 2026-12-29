@@ -143,6 +143,8 @@ const SHOTS := [
 	["settle_held_25d", DESKTOP, false, "world25d_settle:held"],
 	["far_market", DESKTOP, false, "far_town_market"],
 	["far_festival", DESKTOP, false, "far_town_festival"],
+	["far_festival_25d", DESKTOP, false, "far_town_festival25d"],
+	["festival_panel_phone", PHONE, true, "festival_panel"],
 	["far_board", DESKTOP, false, "far_board"],
 	["gate_alarm", DESKTOP, false, "alarm:gate"],
 	["gate_alarm_25d", DESKTOP, false, "alarm:world25d_gate"],
@@ -976,6 +978,14 @@ func _screen(what: String) -> void:
 				GameWorldLegends.hear(d, GameWorldLegends.lair(d, id))
 			d.slain_bosses["ysh"] = 1
 			await _open_world("worldmap")
+		"festival_panel":   # a turn at the wrestling, its first round won or lost
+			await _open_world("far_town_festival")
+			var town_at := str(GameTownLife.fires(d)[0]["place"])
+			for id in GameFestival.acts_of(str(GameTownLife.festival_def(town_at)["id"])):
+				if str(GameFestival.act_def(id)["kind"]) == "bout":
+					app.current._open_festival(town_at, str(id))
+					break
+			await _frames(4)
 		"farm_panel":
 			await _open_world("farm")
 			app.current._open_used(GameFarmland.use(app.current.sb))
@@ -1789,13 +1799,19 @@ func _open_world(what: String) -> void:
 			scr._greet_wait = INF
 		if what.begins_with("far_town_festival"):
 			var town_id := GameFarLife.town_of_space(GameSpaces.at_tile(spot.x, spot.y))
-			d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod(0.745 - float(GameDay.setting("start_phase")), 1.0)
+			d.world_seconds = float(GameDay.setting("day_seconds")) * fposmod((0.86 if what.ends_with("25d") else 0.745) - float(GameDay.setting("start_phase")), 1.0)
 			for i in int(GameTownLife.setting("festival_cycle")):
 				if GameTownLife.festival_on(d, town_id).is_empty():
 					d.world_seconds += float(GameDay.setting("day_seconds"))
 			scr._greet_wait = INF
 			var fire: Dictionary = GameTownLife.fires(d)[0]   # (beside the feast fire)
-			spot = GameFarTravel.free_near(Vector2i(int(fire["x"]) - 2, int(fire["z"]) + 2), 6, func(c: Vector2i) -> bool: return GameFarTravel.standable(ground, c))
+			var beside := Vector2i(int(fire["x"]) - 2, int(fire["z"]) + 2)
+			if what.ends_with("25d"):   # after the feast, among the stands with the lanterns lit
+				GameTownLife.feast(d, fire)
+				var row := GameFestival.stands(d)
+				row.sort_custom(func(a, b): return int(a["x"]) + int(a["z"]) < int(b["x"]) + int(b["z"]))
+				beside = Vector2i(int(row[0]["x"]) + 2, int(row[0]["z"]) + 2)
+			spot = GameFarTravel.free_near(beside, 6, func(c: Vector2i) -> bool: return GameFarTravel.standable(ground, c))
 			GameTravel.set_down(scr.sb, spot, "")
 	else:
 		scr.sb.heir = spot
@@ -1861,7 +1877,7 @@ func _open_world(what: String) -> void:
 		d.world_seconds = 5.0
 	if what == "turned":   # the heir faces left (the art faces right): a turned figure must stand on its shadow, as an unturned one does
 		scr.facing_dir = Vector2i(-1, 0)
-	scr.zoom = 0.75 if what.begins_with("far_town_market") else 1.5 if what.begins_with("far_town_festival") else 2.6 if what.begins_with("boat") else 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else 2.4 if what == "mouth" or what == "mouth_mine" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else ((1.0 if GraphicsSettings.world_view() == "25d" else 1.5) if what == "gate" else 0.75)))
+	scr.zoom = 0.75 if what.begins_with("far_town_market") else 2.0 if what == "far_town_festival25d" else 1.5 if what.begins_with("far_town_festival") else 2.6 if what.begins_with("boat") else 1.6 if what == "airship" or what == "world25d_roadside" else 2.0 if what == "wilds_farm" else 1.3 if WILDS_SPOTS.has(what) else 1.8 if what == "homestead" or what == "dollhouse" or what == "trial_site" or what == "turned" else 2.4 if what == "mouth" or what == "mouth_mine" else (2.4 if what == "drops" or what == "world25d_drops" else (1.0 if town or what == "smoke" or what.begins_with("far_") else ((1.0 if GraphicsSettings.world_view() == "25d" else 1.5) if what == "gate" else 0.75)))
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
 	if what.begins_with("far_") or what == "river" or d.world_gen > 0:   # (the river is far from where the screen opened: its tiles are filled a few a frame; so is every place of a new game's world)

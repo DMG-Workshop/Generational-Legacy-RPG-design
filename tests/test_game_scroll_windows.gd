@@ -591,6 +591,12 @@ func _travel_windows() -> void:
 	await _open("airship_panel.gd", {"sandbox": sb, "town": "kingshold"})
 	await _open("boat_panel.gd", {"sandbox": sb})
 	await _open("farm_panel.gd", {"farm": GameFarmland.make_id("hearthmere", "crops")}, "a farm")
+	for i in 16:   # (Harvest Home comes round)
+		if GameTownLife.festival_on(d, "hearthmere").is_empty():
+			d.world_seconds = float(GameDay.setting("day_seconds")) * (float(i) + fposmod(0.7 - float(GameDay.setting("start_phase")), 1.0))
+	for act in ["", "stone", "cook", "tale", "stall"]:
+		await _open("festival_panel.gd", {"place": "hearthmere", "act": act}, "a festival: " + act)
+	d.world_seconds = 0.0
 	await _open("room_panel.gd", {}, "the rooms guide")
 	for id in GameRooms.data()["rooms"]:
 		await _open("room_panel.gd", {"room": id}, "a room: " + id)

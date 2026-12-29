@@ -197,6 +197,8 @@ func place_line() -> String:
 	if u.is_empty() and storey() == 0:
 		var stall_hint := GameNightLife.stall_hint(d, heir.x, heir.y)
 		if stall_hint == "":
+			stall_hint = GameFestival.hint(d, heir.x, heir.y)   # a stand of a festival nearer than its fire
+		if stall_hint == "":
 			stall_hint = GameTownLife.hint(d, heir.x, heir.y)
 		if stall_hint != "":
 			return stall_hint if line == "" else "%s %s" % [line, stall_hint]
@@ -1003,9 +1005,8 @@ func use() -> Dictionary:
 			var mt := GameTownLife.stall_use(mstall)
 			log.append({"kind": "site", "text": str(mt["text"])})
 			return mt
-		var fire := GameTownLife.fire_near(d, heir.x, heir.y)   # a town's festival: the feast fire in the square
-		if not fire.is_empty():
-			var ft := GameTownLife.feast(d, fire)
+		var ft := GameFestival.use(d, heir.x, heir.y)   # a town's festival: a stand in the square, or the feast fire
+		if not ft.is_empty():
 			log.append({"kind": "site", "text": str(ft["text"])})
 			return ft
 	var u := GameBuild.room_use(d, heir.x, heir.y, heir_y)
@@ -1230,6 +1231,16 @@ func _quest_call() -> Dictionary:
 	if stage == "" or quest_seen.get(str(who["id"]), "") == GameNpcQuests.note_of(d, stage) or Vector2(float(who["x"]), float(who["z"])).distance_to(Vector2(heir) + Vector2(0.5, 0.5)) > GameNpcQuests.setting("call_counter"):
 		return {}
 	return GameNpcQuests.calls(d, who)
+
+
+## Word of a festival near the heir, once a day (GameFestival.news): the line, "" for none. Out in the open world only, never in a fight.
+func festival_news() -> String:
+	if space != "world" or storey() > 0 or d.battle != null or d.state != "life":
+		return ""
+	var line := GameFestival.news(d, heir)
+	if line != "":
+		log.append({"kind": "talk", "text": line})
+	return line
 
 
 ## What the keeper of the shop the heir is in says of a quest of theirs (GameNpcQuests.talk), {} for none, or one the heir has put off today: then the

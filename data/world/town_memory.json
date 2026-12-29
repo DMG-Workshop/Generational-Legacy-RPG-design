@@ -94,6 +94,14 @@
       "call": ["{heir}! My cart thanks you for the road!", "Well met, {heir}! That is a fine road you paid for."],
       "card": "{by} paid for a road between the town and {what}"
     },
+    "fest": {
+      "good": true, "weight": 1.2, "years": 25, "strong": true, "mend": 20, "what": "none",
+      "first": ["I was at the front when you won, {heir}. I have told it so often that you win by more each time.", "I lost a bet on you at the festival, {heir}. Next time I will know better."],
+      "heard": ["You are the one who won at our festival. My brother has not stopped talking about it.", "House {house} won here, on our own feast day. We were quite proud of you."],
+      "kin": ["Your {kin}, {by}, won at our festival once. Will you be trying your hand?", "There is a ribbon with {by}'s name on it behind the bar. Your {kin}, was it not?"],
+      "call": ["{heir}! Will you be back for the next festival?", "There goes the champion! Well met, {heir}!"],
+      "card": "{by} won at the town's festival"
+    },
     "gave": {
       "good": true, "weight": 1.0, "years": 10, "strong": false, "mend": 40, "what": "none",
       "first": ["Your gift came to our street too, {heir}. It went a long way.", "I saw what you gave to {town}. It was kindly done."],

@@ -327,6 +327,10 @@ static func all(d: GameDynasty, from: Vector2i, ctx: Dictionary = {}) -> Array:
 				var lm := _landmark(d, from)
 				if not lm.is_empty():
 					out.append(_goal(sid, "landmark", {"name": GameWildsSites.name_of(lm)}, Vector2i(int(lm["x"]), int(lm["z"]))))
+			"festival":
+				var fest := GameFestival.to_go(d, from)
+				if not fest.is_empty():
+					out.append(_goal(sid, "festival", {"festival": GameText.cap_first(str(fest["name"])), "town": GameTalk.town_name(str(fest["place"])), "when": GameFestival.when(int(fest["days"]))}, fest["at"]))
 			"hunt_near":
 				var a := nearest(ctx.get("creatures", []), from, [], d)
 				if not a.is_empty():
@@ -403,7 +407,7 @@ static func validate() -> Array:
 	for id in dat["order"]:
 		if not (dat["goals"] as Dictionary).has(str(id)):
 			bad.append("goals.json: order names '%s', which is not a goal" % id)
-	for id in ["guide_marker", "guide_foe", "rest_home", "rest_here", "store_sell", "board_new", "quest_pay", "quest_back", "quest_hunt", "quest_find", "quest_visit", "quest_fetch", "quest_free", "quest_gather", "landmark_use", "hunt_near"]:
+	for id in ["guide_marker", "guide_foe", "rest_home", "rest_here", "store_sell", "board_new", "quest_pay", "quest_back", "quest_hunt", "quest_find", "quest_visit", "quest_fetch", "quest_free", "quest_gather", "landmark_use", "festival", "hunt_near"]:
 		if not (dat["goals"] as Dictionary).has(id):
 			bad.append("goals.json: the goal '%s' is missing" % id)
 	var s: Dictionary = dat["settings"]
