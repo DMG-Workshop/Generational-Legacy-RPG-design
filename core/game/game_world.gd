@@ -94,11 +94,13 @@ func here() -> Dictionary:
 ## open (`stand_in`) and is what it was after (`stand_out`). The real place is what is saved (`to_dict`), so a save made meanwhile is the
 ## family's own. Runtime only.
 var _real_location := ""
+var _board_at := ""   # the far town whose own notice board is read meanwhile (GameFarLife.town_of_space), "" for the authored town's
 var _stock_as := ""   # whose shelves they are meanwhile: a settlement of the family's keeps its own (GameWorks.stock_place), "" for the town's
 
 
-func stand_in(town: String, stock_as: String = "") -> void:
+func stand_in(town: String, stock_as: String = "", board_at: String = "") -> void:
 	_stock_as = stock_as
+	_board_at = board_at
 	if _real_location == "":
 		_real_location = location
 	location = town
@@ -109,11 +111,17 @@ func stand_out() -> void:
 		location = _real_location
 		_real_location = ""
 	_stock_as = ""
+	_board_at = ""
 
 
 ## The town whose shelves are looked at (GameShops, GameShopStock).
 func stock_place() -> String:
 	return _stock_as if _stock_as != "" else location
+
+
+## The town whose notice board is read (GameQuests).
+func board_town() -> String:
+	return _board_at if _board_at != "" else location
 
 
 func standing_in() -> bool:

@@ -328,9 +328,9 @@ func test_far() -> void:
 		ok(GameTownLife.stalls_in(d, _view(h)).is_empty(), "%s: held against the house it holds none" % what)
 		GameWatch._write(h, {"lost": -1, "taken": -1, "foe": ""})
 		GameWorks._write(h, {"market": -1})
-		ok(GameTownLife.stalls_in(d, _view(h)).is_empty(), "%s: with no market granted there are none" % what)
+		ok(GameTownLife.stalls_in(d, _view(h)).size() == int(GameFarLife.setting("stalls")) and stalls.size() > int(GameFarLife.setting("stalls")), "%s: with no market granted there are only the town's own" % what)
 		plain.world_seconds = d.world_seconds
-		ok(GameTownLife.stalls_in(plain, _view(h)).is_empty(), "%s: nor for a house that does not hold it" % what)
+		ok(GameTownLife.stalls_in(plain, _view(h)).size() == int(GameFarLife.setting("stalls")), "%s: as for a house that does not hold it" % what)
 		GameKingdom._put(d, "holdings", [])
 	GameFarPlaces.follow(d.seed_value, 0, 0)
 

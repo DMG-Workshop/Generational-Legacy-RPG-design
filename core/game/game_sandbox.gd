@@ -431,7 +431,9 @@ func refresh() -> void:
 		return   # nothing lives or spawns indoors
 	GameFarPlaces.follow(d.seed_value, heir.x, heir.y)   # the far world's places round the heir (nothing at home: only the blocks the heir is in and beside)
 	if not GameWorldGen.in_home(heir.x, heir.y):
-		GameFarTravel.note_visit(d, heir.x, heir.y)   # a far place walked into is the family's to find on the map
+		var come_to := GameFarTravel.note_visit(d, heir.x, heir.y)   # a far place walked into is the family's to find on the map
+		for line in GameFarLife.arrive(d, come_to):   # (and what the house's quests have to do there)
+			log.append({"kind": "arrive", "text": str(line)})
 	GameSettle.sync_world(self)   # what has gone up or come down in the family's settlements (one comparison; nothing with no kingdom)
 	GameKingdom.note_at(d, heir.x, heir.y)   # whose prices the heir pays out here (nothing with no kingdom)
 	if storey() == 0:

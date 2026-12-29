@@ -18,7 +18,7 @@ var scrolls: Array = []            # the two column ScrollContainers, rebuilt wi
 
 func _ready() -> void:
 	LessonOffer.offer.call_deferred(get_parent(), "board")
-	var v := Kit.overlay(self, "Notice Board  -  %s" % dynasty.world.here().get("name", ""))
+	var v := Kit.overlay(self, "Notice Board  -  %s" % GameQuests.place_name(dynasty.world.board_town()))
 	body = VBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
@@ -33,9 +33,12 @@ func _build(news: Array) -> void:
 	var d := dynasty
 	var qs := d.quests
 	GameErrands.settle(d, news)   # what the stores hold toward a notice, counted as it now is
-	var town := d.world.location
+	var town := d.world.board_town()
 	var max_active := int(GameData.bal("quest_max_active"))
 	body.add_child(_wrap("Obligations %d / %d    Notices completed: %s (%d different)" % [qs.active.size(), max_active, GameText.num(qs.total_done()), qs.done.size()], 15, Kit.dim()))
+	var days := GameFarLife.calendar_line(d, town)   # (a far town's market and festival, which no one can know who has come so far)
+	if days != "":
+		body.add_child(_wrap(days, 15, Kit.ACCENT))
 	if not news.is_empty():
 		var n := Kit.label("\n".join(news), 14, Kit.good())
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -225,7 +228,7 @@ func _active_card(list: VBoxContainer, e: Dictionary) -> void:
 
 ## Whether this town's board pays for a quest. What a townsperson asked they pay themselves, unless they can no longer be found.
 func _pays_here(q: Dictionary) -> bool:
-	return dynasty.world.location == GameQuests.pay_town(q) and not (q.has("npc") and GameNpcQuests.found_still(dynasty, q))
+	return dynasty.world.board_town() == GameQuests.pay_town(q) and not (q.has("npc") and GameNpcQuests.found_still(dynasty, q))
 
 
 ## Turning a notice in: when a rival house was also after it, the win over them pays a little more (GameRivals.beat_quest).

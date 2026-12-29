@@ -1,0 +1,353 @@
+{
+ "note": "What the towns of the far world have of their own (core/game/game_far_life.gd, checked by tools/check_data.gd). `festivals`: what is kept in the towns of each land (`land`, the biome round the town), shaped as the festivals of town_life.json; the seed picks one for each town and its day, and the towns of a block keep theirs on different days. The first feast of each festival gives its `gift`. A far town's own market has `stalls` stalls, and the full number of town_life.json once the family has granted it a market. `posters` and `words` are who asks on its notice board by the land, and wordings its board uses beside those of data/quests/notices.json. Its quests lead to what its block's roads reach: the other towns, and the nearest `wild_places` dungeons and wilds. They pay by the way as the home towns' do, `tiles_per_year` tiles counting as a year of a home road. `soon`: what its people say of a market or a festival to come within `soon_days` days, `soon_percent` of the time.",
+ "settings": {
+  "stalls": 2,
+  "tiles_per_year": 400,
+  "wild_places": 6,
+  "soon_percent": 45,
+  "soon_days": 4
+ },
+ "festivals": [
+  {
+   "id": "far_long_furrow",
+   "name": "the Long Furrow",
+   "land": "plains",
+   "gift": "honey_cake",
+   "say": [
+    "The Long Furrow, {heir}. One plough goes the whole way round {town}, and everyone walks behind it. Then we eat.",
+    "We finish the last field together and light the fire on it. Come and sit, {heir}."
+   ],
+   "call": [
+    "The Long Furrow, {heir}! The plough is home, come and eat!"
+   ]
+  },
+  {
+   "id": "far_kite_day",
+   "name": "Kite Day",
+   "land": "plains",
+   "gift": "sweet_bun",
+   "say": [
+    "Kite Day, {heir}! The wind is the only thing we have more of than grass, so we thank it.",
+    "See the red one? It has been in my family longer than the roof. Come to the fire, {heir}."
+   ],
+   "call": [
+    "Kite Day, {heir}! Look up, and then come and eat!"
+   ]
+  },
+  {
+   "id": "far_lantern_walk",
+   "name": "the Lantern Walk",
+   "land": "forest",
+   "gift": "willowbark_tonic",
+   "say": [
+    "Tonight every path into the trees has a lantern on it, {heir}, so that whoever is lost can find {town}.",
+    "We hang one lantern for each of us and one over. The one over is for you, {heir}. Come to the fire."
+   ],
+   "call": [
+    "The Lantern Walk, {heir}! Follow the lights to the square!"
+   ]
+  },
+  {
+   "id": "far_first_acorn",
+   "name": "First Acorn",
+   "land": "forest",
+   "gift": "apple_pie",
+   "say": [
+    "First Acorn, {heir}. We plant one for every child born in {town} this year, and then we feast.",
+    "That oak by the gate was planted for my grandmother. Sit under it a while, {heir}."
+   ],
+   "call": [
+    "First Acorn, {heir}! There is a place for you by the fire!"
+   ]
+  },
+  {
+   "id": "far_stone_rolling",
+   "name": "the Stone Rolling",
+   "land": "hills",
+   "gift": "smoked_sausage",
+   "say": [
+    "We roll a stone down the hill and run after it, {heir}. Nobody remembers why. Nobody wants to stop.",
+    "My brother broke his arm at the Stone Rolling once. Best day of his life. Come and eat, {heir}."
+   ],
+   "call": [
+    "The Stone Rolling, {heir}! Mind your feet, and come to the fire!"
+   ]
+  },
+  {
+   "id": "far_horn_supper",
+   "name": "Horn Supper",
+   "land": "hills",
+   "gift": "cheese_wheel",
+   "say": [
+    "Horn Supper, {heir}. One horn from each hill, and when the last one answers, we eat.",
+    "Hear that? The far hill has answered. {town} is all here, and so are you, {heir}."
+   ],
+   "call": [
+    "Horn Supper, {heir}! The last horn has blown, come and eat!"
+   ]
+  },
+  {
+   "id": "far_thaw_bells",
+   "name": "Thaw Bells",
+   "land": "mountains",
+   "gift": "restorative_cordial",
+   "say": [
+    "We ring the bells when the pass opens, {heir}. It means we are not alone up here any more.",
+    "Half of {town} has not seen a stranger since the snow. Expect to be stared at, and fed, {heir}."
+   ],
+   "call": [
+    "Thaw Bells, {heir}! The pass is open, come and be warm!"
+   ]
+  },
+  {
+   "id": "far_rope_night",
+   "name": "Rope Night",
+   "land": "mountains",
+   "gift": "salt_ham",
+   "say": [
+    "Rope Night, {heir}. We tie ourselves in one long line and dance, as we do on the ice.",
+    "A rope is only as good as who is on the other end. Take hold, {heir}, then take a plate."
+   ],
+   "call": [
+    "Rope Night, {heir}! There is room on the rope!"
+   ]
+  },
+  {
+   "id": "far_frog_choir",
+   "name": "the Frog Choir",
+   "land": "swamp",
+   "gift": "smoked_eel",
+   "say": [
+    "The Frog Choir, {heir}. They sing, we sing louder, and {town} has yet to win.",
+    "Everything here is wet but the wood for this fire. We dry it all year. Come close, {heir}."
+   ],
+   "call": [
+    "The Frog Choir, {heir}! Come and sing, or come and eat!"
+   ]
+  },
+  {
+   "id": "far_reed_boats",
+   "name": "Reed Boats",
+   "land": "swamp",
+   "gift": "comfrey_salve",
+   "say": [
+    "We set a little reed boat on the water for each trouble of the year, {heir}, and let it go.",
+    "Mine sank twice. I made it a third time. Come to the fire, {heir}, and tell us yours."
+   ],
+   "call": [
+    "Reed Boats, {heir}! Put your troubles on the water and eat with us!"
+   ]
+  },
+  {
+   "id": "far_long_night",
+   "name": "the Long Night",
+   "land": "tundra",
+   "gift": "elixir_of_vigour",
+   "say": [
+    "The Long Night, {heir}. We keep one fire and nobody sleeps until the sky goes grey.",
+    "We tell the names of those the cold took, and then we laugh as loud as we can. Sit, {heir}."
+   ],
+   "call": [
+    "The Long Night, {heir}! Come in to the fire!"
+   ]
+  },
+  {
+   "id": "far_white_race",
+   "name": "the White Race",
+   "land": "tundra",
+   "gift": "dried_meat",
+   "say": [
+    "Sleds twice round {town}, {heir}, and the slowest cooks. The slowest is my uncle, every year.",
+    "Nobody has ever won the White Race without falling off once. Come and eat, {heir}."
+   ],
+   "call": [
+    "The White Race, {heir}! The slowest is cooking, come and eat!"
+   ]
+  },
+  {
+   "id": "far_net_mending",
+   "name": "Net Mending",
+   "land": "coast",
+   "gift": "oyster_basket",
+   "say": [
+    "Net Mending, {heir}. Every net in {town} is laid out in one piece, and we eat round the edge of it.",
+    "A hole mended today is a fish tomorrow. Take a share from the fire, {heir}."
+   ],
+   "call": [
+    "Net Mending, {heir}! Bring your fingers and your appetite!"
+   ]
+  },
+  {
+   "id": "far_lamp_ships",
+   "name": "the Lamp Ships",
+   "land": "coast",
+   "gift": "physicians_draught",
+   "say": [
+    "We light a lamp for every ship that did not come back, {heir}, and one for those still out.",
+    "From the water {town} looks like a second sky tonight. Come to the fire, {heir}."
+   ],
+   "call": [
+    "The Lamp Ships, {heir}! Come and see the water!"
+   ]
+  },
+  {
+   "id": "far_cinder_dance",
+   "name": "the Cinder Dance",
+   "land": "volcanic",
+   "gift": "smoke_pot",
+   "say": [
+    "The Cinder Dance, {heir}. The mountain is quiet, so we make the noise ourselves.",
+    "If the ground shakes, that is the drums. Mostly. Come and eat, {heir}."
+   ],
+   "call": [
+    "The Cinder Dance, {heir}! Come, before the mountain wakes!"
+   ]
+  },
+  {
+   "id": "far_glass_night",
+   "name": "Glass Night",
+   "land": "volcanic",
+   "gift": "clarity_draught",
+   "say": [
+    "Glass Night, {heir}. We make one cup from the black sand, drink from it, and break it.",
+    "Everyone in {town} drinks from the same cup tonight. So do guests. Come, {heir}."
+   ],
+   "call": [
+    "Glass Night, {heir}! The cup is going round!"
+   ]
+  }
+ ],
+ "posters": {
+  "plains": [
+   "The headman of {town}",
+   "The {town} drovers",
+   "The threshing barn",
+   "The widow at the crossroads"
+  ],
+  "forest": [
+   "The {town} foresters",
+   "The charcoal burners",
+   "The keeper of the lanterns",
+   "The herb wives of {town}"
+  ],
+  "hills": [
+   "The quarry master",
+   "The shepherds above {town}",
+   "The {town} brewers",
+   "The hill wardens"
+  ],
+  "mountains": [
+   "The pass keepers",
+   "The {town} rope makers",
+   "The goat herds",
+   "The bell ringer of {town}"
+  ],
+  "swamp": [
+   "The reed cutters",
+   "The eel wives of {town}",
+   "The keeper of the causeway",
+   "The {town} ferry folk"
+  ],
+  "tundra": [
+   "The sled drivers of {town}",
+   "The fire keeper",
+   "The {town} hunters",
+   "The oldest house in {town}"
+  ],
+  "coast": [
+   "The {town} pilots",
+   "The salt workers",
+   "The keeper of the light",
+   "The net lofts of {town}"
+  ],
+  "volcanic": [
+   "The glass blowers of {town}",
+   "The ash wardens",
+   "The {town} smelters",
+   "The spring keeper"
+  ]
+ },
+ "words": {
+  "kill": [
+   {
+    "name": "No help is coming",
+    "text": "No lord has ever ridden this far to look after {town}, and none will. So we pay for it ourselves: {count} {many}, dead, and our thanks on top.",
+    "outcome": "They write the name of your house on the wall of the well, where everyone will see it."
+   },
+   {
+    "name": "{Many} on our road",
+    "text": "There is one road into {town} and the {many} have found it. Kill {count} and it is a road again.",
+    "outcome": "The first cart in a month comes down the road, and the driver has not even drawn a blade."
+   },
+   {
+    "name": "The {many} by {town}",
+    "text": "We are few here, and every one of us is needed for something else. {count} {many} must go. A traveller with a sword would do nicely.",
+    "outcome": "{town} is still few, but it is not one fewer, and they thank you for it."
+   }
+  ],
+  "deliver": [
+   {
+    "name": "A {item} for {to}",
+    "text": "{to} is our nearest friend, which out here is not very near. Take them this {item}. They would do it for us, and have.",
+    "outcome": "{to} sends its love back to {town}, and pays for the road."
+   },
+   {
+    "name": "The road to {to}",
+    "text": "Nobody from {town} can be spared for the walk to {to}, and the {item} will not walk by itself. You look like somebody with good boots.",
+    "outcome": "They open the {item} in the square of {to}, and somebody cries a little."
+   }
+  ],
+  "escort": [
+   {
+    "name": "{Who} leaves {town}",
+    "text": "{Who} the {role} has kin in {to} and has not seen them in nine years. The road is the reason. Be a better reason.",
+    "outcome": "In {to} an old couple at the gate drop everything they are holding when they see {who}."
+   },
+   {
+    "name": "A {role} on the road",
+    "text": "{to} has asked {town} for a {role}, and we have one we can lend. We would like {who} to arrive in one piece.",
+    "outcome": "{Who} is put straight to work in {to}, and seems glad of it."
+   }
+  ],
+  "gather": [
+   {
+    "name": "No trader brings {material}",
+    "text": "The merchants stop long before {town}. If we want {material} we ask whoever passes. {count} would be a great kindness, and we pay for kindness.",
+    "outcome": "It is shared out by nightfall, a little to each house in {town}."
+   },
+   {
+    "name": "{Count} {material} for {town}",
+    "text": "We can make do without most things here. We cannot make do without {material}. Bring {count} and name yourself a friend.",
+    "outcome": "They call you a friend of {town}, and out here they do not say it lightly."
+   }
+  ],
+  "rescue": [
+   {
+    "name": "{Who} did not come home",
+    "text": "{Who} the {role} went out past {place} and somebody has them now. We have no soldiers. We have a purse, and we have you, if you will.",
+    "outcome": "All of {town} is standing in the road when {who} comes back along it."
+   },
+   {
+    "name": "Held at {place}",
+    "text": "We can see their fires at {place} from the wall, and we know {who} is there. {town} has more bakers than swords. Please.",
+    "outcome": "{Who} walks in at the gate, and the bell is rung until the rope comes off."
+   }
+  ]
+ },
+ "soon": {
+  "market": [
+   "Our own market is {when}, {heir}, if you mean to stay. Not much, but none of it is dear.",
+   "The stalls go up in the square {when}. Come early, {heir}. {town} is small and so is the bread."
+  ],
+  "festival": [
+   "You have come at a good time, {heir}: {festival} is {when}.",
+   "Stay a little, {heir}. {town} keeps {festival} {when}, and a guest is good luck."
+  ]
+ },
+ "text": {
+  "today": "today",
+  "tomorrow": "tomorrow",
+  "in_days": "in {n} days",
+  "calendar": "Market day here is {market}. {name} is {festival}."
+ }
+}

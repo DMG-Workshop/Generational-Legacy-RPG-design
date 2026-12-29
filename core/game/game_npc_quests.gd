@@ -8,8 +8,8 @@
 ## WHO: every turn of the board `givers` people of each of the four towns: residents who are about by day (no work, the fields, the streets) and
 ## at most `keepers` behind a counter, by dice keyed on the seed, town, generation and turn. Never one of the heir's family, a gate guard or a
 ## creature; one who has been let down (GameTownMemory "short"), who sleeps, who is running from an alarm, or whose quest the heir is not yet
-## of a level for says nothing and has no sign. A heir who already carries all they may is still asked, and told why not. Far towns and the
-## house's settlements have none: the boards' own rules (roads, prisons, bounties) know only the four towns.
+## of a level for says nothing and has no sign. A heir who already carries all they may is still asked, and told why not. The people of a far town
+## ask too while the heir is by it, for what its own roads lead to (GameFarLife). The house's settlements have none.
 ## KINDS: visit (something lost near a place, found on arriving there), deliver, gather, kill and rescue. An escort ends in another town, away from
 ## whoever asked, so nobody asks for one.
 ## Only the open world asks (GameSandbox.use, greeting); the text game, the autopilot and replays never do, and no die of the dynasty's is drawn.
@@ -23,7 +23,7 @@ const FIRST_SLOT := 10               # (the boards' own slots are below it)
 const OFFER := "offer"
 const DOING := "doing"
 const DONE := "done"
-const TEXTS := ["asker", "asker_none", "poster", "task", "limit", "reward", "accept", "quest_done", "quest_done_board", "go_back", "ask_them", "gives_up", "rotted", "have_already", "late", "found", "keep_keepsake",
+const TEXTS := ["asker", "asker_none", "asker_away", "poster", "task", "limit", "reward", "accept", "quest_done", "quest_done_board", "go_back", "ask_them", "gives_up", "rotted", "have_already", "late", "found", "keep_keepsake",
 	"state_visit", "state_kill", "board_by", "board_done", "board_pays"]
 const CHOICES := ["quest_take", "quest_later", "quest_give", "quest_drop", "quest_drop_yes", "quest_keep", "quest_wares"]
 
@@ -77,17 +77,17 @@ static func npc_of(id: String) -> String:
 static func build(id: String, p: PackedStringArray) -> Dictionary:
 	var npc := npc_of(id)
 	var town := p[1]
-	if p[5] not in TYPES or not GameNotices._whole(p[4], FIRST_SLOT) or not npc.begins_with(town + "/") or npc.count(":") != 1 or npc.get_slice(":", 1) == "" or npc.length() > 60:
+	if p[5] not in TYPES or not GameNotices._whole(p[4], FIRST_SLOT) or not npc.begins_with(town + "/") or npc.trim_prefix(town).count(":") != 1 or npc.ends_with(":") or npc.length() > 60:
 		return {}
 	var q := {}
 	if p[5] == "visit":
-		if not GameNotices.data()["towns"].has(town) or not GameNotices._whole(p[2], 1) or not GameNotices._whole(p[3], 0) or not GameNotices._whole(p[7], 1) or int(p[7]) > (data()["keepsakes"] as Array).size() or p[6] not in GameNotices.prisons(town):
+		if not GameNotices.keeps(town) or not GameNotices._whole(p[2], 1) or not GameNotices._whole(p[3], 0) or not GameNotices._whole(p[7], 1) or int(p[7]) > (data()["keepsakes"] as Array).size() or p[6] not in GameNotices.prisons(town):
 			return {}
 		q = {"giver": town, "made": "visit", "repeatable": true, "requires": {"min_gen": 1, "flags": [], "not_flags": []},
 			"objective": {"type": "visit", "target": p[6], "item": str(data()["keepsakes"][int(p[7]) - 1]["item"]), "years": GameNotices.limit(town, p[6])},
 			"reward": GameNotices._errand_pay("visit", GameNotices.way_years(town, p[6]), GameAges.era_of(int(p[2])))}
 	else:
-		q = GameNotices._build(":".join(p.slice(0, 8)))
+		q = GameNotices._made(":".join(p.slice(0, 8)), p.slice(0, 8))
 		if q.is_empty():
 			return {}
 	var o: Dictionary = q["objective"]
@@ -126,12 +126,14 @@ static func _key(d: GameDynasty, town: String) -> Array:
 	return [d.seed_value, d.town_gen, d.gen, GameNotices.turn(d), town]
 
 
-## The quests asked in a town this turn, whether or not they have been taken up.
+## The quests asked in a town this turn, whether or not they have been taken up. (A town of the far world has its people while the heir is by it.)
 static func ids(d: GameDynasty, town: String) -> Array:
-	if GameData.quests.is_empty() or not GameNotices.data()["towns"].has(town):
+	if GameData.quests.is_empty() or not GameNotices.keeps(town) or (GameFarTravel.is_far_town(town) and GameTown.far_buildings(town).is_empty()):
 		return []
 	var key := _key(d, town)
 	if (_ids.get(town, {}) as Dictionary).get("key", []) != key:
+		if _ids.size() >= 32:
+			_ids = {}
 		_ids[town] = {"key": key, "ids": _ask(d, town)}
 	return _ids[town]["ids"]
 
@@ -157,7 +159,8 @@ static func _ask(d: GameDynasty, town: String) -> Array:
 	var types: Array = []   # (a kind as often as its weight says; a kind drawn is out)
 	for t in TYPES:
 		for _n in int(data()["weights"][t]):
-			types.append(t)
+			if not GameFarTravel.is_far_town(town) or GameFarLife.can_ask(town, t):
+				types.append(t)
 	var out: Array = []
 	var keepers := int(setting("keepers"))
 	for a in askers(d, town):
@@ -177,7 +180,7 @@ static func _ask(d: GameDynasty, town: String) -> Array:
 				target = str(places[r.randi() % places.size()])
 				n = 1 + r.randi() % ((data()["keepsakes"] if type == "visit" else GameNotices.data()["travellers"]) as Array).size()
 			"deliver":
-				var to := GameNotices.towns().filter(func(t): return str(t) != town)
+				var to := GameNotices.others(town)
 				target = str(to[r.randi() % to.size()])
 				n = 1 + r.randi() % (GameNotices.data()["parcels"] as Array).size()
 			"gather":
@@ -198,8 +201,10 @@ static func _ask(d: GameDynasty, town: String) -> Array:
 static func find(npc: String) -> Dictionary:
 	if not _people.has(npc):
 		var got := {}
+		if away(npc):
+			return got
 		for b in GameTown.buildings(npc.get_slice("/", 0)):
-			if str(b["id"]) == npc.get_slice(":", 0):
+			if str(b["id"]) == npc.left(npc.rfind(":")):
 				var who := GameVillagers.residents(b)
 				for i in who.size():
 					if str(who[i]["id"]) == npc:
@@ -208,9 +213,15 @@ static func find(npc: String) -> Dictionary:
 	return _people[npc]
 
 
+## Whether somebody's town is one of the far world the heir is not by: who lives there is worked out when they come.
+static func away(npc: String) -> bool:
+	var town := npc.get_slice("/", 0)
+	return GameFarTravel.is_far_town(town) and GameTown.far_buildings(town).is_empty()
+
+
 ## Whether whoever asked for a quest can still be found, to take it from the heir and pay.
 static func found_still(_d: GameDynasty, q: Dictionary) -> bool:
-	return not find(str(q.get("npc", ""))).is_empty()
+	return away(str(q.get("npc", ""))) or not find(str(q.get("npc", ""))).is_empty()
 
 
 ## Where they are now (a tile): out of doors, else at their own door.
@@ -226,7 +237,7 @@ static func spot(d: GameDynasty, npc: String) -> Vector2i:
 static func asker(_d: GameDynasty, q: Dictionary) -> String:
 	var at := find(str(q.get("npc", "")))
 	if at.is_empty():
-		return str(data()["text"]["asker_none"])
+		return str(data()["text"]["asker_away" if away(str(q.get("npc", ""))) else "asker_none"])
 	var job := GameVillagers.job_of(at["b"], at["i"])
 	return str(data()["text"]["asker"]).format({"job": str(data()["jobs"].get(str(job.get("id", "")), str(job.get("name", "")))).to_lower()})
 
@@ -279,9 +290,9 @@ static func _up(d: GameDynasty, npc: String) -> bool:
 ## Everyone of a town by a point who has a sign: {id: OFFER or DONE}. Cheap enough for every frame: a town by there is asked for its few givers.
 static func signs(d: GameDynasty, x: float, z: float) -> Dictionary:
 	var out := {}
-	for town in GameNotices.towns():
-		var a := GameWorldGen.anchor(str(town))
-		if absf(float(a["x"]) - x) > setting("sign_tiles") + 60.0 or absf(float(a["z"]) - z) > setting("sign_tiles") + 60.0:
+	for town in GameNotices.towns() + GameTown.far_ids():
+		var a := GameTown.middle(str(town))
+		if absf(float(a.x) - x) > setting("sign_tiles") + 60.0 or absf(float(a.y) - z) > setting("sign_tiles") + 60.0:
 			continue
 		var who := {}
 		for id in ids(d, str(town)):
@@ -376,7 +387,7 @@ static func reply(d: GameDynasty, who: Dictionary, id: String) -> Dictionary:
 			if d.quests.accept_block(d, str(s["id"]), npc) != "":
 				return {"ok": false, "text": "", "bare": ""}
 			var town := str(q["giver"])
-			if str(d.world.location) != town:   # (met out in the town's fields: the heir has come to the town, and what waits for that is told)
+			if str(d.world.location) != town and not GameFarTravel.is_far_town(town):   # (met out in the town's fields: the heir has come to the town, and what waits for that is told)
 				d.world.visit(town)
 				d.quests.on_arrive(d, town)
 			told = d.quests.accept(d, str(s["id"]), npc).slice(1)
@@ -435,12 +446,12 @@ static func note_of(d: GameDynasty, stage: String) -> String:
 	return "%d %s" % [GameDay.day_number(d), stage]
 
 
-## Whoever keeps the shop the heir is in, as GameTalk.nearby names people ({} where nobody of the four towns does, or the shop is shut).
+## Whoever keeps the shop the heir is in, as GameTalk.nearby names people ({} where nobody of a town with quests does, or the shop is shut).
 static func keeper(d: GameDynasty, space: String) -> Dictionary:
 	var sp := GameSpaces.space(space)
 	var town := str(sp.get("place", ""))
 	var service := str(sp.get("service", ""))
-	if service == "" or bool(sp.get("far", false)) or not GameNotices.data()["towns"].has(town) or GamePeople.in_space(space).is_empty() or (GameShops.is_shop(service) and not GameShops.is_open(d, service)):
+	if service == "" or not GameNotices.keeps(town) or GamePeople.in_space(space).is_empty() or (GameShops.is_shop(service) and not GameShops.is_open(d, service)):
 		return {}
 	var at := find(GameTownMemory.keeper_id(town, service))
 	if at.is_empty():
