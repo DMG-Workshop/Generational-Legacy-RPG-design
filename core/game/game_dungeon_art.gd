@@ -24,7 +24,7 @@ static func data() -> Dictionary:
 ## The theme id of a dungeon (place id or space id), "" for anything that has none.
 static func theme_id(dungeon: String) -> String:
 	var place := GameDungeonFloors.base(dungeon).trim_prefix("world/")
-	return str(data()["dungeons"].get(place, ""))
+	return str(data()["dungeons"].get(GameFarDungeons.like(place) if GameFarDungeons.is_far(place) else place, ""))
 
 
 static func theme(dungeon: String) -> Dictionary:
@@ -258,7 +258,7 @@ static func solid() -> Dictionary:
 
 ## Whether a tile is the body of a dungeon's entrance (not its door).
 static func blocks(x: int, z: int) -> bool:
-	return solid().has("%d,%d" % [x, z])
+	return solid().has("%d,%d" % [x, z]) or GameFarDungeons.blocks(x, z)
 
 
 static func reload() -> void:
@@ -273,6 +273,8 @@ static func entrances_in(view: Rect2i) -> Array:
 		var r := entrance_rect(str(place))
 		if r.size != Vector2i.ZERO and r.intersects(view):
 			out.append({"place": str(place), "rect": r, "entrance": theme(str(place))["entrance"]})
+	for e in GameFarDungeons.entrances_in(view):   # (those of the far world's blocks loaded now)
+		out.append({"place": str(e["place"]), "rect": e["rect"], "entrance": theme(str(e["place"]))["entrance"]})
 	return out
 
 

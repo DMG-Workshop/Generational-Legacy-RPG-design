@@ -1917,8 +1917,7 @@ func chunk_meshes(c: Vector2i, detail := true) -> Dictionary:
 
 
 ## Every way down in a chunk, drawn from above as glyphs (TileView's things layer) and here as what stands on the ground: a cave mouth
-## of GameDelve's (`mouths_near`: the home map's hill caves and the far world's, and a far dungeon's mouth at its middle, which carries
-## its name) and each mine the family opened (`GameDelve.mines`: a shaft's head frame, an adit driven into the hillside). Each stands
+## of GameDelve's (`mouths_near`: the home map's hill caves and the far world's) and each mine the family opened (`GameDelve.mines`: a shaft's head frame, an adit driven into the hillside). Each stands
 ## on the very tile the game goes down from (`GameDelve.entrance_at`), so it follows the places wherever the seed puts them. Looks from
 ## `nodes` (`mouth_look`): a mound of rock `block` [width, height] in `color` (a hill cave's mixed `ground_mix` toward its ground's own
 ## colour) behind the tile, on the side away from the open ground it faces (`mouth_front`), its foot down to the lowest ground under it
@@ -1959,7 +1958,7 @@ func _mouths(st: SurfaceTool, rect: Rect2i, origin: Vector2i, surf_a: PackedFloa
 	return made
 
 
-## The home map's dungeons in 2.5D, as the props the screen stands up (World3DSky.set_props): each entrance's picture
+## The dungeons in 2.5D (the home map's and those of the far world by the heir), as the props the screen stands up (World3DSky.set_props): each entrance's picture
 ## (DungeonEntranceArt) whose tiles reach into `view`, its foot on the row of its door tile and its middle over the door, the tile Use
 ## goes in from (`GameDungeonArt.entrance_rect` from the dungeon's own door in GameSpaces, so it follows the dungeon wherever it is).
 static func entrance_props(view: Rect2i, tint: Color) -> Array:
@@ -1973,8 +1972,8 @@ static func entrance_props(view: Rect2i, tint: Color) -> Array:
 	return out
 
 
-## The ways down whose tile is in a rectangle of the open world: [{x, z, kind (dungeon: a far dungeon's mouth; cave: a cave mouth; shaft
-## or adit: a mine of the family's), name (a far dungeon's)}], read from GameDelve each time (a mine opened is there at the next build).
+## The ways down whose tile is in a rectangle of the open world: [{x, z, kind (cave: a cave mouth; shaft or adit: a mine
+## of the family's)}], read from GameDelve each time (a mine opened is there at the next build).
 static func mouths_in(dyn: GameDynasty, rect: Rect2i) -> Array:
 	var out: Array = []
 	var seen := {}
@@ -1987,19 +1986,19 @@ static func mouths_in(dyn: GameDynasty, rect: Rect2i) -> Array:
 	for m in GameDelve.mouths_near(dyn, int(mid.x), int(mid.y), Vector2(rect.size).length() * 0.5 + 1.0):
 		var t := Vector2i(int(m["x"]), int(m["z"]))
 		if rect.has_point(t) and not seen.has(t):
-			out.append({"x": t.x, "z": t.y, "kind": "dungeon" if m.has("name") else "cave", "name": str(m.get("name", ""))})
+			out.append({"x": t.x, "z": t.y, "kind": "cave"})
 			seen[t] = true
 	return out
 
 
 ## How a way down of `kind` (mouths_in) is drawn: its `nodes` entry with the glyph it stands as, or {}.
 static func mouth_look(kind: String) -> Dictionary:
-	var key: String = {"dungeon": "dungeon_mouth", "cave": "cave_mouth", "adit": "mine_adit", "shaft": "mine_head"}.get(kind, "")
+	var key: String = {"cave": "cave_mouth", "adit": "mine_adit", "shaft": "mine_head"}.get(kind, "")
 	var nd: Dictionary = (setting("nodes") as Dictionary).get(key, {})
 	if nd.is_empty():
 		return {}
 	var out := nd.duplicate()
-	out["glyph"] = "cave_mouth" if kind in ["dungeon", "cave"] else key
+	out["glyph"] = key
 	return out
 
 
@@ -3666,14 +3665,14 @@ static func _validate_life(dat: Dictionary) -> Array:
 		for c in ["trunk", "leaf", "dark", "light", "mark", "snow"]:   # (a bare tree has no leaves: only the trunk is wanted)
 			if (c == "trunk" or l.has(c)) and (typeof(l.get(c)) != TYPE_ARRAY or (l[c] as Array).size() != 3):
 				bad.append("world3d.json: trees.looks.%s.%s needs [r, g, b]" % [look, c])
-	for k in ["herb_patch", "bone_pile", "outcrop", "dungeon_mouth", "cave_mouth", "mine_adit", "mine_head"]:
+	for k in ["herb_patch", "bone_pile", "outcrop", "cave_mouth", "mine_adit", "mine_head"]:
 		if not (dat["nodes"] as Dictionary).has(k):
 			bad.append("world3d.json: nodes.%s is missing" % k)
-	for k in ["dungeon_mouth", "cave_mouth", "mine_adit", "mine_head"]:   # the ways down (_mouths): a glyph `tiles` tall, and a mound where there is a block
+	for k in ["cave_mouth", "mine_adit", "mine_head"]:   # the ways down (_mouths): a glyph `tiles` tall, and a mound where there is a block
 		var dm: Dictionary = (dat["nodes"] as Dictionary).get(k, {})
 		var mound_ok := not dm.has("block") or (typeof(dm.get("block")) == TYPE_ARRAY and (dm["block"] as Array).size() == 2 and float(dm["block"][0]) > 0.0 and float(dm["block"][1]) > 0.0 \
 				and typeof(dm.get("color")) == TYPE_ARRAY and (dm["color"] as Array).size() == 3 and float(dm.get("ground_mix", 0.0)) >= 0.0 and float(dm.get("ground_mix", 0.0)) <= 1.0)
-		if float(dm.get("tiles", 0.0)) <= 0.0 or not mound_ok or (k == "dungeon_mouth" and not dm.has("block")):
+		if float(dm.get("tiles", 0.0)) <= 0.0 or not mound_ok or (k == "cave_mouth" and not dm.has("block")):
 			bad.append("world3d.json: nodes.%s needs tiles above 0 and, for a mound, block [width, height] above 0, a [r, g, b] colour and ground_mix from 0 to 1" % k)
 	var dd: Dictionary = dat["decor"]
 	if int(dd.get("texture_px", 0)) < 2 or typeof(dd.get("standing")) != TYPE_DICTIONARY:

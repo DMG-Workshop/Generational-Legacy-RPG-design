@@ -172,9 +172,13 @@ func test_aims() -> void:
 		ok(GameWalls.gates(id).any(func(w: Dictionary) -> bool: return (w["inner"] as Vector2i) == at + (g["inner"] as Vector2i) and (w["dir"] as Vector2i) == Vector2i(0, -1)), "and the gate the shot is aimed at is one of its gates")
 		GameFarPlaces.follow(d.seed_value, home.x, home.y)
 	ok(not (Tool.aim_far(d, "wilds") as Dictionary).is_empty(), "and wilds of the far world, for the look-only far_wilds")
+	var far_dun: String = str(Tool.aim_far(d, "dungeon").get("place", {}).get("id", ""))
+	ok(GameDungeonFloors.count(far_dun) >= 3, "and a dungeon of the far world with floors under it (%s)" % GameFarDungeons.of(far_dun).get("name", ""))
 	var shots: Array = (Tool as Script).get_script_constant_map()["SHOTS"]
 	for s in shots:   # the rooms the dungeon shots stand in are rooms of the new floors
 		var parts := str(s[3]).split(":")
+		if parts.size() > 1 and parts[1] == "far":
+			parts[1] = far_dun
 		if parts[0] in ["dungeon", "world25d_dungeon"] and parts[2] == "stairs":   # beside the stairs of a lower floor (GameDungeonFloors)
 			var n := int(str(parts[3]).get_slice(",", 0).trim_prefix("floor"))
 			var st := GameDungeonFloors.stairs(GameDungeonFloors.space_of(parts[1], n))

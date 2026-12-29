@@ -1434,6 +1434,8 @@ func _card_far() -> void:
 	_held_line(col, selected_far)
 	_line(col, GameFarTravel.text("far_distance", {"distance": GameTravel.distance(GameTravel.tiles(from, at), GameTravel.compass(from, at)), "heir": dynasty.heir.name}), "CardDistance")
 	_line(col, GameFarTravel.text("far_known" if bool(m["visited"]) else ("far_charted" if bool(m["charted"]) else "far_unknown")), "CardState", 15, Kit.dim())
+	if bool(m["known"]) and str(m["kind"]) == "dungeon":
+		_line(col, GameFarDungeons.card(dynasty, selected_far), "CardDungeon")
 	var keys := _keys(col)
 	var pinned := GameTravel.has_pin(dynasty) and GameTravel.pin_tile(dynasty) == at
 	var pin := PanelSkin.button(_skin, GameFarTravel.text("btn_unpin_far" if pinned else "btn_pin_far"), func(): _pin_far(at, str(m["name"])), Vector2(0, 40))

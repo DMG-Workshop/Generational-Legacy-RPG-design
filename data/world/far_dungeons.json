@@ -1,0 +1,289 @@
+{
+ "note": "The dungeons of the far world (core/game/game_far_dungeons.gd, checked by tools/check_data.gd). Every dungeon GameFarPlaces puts in a block is a real one: `likes` says which of the six authored dungeons it takes its look, rooms, contents and loot from (a weight for each word its name can end in, times those of its land in `lands` and of the word its name starts with in `firsts`; 1 where nothing is said); `floors` how many floors, by weight. `danger` is what the level of its creatures is multiplied by on its first floor: from `near` at the edge of the home map to `far` at `reach` tiles from it (rising fast at first: `curve`), a keyed `spread` either way, held between `least` and `most`; each floor down adds `level_per_floor`, and no floor goes past `bottom_most`. `ranks` turns the danger of the last floor into words, easiest first: `up_to` that much, the chests' `lift` in floors (dungeon_floors.json tier_every), the best chest tier (`tier_most`), what the guardian leaves (`guardian`), and how much likelier the rare is (`rarity`). `beasts` is the share of a floor's creatures that come from the land round it. `titles`, `lairs` and `features` are what a far dungeon says instead of its model's own. The legends, keys, locks, captives and unique things of the six stay theirs alone.",
+ "settings": {
+  "reach": 40000,
+  "curve": 0.5,
+  "near": 0.88,
+  "far": 1.28,
+  "spread": 0.24,
+  "least": 0.8,
+  "most": 1.45,
+  "level_per_floor": 0.06,
+  "bottom_most": 1.9,
+  "beasts": 0.35,
+  "sight": 9,
+  "hint": 3,
+  "marks_max": 800
+ },
+ "floors": {
+  "1": 12,
+  "2": 26,
+  "3": 27,
+  "4": 18,
+  "5": 8,
+  "6": 5,
+  "7": 3,
+  "8": 1
+ },
+ "ranks": [
+  {
+   "id": "easy",
+   "word": "easy",
+   "up_to": 0.98,
+   "lift": 0,
+   "tier_most": "fine",
+   "guardian": "fine",
+   "rarity": 0.9
+  },
+  {
+   "id": "fair",
+   "word": "a fair fight",
+   "up_to": 1.16,
+   "lift": 0,
+   "tier_most": "rich",
+   "guardian": "rich",
+   "rarity": 1.0
+  },
+  {
+   "id": "hard",
+   "word": "hard",
+   "up_to": 1.36,
+   "lift": 1,
+   "tier_most": "rich",
+   "guardian": "rich",
+   "rarity": 1.2
+  },
+  {
+   "id": "grim",
+   "word": "very hard",
+   "up_to": 1.58,
+   "lift": 2,
+   "tier_most": "hoard",
+   "guardian": "hoard",
+   "rarity": 1.4
+  },
+  {
+   "id": "deadly",
+   "word": "deadly",
+   "up_to": 99,
+   "lift": 3,
+   "tier_most": "hoard",
+   "guardian": "hoard",
+   "rarity": 1.7
+  }
+ ],
+ "likes": {
+  "Barrow": {
+   "hollow_barrow": 6,
+   "goblin_warrens": 1
+  },
+  "Crypt": {
+   "hollow_barrow": 5,
+   "sunken_temple": 1,
+   "the_rift": 0.5
+  },
+  "Tomb": {
+   "hollow_barrow": 5,
+   "sunken_temple": 1,
+   "deepstone_halls": 1
+  },
+  "Warren": {
+   "goblin_warrens": 6,
+   "hollow_barrow": 1
+  },
+  "Cellar": {
+   "goblin_warrens": 3,
+   "hollow_barrow": 2,
+   "sunken_temple": 1
+  },
+  "Lair": {
+   "goblin_warrens": 2,
+   "emberpeak": 2,
+   "the_rift": 1
+  },
+  "Mine": {
+   "deepstone_halls": 4,
+   "emberpeak": 2,
+   "goblin_warrens": 2
+  },
+  "Hold": {
+   "deepstone_halls": 4,
+   "goblin_warrens": 1,
+   "emberpeak": 1
+  },
+  "Halls": {
+   "deepstone_halls": 4,
+   "sunken_temple": 2,
+   "the_rift": 0.5
+  },
+  "Keep": {
+   "deepstone_halls": 3,
+   "hollow_barrow": 2,
+   "the_rift": 1
+  },
+  "Vault": {
+   "deepstone_halls": 2,
+   "sunken_temple": 2,
+   "hollow_barrow": 2,
+   "the_rift": 1
+  },
+  "Deep": {
+   "the_rift": 2,
+   "sunken_temple": 2,
+   "deepstone_halls": 1,
+   "emberpeak": 1
+  }
+ },
+ "lands": {
+  "plains": {
+   "hollow_barrow": 2,
+   "goblin_warrens": 1.5,
+   "emberpeak": 0.2
+  },
+  "forest": {
+   "goblin_warrens": 2,
+   "hollow_barrow": 1.5,
+   "emberpeak": 0.2
+  },
+  "hills": {
+   "goblin_warrens": 2,
+   "deepstone_halls": 1.5,
+   "emberpeak": 0.4
+  },
+  "mountains": {
+   "deepstone_halls": 3,
+   "emberpeak": 0.8,
+   "sunken_temple": 0.3
+  },
+  "swamp": {
+   "sunken_temple": 4,
+   "emberpeak": 0.1
+  },
+  "coast": {
+   "sunken_temple": 4,
+   "emberpeak": 0.2
+  },
+  "tundra": {
+   "hollow_barrow": 1.5,
+   "deepstone_halls": 1.5,
+   "the_rift": 1.5,
+   "emberpeak": 0.2
+  },
+  "volcanic": {
+   "emberpeak": 8,
+   "sunken_temple": 0.1
+  }
+ },
+ "firsts": {
+  "Sunken": {
+   "sunken_temple": 3
+  },
+  "Drowned": {
+   "sunken_temple": 4,
+   "emberpeak": 0.1
+  },
+  "Weeping": {
+   "sunken_temple": 2
+  },
+  "Ashen": {
+   "emberpeak": 4
+  },
+  "Burnt": {
+   "emberpeak": 4,
+   "sunken_temple": 0.2
+  },
+  "Cursed": {
+   "the_rift": 3
+  },
+  "Black": {
+   "the_rift": 2
+  },
+  "Howling": {
+   "the_rift": 1.5,
+   "goblin_warrens": 1.5
+  },
+  "Hollow": {
+   "hollow_barrow": 2
+  },
+  "Silent": {
+   "hollow_barrow": 2
+  },
+  "Old": {
+   "deepstone_halls": 2
+  },
+  "Forgotten": {
+   "deepstone_halls": 1.5
+  }
+ },
+ "titles": {
+  "goblin_warrens": [
+   "{name}, Boss of {place}",
+   "{name} the Unwashed, Chief of {place}"
+  ],
+  "hollow_barrow": [
+   "{name}, Warden of {place}",
+   "{name}, Last Buried of {place}"
+  ],
+  "emberpeak": [
+   "{name}, Keeper of the Fire",
+   "{name}, Stoker of {place}"
+  ],
+  "sunken_temple": [
+   "{name}, Voice of {place}",
+   "{name}, the Tide's Own"
+  ],
+  "deepstone_halls": [
+   "{name}, Gatekeeper of {place}",
+   "{name}, Steward of {place}"
+  ],
+  "the_rift": [
+   "{name}, What Waits in {place}",
+   "{name}, First Through the Tear"
+  ]
+ },
+ "lairs": {
+  "goblin_warrens": [
+   "Pit of the Chief",
+   "Bone Throne",
+   "The Big Cave"
+  ],
+  "hollow_barrow": [
+   "Oldest Tomb",
+   "Chamber of the Warden",
+   "Sealed Grave"
+  ],
+  "emberpeak": [
+   "Fire Pit",
+   "Slag Heart",
+   "Burning Hollow"
+  ],
+  "sunken_temple": [
+   "Flooded Sanctum",
+   "Black Pool",
+   "Drowned Altar"
+  ],
+  "deepstone_halls": [
+   "Great Hall Below",
+   "Last Gate",
+   "Hall of the Steward"
+  ],
+  "the_rift": [
+   "Edge of the Tear",
+   "The Quiet Place",
+   "Where the Floor Ends"
+  ]
+ },
+ "features": {
+  "statue of a dwarf-king": "The statue's face is worn smooth. The plinth asks only for silence.",
+  "king's bier": "Grave-goods lie round an empty bier. Whoever it was made for is up and about.",
+  "stone throne": "The throne is cut from the living rock. Something heavy has sat here for a very long time."
+ },
+ "text": {
+  "one_floor": "one floor",
+  "floors": "{n} floors",
+  "hint_door": "{name}: {floors}, {word} for {h}. Use to go in.",
+  "hint_near": "{name}: {floors}, {word} for {h}.",
+  "found": "{h} finds the door of {name}: {floors}, {word}.",
+  "card": "A dungeon of {floors}, {word} for {h}."
+ }
+}
