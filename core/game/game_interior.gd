@@ -7,7 +7,7 @@
 class_name GameInterior
 extends RefCounted
 
-const WALKABLE := ["floor", "door", "exit"]
+const WALKABLE := ["floor", "door", "exit", "stairs_down", "way_out"]   # (the last two only in a dungeon of several floors: GameDungeonFloors)
 ## The eight ways round a tile, for finding the walls.
 const AROUND := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 

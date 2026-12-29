@@ -168,7 +168,7 @@ func place_line() -> String:
 			var rh := GameRealmLife.hint(d, realm_here(), heir.x, heir.y)
 			if rh != "":
 				return rh
-		var name := str(GameSpaces.space(space).get("name", space))
+		var name := GameDungeonFloors.title(space) if GameDungeons.is_dungeon(space) else str(GameSpaces.space(space).get("name", space))
 		var who := GamePeople.near(space, heir.x, heir.y)
 		if not who.is_empty() and heir != GameInterior.entry():
 			return GamePeople.text("near", {"name": str(who["name"])})
@@ -178,6 +178,9 @@ func place_line() -> String:
 		var trap := GameDungeons.disarm_target(d, space, heir.x, heir.y) if GameDungeons.is_dungeon(space) else {}
 		if not trap.is_empty():
 			return GameDungeons.text("disarm_hint", {"trap": str(GameDungeons.data()["traps"][str(trap["kind"])]["name"]), "pct": roundi(GameDungeons.disarm_chance(d, str(trap["kind"])) * 100.0)})
+		var stair := GameDungeonFloors.hint(space, heir) if GameDungeons.is_dungeon(space) else ""
+		if stair != "":
+			return "%s: %s" % [name, stair]
 		var room := GameInterior.room_at(space, heir.x, heir.y)
 		if room == "":
 			return _text("inside_in", {"place": name})
@@ -622,6 +625,13 @@ func leave() -> Dictionary:
 		return {"ok": false, "text": _text("no_door")}
 	if heir != GameInterior.entry():
 		return {"ok": false, "text": _text("no_exit")}
+	if GameDungeonFloors.floor_of(space) > 1:   # the way in of a lower floor is the stairs up
+		return GameDungeonFloors.use(self)
+	return go_out(_text("left", {"heir": d.heir.name}))
+
+
+## Out of the interior the heir is in, from wherever on it they stand, back to the door on the open world; `line` is told. {ok, text}.
+func go_out(line: String) -> Dictionary:
 	var from_dungeon := GameDungeons.is_dungeon(space)
 	space = "world"
 	interior = {}
@@ -633,7 +643,21 @@ func leave() -> Dictionary:
 	route = []
 	refresh()
 	walkers_out()
-	var line := _text("left", {"heir": d.heir.name})
+	log.append({"kind": "door", "text": line})
+	return {"ok": true, "text": line}
+
+
+## Up or down a dungeon's stairs (GameDungeonFloors.use): onto the floor `id` at `at`, the party and the followers beside the heir. What was
+## opened or killed on either floor stays so (`dungeon_marks`), and the traps noticed on this visit are remembered.
+func change_floor(id: String, at: Vector2i, line: String) -> Dictionary:
+	space = id
+	interior = GameDungeons.walk_cells(id, d)
+	heir = at
+	route = []
+	fight_foes = []
+	denizens = _spawn_denizens(id)
+	companions = _seat_companions()
+	walkers_in()
 	log.append({"kind": "door", "text": line})
 	return {"ok": true, "text": line}
 
@@ -891,6 +915,9 @@ func use() -> Dictionary:
 	if GameDelve.in_mine(self):
 		return GameDelve.use(self)
 	if space != "world":
+		var stairs := GameDungeonFloors.use(self)   # a dungeon's stairs, or the way out at its bottom
+		if not stairs.is_empty():
+			return stairs
 		if heir != GameInterior.entry():
 			var realm_use := _realm_use() if realm_here() != "" else {}
 			if not realm_use.is_empty():
@@ -2186,7 +2213,9 @@ func _spawn_denizens(id: String) -> Array:
 		var a := GameBehaviour.new_agent(next_uid, str(h["creature"]), float(h["x"]) + 0.5, float(h["z"]) + 0.5)
 		a["key"] = str(h["key"])
 		a["room"] = str(h["room"])
-		a["boss"] = bool(h["boss"])
+		a["boss"] = bool(h["boss"]) or bool(h.get("guardian", false))   # (a guardian is left to the heir, and fights alone, as a legend is)
+		if h.has("guardian"):
+			a["guardian"] = true
 		next_uid += 1
 		out.append(a)
 	return out
@@ -2260,7 +2289,13 @@ func _dungeon_contact() -> bool:
 	var lead: Dictionary = denizens[first]
 	var gone: Array = []
 	var fight: GameBattle = null
-	if bool(lead["boss"]):
+	if bool(lead.get("guardian", false)):   # the last floor's guardian, a champion (GameDungeonFloors.guardian)
+		var g := GameDungeonFloors.guardian(d, place, str(lead["key"]))
+		if not g.is_empty():
+			fight = d.start_champion(str(lead["id"]), int(g["level"]), g["lair"])
+			lead["guardian_name"] = str(g["name"])   # (the fight's years may bring in the next one's)
+		gone = [lead]
+	elif bool(lead["boss"]):
 		fight = d.start_legend_at(str(lead["id"]), true)
 		gone = [lead]
 	else:
@@ -2273,7 +2308,7 @@ func _dungeon_contact() -> bool:
 			if a == lead or (str(a["mode"]) == "chase" and Vector2(float(a["x"]), float(a["z"])).distance_to(me) <= float(setting("contact_join"))):
 				ids.append(str(a["id"]))
 				gone.append(a)
-		fight = d.start_encounter(ids, place, 1.0, [], gone.map(func(a): return [place, str(a["room"]), str(a["key"])]))
+		fight = d.start_encounter(ids, place, GameDungeonFloors.level_mult(space), [], gone.map(func(a): return [place, str(a["room"]), str(a["key"])]))
 	if fight == null:
 		return false
 	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
@@ -2302,7 +2337,10 @@ func _after_dungeon_fight() -> void:
 	if d.last_result == "victory":
 		for a in foes:
 			GameDungeons.mark(d, "k", place, str(a["key"]))
-			var got := GameDungeonLoot.roll_drop(d, place, str(a["key"]), str(a["id"]), bool(a["boss"]))
+			var guards := bool(a.get("guardian", false))
+			if guards:
+				log.append({"kind": "dungeon", "text": GameDungeonFloors.text("guardian_falls", {"foe": str(a["guardian_name"]), "place": GameSpaces.space(space)["name"]})})
+			var got := GameDungeonLoot.roll_guardian(d, place, str(a["key"])) if guards else GameDungeonLoot.roll_drop(d, place, str(a["key"]), str(a["id"]), bool(a["boss"]))
 			for line in GameDungeonLoot.give(d, got):
 				log.append({"kind": "dungeon", "text": str(line)})
 	else:
@@ -2321,7 +2359,7 @@ func _after_dungeon_fight() -> void:
 ## The party's agents standing on the floor nearest the way in (a breadth-first walk from it), one cell each.
 func _seat_companions() -> Array:
 	var out := GameCompanions.agents_for(d, 0.5, 0.5, func(_x: float, _z: float) -> bool: return true)   # seated on the floor below
-	var e := GameInterior.entry()
+	var e := heir   # (the way in, or the stairs they came by)
 	var seen := {e: true}
 	var queue: Array = [e]
 	var cells: Array = []
@@ -2395,7 +2433,7 @@ func in_building() -> bool:
 
 
 ## The kinds of cell no creature comes to rest on, and those it does not rest beside (the heir uses them from there).
-const KEEP_CLEAR := ["door", "exit", "mine_exit", "ladder", "ladder_up", "ladder_down"]
+const KEEP_CLEAR := ["door", "exit", "stairs_down", "way_out", "mine_exit", "ladder", "ladder_up", "ladder_down"]
 const KEEP_CLEAR_BESIDE := ["person", "prop", "chest", "locked"]
 
 
@@ -2487,7 +2525,7 @@ func _dungeon_guard_fights(e: Dictionary) -> void:
 		return
 	var id := str(e["id"])
 	var foe_a: Dictionary = denizens[hit]
-	var r := GameCompanions.duel(d, id, str(foe_a["id"]), tick)
+	var r := GameCompanions.duel(d, id, str(foe_a["id"]), tick, GameDungeonFloors.level_mult(space))
 	if r.is_empty():
 		return
 	var name := str(d.party.member(id).get("name", id))

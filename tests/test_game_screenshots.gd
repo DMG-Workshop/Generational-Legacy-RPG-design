@@ -175,7 +175,11 @@ func test_aims() -> void:
 	var shots: Array = (Tool as Script).get_script_constant_map()["SHOTS"]
 	for s in shots:   # the rooms the dungeon shots stand in are rooms of the new floors
 		var parts := str(s[3]).split(":")
-		if parts[0] == "dungeon" and not parts[2].contains(","):
+		if parts[0] in ["dungeon", "world25d_dungeon"] and parts[2] == "stairs":   # beside the stairs of a lower floor (GameDungeonFloors)
+			var n := int(str(parts[3]).get_slice(",", 0).trim_prefix("floor"))
+			var st := GameDungeonFloors.stairs(GameDungeonFloors.space_of(parts[1], n))
+			ok(n >= 2 and n <= GameDungeonFloors.count(parts[1]) and (st["down"] != GameDungeonFloors.NOWHERE or st["out"] != GameDungeonFloors.NOWHERE), "'%s' stands by the stairs of floor %d of %s" % [s[0], n, parts[1]])
+		elif parts[0] == "dungeon" and not parts[2].contains(","):
 			var found := false
 			for r in GameSpaces.rooms("world/" + parts[1]):
 				found = found or str(r["id"]) == parts[2] or (parts[2] == "boss" and str(r.get("role", "")) == "boss_lair")

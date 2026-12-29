@@ -173,7 +173,7 @@ static func ids() -> Array:
 
 static func has(id: String) -> bool:
 	_build()
-	return _spaces.has(id) or _far.has(id) or _own.has(id)
+	return _spaces.has(id) or _far.has(id) or _own.has(id) or not GameDungeonFloors.record(id).is_empty()
 
 
 ## A space: {id, kind (world, area, interior, underworld or realm), name, parent, place, door: {space, x, z}, radius,
@@ -181,7 +181,10 @@ static func has(id: String) -> bool:
 static func space(id: String) -> Dictionary:
 	_build()
 	var far: Variant = _far.get(id)
-	return far if far != null else _spaces.get(id, _own.get(id, {}))
+	if far != null:
+		return far
+	var one: Variant = _spaces.get(id, _own.get(id))
+	return one if one != null else GameDungeonFloors.record(id)   # (a lower floor of a dungeon, or {})
 
 
 static func kind(id: String) -> String:
@@ -391,6 +394,8 @@ static func _layout(id: String) -> Dictionary:
 	if kind(id) != "interior":
 		return {}
 	var key := str(space(id).get("layout", ""))
+	if key.contains(GameDungeonFloors.SEP):   # a lower floor of a dungeon: laid out from the seed whatever the save's age
+		return GameDungeonFloors.plan(place_of(id), GameDungeonFloors.floor_of(id))
 	if GameDungeonPlan.active() and not bool(space(id).get("far", false)) and id == root_id() + "/" + key:
 		var own := GameDungeonPlan.current(key)   # a dungeon laid out by the world's seed (GameDungeonPlan); {} for the authored floor
 		if not own.is_empty():

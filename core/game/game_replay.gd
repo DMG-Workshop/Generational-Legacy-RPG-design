@@ -417,7 +417,7 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 			if typeof(cmd.get("place")) != TYPE_STRING or typeof(cmd.get("trap")) != TYPE_STRING:
 				return _no(GameMessages.text("life", "not_a_choice"))
 			GameDungeonPlan.use_world(d)
-			var space := "world/" + str(cmd["place"])
+			var space := GameDungeonFloors.space_of_key(str(cmd["place"]), str(cmd["trap"]))   # (a trap of a lower floor says so)
 			if not GameDungeons.is_dungeon(space) or not GameDungeons.would_notice(d, space, str(cmd["trap"])):
 				return _no(GameDungeons.text("no_trap"))
 			if bool(GameDungeons.disarm(d, space, str(cmd["trap"]), GameCasting.ward_up(d)).get("warded", false)):

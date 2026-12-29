@@ -41,7 +41,7 @@ static func cycle_of(d: GameDynasty) -> int:
 
 ## The depth of a container's room: doors from the entrance. A container id is "<room>#<n>".
 static func depth_of(dungeon: String, container: String) -> int:
-	var space := "world/" + dungeon
+	var space := GameDungeonFloors.space_of_key(dungeon, container)
 	var room := container.split("#")[0]
 	var ent := GameSpaces.entrance_room(space)
 	if room == ent or ent == "":
@@ -89,8 +89,9 @@ static func roll(d: GameDynasty, dungeon: String, container: String, tier: Strin
 	var boost := float(t["rarity_boost"]) * (1.0 + float(setting("depth_boost")) * float(depth))
 	if d.heir != null:
 		boost *= GameSubclass.perk(d.heir, "rarity_mult")
+	boost *= GameDungeonFloors.rarity_mult(container)   # (a lower floor is richer; 1 on the first)
 	var gold := lerpf(float(t["gold"][0]), float(t["gold"][1]), r.randf())
-	gold *= pow(GameData.enemy_scale(d.gen), float(setting("gold_gen_power"))) * float(dg.get("gold_mult", 1.0)) * float(kd.get("gold_mult", 1.0))
+	gold *= pow(GameData.enemy_scale(d.gen), float(setting("gold_gen_power"))) * float(dg.get("gold_mult", 1.0)) * float(kd.get("gold_mult", 1.0)) * GameDungeonFloors.gold_mult(container)
 	out["gold"] = maxi(1, int(round(gold)))
 	var n := _range(r, t["rolls"])
 	for i in n:
@@ -119,7 +120,7 @@ static func roll(d: GameDynasty, dungeon: String, container: String, tier: Strin
 
 static func _role_of(dungeon: String, container: String) -> String:
 	var room := container.split("#")[0]
-	for rm in GameSpaces.rooms("world/" + dungeon):
+	for rm in GameSpaces.rooms(GameDungeonFloors.space_of_key(dungeon, container)):
 		if str(rm["id"]) == room:
 			return str(rm.get("role", ""))
 	return ""
@@ -213,6 +214,13 @@ static func roll_drop(d: GameDynasty, dungeon: String, key: String, creature: St
 	return out
 
 
+## What a floor's guardian leaves (GameDungeonFloors.guardian): a hoard, and never the legend's own unique thing.
+static func roll_guardian(d: GameDynasty, dungeon: String, key: String) -> Dictionary:
+	var out := roll(d, dungeon, key + "#drop", "hoard", "chest", 2)
+	out["uniques"] = []
+	return out
+
+
 ## Puts a roll into the dynasty: gold to the heir, materials to the family's stores, items into the pack (one too heavy to carry is
 ## sold on the spot, as the generator's finds are). Returns the lines to show. Marks the uniques as found.
 static func give(d: GameDynasty, got: Dictionary) -> Array:
@@ -261,7 +269,7 @@ static func _give_item(d: GameDynasty, id: String) -> String:
 
 ## Checks the authored data (the floors of spaces.json, whatever world is in use).
 static func validate() -> Array:
-	var keep_seed := GameDungeonPlan.seed_now()
+	var keep_seed := GameDungeonPlan.deep_seed()
 	var keep_gen := GameDungeonPlan.gen_now()
 	GameDungeonPlan.use(0, 0)
 	var bad := _validate()

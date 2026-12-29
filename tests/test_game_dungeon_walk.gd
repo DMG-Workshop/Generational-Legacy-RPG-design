@@ -58,6 +58,13 @@ func _sandbox(place: String, gen: int = 60) -> GameSandbox:
 	return s
 
 
+## Down the stairs to the last floor (where a lair's legend is), as the heir goes: Use on each stair.
+func _to_bottom(s: GameSandbox) -> void:
+	for i in GameDungeonFloors.count(GameDungeons.place_of(s.space)) - 1:
+		s.heir = GameDungeonFloors.stairs(s.space)["down"]
+		assert(s.use()["ok"])
+
+
 ## The way from the heir to a cell, as steps, over the sandbox's own cells (breadth first).
 func _path(s: GameSandbox, to: Vector2i) -> Array:
 	var from := {s.heir: null}
@@ -93,7 +100,10 @@ func test_enter() -> void:
 	var s := _sandbox("hollow_barrow")
 	ok(s.space == "world/hollow_barrow" and GameDungeons.is_dungeon(s.space), "Use at the barrow's door goes in")
 	ok(s.interior.values().has("prop") and s.interior.values().has("wall"), "the cells hold solid things (containers, pillars)")
-	ok(s.denizens.size() > 0 and s.denizens.any(func(a): return a["boss"]), "its creatures are in their rooms and the king in his tomb")
+	ok(s.denizens.size() > 0, "its creatures are in their rooms")
+	var deep := _sandbox("hollow_barrow")
+	_to_bottom(deep)
+	ok(deep.denizens.size() > 0 and deep.denizens.any(func(a): return a["boss"] and a["id"] == "hollow_king"), "and the king in his tomb, at the bottom")
 	for a in s.denizens:
 		ok(GameInterior.room_at(s.space, floori(float(a["x"])), floori(float(a["z"]))) == a["room"], "a creature stands in its own room")
 		break
@@ -190,6 +200,7 @@ func test_contact() -> void:
 
 func test_boss() -> void:
 	var s := _sandbox("hollow_barrow", 60)
+	_to_bottom(s)
 	var boss: Dictionary = s.denizens.filter(func(a): return a["boss"])[0]
 	_chase(s, boss)
 	for a in s.denizens:

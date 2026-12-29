@@ -46,6 +46,7 @@ static func atlas_names(place: String) -> Array:
 		out.append(g)
 	out.append("trap_sprung")
 	out.append("lock")
+	out.append_array(GameDungeonFloors.LOOKS)
 	return out
 
 
@@ -54,6 +55,8 @@ func _make_tileset() -> void:
 	var img := Image.create(PX * names.size(), PX, false, Image.FORMAT_RGBA8)
 	for i in names.size():
 		var g := GameDungeonArt.glyph(space_id, str(names[i])) if str(names[i]) not in ["trap_sprung", "lock"] else (_trap_glyph() if str(names[i]) == "trap_sprung" else _lock_glyph())
+		if str(names[i]) in GameDungeonFloors.LOOKS:
+			g = GameDungeonFloors.glyph(str(names[i]))
 		var block := PX / 8
 		var rows: Array = g["rows"]
 		for y in rows.size():
@@ -87,6 +90,9 @@ func _atlas(name: String) -> Vector2i:
 ## The ground tile name of a cell.
 func ground_name(x: int, z: int) -> String:
 	var kind := str(cells.get("%d,%d" % [x, z], ""))
+	var stair := GameDungeonFloors.look_of(space_id, kind)
+	if stair != "":
+		return stair
 	match kind:
 		"floor", "person", "prop":
 			return GameDungeonArt.floor_kind(space_id, x, z)

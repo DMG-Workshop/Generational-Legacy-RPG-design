@@ -302,12 +302,12 @@ static func event_text(e: Dictionary) -> String:
 ## companion, the creature and the tick, so the dynasty's dice are not touched). A win drives the creature off and brings the
 ## family `guard_gold_share` of its gold; a loss leaves the guard hurt (never dead: 1 hp at least). A guard hurt below
 ## `guard_min_hp_frac` of their health will not take it on (`refused`). Their hp is kept on the party member. Returns {} when
-## there is no such companion or creature, else {ok, won, refused, foe, gold, hp_before, hp_after}.
-static func duel(d: GameDynasty, id: String, creature_id: String, tick: int) -> Dictionary:
+## there is no such companion or creature (`harder`: a deeper floor's creature, GameDungeonFloors.level_mult), else {ok, won, refused, foe, gold, hp_before, hp_after}.
+static func duel(d: GameDynasty, id: String, creature_id: String, tick: int, harder: float = 1.0) -> Dictionary:
 	var m := d.party.member(id)
 	if m.is_empty():
 		return {}
-	var foe := d.foe_for(creature_id, maxi(1, int(round(float(m["level"]) * float(setting("guard_foe_level_mult"))))))
+	var foe := d.foe_for(creature_id, maxi(1, int(round(float(m["level"]) * float(setting("guard_foe_level_mult")) * harder))))
 	if foe.is_empty():
 		return {}
 	var body := d.party._body(d, m)
