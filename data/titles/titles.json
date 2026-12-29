@@ -483,6 +483,29 @@
    "perk": {
     "persuasion": 0.02
    }
+  },
+  {
+   "id": "festival_champion",
+   "name": "Champion of the Fair",
+   "kind": "personal",
+   "about": "Come first in 3 festival contests.",
+   "when": {
+    "stat": "festival_wins",
+    "gte": 3
+   }
+  },
+  {
+   "id": "festival_darling",
+   "name": "Darling of the Festivals",
+   "kind": "personal",
+   "about": "Come first in 10 festival contests.",
+   "when": {
+    "stat": "festival_wins",
+    "gte": 10
+   },
+   "perk": {
+    "persuasion": 0.02
+   }
   }
  ]
 }

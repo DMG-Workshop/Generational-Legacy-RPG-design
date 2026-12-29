@@ -234,6 +234,7 @@ static func people(sb: GameSandbox, x: float, z: float, reach: float) -> Array:
 	if sb.space != "world":
 		return out
 	out.append_array(GameFarmland.folk(d, x, z, reach))   # (and the farmers at work outside the towns)
+	out.append_array(GameFestival.folk(d, x, z, reach))   # (those who keep the stands of a festival, and its crowd)
 	if d.quests.active.is_empty():
 		return out
 	if not sb.aboard():

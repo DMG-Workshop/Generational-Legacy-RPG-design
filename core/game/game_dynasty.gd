@@ -49,6 +49,7 @@ var house: Dictionary = {}      # the family house: track -> level bought (see G
 var mods: Array = []            # the mods this house was last saved with, as GameMods.stamp() gives them ([] with none; never written then)
 var saga: Dictionary = {}       # the advisor, last words, nemesis, quest, prophecy, towns, plague, war, office, god, Legacy Arts (see GameSaga, GameLife, GameArts); saved only when not empty
 var world_legends: Dictionary = {}   # the legends of the wide world the family has heard of and slain (see GameWorldLegends); saved only when not empty
+var festival: Dictionary = {}   # what the heir did at today's festival, the festivals the family has won and the word of the next (see GameFestival); saved only when not empty
 var farmland: Dictionary = {}   # the farms of the towns the house owns, and the raids it drove off (see GameFarmland); saved only when not empty
 var kingdom: Dictionary = {}    # the towns the house holds and those it courts (see GameKingdom); saved only when not empty
 var far_at: String = ""         # where the heir is out in the far world: a far town of the house's, or GameKingdom.OUT (runtime only; see GameKingdom.note_at)
@@ -1405,6 +1406,8 @@ func to_dict() -> Dictionary:
 		out["saga"] = saga
 	if not world_legends.is_empty():   # only once one is heard of or slain (GameWorldLegends)
 		out["world_legends"] = world_legends.duplicate(true)
+	if not festival.is_empty():   # only once a festival was heard of or gone to (GameFestival)
+		out["festival"] = festival.duplicate(true)
 	if not farmland.is_empty():   # only once a farm is owned or saved (GameFarmland)
 		out["farmland"] = farmland.duplicate(true)
 	if not kingdom.is_empty():   # only once a town is courted or held (GameKingdom)
@@ -1544,6 +1547,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	g.saga = GameSaga.load_state(d.get("saga", {}))
 	g.world_legends = GameWorldLegends.load_state(d.get("world_legends"))
+	g.festival = GameFestival.load_state(d.get("festival"))
 	g.farmland = GameFarmland.load_state(d.get("farmland"))
 	g.kingdom = GameKingdom.load_state(d.get("kingdom", {}))
 	g.kingdom_gen = GameKingdom.load_gen(d.get("kingdom_gen"), g.kingdom)

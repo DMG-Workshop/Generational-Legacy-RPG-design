@@ -1,0 +1,949 @@
+{
+ "note": "What there is to do at a town's festival (core/game/game_festival.gd, checked by tools/check_data.gd; the days and names of the festivals are in town_life.json and far_life.json). `acts`: the kinds of thing. A `bout` is three rounds: each shows a tell (`tells`, `say` and the move it `fits`) and offers three `moves`, each on one of the heir's stats. A `cook` takes one food out of the pack before three judges; a `tale` is one of the family's own told to three listeners; a `stall` sells what is sold only that day. Two of three won is second, all three first, one third. The chance of a round is `base`, plus `lean` for a stat the heir's own calling is strong (or weak) in, `fit` for the move the tell asks for, `calling` for a class of the act's own, `gear` for the right weapon in hand, `level` as the heir nears `level_full`, `cheer` with the family there and `guest` for one the town invited, never outside `least` and `most`. `classes` are those callings, `host` is who stands by it. `festivals`: what each has, in order, and a line of its own (the stall is at every one). `lands`: the colours of its flags and awnings, the tags its judges like, and the wares besides `settings.wares`. Words: {heir}, {house}, {town}, {festival}, {act}, {rival}, {n}, {gold}, {item}, {who}, {foe}, {gen}, {age}, {deed}, {when}, {place}, {word}.",
+ "settings": {
+  "rounds": 3,
+  "base": 0.3,
+  "lean": 0.2,
+  "fit": 0.25,
+  "calling": 0.1,
+  "gear": 0.05,
+  "level": 0.1,
+  "level_full": 60,
+  "cheer": 0.05,
+  "guest": 0.05,
+  "least": 0.08,
+  "most": 0.9,
+  "cook_base": 0.15,
+  "cook_price": 0.4,
+  "cook_price_full": 40,
+  "cook_likes": 0.25,
+  "tale_base": 0.3,
+  "tale_weight": 0.4,
+  "tales": 4,
+  "prize_gold": [
+   60,
+   30,
+   12
+  ],
+  "prize_xp": [
+   15,
+   10,
+   5
+  ],
+  "prize_item": "champions_garland",
+  "prize_food": [
+   "candied_apple",
+   "spiced_nuts"
+  ],
+  "bless_wins": 2,
+  "bless_fights": 2,
+  "bless_spell": "rejuvenation",
+  "bless_level": 2,
+  "bless_years": 1.0,
+  "courted": [
+   4,
+   2,
+   1
+  ],
+  "family_bond": 4,
+  "family_strain": 4,
+  "child_strain": 3,
+  "family_most": 6,
+  "wares": [
+   "candied_apple",
+   "spiced_nuts",
+   "paper_lantern",
+   "lucky_ribbon"
+  ],
+  "ware_most": 3,
+  "gear_most": 1,
+  "ware_price": 1.0,
+  "stands": 5,
+  "stand_reach": 1.9,
+  "stand_apart": 4,
+  "tables": 3,
+  "lanterns": 5,
+  "revellers": 7,
+  "ring_max": 11,
+  "soon_days": 2,
+  "soon_tiles": 420,
+  "invite_days": 3,
+  "invite_mind": 1.5,
+  "annals": 24,
+  "places": 6
+ },
+ "acts": {
+  "wrestle": {
+   "kind": "bout",
+   "name": "Wrestling",
+   "sign": "fist",
+   "deed": "the wrestling",
+   "host": {
+    "class": "warrior",
+    "race": "orc",
+    "color": "#8a4a34",
+    "job": "Ringmaster"
+   },
+   "classes": [
+    "warrior",
+    "monk",
+    "paladin",
+    "beastmaster"
+   ],
+   "about": "Three falls in a ring of straw. Hands only, and shake them after.",
+   "moves": [
+    {
+     "id": "lift",
+     "label": "Take hold and lift",
+     "stat": "str"
+    },
+    {
+     "id": "brace",
+     "label": "Dig in and wear them down",
+     "stat": "vit"
+    },
+    {
+     "id": "sweep",
+     "label": "Slip under and sweep the leg",
+     "stat": "agi"
+    }
+   ],
+   "tells": [
+    {
+     "say": "They stand tall and stiff, all their weight on their heels.",
+     "fits": "lift"
+    },
+    {
+     "say": "They come in fast and hard, breathing like a bellows already.",
+     "fits": "brace"
+    },
+    {
+     "say": "They reach high for the shoulders and leave the legs behind.",
+     "fits": "sweep"
+    },
+    {
+     "say": "They plant their feet wide and will not move an inch, but they are light for their size.",
+     "fits": "lift"
+    },
+    {
+     "say": "They try to end it all at once, red in the face.",
+     "fits": "brace"
+    },
+    {
+     "say": "They lean in low on one leg, looking the wrong way.",
+     "fits": "sweep"
+    }
+   ],
+   "good": [
+    "The straw flies, and the other one is flat on it.",
+    "A roar from the crowd: a clean fall."
+   ],
+   "bad": [
+    "The sky turns over, and there is straw in everyone's mouth.",
+    "A hard fall. The crowd groans kindly."
+   ]
+  },
+  "stone": {
+   "kind": "bout",
+   "name": "The Stone Lift",
+   "sign": "stone",
+   "deed": "the stone lift",
+   "host": {
+    "class": "warrior",
+    "race": "dwarf",
+    "color": "#6b6f78",
+    "job": "Keeper of the stones"
+   },
+   "classes": [
+    "warrior",
+    "paladin",
+    "dread_knight"
+   ],
+   "about": "Three stones, each heavier than the last. Get them to the top of the barrel.",
+   "moves": [
+    {
+     "id": "heave",
+     "label": "Heave it up in one go",
+     "stat": "str"
+    },
+    {
+     "id": "breathe",
+     "label": "Set your feet and take it slowly",
+     "stat": "vit"
+    },
+    {
+     "id": "roll",
+     "label": "Find the balance and roll it up",
+     "stat": "agi"
+    }
+   ],
+   "tells": [
+    {
+     "say": "A small stone, square and dry, with a good edge to grip.",
+     "fits": "heave"
+    },
+    {
+     "say": "A great dull lump of a stone. No trick to it, only weight, and a long way up.",
+     "fits": "breathe"
+    },
+    {
+     "say": "A round stone, wet from the brook, that wants to turn in the hands.",
+     "fits": "roll"
+    },
+    {
+     "say": "A flat slab with two worn holds, not as heavy as it looks.",
+     "fits": "heave"
+    },
+    {
+     "say": "The heaviest of them. Last year it took somebody the whole afternoon.",
+     "fits": "breathe"
+    },
+    {
+     "say": "An egg of a stone, heavier at one end than the other.",
+     "fits": "roll"
+    }
+   ],
+   "good": [
+    "Up it goes, and the barrel groans.",
+    "It sits on the barrel as if it had grown there."
+   ],
+   "bad": [
+    "It slides, and everyone minds their toes.",
+    "It gets as far as the knee and no further."
+   ]
+  },
+  "archery": {
+   "kind": "bout",
+   "name": "Archery",
+   "sign": "target",
+   "deed": "the archery",
+   "host": {
+    "class": "ranger",
+    "race": "elf",
+    "color": "#4a7a3a",
+    "job": "Keeper of the butts"
+   },
+   "classes": [
+    "ranger",
+    "rogue",
+    "ninja",
+    "warden"
+   ],
+   "gear": "bow",
+   "about": "Three arrows at three marks. A bow is lent to those who have none.",
+   "moves": [
+    {
+     "id": "aim",
+     "label": "Take your time and aim",
+     "stat": "mag"
+    },
+    {
+     "id": "snap",
+     "label": "Loose the moment it shows",
+     "stat": "agi"
+    },
+    {
+     "id": "draw",
+     "label": "Draw to the ear and shoot flat",
+     "stat": "str"
+    }
+   ],
+   "tells": [
+    {
+     "say": "The mark is small and still, and the wind comes and goes.",
+     "fits": "aim"
+    },
+    {
+     "say": "The mark swings on a rope and shows for a blink at a time.",
+     "fits": "snap"
+    },
+    {
+     "say": "The mark is far down the field, and an arrow drops before it gets there.",
+     "fits": "draw"
+    },
+    {
+     "say": "A ribbon by the mark lifts, falls and lifts again.",
+     "fits": "aim"
+    },
+    {
+     "say": "Somebody throws an old hat in the air.",
+     "fits": "snap"
+    },
+    {
+     "say": "The mark is thick oak, and arrows have been bouncing off it all day.",
+     "fits": "draw"
+    }
+   ],
+   "good": [
+    "Dead centre. A child runs to fetch the arrow.",
+    "It strikes and hums there."
+   ],
+   "bad": [
+    "It takes a feather off the straw and flies on.",
+    "Wide. Somebody's hat has a hole in it."
+   ]
+  },
+  "race": {
+   "kind": "bout",
+   "name": "The Foot Race",
+   "sign": "boot",
+   "deed": "the foot race",
+   "host": {
+    "class": "rogue",
+    "race": "halfling",
+    "color": "#b0702c",
+    "job": "Race caller"
+   },
+   "classes": [
+    "rogue",
+    "ranger",
+    "monk",
+    "ninja",
+    "duelist"
+   ],
+   "about": "Once round the town, over the brook and back to the fire.",
+   "moves": [
+    {
+     "id": "sprint",
+     "label": "Run flat out",
+     "stat": "agi"
+    },
+    {
+     "id": "pace",
+     "label": "Hold a steady pace",
+     "stat": "vit"
+    },
+    {
+     "id": "shoulder",
+     "label": "Shoulder a way through",
+     "stat": "str"
+    }
+   ],
+   "tells": [
+    {
+     "say": "The lane opens out, straight and dry.",
+     "fits": "sprint"
+    },
+    {
+     "say": "The long pull up to the mill, and half of them are blown already.",
+     "fits": "pace"
+    },
+    {
+     "say": "Everybody meets at the bridge, and it is one cart wide.",
+     "fits": "shoulder"
+    },
+    {
+     "say": "The last stretch, and the fire in sight.",
+     "fits": "sprint"
+    },
+    {
+     "say": "Deep mud across the whole field, with no way round.",
+     "fits": "pace"
+    },
+    {
+     "say": "A flock of geese and six runners in one gateway.",
+     "fits": "shoulder"
+    }
+   ],
+   "good": [
+    "Two runners fall behind.",
+    "The crowd by the wall shouts the name of the house."
+   ],
+   "bad": [
+    "A stitch, and three pairs of heels go by.",
+    "A slip, and the leaders are away."
+   ]
+  },
+  "dance": {
+   "kind": "bout",
+   "name": "The Dance",
+   "sign": "note",
+   "deed": "the dancing",
+   "host": {
+    "class": "cleric",
+    "race": "human",
+    "color": "#a03a6a",
+    "job": "Fiddler"
+   },
+   "classes": [
+    "duelist",
+    "rogue",
+    "arcane_trickster",
+    "cleric",
+    "shaman"
+   ],
+   "about": "Three figures to the fiddle. The town votes with its feet.",
+   "moves": [
+    {
+     "id": "quick",
+     "label": "Dance the quick step",
+     "stat": "agi"
+    },
+    {
+     "id": "lead",
+     "label": "Lead the whole line",
+     "stat": "mag"
+    },
+    {
+     "id": "swing",
+     "label": "Swing your partner off their feet",
+     "stat": "str"
+    }
+   ],
+   "tells": [
+    {
+     "say": "The fiddle doubles its time and grins about it.",
+     "fits": "quick"
+    },
+    {
+     "say": "The line has lost its way, and all the dancers look at each other.",
+     "fits": "lead"
+    },
+    {
+     "say": "The drum calls the big turn, and the partners hold tight.",
+     "fits": "swing"
+    },
+    {
+     "say": "Little notes, one on top of another, like rain on a roof.",
+     "fits": "quick"
+    },
+    {
+     "say": "A slow old tune. Only the grandmothers remember the figure.",
+     "fits": "lead"
+    },
+    {
+     "say": "Everybody shouts the chorus, and boots come down together.",
+     "fits": "swing"
+    }
+   ],
+   "good": [
+    "The clapping gets louder.",
+    "Somebody's aunt says that is how it used to be done."
+   ],
+   "bad": [
+    "A toe is trodden on, and it was the reeve's.",
+    "Left was the other way."
+   ]
+  },
+  "cook": {
+   "kind": "cook",
+   "name": "The Long Table",
+   "sign": "pot",
+   "deed": "the cooking",
+   "host": {
+    "class": "cleric",
+    "race": "halfling",
+    "color": "#c08a3a",
+    "job": "Head cook"
+   },
+   "classes": [
+    "druid",
+    "shaman"
+   ],
+   "about": "Bring one dish from your pack. Three judges, three spoons.",
+   "good": [
+    "The first plate is clean before the other judges have sat down.",
+    "A judge asks for the rest of it, to be sure."
+   ],
+   "bad": [
+    "A judge says it is very filling.",
+    "A judge gives theirs to a dog, who thinks about it."
+   ]
+  },
+  "tale": {
+   "kind": "tale",
+   "name": "The Storyteller's Bench",
+   "sign": "scroll",
+   "deed": "the tale-telling",
+   "host": {
+    "class": "mage",
+    "race": "elf",
+    "color": "#5a4a8a",
+    "job": "Storyteller"
+   },
+   "classes": [
+    "cleric",
+    "shaman",
+    "warlock",
+    "arcane_trickster"
+   ],
+   "about": "Sit down and tell one of your own. The family has a few by now.",
+   "good": [
+    "Nobody has touched their cup.",
+    "The children have moved up to the front."
+   ],
+   "bad": [
+    "Someone at the back asks if there is a dragon in it.",
+    "The dog leaves."
+   ]
+  },
+  "stall": {
+   "kind": "stall",
+   "name": "The Festival Stall",
+   "sign": "ribbon",
+   "deed": "",
+   "host": {
+    "class": "rogue",
+    "race": "gnome",
+    "color": "#caa23a",
+    "job": "Festival trader"
+   },
+   "about": "Things made for today, and packed away tonight."
+  }
+ },
+ "festivals": {
+  "harvest_home": {
+   "acts": [
+    "stone",
+    "cook",
+    "dance",
+    "tale"
+   ],
+   "about": "The last sheaf is in, and nobody has to be anywhere tomorrow."
+  },
+  "forgefire": {
+   "acts": [
+    "wrestle",
+    "stone",
+    "cook",
+    "tale"
+   ],
+   "about": "The great forge stands open, and the smiths drink with everyone."
+  },
+  "crown_night": {
+   "acts": [
+    "archery",
+    "dance",
+    "race",
+    "tale"
+   ],
+   "about": "The gates of the keep are open, and there are candles in every window."
+  },
+  "tide_blessing": {
+   "acts": [
+    "race",
+    "cook",
+    "dance",
+    "tale"
+   ],
+   "about": "The boats are dressed to the masthead, and the nets hang dry."
+  },
+  "far_long_furrow": {
+   "acts": [
+    "stone",
+    "race",
+    "cook",
+    "tale"
+   ],
+   "about": "One furrow is ploughed across the whole common, and everyone walks it."
+  },
+  "far_kite_day": {
+   "acts": [
+    "archery",
+    "race",
+    "dance",
+    "cook"
+   ],
+   "about": "There are more kites than birds, and the birds are cross about it."
+  },
+  "far_lantern_walk": {
+   "acts": [
+    "archery",
+    "dance",
+    "tale",
+    "cook"
+   ],
+   "about": "At dusk the whole town walks out under the trees with a light each."
+  },
+  "far_first_acorn": {
+   "acts": [
+    "archery",
+    "cook",
+    "race",
+    "tale"
+   ],
+   "about": "The first acorn to fall is carried round the town on a cushion."
+  },
+  "far_stone_rolling": {
+   "acts": [
+    "stone",
+    "wrestle",
+    "race",
+    "tale"
+   ],
+   "about": "A great stone goes down the hill, and a cheer goes with it."
+  },
+  "far_horn_supper": {
+   "acts": [
+    "cook",
+    "wrestle",
+    "dance",
+    "tale"
+   ],
+   "about": "Whoever hears the horn may sit down and eat."
+  },
+  "far_thaw_bells": {
+   "acts": [
+    "race",
+    "dance",
+    "stone",
+    "tale"
+   ],
+   "about": "Every bell is rung until the ice lets go of the eaves."
+  },
+  "far_rope_night": {
+   "acts": [
+    "wrestle",
+    "stone",
+    "tale",
+    "cook"
+   ],
+   "about": "The town is roped together, house to house, as it was in the great storm."
+  },
+  "far_frog_choir": {
+   "acts": [
+    "tale",
+    "dance",
+    "cook",
+    "race"
+   ],
+   "about": "The frogs sing first. It would be rude to begin before them."
+  },
+  "far_reed_boats": {
+   "acts": [
+    "race",
+    "archery",
+    "dance",
+    "tale"
+   ],
+   "about": "A little boat of reeds goes out for everyone who was here last year."
+  },
+  "far_long_night": {
+   "acts": [
+    "tale",
+    "cook",
+    "wrestle",
+    "dance"
+   ],
+   "about": "Nobody sleeps until the sun is back, so nobody is left alone."
+  },
+  "far_white_race": {
+   "acts": [
+    "race",
+    "archery",
+    "stone",
+    "cook"
+   ],
+   "about": "The snow is stamped flat for a mile, and there are bets."
+  },
+  "far_net_mending": {
+   "acts": [
+    "tale",
+    "cook",
+    "wrestle",
+    "race"
+   ],
+   "about": "Every net in the town is laid out, and every hand mends a hole."
+  },
+  "far_lamp_ships": {
+   "acts": [
+    "dance",
+    "archery",
+    "tale",
+    "cook"
+   ],
+   "about": "Lamps go out on the tide for those who are still at sea."
+  },
+  "far_cinder_dance": {
+   "acts": [
+    "dance",
+    "wrestle",
+    "stone",
+    "tale"
+   ],
+   "about": "The cinders are raked warm and flat, and the brave take off their boots."
+  },
+  "far_glass_night": {
+   "acts": [
+    "archery",
+    "tale",
+    "dance",
+    "stone"
+   ],
+   "about": "The black glass is polished until the stars are in it twice."
+  }
+ },
+ "lands": {
+  "plains": {
+   "flags": [
+    "#d9a62e",
+    "#b8432f",
+    "#f0e6cc"
+   ],
+   "awning": [
+    "#c8912e",
+    "#f2e8cf"
+   ],
+   "likes": [
+    "baked",
+    "bread",
+    "dairy"
+   ],
+   "wares": [
+    "honey_cake"
+   ]
+  },
+  "forest": {
+   "flags": [
+    "#4f8a3c",
+    "#c9862e",
+    "#efe6c4"
+   ],
+   "awning": [
+    "#3f7040",
+    "#e6dcb4"
+   ],
+   "likes": [
+    "fruit",
+    "sweet"
+   ],
+   "wares": [
+    "apple_pie"
+   ]
+  },
+  "hills": {
+   "flags": [
+    "#7a6a9a",
+    "#c65a2e",
+    "#e8e2d2"
+   ],
+   "awning": [
+    "#8a5030",
+    "#e6dcc4"
+   ],
+   "likes": [
+    "meat",
+    "dairy"
+   ],
+   "wares": [
+    "smoked_sausage"
+   ]
+  },
+  "mountains": {
+   "flags": [
+    "#3f6fa8",
+    "#c9ced8",
+    "#b8402f"
+   ],
+   "awning": [
+    "#3a5a86",
+    "#e4e6ea"
+   ],
+   "likes": [
+    "meat",
+    "preserved"
+   ],
+   "wares": [
+    "cheese_wheel"
+   ]
+  },
+  "swamp": {
+   "flags": [
+    "#5c7a34",
+    "#b08a3a",
+    "#8a4a6a"
+   ],
+   "awning": [
+    "#4e6a3a",
+    "#d8d0a0"
+   ],
+   "likes": [
+    "fish"
+   ],
+   "wares": [
+    "smoked_eel"
+   ]
+  },
+  "tundra": {
+   "flags": [
+    "#4a8ab0",
+    "#f2f4f6",
+    "#b83a3a"
+   ],
+   "awning": [
+    "#3c6e96",
+    "#f0f2f4"
+   ],
+   "likes": [
+    "preserved",
+    "meat"
+   ],
+   "wares": [
+    "dried_meat"
+   ]
+  },
+  "coast": {
+   "flags": [
+    "#2f7fa0",
+    "#e6c25a",
+    "#f0ece0"
+   ],
+   "awning": [
+    "#2c6f92",
+    "#f4eede"
+   ],
+   "likes": [
+    "fish"
+   ],
+   "wares": [
+    "oyster_basket"
+   ]
+  },
+  "volcanic": {
+   "flags": [
+    "#c8432a",
+    "#e8902e",
+    "#4a4048"
+   ],
+   "awning": [
+    "#8a2e24",
+    "#e8b05a"
+   ],
+   "likes": [
+    "meat"
+   ],
+   "wares": [
+    "meat_pie"
+   ]
+  }
+ },
+ "rivals": [
+  "a carter with arms like gateposts",
+  "the miller's daughter",
+  "the smith's youngest",
+  "a quiet shepherd",
+  "last year's winner",
+  "a pedlar passing through",
+  "the ferryman's cousin",
+  "an old soldier with one good eye"
+ ],
+ "family": {
+  "spouse": [
+   "{who} takes {heir} by the arm and will not hear a word about business until morning.",
+   "{who} wins a clay jug at a side stall and carries it about all evening like a crown.",
+   "{who} dances one dance, sits down, and says that will do for a year."
+  ],
+  "child": [
+   "{who} has eaten four of something and will not say of what.",
+   "{who} wants to see the wrestling again. And again.",
+   "{who} has found a dog, and the dog has found a sausage.",
+   "{who} rides on {heir}'s shoulders and can see the whole world.",
+   "{who} has asked every stallholder how it is made."
+  ],
+  "grown": [
+   "{who} is seen by the fire with somebody nobody was introduced to.",
+   "{who} buys a round for the whole table, on {heir}'s name.",
+   "{who} says it was bigger when they were small."
+  ],
+  "bond": "The children come home as one noisy heap. They will talk about it for weeks.",
+  "eased": "It is good to think of nothing for an evening.",
+  "none": "{heir} has nobody to bring."
+ },
+ "tales": {
+  "founding": {
+   "label": "How House {house} began",
+   "weight": 0.35,
+   "line": "{heir} tells how House {house} began, with very little and a long road."
+  },
+  "self": {
+   "label": "The {n} fights I have won",
+   "weight": 0.45,
+   "line": "{heir} tells of {n} fights, and shows two of the scars."
+  },
+  "boss": {
+   "label": "The end of {foe}",
+   "weight": 0.9,
+   "line": "{heir} tells how the house met {foe}, and what was left after."
+  },
+  "deed": {
+   "label": "What was done here in {town}",
+   "weight": 0.8,
+   "line": "{heir} tells what the older ones here still remember: {deed}."
+  },
+  "elder": {
+   "label": "The life of {who}",
+   "weight": 0.6,
+   "line": "{heir} tells of {who} of the {gen} generation, who lived to {age}."
+  }
+ },
+ "text": {
+  "programme": "{festival} in {town}. {about}",
+  "open": "{act}. {about}",
+  "open_line": "{festival}: {act}.",
+  "gone": "The stands are packed away. {festival} is over.",
+  "gone_none": "No festival is kept here now.",
+  "done": "{heir} has had a turn at this today.",
+  "done_first": "{heir} won it today.",
+  "done_second": "{heir} came second today.",
+  "done_third": "{heir} came third today.",
+  "done_none": "{heir} tried it today, and took no prize.",
+  "closed": "There is no {act} at this festival.",
+  "no_move": "That is not one of the choices.",
+  "round": "Round {n} of {of}. {say}",
+  "score": "Won so far: {n}.",
+  "note_strong": "One of {heir}'s best.",
+  "note_fair": "{heir} can do this.",
+  "note_weak": "Not what {heir} is best at.",
+  "stat_str": "Strength",
+  "stat_agi": "Agility",
+  "stat_vit": "Vitality",
+  "stat_mag": "Mind",
+  "move": "{label} ({stat})",
+  "cook_ask": "Which dish goes before the judges? It will be eaten.",
+  "cook_none": "There is no food in the pack to bring.",
+  "cook_liked": "They like this sort of thing here.",
+  "cook_plain": "A good dish is a good dish.",
+  "cook_line": "{heir} sets {item} on the long table.",
+  "tale_ask": "Which one will it be?",
+  "stall_ask": "These are sold today and not tomorrow.",
+  "ware": "{item}: {gold} gold",
+  "ware_out": "That is all the stall will part with.",
+  "ware_poor": "{heir} has not the gold.",
+  "ware_got": "{heir} buys {item} for {gold} gold.",
+  "ware_have": "{heir} has one already.",
+  "place_first": "First! {heir} wins {act} at {festival} in {town}.",
+  "place_second": "Second place in {act}, behind {rival}.",
+  "place_third": "Third place in {act}; {rival} wins it.",
+  "place_none": "No prize in {act} this time; {rival} wins it.",
+  "prize": "The prize is {gold} gold and {xp} XP.",
+  "garland": "They hang the garland on {heir}, to keep.",
+  "basket": "And a little something for the road: {item}.",
+  "blessed": "Two wins in one day: the town drinks to {heir}, and luck goes with them for the next {n} fights.",
+  "family_btn": "Go round with the family",
+  "family_note": "Once a festival. The children will not forget it.",
+  "family_done": "The family has seen everything twice.",
+  "family_head": "The family comes too.",
+  "back": "Back to the festival",
+  "leave": "Leave",
+  "hint": "{act}. Use: have a look.",
+  "hint_done": "{act}. {heir} has had a turn today.",
+  "reveller": "Festival-goer",
+  "spouse": "{who}",
+  "kin": "{who}",
+  "fire_name": "Festival fire",
+  "soon_today": "{festival} is kept in {town} today, {distance}.",
+  "soon_tomorrow": "{festival} is tomorrow, in {town}, {distance}.",
+  "soon_days_line": "{festival} is in {n} days, in {town}, {distance}.",
+  "invite": "A rider brings word from {town}: {heir} is asked to {festival} by name, {when}. A place will be kept at the front.",
+  "when_today": "today",
+  "when_tomorrow": "tomorrow",
+  "when_days": "in {n} days",
+  "note_tomorrow": "{festival} is kept in {town} tomorrow.",
+  "note_days": "{festival} is kept in {town} in {n} days.",
+  "map_now": "{festival} is kept here today.",
+  "map_soon": "{festival} is kept here {when}.",
+  "annals_head": "Festivals",
+  "annals_line": "Year {year}: {who} won {deed} at {festival} in {place}.",
+  "annals_wins": "{heir} has won {n} so far."
+ }
+}
