@@ -262,7 +262,7 @@ static func _spot(d: GameDynasty, one: Dictionary) -> Vector2i:
 		for i in 8:
 			var a := turn + TAU * float(i) / 8.0
 			var t := mid + Vector2i(roundi(cos(a) * float(ring * int(setting("spot_step")))), roundi(sin(a) * float(ring * int(setting("spot_step")))))
-			if not _dry(d, t) or GameGates.claims(d, t.x, t.y) or GameWorldGen.in_anchor_ground(t.x, t.y) or GameWorldGen.road_within(float(t.x), float(t.y), 10.0):
+			if not _dry(d, t) or GameSettle.waygate_at(d, t.x, t.y) or GameWorldGen.in_anchor_ground(t.x, t.y) or GameWorldGen.road_within(float(t.x), float(t.y), 10.0):
 				continue
 			if not GameWildsSites.within(d, float(t.x), float(t.y), 9.0).is_empty():
 				continue

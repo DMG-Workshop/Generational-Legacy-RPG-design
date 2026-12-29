@@ -103,7 +103,7 @@ func test_ground() -> void:
 		ok(all.size() >= 5, "seed %d: the home map has lairs of its own (%d)" % [sd, all.size()])
 		for o in all:
 			var w := "seed %d: %s" % [sd, o["name"]]
-			ok(not GameWorldGen.water_at(sd, o["x"], o["z"]) and not GameWorldGen.in_anchor_ground(o["x"], o["z"]) and not GameGates.claims(d, o["x"], o["z"]), "%s lies on dry ground of its own" % w)
+			ok(not GameWorldGen.water_at(sd, o["x"], o["z"]) and not GameWorldGen.in_anchor_ground(o["x"], o["z"]) and not GameGates.claims(d, o["x"], o["z"]) and GameFarmland.at(d, o["x"], o["z"]).is_empty(), "%s lies on dry ground of its own" % w)
 			var rect := Rect2i(int(o["x"]) - 8, int(o["z"]) - 8, 16, 16)
 			var gl := L.glyphs_in(d, rect)
 			ok(gl.size() >= 6 and not gl.has(GameWorldGen.tile_key(o["x"], o["z"])), "%s has a ring round a bare middle (%d)" % [w, gl.size()])

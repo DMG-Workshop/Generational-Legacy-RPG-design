@@ -124,7 +124,6 @@ const SHOTS := [
 	["lair", DESKTOP, false, "lair"],
 	["lair_25d", DESKTOP, false, "world25d_lair"],
 	["lair_map", DESKTOP, false, "lair_map"],
-	["lair_fight_25d", DESKTOP, false, "battle25d_boss:ysh"],
 	["farm_25d", DESKTOP, false, "season1:world25d_farm"],
 	["farm_stock_25d", DESKTOP, false, "world25d_farm_stock"],
 	["farm_raid_25d", DESKTOP, false, "world25d_farm_raid"],
