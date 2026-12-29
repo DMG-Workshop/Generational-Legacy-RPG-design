@@ -18,6 +18,7 @@ const FAR := 60   # no cell of a plan lies further than this from the way in
 
 static var _seed := 0
 static var _gen := 0
+static var _deep := 0   # the seed of the world in use whatever its delve_gen: the lower floors (GameDungeonFloors) are laid out in every world
 static var _plans: Dictionary = {}   # "seed|place" -> plan
 
 
@@ -43,10 +44,15 @@ static func use_world(d: GameDynasty) -> void:
 static func use(seed_value: int, gen: int) -> void:
 	_gen = maxi(0, gen)
 	_seed = seed_value if _gen > 0 else 0
+	_deep = seed_value
 
 
 static func active() -> bool:
 	return _gen > 0
+
+
+static func deep_seed() -> int:
+	return _deep
 
 
 static func seed_now() -> int:
@@ -60,6 +66,12 @@ static func gen_now() -> int:
 ## A tag for caches of what depends on the floors in use: "0|0" for the authored ones.
 static func context() -> String:
 	return "%d|%d" % [_gen, _seed]
+
+
+## The same for one floor of a dungeon: its first as ever, a lower one by the world's seed too.
+static func context_of(space: String) -> String:
+	var tag := space.trim_prefix("world/") + "|" + context()
+	return tag if GameDungeonFloors.floor_of(space) < 2 else "%s|%d" % [tag, _deep]
 
 
 ## The floor plan a dungeon has in the world in use ({rooms, doors, keys, style}), {} for the authored one.
@@ -198,6 +210,15 @@ static func _style(place: String, r: RandomNumberGenerator) -> String:
 		if roll < 0.0:
 			return str(s)
 	return str(cfg()["styles"].keys()[0]) if weights.is_empty() else str(weights.keys().back())
+
+
+## One try at a floor of these rooms (spaces.json's shape, one with `entrance`) with no locks, keys or people, in the dungeon's style: a lower
+## floor's (GameDungeonFloors). {} when it did not fit.
+static func lay(place: String, rooms: Array, r: RandomNumberGenerator) -> Dictionary:
+	var regions := {}
+	for rm in rooms:
+		regions[str(rm["id"])] = []
+	return _try(place, {"rooms": rooms, "doors": []}, {}, {"regions": regions, "inner": {}, "outer": {}}, r)
 
 
 static func _try(place: String, authored: Dictionary, dg: Dictionary, reg: Dictionary, r: RandomNumberGenerator) -> Dictionary:

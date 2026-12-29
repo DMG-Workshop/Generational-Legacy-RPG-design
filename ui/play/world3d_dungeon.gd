@@ -156,6 +156,7 @@ func glyph_names() -> Array:
 		out.append("set_" + str(g))
 	out.append("trap_sprung")
 	out.append("lock")
+	out.append_array(GameDungeonFloors.LOOKS)
 	return out
 
 
@@ -164,6 +165,8 @@ func _glyph(name: String) -> Dictionary:
 		return DungeonView._trap_glyph()
 	if name == "lock":
 		return DungeonView._lock_glyph()
+	if name in GameDungeonFloors.LOOKS:
+		return GameDungeonFloors.glyph(name)
 	if name.begins_with("set_"):
 		var g: Dictionary = data()["glyphs"][name.trim_prefix("set_")]
 		var pal := {}
@@ -372,10 +375,15 @@ func _floor(st: SurfaceTool, c: Vector2i, kind: String) -> void:
 	var name := GameDungeonArt.floor_kind(space, c.x, c.y)
 	if kind == "exit":
 		name = "exit"
+	var stair := GameDungeonFloors.look_of(space, kind)   # a dungeon of several floors: its stairs, and the way out at the bottom
+	if stair != "":
+		name = stair
 	var x := float(c.x)
 	var z := float(c.y)
 	view._tquad(st, [Vector3(x, 0, z), Vector3(x + 1, 0, z), Vector3(x + 1, 0, z + 1), Vector3(x, 0, z + 1)], view._corners(uv(name)), Vector3.UP, col)
 	faces["floor"] += 1
+	if stair != "":
+		_kerb(st, c, uv("white"), col * Color.html(str(GameDungeonFloors.data()["look"][stair]["palette"]["s"])))
 	if kind in ["door", "locked"]:
 		var wall_h := float(setting("wall_tiles"))
 		var along_x := str(cells.get(_k(c.x - 1, c.y), "")) == "wall" or str(cells.get(_k(c.x + 1, c.y), "")) == "wall"
@@ -393,6 +401,18 @@ func _floor(st: SurfaceTool, c: Vector2i, kind: String) -> void:
 			view._tbox(st, llo, lhi, uv("door"), col)
 			view._card(st, Vector3(x + 0.5, top * 0.35, z + 0.5 + (t + 0.03) * float(view.camera_side().y)), 0.5, uv("lock"), col)
 			solids[c] = [Vector3(0.0, top, 0.0)]
+
+
+## The low stone rim round three sides of a stair (open to the south, or the way the camera is), so that it reads as a hole in the floor.
+func _kerb(st: SurfaceTool, c: Vector2i, r: Rect2, col: Color) -> void:
+	var h := float(GameDungeonFloors.setting("kerb"))
+	var t := 0.1
+	var x := float(c.x)
+	var z := float(c.y)
+	var far := z if view.camera_side().y > 0 else z + 1.0 - t
+	view._tbox(st, Vector3(x, 0, z), Vector3(x + t, h, z + 1), r, col)
+	view._tbox(st, Vector3(x + 1 - t, 0, z), Vector3(x + 1, h, z + 1), r, col)
+	view._tbox(st, Vector3(x + t, 0, far), Vector3(x + 1 - t, h, far + t), r, col)
 
 
 ## The props, containers, found traps and features on the cells drawn.
@@ -494,7 +514,7 @@ func _spots(room: Dictionary) -> Dictionary:
 	var place := GameDungeons.place_of(space)
 	var near_door := {}
 	for k in cells:
-		if str(cells[k]) in ["door", "exit", "locked"]:
+		if str(cells[k]) in ["door", "exit", "locked", "stairs_down", "way_out"]:
 			var p := GameInterior._parse(str(k))
 			for a in AROUND + [Vector2i.ZERO]:
 				near_door[p + a] = true
@@ -606,6 +626,8 @@ func _halos() -> void:
 	for s in _sources:
 		list.append([Vector3(float(s["x"]) + 0.5, float(ld["height"]) * 0.6, float(s["z"]) + 0.5), float(s["r"]) * float(ld["halo_tiles"]) / 4.0, col * float(ld["halo_alpha"])])
 	var e := GameInterior.entry()
+	if GameDungeonFloors.floor_of(space) > 1:   # (the daylight of a lower floor is the way out at the bottom; its way in is a stair)
+		e = GameDungeonFloors.stairs(space)["out"]
 	if drawn.has(e):
 		var ex: Dictionary = setting("exit")
 		list.append([Vector3(float(e.x) + 0.5, 0.6, float(e.y) + 0.5), float(ex["halo_tiles"]) * 0.5, _rgb(ex["color"]) * float(ex["alpha"])])

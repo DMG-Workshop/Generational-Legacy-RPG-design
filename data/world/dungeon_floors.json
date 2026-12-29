@@ -1,0 +1,802 @@
+{
+ "note": "Dungeons of several floors (core/game/game_dungeon_floors.gd, checked by tools/check_data.gd). The first floor of each dungeon is the one it always had (spaces.json, dungeons.json, the world's own plan of it); below it lie `floors` - 1 more, each laid out from the seed by the same generator (GameDungeonPlan): a `landing` where the stairs come down, `settings.rooms` rooms drawn from the dungeon's `rooms` (their contents are dungeons.json's for that role) and, on the last floor, the `lair`. The stairs down stand in the lair room of the floor above, or its deepest room; the last floor's lair has a way straight out. A legend whose lair this dungeon is (world.json `lair`) waits on the last floor while it stirs; otherwise a floor guardian does: a champion (GameWorldLegends' `lesser` strength) of a creature of the era from `guardian.pool`, back after `foe_years`. Settings: `level_per_floor` is what each floor adds to the level of its creatures (a share of it), `rarity_per_floor` and `gold_per_floor` to its containers and drops, every `tier_every` floors a container is a tier better (never above `tier_most`), `dark_per_floor` is how much darker it is (never above `dark_most`). `lair_contents` is what a last floor's lair holds in a dungeon with no lair of its own in dungeons.json. `look`: the 8 by 8 pictures of the stairs and the way out.",
+ "settings": {
+  "rooms": [
+   5,
+   7
+  ],
+  "attempts": 24,
+  "level_per_floor": 0.08,
+  "rarity_per_floor": 0.35,
+  "gold_per_floor": 0.25,
+  "tier_every": 2,
+  "tier_most": "rich",
+  "dark_per_floor": 0.03,
+  "dark_most": 0.8,
+  "landing_size": [
+   4,
+   4
+  ],
+  "lair_size": [
+   7,
+   6
+  ],
+  "kerb": 0.16,
+  "most_floors": 5
+ },
+ "tiers": [
+  "plain",
+  "fine",
+  "rich",
+  "hoard"
+ ],
+ "lair_contents": {
+  "containers": [
+   {
+    "kind": "hoard",
+    "tier": "hoard",
+    "count": [
+     1,
+     1
+    ]
+   },
+   {
+    "kind": "chest",
+    "tier": "rich",
+    "count": [
+     1,
+     1
+    ]
+   }
+  ],
+  "traps": []
+ },
+ "names": [
+  "Oskar",
+  "Bramm",
+  "Ulla",
+  "Threll",
+  "Hagga",
+  "Morn",
+  "Skarl",
+  "Yssa",
+  "Dorn",
+  "Vetch",
+  "Ghast",
+  "Orrin",
+  "Kesh",
+  "Lorm",
+  "Sable",
+  "Wulf",
+  "Eddra",
+  "Quill",
+  "Rusk",
+  "Ashka",
+  "Tolm",
+  "Nix",
+  "Brannoc",
+  "Isk"
+ ],
+ "dungeons": {
+  "goblin_warrens": {
+   "floors": 2,
+   "landing": "Ladder Foot",
+   "lair": "Pit of the Big Ones",
+   "guardian": {
+    "title": "{name}, Boss of the Pit",
+    "pool": [
+     {
+      "id": "ogre",
+      "weight": 3
+     },
+     {
+      "id": "goblin",
+      "weight": 1
+     }
+    ]
+   },
+   "rooms": [
+    {
+     "role": "guard_room",
+     "name": "Gnawed Post",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "barracks",
+     "name": "Lower Sleeping Heap",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Rat Runs",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Slime Drip",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "armoury",
+     "name": "Scrap Racks",
+     "size": [
+      3,
+      4
+     ]
+    },
+    {
+     "role": "shrine",
+     "name": "Mud Idol",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "treasure_vault",
+     "name": "Second Stash",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "prison",
+     "name": "Low Cages",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Dice Corner",
+     "size": [
+      3,
+      3
+     ]
+    },
+    {
+     "role": "barracks",
+     "name": "Cook Pit",
+     "size": [
+      4,
+      4
+     ]
+    }
+   ]
+  },
+  "hollow_barrow": {
+   "floors": 3,
+   "landing": "Grave Stair",
+   "lair": "Tomb Below the Tomb",
+   "guardian": {
+    "title": "{name}, Warden of the Barrow",
+    "pool": [
+     {
+      "id": "lich_acolyte",
+      "weight": 2
+     },
+     {
+      "id": "wraith",
+      "weight": 2
+     },
+     {
+      "id": "ghoul",
+      "weight": 2
+     },
+     {
+      "id": "skeleton",
+      "weight": 1
+     }
+    ]
+   },
+   "rooms": [
+    {
+     "role": "crypt",
+     "name": "Row of the Unnamed",
+     "size": [
+      6,
+      4
+     ]
+    },
+    {
+     "role": "crypt",
+     "name": "Queens' Crypt",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Watch of Bones",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Ghoul Warren",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "armoury",
+     "name": "Burial Arms",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "shrine",
+     "name": "Chapel of Ash",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "treasure_vault",
+     "name": "Grave Goods",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "crypt",
+     "name": "Child's Rest",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Mourners' Walk",
+     "size": [
+      5,
+      3
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Root Hollow",
+     "size": [
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  "emberpeak": {
+   "floors": 3,
+   "landing": "Cinder Stair",
+   "lair": "Heart of the Mountain",
+   "guardian": {
+    "title": "{name}, Keeper of the Fire",
+    "pool": [
+     {
+      "id": "elder_dragon",
+      "weight": 2
+     },
+     {
+      "id": "ash_wyrm",
+      "weight": 3
+     },
+     {
+      "id": "drake",
+      "weight": 3
+     },
+     {
+      "id": "fire_imp",
+      "weight": 1
+     }
+    ]
+   },
+   "rooms": [
+    {
+     "role": "forge",
+     "name": "Slag Works",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "forge",
+     "name": "Bellows Room",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Clutch Ledge",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Scorched Gallery",
+     "size": [
+      5,
+      3
+     ]
+    },
+    {
+     "role": "armoury",
+     "name": "Tempering Racks",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "treasure_vault",
+     "name": "Melted Hoard",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "shrine",
+     "name": "Ember Altar",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Ash Hollow",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Fire Watch",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "forge",
+     "name": "Quenching Pool",
+     "size": [
+      4,
+      3
+     ]
+    }
+   ]
+  },
+  "sunken_temple": {
+   "floors": 3,
+   "landing": "Drowned Stair",
+   "lair": "Sanctum of the Deep",
+   "guardian": {
+    "title": "{name}, Voice of the Tide",
+    "pool": [
+     {
+      "id": "bog_troll",
+      "weight": 3
+     },
+     {
+      "id": "time_wraith",
+      "weight": 2
+     },
+     {
+      "id": "wraith",
+      "weight": 2
+     },
+     {
+      "id": "slime",
+      "weight": 1
+     }
+    ]
+   },
+   "rooms": [
+    {
+     "role": "cistern",
+     "name": "Lower Cistern",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "cistern",
+     "name": "Salt Baths",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "shrine",
+     "name": "Choir of Shells",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Eel Gate",
+     "size": [
+      5,
+      3
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Spawning Pool",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "prison",
+     "name": "Penitents' Cells",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "armoury",
+     "name": "Harpoon Store",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "treasure_vault",
+     "name": "Offering Vault",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "cistern",
+     "name": "Still Water",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Flooded Nave",
+     "size": [
+      5,
+      4
+     ]
+    }
+   ]
+  },
+  "deepstone_halls": {
+   "floors": 4,
+   "landing": "Miners' Stair",
+   "lair": "Roots of the Stone",
+   "guardian": {
+    "title": "{name}, Hand of the Mountain",
+    "pool": [
+     {
+      "id": "stone_golem",
+      "weight": 4
+     },
+     {
+      "id": "ogre",
+      "weight": 2
+     },
+     {
+      "id": "goblin",
+      "weight": 1
+     }
+    ]
+   },
+   "rooms": [
+    {
+     "role": "forge",
+     "name": "Deep Forge",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "barracks",
+     "name": "Miners' Bunks",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Pick Gate",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Caved Gallery",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "armoury",
+     "name": "Shield Wall",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "shrine",
+     "name": "Ancestor Row",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "treasure_vault",
+     "name": "Ore Vault",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Winch Room",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Broken Seam",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "barracks",
+     "name": "Long Table",
+     "size": [
+      6,
+      3
+     ]
+    },
+    {
+     "role": "forge",
+     "name": "Rune Cutters",
+     "size": [
+      4,
+      3
+     ]
+    }
+   ]
+  },
+  "the_rift": {
+   "floors": 5,
+   "landing": "Torn Stair",
+   "lair": "Where It Ends",
+   "guardian": {
+    "title": "{name}, the Last Door",
+    "pool": [
+     {
+      "id": "star_eater",
+      "weight": 3
+     },
+     {
+      "id": "abyssal_knight",
+      "weight": 3
+     },
+     {
+      "id": "void_stalker",
+      "weight": 1
+     },
+     {
+      "id": "rift_shade",
+      "weight": 1
+     }
+    ]
+   },
+   "rooms": [
+    {
+     "role": "nest",
+     "name": "Crawling Dark",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Glass Hatchery",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Post With No Outside",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "barracks",
+     "name": "Knights' Vigil",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "shrine",
+     "name": "Altar of Nothing",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "treasure_vault",
+     "name": "Things Not Yet Made",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "armoury",
+     "name": "Unforged Arms",
+     "size": [
+      4,
+      3
+     ]
+    },
+    {
+     "role": "guard_room",
+     "name": "Leaning Corridor",
+     "size": [
+      6,
+      3
+     ]
+    },
+    {
+     "role": "barracks",
+     "name": "Camp of Last Year",
+     "size": [
+      4,
+      4
+     ]
+    },
+    {
+     "role": "nest",
+     "name": "Shard Field",
+     "size": [
+      5,
+      4
+     ]
+    },
+    {
+     "role": "shrine",
+     "name": "Listening Room",
+     "size": [
+      4,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "look": {
+  "stairs_down": {
+   "rows": [
+    "ssssssss",
+    "sddddccs",
+    "sddddccs",
+    "sddbbccs",
+    "sddbbccs",
+    "skkbbccs",
+    "skkbbccs",
+    "ssssssss"
+   ],
+   "palette": {
+    "s": "#b8b0a0",
+    "c": "#8a8478",
+    "b": "#5a564e",
+    "d": "#100e12",
+    "k": "#2c2a2e"
+   }
+  },
+  "stairs_up": {
+   "rows": [
+    "ssssssss",
+    "saabbccs",
+    "saabbccs",
+    "saabbccs",
+    "saabbccs",
+    "saabbccs",
+    "saabbccs",
+    "ssssssss"
+   ],
+   "palette": {
+    "s": "#6a655c",
+    "a": "#f0e8d0",
+    "b": "#c4bca8",
+    "c": "#8a8478"
+   }
+  },
+  "way_out": {
+   "rows": [
+    "ssllllss",
+    "slyyyyls",
+    "lyywwyyl",
+    "lywwwwyl",
+    "lywwwwyl",
+    "lyywwyyl",
+    "slyyyyls",
+    "ssllllss"
+   ],
+   "palette": {
+    "s": "#6a655c",
+    "l": "#c8b070",
+    "y": "#f4e0a0",
+    "w": "#fffbe8"
+   }
+  }
+ },
+ "text": {
+  "title": "{place}, floor {n} of {of}",
+  "hint_down": "Stairs down to floor {n}. Use to go down.",
+  "hint_up": "Stairs up to floor {n}. Use to go up.",
+  "hint_out": "A shaft of daylight: a way straight out. Use to leave.",
+  "down": "{h} goes down to floor {n} of {of}.",
+  "up": "{h} climbs back up to floor {n} of {of}.",
+  "bottom": "This is the bottom. Something waits here.",
+  "out": "{h} climbs the old shaft and comes out in daylight.",
+  "guardian_falls": "{foe} falls. The bottom of {place} is quiet, for some years."
+ }
+}

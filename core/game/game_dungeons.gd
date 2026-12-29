@@ -40,7 +40,7 @@ static func place_of(space_id: String) -> String:
 	if GameSpaces.kind(space_id) != "interior":
 		return ""
 	var p := str(GameSpaces.space(space_id).get("place", ""))
-	return p if data()["dungeons"].has(p) and space_id == "world/" + p else ""
+	return p if data()["dungeons"].has(p) and GameDungeonFloors.base(space_id) == "world/" + p else ""
 
 
 static func is_dungeon(space_id: String) -> bool:
@@ -68,7 +68,7 @@ static func layout(space_id: String) -> Dictionary:
 	var place := place_of(space_id)
 	if place == "":
 		return {}
-	var ck := place + "|" + GameDungeonPlan.context()
+	var ck := GameDungeonPlan.context_of(space_id)
 	if _layouts.has(ck):
 		return _layouts[ck]
 	var cells := GameInterior.cells(space_id)
@@ -80,7 +80,7 @@ static func layout(space_id: String) -> Dictionary:
 			for dz in range(-1, 2):
 				for dx in range(-1, 2):
 					near_door[_key(p.x + dx, p.y + dz)] = true
-	var tables: Dictionary = data()["dungeons"][place]["roles"]
+	var on_floor := GameDungeonFloors.floor_of(space_id)
 	for room in GameSpaces.rooms(space_id):
 		var rid := str(room["id"])
 		var role := str(room.get("role", ""))
@@ -92,7 +92,7 @@ static func layout(space_id: String) -> Dictionary:
 				var z := int(rect[1]) + dz
 				if str(cells.get(_key(x, z), "")) == "floor":
 					floor_cells.append(Vector2i(x, z))
-		var table: Dictionary = tables.get(role, {})
+		var table := GameDungeonFloors.contents(place, role)
 		# features sit at the head of the room (the middle of its north row)
 		var head := Vector2i(int(rect[0]) + int(rect[2]) / 2, int(rect[1]))
 		var fi := 0
@@ -137,7 +137,7 @@ static func layout(space_id: String) -> Dictionary:
 					if out["reserved"].has(_key(c.x, c.y)):
 						continue
 					if _try_solid(cells, out, c):
-						out["containers"].append({"id": "%s#%d" % [rid, out["containers"].size()], "room": rid, "role": role, "x": c.x, "z": c.y, "kind": str(spec["kind"]), "tier": str(spec["tier"])})
+						out["containers"].append({"id": "%s#%d" % [rid, out["containers"].size()], "room": rid, "role": role, "x": c.x, "z": c.y, "kind": str(spec["kind"]), "tier": GameDungeonFloors.tier_on(str(spec["tier"]), on_floor)})
 						placed = true
 						break
 				if not placed:
@@ -190,7 +190,7 @@ static func layout(space_id: String) -> Dictionary:
 
 ## Lets the layout of a dungeon in the world in use go (GameDungeonPlan, a plan that did not hold).
 static func forget_layout(place: String) -> void:
-	_layouts.erase(place + "|" + GameDungeonPlan.context())
+	_layouts.erase(GameDungeonPlan.context_of(place))
 
 
 ## The cell of the door between two rooms of a plan, or (-9999, -9999) when there is none.
@@ -274,12 +274,13 @@ static func walk_cells(space_id: String, d: GameDynasty = null) -> Dictionary:
 		cells[_key(int(p["x"]), int(p["z"]))] = "person"
 	for k in GameDungeonArt.solid_props(space_id):
 		cells[k] = "prop"
+	GameDungeonFloors.onto(space_id, cells)
 	return cells
 
 
 # ---------------------------------------------------------------- who is here
 
-## The foes of a dungeon now: [{key, creature, x, z, room, boss}] (a creature of the era from the room's pool; the lair's
+## The foes of a dungeon's floor now: [{key, creature, x, z, room, boss, guardian? (GameDungeonFloors.guardian)}] (a creature of the era from the room's pool; the lair's
 ## boss when it is stirring), without those the heir has killed recently. Keyed on the seed, never the dynasty's dice.
 static func inhabitants(d: GameDynasty, space_id: String) -> Array:
 	var place := place_of(space_id)
@@ -299,8 +300,14 @@ static func inhabitants(d: GameDynasty, space_id: String) -> Array:
 			out.append({"key": str(f["key"]), "creature": id, "x": int(f["x"]), "z": int(f["z"]), "room": str(f["room"]), "boss": false})
 	var boss: Dictionary = lay["boss"]
 	var lair := str(GameWorld.place(place).get("lair", ""))
-	if not boss.is_empty() and lair != "" and boss_stirring(d, lair):
+	if boss.is_empty() or not GameDungeonFloors.is_last(space_id, place):   # (the legend waits on the last floor)
+		return out
+	if lair != "" and boss_stirring(d, lair):
 		out.append({"key": str(boss["key"]), "creature": lair, "x": int(boss["x"]), "z": int(boss["z"]), "room": str(boss["room"]), "boss": true})
+	elif not is_marked(d, "k", place, str(boss["key"])):   # no legend up: the floor's guardian
+		var g := GameDungeonFloors.guardian(d, place, str(boss["key"]))
+		if not g.is_empty():
+			out.append({"key": str(boss["key"]), "creature": str(g["creature"]), "x": int(boss["x"]), "z": int(boss["z"]), "room": str(boss["room"]), "boss": false, "guardian": true})
 	return out
 
 
@@ -764,7 +771,7 @@ static func disarm(d: GameDynasty, space_id: String, id: String, warded: bool = 
 
 ## Checks the authored data (the floors of spaces.json, whatever world is in use: GameDungeonPlan checks the plans).
 static func validate() -> Array:
-	var keep_seed := GameDungeonPlan.seed_now()
+	var keep_seed := GameDungeonPlan.deep_seed()
 	var keep_gen := GameDungeonPlan.gen_now()
 	GameDungeonPlan.use(0, 0)
 	var bad := _validate()

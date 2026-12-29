@@ -252,7 +252,7 @@ func refresh() -> void:
 	if sb.space != "world":
 		_image.texture = null
 		_at = GameWorldGen.NOWHERE   # out again, maybe onto the very tile the heir went in from: the ground is drawn anew
-		_note.text = "Indoors."
+		_note.text = GameDungeonFloors.title(sb.space) if GameDungeons.is_dungeon(sb.space) else "Indoors."
 		_pin_note.visible = false
 		_dots.queue_redraw()
 		return

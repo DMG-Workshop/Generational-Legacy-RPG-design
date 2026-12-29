@@ -23,7 +23,7 @@ static func data() -> Dictionary:
 
 ## The theme id of a dungeon (place id or space id), "" for anything that has none.
 static func theme_id(dungeon: String) -> String:
-	var place := dungeon.trim_prefix("world/")
+	var place := GameDungeonFloors.base(dungeon).trim_prefix("world/")
 	return str(data()["dungeons"].get(place, ""))
 
 
@@ -79,7 +79,7 @@ static func _rate(dungeon: String, x: int, z: int, rule: int) -> float:
 ## rules and the rooms' roles. Solid ones never cut the floor in two. Cached; a pure function of the id.
 static func props(space_id: String) -> Dictionary:
 	var place := space_id.trim_prefix("world/")
-	var ck := place + "|" + GameDungeonPlan.context()
+	var ck := GameDungeonPlan.context_of(space_id)
 	if _props.has(ck):
 		return _props[ck]
 	var out := {}
@@ -213,7 +213,7 @@ static func darkness(space_id: String, x: int, z: int, hx: int, hz: int, light_l
 	var t := theme(space_id)
 	if t.is_empty():
 		return 0.0
-	var dark := float(t["light"]["dark"])
+	var dark := GameDungeonFloors.dark_on(space_id, float(t["light"]["dark"]))
 	var radius := float(t["light"]["radius"]) + extra
 	var lit := 1.0 - smoothstep(radius * 0.45, radius, Vector2(float(x - hx), float(z - hz)).length())
 	for s in (light_list if not light_list.is_empty() else lights(space_id)):

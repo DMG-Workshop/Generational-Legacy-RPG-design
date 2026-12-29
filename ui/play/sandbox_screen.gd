@@ -3324,7 +3324,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				if inside != null:   # the roof thins and the rooms show, with the people who live there
 					c.draw_texture_rect(inside, box, false, dim)
 					_paint_residents(c, GameFamilyHome.lived_in(d, b), at, cell, dim)
-				c.draw_texture_rect(BuildingArt.texture(str(b["kind"]), int(b["style"]), int(b["w"]), int(b["h"]), GameVillagers.door_scale(b)), box, false, Color(dim.r, dim.g, dim.b, lid) if inside != null else dim)
+				c.draw_texture_rect(BuildingArt.texture(str(b["kind"]), int(b["style"]), int(b["w"]), int(b["h"]), GameVillagers.door_scale(b), LandHouseArt.of(b)), box, false, Color(dim.r, dim.g, dim.b, lid) if inside != null else dim)
 			"scar":
 				WatchArt.paint_scar(c, it[2], origin + (Vector2(it[2]["door"]) - centre) * cell + area * 0.5, cell, dim)
 			"flag":

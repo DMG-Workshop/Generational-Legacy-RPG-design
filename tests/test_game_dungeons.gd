@@ -116,11 +116,14 @@ func test_inhabitants() -> void:
 	ok(early.size() > 0 and not early.any(func(h): return h["boss"]), "at generation 1 the barrow has its rats and no king (he is not stirring)")
 	ok(early.all(func(h): return h["creature"] in ["plague_rat", "bandit"]), "only creatures of the era: %s" % str(early.map(func(h): return h["creature"])))
 	d.gen = 60
+	ok(not GameDungeons.inhabitants(d, id).any(func(h): return h["boss"]), "the king is not on the first floor: his dungeon goes deeper (GameDungeonFloors)")
+	ok(GameDungeons.inhabitants(d, id).any(func(h): return h["creature"] in ["skeleton", "ghoul"]), "where the dead of the era are")
+	id = GameDungeonFloors.last("hollow_barrow")
 	var mid := GameDungeons.inhabitants(d, id)
-	ok(mid.any(func(h): return h["boss"] and h["creature"] == "hollow_king"), "from generation 40 the Hollow King lies in his tomb")
+	ok(mid.any(func(h): return h["boss"] and h["creature"] == "hollow_king"), "from generation 40 the Hollow King lies in his tomb, on the last floor")
 	ok(mid.any(func(h): return h["creature"] in ["skeleton", "ghoul"]), "with the dead of the era")
 	var boss: Dictionary = mid.filter(func(h): return h["boss"])[0]
-	ok(GameInterior.room_at(id, int(boss["x"]), int(boss["z"])) == "tomb", "in the tomb")
+	ok(GameInterior.room_at(id, int(boss["x"]), int(boss["z"])) == str(GameDungeons.layout(id)["boss"]["room"]) and GameDungeonLoot._role_of("hollow_barrow", str(boss["key"])) == "boss_lair", "in the lair there")
 	d.slain_bosses["hollow_king"] = 60
 	ok(not GameDungeons.inhabitants(d, id).any(func(h): return h["boss"]), "a slain king is not there")
 	ok(JSON.stringify(GameDungeons.inhabitants(d, id)) == JSON.stringify(GameDungeons.inhabitants(d, id)), "the same every time")
@@ -130,7 +133,7 @@ func test_inhabitants() -> void:
 	var rift1 := GameDungeons.inhabitants(_dyn(1), "world/the_rift")
 	ok(rift1.is_empty(), "the Rift is quiet before its creatures come (generation 1)")
 	ok(GameDungeons.inhabitants(_dyn(100), "world/the_rift").size() > 5, "and busy once they have")
-	ok(GameDungeons.inhabitants(_dyn(700), "world/the_rift").any(func(h): return h["boss"] and h["creature"] == "the_unmade"), "with the Unmade at last")
+	ok(GameDungeons.inhabitants(_dyn(700), GameDungeonFloors.last("the_rift")).any(func(h): return h["boss"] and h["creature"] == "the_unmade"), "with the Unmade at last")
 	var g1 := GameDungeons.inhabitants(_dyn(1), "world/goblin_warrens")
 	ok(g1.size() >= 8 and g1.all(func(h): return h["creature"] in ["goblin", "plague_rat", "bandit", "slime"]), "the warrens swarm with goblins and rats")
 	ok(not g1.any(func(h): return h["boss"]), "(the warrens have no lair)")

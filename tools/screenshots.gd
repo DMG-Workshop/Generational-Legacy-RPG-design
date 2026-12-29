@@ -103,6 +103,8 @@ const SHOTS := [
 	["wilds_tundra", DESKTOP, false, "wilds_tundra"],
 	["wilds_farm", DESKTOP, false, "wilds_farm"],
 	["dungeon_barrow", DESKTOP, false, "dungeon:hollow_barrow:ossuary"],
+	["dungeon_floor", DESKTOP, false, "dungeon:hollow_barrow:stairs:floor2"],
+	["dungeon_floor_25d", DESKTOP, false, "world25d_dungeon:hollow_barrow:stairs:floor3,all"],
 	["dungeon_ember", DESKTOP, false, "dungeon:emberpeak:smelter"],
 	["dungeon_warren", DESKTOP, false, "dungeon:goblin_warrens:barracks"],
 	["old_save_dungeon_barrow", DESKTOP, false, "oldsave:dungeon:hollow_barrow:0,3"],
@@ -2157,19 +2159,32 @@ func _dungeon(what: String) -> void:
 	else:
 		scr.sb.heir = Vector2i(int(door["x"]), int(door["z"]))
 		scr.sb.use()
+		var on := "world/" + place
+		for o in opts:   # (`floor2`: down the stairs to that floor, GameDungeonFloors; `stairs` for the cell is then beside those that lead on)
+			if str(o).begins_with("floor"):
+				on = GameDungeonFloors.space_of(place, int(str(o).trim_prefix("floor")))
+				scr.sb.change_floor(on, GameInterior.entry(), "")
+				scr.sb.companions = []
 		var xz := parts[2].split(",")
-		if xz.size() == 2:
+		if parts[2] == "stairs":
+			var st := GameDungeonFloors.stairs(on)
+			var to: Vector2i = st["down"] if st["down"] != GameDungeonFloors.NOWHERE else st["out"]
+			for a in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if GameInterior.passable(scr.sb.interior, to.x + a.x, to.y + a.y):
+					scr.sb.heir = to + a
+					break
+		elif xz.size() == 2:
 			scr.sb.heir = Vector2i(int(xz[0]), int(xz[1]))
 		else:
-			scr.sb.heir = _room_middle("world/" + place, parts[2], scr.sb.interior)
+			scr.sb.heir = _room_middle(on, parts[2], scr.sb.interior)
 		scr.zoom = 1.8
 		if "all" in opts:   # (look-only, 2.5D) every room already walked, so the whole floor is drawn
-			var seen: Dictionary = World3DDungeon.seen_of(d.seed_value, "world/" + place)
-			for r in GameSpaces.rooms("world/" + place):
+			var seen: Dictionary = World3DDungeon.seen_of(d.seed_value, on)
+			for r in GameSpaces.rooms(on):
 				seen[str(r["id"])] = true
 		if "open" in opts:   # (look-only, 2.5D) the containers of the heir's room opened and its traps found
-			var room := GameSpaces.room_at("world/" + place, scr.sb.heir.x, scr.sb.heir.y)
-			var lay := GameDungeons.layout("world/" + place)
+			var room := GameSpaces.room_at(on, scr.sb.heir.x, scr.sb.heir.y)
+			var lay := GameDungeons.layout(on)
 			for c in lay["containers"]:
 				if str(c["room"]) == room and not c.has("key"):
 					GameDungeons.mark(d, "o", place, str(c["id"]))
