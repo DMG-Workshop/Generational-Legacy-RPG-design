@@ -173,7 +173,7 @@ static func ids() -> Array:
 
 static func has(id: String) -> bool:
 	_build()
-	return _spaces.has(id) or _far.has(id) or _own.has(id) or not GameDungeonFloors.record(id).is_empty()
+	return _spaces.has(id) or _far.has(id) or _own.has(id) or not _made(id).is_empty()
 
 
 ## A space: {id, kind (world, area, interior, underworld or realm), name, parent, place, door: {space, x, z}, radius,
@@ -184,7 +184,13 @@ static func space(id: String) -> Dictionary:
 	if far != null:
 		return far
 	var one: Variant = _spaces.get(id, _own.get(id))
-	return one if one != null else GameDungeonFloors.record(id)   # (a lower floor of a dungeon, or {})
+	return one if one != null else _made(id)
+
+
+## The spaces made when they are asked for: a lower floor of a dungeon, a far dungeon whose block is not loaded; else {}.
+static func _made(id: String) -> Dictionary:
+	var out := GameDungeonFloors.record(id)
+	return out if not out.is_empty() else GameFarDungeons.record(id)
 
 
 static func kind(id: String) -> String:
@@ -363,6 +369,20 @@ static func remove_far_town(place: String, services: Array) -> void:
 	_far.erase(id)
 
 
+## Opens the door of a far dungeon (GameFarDungeons.open: its record), and shuts it again. Runtime only, as the towns' are.
+static func add_far_dungeon(record: Dictionary) -> void:
+	_build()
+	_far[record["id"]] = record
+	_far_doors[GameWorldGen.tile_key(int(record["door"]["x"]), int(record["door"]["z"]))] = record["id"]
+
+
+static func remove_far_dungeon(id: String) -> void:
+	var s: Dictionary = _far.get(id, {})
+	if not s.is_empty():
+		_far_doors.erase(GameWorldGen.tile_key(int(s["door"]["x"]), int(s["door"]["z"])))
+	_far.erase(id)
+
+
 static func far_count() -> int:
 	return _far.size()
 
@@ -394,7 +414,7 @@ static func _layout(id: String) -> Dictionary:
 	if kind(id) != "interior":
 		return {}
 	var key := str(space(id).get("layout", ""))
-	if key.contains(GameDungeonFloors.SEP):   # a lower floor of a dungeon: laid out from the seed whatever the save's age
+	if key.contains(GameDungeonFloors.SEP) or GameFarDungeons.is_far(key):   # a lower floor of a dungeon, or any of a far one: laid out from the seed whatever the save's age
 		return GameDungeonFloors.plan(place_of(id), GameDungeonFloors.floor_of(id))
 	if GameDungeonPlan.active() and not bool(space(id).get("far", false)) and id == root_id() + "/" + key:
 		var own := GameDungeonPlan.current(key)   # a dungeon laid out by the world's seed (GameDungeonPlan); {} for the authored floor

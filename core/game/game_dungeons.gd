@@ -35,12 +35,20 @@ static func dungeon_ids() -> Array:
 	return out
 
 
+## What data/world/dungeons.json says of a dungeon's place, or for one of the far world what GameFarDungeons makes of its model's; {} for no dungeon.
+static func row(place: String) -> Dictionary:
+	var one: Variant = data()["dungeons"].get(place)
+	if one != null:
+		return one
+	return GameFarDungeons.row_contents(place) if GameFarDungeons.is_far(place) else {}
+
+
 ## The place id of a dungeon's space id ("world/hollow_barrow" is "hollow_barrow"), "" for anything else.
 static func place_of(space_id: String) -> String:
 	if GameSpaces.kind(space_id) != "interior":
 		return ""
 	var p := str(GameSpaces.space(space_id).get("place", ""))
-	return p if data()["dungeons"].has(p) and GameDungeonFloors.base(space_id) == "world/" + p else ""
+	return p if (data()["dungeons"].has(p) or GameFarDungeons.is_far(p)) and GameDungeonFloors.base(space_id) == "world/" + p else ""
 
 
 static func is_dungeon(space_id: String) -> bool:
@@ -105,7 +113,7 @@ static func layout(space_id: String) -> Dictionary:
 		var edge: Array = floor_cells.filter(func(c): return _against_wall(cells, c) and not near_door.has(_key(c.x, c.y)) and not out["reserved"].has(_key(c.x, c.y)))
 		edge.sort_custom(func(a, b): return _hash([place, rid, "box", a.x, a.y]) < _hash([place, rid, "box", b.x, b.y]))
 		# the people of the room stand on a floor cell away from the doors
-		for pspec in data()["dungeons"][place].get("people", []):
+		for pspec in row(place).get("people", []):
 			if str(pspec["room"]) != rid:
 				continue
 			var spots_p: Array = floor_cells.filter(func(c): return not near_door.has(_key(c.x, c.y)) and not out["reserved"].has(_key(c.x, c.y)))
@@ -119,7 +127,7 @@ static func layout(space_id: String) -> Dictionary:
 					out["people"].append(row)
 					break
 		# a key lies in a container of its room (placed first, so no other container takes its spot)
-		for kspec in data()["dungeons"][place].get("keys", []):
+		for kspec in row(place).get("keys", []):
 			if GameDungeonPlan.key_room(place, kspec) != rid:
 				continue
 			for c in edge:
@@ -137,7 +145,7 @@ static func layout(space_id: String) -> Dictionary:
 					if out["reserved"].has(_key(c.x, c.y)):
 						continue
 					if _try_solid(cells, out, c):
-						out["containers"].append({"id": "%s#%d" % [rid, out["containers"].size()], "room": rid, "role": role, "x": c.x, "z": c.y, "kind": str(spec["kind"]), "tier": GameDungeonFloors.tier_on(str(spec["tier"]), on_floor)})
+						out["containers"].append({"id": "%s#%d" % [rid, out["containers"].size()], "room": rid, "role": role, "x": c.x, "z": c.y, "kind": str(spec["kind"]), "tier": GameFarDungeons.tier_on(place, str(spec["tier"]), on_floor) if GameFarDungeons.is_far(place) else GameDungeonFloors.tier_on(str(spec["tier"]), on_floor)})
 						placed = true
 						break
 				if not placed:
@@ -178,7 +186,7 @@ static func layout(space_id: String) -> Dictionary:
 					best = c
 			out["boss"] = {"key": "%s#boss" % rid, "room": rid, "x": best.x, "z": best.y}
 			out["reserved"][_key(best.x, best.y)] = true
-	for lk in data()["dungeons"][place].get("locks", []):
+	for lk in row(place).get("locks", []):
 		var at := _door_between(space_id, str(lk["door"][0]), str(lk["door"][1]))
 		if at != Vector2i(-9999, -9999):
 			out["locks"].append({"id": str(lk["id"]), "x": at.x, "z": at.y, "key": str(lk["key"]), "name": str(lk["name"]), "rooms": [str(lk["door"][0]), str(lk["door"][1])]})
@@ -289,7 +297,7 @@ static func inhabitants(d: GameDynasty, space_id: String) -> Array:
 		return out
 	GameDungeonPlan.use_world(d)
 	var lay := layout(space_id)
-	var tables: Dictionary = data()["dungeons"][place]["roles"]
+	var tables: Dictionary = row(place)["roles"]
 	var era := d.era_gen()
 	for f in lay["foes"]:
 		if is_marked(d, "k", place, str(f["key"])):
@@ -320,9 +328,11 @@ static func boss_stirring(d: GameDynasty, id: String) -> bool:
 
 
 static func _creature_for(d: GameDynasty, place: String, key: String, pool: Array, era: int) -> String:
+	if GameFarDungeons.is_far(place):
+		return GameFarDungeons.creature(d, place, key, pool, era)
 	var rows: Array = _era_rows(pool, era)
 	if rows.is_empty():
-		rows = _era_rows(data()["dungeons"][place].get("fallback", []), era)
+		rows = _era_rows(row(place).get("fallback", []), era)
 	if rows.is_empty():
 		return ""
 	var r := RandomNumberGenerator.new()
@@ -342,7 +352,7 @@ static func _era_rows(pool: Array, era: int) -> Array:
 # ---------------------------------------------------------------- marks
 
 static func mark_key(kind: String, place: String, key: String) -> String:
-	return "%s:%s:%s" % [kind, place, key]
+	return "%s:%s:%s" % [kind, place if not GameFarDungeons.is_far(place) else GameFarTravel.node_id(place), key]   # (a far place's id has colons of its own)
 
 
 static func _span(kind: String) -> float:
@@ -361,6 +371,8 @@ static func is_marked(d: GameDynasty, kind: String, place: String, key: String) 
 
 static func mark(d: GameDynasty, kind: String, place: String, key: String) -> void:
 	d.dungeon_marks[mark_key(kind, place, key)] = float(d.world.year)
+	if GameFarDungeons.is_far(place):
+		GameFarDungeons.tidy(d.dungeon_marks, d.world.year)
 
 
 static func has_unique(d: GameDynasty, item: String) -> bool:
@@ -382,6 +394,7 @@ static func load_marks(v: Variant) -> Dictionary:
 		var parts := str(k).split(":")
 		if (parts[0] == "u" and parts.size() == 2) or (parts[0] in ["o", "t", "f", "k", "y", "d", "p", "s"] and parts.size() == 3):
 			out[str(k)] = float(v[k])
+	GameFarDungeons.tidy(out, -INF)   # (a file with more than the far dungeons may have)
 	return out
 
 
@@ -496,7 +509,7 @@ static func lock_closed(d: GameDynasty, space_id: String, x: int, z: int) -> boo
 
 
 static func key_name(space_id: String, key: String) -> String:
-	for k in data()["dungeons"][place_of(space_id)].get("keys", []):
+	for k in row(place_of(space_id)).get("keys", []):
 		if str(k["id"]) == key:
 			return str(k["name"])
 	return key

@@ -102,7 +102,8 @@ static func place_of(dyn: GameDynasty, battle: GameBattle, land: String = "") ->
 
 
 ## The land of the far world a fight at a tile is fought in, as SceneryArt.far_key ("" on the home map, where the family's place is
-## the land, as it always was): in a cave or mine (`space` a GameDelve space) the cave; on a far town's ground the town's biome with
+## the land, as it always was): in a cave or mine (`space` a GameDelve space) the cave; in a far dungeon the
+## authored one it is like (GameFarDungeons); on a far town's ground the town's biome with
 ## its archetype's skyline; anywhere else the far biome of the tile (GameFarLand.biome_at). Pure: the seed, the tile and the far
 ## places loaded round it.
 static func land_at(dyn: GameDynasty, x: int, z: int, space: String) -> String:
@@ -110,6 +111,8 @@ static func land_at(dyn: GameDynasty, x: int, z: int, space: String) -> String:
 		return ""
 	if space.begins_with(GameDelve.SPACE):
 		return SceneryArt.far_key("cave")
+	if GameDungeons.is_dungeon(space):   # a far dungeon is drawn as the one of the home map it is like
+		return str(GameFarDungeons.of(GameDungeonFloors.base(space).trim_prefix("world/")).get("like", ""))
 	var p := GameFarPlaces.place_at(x, z)
 	if str(p.get("type", "")) == "town":
 		return SceneryArt.far_key(str(p.get("biome", "plains")), str(p.get("archetype", "")))

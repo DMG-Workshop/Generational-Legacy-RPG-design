@@ -124,6 +124,7 @@ func _remembered() -> Vector2i:
 		return GameWorldGen.NOWHERE
 	var t := GameSettle.clear_of(Vector2i(int(at["x"]), int(at["z"])))
 	GameFarPlaces.follow(d.seed_value, t.x, t.y)   # (the places of the far world there are in the ground before it is walked on)
+	t = GameFarDungeons.clear_of(t)   # (a save from before a far dungeon had an entrance: before its door)
 	if GameBoat.aboard(d) and GameBoat.sail_ok(d, t.x, t.y):   # (aboard the family's boat: on open water)
 		return t
 	if not GamePath.passable(GamePath.world_ground(d), Vector3i(t.x, -1, t.y), {"water": false, "ignore_blocks": false}):
@@ -205,6 +206,9 @@ func place_line() -> String:
 		var held := GameQuestRoad.hint(self)   # a captive a notice asks to be freed
 		if held != "":
 			return held if line == "" else "%s %s" % [line, held]
+		var deep := GameFarDungeons.hint(self)   # the door of a far dungeon: its name, floors and how hard it is
+		if deep != "":
+			return deep if line == "" else "%s %s" % [line, deep]
 		var sleeper := GameWorldLegends.hint(self)   # a legend asleep in its lair
 		if sleeper != "":
 			return sleeper if line == "" else "%s %s" % [line, sleeper]
@@ -444,6 +448,8 @@ func refresh() -> void:
 			log.append({"kind": "site", "text": GameWilds.text("found", {"heir": d.heir.name, "name": GameWildsSites.called(lm)})})
 		for line in GameDelve.discover_near(d, heir.x, heir.y):   # cave mouths in the hills (GameDelve)
 			log.append({"kind": "site", "text": str(line)})
+		for line in GameFarDungeons.discover_near(d, heir.x, heir.y):   # the door of a far dungeon
+			log.append({"kind": "site", "text": str(line)})
 		for gid in GameGates.discover_near(d, heir.x, heir.y):
 			log.append({"kind": "site", "text": GameGates.text("gate_found", {"heir": d.heir.name, "name": GameGates.name_of(str(gid))})})
 		GameGates.tend(d)
@@ -615,6 +621,11 @@ func enter() -> Dictionary:
 	fight_foes = []
 	walkers_in()
 	var line := _text("entered", {"heir": d.heir.name, "place": str(GameSpaces.space(id).get("name", id)).to_lower()})
+	if GameFarDungeons.is_far(str(GameSpaces.space(id).get("place", ""))):
+		line = _text("entered", {"heir": d.heir.name, "place": GameDungeonFloors.title(id)})
+		var haul := GameDelve.haul_cart(d)   # (ore an older save left in the cart of the cave that was here goes home)
+		if haul != "":
+			log.append({"kind": "door", "text": haul})
 	log.append({"kind": "door", "text": line})
 	return {"ok": true, "text": line}
 
