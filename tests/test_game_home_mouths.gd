@@ -154,7 +154,7 @@ func test_mines() -> void:
 	ok(ways.any(func(w): return Vector2i(int(w["x"]), int(w["z"])) == at + Vector2i(3, 0) and str(w["kind"]) == "shaft"), "and the shaft at its own")
 	ok(str(World3DView.mouth_look("adit").get("glyph", "")) == "mine_adit" and World3DView.mouth_look("adit").has("block"), "an adit is a mound with the adit's glyph")
 	ok(str(World3DView.mouth_look("shaft").get("glyph", "")) == "mine_head" and not World3DView.mouth_look("shaft").has("block"), "a shaft is its head frame, no mound")
-	ok(str(World3DView.mouth_look("cave").get("glyph", "")) == "cave_mouth" and World3DView.mouth_look("cave")["color"] != World3DView.mouth_look("dungeon")["color"], "a cave of the hills looks unlike a far dungeon's mouth")
+	ok(str(World3DView.mouth_look("cave").get("glyph", "")) == "cave_mouth" and World3DView.mouth_look("cave").has("block") and World3DView.mouth_look("dungeon").is_empty(), "a cave of the hills is a mound with the mouth's glyph (a far dungeon has an entrance of its own)")
 	var v := World3DView.new()
 	v.setup(d)
 	root.add_child(v)

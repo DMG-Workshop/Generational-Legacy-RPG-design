@@ -418,6 +418,9 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 			if typeof(cmd.get("place")) != TYPE_STRING or typeof(cmd.get("trap")) != TYPE_STRING:
 				return _no(GameMessages.text("life", "not_a_choice"))
 			GameDungeonPlan.use_world(d)
+			if GameFarDungeons.is_far(str(cmd["place"])):   # (its floors come of the far land's places)
+				GameTownPlan.use(d.seed_value, d.town_gen)
+				GameWorldGen.sync(d)
 			var space := GameDungeonFloors.space_of_key(str(cmd["place"]), str(cmd["trap"]))   # (a trap of a lower floor says so)
 			if not GameDungeons.is_dungeon(space) or not GameDungeons.would_notice(d, space, str(cmd["trap"])):
 				return _no(GameDungeons.text("no_trap"))

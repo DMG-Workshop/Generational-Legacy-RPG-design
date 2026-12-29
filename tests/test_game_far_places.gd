@@ -1,7 +1,7 @@
 ## The places of the far world (GameFarPlaces, stage 7 of the bigger world): every 640 x 640 block of the world holds about what the home map holds
 ## (4 towns, 6 dungeons, 7 wilds), in numbers drawn for the block from the seed; a block is a pure function of (seed, block), whatever was walked
 ## first; places stand on land with levelled, dry ground; only the blocks round the heir are held; a far town can be entered, its shops opened and
-## its people talked to; a far dungeon is a cave mouth; the wilds hold landmarks; the home map, its digests and the saves are untouched.
+## its people talked to; a far dungeon has a door of its own; the wilds hold landmarks; the home map, its digests and the saves are untouched.
 ## Run: godot --headless --path . -s res://tests/test_game_far_places.gd
 extends SceneTree
 
@@ -352,7 +352,7 @@ func test_land() -> void:
 	var dun := _find(5, "dungeon")
 	GameFarPlaces.follow(5, int(dun["x"]), int(dun["z"]))
 	var t := GameWorldGen.tile(d, int(dun["x"]), int(dun["z"]))
-	ok(not bool(t["water"]) and (t["node"] as Dictionary).is_empty(), "a dungeon's mouth stands on dry, clear ground")
+	ok(not bool(t["water"]) and (t["node"] as Dictionary).is_empty(), "a dungeon's door stands on dry, clear ground")
 	# Loaded, every place of 30 blocks (wilds and dungeons too) has a dry middle.
 	var wet_middle := 0
 	var seen := 0
@@ -543,15 +543,12 @@ func test_dungeon_and_wilds() -> void:
 	var sb := GameSandbox.start(d)
 	sb.heir = Vector2i(int(dun["x"]), int(dun["z"]))
 	sb.refresh()
-	var m := GameDelve.mouth_at(d, sb.heir.x, sb.heir.y)
-	ok(not m.is_empty() and str(m["name"]) == str(dun["name"]), "a far dungeon is a cave mouth at its middle")
-	ok(GameDelve.entrance_at(d, sb.heir.x, sb.heir.y)["kind"] == "mouth" and GameDelve.mouth_found(d, sb.heir.x, sb.heir.y), "it is found by standing on it")
+	ok(GameSpaces.interior_at(sb.heir.x, sb.heir.y) == "world/" + str(dun["id"]) and GameDelve.mouth_at(d, sb.heir.x, sb.heir.y).is_empty(), "a far dungeon has its door at its middle, and is no cave")
+	ok(int(GameFarTravel.record(d, str(dun["id"])).get("v", 0)) == 1, "it is found by standing on it")
 	var r := sb.use()
-	ok(bool(r["ok"]) and GameDelve.in_mine(sb), "Use goes down into its cave: %s" % str(r))
-	var cells := GameDelve.level_cells(d, sb.delve_at, 0)
-	ok(cells.size() > 100, "with a cave round the mouth (%d cells)" % cells.size())
-	var l := GameDelve.leave(sb)
-	ok(bool(l["ok"]) and sb.space == "world", "and climbs out again")
+	ok(bool(r["ok"]) and GameDungeons.is_dungeon(sb.space) and sb.denizens.size() > 0, "Use goes in, to its creatures (GameFarDungeons): %s" % str(r))
+	var l := sb.leave()
+	ok(bool(l["ok"]) and sb.space == "world" and sb.heir == Vector2i(int(dun["x"]), int(dun["z"])), "and comes out again")
 	# Away from the dungeons the hills hold only the usual mouths: a far block's other cells have none made up.
 	var others := 0
 	for i in 40:

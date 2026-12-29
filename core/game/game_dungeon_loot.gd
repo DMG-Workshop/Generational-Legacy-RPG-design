@@ -67,9 +67,17 @@ static func _rarity_index(id: String) -> int:
 	return 0
 
 
+## A dungeon's loot table, or for one of the far world what GameFarDungeons makes of its model's; {} for no dungeon.
+static func row(dungeon: String) -> Dictionary:
+	var one: Variant = data()["dungeons"].get(dungeon)
+	if one != null:
+		return one
+	return GameFarDungeons.row_loot(dungeon) if GameFarDungeons.is_far(dungeon) else {}
+
+
 ## The table of a dungeon for a tier of container: {tier, dungeon, kind} merged as a plain dictionary.
 static func _table(dungeon: String, tier: String) -> Dictionary:
-	return {"tier": data()["tiers"].get(tier, {}), "dungeon": data()["dungeons"].get(dungeon, {})}
+	return {"tier": data()["tiers"].get(tier, {}), "dungeon": row(dungeon)}
 
 
 ## What a container holds: {gold, items: [ids], materials: {id: n}, uniques: [ids]}. `kind` shifts the slots and gold;
@@ -77,7 +85,7 @@ static func _table(dungeon: String, tier: String) -> Dictionary:
 static func roll(d: GameDynasty, dungeon: String, container: String, tier: String, kind: String = "chest", depth: int = -1, cycle: int = -1) -> Dictionary:
 	var out := {"gold": 0, "items": [], "materials": {}, "uniques": []}
 	var t: Dictionary = data()["tiers"].get(tier, {})
-	var dg: Dictionary = data()["dungeons"].get(dungeon, {})
+	var dg := row(dungeon)
 	if t.is_empty() or dg.is_empty():
 		return out
 	if depth < 0:
@@ -89,7 +97,7 @@ static func roll(d: GameDynasty, dungeon: String, container: String, tier: Strin
 	var boost := float(t["rarity_boost"]) * (1.0 + float(setting("depth_boost")) * float(depth))
 	if d.heir != null:
 		boost *= GameSubclass.perk(d.heir, "rarity_mult")
-	boost *= GameDungeonFloors.rarity_mult(container)   # (a lower floor is richer; 1 on the first)
+	boost *= GameDungeonFloors.rarity_mult(container) * GameFarDungeons.rarity(dungeon)   # (a lower floor is richer; 1 on the first)
 	var gold := lerpf(float(t["gold"][0]), float(t["gold"][1]), r.randf())
 	gold *= pow(GameData.enemy_scale(d.gen), float(setting("gold_gen_power"))) * float(dg.get("gold_mult", 1.0)) * float(kd.get("gold_mult", 1.0)) * GameDungeonFloors.gold_mult(container)
 	out["gold"] = maxi(1, int(round(gold)))
@@ -196,7 +204,7 @@ static func _roll_material(r: RandomNumberGenerator, gen: int, dg: Dictionary) -
 ## What a creature killed in a dungeon leaves (`key` is the slot's key): a roll of the dungeon's `drops` tier for that creature, or
 ## {} when it leaves nothing. The boss of a lair always leaves its dungeon's uniques of the `boss_lair` role (not yet found).
 static func roll_drop(d: GameDynasty, dungeon: String, key: String, creature: String, boss: bool = false) -> Dictionary:
-	var dg: Dictionary = data()["dungeons"].get(dungeon, {})
+	var dg := row(dungeon)
 	if dg.is_empty():
 		return {}
 	var drops: Dictionary = dg.get("drops", {})
@@ -214,9 +222,9 @@ static func roll_drop(d: GameDynasty, dungeon: String, key: String, creature: St
 	return out
 
 
-## What a floor's guardian leaves (GameDungeonFloors.guardian): a hoard, and never the legend's own unique thing.
+## What a floor's guardian leaves (GameDungeonFloors.guardian): a hoard (a far dungeon's by how hard it is), and never the legend's own unique thing.
 static func roll_guardian(d: GameDynasty, dungeon: String, key: String) -> Dictionary:
-	var out := roll(d, dungeon, key + "#drop", "hoard", "chest", 2)
+	var out := roll(d, dungeon, key + "#drop", str(GameFarDungeons.rank(dungeon)["guardian"]) if GameFarDungeons.is_far(dungeon) else "hoard", "chest", 2)
 	out["uniques"] = []
 	return out
 

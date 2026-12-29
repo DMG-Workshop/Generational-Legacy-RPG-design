@@ -333,3 +333,17 @@ godot --headless --path . -s res://tools/ally_balance.gd -- [classes=all] [level
 **The change**: allies.json `draws` {"mage": 0.1}: each kept creature standing takes a tenth of the foes' blows off a mage heir (60% to 50%, then 40%). It acts only with a creature standing, so the mage alone or with hirelings, the other classes, and the autopilot's lives (which never send a creature) are the same to the digit. With creatures the mage is third of the eight, and fifth when it has hirelings too, never first at any level measured; with fully grown ones it wins 84.2%, against 73.2 to 86.4% for the others. Its creatures pay for it by falling more often. At level 26 alone with two it gains more than the middle (+45.2 against +32.9), at level 6 a little less (+35.8 against +40.1).
 
 **Left as it is**: hirelings give the mage a little less than the middle too (+19.7 against +25.4 points from two), but they are part of every autopilot life, so a change there needs the harness and is a separate question. The ranger now gains least (+26.6), from the highest start of all (47.1% alone).
+
+## Dungeons of the far world, and the Rift with a grown heir
+
+`GameFarDungeons` gives each far dungeon a danger that multiplies the level of its creatures. Measured with the autopilot's heirs, alone and with full health at the start of each fight, against the pairs that stand on every floor of four dungeons of each rank (fights won; health left on average):
+
+| Heir | easy | fair | hard | very hard | deadly | guardians, all ranks |
+|---|---|---|---|---|---|---|
+| level 17, generation 3 | 100%, 91% | 100%, 91% | 100%, 85% | 100%, 87% | 100%, 68% | 100% |
+| level 15, generation 25 | 100%, 83% | 100%, 76% | 97%, 65% | 96%, 57% | 83%, 50% | 100% |
+| level 17, generation 60 | 100%, 99% | 100%, 95% | 97%, 85% | 94%, 82% | 90%, 77% | 100% |
+
+So the word at the door holds. The guardian stands alone, so it is milder than a pair of its creatures. These are single heirs and small samples (about 20 to 70 fights a cell): good for the order of the ranks, not for a point or two.
+
+The authored Rift in the same way (50 fights on its five floors, one line of heirs): 16% won at level 17 in generation 60, 54% at level 24 in generation 100, 96% (half the health left) at level 28 in generation 161. It is hard for a young heir and right for a grown one; nothing was changed.
