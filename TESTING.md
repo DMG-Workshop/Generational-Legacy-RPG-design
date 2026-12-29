@@ -184,6 +184,7 @@ The Godot download, checksum and project import are in `.github/actions/setup-go
 | `test_game_reaction_prompt.gd` | Reactions that ask first: the round stops on "Cover this ally?", an answer plays it on, letting it land is the old round exactly, and the battle screen's question |
 | `test_game_stats.gd` | The dynasty statistics: heirs, causes of death, the greatest heir, gold per kept heir and per Age, folding, and the chronicle's Statistics tab |
 | `test_game_walk_feel.gd` | How walking feels in the open world (`Glide`, `MoveMarker`, `sandbox.json` "feel", the `world_run` action): the smooth-damp eases in and out with no overshoot and a capped pace; a drawn position glides to the real one, snaps on a jump and with reduced motion; a stride bobs within the data's height and tells of a footstep (alternating feet, only when heard, still with reduced motion); the run key is a remappable action that shortens the step by the data's multiplier; the click mark follows the route, fades on arriving and faster on a cancel, shows nothing for a journey's legs and is plain with reduced motion; a click on bare ground puts it down, also with the select button remapped; the view trails a step and catches up (and does not with reduced motion); the data validator catches each break; nothing draws a die or reaches the save |
+| `test_game_heirship.gd` | Who inherits (`GameHeirship`): claims, wishes and soreness, talking, gifts, promises, contests and sending out with honour, the dispute and each of its ends, duels and raids nobody dies of, branches, peace and coming home, that children are never fought or sent away, the bounds on what a house can lose, saves (whole, damaged and from before), replay commands, the autopilot, and both screens |
 | `test_round_determinism.gd` | Seeded battles around party rounds match the golden fixture (see below) |
 
 Each suite's header comment says what it proves and gives its own run command.
@@ -197,6 +198,8 @@ Regenerate the fixture only from the commit before a deliberate behaviour change
 ## Balance checks
 
 Autopilot changes are balance changes. The balance harness is `tools/balance_harness.gd` (not a test suite, so CI does not run it): the autopilot plays many dynasties and it reports the share of heirs slain in battle, which should stay in the 3-7% band. Run it before and after a change with the same arguments and show both figures. How to run it and how to read it, including why single seeds are noisy, is in `docs/BALANCE.md`. Its logic (`tools/balance.gd`) is covered by `tests/test_game_balance_tool.gd`.
+
+`tools/heirship_rate.gd` (not a suite) lets the autopilot live in houses with family drama and reports how often the inheritance is disputed, by how the family is treated: `godot --headless --path . -s res://tools/heirship_rate.gd -- seeds=1-7 gens=6 mode=careful` (or `plain`, `careless`). Over 14 houses of 6 generations each (December 2026): 0 of 55 successions with a choice when the children are looked after and one is named, 7 of 53 (13%) when nobody talks to them and the best claim is chosen, 11 of 49 (22%) when the last child is chosen whatever the others think.
 
 ## Screenshots
 

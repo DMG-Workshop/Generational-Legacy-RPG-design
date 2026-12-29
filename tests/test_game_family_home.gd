@@ -434,7 +434,7 @@ func test_actions() -> void:
 	d.heir.age = 20.0
 	ok("kin_teach" not in _offers(d, "Mira"), "a young heir has no year of teaching to give")
 	d.heir.age = d.heir.midlife_age() + 1.0
-	ok(_offers(d, "Mira") == ["kin_home", "kin_self", "kin_teach", "kin_name"], "a child may be taught, and named heir: %s" % str(_offers(d, "Mira")))
+	ok(_offers(d, "Mira") == ["kin_home", "kin_self", "kin_teach", "kin_name", "kin_want"], "a child may be taught, named heir, and asked what they want: %s" % str(_offers(d, "Mira")))
 	ok(_offers(d, "Odo").is_empty(), "a babe is only looked at")
 	ok(_offers(d, d.heir.spouse.name) == ["kin_home", "kin_self", "kin_sit"], "the family is sat down through the spouse")
 	# each is the panels' own deed: the same game done either way comes out the same

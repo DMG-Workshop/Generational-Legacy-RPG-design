@@ -461,7 +461,7 @@ static func trial(d: GameDynasty, i: int, bond: bool = true) -> Array:
 					r["how"] = "heir"
 				elif GameGrudges.is_child(x) and not GameKin.is_fostered(x):
 					var way := GameKin.way(d, i, x, bond)
-					if way in ["helper", "twin"]:
+					if way in ["helper", "twin"] or way == "kept" and str(GameHeirship.pledge_of(d, x)["kind"]) != "town":
 						r["how"] = "stays"
 					elif way in ["against", ""] and _may_be_held(d, str(g["town"])):
 						var grudge := GameHall.setting("grudge_max") if way == "against" else GameGrudges.grudge_for(x, GameHall.score(c))

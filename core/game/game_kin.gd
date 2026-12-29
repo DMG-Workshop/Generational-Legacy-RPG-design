@@ -96,7 +96,7 @@ static func candidate_note(d: GameDynasty, i: int) -> String:
 
 # ---------------------------------------------------------------- siblings (71) and hidden heirs (72)
 
-## The way `c`, a child of the house, takes when candidate `chosen` is named instead: promised (their own wedding is near), twin or parted (as
+## The way `c`, a child of the house, takes when candidate `chosen` is named instead: promised (their own wedding is near), disputes or kept (GameHeirship: a promise that is honoured), twin or parted (as
 ## the player says of a twin: `bond`), against, helper, wanderer, or "" (they stay a rival, as GameGrudges makes them). Keyed dice, so it can be
 ## asked before the choice (GameCrown.trial) and comes out the same.
 static func way(d: GameDynasty, chosen: int, c: GameHeir, bond: bool = true) -> String:
@@ -104,6 +104,10 @@ static func way(d: GameDynasty, chosen: int, c: GameHeir, bond: bool = true) -> 
 	var takes := GameFamilyDrama.takes_it(d, c, heir_c)   # what was between them (GameFamilyDrama; "" for a house without it)
 	if takes == "promised":
 		return takes
+	if GameHeirship.disputes(d, c, heir_c):   # they stay and say so (GameHeirship): neither gone nor a friend yet
+		return "disputes"
+	if not GameHeirship.pledge_of(d, c).is_empty():   # they have the heir's word, and it is kept (GameHeirship.on_succession)
+		return "kept"
 	if c == twin_of(d, d.heir, heir_c):
 		return "twin" if bond else "parted"
 	if takes != "":
@@ -138,7 +142,7 @@ static func note_siblings(d: GameDynasty, chosen: int, bond: bool = true) -> Arr
 			continue
 		var role := way(d, chosen, c, bond)
 		match role:
-			"promised":
+			"promised", "disputes", "kept":
 				_drop_rival(d, c.full_name())
 				continue
 			"parted":

@@ -19,7 +19,7 @@ const LINES := "res://data/text/family_home.json"
 const ID := "kin:"
 const STAGES := ["babe", "small", "child", "youth", "grown", "spouse", "sibling", "elder"]
 const YOUNG := ["babe", "small", "child", "youth", "grown"]   # the heir's own children, by their years
-const EVENTS := ["death", "home", "wound", "hurt", "birth", "wedding", "sick", "match", "wed", "left", "named"]
+const EVENTS := ["death", "home", "wound", "hurt", "birth", "wedding", "sick", "match", "wed", "left", "named", "sore"]
 const NOTE_TICKS := 15   # how often the heir's comings and goings are looked at
 const VALS := ["heir", "parent", "name", "dead", "span", "wound", "child", "house", "year", "sick", "trait", "age", "other", "word", "text", "n"]
 
@@ -574,6 +574,9 @@ static func events(d: GameDynasty) -> Array:
 	var chosen := GameFamilyDrama.favoured(d)
 	if chosen != null:
 		add.call("named", {"child": chosen.name}, ID + str(chosen.id))
+	var minds := GameHeirship.sorest(d)   # who minds that it is to be another (GameHeirship), before it breaks
+	if not minds.is_empty():
+		add.call("sore", {"child": minds[0]["c"].name, "other": GameHeirship.likely(d).name}, ID + str(minds[0]["c"].id))
 	for g in _drama(d, "gone"):
 		var c := GameFamilyDrama.child(d, int(g["id"]))
 		if c != null:
@@ -684,6 +687,8 @@ static func choices(d: GameDynasty, who: Dictionary) -> Array:
 			out.append({"id": "kin_teach", "label": GameLife.text("mentor_child", {"name": c.name})})
 		if GameFamilyDrama.name_error(d, c) == "":
 			out.append({"id": "kin_name", "label": GameFamilyDrama.text("name_heir", {"name": c.name})})
+		if GameHeirship.talk_error(d, c) == "":
+			out.append({"id": "kin_want", "label": GameHeirship.text("talk", {"name": c.name})})
 		if GameFamilyDrama.hear_error(d, c) == "":
 			out.append({"id": "kin_hear", "label": GameFamilyDrama.text("hear", {"name": c.name, "gold": GameText.num(GameFamilyDrama.hear_cost(d))})})
 	elif p["stage"] == "spouse" and GameFamilyDrama.sit_error(d) == "":
@@ -710,6 +715,8 @@ static func reply(d: GameDynasty, who: Dictionary, choice: String, hour: float) 
 			did = GameLife.mentor(d, p["index"])
 		"kin_name":
 			did = GameFamilyDrama.name_heir(d, c)
+		"kin_want":
+			did = GameHeirship.command(d, "talk", c.id)
 		"kin_hear":
 			did = GameFamilyDrama.hear(d, c)
 		"kin_sit":
@@ -808,7 +815,7 @@ static func _line_problems() -> Array:
 		groups.append_array(["greet.%s" % s, "self.%s" % s, "call.%s" % s])
 	for e in EVENTS:
 		groups.append("told.%s" % e)
-	for e in ["wedding", "sick", "named", "match.glad", "match.content", "match.resent"]:
+	for e in ["wedding", "sick", "named", "sore", "match.glad", "match.content", "match.resent"]:
 		groups.append("own.%s" % e)
 	for e in ["death", "home", "wound", "hurt", "birth"]:
 		groups.append("small.%s" % e)
