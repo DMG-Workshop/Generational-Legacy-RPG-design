@@ -409,6 +409,8 @@ static func foretell(d: GameDynasty, i: int) -> Array:
 		return []
 	var r := rival_for(d, i)
 	if r.is_empty():
+		if GameCrown.trial(d, i).any(func(g): return g["how"] == "back"):   # (a governor would hold a town back: GameCrown says so, and that is no calm)
+			return []
 		return [{"text": text("foretell_calm"), "bad": false}]
 	var x: GameHeir = r["c"]
 	if kid_of(d, x):
