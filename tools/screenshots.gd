@@ -67,6 +67,8 @@ const SHOTS := [
 	["battle_swamp", DESKTOP, false, "battle:mirefen"],
 	["town", DESKTOP, false, "town"],
 	["family_yard", DESKTOP, false, "family:yard"],
+	["inheritance_disputed", DESKTOP, false, "inherit:disputed"],
+	["inheritance_phone", PHONE, true, "inherit:claims"],
 	["family_yard_25d", DESKTOP, false, "world25d_family:yard"],
 	["family_inside", DESKTOP, false, "family:inside"],
 	["family_inside_25d", DESKTOP, false, "world25d_family:inside"],
@@ -1117,6 +1119,8 @@ func _screen(what: String) -> void:
 		"event":
 			GameEvents.begin(d, "elven_wardens")
 			app.show_state()
+		"inherit:disputed", "inherit:claims":   # who inherits (GameHeirship): a brother will not accept the heir, or who may have the house and what can be done
+			await _inherit(what.get_slice(":", 1))
 		"titles":
 			d.heir.battles_won = 30   # the Blooded and the Veteran, one worn; the house's first titles come with its generations
 			d.gen = 10
@@ -2104,6 +2108,51 @@ func _family(where: String) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+
+
+## Who inherits (GameHeirship) on the Bloodline panel: `disputed` a brother stands against the new heir, with an old branch at feud; `claims`
+## three grown children, the one the heir is dealing with opened.
+func _inherit(which: String) -> void:
+	d.heir.age = 52.0
+	d.world.year = 60.0
+	d.heir.gold = 3200
+	d.bloodline["drama"] = {"open": true, "since": 20}
+	var kids: Array = []
+	for i in 3:
+		var c := GameHeir.new()
+		c.id = 900 + i
+		c.name = ["Mira", "Corin", "Wynn"][i]
+		c.surname = d.dynasty_name
+		c.race_id = d.heir.race_id
+		c.class_id = ["ranger", "mage", "warrior"][i]
+		kids.append(c)
+	d.heir.children = kids
+	GameFamilyDrama.note_children(d)
+	for i in 3:
+		d.bloodline["drama"]["kids"][i]["born"] = 60 - [28, 25, 21][i]
+	d.bloodline["drama"]["favour"] = {"id": 901, "year": 55}
+	var who := {"name": "Mira " + d.dynasty_name, "race_id": d.heir.race_id, "class_id": "ranger"}
+	if which == "disputed":
+		d.bloodline["drama"]["dispute"] = who.merged({"kid": false, "speaker": "", "sore": 72, "gap": 6, "voices": [{"name": "Wynn", "for": true}, {"name": "Odo", "for": false}], "until": 62, "refused": false})
+		d.bloodline["drama"]["branches"] = [{"name": "Bram " + d.dynasty_name, "race_id": d.heir.race_id, "class_id": "rogue", "gen": d.gen, "since": 41, "mood": "feud", "wins": 1, "raids": 2, "raid": 61, "seat": "Low Mill"}]
+	else:
+		d.bloodline["drama"]["heed"] = [{"id": 900, "n": -10, "talk": 58}]
+		d.bloodline["drama"]["pledges"] = [{"id": 902, "kind": "post"}]
+	var p: Control = load("res://ui/play/bloodline_panel.gd").new()
+	p.dynasty = d
+	p.on_change = func(): pass
+	app.current.add_child(p)
+	await _frames(3)
+	if which == "claims":
+		p._deal = 900
+		p._build()
+		await _frames(3)
+		var scroll: ScrollContainer = p.find_child("BloodlineScroll", true, false)
+		scroll.scroll_vertical = 100000
+		await _frames(2)
+		var at: Control = p.find_child("Talk", true, false)
+		scroll.scroll_vertical = int(at.global_position.y - scroll.global_position.y) + scroll.scroll_vertical - 130
+	await _frames(3)
 
 
 ## The inside of a town building (`interior:<town>/<service>`): the heir at the way out, the person who works there across the floor, both as

@@ -533,6 +533,7 @@ func _family_windows() -> void:
 	d.rivals = [{"name": "Edda Vale", "race_id": "human", "class_id": "warrior", "gen": d.gen, "grudge": 0.3}]
 	await _open("hall_panel.gd")
 	await _open("bloodline_panel.gd")
+	await _inheritance()
 	if d.heir.spouse != null:
 		await _open("family_scene.gd")
 	d.house[GameHouse.RANCH] = maxi(1, int(d.house.get(GameHouse.RANCH, 0)))
@@ -549,6 +550,29 @@ func _family_windows() -> void:
 	await _open("mate_panel.gd")
 	d.heir.spouse = kept[0]
 	d.heir.family_founded = kept[1]
+
+
+## Who inherits (GameHeirship): a dispute and a branch at feud at the top of the Bloodline panel, then a child dealt with.
+func _inheritance() -> void:
+	var kept := [d.bloodline.duplicate(true), d.heir.children.duplicate()]
+	d.heir.children = []
+	for i in 2:
+		var c := GameHeir.new()
+		c.id = 900 + i
+		c.name = ["Mira", "Corin"][i]
+		c.surname = d.dynasty_name
+		c.race_id = d.heir.race_id
+		c.class_id = "warrior"
+		d.heir.children.append(c)
+	var who := {"name": "Edda Vale", "race_id": "human", "class_id": "warrior"}
+	d.bloodline["drama"] = {"open": true, "since": 0, "kids": [{"id": 900, "born": -40}, {"id": 901, "born": -38}],
+		"dispute": who.merged({"kid": false, "speaker": "", "sore": 70, "gap": 0, "voices": [{"name": "Wynn", "for": true}], "until": 90, "refused": false}),
+		"branches": [who.merged({"gen": d.gen, "since": 1, "mood": "feud", "wins": 0, "raids": 1, "raid": 90, "seat": "Low Mill"})]}
+	await _open("bloodline_panel.gd", {}, "a disputed inheritance")
+	d.bloodline["drama"].erase("dispute")
+	await _open("bloodline_panel.gd", {"_deal": 900}, "a child dealt with")
+	d.bloodline = kept[0]
+	d.heir.children = kept[1]
 
 
 func _travel_windows() -> void:

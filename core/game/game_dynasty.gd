@@ -820,6 +820,20 @@ func _begin_battle(foes: Array, kind: String) -> GameBattle:
 	return battle
 
 
+## Starts a fight of the heir alone against one foe already made (GameHeirship: a duel to yielding). No dice.
+func begin_duel(foe: Dictionary) -> GameBattle:
+	loot = {}
+	raise_offer = []
+	GameCreative.sync(self)
+	battle = GameBattle.new(heir, [foe], rng)
+	battle.weather = world.weather().get("combat", {})
+	battle.biomes = world.here().get("biomes", [])
+	battle.open_with_breath()
+	battle_kind = "event"
+	map_fight = false
+	return battle
+
+
 ## Enemies are built at `level`: hunts match the heir's level, legends have a fixed one.
 func _make_enemy(c: Dictionary, power: float, reward: float, level: int) -> Dictionary:
 	var s := GameData.enemy_scale(gen) * power * GameData.enemy_level_scale(level)
@@ -844,6 +858,8 @@ func finish_battle() -> Array:
 		return msgs
 	var on_map := map_fight
 	last_result = str(b.result)
+	if b.result == "victory":
+		GameHeirship.yields(b)   # (kin who yielded in a duel are no kill; nothing at all for any other fight)
 	if b.result != "fled":
 		sandbox_escape = {}   # only a fight that was fled from sends the heir back clear of it
 	var party_msgs := party.after_battle(self, b)
@@ -921,7 +937,13 @@ func finish_battle() -> Array:
 					killer_id = e["id"]
 					killer_info = {"id": str(e["id"]), "name": str(e.get("name", "")), "level": int(e.get("level", 0)), "con": str(e.get("con", ""))}
 					break
-			if heir.trait_total("extra_life") > 0.0 and not heir.extra_life_used:
+			if GameHeirship.spares(b):   # a fight to yielding: the heir is hurt, never killed or robbed here (GameHeirship.after_fight tells the rest)
+				GameHeirship.spare(self)
+				msgs.append_array(party_msgs)
+				for m in msgs:
+					_say(m)
+				msgs.append_array(_finish_time(_fight_time_kind(), []))
+			elif heir.trait_total("extra_life") > 0.0 and not heir.extra_life_used:
 				heir.extra_life_used = true
 				heir.hp = heir.max_hp()
 				msgs.append(GameMessages.text("life", "death_refuses", {"name": heir.name}))
@@ -958,6 +980,7 @@ func finish_battle() -> Array:
 			_say(m)
 			msgs.append(m)
 	GameFamilyDrama.after_fight(self, str(b.result), msgs)   # a rival house's riders met in the lane (nothing at all for any other fight)
+	GameHeirship.after_fight(self, b, msgs)   # a duel over who inherits, or the swords kin have hired (nothing at all for any other fight)
 	GameTownMemory.after_fight(self, str(b.result), msgs)   # a creature a town was afraid of (nothing at all for any other fight)
 	GameKingdom.after_fight(self, str(b.result), msgs)   # a service to a town the house courts (nothing at all for any other fight)
 	GameGems.prune(heir)   # the gems of gear that is gone (nothing with none)
@@ -1195,6 +1218,7 @@ func choose_heir(index: int) -> Array:
 		return msgs
 	var parent := heir
 	var c: GameHeir = candidates[index]
+	GameHeirship.before_heir(self, index)   # who will not accept the choice (nothing for a house without family drama)
 	var realm := GameCrown.before_heir(self, index)   # the governors of a crowned house kneel, go, or hold a town back
 	gen += 1
 	if era_gen() == 1:

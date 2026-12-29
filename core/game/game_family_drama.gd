@@ -7,6 +7,7 @@
 ##     wed a year later, live there and give up their claim. The child may be against it; breaking the promise costs gold and good will.
 ##     **Only ever adults**: `marry_age` is the game's own marrying age and never under ADULT, and a child whose birth is not known is a
 ##     child.
+##   - **Who inherits** is GameHeirship's, which stands on all of this and keeps its part in the same state.
 ##   - **Brothers and sisters**: each pair of children has a bond (-100 to 100), a pure figure of the seed and the two plus what has
 ##     happened since. It brings quarrels, partings and closeness, and decides who stands by the next heir (GameKin.note_siblings).
 ## Now and then (`matter_yearly`, then `matter_rest_years` of peace) a question is put to the heir on the Bloodline panel; unanswered, time
@@ -24,7 +25,9 @@ const ADULT := 18      # nobody younger is matched, or sent from home, whatever 
 const CAUSES := ["promise", "killing", "raid", "insult"]
 const HEARTS := ["glad", "content", "resent"]
 const TERMS := ["dowry", "alliance", "peace"]
-const EFFECTS := ["gold", "bond", "train", "strain", "favour", "leave", "feel", "feud"]
+const EFFECTS := ["gold", "bond", "train", "strain", "favour", "leave", "feel", "feud", "heed", "pledge", "contest"]
+const CHILD_EFFECTS := ["bond", "train", "favour", "leave"]   # what only a matter about two children can have
+const CLAIM_EFFECTS := ["heed", "pledge", "contest"]          # and only one about who inherits (GameHeirship)
 
 static var _cache: Dictionary = {}
 
@@ -78,7 +81,7 @@ static func begin(d: GameDynasty) -> void:
 	if d.family_gen < RULES_GEN or d.heir == null:
 		return
 	if not on(d):
-		d.bloodline["drama"] = {"open": true}
+		d.bloodline["drama"] = {"open": true, "since": _year(d)}
 	note_children(d)
 
 
@@ -747,6 +750,12 @@ static func _apply(d: GameDynasty, m: Dictionary, fx: Dictionary, out: Array) ->
 			_kin(d, b, "wanderer")
 		else:
 			_grudge(d, b)
+	if fx.has("heed"):
+		GameHeirship._heed(d, b.id, int(fx["heed"]))
+	if fx.has("pledge") and GameHeirship.pledge_error(d, b, str(fx["pledge"])) == "":
+		_tell(d, GameHeirship._pledge(d, b, str(fx["pledge"])), out)
+	if fx.has("contest"):
+		_tell(d, GameHeirship._contest(d, b, a), out)
 	if fx.has("feel"):
 		GameRivals.shift(d, str(m["rival"]), int(fx["feel"]))
 	if fx.has("feud"):
@@ -769,6 +778,11 @@ static func _possible(d: GameDynasty) -> Array:
 				if n >= lo and n <= hi:
 					out.append({"weight": float(def["weight"]), "m": {"id": def["id"], "rival": id}})
 			continue
+		if str(def["who"]) == "claim":   # one who minds who is likely to have the house asks for something ({a} is who that is)
+			for x in GameHeirship.sorest(d):
+				if int(x["sore"]) >= lo and int(x["sore"]) <= hi and GameHeirship.pledge_of(d, x["c"]).is_empty() and is_grown(d, GameHeirship.likely(d)):
+					out.append({"weight": float(def["weight"]), "m": {"id": def["id"], "a": GameHeirship.likely(d).id, "b": x["c"].id}})
+			continue
 		for p in grown:
 			var n := bond(d, p[0], p[1])
 			if n >= lo and n <= hi:
@@ -787,6 +801,7 @@ static func on_year(d: GameDynasty, y: int, msgs: Array) -> void:
 	for m in _list(d, "matches").duplicate():
 		if y >= int(m["year"]):
 			_wed(d, m, msgs)
+	GameHeirship.on_year(d, y, msgs)   # a dispute left open, the branches of the family, a hint of who minds
 	if s.has("matter"):
 		if not _stands(d, s["matter"]):
 			s.erase("matter")
@@ -819,6 +834,7 @@ static func on_succession(d: GameDynasty, c: GameHeir, msgs: Array) -> void:
 	var s := _state(d)
 	var journal := d.journal   # (choose_heir says every line of `msgs` itself, once)
 	d.journal = []
+	GameHeirship.on_succession(d, c, msgs)   # what was promised is paid, and whoever will not have the new heir says so
 	for m in _list(d, "matches").duplicate():
 		if int(m["id"]) == c.id:
 			msgs.append(text("lapses", {"name": c.name, "house": _house_name(d, str(m["kind"]), str(m["house"]))}))
@@ -899,6 +915,7 @@ static func load_into(v: Dictionary, out: Dictionary) -> void:
 			feuds_in.append({"rival": x["rival"], "name": x["name"], "cause": x["cause"], "by": GameLoad.text(x.get("by")), "gen": gen,
 				"last": GameLoad.whole(x.get("last"), gen, gen), "wins": GameLoad.whole(x.get("wins"), 0, 0, 1000)})
 	_keep(s, "feuds", feuds_in)
+	GameHeirship.load_into(src, s)
 	out["drama"] = s
 
 
@@ -956,8 +973,8 @@ static func validate() -> Array:
 	var seen := {}
 	for m in dat["matters"]:
 		var id := str(m.get("id", ""))
-		if id == "" or seen.has(id) or str(m.get("who", "")) not in ["pair", "rival"] or not GameLoad.is_num(m.get("weight")) or str(m.get("title", "")) == "" or str(m.get("text", "")) == "":
-			bad.append("drama.json: matter '%s' needs its own id, a who (pair or rival), a weight, a title and a text" % id)
+		if id == "" or seen.has(id) or str(m.get("who", "")) not in ["pair", "rival", "claim"] or not GameLoad.is_num(m.get("weight")) or str(m.get("title", "")) == "" or str(m.get("text", "")) == "":
+			bad.append("drama.json: matter '%s' needs its own id, a who (pair, rival or claim), a weight, a title and a text" % id)
 			continue
 		seen[id] = true
 		var free := false
@@ -969,11 +986,10 @@ static func validate() -> Array:
 			if str(c.get("label", "")) == "" or str(c.get("say", "")) == "":
 				bad.append("drama.json: %s/%s needs a label and a say" % [id, c.get("id")])
 			for k in fx:
-				var pair_only: bool = k in ["bond", "train", "favour", "leave"]
-				if k not in EFFECTS or (pair_only and m["who"] != "pair") or (k in ["feel", "feud"] and m["who"] != "rival"):
+				if k not in EFFECTS or (k in CHILD_EFFECTS and m["who"] == "rival") or (k in CLAIM_EFFECTS and m["who"] != "claim") or (k in ["feel", "feud"] and m["who"] != "rival"):
 					bad.append("drama.json: %s/%s has an effect it cannot (%s)" % [id, c.get("id"), k])
-			if fx.has("feud") and fx["feud"] not in CAUSES or fx.has("leave") and fx["leave"] not in ["wander", "grudge"] or fx.has("favour") and fx["favour"] not in ["a", "b"]:
-				bad.append("drama.json: %s/%s: an unknown feud, leave or favour" % [id, c.get("id")])
+			if fx.has("feud") and fx["feud"] not in CAUSES or fx.has("leave") and fx["leave"] not in ["wander", "grudge"] or fx.has("favour") and fx["favour"] not in ["a", "b"] or fx.has("pledge") and fx["pledge"] not in GameHeirship.PLEDGES:
+				bad.append("drama.json: %s/%s: an unknown feud, leave, favour or pledge" % [id, c.get("id")])
 			if fx.has("leave") and not m.get("leaves", false):
 				bad.append("drama.json: %s must be marked leaves, as a choice sends a child away" % id)
 			if str(c.get("id", "")) == str(m.get("ignored", "")) and fx.has("gold"):

@@ -1,5 +1,6 @@
 ## The Bloodline panel (roadmap items 70-79): the house's motto, crest and traditions, its kin, claimants and fostered children,
-## a regent, marriage ties, debts and oaths, and what GameFamilyDrama brings: feuds, matches, brothers and sisters. It draws what GameBloodline, GameKin, GameMatches, GameDebts and GameFamilyDrama read and calls their
+## a regent, marriage ties, debts and oaths, and what GameFamilyDrama and GameHeirship bring: feuds, matches, brothers
+## and sisters, who inherits and who disputes it, branches of the family. It draws what GameBloodline, GameKin, GameMatches, GameDebts and GameFamilyDrama read and calls their
 ## actions; it computes nothing. A button that cannot be used now is disabled, with its reason as text under it.
 extends Control
 
@@ -13,6 +14,7 @@ var _shape := 0
 var _field := 0
 var _charge := 0
 var _seek := -1   # the child whose offers are shown
+var _deal := -1   # the child the heir is dealing with over who inherits
 
 
 func _ready() -> void:
@@ -41,9 +43,12 @@ func _ready() -> void:
 func _build() -> void:
 	Kit.clear(_body)
 	if GameFamilyDrama.on(dynasty):   # (from the first marriage chosen, in a house founded with these rules)
+		_dispute()
 		_matter()
 		_feuds()
+		_branches()
 		_children()
+		_inherit()
 	_house()
 	_kin()
 	_ties()
@@ -65,6 +70,77 @@ func _matter() -> void:
 		var id := str(c["id"])
 		_choice("Matter_%s" % id, str(c["label"]), func(): return GameFamilyDrama.answer(dynasty, id), str(c["why_not"]))
 	_reason(GameFamilyDrama.text("matter_until", {"year": GameText.num(int(m["until"]))}))
+
+
+## Someone will not accept the heir (GameHeirship): what may be done about it.
+func _dispute() -> void:
+	var q := GameHeirship.question(dynasty)
+	if q.is_empty():
+		return
+	_heading(str(q["title"]))
+	_line(str(q["text"]))
+	for c in q["choices"]:
+		_kin_choice("Dispute_%s" % c["id"], str(c["label"]), str(c["id"]), -1, "", str(c["why_not"]), str(c["tip"]))
+	_reason(str(q["until"]))
+
+
+## The branches of the family, at peace, silent or at feud, and the swords one of them has hired.
+func _branches() -> void:
+	var list := GameHeirship.branches(dynasty)
+	if list.is_empty():
+		return
+	_heading(GameHeirship.text("branch_heading"))
+	for i in list.size():
+		var b: Dictionary = list[i]
+		_line(GameHeirship.branch_line(dynasty, b))
+		if b.has("raid"):
+			_kin_choice("Ride_%d" % i, GameHeirship.text("raid_ride"), "ride", i, "", GameHeirship.ride_error(dynasty, b), GameHeirship.text("raid_ride_tip"))
+			_kin_choice("Walls_%d" % i, GameHeirship.text("raid_walls"), "walls", i, "", GameHeirship.raid_error(dynasty, b))
+		if str(b["mood"]) != "warm":
+			_kin_choice("Peace_%d" % i, GameHeirship.text("peace", {"house": dynasty.dynasty_name, "seat": b["seat"], "gold": GameText.num(GameHeirship.peace_cost(dynasty, b))}), "peace", i, "", GameHeirship.peace_error(dynasty, b))
+
+
+## Who will inherit: each child's claim, what they want and how they take it, and what the heir can do for the one opened.
+func _inherit() -> void:
+	var home := GameFamilyDrama.at_home(dynasty)
+	if home.size() < 2:
+		return
+	_heading(GameHeirship.text("heading"))
+	_line(GameHeirship.text("note"), true)
+	for c in home:
+		var kid: GameHeir = c
+		var id := kid.id
+		var name := {"name": kid.name}
+		_line(GameHeirship.claim_line(dynasty, kid))
+		if _deal != id:
+			_choice("Deal_%d" % id, GameHeirship.text("open", name), func() -> Dictionary:
+				_deal = id
+				return {"ok": true}, "")
+			continue
+		_kin_choice("Talk", GameHeirship.text("talk", name), "talk", id, "", GameHeirship.talk_error(dynasty, kid))
+		_kin_choice("Gift", GameHeirship.text("gift", {"name": kid.name, "gold": GameText.num(GameHeirship.gift_cost(dynasty))}), "gift", id, "", GameHeirship.gift_error(dynasty, kid))
+		if GameHeirship.pledge_of(dynasty, kid).is_empty():
+			for k in GameHeirship.PLEDGES:
+				var vals := {"name": kid.name, "town": GameHeirship.spare_town(dynasty).get("name", ""), "pct": GameText.num(roundi(GameHeirship.setting("pledge_gold_share") * 100.0))}
+				if k != "town" or vals["town"] != "":
+					_kin_choice("Pledge_%s" % k, GameHeirship.text("give_" + k, vals), "pledge", id, k, GameHeirship.pledge_error(dynasty, kid, k))
+			_reason(GameHeirship.text("pledge_thing"))
+		else:
+			_kin_choice("Unpledge", GameHeirship.text("unpledge", name), "unpledge", id, "", "", GameHeirship.text("unpledge_tip"))
+		var other := GameHeirship.contest_with(dynasty, kid)
+		if other != null:
+			_kin_choice("Contest", GameHeirship.text("contest", {"name": kid.name, "other": other.name}), "contest", id, "", GameHeirship.contest_error(dynasty, kid), GameHeirship.text("contest_tip"))
+		_kin_choice("Honour", GameHeirship.text("honour", {"name": kid.name, "gold": GameText.num(GameHeirship.honour_cost(dynasty))}), "honour", id, "", GameHeirship.honour_error(dynasty, kid), GameHeirship.text("honour_tip"))
+		_choice("DealClose", GameHeirship.text("close"), func() -> Dictionary:
+			_deal = -1
+			return {"ok": true}, "")
+
+
+## A button for one of GameHeirship.COMMANDS, with what it means under it (or why it cannot be done now).
+func _kin_choice(name: String, words: String, what: String, who: int, kind: String, why: String, tip: String = "") -> void:
+	_choice(name, words, func(): return GameHeirship.command(dynasty, what, who, kind), why)
+	if why == "" and tip != "":
+		_reason(tip)
 
 
 func _feuds() -> void:
@@ -274,6 +350,11 @@ func _debts() -> void:
 func _act(res: Dictionary) -> void:
 	if on_change.is_valid():
 		on_change.call()
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	if dynasty.battle != null:   # a duel, or a ride out: the fight has the screen now
+		queue_free()
+		return
 	_build()
 	if not bool(res.get("ok", false)):
 		_body.add_child(_wrapped(Kit.label(str(res.get("message", "")), 14, Kit.bad())))

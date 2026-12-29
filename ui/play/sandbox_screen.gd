@@ -1427,6 +1427,8 @@ func _toggle_panel(id: String) -> void:
 			_toggle_pane("pack_pane", func(): _open_pack(""))
 		"house":
 			_toggle_pane("house_panel", func(): _open_popup(HousePanel))
+		"bloodline":
+			_toggle_pane("bloodline_panel", func(): _open_popup(load("res://ui/play/bloodline_panel.gd")))
 		"chronicle":
 			_toggle_pane("chronicle_panel", func(): _open_popup(Chronicle))
 		"skills":
@@ -1810,6 +1812,7 @@ func _open_panels_menu() -> void:
 		["Trials" + _key_hint("trials"), func(): _toggle_panel("trials")],
 		["Spells" + _key_hint("spells"), func(): _toggle_panel("spells")],
 		[GameKingdom.text("button") + _key_hint("kingdom"), func(): _toggle_panel("kingdom")],
+		["Bloodline", func(): _toggle_panel("bloodline")],
 		["The text screen", func(): app.show_state()],
 	]
 	if GameCreative.god(app.dynasty):   # a creative house's God Tools, over the map (a creature called up appears near the heir)

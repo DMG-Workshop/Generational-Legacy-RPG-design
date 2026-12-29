@@ -8,6 +8,8 @@ extends RefCounted
 ## before the dead are searched, with the foes as the fight began).
 static var flee_below := 0.0
 static var on_fight_end: Callable = Callable()
+## And one for tools/heirship_rate.gd: whether the autopilot looks after who inherits (GameHeirship.autopilot). A house without family drama is the same either way.
+static var heeds_kin := true
 
 
 ## Fights the battle in progress to the end with GameTactics (potions and heals when low, areas
@@ -37,6 +39,8 @@ static func step(d: GameDynasty) -> bool:
 	if d.has_pending_event():
 		GameEvents.bot_resolve(d)
 		return d.state == "life"
+	if heeds_kin:
+		GameHeirship.autopilot(d)   # who inherits: settled sensibly (nothing for a house without family drama)
 	GameItems.bot_tick(d)
 	GameQuests.bot_tick(d)
 	GameParty.bot_tick(d)
@@ -119,4 +123,4 @@ static func live_life(d: GameDynasty, hook: Callable = Callable()) -> void:
 
 static func choose_best(d: GameDynasty) -> void:
 	if d.state == "succession":
-		d.choose_heir(0)
+		d.choose_heir(GameHeirship.bot_pick(d))

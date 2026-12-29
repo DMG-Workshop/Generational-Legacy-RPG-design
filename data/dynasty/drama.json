@@ -74,6 +74,16 @@
         { "id": "purse", "label": "Send them off with a purse and a blessing", "effects": { "gold": 30, "leave": "wander" }, "say": "{b} leaves with a full purse and {heir}'s blessing, and gives up any claim to the house." },
         { "id": "let_go", "label": "Let them go", "effects": { "leave": "grudge" }, "say": "{b} walks out and does not look back. They will remember it." }
       ] },
+    { "id": "claim", "who": "claim", "min": 42, "weight": 4,
+      "title": "{b} asks for their due",
+      "text": "{b} has come to you alone. Everyone can see that {a} is to have the house, they say. What is there for them?",
+      "ignored": "not_now",
+      "choices": [
+        { "id": "portion", "label": "Promise them a portion of the gold", "effects": { "pledge": "gold", "heed": 6 }, "say": "{heir} gives {b} their word, and {b} takes it." },
+        { "id": "steward", "label": "Hand them the running of the house", "effects": { "pledge": "post", "heed": 6 }, "say": "{heir} says that the house needs {b} whoever sits at the head of it." },
+        { "id": "contest", "label": "Let them prove it against {a}, fairly", "effects": { "contest": true }, "say": "{heir} names a day and a field, and has the whole family come to see it." },
+        { "id": "not_now", "label": "Tell them it is not the time", "effects": { "heed": -10 }, "say": "{heir} says that it is not the time. {b} asks when it will be, and is not answered." }
+      ] },
     { "id": "insult", "who": "rival", "max": -20, "weight": 2,
       "title": "A slight from {house}",
       "text": "{head} has told a full hall what they think of your family, and named {heir} in the telling. By morning every town will have heard it.",

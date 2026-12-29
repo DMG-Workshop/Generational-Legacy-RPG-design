@@ -44,8 +44,9 @@ const MAX_COMMANDS := 200000
 ##   pair {id, mate}, name_line {id, name}                            choose the two kept creatures that breed (mate 0: the ranch's pick), or name a bloodline
 ##   mend {item, home?}                                               have a worn weapon or armour mended at the town's forge, or (home) the family's own (GameWear.repair)
 ##   gem {work, shop, gem?, item?}                                    gem work (GameGems): set or take a gem and a piece, cut a raw stone (gem: its material), join three gems
+##   kin {do, who?, what?}                                            who inherits (GameHeirship.command): `who` a child's id or a branch's place in the list
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
-	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend", "cast", "gem"]
+	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend", "cast", "gem", "kin"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]
 const KINDS := ["skill", "spell", "feat", "vial"]
 
@@ -454,6 +455,12 @@ static func apply(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 					return _no(GameMessages.text("life", "not_a_choice"))
 			if not done["ok"]:
 				return _no(str(done["text"]))
+		"kin":
+			if typeof(cmd.get("do")) != TYPE_STRING or cmd["do"] not in GameHeirship.COMMANDS or cmd.has("who") and not _int(cmd["who"]) or cmd.has("what") and typeof(cmd["what"]) != TYPE_STRING:
+				return _no(GameMessages.text("life", "not_a_choice"))
+			var settled := GameHeirship.command(d, str(cmd["do"]), int(cmd.get("who", -1)), str(cmd.get("what", "")))
+			if not bool(settled["ok"]):
+				return _no(str(settled["message"]))
 		"undead_toll":
 			var why_pay := GameUndeadWelcome.pay_why(d)
 			if why_pay != "":

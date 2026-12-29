@@ -108,6 +108,10 @@ func _card(i: int, c: GameHeir, width: float) -> Control:
 		var wl := _wrapped(Kit.label(leaves, 14, Kit.bad()))
 		wl.name = "WillNote"
 		v.add_child(wl)
+	for line in GameHeirship.foretell(d, i):   # who at home would dispute it (GameHeirship)
+		var hl := _wrapped(Kit.label(str(line["text"]), 14, Kit.bad() if bool(line["bad"]) else Kit.dim()))
+		hl.name = "Disputed" if bool(line["bad"]) else "Undisputed"
+		v.add_child(hl)
 	for line in GameCrown.foretell(d, i):   # what the governors of a crowned house would do, whoever would hold a town back first
 		var gl := _wrapped(Kit.label(str(line["text"]), 14, Kit.bad() if bool(line["bad"]) else Kit.dim()))
 		gl.name = "RealmBack" if bool(line["bad"]) else "RealmNote"

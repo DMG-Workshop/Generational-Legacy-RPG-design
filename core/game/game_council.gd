@@ -75,7 +75,7 @@ static func holds(d: GameDynasty, p: String) -> bool:
 		"claim_waiting":
 			return not GameKin.claims(d).is_empty()
 		"family_matter":
-			return not GameFamilyDrama.matter(d).is_empty()
+			return not GameFamilyDrama.matter(d).is_empty() or not GameHeirship.dispute(d).is_empty()
 		"war_open":
 			return GameSaga.war_open(d)
 		"no_war_side":
