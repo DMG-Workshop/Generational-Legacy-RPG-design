@@ -35,6 +35,23 @@ static func setting(key: String) -> Variant:
 	return data()["settings"][key]
 
 
+## Another world is in force (GameFarLife.use): what was made for the far towns of the last one is let go.
+static func forget() -> void:
+	_defs = {}
+	_ids_key = []
+	_pools = {}
+
+
+## Whether a town's board and people make quests of their own: the four home towns', and the far world's (GameFarLife).
+static func keeps(town: String) -> bool:
+	return data()["towns"].has(town) or GameFarLife.is_town(town)
+
+
+## The towns a parcel or a traveller of a town's may go to.
+static func others(town: String) -> Array:
+	return GameFarLife.towns(town) if GameFarTravel.is_far_town(town) else towns().filter(func(t): return str(t) != town)
+
+
 static func is_made(id: String) -> bool:
 	return id.begins_with(PREFIX)
 
@@ -59,7 +76,7 @@ static func _dice(d: GameDynasty, town: String, slot: String) -> RandomNumberGen
 
 ## The ids a town's board carries this turn, whether or not they have been taken up.
 static func ids(d: GameDynasty, town: String) -> Array:
-	if GameData.quests.is_empty() or not data()["towns"].has(town):   # (a game whose quests have been taken out has no made ones either)
+	if GameData.quests.is_empty() or not keeps(town):   # (a game whose quests have been taken out has no made ones either)
 		return []
 	var key := [d.seed_value, d.gen, turn(d), town]
 	if key != _ids_key:   # (asked again for every notice a board shows)
@@ -69,19 +86,19 @@ static func ids(d: GameDynasty, town: String) -> Array:
 
 
 static func make_id(d: GameDynasty, town: String, slot: int, type: String, target: String, n: int) -> String:
-	return "%s%s:%d:%d:%d:%s:%s:%d" % [PREFIX, town, d.gen, turn(d), slot, type, target, n]
+	return "%s%s:%d:%d:%d:%s:%s:%d" % [PREFIX, GameFarLife.code(town), d.gen, turn(d), slot, type, GameFarLife.code(target), n]
 
 
 ## The errands of a turn, no two of one type: which types, then what each asks for, on dice of their own.
 static func _errands(d: GameDynasty, town: String) -> Array:
 	var r := _dice(d, town, "errands")
-	var types: Array = GameErrands.KINDS.duplicate()
+	var types: Array = GameErrands.KINDS.filter(func(t): return not GameFarTravel.is_far_town(town) or GameFarLife.can_ask(town, str(t)))
 	var out: Array = []
 	for slot in range(1, 1 + mini(int(setting("errands")), types.size())):
 		var type: String = types.pop_at(r.randi() % types.size())
 		match type:
 			"deliver", "escort":
-				var to := towns().filter(func(t): return str(t) != town)
+				var to := others(town)
 				var n: int = (data()["parcels"] if type == "deliver" else data()["travellers"]).size()
 				out.append(make_id(d, town, slot, type, str(to[r.randi() % to.size()]), 1 + r.randi() % n))
 			"gather":
@@ -101,6 +118,8 @@ static func materials(era: int) -> Array:
 
 ## The years of the shortest way by road between two places (the text game's links that need nothing opened), -1 for none.
 static func way_years(a: String, b: String) -> float:
+	if GameFarTravel.is_far_town(a):
+		return GameFarLife.way_years(a, b)
 	var ids := GameTraffic.way(a, b)
 	if ids.size() < 2:
 		return -1.0
@@ -115,6 +134,8 @@ static func way_years(a: String, b: String) -> float:
 
 ## The places a town's people are held at: the wilds and dungeons within `rescue_years` of it by road.
 static func prisons(town: String) -> Array:
+	if GameFarTravel.is_far_town(town):
+		return GameFarLife.wild_places(town)
 	if not _prisons.has(town):
 		_prisons[town] = GameData.world["locations"].filter(func(l): return str(l["type"]) != "town" and way_years(town, str(l["id"])) >= 0.0 and way_years(town, str(l["id"])) <= float(setting("rescue_years"))).map(func(l): return str(l["id"]))
 	return _prisons[town]
@@ -134,7 +155,7 @@ static func quarry(town: String, era: int) -> Array:
 	if _pools.has(key):
 		return _pools[key]
 	GameData.load_all()
-	var biomes: Array = []
+	var biomes: Array = GameFarLife.biomes(town) if GameFarTravel.is_far_town(town) else []
 	for place in [town] + (GameWorld.place(town).get("links", []) as Array).filter(func(l): return str(l.get("requires_flag", "")) == "").map(func(l): return str(l["to"])):
 		biomes.append_array(GameWorld.place(str(place)).get("biomes", []))
 	var near: Array = GameSpawn.hunt_pool(era, biomes).map(func(c): return str(c["id"]))
@@ -188,9 +209,16 @@ static func _whole(s: String, least: int) -> bool:
 
 static func _build(id: String) -> Dictionary:
 	var p := id.split(":")
+	for i in [1, 6]:
+		if p.size() > i and p[i].begins_with("far~"):   # (a far town, and where its quest leads: GameFarLife.code)
+			p[i] = GameFarLife.decode(p[i])
 	if p.size() == 9:   # (asked by one of the townspeople, whose id is the last part)
 		return GameNpcQuests.build(id, p)
-	if p.size() != 8 or not data()["towns"].has(p[1]) or not _whole(p[2], 1) or not _whole(p[3], 0) or not _whole(p[4], 0) or not _whole(p[7], 1):
+	return _made(id, p)
+
+
+static func _made(id: String, p: PackedStringArray) -> Dictionary:
+	if p.size() != 8 or not keeps(p[1]) or not _whole(p[2], 1) or not _whole(p[3], 0) or not _whole(p[4], 0) or not _whole(p[7], 1):
 		return {}
 	var q := {"id": id, "giver": p[1], "made": p[5], "repeatable": true, "requires": {"min_level": 1, "min_gen": 1, "flags": [], "not_flags": []}}
 	var vals := {"town": GameQuests.place_name(p[1])}
@@ -205,7 +233,7 @@ static func _build(id: String) -> Dictionary:
 			q["reward"] = _pay(row, float(n) / float(row["count"]))
 		"deliver", "escort":
 			var rows: Array = data()["parcels" if p[5] == "deliver" else "travellers"]
-			if not data()["towns"].has(p[6]) or p[6] == p[1] or n > rows.size():
+			if p[6] not in others(p[1]) or n > rows.size():
 				return {}
 			vals["to"] = GameQuests.place_name(p[6])
 			q["objective"] = {"type": p[5], "target": p[6], "years": limit(p[1], p[6])}
@@ -273,9 +301,10 @@ static func _row(list: String, key: String, id: String) -> Dictionary:
 ## Who posted it and in what words: picked by the id, from those that fit the part of the Age.
 static func _word(q: Dictionary, type: String, era: int, vals: Dictionary) -> void:
 	var h := absi(hash([q["id"], "words"]))
-	var posters: Array = data()["towns"][q["giver"]]["posters"]
-	q["poster"] = str(posters[h % posters.size()])
-	var fit := wordings(type, era)
+	var far := GameFarTravel.is_far_town(str(q["giver"]))
+	var posters: Array = GameFarLife.posters(str(q["giver"])) if far else data()["towns"][q["giver"]]["posters"]
+	q["poster"] = GameText.fill(str(posters[h % posters.size()]), vals)
+	var fit := GameFarLife.words(type) + wordings(type, era) if far else wordings(type, era)
 	var w: Dictionary = fit[(h / 7) % fit.size()]
 	for k in vals.keys():
 		vals[GameText.cap_first(str(k))] = GameText.cap_first(str(vals[k]))

@@ -22,7 +22,10 @@ static func site(d: GameDynasty, q: Dictionary) -> Dictionary:
 		return _sites[key]
 	var a := GameTravel.anchor_tile(place)
 	var out := {"tile": a, "name": GameQuests.place_name(place), "id": ""}
-	for r in GameNotices.setting("site_reach"):
+	var far := place.begins_with("far:")   # (held by the far place itself, on the ground beside it once the heir is by)
+	if far and not GameFarPlaces.loaded_places().any(func(p): return str(p["id"]) == place):
+		return out
+	for r in [] if far else GameNotices.setting("site_reach"):
 		var list: Array = GameWildsSites.within(d, float(a.x) + 0.5, float(a.y) + 0.5, float(r)).filter(func(lm): return str(lm["kind"]) in (GameNotices.setting("site_kinds") as Array))
 		if not list.is_empty():
 			out = {"tile": Vector2i(int(list[0]["x"]), int(list[0]["z"])), "name": GameWildsSites.name_of(list[0]), "id": str(list[0]["id"])}
@@ -133,13 +136,21 @@ static func pin(d: GameDynasty, id: String) -> String:
 	if q.has("npc"):
 		if not d.quests.is_complete(e) and GameQuests.kind(q) in ["visit", "deliver"]:
 			var place := str(q["objective"]["target"])
-			return GameQuests.place_name(place) if GameTravel.set_pin(d, place) else ""
+			return _pin_place(d, place)
 		if GameNpcQuests.found_still(d, q):   # (back to whoever asked)
 			var at := GameNpcQuests.spot(d, str(q["npc"]))
 			var who := GameText.cap_first(GameNpcQuests.asker(d, q))
 			return who if GameTravel.set_pin_point(d, at.x, at.y, who) else ""
 	var town := str(q["giver"]) if e.has("waits") else GameQuests.pay_town(q)
-	return GameQuests.place_name(town) if GameTravel.set_pin(d, town) else ""
+	return _pin_place(d, town)
+
+
+static func _pin_place(d: GameDynasty, place: String) -> String:
+	var nm := GameQuests.place_name(place)
+	if place.begins_with("far:"):   # (a far place is known by its id only while the heir is by it)
+		var t := GameTravel.anchor_tile(place)
+		return nm if t != GameTravel.NONE and GameTravel.set_pin_point(d, t.x, t.y, nm) else ""
+	return nm if GameTravel.set_pin(d, place) else ""
 
 
 # ---------------------------------------------------------------- the traveller

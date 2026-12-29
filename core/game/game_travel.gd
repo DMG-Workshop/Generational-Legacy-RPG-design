@@ -50,6 +50,8 @@ static func name_of(id: String) -> String:
 ## The tile of a place's anchor (NONE for an unknown place).
 static func anchor_tile(id: String) -> Vector2i:
 	var a := GameWorldGen.anchor(id)
+	if a.is_empty() and id.begins_with("far:"):   # (a far place the heir is not by)
+		return GameFarLife.tile_of(id)
 	return NONE if a.is_empty() else Vector2i(int(a["x"]), int(a["z"]))
 
 

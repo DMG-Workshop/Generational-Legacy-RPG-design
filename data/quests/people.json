@@ -86,6 +86,7 @@
   "text": {
     "asker": "the {job}",
     "asker_none": "somebody who has moved away",
+    "asker_away": "whoever asked for it",
     "poster": "One of the townspeople",
     "task": "Task: {task}",
     "limit": "Time: {n} years",

@@ -1558,7 +1558,7 @@ func _stand_in_for(panel: Control, stand_in: String) -> void:
 	if stand_in == "":
 		return
 	var world: GameWorld = app.dynasty.world
-	world.stand_in(stand_in, GameWorks.stock_place(sb.space))   # (a settlement of the house's keeps shelves of its own)
+	world.stand_in(stand_in, GameWorks.stock_place(sb.space), GameFarLife.town_of_space(sb.space))   # (a settlement of the house's keeps shelves of its own)
 	panel.tree_exited.connect(func(): world.stand_out())
 
 
