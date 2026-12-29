@@ -198,7 +198,7 @@ Regenerate the fixture only from the commit before a deliberate behaviour change
 
 Autopilot changes are balance changes. The balance harness is `tools/balance_harness.gd` (not a test suite, so CI does not run it): the autopilot plays many dynasties and it reports the share of heirs slain in battle, which should stay in the 3-7% band. Run it before and after a change with the same arguments and show both figures. How to run it and how to read it, including why single seeds are noisy, is in `docs/BALANCE.md`. Its logic (`tools/balance.gd`) is covered by `tests/test_game_balance_tool.gd`.
 
-`tools/heirship_rate.gd` (not a suite) lets the autopilot live in houses with family drama and reports how often the inheritance is disputed, by how the family is treated: `godot --headless --path . -s res://tools/heirship_rate.gd -- seeds=1-7 gens=6 mode=careful` (or `plain`, `careless`). RATES
+`tools/heirship_rate.gd` (not a suite) lets the autopilot live in houses with family drama and reports how often the inheritance is disputed, by how the family is treated: `godot --headless --path . -s res://tools/heirship_rate.gd -- seeds=1-7 gens=6 mode=careful` (or `plain`, `careless`). Over 14 houses of 6 generations each (December 2026): 0 of 55 successions with a choice when the children are looked after and one is named, 7 of 53 (13%) when nobody talks to them and the best claim is chosen, 11 of 49 (22%) when the last child is chosen whatever the others think.
 
 ## Screenshots
 
