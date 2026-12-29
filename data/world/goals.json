@@ -17,7 +17,7 @@
     "home_room": "bedroom",
     "home_years": 0.25
   },
-  "order": ["rest_home", "quest_pay", "quest_hunt", "quest_visit", "store_sell", "gold_spend", "landmark_use", "board_new", "hunt_near"],
+  "order": ["rest_home", "quest_pay", "quest_hunt", "quest_visit", "festival", "store_sell", "gold_spend", "landmark_use", "board_new", "hunt_near"],
   "text": {
     "line": "Goal: {label} ({tiles} tiles {dir})",
     "line_one": "Goal: {label} (1 tile {dir})",
@@ -43,6 +43,7 @@
     "quest_fetch": {"label": "{title}: meet {who} in {place}"},
     "quest_free": {"label": "{title}: free {who}"},
     "quest_gather": {"label": "{title}: {have} of {count} {material}"},
+    "festival": {"label": "{festival} in {town}, {when}"},
     "landmark_use": {"label": "Search {name}"},
     "hunt_near": {"label": "Hunt the {name} nearby"}
   }

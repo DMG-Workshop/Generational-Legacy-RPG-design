@@ -184,6 +184,12 @@ func _stats_text() -> String:
 	if seen > 0:   # only once the house has lived through one, so a new house's page is as it was
 		lines.append("[b]The world[/b]  %s  The house has lived through %s great event%s." % [GameWorldEvents.describe(dynasty), _n(seen), "" if seen == 1 else "s"])
 	lines.append("")
+	var fests := GameFestival.annals(dynasty)
+	if not fests.is_empty():   # (only a house that has won something at one)
+		lines.append("[b]%s[/b]" % GameFestival.text("annals_head"))
+		for l in fests:
+			lines.append(" - %s" % l)
+		lines.append("")
 	lines.append("[b]Deaths by cause[/b]")
 	if (st["causes"] as Array).is_empty():
 		lines.append(Kit.quiet_bb("None yet."))
@@ -248,6 +254,13 @@ func _stats_page(page: VBoxContainer) -> void:
 	if seen > 0:
 		var wb := PanelSkin.section(self, page, "The world")
 		wb.add_child(PanelSkin.note("%s  The house has lived through %s great event%s." % [GameWorldEvents.describe(dynasty), _n(seen), "" if seen == 1 else "s"]))
+	var fests := GameFestival.annals(dynasty)
+	if not fests.is_empty():
+		var fb := PanelSkin.section(self, page, GameFestival.text("annals_head"))
+		if GameFestival.wins(dynasty) > 0:
+			fb.add_child(PanelSkin.note(GameFestival.text("annals_wins", {"heir": dynasty.heir.name, "n": _n(GameFestival.wins(dynasty))})))
+		for l in fests:
+			fb.add_child(PanelSkin.note(str(l), true))
 	var cb := PanelSkin.section(self, page, "Deaths by cause")
 	var causes: Array = st["causes"]
 	if causes.is_empty():

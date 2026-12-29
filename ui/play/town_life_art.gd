@@ -34,6 +34,7 @@ static func paint_fire(c: Control, f: Dictionary, origin: Vector2, area: Vector2
 ## A string of pennants across the square: a line `half` tiles either side of (x, z) on the row, sagging a little, a flag each tile.
 static func paint_bunting(c: Control, row: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, dim: Color) -> void:
 	var half := int(row.get("half", 6))
+	var flags: Array = row.get("flags", FLAG_COLORS)
 	var lift := cell * 1.7
 	var left := _to_screen(Vector2(float(row["x"] - half), float(row["z"]) + 0.5), origin, area, centre, cell) + Vector2(0, -lift)
 	var right := _to_screen(Vector2(float(row["x"] + half), float(row["z"]) + 0.5), origin, area, centre, cell) + Vector2(0, -lift)
@@ -43,7 +44,7 @@ static func paint_bunting(c: Control, row: Dictionary, origin: Vector2, area: Ve
 		var u := float(i) / float(steps)
 		var at := left.lerp(right, u) + Vector2(0, sin(u * PI) * cell * 0.45)
 		c.draw_line(prev, at, Color(0.3, 0.22, 0.14) * dim, maxf(1.0, cell * 0.04))
-		var col: Color = FLAG_COLORS[(i + int(row.get("shift", 0))) % FLAG_COLORS.size()]
+		var col: Color = flags[(i + int(row.get("shift", 0))) % flags.size()]
 		c.draw_colored_polygon(PackedVector2Array([at, at + Vector2(-cell * 0.14, 0), at + Vector2(-cell * 0.07, cell * 0.3)]), col * dim)
 		prev = at
 	c.draw_line(left, left + Vector2(0, lift), Color(0.4, 0.28, 0.16) * dim, maxf(2.0, cell * 0.08))
