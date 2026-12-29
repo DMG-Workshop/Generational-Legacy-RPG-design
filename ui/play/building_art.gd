@@ -24,10 +24,10 @@ static func _col(key: String) -> Color:
 
 ## The texture of a building of `kind` in `style` (a plain house's or the family house's look; the other kinds have one), `w` by
 ## `h` tiles (the default 3 by 2): the art is drawn to the size, so a hut and a hall are not one picture stretched.
-static func texture(kind: String, style: int = 0, w: int = 3, h: int = 2, door_scale: float = 1.0) -> Texture2D:
-	var k := _key(kind, style, w, h) + ":%.2f" % door_scale
+static func texture(kind: String, style: int = 0, w: int = 3, h: int = 2, door_scale: float = 1.0, land: String = "") -> Texture2D:
+	var k := _key(kind, style, w, h) + ":%.2f:%s" % [door_scale, land]
 	if not _cache.has(k):
-		_cache[k] = ImageTexture.create_from_image(image(kind, style, w, h, door_scale))
+		_cache[k] = ImageTexture.create_from_image(image(kind, style, w, h, door_scale, land))
 	return _cache[k]
 
 
@@ -38,7 +38,8 @@ static func _key(kind: String, style: int, w: int = 3, h: int = 2) -> String:
 
 ## The pixels of one building, `w` by `h` tiles of TILE pixels.
 ## `door_scale` is the size of the tallest who lives there against a human (GameVillagers.door_scale): the door is made for them.
-static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_scale: float = 1.0) -> Image:
+## `land` is how the houses of the place are built (LandHouseArt.of): "" for one of no land, the look of the kinds and styles alone.
+static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_scale: float = 1.0, land: String = "") -> Image:
 	var cw := w * TILE
 	var ch := h * TILE
 	var img := Image.create_empty(cw, ch, false, Image.FORMAT_RGBA8)
@@ -55,11 +56,8 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 		"half_built":
 			_half_built(img)
 			return _outline(img)
-	var pal: Dictionary = def
-	if bool(def.get("styled", false)):
-		var styles: Array = data()["styles"]
-		pal = styles[style % styles.size()]
-	var lay := layout(kind, style, w, h, door_scale)
+	var lay := layout(kind, style, w, h, door_scale, land)
+	var of_land := not LandHouseArt.def(land).is_empty()
 	var roof_l: Color = lay["roof"][0]
 	var roof_d: Color = lay["roof"][1]
 	var wall_l: Color = lay["wall"][0]
@@ -69,21 +67,28 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 	var roof_end: int = lay["roof_end"]
 	var wall_top: int = lay["wall_top"]
 	var dcx: int = lay["dcx"]
-	# wall
-	_r(img, 3, wall_top, cw - 6, ch - 2 - wall_top, wall_l)
-	for x in range(3, cw - 3, 6):
-		_r(img, x, wall_top, 1, ch - 2 - wall_top, wall_d)   # boards
-	_r(img, 3, ch - 4, cw - 6, 2, wall_d)
-	# roof: rows of shingles, a lit top edge and a dark eave
-	_r(img, 1, 3, cw - 2, roof_end - 2, roof_l)
-	for y in range(5, roof_end + 1, 3):
-		_r(img, 1, y, cw - 2, 1, roof_d)
-		for x in range(1 + ((y / 3) % 2) * 2, cw - 1, 4):
-			_r(img, x, y - 2, 1, 2, roof_d)
-	_r(img, 1, 3, cw - 2, 1, roof_l.lightened(0.3))
+	if of_land:   # built as its land builds
+		LandHouseArt.paint_wall(img, Rect2i(3, wall_top, cw - 6, ch - 2 - wall_top), land, lay["wall"])
+		var top := LandHouseArt.roof_image(cw - 2, roof_end - 2, land, lay["roof"])
+		top.flip_y()
+		img.blit_rect(top, Rect2i(Vector2i.ZERO, top.get_size()), Vector2i(1, 3))
+		_r(img, 1, 3, cw - 2, 1, top.get_pixel(cw / 2, 0).lightened(0.3))
+	else:
+		# wall
+		_r(img, 3, wall_top, cw - 6, ch - 2 - wall_top, wall_l)
+		for x in range(3, cw - 3, 6):
+			_r(img, x, wall_top, 1, ch - 2 - wall_top, wall_d)   # boards
+		_r(img, 3, ch - 4, cw - 6, 2, wall_d)
+		# roof: rows of shingles, a lit top edge and a dark eave
+		_r(img, 1, 3, cw - 2, roof_end - 2, roof_l)
+		for y in range(5, roof_end + 1, 3):
+			_r(img, 1, y, cw - 2, 1, roof_d)
+			for x in range(1 + ((y / 3) % 2) * 2, cw - 1, 4):
+				_r(img, x, y - 2, 1, 2, roof_d)
+		_r(img, 1, 3, cw - 2, 1, roof_l.lightened(0.3))
 	_r(img, 0, roof_end, cw, 3, roof_d)
 	# windows: in the tiles an odd number of tiles from the door's, so they sit evenly either side of it; two rows on a tall wall
-	var shut := _col("shutter")
+	var shut := LandHouseArt.color(land, "shutter") if of_land else _col("shutter")
 	for wr in lay["windows"]:
 		var r: Rect2i = wr
 		_r(img, r.position.x - 1, r.position.y - 1, r.size.x + 2, r.size.y + 2, shut)
@@ -93,7 +98,7 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 	# door: its height is `dh` above; as wide as the race needs, up to a whole tile
 	var dw: int = lay["dw"]
 	var dy: int = lay["dy"]
-	var door := _col("glow") if feats.has("glow") else _col("door")
+	var door := _col("glow") if feats.has("glow") else (LandHouseArt.color(land, "door") if of_land else _col("door"))
 	_r(img, dcx - dw / 2, dy, dw, dh, _col("door_dark"))
 	_r(img, dcx - dw / 2 + 1, dy + 1, dw - 2, dh - 1, door)
 	if not feats.has("glow"):
@@ -110,7 +115,7 @@ static func image(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sca
 ## Where the parts of a building's picture are (pixels of `image`): {roof [light, dark], wall [light, dark] (its palette), roof_end (the
 ## last row of the shingles' eave), wall_top (the first row of the wall), dcx (the door's middle), dw, dh, dy (the door's width, height
 ## and top row), windows [Rect2i]}. The picture is drawn from it, and the 2.5D view (World3DView) cuts its front wall from it.
-static func layout(kind: String, style: int = 0, w: int = 3, h: int = 2, door_scale: float = 1.0) -> Dictionary:
+static func layout(kind: String, style: int = 0, w: int = 3, h: int = 2, door_scale: float = 1.0, land: String = "") -> Dictionary:
 	var ch := h * TILE
 	var def: Dictionary = data()["kinds"].get(kind, {})
 	var pal: Dictionary = def
@@ -120,6 +125,8 @@ static func layout(kind: String, style: int = 0, w: int = 3, h: int = 2, door_sc
 	var roof: Array = pal.get("roof", ["#7a5a34", "#563d20"])
 	var wall: Array = pal.get("wall", ["#cfb48a", "#a58d63"])
 	var out := {"roof": [Color.html(str(roof[0])), Color.html(str(roof[1]))], "wall": [Color.html(str(wall[0])), Color.html(str(wall[1]))]}
+	if not LandHouseArt.def(land).is_empty():
+		out = LandHouseArt.palette(land, style, def, bool(def.get("styled", false)))
 	# the door is made for the tallest who lives there, with headroom: a person is `figure_tiles` tall, so a human's door is a little over
 	# that. A small building thins its roof so the wall can hold it (a door never reaches into the roof), and a very tall resident's door
 	# is as tall as the wall allows.

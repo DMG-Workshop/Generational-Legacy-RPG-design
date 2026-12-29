@@ -181,7 +181,7 @@ static func buildings(sc: Dictionary) -> Array:
 	for i in slots.size():
 		var s: Dictionary = slots[i]
 		var kind := str(kinds[i]) if i < kinds.size() else "house"
-		out.append({"kind": kind, "style": (ph + i) & 0xff, "x": int(s["x"]), "z": int(s["z"]), "w": int(s["w"]), "h": int(s["h"])})
+		out.append({"kind": kind, "style": (ph + i) & 0xff, "x": int(s["x"]), "z": int(s["z"]), "w": int(s["w"]), "h": int(s["h"]), "place": str(sc["place"])})
 	return out
 
 
@@ -512,8 +512,9 @@ func _building(solid: SurfaceTool, glow: SurfaceTool, b: Dictionary) -> int:
 	var w := int(b["w"])
 	var h := int(b["h"])
 	var T := BuildingArt.TILE
-	var img: Image = BuildingArt.image(kind, int(b["style"]), w, h)
-	var lay := BuildingArt.layout(kind, int(b["style"]), w, h)
+	var land := LandHouseArt.of(b)
+	var img: Image = BuildingArt.image(kind, int(b["style"]), w, h, 1.0, land)
+	var lay := BuildingArt.layout(kind, int(b["style"]), w, h, 1.0, land)
 	var cw := w * T
 	var ch := h * T
 	var crop := Rect2i(3, int(lay["roof_end"]), cw - 6, ch - 2 - int(lay["roof_end"]))

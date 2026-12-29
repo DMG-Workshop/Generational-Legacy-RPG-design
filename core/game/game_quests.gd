@@ -53,7 +53,7 @@ static func pay_town(q: Dictionary) -> String:
 
 
 static func place_name(id: String) -> String:
-	return str(GameWorld.place(id).get("name", id))
+	return GameFarLife.name_of(id) if id.begins_with("far:") else str(GameWorld.place(id).get("name", id))
 
 
 static func _creature(id: String) -> Dictionary:
@@ -200,7 +200,7 @@ func accept_block(d: GameDynasty, id: String, from: String = "") -> String:
 	if q.has("npc"):
 		if from != str(q["npc"]):
 			return GameNpcQuests.line(d, q, "ask_them")
-	elif d.world.location != q["giver"] or not d.world.has_service("board"):
+	elif d.world.board_town() != q["giver"] or not d.world.has_service("board"):
 		return GameMessages.text("life", "notice_hangs", {"place": place_name(q["giver"])})
 	if not is_posted(d, q):
 		return GameMessages.text("life", "not_posted")
@@ -227,6 +227,7 @@ func accept(d: GameDynasty, id: String, from: String = "") -> Array:
 		e["progress"] = 1
 		msgs.append(GameMessages.text("life", "already_done"))
 	msgs.append_array(GameErrands.begin(d, q, e))
+	GameFarLife.chart(d, q)
 	for m in msgs:
 		d._say(m)
 	return msgs
@@ -282,7 +283,7 @@ func turn_in(d: GameDynasty, id: String, to: String = "") -> Array:
 			for m in lost:
 				d._say(m)
 			return lost
-	elif d.world.location != pay_town(q):
+	elif d.world.board_town() != pay_town(q):
 		return [GameMessages.text("life", "paid_at_board", {"title": q["name"], "place": place_name(pay_town(q))})]
 	close(d, e, PAID)
 	var r: Dictionary = q.get("reward", {})

@@ -2281,7 +2281,7 @@ static func box(st: SurfaceTool, lo: Vector3, hi: Vector3, top_color: Color, sid
 
 ## The look of a town building, made once for its kind, style, size and door and kept: one texture holding the front wall cut from
 ## BuildingArt's picture (the rows of its wall, so its door, windows, sign, awning and lantern), a plain wall of boards in its colours,
-## shingles in its roof's colours, its inside (BuildingArt.inside) and a white square for the parts coloured by their vertices. Returns
+## its roof (shingles, or as its land builds, LandHouseArt), its inside (BuildingArt.inside) and a white square for the parts coloured by their vertices. Returns
 ## {tex, key, front, plain, roof, inside, white (normalised rectangles; inside null for the board), px (pixel rectangles), lay
 ## (BuildingArt.layout), w, h, board}.
 static func building_look(b: Dictionary) -> Dictionary:
@@ -2289,14 +2289,15 @@ static func building_look(b: Dictionary) -> Dictionary:
 	var w := int(b["w"])
 	var h := int(b["h"])
 	var ds := GameVillagers.door_scale(b)
-	var key := "%s:%d:%dx%d:%.2f" % [kind, int(b["style"]) if bool(BuildingArt.data()["kinds"].get(kind, {}).get("styled", false)) else 0, w, h, ds]
+	var land := LandHouseArt.of(b)
+	var key := "%s:%d:%dx%d:%.2f:%s" % [kind, int(b["style"]) if bool(BuildingArt.data()["kinds"].get(kind, {}).get("styled", false)) else 0, w, h, ds, land]
 	if _looks.has(key):
 		return _looks[key]
 	var T := BuildingArt.TILE
 	var cw := w * T
 	var ch := h * T
-	var art: Image = BuildingArt.image(kind, int(b["style"]), w, h, ds)
-	var lay := BuildingArt.layout(kind, int(b["style"]), w, h, ds)
+	var art: Image = BuildingArt.image(kind, int(b["style"]), w, h, ds, land)
+	var lay := BuildingArt.layout(kind, int(b["style"]), w, h, ds, land)
 	var board := str(BuildingArt.data()["kinds"].get(kind, {}).get("shape", "")) != ""   # (or a building still going up)
 	var front := Rect2i(0, 0, cw, ch) if board else Rect2i(3, int(lay["roof_end"]), cw - 6, ch - 2 - int(lay["roof_end"]))
 	var big := maxi(w, h)
@@ -2305,17 +2306,24 @@ static func building_look(b: Dictionary) -> Dictionary:
 	var wdk: Color = lay["wall"][1]
 	var rl: Color = lay["roof"][0]
 	var rdk: Color = lay["roof"][1]
-	plain.fill(wl)
-	for x in range(0, plain.get_width(), 6):
-		plain.fill_rect(Rect2i(x, 0, 1, plain.get_height()), wdk)   # boards
-	plain.fill_rect(Rect2i(0, plain.get_height() - 2, plain.get_width(), 2), wdk)
+	var of_land := not board and not LandHouseArt.def(land).is_empty()
+	if of_land:
+		LandHouseArt.paint_wall(plain, Rect2i(0, 2, plain.get_width(), plain.get_height() - 2), land, lay["wall"])   # (from the rows the front's picture has it)
+	else:
+		plain.fill(wl)
+		for x in range(0, plain.get_width(), 6):
+			plain.fill_rect(Rect2i(x, 0, 1, plain.get_height()), wdk)   # boards
+		plain.fill_rect(Rect2i(0, plain.get_height() - 2, plain.get_width(), 2), wdk)
 	plain.fill_rect(Rect2i(0, 0, plain.get_width(), 3), rdk)   # the eave's shadow
-	var roof := Image.create_empty((big + 2) * T, ceili((float(big) * 0.5 + 1.0) * 1.6 * T), false, Image.FORMAT_RGBA8)
-	roof.fill(rl)
-	for y in range(2, roof.get_height(), 3):
-		roof.fill_rect(Rect2i(0, y, roof.get_width(), 1), rdk)   # rows of shingles
-		for x in range(((y / 3) % 2) * 2, roof.get_width(), 4):
-			roof.fill_rect(Rect2i(x, y - 2, 1, 2), rdk)
+	var roof := Image.create_empty((big + 2) * T, ceili((float(big) * 0.5 + 1.0) * 1.6 * maxf(LandHouseArt.pitch(land), 1.0) * T), false, Image.FORMAT_RGBA8)
+	if of_land:
+		roof = LandHouseArt.roof_image(roof.get_width(), roof.get_height(), land, lay["roof"])
+	else:
+		roof.fill(rl)
+		for y in range(2, roof.get_height(), 3):
+			roof.fill_rect(Rect2i(0, y, roof.get_width(), 1), rdk)   # rows of shingles
+			for x in range(((y / 3) % 2) * 2, roof.get_width(), 4):
+				roof.fill_rect(Rect2i(x, y - 2, 1, 2), rdk)
 	var inside: Image = null
 	if not board:
 		inside = BuildingArt.inside_image(kind, w, h)
@@ -2342,7 +2350,7 @@ static func building_look(b: Dictionary) -> Dictionary:
 	var norm := func(r: Rect2i) -> Rect2: return Rect2(Vector2(r.position) / size, Vector2(r.size) / size)
 	var out := {"tex": ImageTexture.create_from_image(atlas), "key": key, "front": norm.call(pf), "plain": norm.call(pp), "roof": norm.call(pr),
 		"inside": norm.call(pi) if inside != null else null, "white": Rect2((Vector2(1, y0 + 1) + Vector2(0.5, 0.5)) / size, Vector2(1, 1) / size),
-		"px": {"front": pf, "plain": pp, "roof": pr, "crop": front, "atlas": size}, "lay": lay, "w": w, "h": h, "board": board, "art_h": ch}
+		"px": {"front": pf, "plain": pp, "roof": pr, "crop": front, "atlas": size}, "lay": lay, "w": w, "h": h, "board": board, "art_h": ch, "land": land if of_land else ""}
 	_looks[key] = out
 	return out
 
@@ -2374,7 +2382,7 @@ static func wall_height(look: Dictionary, kind: String) -> float:
 	if over.has(kind):
 		return float(over[kind])
 	var crop: Rect2i = look["px"]["crop"]
-	return float(crop.size.y) / float(BuildingArt.TILE) * float(bd["wall_scale"])
+	return float(crop.size.y) / float(BuildingArt.TILE) * float(bd["wall_scale"]) * LandHouseArt.tall(str(look["land"]))
 
 
 ## The meshes of one town building (world coordinates): {id, rect, base, top (the walls' top), ridge, look, walls, roof, cut, glow
@@ -2583,7 +2591,7 @@ static func _front_y(look: Dictionary, base: float, wall_h: float, py: int) -> f
 ## `roof_overhang` past the walls. Returns the ridge's height.
 func _roof(st: SurfaceTool, look: Dictionary, kind: String, x0: float, z0: float, x1: float, z1: float, top: float) -> float:
 	var bd: Dictionary = setting("buildings")
-	var p := float(bd["roof_pitch"])
+	var p := float(bd["roof_pitch"]) * LandHouseArt.pitch(str(look["land"]))
 	var o := float(bd["roof_overhang"])
 	var w := x1 - x0
 	var h := z1 - z0
