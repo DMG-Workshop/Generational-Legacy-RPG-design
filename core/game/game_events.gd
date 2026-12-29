@@ -755,7 +755,7 @@ static func _build_foes(d: GameDynasty, f: Dictionary) -> Array:
 
 static func _in_era(d: GameDynasty, c: Dictionary) -> bool:
 	var era := d.era_gen()
-	return not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false) and int(c["min_gen"]) <= era and era <= int(c["max_gen"])
+	return not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false) and not c.get("under", false) and int(c["min_gen"]) <= era and era <= int(c["max_gen"])
 
 
 static func _creature_for(d: GameDynasty, id: String) -> Dictionary:
@@ -854,7 +854,7 @@ static func validate() -> Array:
 			biomes[b] = true
 	var creature_ids := {"local": true}
 	for c in GameData.creatures:
-		if not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false):
+		if not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false) and not c.get("under", false):
 			creature_ids[c["id"]] = true
 	var settable := content_flags()
 	for ev in GameData.events:

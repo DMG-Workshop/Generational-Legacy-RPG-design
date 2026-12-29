@@ -662,7 +662,14 @@
     "siren": {"materials": [{"material": "glass", "chance": 0.3, "min": 1, "max": 1}, {"material": "silver", "chance": 0.2, "min": 1, "max": 1}, {"material": "linen", "chance": 0.2, "min": 1, "max": 1}]},
     "storm_ray": {"materials": [{"material": "leather", "chance": 0.5, "min": 1, "max": 1}, {"material": "venom", "chance": 0.2, "min": 1, "max": 1}]},
     "sea_serpent": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 2}, {"material": "leather", "chance": 0.5, "min": 1, "max": 2}, {"material": "silver", "chance": 0.15, "min": 1, "max": 1}]},
-    "kraken_spawn": {"materials": [{"material": "leather", "chance": 0.5, "min": 1, "max": 2}, {"material": "venom", "chance": 0.3, "min": 1, "max": 1}, {"material": "gold", "chance": 0.15, "min": 1, "max": 1}]}
+    "kraken_spawn": {"materials": [{"material": "leather", "chance": 0.5, "min": 1, "max": 2}, {"material": "venom", "chance": 0.3, "min": 1, "max": 1}, {"material": "gold", "chance": 0.15, "min": 1, "max": 1}]},
+    "cave_lurker": {"materials": [{"material": "leather", "chance": 0.5, "min": 1, "max": 1}, {"material": "bone", "chance": 0.5, "min": 1, "max": 1}]},
+    "gloom_bat": {"materials": [{"material": "leather", "chance": 0.4, "min": 1, "max": 1}, {"material": "venom", "chance": 0.15, "min": 1, "max": 1}]},
+    "spore_shambler": {"materials": [{"material": "fungwood", "chance": 0.6, "min": 1, "max": 2}, {"material": "herb", "chance": 0.4, "min": 1, "max": 1}]},
+    "blind_crab": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 1}, {"material": "salt", "chance": 0.4, "min": 1, "max": 2}]},
+    "deep_hound": {"materials": [{"material": "leather", "chance": 0.6, "min": 1, "max": 2}, {"material": "bone", "chance": 0.5, "min": 1, "max": 1}, {"material": "silver", "chance": 0.15, "min": 1, "max": 1}]},
+    "ember_salamander": {"materials": [{"material": "coal", "chance": 0.5, "min": 1, "max": 2}, {"material": "ruby", "chance": 0.1, "min": 1, "max": 1}]},
+    "blind_wyrm": {"materials": [{"material": "bone", "chance": 1.0, "min": 1, "max": 3}, {"material": "starmetal", "chance": 1.0, "min": 1, "max": 2}, {"material": "mithril", "chance": 1.0, "min": 1, "max": 2}]}
   },
   "text": {
     "gathered": "{h} gathers {list}.",

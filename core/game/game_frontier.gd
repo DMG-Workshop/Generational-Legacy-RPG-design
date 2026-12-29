@@ -321,12 +321,19 @@ static func sell_price(d: GameDynasty, material: String) -> int:
 	return _scale(d, float(lot) * float(data()["hold"]["buys"].get(material, 0)) * float(tier(d)["sell"]))
 
 
-static func trade_error(d: GameDynasty) -> String:
+## Why the hold cannot trade now, "" when it can: at one of its doors, or in the hall itself (`in_hall`: the heir speaks with its trader there).
+static func trade_error(d: GameDynasty, in_hall: bool = false) -> String:
 	if _busy(d) or not hold_open(d):
 		return text("busy")
-	if d.world.location not in data()["hold"]["doors"]:
+	if d.world.location not in data()["hold"]["doors"] and not in_hall and not GameUnderFolk.at_hold(d):
 		return text("hold_where")
 	return ""
+
+
+## The house has walked into the hold by the underworld: its gates are open from now on, as after seeking it out.
+static func welcome(d: GameDynasty) -> void:
+	if not hold_open(d):
+		_put(d, "hold", {"standing": 0})
 
 
 static func _rise(d: GameDynasty, n: int, lines: Array) -> void:
@@ -338,8 +345,8 @@ static func _rise(d: GameDynasty, n: int, lines: Array) -> void:
 		lines.append(text("hold_rise", {"tier": tier(d)["name"]}))
 
 
-static func buy_ware(d: GameDynasty, i: int) -> Dictionary:
-	var why := trade_error(d)
+static func buy_ware(d: GameDynasty, i: int, in_hall: bool = false) -> Dictionary:
+	var why := trade_error(d, in_hall)
 	var wares: Array = data()["hold"]["wares"]
 	if why == "" and (i < 0 or i >= wares.size()):
 		why = text("busy")
@@ -356,8 +363,8 @@ static func buy_ware(d: GameDynasty, i: int) -> Dictionary:
 	return _done(d, lines)
 
 
-static func sell_goods(d: GameDynasty, material: String) -> Dictionary:
-	var why := trade_error(d)
+static func sell_goods(d: GameDynasty, material: String, in_hall: bool = false) -> Dictionary:
+	var why := trade_error(d, in_hall)
 	if why == "" and not data()["hold"]["buys"].has(material):
 		why = text("busy")
 	if why == "" and GameCraft.have(d, material) <= 0:

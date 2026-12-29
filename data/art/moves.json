@@ -200,7 +200,14 @@
     "siren": "foe_frost",
     "storm_ray": "foe_shock",
     "sea_serpent": "foe_bite",
-    "kraken_spawn": "foe_slam"
+    "kraken_spawn": "foe_slam",
+    "cave_lurker": "foe_claw",
+    "gloom_bat": "foe_bite",
+    "spore_shambler": "foe_slam",
+    "blind_crab": "foe_claw",
+    "deep_hound": "foe_bite",
+    "ember_salamander": "foe_spit",
+    "blind_wyrm": "foe_bite"
   },
   "abilities": {
     "acid_rain": "acid_rain",
