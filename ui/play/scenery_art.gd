@@ -119,7 +119,7 @@ static func veil(high_contrast: bool) -> float:
 	return clampf(float(_data.get("veil_high_contrast" if high_contrast else "veil", 0.4)), 0.0, 1.0)
 
 
-## The land of a fight in the far world, which has no place of the text game: its scene (a far biome's, or "cave" in a far dungeon)
+## The land of a fight in the far world, which has no place of the text game: its scene (a far biome's, or "cave" in a mine)
 ## and, for a far town, the authored town it copies (`arch`), whose skyline stands on it as at home. Used as a place id here and by
 ## BattleStage3D, never stored.
 static func far_key(scene: String, arch: String = "") -> String:

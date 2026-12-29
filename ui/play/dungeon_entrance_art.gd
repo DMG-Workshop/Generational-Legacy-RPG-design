@@ -31,9 +31,10 @@ static func image(place: String) -> Image:
 
 
 static func texture(place: String) -> Texture2D:
-	if not _cache.has(place):
-		_cache[place] = ImageTexture.create_from_image(image(place))
-	return _cache[place]
+	var look := GameDungeonArt.theme_id(place)   # (many dungeons of the far world share one)
+	if not _cache.has(look):
+		_cache[look] = ImageTexture.create_from_image(image(place))
+	return _cache[look]
 
 
 static func validate() -> Array:

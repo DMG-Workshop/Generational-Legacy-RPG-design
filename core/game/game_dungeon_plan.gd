@@ -68,9 +68,12 @@ static func context() -> String:
 	return "%d|%d" % [_gen, _seed]
 
 
-## The same for one floor of a dungeon: its first as ever, a lower one by the world's seed too.
+## The same for one floor of a dungeon: its first as ever, a lower one, and every one of a far dungeon, by the world's seed too.
 static func context_of(space: String) -> String:
 	var tag := space.trim_prefix("world/") + "|" + context()
+	var place := GameDungeonFloors.base(space).trim_prefix("world/")
+	if GameFarDungeons.is_far(place):
+		return "%s|%d|%s" % [tag, _deep, GameFarDungeons.tag(place)]
 	return tag if GameDungeonFloors.floor_of(space) < 2 else "%s|%d" % [tag, _deep]
 
 

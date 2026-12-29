@@ -45,8 +45,18 @@ static func forget() -> void:
 
 # ---------------------------------------------------------------- which floor
 
+## What the data says of a dungeon's floors, or for one of the far world what GameFarDungeons makes of its model's; {} for no dungeon.
+static func row(place: String) -> Dictionary:
+	var one: Variant = data()["dungeons"].get(place)
+	if one != null:
+		return one
+	return GameFarDungeons.row_floors(place) if GameFarDungeons.is_far(place) else {}
+
+
 ## How many floors a dungeon has (1 for a place that is none).
 static func count(place: String) -> int:
+	if GameFarDungeons.is_far(place):
+		return GameFarDungeons.floors(place)
 	return maxi(1, int(data()["dungeons"].get(place, {}).get("floors", 1)))
 
 
@@ -115,10 +125,10 @@ static func title(space: String) -> String:
 
 # ---------------------------------------------------------------- the plan of a floor
 
-## A lower floor's plan, as GameSpaces._layout gives a floor's ({rooms, doors, style, attempt}). Pure: (seed, place, floor). Cached.
+## A lower floor's plan (and every floor's of a far dungeon, the first too), as GameSpaces._layout gives a floor's ({rooms, doors, style, attempt}). Pure: (seed, place, floor). Cached.
 static func plan(place: String, n: int) -> Dictionary:
 	var seed_value := GameDungeonPlan.deep_seed()
-	var ck := "%d|%s|%d" % [seed_value, place, n]
+	var ck := "%d|%s|%d%s" % [seed_value, place, n, GameFarDungeons.tag(place)]
 	if _plans.has(ck):
 		return _plans[ck]
 	if _plans.size() > 600:
@@ -142,7 +152,7 @@ static func plan(place: String, n: int) -> Dictionary:
 
 ## The rooms a floor is to have, in the shape of spaces.json's: the landing, some of the dungeon's own, the lair on the last floor.
 static func _wanted(place: String, n: int, r: RandomNumberGenerator) -> Array:
-	var dg: Dictionary = data()["dungeons"][place]
+	var dg := row(place)
 	var ls: Array = setting("landing_size")
 	var out: Array = [{"id": "f%d_landing" % n, "name": str(dg["landing"]), "role": "entrance_hall", "rect": [0, 0, int(ls[0]), int(ls[1])], "entrance": true}]
 	var pool: Array = (dg["rooms"] as Array).duplicate()
@@ -169,7 +179,7 @@ static func _holds(space: String, place: String) -> bool:
 
 ## The authored first floor under this floor's ids, its doors open, for a world where no plan fitted.
 static func _plain(place: String, n: int) -> Dictionary:
-	var lay: Dictionary = GameSpaces.data()["rooms"][place]
+	var lay: Dictionary = GameSpaces.data()["rooms"][GameFarDungeons.like(place) if GameFarDungeons.is_far(place) else place]
 	var pre := "f%d_" % n
 	var rooms: Array = (lay["rooms"] as Array).duplicate(true)
 	var bottom := n == count(place)
@@ -193,7 +203,7 @@ static func _plain(place: String, n: int) -> Dictionary:
 ## floor are the cell the heir comes in on, GameInterior.entry, as the way out is on the first.) A pure function of the floor.
 static func stairs(space: String) -> Dictionary:
 	var place := GameDungeons.place_of(space)
-	if place == "" or count(place) < 2:
+	if place == "" or (count(place) < 2 and not GameFarDungeons.is_far(place)):
 		return {"down": NOWHERE, "out": NOWHERE}
 	var ck := GameDungeonPlan.context_of(space)
 	if not _stairs.has(ck):
@@ -287,6 +297,9 @@ static func glyph(name: String) -> Dictionary:
 
 ## What the level of a floor's creatures is multiplied by (1 on the first).
 static func level_mult(space: String) -> float:
+	var place := base(space).trim_prefix("world/")
+	if GameFarDungeons.is_far(place):   # (a far dungeon's own danger is in it: it is no place of the text game)
+		return GameFarDungeons.level_mult(place, floor_of(space))
 	return 1.0 + float(setting("level_per_floor")) * float(floor_of(space) - 1)
 
 
@@ -315,7 +328,7 @@ static func dark_on(space: String, dark: float) -> float:
 
 ## What a room of this role holds on this floor: dungeons.json's row, or for the lair of a dungeon that has none there `lair_contents`.
 static func contents(place: String, role: String) -> Dictionary:
-	var tables: Dictionary = GameDungeons.data()["dungeons"][place]["roles"]
+	var tables: Dictionary = GameDungeons.row(place)["roles"]
 	return tables.get(role, data()["lair_contents"] if role == "boss_lair" else {})
 
 
@@ -324,16 +337,17 @@ static func contents(place: String, role: String) -> Dictionary:
 ## Who holds the last floor when its legend does not stir: {creature, name, level, lair (GameDynasty.start_champion's)}, or {} when no
 ## creature of the pool is of this Age. Keyed on the seed and the span of years a slain one stays away, never the dynasty's dice.
 static func guardian(d: GameDynasty, place: String, key: String) -> Dictionary:
-	var g: Dictionary = data()["dungeons"].get(place, {}).get("guardian", {})
-	if g.is_empty() or count(place) < 2:
+	var g: Dictionary = row(place).get("guardian", {})
+	var far := GameFarDungeons.is_far(place)
+	if g.is_empty() or (count(place) < 2 and not far):
 		return {}
-	var id := GameDungeons._creature_for(d, place, key, g["pool"], d.era_gen())
+	var id := GameFarDungeons.creature(d, place, key, g["pool"], d.era_gen(), true) if far else GameDungeons._creature_for(d, place, key, g["pool"], d.era_gen())
 	if id == "":
 		return {}
 	var span := int(floorf(d.world.year / maxf(1.0, float(GameDungeons.setting("foe_years")))))
 	var h := absi(hash([d.seed_value, "floor_guardian", place, span]))
 	var names: Array = data()["names"]
-	var name := str(g["title"]).format({"name": str(names[h % names.size()])})
+	var name := str(g["title"]).format({"name": str(names[h % names.size()]), "place": str(GameSpaces.space("world/" + place).get("name", ""))})
 	var level := maxi(1, int(round(float(d.heir.level) * float(GameWorld.place(place).get("danger", 1.0)) * level_mult(last(place)))))
 	return {"creature": id, "name": name, "level": level, "lair": {"rank": "lesser", "legend": "", "name": name, "key": "dungeon:%s:%d" % [place, span], "roll": h / 97}}
 

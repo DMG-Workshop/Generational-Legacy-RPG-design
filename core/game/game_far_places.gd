@@ -9,7 +9,7 @@
 ## influence stays inside its block (`margin`), so the land inside the heir's block is the same whatever else is loaded. Nothing here is saved
 ## (the family's marks on a far place are keyed on tiles and ids, as at home), and nothing here draws a die of the dynasty's.
 ## A town is a copy of one of the four authored towns (buildings, doors, the interior and person of each service: the home town's, so every shop
-## works); a dungeon is a cave mouth into GameDelve's caves at its middle; the wilds are ground where GameWildsSites puts landmarks.
+## works); a dungeon is a door at its middle to a dungeon of its own (GameFarDungeons); the wilds are ground where GameWildsSites puts landmarks.
 class_name GameFarPlaces
 extends RefCounted
 
@@ -665,6 +665,7 @@ static func _reset(seed_value: int) -> void:
 	GameWorldGen.end_places_change()
 	GameTown.clear_far()
 	GameWalls.clear_far()
+	GameFarDungeons.clear()
 	GameSpaces.clear_far()
 	_loaded = {}
 	_blocks = {}
@@ -839,6 +840,8 @@ static func _load(seed_value: int, b: Vector2i) -> void:
 			_unraised[str(p["id"])] = p   # laid out and raised when its ground is needed (`_raise_near`)
 		elif str(p["type"]) == "town":
 			_raise_town(p, {})
+		elif str(p["type"]) == "dungeon":
+			GameFarDungeons.open(seed_value, p)
 
 
 static func _unload(b: Vector2i) -> void:
@@ -857,6 +860,8 @@ static func _unload(b: Vector2i) -> void:
 				GameTown.remove_far(str(p["id"]))
 				GameWalls.remove_far(str(p["id"]))
 				GameSpaces.remove_far_town(str(p["id"]), p["services"])
+			else:
+				GameFarDungeons.close(str(p["id"]))
 	GameWorldGen.remove_runtime_roads(func(r): return rect.has_point(Vector2i(int(r[0]), int(r[1]))), rect.grow(8))
 	GameWorldGen.remove_runtime_places(func(p): return str(p.get("group", p.get("farm_group", ""))) == group, rect.grow(8))
 
@@ -913,19 +918,6 @@ static func wilds_ground(x: int, z: int) -> bool:
 		if a.has("group") and str(a["type"]) == "wilds" and Vector2(float(x) - float(a["x"]), float(z) - float(a["z"])).length() <= reach:
 			return true
 	return false
-
-
-## The mouth a far dungeon gives the cave square that starts at (x0, z0) and is `n` tiles wide: {x, z} at the dungeon's middle, or {}.
-static func dungeon_mouth_in(x0: int, z0: int, n: int) -> Dictionary:
-	if _loaded.is_empty():
-		return {}
-	for a in GameWorldGen.zones_near(float(x0) + float(n) * 0.5, float(z0) + float(n) * 0.5, float(n)):
-		if a.has("group") and str(a["type"]) == "dungeon":
-			var x := int(a["x"])
-			var z := int(a["z"])
-			if x >= x0 and x < x0 + n and z >= z0 and z < z0 + n:
-				return {"x": x, "z": z, "name": str(a["name"])}
-	return {}
 
 
 ## The far place (loaded) whose ground holds a tile, or {}: a town within its radius, a dungeon within 4, the wilds within their reach.

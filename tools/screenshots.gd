@@ -105,6 +105,8 @@ const SHOTS := [
 	["dungeon_barrow", DESKTOP, false, "dungeon:hollow_barrow:ossuary"],
 	["dungeon_floor", DESKTOP, false, "dungeon:hollow_barrow:stairs:floor2"],
 	["dungeon_floor_25d", DESKTOP, false, "world25d_dungeon:hollow_barrow:stairs:floor3,all"],
+	["far_dungeon_door", DESKTOP, false, "world25d_entrance:far"],
+	["far_dungeon_floor", DESKTOP, false, "dungeon:far:stairs:floor2"],
 	["dungeon_ember", DESKTOP, false, "dungeon:emberpeak:smelter"],
 	["dungeon_warren", DESKTOP, false, "dungeon:goblin_warrens:barracks"],
 	["old_save_dungeon_barrow", DESKTOP, false, "oldsave:dungeon:hollow_barrow:0,3"],
@@ -865,7 +867,7 @@ func _screen(what: String) -> void:
 	if what.begins_with("dungeon:") or what.begins_with("entrance:"):
 		await _dungeon(what)
 		return
-	if what.begins_with("world25d_dungeon:"):   # (look-only) a dungeon in 2.5D: `world25d_dungeon:<place>:<x>,<z>[:all,open]`
+	if what.begins_with("world25d_dungeon:") or what.begins_with("world25d_entrance:"):   # (look-only) a dungeon in 2.5D: `world25d_dungeon:<place>:<x>,<z>[:all,open]`
 		await _dungeon(what.trim_prefix("world25d_"))
 		return
 	if what.begins_with("cave:") or what.begins_with("world25d_cave:"):   # (look-only) a cave behind a mouth, from above or in 2.5D
@@ -1446,7 +1448,7 @@ static func _dry_round(d: GameDynasty, at: Vector2i, room: int) -> bool:
 	return true
 
 
-## A place of a kind ("town", "wilds") of the far world, from GameFarPlaces' own blocks: the first found in the rings of blocks round the home map
+## A place of a kind ("town", "wilds", or "dungeon": one of three floors or more) of the far world, from GameFarPlaces' own blocks: the first found in the rings of blocks round the home map
 ## from `from` blocks out (12 of 640 tiles: 7,000 tiles from home and more) to `to`; {} if there is none. A town must be a walled one as the seed lays it
 ## out (its plan has a wall and a gate whose way out is north, which `gate` keeps in the world's tiles as GameWalls.gates does), so never a ruin's
 ## ground nor a town with no plan. {place, gate}.
@@ -1458,7 +1460,7 @@ static func aim_far(d: GameDynasty, kind: String, from: int = 12, to: int = 20) 
 				if maxi(absi(bx), absi(bz)) != r or not GameFarPlaces.exists(b):
 					continue
 				for p in GameFarPlaces.places_of(d.seed_value, b):
-					if str(p["type"]) != kind:
+					if str(p["type"]) != kind or (kind == "dungeon" and int(GameFarDungeons.make(d.seed_value, p)["floors"]) < 3):
 						continue
 					if kind != "town":
 						return {"place": p, "gate": {}}
@@ -2136,12 +2138,12 @@ func _interior(what: String) -> void:
 ## A dungeon seen from inside (`dungeon:<place>:<x>,<z>`: the heir at that cell of its floor, in the dark of its theme, creatures
 ## standing still) or its entrance seen from the open world (`entrance:<place>`). The floor is the world's (GameDungeonPlan: a new game's, an old
 ## save's authored one, see _game), so the cell is best a room's id or `boss` (the middle of that room, or of the lair): the authored cells
-## (the `oldsave:` shots) are coordinates of the authored floor.
+## (the `oldsave:` shots) are coordinates of the authored floor. The place `far` is a dungeon of the far world (aim_far).
 func _dungeon(what: String) -> void:
 	var parts := what.split(":")
-	var place := parts[1]
-	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
 	GameDungeonPlan.use_world(d)
+	var place := parts[1] if parts[1] != "far" else str(aim_far(d, "dungeon")["place"]["id"])
+	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
 	d.gen = 60
 	d.world.visit("hearthmere")
 	app.show_sandbox()
@@ -2155,6 +2157,10 @@ func _dungeon(what: String) -> void:
 	scr.sb.companions = []
 	if what.begins_with("entrance:"):
 		scr.sb.heir = Vector2i(int(door["x"]), int(door["z"]) + 3)
+		if parts[1] == "far":   # (a far block stands only when the heir is near)
+			scr.sb.heir.y -= 1
+			scr.sb.refresh()
+			scr.sb.creatures.clear()
 		scr.zoom = 1.6
 	else:
 		scr.sb.heir = Vector2i(int(door["x"]), int(door["z"]))

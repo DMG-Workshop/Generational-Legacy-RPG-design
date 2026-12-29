@@ -1,8 +1,8 @@
 ## How the far world's fights and dungeons look (the visual review of the far world): a fight in the far world is drawn in the land it is
-## fought in (its far biome, a far town with its archetype's skyline, the cave of a far dungeon), never the home town the family's place
-## still names, while a fight on the home map is drawn exactly as before; a far dungeon's cave mouth stands in the 2.5D view (a mound of
-## rock and its glyph, solid to a click) and is entered by Use from there; the road of a far dungeon runs up to its mouth; and the journal
-## tells the mouth by the ground round it.
+## fought in (its far biome, a far town with its archetype's skyline, a far dungeon as the one it is like), never the home town the family's place
+## still names, while a fight on the home map is drawn exactly as before; a far dungeon's entrance stands in the 2.5D view, over the
+## door it is entered by; the road of a far dungeon runs up to its
+## door; and the journal tells the door by its name, its floors and how hard it is.
 ## Run: godot --headless --path . -s res://tests/test_game_far_look.gd
 extends SceneTree
 
@@ -80,13 +80,16 @@ func test_fight_land() -> void:
 	var huts := BattleStage3D.layout(tl, false).filter(func(e): return str(e["shape"]) == "hut")
 	ok(not huts.is_empty(), "the far town's stage has the town's huts")
 	ok(BattleStage3D.layout(land, false).filter(func(e): return str(e["shape"]) == "hut").is_empty(), "the open ground's has none (no town in the far hills)")
-	# A far dungeon: inside its cave the fight is in a cave.
+	# A cave of the far hills is a cave; a far dungeon is drawn as the one of the home map it is like, on every floor.
 	var dun := _find(5, "dungeon")
 	var dx := int(dun["x"])
 	var dz := int(dun["z"])
 	GameFarPlaces.follow(d.seed_value, dx, dz)
 	var cave := BattleStage3D.land_at(d, dx, dz, "%s%d,%d/0" % [GameDelve.SPACE, dx, dz])
-	ok(cave == SceneryArt.far_key("cave") and BattleStage3D.stage_of(cave) == "cave", "a fight in a far dungeon's cave is drawn in a cave (%s)" % cave)
+	ok(cave == SceneryArt.far_key("cave") and BattleStage3D.stage_of(cave) == "cave", "a fight in a far cave is drawn in a cave (%s)" % cave)
+	for f in [1, GameDungeonFloors.count(str(dun["id"]))]:
+		var inside := BattleStage3D.land_at(d, dx, dz, GameDungeonFloors.space_of(str(dun["id"]), f))
+		ok(inside == str(GameFarDungeons.of(str(dun["id"]))["like"]) and BattleStage3D.stage_of(inside) == BattleStage3D.stage_of(GameFarDungeons.like(str(dun["id"]))), "a fight in a far dungeon is drawn as its model's (%s)" % inside)
 	# A legend's lair still wins.
 	ok(SceneryArt.scene_id(SceneryArt.far_key("no_such_scene")) != "", "an unknown far scene falls back to a scene")
 
@@ -127,8 +130,8 @@ func test_road_to_mouth() -> void:
 	var mx := int(dun["x"])
 	var mz := int(dun["z"])
 	GameFarPlaces.follow(d.seed_value, mx, mz)
-	ok(GameDelve.entrance_at(d, mx, mz)["kind"] == "mouth", "its mouth is at its middle")
-	ok(GameRoads.on_road(d, mx, mz), "the road reaches the mouth itself")
+	ok(GameSpaces.interior_at(mx, mz) == "world/" + str(dun["id"]), "its door is at its middle")
+	ok(GameRoads.on_road(d, mx, mz), "the road reaches the door itself")
 	var other := Vector2(float(road[2]), float(road[3])) if float(road[0]) == float(mx) and float(road[1]) == float(mz) else Vector2(float(road[0]), float(road[1]))
 	var dir := (other - Vector2(mx, mz)).normalized()
 	var gap := 0
@@ -136,7 +139,7 @@ func test_road_to_mouth() -> void:
 		var t := Vector2i(roundi(float(mx) + dir.x * float(k)), roundi(float(mz) + dir.y * float(k)))
 		if GameWorldGen.body_at(d.seed_value, t.x, t.y) == "" and not GameRoads.on_road(d, t.x, t.y):
 			gap += 1
-	ok(gap == 0, "with no gap on the dungeon's ground between the road and the mouth (%d tiles off the road)" % gap)
+	ok(gap == 0, "with no gap on the dungeon's ground between the road and the door (%d tiles off the road)" % gap)
 	# The home map's roads still stop at a place's ground: in an old save (authored towns) the town's middle is no road; in a game with town
 	# plans it is road only as the town's own square (GameTown.street_at, which GameRoads.on_road counts as road), not as the world's road.
 	var hm := GameWorldGen.anchor("hearthmere")
@@ -150,31 +153,16 @@ func test_road_to_mouth() -> void:
 
 func test_journal() -> void:
 	var d := dyn(5)
-	# Home mouths are all on hill ground: the line is the one it always was.
-	ok(GameDelve.found_line(d, {"x": 10, "z": 10}) == GameDelve.text("found_mouth", {"h": d.heir.name}), "a home mouth is found in the hillside, as before")
-	var flat := _find(5, "dungeon", func(p: Dictionary) -> bool: return not str(p["biome"]) in GameDelve.cfg("mouths")["biomes"])
-	ok(not flat.is_empty(), "a far dungeon off the hills")
-	GameFarPlaces.follow(d.seed_value, int(flat["x"]), int(flat["z"]))
-	var m := GameDelve.mouth_at(d, int(flat["x"]), int(flat["z"]))
-	var biome := str(GameWorldGen.tile(d, int(m["x"]), int(m["z"]))["biome"])
-	var line := GameDelve.found_line(d, m)
-	if biome in GameDelve.cfg("mouths")["biomes"]:
-		ok("hillside" in line, "a far mouth on hill ground is in the hillside: %s" % line)
-	else:
-		ok(not "hill" in line and str(flat["name"]) in line, "a far mouth on %s ground is not said to be in a hillside, and is told by its name: %s" % [biome, line])
-	# Walking up to it writes that line.
+	ok(GameDelve.found_line(d) == GameDelve.text("found_mouth", {"h": d.heir.name}), "a cave mouth is found in the hillside, as before")
+	# Walking up to a far dungeon tells its door by its name, its floors and how hard it is, whatever the ground.
+	var dun := _find(5, "dungeon")
 	var sb := GameSandbox.start(d)
-	sb.heir = Vector2i(int(m["x"]), int(m["z"]) + 3)
+	sb.heir = Vector2i(int(dun["x"]), int(dun["z"]) + 6)
 	GameFarPlaces.follow(d.seed_value, sb.heir.x, sb.heir.y)   # (the sandbox began on the home map, which lets the far blocks go)
 	d.journal.clear()
-	var lines := GameDelve.discover_near(d, sb.heir.x, sb.heir.y)
-	ok(lines.has(line), "the journal tells it so when the heir comes near: %s" % str(lines))
-	var hill := _find(5, "dungeon", func(p: Dictionary) -> bool: return str(p["biome"]) in ["hills", "mountains"])
-	if not hill.is_empty():
-		GameFarPlaces.follow(d.seed_value, int(hill["x"]), int(hill["z"]))
-		var hm := GameDelve.mouth_at(d, int(hill["x"]), int(hill["z"]))
-		if str(GameWorldGen.tile(d, int(hm["x"]), int(hm["z"]))["biome"]) in GameDelve.cfg("mouths")["biomes"]:
-			ok("hillside" in GameDelve.found_line(d, hm), "a far mouth in the hills is in the hillside")
+	var lines := GameFarDungeons.discover_near(d, sb.heir.x, sb.heir.y)
+	ok(lines.size() == 1 and str(dun["name"]) in str(lines[0]) and "floor" in str(lines[0]) and not "cave" in str(lines[0]), "the journal tells it so when the heir comes near: %s" % str(lines))
+	ok(GameFarDungeons.discover_near(d, sb.heir.x, sb.heir.y).is_empty(), "and once")
 
 
 func test_mouth_25d() -> void:
@@ -192,19 +180,20 @@ func test_mouth_25d() -> void:
 	var c := Vector2i(floori(float(mx) / float(n)), floori(float(mz) / float(n)))
 	var m := v.chunk_meshes(c)
 	var faces: Dictionary = m["faces"]
-	ok(int(faces.get("mouth", 0)) > 0 and m["nodes"] != null, "the far dungeon's chunk draws its cave mouth in 2.5D: %s" % str(faces))
-	var solid: Array = (m["solids"] as Dictionary).get(Vector2i(mx, mz), [])
-	ok(not solid.is_empty(), "and its mound is solid to a click on the mouth's tile")
+	var ways := World3DView.mouths_in(d, Rect2i(mx - 5, mz - 5, 11, 11))
+	ok(ways.is_empty(), "no cave mouth is drawn where the far dungeon's door is: %s" % str(ways))
+	var props := World3DView.entrance_props(Rect2i(mx - 5, mz - 5, 11, 11), Color.WHITE)
+	ok(props.size() == 1 and props[0]["tex"] == DungeonEntranceArt.texture(str(dun["id"])) and is_equal_approx(float(props[0]["x"]), float(mx) + 0.5), "its entrance stands there in 2.5D, over its door")
 	# A chunk with no far dungeon draws none; the home map's chunks are as before.
 	var empty := v.chunk_meshes(c + Vector2i(12, 12))
 	var hm := v.chunk_meshes(Vector2i(4, 4))
 	ok((int(empty["faces"].get("mouth", 0)) == 0) == World3DView.mouths_in(d, Rect2i((c.x + 12) * n, (c.y + 12) * n, n, n)).is_empty(), "a chunk with no way down draws no mouth")
 	var hways := World3DView.mouths_in(d, Rect2i(4 * n, 4 * n, n, n))
-	ok(not hways.any(func(q): return str(q["kind"]) == "dungeon") and (int(hm["faces"].get("mouth", 0)) > 0) == not hways.is_empty(), "the home map draws no far mouth, only its own ways down: %s" % str(hways))
+	ok((int(hm["faces"].get("mouth", 0)) > 0) == not hways.is_empty(), "the home map draws its own ways down: %s" % str(hways))
 	v.queue_free()
-	# Entered from the 2.5D view as from above: Use on the mouth goes down, and the cave is drawn as a mine.
+	# Entered from the 2.5D view as from above: Use at the door goes in.
 	sb.heir = Vector2i(mx, mz)
 	sb.refresh()
 	var r := sb.use()
-	ok(bool(r["ok"]) and GameDelve.in_mine(sb), "Use on the mouth goes down into the cave: %s" % str(r))
-	GameDelve.leave(sb)
+	ok(bool(r["ok"]) and sb.space == "world/" + str(dun["id"]), "Use at the door goes in: %s" % str(r))
+	sb.leave()
