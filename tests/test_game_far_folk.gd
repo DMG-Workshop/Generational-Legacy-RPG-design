@@ -156,7 +156,7 @@ func test_words(d: GameDynasty, t: Dictionary) -> void:
 	home["place"] = "hearthmere"
 	var home_ids: Array = GameTalk.choices_of(home).map(func(c): return c["id"])
 	ok("trials" in home_ids and "roads" not in home_ids, "at home it is as it was")
-	ok(not GameTalk.reply(d, _who(t, "guard"), "news", 12.0)["bare"].is_empty(), "there is news")
+	ok(not GameTalk.reply(d, _who(t, "tavern"), "news", 12.0)["bare"].is_empty(), "there is news")
 
 
 func test_ways(d: GameDynasty, t: Dictionary) -> void:

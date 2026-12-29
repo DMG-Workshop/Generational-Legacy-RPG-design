@@ -21,6 +21,8 @@ static func _find(sb: GameSandbox, named: Dictionary) -> Dictionary:
 	var among: Array = sb.creatures
 	if str(named["kind"]) == "raider":
 		among = GameHomeGuard.raiders(sb)
+	elif str(named.get("site", "")).begins_with(GameWorldLegends.PREFIX):
+		among = GameWorldLegends.agents(sb)
 	elif str(named.get("site", "")).begins_with(GameFarmland.PREFIX):
 		var farm := GameFarmland.get_farm(sb.d, str(named["site"]))
 		among = [] if farm.is_empty() else GameFarmland.raiders_at(sb.d, farm)
@@ -82,7 +84,9 @@ static func _strike(sb: GameSandbox, named: Dictionary, a: Dictionary) -> Dictio
 			text = GameHomeGuard.about(sb)
 	elif named.has("site"):
 		var hid := sb.sneaking   # (they would have set on the heir themselves had they noticed)
-		if str(named["site"]).begins_with(GameFarmland.PREFIX):
+		if str(named["site"]).begins_with(GameWorldLegends.PREFIX):
+			on = bool(GameWorldLegends.wake(sb, str(named["site"]))["ok"])
+		elif str(named["site"]).begins_with(GameFarmland.PREFIX):
 			on = bool(GameFarmland.drive(sb, str(named["site"]))["ok"])
 		else:
 			on = strike_dwellers(sb, GameWildsSites.get_landmark(sb.d, str(named["site"])), text)

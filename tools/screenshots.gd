@@ -121,6 +121,9 @@ const SHOTS := [
 	["winter", DESKTOP, false, "season2:town"],
 	["winter_25d", DESKTOP, false, "season2:world25d"],
 	["farm", DESKTOP, false, "farm"],
+	["lair", DESKTOP, false, "lair"],
+	["lair_25d", DESKTOP, false, "world25d_lair"],
+	["lair_map", DESKTOP, false, "lair_map"],
 	["farm_25d", DESKTOP, false, "season1:world25d_farm"],
 	["farm_stock_25d", DESKTOP, false, "world25d_farm_stock"],
 	["farm_raid_25d", DESKTOP, false, "world25d_farm_raid"],
@@ -958,6 +961,13 @@ func _screen(what: String) -> void:
 			await _open_world("boat25d")
 		"farm", "farm_stock", "farm_raid", "world25d_farm", "world25d_farm_stock", "world25d_farm_raid":   # a farm that feeds a town
 			await _open_world(what.trim_prefix("world25d_"))
+		"lair", "world25d_lair":   # a minor legend asleep in its lair near home
+			await _open_world("lair")
+		"lair_map":   # the world map with the legends the family has heard of
+			for id in ["skarra", "ysh", "old_scratch", "queen_shrill", "grumm", "ashmaw"]:
+				GameWorldLegends.hear(d, GameWorldLegends.lair(d, id))
+			d.slain_bosses["ysh"] = 1
+			await _open_world("worldmap")
 		"farm_panel":
 			await _open_world("farm")
 			app.current._open_used(GameFarmland.use(app.current.sb))
@@ -1665,6 +1675,10 @@ func _open_world(what: String) -> void:
 					if str(lm["kind"]) == "farm" and Vector2(float(lm["x"]) - float(ga["x"]), float(lm["z"]) - float(ga["z"])).length() < best:
 						best = Vector2(float(lm["x"]) - float(ga["x"]), float(lm["z"]) - float(ga["z"])).length()
 						spot = Vector2i(int(lm["x"]) + 2, int(lm["z"]) + 1)
+	if what == "lair":
+		GameWorldGen.sync(d)
+		var sleeper := GameWorldLegends.get_lair(d, "lair:gant_redhand")
+		spot = Vector2i(int(sleeper["x"]) + 1, int(sleeper["z"]) + 2)
 	if what.begins_with("farm"):   # a farm outside Hearthmere (GameFarmland): its crops, its stock, or raiders on it
 		var kind := "stock" if what.ends_with("stock") else "crops"
 		var farm := GameFarmland.get_farm(d, GameFarmland.make_id("hearthmere", kind))

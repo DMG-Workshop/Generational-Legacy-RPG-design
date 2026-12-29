@@ -48,6 +48,7 @@ var drops: Array = []           # loot lying on the open world's ground (see Gam
 var house: Dictionary = {}      # the family house: track -> level bought (see GameHouse); the dynasty keeps it across heirs
 var mods: Array = []            # the mods this house was last saved with, as GameMods.stamp() gives them ([] with none; never written then)
 var saga: Dictionary = {}       # the advisor, last words, nemesis, quest, prophecy, towns, plague, war, office, god, Legacy Arts (see GameSaga, GameLife, GameArts); saved only when not empty
+var world_legends: Dictionary = {}   # the legends of the wide world the family has heard of and slain (see GameWorldLegends); saved only when not empty
 var farmland: Dictionary = {}   # the farms of the towns the house owns, and the raids it drove off (see GameFarmland); saved only when not empty
 var kingdom: Dictionary = {}    # the towns the house holds and those it courts (see GameKingdom); saved only when not empty
 var far_at: String = ""         # where the heir is out in the far world: a far town of the house's, or GameKingdom.OUT (runtime only; see GameKingdom.note_at)
@@ -382,10 +383,11 @@ func ancestor_count() -> int:
 	return history.size() + ages.folded_heirs()
 
 
-## Legends stirring in this generation (not yet slain this Age), wherever their lair is.
+## Legends stirring in this generation (not yet slain this Age), wherever their lair is. Those of the wide world (`far`, GameWorldLegends) are
+## not among them: they are met only out in the open world.
 func stirring_legends() -> Array:
 	var era := era_gen()
-	return GameData.creatures.filter(func(c): return c.get("boss", false) and c["min_gen"] <= era and era <= c["max_gen"] and not slain_bosses.has(c["id"]))
+	return GameData.creatures.filter(func(c): return c.get("boss", false) and not c.get("far", false) and c["min_gen"] <= era and era <= c["max_gen"] and not slain_bosses.has(c["id"]))
 
 
 ## The legend that can be challenged here: it must be stirring and this must be its lair.
@@ -754,7 +756,7 @@ func foe_for(creature_id: String, level: int) -> Dictionary:
 ## Null when it is not stirring. Draws no dice, like start_legend.
 ## With `variety` (the open world's dungeon) the legend takes up its phases (GameVariety); without, it fights as it always did.
 func start_legend_at(boss_id: String, variety: bool = false) -> GameBattle:
-	for c in stirring_legends():
+	for c in stirring_legends() + GameWorldLegends.awake(self):
 		if str(c["id"]) == boss_id:
 			var foe := _make_enemy(c, 1.0, 1.0, int(c.get("min_level", 1)))
 			if variety:
@@ -763,6 +765,19 @@ func start_legend_at(boss_id: String, variety: bool = false) -> GameBattle:
 			fight.variety = variety
 			return fight
 	return null
+
+
+## Starts the fight with a champion of the open world (a minor or lesser legend: GameWorldLegends) at `level`: an ordinary creature in all but its
+## strength, which is its rank's. Null for no such creature. Draws no dice.
+func start_champion(creature_id: String, level: int, lair: Dictionary) -> GameBattle:
+	var c := GameCombat.creature_def(creature_id)
+	if c.is_empty():
+		return null
+	var foe := _make_enemy(GameWorldLegends.champion_def(c, str(lair["rank"])), 1.0, 1.0, maxi(1, level))
+	GameWorldLegends.dress(self, foe, lair)
+	var fight := _begin_battle([foe], "hunt")
+	fight.variety = true
+	return fight
 
 
 func start_legend() -> GameBattle:
@@ -1388,6 +1403,8 @@ func to_dict() -> Dictionary:
 		out["bloodline"] = bloodline
 	if not saga.is_empty():   # only once the player has begun something of the saga (GameSaga, GameLife, GameArts)
 		out["saga"] = saga
+	if not world_legends.is_empty():   # only once one is heard of or slain (GameWorldLegends)
+		out["world_legends"] = world_legends.duplicate(true)
 	if not farmland.is_empty():   # only once a farm is owned or saved (GameFarmland)
 		out["farmland"] = farmland.duplicate(true)
 	if not kingdom.is_empty():   # only once a town is courted or held (GameKingdom)
@@ -1526,6 +1543,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	g.rivals = GameGrudges.load_list(d.get("rivals", []))
 	g.bloodline = GameBloodline.load_state(d.get("bloodline", {}))
 	g.saga = GameSaga.load_state(d.get("saga", {}))
+	g.world_legends = GameWorldLegends.load_state(d.get("world_legends"))
 	g.farmland = GameFarmland.load_state(d.get("farmland"))
 	g.kingdom = GameKingdom.load_state(d.get("kingdom", {}))
 	g.kingdom_gen = GameKingdom.load_gen(d.get("kingdom_gen"), g.kingdom)

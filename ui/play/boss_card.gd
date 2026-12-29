@@ -6,6 +6,9 @@
 ## GameVariety (the intro and the beat), never from here. `v` is the battle view.
 extends RefCounted
 
+## What stands over a foe that announces a pattern of attack (GameVariety).
+const WINDING := {"heavy": "winding up!", "call": "calling for help!", "sweep": "about to strike everyone!", "ward": "warded: break it!"}
+
 const Kit := preload("res://ui/play/ui_kit.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const HitFx := preload("res://ui/play/hit_fx.gd")
@@ -80,7 +83,7 @@ static func play(v, ev: Dictionary) -> void:
 			if i < 0 or i >= v.enemy_nodes.size():
 				return
 			var en: Dictionary = v.enemy_nodes[i]
-			v._float_text(en["root"].position + Vector2(0, -8), "winding up!" if str(ev["pattern"]) == "heavy" else "calling for help!", Kit.bad(), 20)
+			v._float_text(en["root"].position + Vector2(0, -8), str(WINDING.get(str(ev["pattern"]), "winding up!")), Kit.bad(), 20)
 			v._pulse(en["mark"])
 		"guard_up":
 			if i >= 0 and i < v.enemy_nodes.size():

@@ -77,7 +77,7 @@ func _dist(a: Dictionary, x: float, z: float) -> float:
 
 func test_data() -> void:
 	ok(GameBehaviour.validate().is_empty(), "the data is sound: %s" % str(GameBehaviour.validate()))
-	ok(GameBehaviour.data()["creatures"].size() == GameData.creatures.size() and GameData.creatures.filter(func(c): return not c.get("sea", false)).size() == 40, "every creature, the 40 of the land and those of the sea, has its tags")
+	ok(GameBehaviour.data()["creatures"].size() == GameData.creatures.size() and GameData.creatures.filter(func(c): return not c.get("sea", false)).size() == 46, "every creature, the 46 of the land and those of the sea, has its tags")
 	var saved: Dictionary = GameBehaviour.data().duplicate(true)
 	GameBehaviour.data()["creatures"]["wolf"] = ["no_such_tag"]
 	_reset(GameBehaviour.data())

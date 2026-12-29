@@ -43,7 +43,7 @@ static func make(seed_val: int, cls: String, n: int, kind: String) -> GameDynast
 	if seed_val % 3 != 1:
 		d.heir.inventory.append_array(["nightshade_oil", "plague_vial"])
 	if kind == "legend":
-		var bosses: Array = GameData.creatures.filter(func(c): return c.get("boss", false))
+		var bosses: Array = GameData.creatures.filter(func(c): return c.get("boss", false) and not c.get("far", false))   # (the wide world's legends came after the records)
 		var boss: Dictionary = bosses[seed_val % bosses.size()]
 		d._begin_battle([d._make_enemy(boss, 1.0, 1.0, mini(level + 4, int(boss.get("min_level", level))))], "legend")
 	else:

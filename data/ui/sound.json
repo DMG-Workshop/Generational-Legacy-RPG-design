@@ -135,7 +135,7 @@
     "stonefather": "cry_rumble",
     "void_stalker": "cry_void",
     "star_eater": "cry_void",
-    "the_unmade": "cry_void"
+    "the_unmade": "cry_void", "mossback": "cry_rumble", "skarra": "cry_roar", "ysh": "cry_roar", "hraga": "cry_rumble", "sir_caul": "cry_rumble", "ashmaw": "cry_roar"
   },
   "events": {
     "damage": {"cue": "hit", "variants": [

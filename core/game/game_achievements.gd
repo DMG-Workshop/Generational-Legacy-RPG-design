@@ -7,7 +7,7 @@ class_name GameAchievements
 extends RefCounted
 
 ## What a milestone can count. Each is a number about the dynasty as a whole.
-const COUNTS := ["generations", "years", "ages", "legends", "legend_kills", "heirs", "house", "creatures", "bred",
+const COUNTS := ["generations", "years", "ages", "legends", "legend_kills", "champions", "heirs", "house", "creatures", "bred",
 	"crafted", "built", "heirlooms", "titles", "gold", "milestones"]
 ## Where a goal can be taken from the game instead of written down.
 const GOALS_FROM := ["house_max"]
@@ -53,6 +53,8 @@ static func count(d: GameDynasty, key: String) -> float:
 			return float(d.slain_bosses.size())
 		"legend_kills":
 			return float(GameStats.summary(d)["legends"])
+		"champions":   # the minor and lesser legends of the wide world (GameWorldLegends)
+			return float(int(d.world_legends.get("won", 0)))
 		"heirs":
 			return float(GameStats.summary(d)["heirs"])
 		"house":

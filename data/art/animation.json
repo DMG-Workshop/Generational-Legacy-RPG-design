@@ -25,7 +25,7 @@
     "rift_shade": {"shape": "flyer"},
     "star_eater": {"shape": "flyer"},
     "time_wraith": {"shape": "flyer"},
-    "the_unmade": {"shape": "flyer"},
+    "the_unmade": {"shape": "flyer"}, "skarra": {"shape": "blob"}, "mossback": {"shape": "still"}, "ysh": {"shape": "blob"}, "hraga": {"shape": "blob"}, "sir_caul": {"shape": "blob"}, "ashmaw": {"shape": "blob"},
     "glimmer_moth": {"shape": "flyer"},
     "bee": {"shape": "flyer"},
     "slime": {"shape": "blob"},

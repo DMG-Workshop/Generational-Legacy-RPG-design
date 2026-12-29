@@ -163,7 +163,9 @@ static func kin(d: GameDynasty, creature_id: String, level: int) -> Dictionary:
 
 ## A legend's phases: its servants are made now (the dynasty's numbers are at hand), kept until the phase comes.
 static func dress_boss(d: GameDynasty, foe: Dictionary) -> void:
-	var phases: Array = boss(str(foe["id"])).get("phases", [])
+	for p in boss(str(foe["id"])).get("patterns", []) if bool(foe.get("boss", false)) else []:   # those it fights with from the first blow
+		add_pattern(d, foe, str(p), keyed(d.seed_value, "boss", [str(foe["id"]), str(p)]))
+	var phases := phases_of(foe)
 	if phases.is_empty():
 		return
 	var v := _v(foe)
@@ -179,6 +181,16 @@ static func dress_boss(d: GameDynasty, foe: Dictionary) -> void:
 	v["phase"] = 0
 	v["reserve"] = reserve
 	foe["v"] = v
+
+
+## The phases of a foe: a legend's, or a champion's of the open world (GameWorldLegends).
+static func phases_of(foe: Dictionary) -> Array:
+	return GameWorldLegends.phases(str(foe["champion"])) if foe.has("champion") else boss(str(foe["id"])).get("phases", [])
+
+
+## Whether a foe has a title card, phases and a fall of its own: a legend, or a champion.
+static func is_great(foe: Dictionary) -> bool:
+	return bool(foe.get("boss", false)) or foe.has("champion")
 
 
 # ---------------------------------------------------------------- what the battle asks (only when `variety` is on)
@@ -230,9 +242,9 @@ static func end_blow(b: GameBattle, i: int) -> void:
 static func begin_turn(b: GameBattle, i: int) -> void:
 	var e: Dictionary = b.enemies[i]
 	var v := _v(e)
-	if not v.has("phase") or not bool(e.get("boss", false)):
+	if not v.has("phase") or not is_great(e):
 		return
-	var phases: Array = boss(str(e["id"])).get("phases", [])
+	var phases := phases_of(e)
 	while int(v["phase"]) < phases.size() and float(e["hp"]) <= float(phases[int(v["phase"])]["at"]) * float(e["max_hp"]):
 		_phase(b, i, v, int(v["phase"]), phases[int(v["phase"])])
 		v["phase"] = int(v["phase"]) + 1
@@ -292,6 +304,41 @@ static func act(b: GameBattle, i: int) -> bool:
 			b.events.append({"type": "wind_up", "index": i, "pattern": "call"})
 			b._say(GameMessages.line("wind_up_call", {"name": e["name"]}))
 			return false
+	if pts.has("mend"):
+		_mend(b, i, e)
+	if pts.has("ward"):
+		var st: Dictionary = pts["ward"]
+		var p := pattern("ward")
+		var every := int(p["every"])
+		var ref := b.enemy_ref(i)
+		if int(st["wind_t"]) >= 0 and int(st["wind_t"]) < t:   # the ward raised last round: broken, it reels; whole, it bursts over everyone
+			st["wind_t"] = -1
+			if b.has_status(ref, "shield"):
+				b.remove_status(ref, "shield")
+				b._say(GameMessages.line("ward_bursts", {"name": e["name"]}))
+				_strike_all(b, i, float(p["mult"]))
+				return true
+			b._say(GameMessages.line("ward_broken", {"name": e["name"]}))
+			b.apply_status(ref, "vulnerable", float(p["exposed"]), 2)
+		elif int(st["wind_t"]) < 0 and (t + int(st["off"])) % every == every - 1:
+			st["wind_t"] = t
+			b.events.append({"type": "wind_up", "index": i, "pattern": "ward"})
+			b._say(GameMessages.line("wind_up_ward", {"name": e["name"]}))
+			b.apply_status(ref, "shield", float(p["share"]), 4)
+			return true
+	if pts.has("sweep"):
+		var st: Dictionary = pts["sweep"]
+		var p := pattern("sweep")
+		var every := int(p["every"])
+		if int(st["wind_t"]) >= 0 and int(st["wind_t"]) < t:
+			st["wind_t"] = -1
+			b._say(GameMessages.line("sweeps", {"name": e["name"]}))
+			_strike_all(b, i, float(p["mult"]))
+			return true
+		if int(st["wind_t"]) < 0 and (t + int(st["off"])) % every == every - 2:
+			st["wind_t"] = t
+			b.events.append({"type": "wind_up", "index": i, "pattern": "sweep"})
+			b._say(GameMessages.line("wind_up_sweep", {"name": e["name"]}))
 	if pts.has("brace"):
 		var st: Dictionary = pts["brace"]
 		var p := pattern("brace")
@@ -318,12 +365,36 @@ static func act(b: GameBattle, i: int) -> bool:
 	return false
 
 
+## Its wounds close by a share of its health as its turn comes, unless one of the pattern's `stopped_by` statuses is on it.
+static func _mend(b: GameBattle, i: int, e: Dictionary) -> void:
+	var p := pattern("mend")
+	if int(e["hp"]) >= int(e["max_hp"]):
+		return
+	for id in p["stopped_by"]:
+		if b.has_status(b.enemy_ref(i), str(id)):
+			b._say(GameMessages.line("mend_stopped", {"name": e["name"]}))
+			return
+	var gain := mini(int(e["max_hp"]) - int(e["hp"]), maxi(1, int(round(float(e["max_hp"]) * float(p["share"])))))
+	e["hp"] = int(e["hp"]) + gain
+	b._say(GameMessages.line("mends", {"name": e["name"], "n": gain}))
+
+
+## One blow at the heir and every companion still standing, each at `mult` of an ordinary one.
+static func _strike_all(b: GameBattle, i: int, mult: float) -> void:
+	var v := _v(b.enemies[i])
+	for who in [-1] + b.conscious_allies():
+		if b.heir.hp <= 0 or b.result != "":
+			break
+		v["now"] = mult
+		b._enemy_strike(i, int(who))
+
+
 # ---------------------------------------------------------------- the legend's stage (presentation, for every legend fight)
 
 ## The boss of a fight, as an index, or -1.
 static func boss_index(b: GameBattle) -> int:
 	for i in b.enemies.size():
-		if bool(b.enemies[i].get("boss", false)):
+		if is_great(b.enemies[i]):
 			return i
 	return -1
 
@@ -334,6 +405,8 @@ static func intro(b: GameBattle) -> Dictionary:
 	if i < 0:
 		return {}
 	var id := str(b.enemies[i]["id"])
+	if b.enemies[i].has("champion"):
+		return {"name": str(b.enemies[i]["name"]), "epithet": GameWorldLegends.epithet(str(b.enemies[i]["champion"]))}
 	var name := str(GameCombat.creature_def(id).get("short", b.enemies[i]["name"]))
 	return {"name": name, "epithet": str(boss(id).get("epithet", ""))}
 
@@ -342,6 +415,8 @@ static func intro(b: GameBattle) -> Dictionary:
 static func arena_place(b: GameBattle) -> String:
 	var i := boss_index(b)
 	if i < 0:
+		return ""
+	if b.enemies[i].has("champion"):
 		return ""
 	var id := str(b.enemies[i]["id"])
 	var own := str(boss(id).get("arena", ""))
@@ -357,6 +432,8 @@ static func victory_beat(d: GameDynasty, b: GameBattle, held_before: int) -> Dic
 	if b.result != "victory":
 		return {}
 	for e in b.enemies:
+		if e.has("champion") and int(e["hp"]) <= 0 and not bool(e.get("fled", false)):
+			return {"title": GameMessages.line("boss_falls", {"name": e["name"]}), "heirloom": "", "claimed": false, "line": ""}
 		if bool(e.get("boss", false)) and int(e["hp"]) <= 0 and not bool(e.get("fled", false)):
 			var claimed := d.heirlooms.size() > held_before
 			var heirloom := str(e.get("heirloom", ""))
@@ -412,10 +489,10 @@ static func validate() -> Array:
 	if normal == 0 or not (dat["mods"] as Dictionary).has("pack_leader"):
 		bad.append("elites: there must be a normal mod and a pack_leader")
 	for id in dat["patterns"]:
-		if id not in ["heavy", "brace", "call"]:
-			bad.append("elites: pattern '%s' is not one the battle knows (heavy, brace, call)" % id)
+		if id not in ["heavy", "brace", "call", "sweep", "ward", "mend"]:
+			bad.append("elites: pattern '%s' is not one the battle knows (heavy, brace, call, sweep, ward, mend)" % id)
 		var p: Dictionary = dat["patterns"][id]
-		if id != "call" and int(p.get("every", 0)) < 3:
+		if id not in ["call", "mend"] and int(p.get("every", 0)) < 3:
 			bad.append("elites: pattern '%s' needs every >= 3, so the telegraph comes first" % id)
 	if typeof(dat["patterns"].get("heavy", {}).get("mult")) not in [TYPE_INT, TYPE_FLOAT] or float(dat["patterns"].get("heavy", {}).get("mult", 0)) <= 1.0:
 		bad.append("elites: heavy.mult must be above 1")
@@ -423,6 +500,17 @@ static func validate() -> Array:
 		bad.append("elites: brace.taken must be between 0 and 1")
 	if float(dat["patterns"].get("call", {}).get("below", 0)) <= 0.0 or int(dat["patterns"].get("call", {}).get("count", 0)) < 1:
 		bad.append("elites: call needs below above 0 and a count of at least 1")
+	var pats: Dictionary = dat["patterns"]
+	if float(pats.get("sweep", {}).get("mult", 0)) <= 0.0:
+		bad.append("elites: sweep.mult must be above 0")
+	for k in ["share", "mult", "exposed"]:
+		if float(pats.get("ward", {}).get(k, 0)) <= 0.0:
+			bad.append("elites: ward.%s must be above 0" % k)
+	if float(pats.get("mend", {}).get("share", 0)) <= 0.0 or float(pats.get("mend", {}).get("share", 0)) > 0.1:
+		bad.append("elites: mend.share must be above 0 and at most 0.1, or it could not be slain")
+	for id in pats.get("mend", {}).get("stopped_by", ["?"]):
+		if GameCombat.status_def(str(id)).is_empty():
+			bad.append("elites: mend.stopped_by names '%s', which is no status" % id)
 	var known: Dictionary = {}
 	for c in GameData.creatures:
 		known[str(c["id"])] = c
@@ -444,17 +532,29 @@ static func validate() -> Array:
 			bad.append("elites: boss '%s' has no epithet" % id)
 		if row.has("arena") and GameWorld.place(str(row["arena"])).is_empty():
 			bad.append("elites: boss '%s' has the arena '%s', which is no place" % [id, row["arena"]])
-		var last := 1.0
-		for ph in row.get("phases", []):
-			var at := float(ph.get("at", 0.0))
-			if at <= 0.0 or at >= last:
-				bad.append("elites: boss '%s' phases must fall from below 1 toward 0 (at %s)" % [id, at])
-			last = at
-			if ph.has("pattern") and not (dat["patterns"] as Dictionary).has(str(ph["pattern"])):
-				bad.append("elites: boss '%s' has a phase with the unknown pattern '%s'" % [id, ph["pattern"]])
-			for sid in ph.get("summon", []):
-				if not known.has(str(sid)):
-					bad.append("elites: boss '%s' summons '%s', which is no creature" % [id, sid])
-			if not (ph.has("atk") or ph.has("def") or ph.has("pattern") or ph.has("summon")):
-				bad.append("elites: boss '%s' has a phase at %s that does nothing" % [id, at])
+		for p in row.get("patterns", []):
+			if not (dat["patterns"] as Dictionary).has(str(p)):
+				bad.append("elites: boss '%s' has the unknown pattern '%s'" % [id, p])
+		bad.append_array(phase_problems("elites: boss '%s'" % id, row.get("phases", []), dat["patterns"]))
+	return bad
+
+
+## What is wrong with a list of phases (a legend's, or a champion's in world_legends.json).
+static func phase_problems(who: String, phases: Variant, pats: Dictionary = data()["patterns"]) -> Array:
+	var bad: Array = []
+	if typeof(phases) != TYPE_ARRAY:
+		return ["%s: phases must be a list" % who]
+	var last := 1.0
+	for ph in phases:
+		var at := float(ph.get("at", 0.0))
+		if at <= 0.0 or at >= last:
+			bad.append("%s phases must fall from below 1 toward 0 (at %s)" % [who, at])
+		last = at
+		if ph.has("pattern") and not pats.has(str(ph["pattern"])):
+			bad.append("%s has a phase with the unknown pattern '%s'" % [who, ph["pattern"]])
+		for sid in ph.get("summon", []):
+			if GameCombat.creature_def(str(sid)).is_empty():
+				bad.append("%s summons '%s', which is no creature" % [who, sid])
+		if not (ph.has("atk") or ph.has("def") or ph.has("pattern") or ph.has("summon")):
+			bad.append("%s has a phase at %s that does nothing" % [who, at])
 	return bad

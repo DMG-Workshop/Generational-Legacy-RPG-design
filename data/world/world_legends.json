@@ -1,0 +1,67 @@
+{
+  "note": "The legends of the wide world (core/game/game_world_legends.gd, checked by tools/check_data.gd; tests/test_game_world_legends.gd). Three ranks lair out of doors, at the wilds of the far world's blocks (far_places.json) and of the home map. MAJOR: the creatures of creatures.json marked `boss` and `far`, each once in the world in every Age, `ring` blocks from home (further out where that is all sea), on land of its `biomes` where a few keyed tries find it; slain like any legend (GameDynasty.slain_bosses) until the next Age, when it lairs somewhere else. MINOR: a named champion made of an ordinary creature (`of`), once each too but back, and somewhere else, every `minor_years` years, some on the home map (`ring` 0), the rest nearer than the major ones. LESSER: `lesser.count` in every block, with a name, a creature and a pattern of attack of its own, back `lesser.years` years later as another. Champions are as strong as their rank's `power` says (numbers like a creature's own in creatures.json), whatever creature they are made of, at their own level (`level`, or the heir's and up to `lead` more); their `patterns` and `phases` are those of data/combat/elites.json. `clue` is what townsfolk say of one's weakness. A sleeping legend never sets on anyone: Use beside it asks once more, then wakes it; Attack wakes it at once. Every place, name and roll is a keyed hash of the seed. `lairs` are glyphs of wilds.json round the sleeper (`.` is bare ground).",
+  "settings": {
+    "tries": 8, "most_tries": 320, "samples": 3, "see": 12.0, "reach": 3.0, "warn": 34.0, "note_ticks": 30,
+    "spot_step": 6, "spot_rings": 9, "spot_looks": 12, "minor_years": 150, "settled": 36, "rumour_from": 4, "line_most": 5
+  },
+  "power": {
+    "minor": {"hp": 215, "atk": 19, "defense": 6, "xp": 60, "gold": 70, "scale": 1.7, "boost": 12.0, "lead": 2},
+    "lesser": {"hp": 165, "atk": 17, "defense": 4, "xp": 36, "gold": 36, "scale": 1.35, "boost": 4.0, "lead": 1}
+  },
+  "major": {
+    "mossback": {"ring": [1, 1], "biomes": ["plains", "forest", "hills"], "lair": "grove", "scale": 1.0, "clue": "Its wounds close as you watch. Burn it, bleed it or poison it, or you will be there till winter."},
+    "skarra": {"ring": [1, 2], "biomes": ["hills", "mountains"], "lair": "nest", "scale": 1.0, "clue": "When it spreads its wings, brace, every one of you: the gale takes the whole party."},
+    "ysh": {"ring": [2, 3], "biomes": ["swamp", "forest"], "lair": "bones", "scale": 1.0, "clue": "Cut it and it knits again. Fire stops that, or poison, if you can poison such a thing."},
+    "hraga": {"ring": [2, 3], "biomes": ["tundra", "mountains"], "lair": "ice", "scale": 1.0, "clue": "She raises a wall of ice. Break it before her next breath, or it breaks over you."},
+    "sir_caul": {"ring": [2, 4], "biomes": ["swamp", "coast", "plains"], "lair": "graves", "scale": 1.0, "clue": "Holy light bites him. Mind the great sword: he shows you when it is coming."},
+    "ashmaw": {"ring": [3, 4], "biomes": ["volcanic", "mountains"], "lair": "ember", "scale": 1.0, "clue": "Take water. When it draws breath the whole hillside burns, and its hide hardens before the worst of it."}
+  },
+  "minor": {
+    "old_scratch": {"name": "Old Scratch", "epithet": "The Wolf That Learned", "of": "wolf", "level": 6, "ring": [0, 0], "biomes": ["forest"], "lair": "bones", "patterns": ["heavy"], "phases": [{"at": 0.5, "summon": ["wolf", "wolf"]}], "clue": "He never hunts alone for long."},
+    "mother_mirk": {"name": "Mother Mirk", "epithet": "She of the Sour Water", "of": "bog_troll", "level": 9, "ring": [0, 0], "biomes": ["swamp"], "lair": "grove", "patterns": ["mend"], "phases": [{"at": 0.4, "atk": 1.2}], "clue": "Troll wounds close, unless they burn or bleed."},
+    "gant_redhand": {"name": "Gant Redhand", "epithet": "King of the Open Road", "of": "bandit", "level": 11, "ring": [0, 0], "biomes": ["plains"], "lair": "graves", "patterns": ["brace"], "phases": [{"at": 0.6, "summon": ["bandit", "bandit"]}, {"at": 0.25, "atk": 1.25}], "clue": "His men are never far off."},
+    "the_unburied": {"name": "The Unburied", "epithet": "Last of a Lost Company", "of": "skeleton", "level": 13, "ring": [1, 2], "biomes": ["plains", "forest", "hills"], "lair": "graves", "patterns": ["heavy"], "phases": [{"at": 0.5, "summon": ["skeleton", "skeleton"]}], "clue": "Holy light is what bones like that fear."},
+    "grumm": {"name": "Grumm Hillbreaker", "epithet": "Who Eats the Flock and the Shepherd", "of": "ogre", "level": 15, "ring": [1, 2], "biomes": ["hills", "mountains"], "lair": "bones", "patterns": ["sweep"], "phases": [{"at": 0.35, "atk": 1.25, "def": 0.9}], "clue": "He swings that club at all of you at once."},
+    "ice_tooth": {"name": "Ice-Tooth", "epithet": "The White Hunger", "of": "frost_wolf", "level": 17, "ring": [0, 0], "biomes": ["tundra"], "lair": "ice", "patterns": ["heavy", "ward"], "phases": [{"at": 0.5, "summon": ["frost_wolf"]}], "clue": "Break the rime on its coat, quick, before it shakes it off at you."},
+    "queen_shrill": {"name": "Queen Shrill", "epithet": "Lady of the High Crags", "of": "harpy", "level": 19, "ring": [0, 0], "biomes": ["mountains"], "lair": "nest", "patterns": ["sweep"], "phases": [{"at": 0.6, "summon": ["harpy", "harpy"]}], "clue": "Cover your ears, all of you, when she draws breath."},
+    "cinderkin": {"name": "The Cinder Prince", "epithet": "A Spark That Would Be King", "of": "fire_imp", "level": 21, "ring": [2, 3], "biomes": ["volcanic", "mountains"], "lair": "ember", "patterns": ["ward"], "phases": [{"at": 0.5, "summon": ["fire_imp", "fire_imp"]}], "clue": "Frost puts him out. Break his fire-shell before it bursts."},
+    "tollkeeper": {"name": "The Tollkeeper", "epithet": "It Stands Where a Bridge Was", "of": "stone_golem", "level": 24, "ring": [1, 3], "biomes": ["hills", "plains", "mountains"], "lair": "graves", "patterns": ["brace", "heavy"], "phases": [{"at": 0.4, "pattern": "sweep"}], "clue": "Do not waste a great blow while it braces."},
+    "mister_hush": {"name": "Mister Hush", "epithet": "He Knocks Once", "of": "ghoul", "level": 26, "ring": [1, 3], "biomes": ["swamp", "forest", "plains"], "lair": "bones", "patterns": ["heavy", "mend"], "phases": [{"at": 0.5, "atk": 1.15}], "clue": "He mends in the dark. Fire, or a cut that will not close."},
+    "the_green_hart": {"name": "The Bramble King", "epithet": "Crowned in Thorn", "of": "thornhound", "level": 28, "ring": [2, 3], "biomes": ["forest", "plains"], "lair": "grove", "patterns": ["mend"], "phases": [{"at": 0.6, "summon": ["thornhound", "thornhound"]}, {"at": 0.3, "atk": 1.2}], "clue": "Bramble grows back. Fire is the only gardener for it."},
+    "cold_lantern": {"name": "The Cold Lantern", "epithet": "Do Not Follow It", "of": "wraith", "level": 32, "ring": [2, 4], "biomes": ["swamp", "coast", "tundra", "forest"], "lair": "graves", "patterns": ["ward", "heavy"], "phases": [{"at": 0.5, "summon": ["wraith"]}], "clue": "Its light hardens round it. Put the light out fast."}
+  },
+  "lesser": {
+    "count": [1, 2], "years": 40,
+    "foes": {
+      "plains": ["wolf", "goblin", "bandit", "skeleton", "ogre"], "forest": ["wolf", "goblin", "thornhound", "bandit"], "hills": ["goblin", "harpy", "ogre", "bandit"],
+      "mountains": ["harpy", "ogre", "stone_golem"], "swamp": ["bog_troll", "ghoul", "skeleton"], "tundra": ["frost_wolf", "ogre"], "volcanic": ["fire_imp", "stone_golem"], "coast": ["skeleton", "bandit", "harpy"]
+    },
+    "patterns": ["heavy", "brace", "sweep", "mend", "ward"],
+    "lairs": ["bones", "graves", "grove"],
+    "first": ["Grask", "Morrow", "Hobb", "Skive", "Urda", "Brakk", "Nettle", "Yorrick", "Drusk", "Vell", "Sorrel", "Tarn", "Kagg", "Mabb", "Ruddock", "Ossa", "Fenn", "Gorse", "Ragna", "Thole", "Wex", "Crake", "Ivvo", "Lorn"],
+    "last": ["the Unwelcome", "Half-Ear", "of the Long Teeth", "the Patient", "Milk-Eye", "Bone-Counter", "the Twice Hanged", "Barn-Burner", "the Quiet", "Well-Poisoner", "Lamb-Taker", "the Widow's Grief", "Split-Lip", "the Toll", "Nine-Lives", "the Old Hunger", "Door-Scratcher", "Crow's Friend", "the Unlucky", "Iron-Gut"]
+  },
+  "lairs": {
+    "legend": {"b": "old_bones", "r": "boulder", "u": "rubble", "s": "standing_stone", "c": "cairn", "g": "ancient_tree", "f": "fern", "m": "mushrooms", "i": "ice", "d": "snowdrift", "l": "lava_crack", "a": "ash", "w": "driftwood", "t": "dead_tree"},
+    "layouts": {
+      "bones": ["..r.r..", ".b...b.", "r.....r", "..b.b..", "r.....b", ".b...r.", "..r.b.."],
+      "graves": ["..c.c..", ".s...s.", "c.....c", ".......", "c.....b", ".s...s.", "..b.c.."],
+      "grove": ["..f.f..", ".g...g.", "m.....f", "f.....m", "f.....f", ".g...g.", "..m.f.."],
+      "nest": ["..w.w..", ".wr.rw.", "w.....w", ".r...b.", "w.....w", ".wb.rw.", "..w.w.."],
+      "ice": ["..i.d..", ".d...i.", "i.....d", "..b....", "d.....i", ".i...d.", "..d.i.."],
+      "ember": ["..l.a..", ".r...l.", "l.....r", "a.....a", "r.....l", ".l...r.", "..a.l.."]
+    }
+  },
+  "text": {
+    "news": "The birds have gone quiet. {name}, level {level}, lairs {way} of here.",
+    "hint": "{name} sleeps here (level {level}). Use to wake it.",
+    "hint_slain": "The lair of {name} lies empty.",
+    "sure": "{name} stirs. It is level {level}, and {heir} is level {own}. Use again to wake it, or walk away.",
+    "wakes": "{name} wakes, and {heir} stands before it.",
+    "fled": "{heir} gets clear of {name}. It settles back into its lair.",
+    "won": "{name} is slain. They will tell of {heir} for this.",
+    "gone": "There is nothing here to fight.",
+    "lesser_epithet": "A Terror of These Parts",
+    "map_title": "Legends of the world", "map_none": "none heard of yet; ask a guard or in a tavern", "map_line": "{name} (level {level}) at {x}, {z}", "map_slain": "{name} (slain)", "map_more": "and {n} more"
+  }
+}

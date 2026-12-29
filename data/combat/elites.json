@@ -1,5 +1,5 @@
 {
-	"note": "Variety in the fights of the open world (core/game/game_variety.gd): elite foes, attack patterns and the phases of a legend. Every RULE here applies only to a fight with `variety` on (GameDynasty.start_encounter given variety keys, and a dungeon's legend): hunts, hunt-board legends and everything the autopilot or the golden scenarios play never read it, so they play exactly as before. Every roll is a keyed hash of the dynasty's seed, the tile or place and the creature, never the dynasty's dice. Mods: `name` is the prefix; hp, atk, def, agi are multipliers; `reward` multiplies xp and gold; `taken` multiplies the damage the foe takes; `drain` is the share of the damage it deals that it heals; `rage` raises its blows by up to that share as its health falls; `lead` raises every other foe's blows by that share while it stands; `pack_only` mods are given only by the pack-leader roll. Patterns: `every` is the cycle in rounds (at least 3, so a telegraph comes first). heavy: a blow of `mult` times, announced the round before (wind_up). brace: the foe spends its turn bracing and takes `taken` times the damage until its next turn. call: below `below` of its health the foe calls for help (announced, then `count` kin arrive the next round) once a fight.",
+	"note": "Variety in the fights of the open world (core/game/game_variety.gd): elite foes, attack patterns and the phases of a legend. Every RULE here applies only to a fight with `variety` on (GameDynasty.start_encounter given variety keys, and a dungeon's legend): hunts, hunt-board legends and everything the autopilot or the golden scenarios play never read it, so they play exactly as before. Every roll is a keyed hash of the dynasty's seed, the tile or place and the creature, never the dynasty's dice. Mods: `name` is the prefix; hp, atk, def, agi are multipliers; `reward` multiplies xp and gold; `taken` multiplies the damage the foe takes; `drain` is the share of the damage it deals that it heals; `rage` raises its blows by up to that share as its health falls; `lead` raises every other foe's blows by that share while it stands; `pack_only` mods are given only by the pack-leader roll. Patterns: `every` is the cycle in rounds (at least 3, so a telegraph comes first). heavy: a blow of `mult` times, announced the round before (wind_up). brace: the foe spends its turn bracing and takes `taken` times the damage until its next turn. call: below `below` of its health the foe calls for help (announced, then `count` kin arrive the next round) once a fight. sweep: a blow of `mult` at the heir and every companion, announced the round before. ward: the foe raises a ward of `share` of its health; broken by its next turn it is left open (`exposed`), still whole it bursts over everyone at `mult`. mend: it heals `share` of its health each turn unless one of `stopped_by` is on it. A legend's own `patterns` are there from the first round. The rows of the wide world's legends (GameWorldLegends) are here with the others; its minor and lesser champions are in data/world/world_legends.json.",
 	"settings": {
 		"elite_chance": 0.12,
 		"chance_by_con": {"trivial": 0.0, "easy": 0.5, "even": 1.0, "hard": 1.0, "deadly": 0.5},
@@ -20,7 +20,10 @@
 	"patterns": {
 		"heavy": {"every": 3, "mult": 1.8},
 		"brace": {"every": 4, "taken": 0.5},
-		"call": {"below": 0.5, "count": 1}
+		"call": {"below": 0.5, "count": 1},
+		"sweep": {"every": 4, "mult": 0.75},
+		"ward": {"every": 5, "share": 0.07, "mult": 0.9, "exposed": 0.25},
+		"mend": {"share": 0.02, "stopped_by": ["burn", "poison", "bleed"]}
 	},
 	"assign": {
 		"wolf": ["call", "heavy"],
@@ -75,6 +78,18 @@
 				{"at": 0.66, "summon": ["rift_shade"]},
 				{"at": 0.33, "atk": 1.2, "pattern": "heavy"}
 			]
-		}
+		},
+		"mossback": {"epithet": "The Walking Hill", "arena": "whisperwood", "patterns": ["mend"], "phases": [
+			{"at": 0.6, "pattern": "heavy"}, {"at": 0.25, "def": 1.25}]},
+		"skarra": {"epithet": "The Storm Roc", "arena": "highcrag", "patterns": ["sweep"], "phases": [
+			{"at": 0.6, "summon": ["harpy", "harpy"]}, {"at": 0.3, "atk": 1.2}]},
+		"ysh": {"epithet": "Of the Many Necks", "arena": "mirefen", "patterns": ["mend"], "phases": [
+			{"at": 0.75, "atk": 1.1}, {"at": 0.5, "atk": 1.1, "pattern": "sweep"}, {"at": 0.25, "atk": 1.1}]},
+		"hraga": {"epithet": "The Frost Mother", "arena": "frostreach", "patterns": ["ward"], "phases": [
+			{"at": 0.66, "summon": ["frost_wolf", "frost_wolf"]}, {"at": 0.33, "atk": 1.2, "pattern": "heavy"}]},
+		"sir_caul": {"epithet": "The Drowned Knight", "arena": "stormcoast", "patterns": ["heavy"], "phases": [
+			{"at": 0.7, "pattern": "brace"}, {"at": 0.45, "summon": ["skeleton", "ghoul"]}, {"at": 0.2, "atk": 1.25}]},
+		"ashmaw": {"epithet": "The Furnace Below", "arena": "emberpeak", "patterns": ["sweep"], "phases": [
+			{"at": 0.6, "pattern": "ward"}, {"at": 0.3, "atk": 1.2, "def": 1.1}]}
 	}
 }

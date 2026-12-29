@@ -317,6 +317,7 @@ static func _block_glyphs(d: GameDynasty, bx: int, bz: int) -> Dictionary:
 					var k := _key(t.x, t.y)
 					if rect.has_point(t) and not out.has(k):
 						out[k] = str(f[2])
+	out.merge(GameWorldLegends.glyphs_in(d, rect))   # (a legend's lair, last: where its ring touches a landmark, the landmark stands)
 	return out
 
 

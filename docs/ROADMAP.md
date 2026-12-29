@@ -377,3 +377,6 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
 - Controller rumble (`ui/play/rumble.gd`, `data/ui/rumble.json`, `tests/test_game_rumble.gd`): heavy blows, wounds, kills, digging, felling, a bite; Off, Light or Full in Settings, Accessibility.
 - The open world opens in about half the time: `WorldAhead` (`ui/play/world_ahead.gd`) works the likely next world out behind the title, and `LoadingCover` puts a loading screen over a jump to a place far off (`tests/test_game_opening.gd`, figures in
   docs/PERF.md). Left: the first view itself (about 2 s in 2.5D), and the figures' pictures.
+- More legends and bosses, in three ranks (`GameWorldLegends`, `data/world/world_legends.json`, `tests/test_game_world_legends.gd`): six major ones far out in the wide world, twelve named minor ones nearer home (five on the home map) and a
+  lesser one or two in every stretch of land, each asleep in a lair until the heir wakes it. New ways of fighting (a blow at the whole party, a ward to break, wounds that close unless burned, bled or poisoned), heirlooms, titles and milestones.
+  Guards and tavern-keepers tell where one lairs and what it fears. Left: the fight's music is the same as any legend's, and the autopilot does not seek them out.

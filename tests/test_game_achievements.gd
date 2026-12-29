@@ -156,6 +156,7 @@ func test_reaching() -> void:
 	for c in GameData.creatures:
 		if c.get("boss", false):
 			all.slain_bosses[str(c["id"])] = 3
+	all.world_legends = {"won": 30}
 	all.ages.summaries = [{"age": 1, "heirs": 60, "legends": [{"id": "grimfang", "times": 12}], "causes": {}}]
 	for i in 6:
 		all.roster.append({"id": i, "species": "wolf", "bred": true})

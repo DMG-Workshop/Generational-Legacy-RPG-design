@@ -146,6 +146,78 @@
    }
   },
   {
+   "id": "slayer_mossback",
+   "name": "Slayer of Old Mossback",
+   "kind": "personal",
+   "about": "Be the heir who slays Old Mossback, the Walking Hill.",
+   "when": {
+    "boss_by_heir": "mossback"
+   },
+   "perk": {
+    "persuasion": 0.01
+   }
+  },
+  {
+   "id": "slayer_skarra",
+   "name": "Slayer of Skarra",
+   "kind": "personal",
+   "about": "Be the heir who slays Skarra the Storm Roc.",
+   "when": {
+    "boss_by_heir": "skarra"
+   },
+   "perk": {
+    "persuasion": 0.01
+   }
+  },
+  {
+   "id": "slayer_ysh",
+   "name": "Slayer of Ysh",
+   "kind": "personal",
+   "about": "Be the heir who slays Ysh of the Many Necks.",
+   "when": {
+    "boss_by_heir": "ysh"
+   },
+   "perk": {
+    "persuasion": 0.01
+   }
+  },
+  {
+   "id": "slayer_hraga",
+   "name": "Slayer of Hraga",
+   "kind": "personal",
+   "about": "Be the heir who slays Hraga the Frost Mother.",
+   "when": {
+    "boss_by_heir": "hraga"
+   },
+   "perk": {
+    "persuasion": 0.01
+   }
+  },
+  {
+   "id": "slayer_sir_caul",
+   "name": "Slayer of Sir Caul",
+   "kind": "personal",
+   "about": "Be the heir who slays Sir Caul, the Drowned Knight.",
+   "when": {
+    "boss_by_heir": "sir_caul"
+   },
+   "perk": {
+    "persuasion": 0.01
+   }
+  },
+  {
+   "id": "slayer_ashmaw",
+   "name": "Slayer of Ashmaw",
+   "kind": "personal",
+   "about": "Be the heir who slays Ashmaw, the Furnace Below.",
+   "when": {
+    "boss_by_heir": "ashmaw"
+   },
+   "perk": {
+    "persuasion": 0.01
+   }
+  },
+  {
    "id": "parent_of_five",
    "name": "Parent of Five",
    "kind": "personal",

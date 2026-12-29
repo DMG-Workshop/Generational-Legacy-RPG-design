@@ -245,9 +245,11 @@ func test_glyphs() -> void:
 								if want == "" and int(f[0]) == x and int(f[1]) == z:
 									want = str(f[2])
 				some += 1 if want != "" else 0
+				if want == "":   # (or a legend's lair, where no landmark is)
+					want = str(GameWorldLegends.glyphs_in(d, Rect2i(x, z, 1, 1)).get(GameWorldGen.tile_key(x, z), ""))
 				bad += 1 if GameWildsSites.glyph_at(d, x, z) != want else 0
 		total += some
-		ok(bad == 0, "seed %d: a landmark's glyph is on the tiles of its footprint (%d of them) and no other (%d differ)" % [sd, some, bad])
+		ok(bad == 0, "seed %d: a landmark's glyph is on the tiles of its footprint (%d of them), a lair's on its ring, and no other (%d differ)" % [sd, some, bad])
 	ok(total > 10, "(there were landmarks to look at: %d tiles)" % total)
 
 
