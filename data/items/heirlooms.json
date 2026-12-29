@@ -13,7 +13,13 @@
     "Crown of the Hollow King": {"persuasion": 0.03},
     "Vaerthax's Scale": {"hunt_xp": 0.03},
     "Heart of Stone": {"raid_cut": 0.06},
-    "Shard of the Unmade": {"hunt_gold": 0.02, "persuasion": 0.02}
+    "Shard of the Unmade": {"hunt_gold": 0.02, "persuasion": 0.02},
+    "Mossback's Shell-Stone": {"raid_cut": 0.04},
+    "Storm-Feather of Skarra": {"hunt_xp": 0.03},
+    "Ninth Fang of Ysh": {"hunt_gold": 0.03},
+    "Crown of Unmelting Ice": {"persuasion": 0.03},
+    "Sir Caul's Drowned Banner": {"raid_cut": 0.05},
+    "Ember of the Furnace Below": {"hunt_gold": 0.02, "hunt_xp": 0.02}
   },
   "effect_names": {"hunt_gold": "gold from hunts", "hunt_xp": "XP from hunts", "persuasion": "better shop prices", "raid_cut": "fewer raids on the house"},
   "text": {

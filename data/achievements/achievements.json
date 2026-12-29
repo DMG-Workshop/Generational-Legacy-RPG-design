@@ -93,10 +93,42 @@
     {
       "id": "legend_all",
       "reward": {"gold": 900, "xp": 80, "items": ["gem:garnet:5", "gem:ruby:4"]},
-      "name": "Every Legend",
-      "about": "Slay all five legends.",
+      "name": "Five Legends Down",
+      "about": "Slay five different legends in one Age.",
       "count": "legends",
       "goal": 5
+    },
+    {
+      "id": "legend_every",
+      "reward": {"gold": 2000, "xp": 150, "items": ["gem:diamond:5", "gem:ruby:5"]},
+      "name": "Every Legend",
+      "about": "Slay all eleven legends of home and the wide world in one Age.",
+      "count": "legends",
+      "goal": 11
+    },
+    {
+      "id": "champion_1",
+      "reward": {"gold": 150, "xp": 30, "items": ["gem:garnet:3"]},
+      "name": "Lair-Breaker",
+      "about": "Slay a minor or lesser legend in its lair.",
+      "count": "champions",
+      "goal": 1
+    },
+    {
+      "id": "champion_10",
+      "reward": {"gold": 600, "xp": 70, "items": ["gem:garnet:4"]},
+      "name": "The Quiet Country",
+      "about": "Slay ten minor or lesser legends.",
+      "count": "champions",
+      "goal": 10
+    },
+    {
+      "id": "champion_30",
+      "reward": {"gold": 1500, "xp": 120, "items": ["gem:diamond:4"]},
+      "name": "Nothing Left to Fear",
+      "about": "Slay thirty minor or lesser legends.",
+      "count": "champions",
+      "goal": 30
     },
     {
       "id": "legend_again",

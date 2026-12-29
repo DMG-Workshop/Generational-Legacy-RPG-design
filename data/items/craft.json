@@ -633,6 +633,12 @@
         }
       ]
     },
+    "mossback": {"materials": [{"material": "ironwood", "chance": 1.0, "min": 2, "max": 3}, {"material": "herb", "chance": 1.0, "min": 3, "max": 5}]},
+    "skarra": {"materials": [{"material": "leather", "chance": 1.0, "min": 2, "max": 3}, {"material": "silver", "chance": 1.0, "min": 2, "max": 3}]},
+    "ysh": {"materials": [{"material": "venom", "chance": 1.0, "min": 2, "max": 3}, {"material": "leather", "chance": 1.0, "min": 2, "max": 4}]},
+    "hraga": {"materials": [{"material": "crystal", "chance": 1.0, "min": 2, "max": 3}, {"material": "silver", "chance": 1.0, "min": 2, "max": 3}]},
+    "sir_caul": {"materials": [{"material": "steel", "chance": 1.0, "min": 2, "max": 4}, {"material": "mithril", "chance": 1.0, "min": 1, "max": 1}]},
+    "ashmaw": {"materials": [{"material": "steel", "chance": 1.0, "min": 2, "max": 3}, {"material": "gold", "chance": 1.0, "min": 2, "max": 3}]},
     "thornhound": {
       "materials": [
         {"material": "leather", "chance": 0.6, "min": 1, "max": 2},

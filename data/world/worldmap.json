@@ -21,7 +21,7 @@
     "here": "The family is at {place}.", "here_far": "{heir} is out in the far lands, away from every town.",
     "heir": "{heir} stands at {x}, {z}.",
     "title": "The world",
-    "legend": "Towns and cities are named for everyone (a house marks a town, a castle a city); other places are named once the family has been there. A triangle is the site of a trial the family has found (green once passed); a hollow one, a trial townsfolk have spoken of. Select a town for its card.",
+    "legend": "Towns and cities are named for everyone (a house marks a town, a castle a city); other places are named once the family has been there. A triangle is the site of a trial the family has found (green once passed); a hollow one, a trial townsfolk have spoken of. Three claw marks are a legend the family has heard of (grey once slain). Select a town for its card.",
     "trial_title": "Trials found",
     "trial_none": "none yet; a trial's site is found by the first step of its way in",
     "trial_line": "{name} ({focus}, {state}) near {x}, {z}",

@@ -36,6 +36,8 @@ var denizens: Array = []           # the creatures of the dungeon the heir is in
 var fight_foes: Array = []         # the dungeon creatures in the fight now on, for after_fight
 var standoff: Dictionary = {}      # the home's guards meeting a raid while the heir is there (GameHomeGuard; runtime only, never saved)
 var farm_seen: Dictionary = {}     # how the farms near the heir looked last (GameFarmland.follow); never saved
+var told_lairs: Dictionary = {}    # the legends' lairs the player has been told of (GameWorldLegends.news); never saved
+var lair_asked := ""               # the lair whose sleeper Use has asked about once: Use again wakes it; never saved
 var told_farms: Dictionary = {}    # the farms whose raiders the player has been told of (GameFarmland.news); never saved
 var fight_site: Dictionary = {}    # the landmark of the wilds whose guards are the fight now on ({} for none), for after_fight (GameWildsFights)
 var told_beset := {}               # the house's caravans whose trouble the heir has heard of, and the herd they last watched (GameTraffic): runtime only
@@ -200,6 +202,9 @@ func place_line() -> String:
 		var held := GameQuestRoad.hint(self)   # a captive a notice asks to be freed
 		if held != "":
 			return held if line == "" else "%s %s" % [line, held]
+		var sleeper := GameWorldLegends.hint(self)   # a legend asleep in its lair
+		if sleeper != "":
+			return sleeper if line == "" else "%s %s" % [line, sleeper]
 		var site := GameWildsSites.hint(d, heir.x, heir.y)
 		if site != "":
 			return site if line == "" else "%s %s" % [line, site]
@@ -980,6 +985,9 @@ func use() -> Dictionary:
 			var gt := GameGates.hint(d, heir.x, heir.y)
 			log.append({"kind": "site", "text": gt})
 			return {"ok": true, "text": gt, "open": "gate", "gate": gate}
+		var sleeper := GameWorldLegends.use(self) if storey() == 0 else {}   # a legend asleep in its lair: asked once, then woken
+		if not sleeper.is_empty():
+			return sleeper
 		var site := GameWildsSites.near(d, heir.x, heir.y) if storey() == 0 else {}
 		if not site.is_empty():
 			var r := GameWildsSites.use(d, site)
@@ -1062,6 +1070,8 @@ func name_at(fx: float, fz: float) -> Dictionary:
 		for lm in GameWildsSites.within(d, fx, fz, reach + 6.0):   # those who live at a ruin or a camp
 			for a in GameWildsFights.dwellers(d, lm, GameDay.hour(d)):
 				consider.call("creature", str(GameCombat.creature_def(str(a["id"])).get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), 0, {"uid": a["uid"], "site": str(lm["id"])})
+		for a in GameWorldLegends.agents(self):   # the legends asleep in their lairs
+			consider.call("creature", str(a["name"]), float(a["x"]), float(a["z"]), 0.8, str(a["id"]), int(a["level"]), {"uid": a["uid"], "site": a["site"]})
 		for a in GameFarmland.agents(self):   # a farm's animals, or the raiders on it
 			consider.call("creature" if str(a["farm"]) == "raider" else "animal", str(GameCombat.creature_def(str(a["id"])).get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), 0, {"uid": a["uid"], "site": a["site"]})
 	for a in GameHomeGuard.raiders(self):   # those come to raid the home, or a town of the house's
@@ -1327,6 +1337,11 @@ func step(ticks: int = 1) -> void:
 			if raid != "":
 				log.append({"kind": "talk", "text": raid})
 				drop_news.append({"text": raid, "kind": "news", "bad": true})
+		if tick % int(GameWorldLegends.setting("note_ticks")) == 0:
+			var lair := GameWorldLegends.news(self)
+			if lair != "":
+				log.append({"kind": "talk", "text": lair})
+				drop_news.append({"text": lair, "kind": "news", "bad": true})
 		_take_drops()
 		_woods_grow()
 		GameCamp.tick(self)   # a camp burns out, or is struck when the heir has walked far from it
@@ -2077,6 +2092,7 @@ func landmark_dwellers() -> Array:
 	var me := heir_point()
 	for lm in GameWildsSites.within(d, me.x, me.y, float(GameWilds.setting("see_range"))):
 		out.append_array(GameWildsFights.dwellers(d, lm, GameDay.hour(d)))
+	out.append_array(GameWorldLegends.agents(self))   # the legends asleep in their lairs
 	out.append_array(GameFarmland.agents(self))   # a farm's animals, or the raiders on it
 	out.append_array(GameTraffic.agents(self))   # the season's herds going by, bandits round the house's caravan
 	return out
@@ -2142,6 +2158,9 @@ func _after_landmark_fight() -> void:
 	route = []
 	if site.has("caravan"):
 		GameTraffic.after_fight(self, site)
+		return
+	if site.has("lair"):
+		GameWorldLegends.after_fight(self, site)
 		return
 	if site.has("farm"):
 		GameFarmland.after_fight(self, site)

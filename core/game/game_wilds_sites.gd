@@ -295,6 +295,7 @@ static func _block_glyphs(d: GameDynasty, bx: int, bz: int) -> Dictionary:
 				var k := _key(x, z)
 				if _foot.has(k):
 					out[k] = str(_foot[k])
+	out.merge(GameWorldLegends.glyphs_in(d, rect), true)   # (a legend's lair, on ground clear of landmarks)
 	out.merge(GameFarmland.glyphs_in(rect))   # (a farm's ground holds no landmark: neither covers the other)
 	var cell := int(GameWilds.setting("cell"))
 	var margin := int(GameWilds.setting("margin"))

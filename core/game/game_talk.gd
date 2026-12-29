@@ -281,6 +281,19 @@ static func reply(d: GameDynasty, who: Dictionary, choice: String, hour: float) 
 				vals["paces"] = int(round(off.length() / 5.0) * 5)
 				said = _variant("trial", _h(base), vals)
 				GameTrials.hear(d, str(tr["id"]), str(who["place"]))
+		"legend":
+			var lg := GameWorldLegends.rumour(d, str(who["place"]), day)
+			if lg.is_empty():
+				said = _variant("legend.none", _h(base), vals)
+			else:
+				var la := GameWorldGen.anchor(str(who["place"]))
+				var lo := Vector2(float(lg["x"]) - float(la.get("x", lg["x"])), float(lg["z"]) - float(la.get("z", lg["z"])))
+				vals["legend"] = str(lg["name"])
+				vals["place"] = str(lg["place"])
+				vals["dir"] = text("dir.%s" % str(data()["directions"][posmod(int(round(rad_to_deg(lo.angle()) / 45.0)), 8)]))
+				vals["paces"] = GameText.num(int(round(lo.length() / 50.0) * 50))
+				said = "%s %s" % [_variant("legend", _h(base), vals), str(lg["clue"])]
+				GameWorldLegends.hear(d, lg)
 		"road":
 			var way := GameFarFolk.way(d, str(who["place"]))
 			said = _variant(str(way["group"]), _h(base), vals.merged(way["vals"]))
@@ -419,7 +432,7 @@ static func validate() -> Array:
 		var ch: Dictionary = dat["choices"][c]
 		if not lines().has(str(ch.get("label", ""))):
 			bad.append("talk.json: the choice '%s' has no label line" % c)
-		if str(ch.get("reply", "")) not in ["rumour", "warn", "wares", "trial", "road"]:
+		if str(ch.get("reply", "")) not in ["rumour", "warn", "wares", "trial", "legend", "road"]:
 			bad.append("talk.json: the choice '%s' has an unknown reply" % c)
 	for jid in dat["conversations"]:
 		if not job_ids.has(str(jid)):
@@ -442,7 +455,7 @@ static func validate() -> Array:
 				groups["call.%s.%s" % [j, when]] = true
 	for m in GameVillagers.data()["monsters"]:
 		groups["creature.%s" % m["creature"]] = true
-	for g in ["asleep", "gate.call", "gate.call_plain", "rumour", "rumour.none", "warn", "warn.none", "trial", "trial.none", "house.built", "house.none", "size.small", "size.large", "size.heir_tall", "size.heir_short"]:
+	for g in ["asleep", "gate.call", "gate.call_plain", "rumour", "rumour.none", "warn", "warn.none", "trial", "trial.none", "legend", "legend.none", "house.built", "house.none", "size.small", "size.large", "size.heir_tall", "size.heir_short"]:
 		groups[g] = true
 	for g in GameFarFolk.groups():
 		groups[g] = true
@@ -462,9 +475,9 @@ static func validate() -> Array:
 		singles["gate.name.%s" % sd] = true
 	for dn in dat["directions"]:
 		singles["dir.%s" % dn] = true
-	for k in ["choice.news", "choice.fear", "choice.wares", "choice.trials", "choice.roads", "road.marked", "choice.bye", "hint.talk", "format.say", "format.call", "wares.forge", "wares.temple", "wares.store", "wares.tavern", "wares.black_market"]:
+	for k in ["choice.news", "choice.fear", "choice.wares", "choice.trials", "choice.legends", "choice.roads", "road.marked", "choice.bye", "hint.talk", "format.say", "format.call", "wares.forge", "wares.temple", "wares.store", "wares.tavern", "wares.black_market"]:
 		singles[k] = true
-	var known := ["heir", "house", "town", "faction", "gate", "dest", "creature", "dir", "paces", "job", "text", "trial", "master", "place"]
+	var known := ["heir", "house", "town", "faction", "gate", "dest", "creature", "dir", "paces", "job", "text", "trial", "master", "place", "legend"]
 	_lines = {}
 	for k in lines():
 		var key := str(k)

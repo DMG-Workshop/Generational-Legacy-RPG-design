@@ -392,6 +392,8 @@ class MapCanvas extends Control:
 			if v.zoom >= 2.0:
 				draw_string_outline(font, gp + Vector2(gq * 1.4, -gq), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, ink)
 				draw_string(font, gp + Vector2(gq * 1.4, -gq), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GateArt.icon_color(str(m["mode"])))
+		for m in GameWorldLegends.markers(d):   # the legends the family has heard of
+			_beast(m, v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size), mpx, font, ink, v.zoom >= 2.0 or not v.is_home())
 		for m in GameTraffic.markers(d):   # the house's caravans, where they are today
 			_wagon(m, v.tile_px(Vector2i(int(m["x"]), int(m["z"])), size), mpx, ink)
 		if GameTravel.has_pin(d):
@@ -527,6 +529,22 @@ class MapCanvas extends Control:
 
 	## The 2.5D map: the relief model's picture with its billboards, and over it the names, the selection and the marks that have no
 	## billboard (trials, waygates, the family's pins, the selected spot, the goal), each at the ground it stands on.
+	## A legend the family has heard of (GameWorldLegends): three claw marks on a dark disc, gold for a major one, grey once slain, and its name.
+	func _beast(m: Dictionary, at: Vector2, mpx: float, font: Font, ink: Color, named: bool) -> void:
+		if not _near_screen(at):
+			return
+		var major := str(m["rank"]) == "major"
+		var r := maxf(7.0, mpx * (1.0 if major else 0.8))
+		var col := Color(0.6, 0.6, 0.62) if bool(m["slain"]) else (Color(1.0, 0.78, 0.3) if major else Color(0.95, 0.45, 0.35))
+		draw_circle(at, r + 1.5, col)
+		draw_circle(at, r, ink)
+		for i in 3:
+			var x := (float(i) - 1.0) * r * 0.5
+			draw_line(at + Vector2(x + r * 0.22, -r * 0.6), at + Vector2(x - r * 0.22, r * 0.6), col, maxf(1.5, r * 0.18))
+		if named:
+			draw_string_outline(font, at + Vector2(r + 4.0, 4.0), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, ink)
+			draw_string(font, at + Vector2(r + 4.0, 4.0), str(m["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
+
 	## One of the house's caravans: its wagon on a dark ring, a red one while bandits hold it.
 	func _wagon(m: Dictionary, at: Vector2, mpx: float, ink: Color) -> void:
 		if not _near_screen(at):
@@ -587,6 +605,8 @@ class MapCanvas extends Control:
 			draw_rect(Rect2(gp - Vector2(gq - 1.0, gq - 1.0), Vector2(gq - 1.0, gq - 1.0) * 2.0), GateArt.icon_color(str(m["mode"])))
 			if str(m["id"]) == panel.selected_gate:
 				draw_arc(gp, gq * 2.0, 0.0, TAU, 28, Kit.ACCENT, 3.0)
+		for m in GameWorldLegends.markers(d):   # the legends the family has heard of
+			_beast(m, _tile(Vector2i(int(m["x"]), int(m["z"]))), mpx, font, ink, false)
 		for m in GameTraffic.markers(d):   # the house's caravans, where they are today
 			_wagon(m, _tile(Vector2i(int(m["x"]), int(m["z"]))), mpx, ink)
 		for m in GameMapPins.markers(d):
@@ -782,6 +802,7 @@ func _ready() -> void:
 	for line in [
 		[GameWilds.text("map_title") + ": " + ", ".join(GameWorldMap.landmark_lines(dynasty, 6)), "Landmarks"],
 		[GameWorldMap.text("trial_title") + ": " + ", ".join(GameWorldMap.trial_lines(dynasty, 4)), "Trials"],
+		[GameWorldLegends.text("map_title") + ": " + ", ".join(GameWorldLegends.map_lines(dynasty)), "Legends"],
 		[GameWorldMap.text("legend"), "Legend"],
 	]:
 		var l := Kit.label(str(line[0]), 13, Kit.dim() if line[1] == "Legend" else Kit.TEXT)

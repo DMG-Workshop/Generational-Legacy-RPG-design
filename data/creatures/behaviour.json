@@ -292,6 +292,32 @@
       "predator",
       "berserk"
     ],
+    "mossback": [
+      "territorial",
+      "lumbering"
+    ],
+    "skarra": [
+      "flier",
+      "predator",
+      "territorial"
+    ],
+    "ysh": [
+      "predator",
+      "territorial"
+    ],
+    "hraga": [
+      "territorial",
+      "berserk"
+    ],
+    "sir_caul": [
+      "guardian",
+      "nocturnal"
+    ],
+    "ashmaw": [
+      "territorial",
+      "lumbering",
+      "berserk"
+    ],
     "sheep": [
       "docile",
       "skittish",
