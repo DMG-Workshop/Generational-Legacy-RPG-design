@@ -155,3 +155,8 @@ the same creatures, ways and harbours as when done in one go.
 It was drawn at half the window's 1280-wide layout whatever the screen (261 x 261 stretched 4 times at 2560 x 1440), from columns of 8 tiles. It is
 drawn now for the screen's own pixels (`worldmap3d.json` `real_pixels`; a phone's at `phone_pixels`), and once open its model is made again at twice the
 detail (`fine_split`) by the workers, a few pieces a frame, and kept for the next time. A phone keeps the first model.
+
+## The underworld
+
+Headless, seed 21, walking 617 tiles from the miners' stair through several caverns: coming down 27 ms of rules and about 100 ms for the first two frames (25 blocks of ground), a step's rules 0.3 ms (worst 5.9, a new row of blocks), the screen's own work a frame
+1.6 ms in 2.5D and 1.5 ms from above (99 of 100 under 12 ms, worst 23). At most 25 blocks are drawn and kept. The open world is the same as before within the noise of four runs each: opening 2.4 s before and after, a walking frame 28 to 42 ms before and 29 to 34 ms after.
