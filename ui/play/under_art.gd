@@ -17,7 +17,7 @@ static var _texture: ImageTexture = null
 static var _rects: Dictionary = {}     # picture -> Rect2 in the texture (pixels)
 static var _corners: Dictionary = {}   # Vector2i block -> the light at its tiles' corners
 static var _corners_of := ""
-static var _maps: Dictionary = {}      # band -> {of, image, done: {block: true}}
+static var _maps: Dictionary = {}      # band -> {of, image, done: [the blocks drawn, in the order they were seen]}
 
 
 static func data() -> Dictionary:
@@ -216,6 +216,11 @@ static func house_part(houses: Array, x: int) -> String:
 	return "wall"
 
 
+## A part of a building ("wall", "door", "window", "roof") as a land builds: the dwarves' stone, or what the land's `house` names.
+static func house_pic(kind: String, part: String) -> String:
+	return "%s_%s" % [str(Land.land(Land.land_of(kind)).get("house", "house")), part]
+
+
 # ---------------------------------------------------------------- the light
 
 ## The light of what glows and of the land itself at the corners of a block's tiles: (block + 1) x (block + 1) colours, row by row.
@@ -275,7 +280,7 @@ static func _light(sv: int, band: String, b: Vector2i) -> PackedColorArray:
 					continue
 				var g: Array
 				if kind.begins_with("ub_house"):
-					g = glow_of("house_door") if house_part(lay["houses"].filter(func(h): return (h as Rect2i).has_point(t) and (h as Rect2i).end.y - 1 == t.y), t.x) == "door" else []
+					g = glow_of(house_pic(kind, "door")) if house_part(lay["houses"].filter(func(h): return (h as Rect2i).has_point(t) and (h as Rect2i).end.y - 1 == t.y), t.x) == "door" else []
 				elif liquids.has(Land.thing_of(kind)):
 					g = liquids[Land.thing_of(kind)].get("glow", [])
 				else:
@@ -345,19 +350,19 @@ static func bright(col: Color, pic: String) -> Color:
 # ---------------------------------------------------------------- the map
 
 ## A band as the house knows it: a pixel a tile, only the blocks it has walked near. Made as they are found, and kept.
+## `seen` only grows at its end, so the picture goes on where it stopped as long as what it shows is the beginning of `seen`; for anything else
+## (another save of the same family) it starts anew.
 static func map_image(d: GameDynasty, band: String) -> Image:
 	var of := "%d|%s" % [d.seed_value, d.dynasty_name]
 	var sz := Land.size(band)
 	var seen: Array = d.under.get("seen", {}).get(band, [])
 	var m: Dictionary = _maps.get(band, {})
-	if m.is_empty() or str(m["of"]) != of or (m["done"] as Dictionary).size() > seen.size():
-		m = {"of": of, "image": Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8), "done": {}}
+	if m.is_empty() or str(m["of"]) != of or seen.slice(0, (m["done"] as Array).size()) != m["done"]:
+		m = {"of": of, "image": Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8), "done": []}
 		_maps[band] = m
 	var across := GameUnderworld._across(band)
-	for n in seen:
-		if m["done"].has(n):
-			continue
-		m["done"][n] = true
+	for n in seen.slice((m["done"] as Array).size()):
+		m["done"].append(n)
 		var cells := Land.block_cells(d.seed_value, band, Vector2i(int(n) % across, int(n) / across))
 		for k in cells:
 			var t := GameInterior._parse(k)
@@ -397,7 +402,7 @@ static func map_marks(d: GameDynasty, band: String) -> Array:
 	return out
 
 
-const MARK_COLORS := {"way": Color(0.82, 0.56, 1.0), "folk": Color(1.0, 0.82, 0.36), "mark": Color(0.45, 0.8, 1.0)}
+const MARK_COLORS := {"errand": Color(1.0, 1.0, 1.0), "way": Color(0.82, 0.56, 1.0), "folk": Color(1.0, 0.82, 0.36), "mark": Color(0.45, 0.8, 1.0)}
 
 
 static func validate() -> Array:
@@ -421,6 +426,9 @@ static func validate() -> Array:
 		return bad
 	var need: Array = ["house_wall", "house_door", "house_window", "house_roof"]
 	var world := Land.data()
+	for l in world["lands"]:
+		if world["lands"][l].has("house"):
+			need.append_array(["wall", "door", "window", "roof"].map(func(p): return "%s_%s" % [world["lands"][l]["house"], p]))
 	for w in world["ways"]:
 		need.append("way_" + str(w))
 	for group in ["finds", "landmarks", "things"]:

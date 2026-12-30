@@ -175,7 +175,7 @@ func _make(b: Vector2i) -> void:
 				held.append(t)
 				faces["wall"] += 1
 			elif thing == "house":
-				_house(st, t, lay, lit)
+				_house(st, t, lay, lit, kind)
 				held.append(t)
 			else:
 				var flat := UnderArt.uv(UnderArt.ground_of(kind, t.x, t.y))
@@ -238,21 +238,21 @@ func _sides(st: SurfaceTool, t: Vector2i, s: Vector2i, low: float, h: float, r: 
 		y0 = y1
 
 
-## A tile of a dwarf's house: walls with windows, a door in the middle of the south side, a flat roof.
-func _house(st: SurfaceTool, t: Vector2i, lay: Dictionary, lit: Array) -> void:
+## A tile of a house, as its land builds (UnderArt.house_pic): walls with windows, a door in the middle of the south side, a flat roof.
+func _house(st: SurfaceTool, t: Vector2i, lay: Dictionary, lit: Array, kind: String) -> void:
 	var h := float(UnderArt.setting("house_tiles"))
 	var of: Array = (lay["houses"] as Array).filter(func(r): return (r as Rect2i).has_point(t))
 	var x := float(t.x)
 	var z := float(t.y)
-	_quad(st, [Vector3(x, h, z), Vector3(x + 1, h, z), Vector3(x + 1, h, z + 1), Vector3(x, h, z + 1)], UnderArt.uv("house_roof"), lit, 0.9)
+	_quad(st, [Vector3(x, h, z), Vector3(x + 1, h, z), Vector3(x + 1, h, z + 1), Vector3(x, h, z + 1)], UnderArt.uv(UnderArt.house_pic(kind, "roof")), lit, 0.9)
 	for s in SIDES:
 		if of.is_empty() or (of[0] as Rect2i).has_point(t + s):
 			continue
 		var part := UnderArt.house_part(of, t.x) if s.y != 0 else "window"
 		if s.y < 0 and part == "door":
 			part = "wall"
-		_sides(st, t, s, 0.0, 1.0, UnderArt.uv("house_" + part), [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE] if part != "wall" else lit)
-		_sides(st, t, s, 1.0, h, UnderArt.uv("house_wall"), lit)
+		_sides(st, t, s, 0.0, 1.0, UnderArt.uv(UnderArt.house_pic(kind, part)), [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE] if part != "wall" else lit)
+		_sides(st, t, s, 1.0, h, UnderArt.uv(UnderArt.house_pic(kind, "wall")), lit)
 	solids[t] = [Vector3(0.0, h, 0.0)]
 	faces["wall"] += 1
 

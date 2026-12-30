@@ -143,9 +143,9 @@ func test_every_place_reached() -> void:
 				lands[band][str(c["land"])] = true
 				if not got.has(Vector2i(c["c"])):
 					missed.append([sv, band, "cavern", c["name"]])
-			var need: Array = [["way", "shaft"], ["way", "stair"], ["way", "lift"], ["way", "down"], ["thing", "camp_fire"]] if band == "underground" else [["way", "up"], ["boss", "blind_wyrm"], ["thing", "wyrm_hoard"]]
+			var need: Array = [["way", "shaft"], ["way", "stair"], ["way", "lift"], ["way", "down"], ["thing", "camp_fire"]] if band == "underground" else [["way", "up"], ["boss", "blind_wyrm"], ["thing", "wyrm_hoard"], ["thing", "listening_glass"]]
 			for w in U.data()["folk"]:
-				if band == "underground":
+				if band == ("deep" if str(w).begins_with("still") else "underground"):   # (the people of the second hold live in the Deep)
 					need.append(["folk", w])
 			for m in U.data()["landmarks"]:
 				var codes: Array = (lay["caverns"] as Array).map(func(c): return str(c["code"]))
@@ -171,7 +171,7 @@ func test_ground_is_the_same() -> void:
 	var a := _all_cells(5, "deep")
 	L.reset()
 	var b := {}
-	for z in range(9, -1, -1):   # (the other way round, from nothing)
+	for z in range(ceili(float(L.size("deep").y) / 16.0) - 1, -1, -1):   # (the other way round, from nothing)
 		for x in range(12, -1, -1):
 			b.merge(L.block_cells(5, "deep", Vector2i(x, z)))
 	ok(a.size() == b.size() and a.keys().all(func(k): return a[k] == b.get(k)), "the ground does not depend on the order it is loaded in")
@@ -495,11 +495,15 @@ func test_errands() -> void:
 	var d := _fresh(25)
 	var s := _below(d)
 	for who in U.data()["folk"]:
+		if str(who).begins_with("still") and U.band(s) != "deep":
+			U.arrive_by(s, "deep", "up")
 		_put(s, "folk", who)
 		var r := s.use()
 		ok(bool(r["ok"]) and str(r.get("folk", "")) == who and str(r["text"]).length() > 12, "%s speaks: %s" % [who, r["text"]])
 	for id in U.data()["errands"]:
 		var e: Dictionary = GameUnderFolk.errand(id)
+		if e.has("steps"):   # (tests/test_game_under_tales.gd)
+			continue
 		var who := ""
 		for f in U.data()["folk"]:
 			if id in GameUnderFolk.def(f).get("errands", []):
@@ -559,15 +563,18 @@ func test_save_is_clean() -> void:
 		ok(U.load_state(bad).is_empty(), "a damaged record is dropped: %s" % str(bad))
 	var full := {"seen": {}, "found": [], "marks": {}, "errands": {}}
 	for band in L.bands():
-		full["seen"][band] = range(130)
-		for i in 12:
+		full["seen"][band] = range(ceili(L.size(band).x / 16.0) * ceili(L.size(band).y / 16.0))
+		for i in L.layout(27, band)["caverns"].size():
 			full["found"].append("c:%s:%d" % [band, i])
 		for s in L.layout(27, band)["spots"]:
 			if str(s["kind"]) in ["node", "post"]:
 				full["marks"][U.mark_key("k", band, str(s["key"]))] = 12.5
 	for id in U.data()["errands"]:
 		full["errands"][id] = {"state": "done", "progress": 1}
+		if GameUnderFolk.errand(id).has("steps"):
+			full["errands"][id]["pick"] = GameUnderFolk.errand(id)["endings"].keys()[-1]
 	ok(U.load_state(full)["marks"].size() == full["marks"].size(), "every mark there can be is kept")
+	ok(U.load_state(full)["found"].size() == full["found"].size() and U.load_state(full)["seen"]["deep"].size() == full["seen"]["deep"].size(), "and every cavern and block, those of the added ground too")
 	var size := JSON.stringify(full).length()
 	ok(size < 9000, "with everything seen, found, killed and done the record is %d letters" % size)
 	print("  the largest record: %d letters of a save" % size)

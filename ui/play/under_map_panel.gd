@@ -24,6 +24,9 @@ class Picture extends Control:
 		var font := get_theme_default_font()
 		for m in UnderArt.map_marks(d, panel.band):
 			_dot((Vector2(m["at"]) + Vector2(0.5, 0.5)) * px, UnderArt.MARK_COLORS[m["kind"]], 4.0)
+		for m in GameUnderTales.marks(d, panel.band):   # where the errands under way lead
+			draw_arc((Vector2(m["at"]) + Vector2(0.5, 0.5)) * px, 9.0, 0.0, TAU, 24, Color(0.03, 0.025, 0.05), 5.0)
+			draw_arc((Vector2(m["at"]) + Vector2(0.5, 0.5)) * px, 9.0, 0.0, TAU, 24, UnderArt.MARK_COLORS["errand"], 2.5)
 		var taken: Array = []
 		for c in GameUnderLand.layout(d.seed_value, panel.band)["caverns"]:
 			if not GameUnderworld.found(d, "c:%s:%d" % [panel.band, int(c["i"])]):
@@ -89,7 +92,10 @@ func _build() -> void:
 	pic.mouse_filter = Control.MOUSE_FILTER_PASS
 	pic.focus_mode = Control.FOCUS_NONE
 	_scroll.add_child(pic)
-	_line(GameUnderworld.text("map_key"), 13, Kit.dim())
+	var asked := GameUnderTales.taken(dynasty)
+	_line(GameUnderworld.text("map_key") + ("" if asked.is_empty() else " " + GameUnderworld.text("map_key_errand")), 13, Kit.dim())
+	if not asked.is_empty():
+		_line("\n".join(asked.slice(0, 3).map(func(id): return GameUnderTales.line(dynasty, str(id)))), 14, Kit.TEXT)
 	_look.call_deferred()
 
 

@@ -591,7 +591,7 @@ func _travel_windows() -> void:
 	await _open("airship_panel.gd", {"sandbox": sb, "town": "kingshold"})
 	await _open("boat_panel.gd", {"sandbox": sb})
 	await _open("farm_panel.gd", {"farm": GameFarmland.make_id("hearthmere", "crops")}, "a farm")
-	for who in ["hold_warden", "hold_trader", "camp_keeper"]:
+	for who in ["hold_warden", "hold_trader", "camp_keeper", "still_speaker", "still_trader"]:
 		await _open("under_panel.gd", {"folk": who}, "somebody of the underworld: " + who)
 	var below := GameSandbox.start(d)
 	GameUnderworld.set_down(below, "underground", GameUnderLand.spot(d.seed_value, "underground", "way", "stair")["at"])

@@ -8,7 +8,7 @@
 ##
 ## Saved in `GameDynasty.under`, written only once the heir has been below: {at: {band, x, z, gen, place, ox, oz} (where they stand; only while
 ## below), seen: {band: [blocks]}, found: [caverns "c:band:n", landmarks "m:id", "hold"], marks: {"k:"/"g:" + band + ":" + key: year} (the killed
-## and the gathered, let go once they are back), errands: {id: {state, progress}}}. Every list is bounded by the plan of the two bands.
+## and the gathered, let go once they are back), errands: {id: {state, progress, step?, pick?}}}. Every list is bounded by the plan of the two bands.
 ## Walking pays its days by distance as on the open world's ground (GameSandbox._pay_step). All dice are hashes of the seed, never the
 ## dynasty's; the autopilot never comes here.
 class_name GameUnderworld
@@ -151,13 +151,13 @@ static func _whole(v: Variant) -> bool:
 
 static func _known_id(id: String) -> bool:
 	var p := id.split(":")
-	if id in ["hold", "boss"]:
+	if id in ["hold", "still", "boss"]:
 		return true
 	if p.size() == 2 and p[0] == "m":
 		return data()["landmarks"].has(p[1])
 	if p.size() == 3 and p[0] == "c" and p[1] in GameUnderLand.bands() and p[2].is_valid_int():
 		var b: Dictionary = data()["bands"][p[1]]
-		return int(p[2]) >= 0 and int(p[2]) < int(b["cols"]) * int(b["rows"])
+		return int(p[2]) >= 0 and int(p[2]) < int(b["cols"]) * int(b["rows"]) + (0 if GameUnderAnnex.of(p[1]).is_empty() else 1)
 	return false
 
 
@@ -398,6 +398,8 @@ static func note(sb: GameSandbox) -> void:
 		d._say(line)
 		if str(c["settled"]) == "hold":
 			GameUnderFolk.meet_hold(sb)
+		elif str(c["settled"]) == "still":
+			GameUnderTales.meet(sb)
 
 
 ## The window of the ground as one GamePath can search, and a walk to a tile of it (GameSandbox.set_route).
@@ -459,6 +461,8 @@ static func usable(sb: GameSandbox) -> Dictionary:
 static func status_line(sb: GameSandbox) -> String:
 	var line := text("place", {"place": str(cavern(sb)["name"]), "band": band_name(band(sb))})
 	var h := hint(sb)
+	if h == "":
+		h = GameUnderTales.hint(sb)   # (nothing to use here: where an errand leads)
 	return line if h == "" else line + " " + h
 
 
@@ -488,6 +492,8 @@ static func hint(sb: GameSandbox) -> String:
 			return text("hint_mark", {"name": str(data()["landmarks"][id]["name"])})
 	if id == "camp_fire":
 		return text("hint_fire")
+	if id == "listening_glass":
+		return text("hint_glass")
 	return text("hint_hoard" if hoard_open(d) else ("hoard_empty" if marked(d, "g", "deep", id) else "hint_hoard_guarded"))
 
 
@@ -547,6 +553,8 @@ static func gold_of(d: GameDynasty, n: float) -> int:
 
 static func _take(d: GameDynasty, b: String, s: Dictionary) -> Dictionary:
 	var id := str(s["id"])
+	if id == "listening_glass":
+		return {"ok": true, "lines": [GameUnderTales.listen(d)]}
 	if id == "camp_fire":
 		return {"ok": true, "lines": d.rest_for(float(setting("rest_years"))).map(func(m): return str(m))}
 	if str(s["kind"]) == "mark":
@@ -588,7 +596,7 @@ static func _look(d: GameDynasty, id: String) -> Dictionary:
 	var m: Dictionary = data()["landmarks"][id]
 	var vals := {"h": d.heir.name, "name": str(m["name"]), "text": str(m["text"])}
 	if not find(d, "m:" + id):
-		return {"ok": true, "lines": [text("mark_again", {"name": str(m["name"]).left(1).to_upper() + str(m["name"]).substr(1), "text": str(m["text"])})]}
+		return {"ok": true, "lines": [text("mark_again", {"name": str(m["name"]).left(1).to_upper() + str(m["name"]).substr(1), "text": str(m["text"])})] + GameUnderTales.on_look(d, id)}
 	var lines: Array = [text("mark_first", vals)]
 	d._say(lines[0])
 	var parts: Array = []
@@ -607,6 +615,7 @@ static func _look(d: GameDynasty, id: String) -> Dictionary:
 	if m.has("item_boost"):
 		lines.append(GameLoot._give(d, GameLoot.roll_item(_dice(d, [id]), d.gen, float(m["item_boost"]) * GameSubclass.perk(d.heir, "rarity_mult"))))
 	lines.append_array(GameUnderFolk.on_find(d, id))
+	lines.append_array(GameUnderTales.on_look(d, id))
 	return {"ok": true, "lines": lines}
 
 

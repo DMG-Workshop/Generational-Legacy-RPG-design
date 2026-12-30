@@ -1,0 +1,150 @@
+{
+ "note": "The second hold of the underworld, Stillglass, and the errands of several steps (core/game/game_under_annex.gd its ground, game_under_tales.gd the errands, the two holds' bond, the trade and the haul road; checked by tools/check_data.gd). GameUnderLand.data() lays this file over underworld.json group by group: a new entry joins, one that is there already gains what is said here. `annex`: a cavern (`code` in `caverns`) added south of a band, `tall` tiles, never joined to those of `not_from`. An errand with `steps` is done step by step. Kinds of step: `speak` (with `who`), `carry` (`item` to `who`), `bring` (`count` of `material` from the stores to `who`), `kill` (`count` of `targets`), `go` (to the landmark `mark`). `say` what is said or seen when it is done. One step with a person may have `choices`; `endings` are named after them (one ending: \"end\"), each with its `thanks` and what it changes: gold, xp, `standing` with Karak Ostrum, `still` with Stillglass, `bond` between the two. A step with `if` is only for that choice. `after_any`: one of these errands must be done first.",
+ "annex": {
+  "deep": {"code": "G", "tall": 48, "radius": [16.5, 18.5], "not_from": ["B", "R", "L"]}
+ },
+ "caverns": {
+  "G": {"land": "still", "name": "Stillglass", "quiet": true, "settled": "still", "houses": {"n": 8, "size": [3, 3], "hall": [7, 4]},
+   "spots": [{"kind": "folk", "id": "still_speaker"}, {"kind": "folk", "id": "still_trader"}, {"kind": "folk", "id": "still_keeper"}, {"kind": "folk", "id": "still_blower"}, {"kind": "folk", "id": "still_listener"}, {"kind": "folk", "id": "still_smith"}, {"kind": "thing", "id": "listening_glass"}]}
+ },
+ "lands": {
+  "still": {
+   "name": "The quiet hold", "about": "Houses of green glass stand in a ring. Nobody here speaks above a whisper, and every step is soft.", "danger": 1.0, "floor": 1, "glow": 0.6, "glow_color": [0.42, 1.0, 0.82],
+   "ground": [0.24, 0.35, 0.36], "rock": [0.11, 0.18, 0.22], "names": ["Stillglass"], "house": "glass",
+   "scatter": [{"thing": "glass_lamp", "rate": 0.028, "clump": 0.0}, {"thing": "small_crystals", "rate": 0.03, "clump": 0.55}], "posts": [0, 0], "foes": [], "nodes": [0, 0], "finds": []
+  }
+ },
+ "things": {
+  "listening_glass": {"name": "the Listening Glass", "look": "listening_glass", "color": [0.5, 1.0, 0.85]}
+ },
+ "folk": {
+  "hold_keeper": {"errands": ["lamp_glass"]},
+  "camp_guard": {"errands": ["camp_lost"]},
+  "still_speaker": {"name": "Speaker Ilvi", "race": "gnome", "class": "cleric", "color": "#3f9a8a", "line": "Softly, please. What lies at the root has no eyes, but it has ears.", "errands": ["long_quarrel"], "wait": "Softly, please. Hask has a letter to send, and Old Hodd in Karak Ostrum wants glass. Help one of them, and then we shall talk."},
+  "still_trader": {"name": "Quib Threepenny", "race": "gnome", "class": "rogue", "color": "#8a6ab0", "line": "Look with your eyes first, then your hands. Glass remembers hands.", "does": "wares"},
+  "still_keeper": {"name": "Nan Tuppet", "race": "gnome", "class": "cleric", "color": "#b0875a", "line": "Felt slippers by the door, soup on the coals. Snore, and I shall wake you.", "does": "rest", "fee": 10},
+  "still_blower": {"name": "Orlo Clearbreath", "race": "gnome", "class": "mage", "color": "#4a8ab8", "line": "A hammer hits a thing until it gives in. Breath only asks it."},
+  "still_listener": {"name": "Miri of the Glass", "race": "gnome", "class": "mage", "color": "#5fae7a", "line": "When the big glass shivers, something down there has turned over.", "errands": ["quiet_places"]},
+  "still_smith": {"name": "Hask", "race": "dwarf", "class": "warrior", "color": "#7a6a5a", "line": "A dwarf among gnomes. I came to mend one hinge, and that was thirty years ago.", "errands": ["letter_home"]}
+ },
+ "errands": {
+  "letter_home": {
+   "name": "A Letter Home", "gold": 240, "xp": 200,
+   "ask": "My sister Svala works the forge in Karak Ostrum. I left without a word to her. Would you carry her a letter?",
+   "steps": [
+    {"kind": "carry", "item": "Hask's letter", "who": "hold_smith", "say": "Thirty years, and he writes four lines! Tell me true, is he well down there?",
+     "choices": [
+      {"id": "stay", "label": "Tell her: he has a good life there", "note": "She will leave him in peace.", "say": "Then I am glad. But no gift goes out of this forge without iron in it."},
+      {"id": "home", "label": "Tell her: he misses the sound of hammers", "note": "She will ask him to come home.", "say": "Ha! I knew it. But no gift goes out of this forge without iron in it."}]},
+    {"kind": "bring", "material": "iron_ore", "count": 4, "who": "hold_smith", "say": "There. A good small hammer, and my answer wrapped round the handle."},
+    {"kind": "carry", "item": "Svala's hammer", "who": "still_smith"}],
+   "endings": {
+    "stay": {"thanks": "She says she is proud of me. I did not know how much I wanted that. I shall write every winter.", "standing": 5, "still": 20, "bond": 15},
+    "home": {"thanks": "My old place at the forge, any time I like. I shall go up and see her, and come back with news.", "standing": 15, "still": 10, "bond": 20}}
+  },
+  "lamp_glass": {
+   "name": "Glass for the Lamps", "gold": 300, "xp": 230,
+   "ask": "Half the lamps in this hall are cracked. In the Deep live a folk who blow glass that never cracks. They do not talk to us. They may talk to you.",
+   "steps": [
+    {"kind": "speak", "who": "still_blower", "say": "Old Hodd asks us? After all these years? Bring me clear crystal, then, and I will blow his lamps."},
+    {"kind": "bring", "material": "crystal", "count": 5, "who": "still_blower", "say": "Hold your breath a moment. Glass does not like a draught. There: twelve lamps. Carry them as you would eggs."},
+    {"kind": "carry", "item": "the crate of lamps", "who": "hold_keeper"}],
+   "endings": {
+    "end": {"thanks": "Not one of them cracked! Look at that light. I had forgotten what colour my own floor is.", "standing": 10, "still": 15, "bond": 15}}
+  },
+  "camp_lost": {
+   "name": "The Lamp That Went Out", "gold": 240, "xp": 190,
+   "ask": "One of ours, Tam Reed, went to fill the lamps at the Miners' Wall and never came back. Go and see what happened. Please.",
+   "steps": [
+    {"kind": "go", "mark": "miners_wall", "say": "Tam's pack lies under the wall. A trail of lamp oil leads off into the dark, and claw marks follow it."},
+    {"kind": "kill", "targets": ["cave_lurker", "gloom_bat", "plague_rat", "goblin", "spore_shambler"], "count": 3, "say": "Among the bones where it fed lies a small lamp, bent and cold. The name on it is Tam Reed."},
+    {"kind": "carry", "item": "Tam's lamp", "who": "camp_keeper",
+     "choices": [
+      {"id": "truth", "label": "Tell the camp the truth", "note": "They will mourn Tam, and be more careful."},
+      {"id": "sun", "label": "Say that Tam went up to see the sun", "note": "They will be happier, and none the wiser."}]}],
+   "endings": {
+    "truth": {"thanks": "Thank you for not making it pretty. We will cut the name in the Wall with the others, and nobody walks alone from now on.", "xp": 240},
+    "sun": {"thanks": "The sun. Yes, Tam always talked of the sun. The lamp stays by the fire, then, for when Tam comes back. The camp made up a purse for you.", "gold": 300}}
+  },
+  "quiet_places": {
+   "name": "Ears in the Deep", "gold": 460, "xp": 400,
+   "ask": "The Listening Glass hears this hall and no more. Set a bead of it at three old places, and it will hear the whole Deep.",
+   "steps": [
+    {"kind": "go", "mark": "black_mirror", "say": "The bead sticks to the black stone as if it had always been there. In the mirror it is not there yet."},
+    {"kind": "go", "mark": "singing_spire", "say": "The bead takes up the spire's low note and does not let it go."},
+    {"kind": "go", "mark": "heart_knot", "say": "The bead grows warm in the knot, and beats, slowly, like something asleep."},
+    {"kind": "speak", "who": "still_listener"}],
+   "endings": {
+    "end": {"thanks": "Listen! Claws, water, a long slow breath. Now the Glass can tell you what is waiting out there. Ask it whenever you like.", "still": 20, "bond": 5}}
+  },
+  "long_quarrel": {
+   "name": "The Long Quarrel", "gold": 850, "xp": 650, "after_any": ["letter_home", "lamp_glass"],
+   "ask": "In my grandmother's time the great hammer of Karak Ostrum woke what lies at the root, and a third of this hall fell in. We have not spoken since. I am tired of it. Will you speak for us?",
+   "steps": [
+    {"kind": "carry", "item": "Ilvi's words", "who": "hold_elder", "say": "So they still live. Our books say that the great hammer was broken before that day. I would like to believe them. Go to the Cold Forge, and see for us both."},
+    {"kind": "go", "mark": "cold_forge", "say": "Under the cold anvil lies the head of a great hammer, split in two. Dwarf runes are cut in it: STRUCK ONCE TOO OFTEN. So the dwarves knew."},
+    {"kind": "carry", "item": "the split rune", "who": "hold_elder", "say": "Our own runes. Then it was our hammer, and we hid it. What do you say we should do?",
+     "choices": [
+      {"id": "peace", "label": "Say that both folk have lost enough", "note": "The holds make peace and open the haul road between them. The house is paid as agreed.", "say": "Then we will open the old haul road, and go down and say it to their faces."},
+      {"id": "blame", "label": "Say that Karak Ostrum must pay for it", "note": "Stillglass gets its due and pays the house well for it. The road stays shut.", "say": "Hard, but fair. They shall have their gold. Do not ask us to drink with them."}]},
+    {"kind": "kill", "targets": ["deep_hound", "cave_lurker", "ember_salamander", "fire_imp", "stone_golem", "shard_crawler"], "count": 4, "if": "peace", "say": "The old haul road is clear. Now it wants a chain."},
+    {"kind": "bring", "material": "iron_ore", "count": 8, "who": "hold_warden", "if": "peace", "say": "Good iron. The chain will hold a cart, a dwarf and a barrel. Go and tell them that we are coming, and that we will take our boots off."},
+    {"kind": "speak", "who": "still_speaker"}],
+   "endings": {
+    "peace": {"thanks": "I can hear the chain running. They are singing on the cart, very quietly. Nobody has done that for us in a hundred years.", "standing": 20, "still": 30, "bond": 50},
+    "blame": {"thanks": "So they own it at last. We will build the fallen houses again with their gold, and this part of it is yours.", "gold": 1000, "xp": 500, "standing": 0, "still": 45, "bond": -30}}
+  }
+ },
+ "roads": {
+  "haul": {"name": "the haul road", "ends": ["hold_warden", "still_speaker"], "errand": "long_quarrel", "ending": "peace", "gold": 6}
+ },
+ "trade": {
+  "hold": {"name": "Stillglass", "lot": 5,
+   "wares": [{"item": "still_lamp", "bond": 30}, {"item": "clapperless_bell", "bond": 30}, {"item": "ley_water"}, {"item": "ley_glass_pendant"}, {"material": "glass", "qty": 5, "gold": 28}, {"material": "crystal", "qty": 2, "gold": 28}],
+   "buys": {"iron_ore": 3, "coal": 2.5, "oak": 5, "linen": 5, "herb": 5, "honey": 7, "silk": 13},
+   "tiers": [{"at": 0, "name": "Stranger", "buy": 1.0, "sell": 1.0}, {"at": 15, "name": "Soft Foot", "buy": 0.95, "sell": 1.05}, {"at": 45, "name": "Friend of the Glass", "buy": 0.88, "sell": 1.1}, {"at": 80, "name": "Trusted Voice", "buy": 0.8, "sell": 1.15}]},
+  "bonds": [{"at": -1000, "name": "there is bad blood"}, {"at": 0, "name": "they do not speak"}, {"at": 5, "name": "they send word"}, {"at": 30, "name": "they trade"}, {"at": 60, "name": "they are friends"}]
+ },
+ "text": {
+  "still_met": "The gnomes of {name} look up from their work and lay a finger on their lips. The house is welcome, if it is quiet.",
+  "hint_glass": "The Listening Glass hums. Use: put an ear to it.",
+  "glass_quiet": "The great globe hums very low. It hears this hall and the passage outside, and nothing there but {h}.",
+  "glass_hears": "The Glass hears the Deep. {list}. {boss}",
+  "glass_place": "{name}: {n}",
+  "glass_none": "Nothing moves out there",
+  "glass_wyrm": "And far off, one long slow breath.",
+  "glass_no_wyrm": "And at the root, silence.",
+  "still_standing": "Standing with Stillglass: {tier}.",
+  "bond": "Karak Ostrum and Stillglass: {bond}.",
+  "take_steps": "{steps} steps. First: {what}. Pays about {gold} gold and {xp} experience.",
+  "step_line": "{name} (step {n} of {of}): {what}.",
+  "step_line_open": "{name}: {what}.",
+  "step_count": "{what} ({n} of {of})",
+  "step_next": "Next: {what}.",
+  "do_speak": "Speak with {who}",
+  "do_carry": "Carry {item} to {who}",
+  "do_step_bring": "Bring {of} {material} to {who}",
+  "do_step_kill": "Kill {of} of the beasts below",
+  "do_go": "Go to {name}",
+  "act_speak": "Speak of it: {name}",
+  "act_carry": "Hand over {item}",
+  "act_bring": "Hand over {of} {material}",
+  "act_note": "For the errand \"{name}\".",
+  "act_count": "For the errand \"{name}\". The stores hold {n} of {of}.",
+  "said": "{who}: \"{say}\"",
+  "where": "Errand: {what}. It is {way}.",
+  "where_none": "Errand: {what}.",
+  "way_up": "up the climb, {way}",
+  "way_down": "down the long drop, {way}",
+  "journal": "Errands below",
+  "map_key_errand": "White ring: where an errand leads.",
+  "ride": "Ride the haul road to {place}",
+  "ride_note": "A cart on a chain. It costs {gold} gold and takes you there at once.",
+  "rode": "{h} rides the cart down the dark on a singing chain, and steps off at {place}.",
+  "buy_item": "Buy: {item} for {gold} gold",
+  "buy_material": "Buy {qty} {material} for {gold} gold",
+  "sell_material": "Sell {qty} {material} for {gold} gold",
+  "bought": "{h} buys {what} for {gold} gold.",
+  "sold": "{h} sells {what} for {gold} gold."
+ }
+}

@@ -30,7 +30,7 @@
     "town": "town",
     "night": "night",
     "default": "wild_meadow",
-    "under": {"halls": "under_halls", "darkrock": "under_halls", "fungus": "under_glow", "crystal": "under_glow", "shore": "under_shore", "hold": "under_hold", "ember": "under_deep", "ruin": "under_older", "root": "under_deep"},
+    "under": {"halls": "under_halls", "darkrock": "under_halls", "fungus": "under_glow", "crystal": "under_glow", "shore": "under_shore", "hold": "under_hold", "still": "under_glow", "ember": "under_deep", "ruin": "under_older", "root": "under_deep"},
     "foes": {"blind_wyrm": "under_wyrm"},
     "biomes": {"plains": "wild_meadow", "coast": "wild_meadow", "forest": "wild_forest", "hills": "wild_high", "mountains": "wild_high", "tundra": "wild_cold", "swamp": "wild_marsh", "volcanic": "wild_ember"}
   },
@@ -45,7 +45,7 @@
     "dungeon": [["dungeon_drone", 1.0], ["dungeon_drip", 1.0]],
     "under": {
       "halls": [["dungeon_drip", 1.0], ["dungeon_drone", 0.6]], "darkrock": [["under_hum", 1.0], ["dungeon_drip", 0.5]], "fungus": [["dungeon_drip", 0.7]], "crystal": [["under_hum", 0.5]],
-      "shore": [["under_lap", 1.0], ["dungeon_drip", 0.6]], "hold": [["town_murmur", 0.7]], "ember": [["under_embers", 1.0], ["under_hum", 0.8]], "ruin": [["under_hum", 0.8]], "root": [["under_hum", 1.0]]
+      "shore": [["under_lap", 1.0], ["dungeon_drip", 0.6]], "hold": [["town_murmur", 0.7]], "still": [["under_hum", 0.4]], "ember": [["under_embers", 1.0], ["under_hum", 0.8]], "ruin": [["under_hum", 0.8]], "root": [["under_hum", 1.0]]
     },
     "indoors_muffle": 0.3,
     "town_night": 0.5

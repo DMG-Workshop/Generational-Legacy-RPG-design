@@ -167,6 +167,9 @@ const SHOTS := [
 	["under_hold", DESKTOP, false, "under:hold_warden"],
 	["under_root_25d", DESKTOP, false, "world25d_under:wyrm_hoard"],
 	["under_map", DESKTOP, false, "under:hold_trader:map"],
+	["under_still_25d", DESKTOP, false, "world25d_under:still"],
+	["under_still", DESKTOP, false, "under:still_blower:tale"],
+	["under_tale", DESKTOP, false, "world25d_under:hold_elder:tale:folk"],
 ]
 
 ## The screens CI draws side by side (`part=`): each part is one stretch of SHOTS from the screen named here to the next part's. Named, and not dealt out by
@@ -355,6 +358,11 @@ const LOOK_SHOTS := [
 	["under_fight_wyrm_25d", DESKTOP, false, "world25d_under:wyrm_hoard:fight"],
 	["under_fight_ember", DESKTOP, false, "under:ember:fight"],
 	["under_fight_fungus_25d", DESKTOP, false, "world25d_under:fungus:fight"],
+	["under_still_phone", PHONE, true, "world25d_under:still_speaker:tale"],
+	["under_tale_phone", PHONE, true, "world25d_under:hold_elder:tale:folk"],
+	["under_still_glass", DESKTOP, false, "world25d_under:listening_glass"],
+	["under_still_trade", DESKTOP, false, "under:still_trader:folk"],
+	["under_tale_map", DESKTOP, false, "under:still_speaker:tale:map"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -2427,7 +2435,7 @@ func _cave(n: int) -> void:
 	await _frames(2)
 
 
-## The underworld (`under:<id>[:map | folk | walk]`): the heir in the middle of the first cavern of a land, or a step south of a way, a landmark or
+## The underworld (`under:<id>[:tale][:map | folk | walk]`; `tale`: with errands of several steps under way): the heir in the middle of the first cavern of a land, or a step south of a way, a landmark or
 ## somebody; with the map open, or what is said there, the ground of the band walked over before (`map`).
 func _under(what: String) -> void:
 	d.gen = 60
@@ -2441,6 +2449,9 @@ func _under(what: String) -> void:
 	d.clock_carry = 0.0
 	scr.sb.creatures.clear()
 	var id := what.get_slice(":", 1)
+	if what.contains(":tale"):
+		d.under = {"errands": {"letter_home": {"state": "done", "progress": 1, "pick": "home"}, "long_quarrel": {"state": "taken", "progress": 0, "step": 2}, "lamp_glass": {"state": "taken", "progress": 0, "step": 1}}}
+		GameCraft.add_material(d, "crystal", 5 - GameCraft.have(d, "crystal"))
 	for band in GameUnderLand.bands():
 		var lay := GameUnderLand.layout(d.seed_value, str(band))
 		var at := GameWorldGen.NOWHERE
