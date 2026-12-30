@@ -61,7 +61,7 @@
   },
   "sleep": {
     "note": "Creatures of the day sleep by night, those tagged nocturnal by day, where they stand; `share` of them do (the others keep awake: a throw by where each lives, and a pack goes by its leader's). `never`: ids and tags that do not sleep; nor do swimmers. One asleep notices the heir from `near` tiles in place of its sight, and one who sneaks only by touching it (sneak.json's touch_tiles). It wakes of a heir who runs (`run` tiles) or rides (`ride`), of a brawl (brawl's `heard`), of a fight of the heir's (`fight`), when one of its pack hunts, and at its hour; woken, it stays up `awake_ticks`.",
-    "share": 0.7,
+    "share": 0.35,
     "never": ["undead", "stone_golem", "shard_crawler", "void_stalker", "abyssal_knight", "star_eater"],
     "near": 2.5,
     "run": 7.0,
