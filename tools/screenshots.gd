@@ -167,6 +167,9 @@ const SHOTS := [
 	["under_hold", DESKTOP, false, "under:hold_warden"],
 	["under_root_25d", DESKTOP, false, "world25d_under:wyrm_hoard"],
 	["under_map", DESKTOP, false, "under:hold_trader:map"],
+	["under_dug_25d", DESKTOP, false, "world25d_under:darkrock:dug"],
+	["under_dug", DESKTOP, false, "under:halls:dug"],
+	["under_dug_phone", PHONE, true, "world25d_under:shore:dug"],
 ]
 
 ## The screens CI draws side by side (`part=`): each part is one stretch of SHOTS from the screen named here to the next part's. Named, and not dealt out by
@@ -2470,6 +2473,8 @@ func _under(what: String) -> void:
 				GameUnderworld.set_down(scr.sb, str(band), stand)
 				break
 		break
+	if what.ends_with(":dug"):
+		_dig_under(scr)
 	scr._warm_figures()
 	scr.cam = Vector2.ZERO
 	scr._process(0.0)
@@ -2493,6 +2498,40 @@ func _under(what: String) -> void:
 	await _frames(4)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+
+
+## A tunnel into the wall near the heir with the most ore round it, with a side to it, and the heir in it on a stoneback, facing the rock.
+func _dig_under(scr: Control) -> void:
+	var sb: GameSandbox = scr.sb
+	var band := GameUnderworld.band(sb)
+	var best := {"ore": -1}
+	for z in range(-22, 23):
+		for x in range(-22, 23):
+			var t := sb.heir + Vector2i(x, z)
+			if not GameUnderLand.walkable(GameUnderDig.kind_at(d, band, t.x, t.y)):
+				continue
+			for s in GameUnderLand.SIDES:
+				var side := Vector2i(s.y, s.x)
+				var cuts: Array = range(1, 7).map(func(n): return t + s * n) + range(1, 4).map(func(n): return t + s * 4 + side * n)
+				if not cuts.all(func(q): return GameUnderDig._ground_why(d.seed_value, band, q) == "" and not GameUnderLand.walkable(GameUnderDig.kind_at(d, band, q.x, q.y))):
+					continue
+				var ore := 0
+				for q in cuts:
+					for v in GameUnderLand.SIDES:
+						if q + v not in cuts and GameUnderDig.seam_at(d.seed_value, band, (q + v).x, (q + v).y) != "":
+							ore += 1
+				if ore > int(best["ore"]):
+					best = {"ore": ore, "at": t, "way": s, "cuts": cuts}
+	for q in best["cuts"]:
+		d.heir.hp = d.heir.max_hp()
+		GameUnderDig.cut(d, band, q)
+	var e := GameRoster.add(d, "stoneback", "Slate")
+	e["age"] = GameRanch.adult_at(e) - 0.1
+	e["stage"] = "adult"
+	e["mounted"] = true
+	GameUnderworld.set_down(sb, band, (best["cuts"] as Array)[1])
+	sb.denizens = []
+	scr.facing_dir = best["way"]
 
 
 ## A mine on the first hill that will take one (look-only): the way in, `levels` ladders down, and a tunnel cut east and then south from where the heir stands.
