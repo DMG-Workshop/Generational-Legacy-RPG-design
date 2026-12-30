@@ -17,7 +17,7 @@ static var _texture: ImageTexture = null
 static var _rects: Dictionary = {}     # picture -> Rect2 in the texture (pixels)
 static var _corners: Dictionary = {}   # Vector2i block -> the light at its tiles' corners
 static var _corners_of := ""
-static var _maps: Dictionary = {}      # band -> {of, image, done: {block: true}}
+static var _maps: Dictionary = {}      # band -> {of, image, done: [the blocks drawn, in the order they were seen]}
 
 
 static func data() -> Dictionary:
@@ -350,19 +350,19 @@ static func bright(col: Color, pic: String) -> Color:
 # ---------------------------------------------------------------- the map
 
 ## A band as the house knows it: a pixel a tile, only the blocks it has walked near. Made as they are found, and kept.
+## `seen` only grows at its end, so the picture goes on where it stopped as long as what it shows is the beginning of `seen`; for anything else
+## (another save of the same family) it starts anew.
 static func map_image(d: GameDynasty, band: String) -> Image:
 	var of := "%d|%s" % [d.seed_value, d.dynasty_name]
 	var sz := Land.size(band)
 	var seen: Array = d.under.get("seen", {}).get(band, [])
 	var m: Dictionary = _maps.get(band, {})
-	if m.is_empty() or str(m["of"]) != of or (m["done"] as Dictionary).size() > seen.size():
-		m = {"of": of, "image": Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8), "done": {}}
+	if m.is_empty() or str(m["of"]) != of or seen.slice(0, (m["done"] as Array).size()) != m["done"]:
+		m = {"of": of, "image": Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8), "done": []}
 		_maps[band] = m
 	var across := GameUnderworld._across(band)
-	for n in seen:
-		if m["done"].has(n):
-			continue
-		m["done"][n] = true
+	for n in seen.slice((m["done"] as Array).size()):
+		m["done"].append(n)
 		var cells := Land.block_cells(d.seed_value, band, Vector2i(int(n) % across, int(n) / across))
 		for k in cells:
 			var t := GameInterior._parse(k)

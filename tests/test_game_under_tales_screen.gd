@@ -40,6 +40,7 @@ func _init() -> void:
 func _run() -> void:
 	GameData.load_all()
 	test_pictures()
+	test_map_of_another_save()
 	for phone in [false, true]:
 		root.size = Vector2i(844, 390) if phone else Vector2i(1280, 720)
 		UiSettings.set_touch_layout("on" if phone else "auto")
@@ -137,6 +138,37 @@ func test_pictures() -> void:
 	for part in ["wall", "door", "window", "roof"]:
 		ok(UnderArt.house_pic("ub_house:still", part) == "glass_" + part and UnderArt.rect("glass_" + part).size == Vector2(16, 16), "Stillglass has its own %s" % part)
 		ok(UnderArt.house_pic("ub_house:hold", part) == "house_" + part, "and Karak Ostrum keeps its")
+
+
+## The kept picture of the map belongs to one house's walk: another save of the same family, with other blocks seen, more, fewer or as many, gets its
+## own, whichever is looked at first; and a walk that goes on is drawn as if from the start.
+func test_map_of_another_save() -> void:
+	var a := GameDynasty.new_game(21, "Tess", "warrior", "faetouched", "human")
+	var b := GameDynasty.new_game(21, "Tess", "warrior", "faetouched", "human")
+	for band in L.bands():
+		var full: Array = []   # blocks with ground in them
+		for n in ceili(L.size(band).x / 16.0) * ceili(L.size(band).y / 16.0):
+			if not L.block_cells(21, band, Vector2i(n % ceili(L.size(band).x / 16.0), n / ceili(L.size(band).x / 16.0))).is_empty():
+				full.append(n)
+		for pair in [[full.slice(0, 4), full.slice(4, 8)], [full.slice(0, 4), full.slice(2, 8)], [full.slice(0, 6), full.slice(5, 8)]]:
+			for order in [[0, 1], [1, 0]]:
+				var alone: Array = []
+				for i in 2:
+					UnderArt.reset()
+					a.under = {"seen": {band: (pair[order[i]] as Array).duplicate()}}
+					alone.append(UnderArt.map_image(a, band).get_data())
+				UnderArt.reset()
+				a.under = {"seen": {band: (pair[order[0]] as Array).duplicate()}}
+				b.under = {"seen": {band: (pair[order[1]] as Array).duplicate()}}
+				ok(UnderArt.map_image(a, band).get_data() == alone[0] and UnderArt.map_image(b, band).get_data() == alone[1] and UnderArt.map_image(a, band).get_data() == alone[0],
+					"%s: two saves of one family, %d and %d blocks seen, each have their own map" % [band, pair[order[0]].size(), pair[order[1]].size()])
+		a.under = {"seen": {band: full.slice(0, 3)}}
+		var kept := UnderArt.map_image(a, band)
+		a.under["seen"][band].append_array(full.slice(3, 6))
+		ok(UnderArt.map_image(a, band) == kept, "%s: a walk that goes on keeps its picture" % band)
+		var grown := kept.get_data()
+		UnderArt.reset()
+		ok(UnderArt.map_image(a, band).get_data() == grown, "and it is the one made from the start")
 
 
 func test_tale(view: String, phone: bool) -> void:
