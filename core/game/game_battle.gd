@@ -849,6 +849,8 @@ func _hit_enemy(idx: int, power: float, mult: float, pierce: float, crit_bonus: 
 	_lose_hp(ref, amount - absorbed)
 	if e["hp"] > 0:
 		_after_blow(ref)
+	if variety:
+		GameFoeMind.hurt(self, idx, by, amount - absorbed)
 	if by < 0 and _blade and not coating.is_empty():
 		_envenom(idx)
 	return hp_before - int(e["hp"])
@@ -1394,6 +1396,8 @@ func _heal_player(amount: int, source: String, by: int = -1) -> void:
 	var before := heir.hp
 	heir.hp = mini(heir.max_hp(), heir.hp + amount)
 	events.append({"type": "heal", "side": "player", "amount": heir.hp - before, "by": by})
+	if variety:
+		GameFoeMind.healed(self, by)
 	if by < 0:
 		_say(GameMessages.line("restores", {"name": heir.name, "n": heir.hp - before, "source": source}))
 	else:
@@ -1405,6 +1409,8 @@ func _heal_ally(ai: int, amount: int, source: String, by: int = -2) -> void:
 	var before := a.hp
 	a.hp = mini(a.max_hp(), a.hp + amount)
 	events.append({"type": "heal", "side": "ally", "ally": ai, "amount": a.hp - before, "by": ai if by == -2 else by})
+	if variety:
+		GameFoeMind.healed(self, ai if by == -2 else by)
 	_say(GameMessages.line("restores", {"name": a.name, "n": a.hp - before, "source": source}))
 
 
@@ -1545,6 +1551,13 @@ func _loses_heart(i: int) -> bool:
 		return false
 	if rng.randf() >= GameLevels.flee_chance():
 		return false
+	foe_runs(i)
+	return true
+
+
+## A foe runs off: out of the fight with no reward.
+func foe_runs(i: int) -> void:
+	var e: Dictionary = enemies[i]
 	e["hp"] = 0
 	e["fled"] = true
 	e["xp"] = 0
@@ -1555,7 +1568,6 @@ func _loses_heart(i: int) -> bool:
 	var moved := GameCombat.close_ranks(enemies)
 	if not moved.is_empty():
 		events.append({"type": "advance", "indices": moved})
-	return true
 
 
 ## After the foes: guards and fields wear off, the turn ends, mana returns and the heir's turn begins.
@@ -1641,10 +1653,15 @@ func _ally_do(ai: int, plan: Dictionary) -> void:
 
 ## Who an enemy goes for: whoever is taunting, else the heir or (less often) a companion still
 ## standing (oftener for a heir whose class has its kept creatures stand before it, GameCreatureAllies.draws). -1 = the heir.
-func _enemy_target() -> int:
+## `i`: the foe, when it is one that thinks (GameFoeMind).
+func _enemy_target(i: int = -1) -> int:
 	var drawn := _taunting()
 	if drawn > -2:
 		return drawn
+	if variety and i >= 0:
+		var chosen := GameFoeMind.target(self, i)
+		if chosen != GameFoeMind.NOBODY:
+			return chosen
 	var up := conscious_allies()
 	if up.is_empty():
 		return -1
@@ -1671,6 +1688,7 @@ func _foe_turn_steps(i: int) -> bool:
 	var ref := enemy_ref(i)
 	if _foe_step == 0:
 		if variety:
+			GameFoeMind.note(self, i)
 			GameVariety.begin_turn(self, i)   # a legend may take up its next phase
 		if not fields.is_empty():
 			_tread(i)
@@ -1694,7 +1712,7 @@ func _foe_turn_steps(i: int) -> bool:
 func _enemy_act(i: int) -> bool:
 	if variety and GameVariety.act(self, i):
 		return true   # the turn went on a brace or an answered call; a heavy blow is only announced or armed here
-	var who := _cover_for(i, _enemy_target())
+	var who := _cover_for(i, _enemy_target(i))
 	var can := _askable_for(who)
 	if not can.is_empty():
 		reaction = {"foe": i, "for": who, "by": can}
