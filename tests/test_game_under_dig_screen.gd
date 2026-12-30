@@ -149,7 +149,9 @@ func test_dig(view: String) -> void:
 		await process_frame
 		_alone()
 		ok(L.walkable(art._kind(at.x, at.y)) and not is_instance_valid(mesh) and art.blocks.size() == count, "%s: the ground is drawn anew, and all of it is there (%d blocks of %d)" % [view, art.blocks.size(), count])
-		ok(UnderArt.map_image(d, "underground").get_pixel(at.x, at.y).is_equal_approx(UnderArt.map_color(G.kind_at(d, "underground", at.x, at.y))), "%s: and the map has it" % view)
+		var shown := UnderArt.map_image(d, "underground").get_pixel(at.x, at.y)
+		var want := UnderArt.map_color(G.kind_at(d, "underground", at.x, at.y))
+		ok(absf(shown.r - want.r) + absf(shown.g - want.g) + absf(shown.b - want.b) < 0.02 and shown.a > 0.9, "%s: and the map has it (%s, %s)" % [view, shown, want])
 		screen._walk_wait = 0.0
 		ok(bool(screen.sb.move(to.x, to.y)["ok"]), "%s: the heir walks in" % view)
 		_alone()

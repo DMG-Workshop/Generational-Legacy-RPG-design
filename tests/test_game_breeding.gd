@@ -90,7 +90,7 @@ func test_data() -> void:
 		if GameBirth.can_breed(str(c["id"])) and GameBreeding.family_of(str(c["id"])) != "":
 			in_family += 1
 	var born := GameData.creatures.filter(func(c): return GameBirth.can_breed(str(c["id"]))).size()   # a hive is born but never pairs, so it needs no family
-	ok(in_family == born and born == 25, "every born creature is in a family (%d of %d)" % [in_family, born])
+	ok(in_family == born and born == 27, "every born creature is in a family, the two tamed in the underworld too (%d of %d)" % [in_family, born])
 
 
 func test_compatible() -> void:
