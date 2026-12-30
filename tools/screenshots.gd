@@ -158,6 +158,10 @@ const SHOTS := [
 	["asker", DESKTOP, false, "asker:town"],
 	["asker_25d", DESKTOP, false, "asker:world25d"],
 	["asker_panel", DESKTOP, false, "asker_panel:town"],
+	["under_fungus_25d", DESKTOP, false, "world25d_under:fungus"],
+	["under_hold", DESKTOP, false, "under:hold_warden"],
+	["under_root_25d", DESKTOP, false, "world25d_under:wyrm_hoard"],
+	["under_map", DESKTOP, false, "under:hold_trader:map"],
 ]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
@@ -328,18 +332,18 @@ const LOOK_SHOTS := [
 	["under_camp_25d", DESKTOP, false, "world25d_under:camp_keeper"],
 	["under_camp", DESKTOP, false, "under:camp_keeper"],
 	["under_hold_25d", DESKTOP, false, "world25d_under:hold_warden"],
-	["under_hold", DESKTOP, false, "under:hold_warden"],
-	["under_fungus_25d", DESKTOP, false, "world25d_under:fungus"],
 	["under_shore_25d", DESKTOP, false, "world25d_under:shore"],
 	["under_ember_25d", DESKTOP, false, "world25d_under:ember"],
 	["under_crystal_25d", DESKTOP, false, "world25d_under:crystal"],
 	["under_halls_25d", DESKTOP, false, "world25d_under:shaft"],
 	["under_ruin_25d", DESKTOP, false, "world25d_under:ruin"],
-	["under_root_25d", DESKTOP, false, "world25d_under:wyrm_hoard"],
 	["under_root", DESKTOP, false, "under:wyrm_hoard"],
 	["under_fungus", DESKTOP, false, "under:fungus"],
-	["under_map", DESKTOP, false, "under:hold_trader:map"],
 	["under_folk", DESKTOP, false, "world25d_under:hold_trader:folk"],
+	["under_fight_25d", DESKTOP, false, "world25d_under:shore:fight"],
+	["under_fight_wyrm_25d", DESKTOP, false, "world25d_under:wyrm_hoard:fight"],
+	["under_fight_ember", DESKTOP, false, "under:ember:fight"],
+	["under_fight_fungus_25d", DESKTOP, false, "world25d_under:fungus:fight"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -2397,6 +2401,16 @@ func _under(what: String) -> void:
 		scr._open_world_map()
 	elif what.ends_with(":folk"):
 		scr._open_under(id)
+	elif what.ends_with(":fight"):   # the nearest creature, or the wyrm, and all of its kind close by
+		var near: Array = scr.sb.denizens.duplicate()
+		near.sort_custom(func(a, b): return bool(a["boss"]) or (not bool(b["boss"]) and Vector2(float(a["x"]), float(a["z"])).distance_to(scr.sb.heir_point()) < Vector2(float(b["x"]), float(b["z"])).distance_to(scr.sb.heir_point())))
+		for a in near.slice(0, 3):
+			a["mode"] = "chase"
+			a["x"] = scr.sb.heir_point().x
+			a["z"] = scr.sb.heir_point().y
+		GameUnderLife.begin(scr.sb, near[0])
+		scr._open_fight()
+		await _frames(20)
 	scr._refresh_status()
 	scr.queue_redraw()
 	await _frames(4)
