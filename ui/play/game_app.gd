@@ -337,7 +337,7 @@ func show_state() -> void:
 ## The music of where the dynasty is (its Age, a fight), and a sting the first time a death or the saga's
 ## end is shown. Sound only: nothing here changes the dynasty.
 func _sound_state() -> void:
-	sound.music(sound.track_here(dynasty))
+	sound.music_here(dynasty)
 	var sting := Sound.sting_for(dynasty.state) if dynasty.battle == null else ""
 	var key := "%s:%d" % [dynasty.state, dynasty.gen] if sting != "" else ""
 	if key != "" and key != _stung:

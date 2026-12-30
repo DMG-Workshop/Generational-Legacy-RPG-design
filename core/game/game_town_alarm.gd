@@ -156,7 +156,7 @@ static func tick(sb: GameSandbox) -> void:
 
 ## The town keeping its festival before whose gate a host of the house's enemies now stands (GameTownGuard), or "".
 static func raided_feast(sb: GameSandbox) -> String:
-	if not sb.standoff.has("town") or str(sb.standoff["phase"]) == "posts":
+	if not sb.standoff.has("town") or str(sb.standoff["phase"]) in ["posts", "end"]:
 		return ""
 	var town := str(sb.standoff["town"])
 	return town if GameFestivalWalk.today(sb.d, town) else ""

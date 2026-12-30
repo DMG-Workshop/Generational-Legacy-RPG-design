@@ -59,7 +59,7 @@ static func ground_kind(d: GameDynasty, sb: GameSandbox) -> String:
 # ---------------------------------------------------------------- where the heir is
 
 ## Where the heir is, for the music and the beds: {fight, foes (the ids of those fought), indoors, dungeon, under (the land of the
-## cavern in the underworld, "" elsewhere), town, biome, water, night, precip, fog, weather}. Without a sandbox (the text game's screens) the heir is in the open wilds of the plains.
+## cavern in the underworld, "" elsewhere), town, biome, water, night, precip, fog, weather, feast (`feast`, under the open sky only)}. Without a sandbox (the text game's screens) the heir is in the open wilds of the plains.
 static func context(d: GameDynasty, sb: GameSandbox) -> Dictionary:
 	var look := GameDay.look(d)
 	var ctx := {"fight": d.battle != null, "foes": foes(d), "indoors": false, "dungeon": false, "under": "", "town": false, "biome": "plains", "water": false,
@@ -78,7 +78,35 @@ static func context(d: GameDynasty, sb: GameSandbox) -> Dictionary:
 	ctx["biome"] = str(t["biome"])
 	ctx["water"] = bool(t["water"])
 	ctx["town"] = _in_town(sb.heir.x, sb.heir.y)
+	ctx["feast"] = feast(d, sb)
 	return ctx
+
+
+## The festival heard from where the heir stands under the sky: {track, level}, {} for none. Its tune (`scape.festival`: a home festival's `own`, else that
+## of the far town's land) is at full within `near` tiles of the feast fire, dies away to `faint` at the town's wall and is lost `beyond` tiles outside it.
+## Nobody plays while a host stands before the gate (GameTownAlarm.raided_feast).
+static func feast(d: GameDynasty, sb: GameSandbox) -> Dictionary:
+	var s: Dictionary = data()["scape"]["festival"]
+	var at := sb.heir_point()
+	for f in GameTownLife.fires(d):
+		var place := str(f["place"])
+		var wall := GameWalls.radius(place)
+		var far := at.distance_to(Vector2(float(f["x"]) + 0.5, float(f["z"]) + 0.5))
+		if far > wall + float(s["beyond"]) or GameTownAlarm.raided_feast(sb) == place:
+			continue
+		return {"track": feast_track(str(f["festival"]), str(GameWorldGen.tile(d, int(f["x"]), int(f["z"]))["biome"])), "level": feast_level(far, wall)}
+	return {}
+
+
+static func feast_track(festival: String, land: String) -> String:
+	var s: Dictionary = data()["scape"]["festival"]
+	return str(s["own"].get(festival, s["lands"].get(land, s["lands"]["plains"])))
+
+
+## How loud the tune is `far` tiles from the fire of a town whose wall is `wall` tiles off, 0 to 1: it falls evenly to the ear.
+static func feast_level(far: float, wall: float) -> float:
+	var s: Dictionary = data()["scape"]["festival"]
+	return pow(float(s["faint"]), clampf(inverse_lerp(float(s["near"]), maxf(float(s["near"]) + 1.0, wall), far), 0.0, 1.0))
 
 
 ## The ids of the foes of the fight going on; [] without one.
@@ -111,7 +139,7 @@ static func _in_town(x: int, z: int) -> bool:
 
 # ---------------------------------------------------------------- music and beds
 
-## The track for a place (a context): the fight's, a cavern's in the underworld, a dungeon's, a room's, a town's, the night's in the wilds, else the biome's.
+## The track for a place (a context): the fight's, a cavern's in the underworld, a dungeon's, a room's, a festival's, a town's, the night's in the wilds, else the biome's.
 static func track(ctx: Dictionary) -> String:
 	var s: Dictionary = data()["scape"]
 	if bool(ctx["fight"]):
@@ -122,11 +150,19 @@ static func track(ctx: Dictionary) -> String:
 		return str(s["dungeon"])
 	if bool(ctx["indoors"]):
 		return str(s["indoors"])
+	if not (ctx.get("feast", {}) as Dictionary).is_empty():
+		return str(ctx["feast"]["track"])
 	if bool(ctx["town"]):
 		return str(s["town"])
 	if bool(ctx["night"]):
 		return str(s["night"])
 	return str(s["biomes"].get(str(ctx["biome"]), s["default"]))
+
+
+## How loud the place's track is, 0 to 1: a festival's by how near its fire is, any other at full.
+static func track_level(ctx: Dictionary) -> float:
+	var f: Dictionary = ctx.get("feast", {})
+	return float(f["level"]) if not f.is_empty() and track(ctx) == str(f["track"]) else 1.0
 
 
 static func _put(out: Dictionary, name: String, level: float) -> void:
@@ -240,6 +276,8 @@ static func used_names() -> Array:
 	out.append_array((s["biomes"] as Dictionary).values())
 	out.append_array((s["under"] as Dictionary).values())
 	out.append_array((s["foes"] as Dictionary).values())
+	out.append_array((s["festival"]["own"] as Dictionary).values())
+	out.append_array((s["festival"]["lands"] as Dictionary).values())
 	var a: Dictionary = dat["ambience"]
 	var lists: Array = [a["dungeon"], a["town"], a["indoors"], a["fog"]["beds"], a["night"]["default"]]
 	lists.append_array((a["precip"] as Dictionary).values())
@@ -338,6 +376,7 @@ static func validate(snd: Dictionary) -> Array:
 	for k in s["foes"]:
 		if not GameData.creatures.any(func(c): return str(c["id"]) == str(k)):
 			bad.append("soundscape.json: scape.foes lists '%s', which is not a creature" % k)
+	bad.append_array(_feast_problems(s.get("festival"), tracks))
 	var a: Dictionary = dat["ambience"]
 	var lists: Array = [a["dungeon"], a["town"], a["indoors"], a["fog"]["beds"], a["night"]["default"]]
 	lists.append_array((a["precip"] as Dictionary).values())
@@ -381,4 +420,32 @@ static func validate(snd: Dictionary) -> Array:
 			bad.append("soundscape.json: the bed '%s' has no caption" % k)
 	if float(c["seconds"]) <= 0.0 or float(c["seconds"]) > 10.0 or int(c["max_lines"]) < 1 or int(c["max_lines"]) > 6 or str(c.get("creature", "")) == "":
 		bad.append("soundscape.json: captions need seconds above 0 and at most 10, max_lines 1 to 6 and a creature line")
+	return bad
+
+
+static func _feast_problems(f: Variant, tracks: Dictionary) -> Array:
+	if typeof(f) != TYPE_DICTIONARY or not (f as Dictionary).has_all(["near", "beyond", "faint", "own", "lands"]):
+		return ["soundscape.json: scape.festival needs near, beyond, faint, own and lands"]
+	var bad: Array = []
+	if float(f["near"]) < 0.0 or float(f["near"]) > 20.0 or float(f["beyond"]) < 0.0 or float(f["beyond"]) > 40.0:
+		bad.append("soundscape.json: scape.festival near must be 0 to 20 tiles and beyond 0 to 40")
+	if float(f["faint"]) <= 0.0 or float(f["faint"]) > 1.0:
+		bad.append("soundscape.json: scape.festival faint must be above 0 and at most 1")
+	for group in ["own", "lands"]:
+		for k in f[group]:
+			if not tracks.has(str(f[group][k])):
+				bad.append("soundscape.json: scape.festival.%s '%s' plays '%s', which is not a track" % [group, k, f[group][k]])
+	var festivals: Dictionary = GameFestival.data()["festivals"]
+	for k in festivals:
+		if not str(k).begins_with("far_") and not f["own"].has(k):
+			bad.append("soundscape.json: scape.festival.own has no tune for '%s'" % k)
+	for k in f["own"]:
+		if not festivals.has(k):
+			bad.append("soundscape.json: scape.festival.own lists '%s', which is no festival" % k)
+	for k in GameFestival.data()["lands"]:
+		if not f["lands"].has(k):
+			bad.append("soundscape.json: scape.festival.lands has no tune for the '%s'" % k)
+	for k in f["lands"]:
+		if not GameFestival.data()["lands"].has(k):
+			bad.append("soundscape.json: scape.festival.lands lists '%s', which is no land" % k)
 	return bad

@@ -281,6 +281,14 @@ static func _work_out(d: GameDynasty, b: Dictionary, i: int, r: Dictionary, key:
 	var from: Vector2i = b["door"] if usual.is_empty() else Vector2i((usual["path"][-1] as Vector2).floor())
 	var stops: Array = [from] + at.map(func(n): return spots[n]["tile"]) + [b["door"]]
 	var pts: Array = [] if usual.is_empty() else (usual["path"] as Array).duplicate()
+	if pts.any(func(p): return (r["taken"] as Dictionary).has(Vector2i((p as Vector2).floor()))):   # (their usual way to work, but round the stands)
+		pts = GameVillagers._route(kept, [b["door"], from], int(_s("max_nodes")))
+		if pts.is_empty():
+			return {}
+		usual = usual.duplicate()
+		usual["length"] = 0.0
+		for k in range(1, pts.size()):
+			usual["length"] += (pts[k - 1] as Vector2).distance_to(pts[k])
 	var marks: Array = []
 	for k in range(1, stops.size()):
 		if stops[k] != stops[k - 1]:
@@ -320,7 +328,7 @@ static func _hours(b: Dictionary, usual: Dictionary, salt: Array, at: Array, pts
 		if str(usual["work"]) != "field":
 			inside = [t, off]
 		t = off
-	var quit := minf(_s("home_from") + _u(salt + ["home"]) * _s("home_span"), _s("back_by") - (length - float(where[0])) / pace)
+	var quit := minf(_s("home_from") + _u(salt + ["home"]) * _s("home_span"), _s("back_by") - (length - float(where.min())) / pace)
 	if quit - t - (float(where[0]) - s) / pace < _s("least_hours"):
 		return {}   # (hardly there before it is over)
 	var slot := _s("slot_hours")
@@ -328,7 +336,9 @@ static func _hours(b: Dictionary, usual: Dictionary, salt: Array, at: Array, pts
 	while t < quit:
 		var turn := maxi(0, floori((t - stir + 0.0001) / slot))
 		var goal := float(where[[0, 1, 2, 1][turn % 4]])
-		if absf(goal - s) > 0.001:   # on to the spot of this turn (the one they come to may be the next by then: they go on)
+		if absf(goal - s) > 0.001 and t + absf(goal - s) / pace > quit:   # (too late for another: they stay for the end)
+			t = quit
+		elif absf(goal - s) > 0.001:   # on to the spot of this turn (the one they come to may be the next by then: they go on)
 			t += absf(goal - s) / pace
 			s = goal
 		else:
