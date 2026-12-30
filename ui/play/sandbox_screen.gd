@@ -1275,7 +1275,7 @@ func _tap(p: Vector2, area: Vector2) -> void:
 			named = _named_runner(person)
 			point = _runner_point(person)
 		if not named.is_empty():
-			var hint := "  (%s)" % str(GameSandbox.data()["text"]["attack_hint"]) if str(named["kind"]) == "creature" else ""
+			var hint := "  (%s)" % str(GameSandbox.data()["text"]["attack_hint"]) if GameAttack.can(named) and str(named["kind"]) != "raider" else ""
 			_name_tag = {"text": _named_text(named) + hint, "point": point, "until": Time.get_ticks_msec() + int(float(setting("name_seconds")) * 1000.0)}
 			last_line = str(named["name"])
 			if str(named["kind"]) == "companion":

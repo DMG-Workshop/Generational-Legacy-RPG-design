@@ -56,8 +56,6 @@ static func refresh(sb: GameSandbox, first: bool = false) -> void:
 			there[str(a["key"])] = true
 	sb.denizens = kept
 	GameUnderMount.refresh(sb, there, first)   # (the beasts that graze there, and harm nobody)
-	if GameCreative.peaceful(d):
-		return
 	var lay := GameUnderLand.layout(d.seed_value, band)
 	for s in lay["spots"]:
 		var boss: bool = str(s["kind"]) == "boss"
@@ -87,7 +85,8 @@ static func tick(sb: GameSandbox) -> void:
 	if not sb.denizens.is_empty():
 		var cells := sb.interior
 		var walk := func(x: float, z: float) -> bool: return GameInterior.passable(cells, floori(x), floori(z))
-		var view := {"targets": [{"x": sb.heir_point().x, "z": sb.heir_point().y}], "night": false, "walkable": walk}
+		var calm := GameCreative.peaceful(d)   # (nothing there hunts the heir, but it is there to be met)
+		var view := {"targets": [] if calm else [{"x": sb.heir_point().x, "z": sb.heir_point().y}], "night": false, "walkable": walk}
 		var moved := GameBehaviour.step_all(sb.denizens, view, d.seed_value, sb.tick)
 		for i in moved.size():
 			if not walk.call(float(moved[i]["x"]), float(moved[i]["z"])):
