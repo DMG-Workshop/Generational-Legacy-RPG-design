@@ -95,7 +95,7 @@ static func left(d: GameDynasty, use: String) -> int:
 
 ## How much farther the heir's own light reaches in a dungeon or a mine, in tiles.
 static func light_tiles(d: GameDynasty) -> float:
-	return float(use_def("light")["dungeon_tiles"]) if active(d, "light") else 0.0
+	return (float(use_def("light")["dungeon_tiles"]) if active(d, "light") else 0.0) + GameUnderTales.lamp_tiles(d)
 
 
 ## How much farther off a trap can be noticed.

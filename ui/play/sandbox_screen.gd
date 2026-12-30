@@ -128,6 +128,7 @@ var status: Label
 var skinned := false        # the header, the action bar and the ring wear the skin (on every device)
 var header_plate: Control   # the heir's name and gold in the header (skinned only)
 var map: Control          # clips the tile view to the map area, under the bar and the overlay
+var under_signs := {}           # who of the underworld has a sign over their head now, and which (_paint_signs_below)
 var under_flat: Node2D = null   # the underworld's ground from above (under_flat.gd)
 var tile_view: TileView   # the ground, as tile chunks
 var _landed_seen := 0     # sb.landed when the tile view was last synced (a set-down since fills the view whole)
@@ -1684,6 +1685,9 @@ func _open_under(folk: String) -> void:
 	panel.dynasty = app.dynasty
 	panel.folk = folk
 	panel.on_change = _family_done
+	panel.on_ride = func(who: String):   # the haul road: the heir is at its other end
+		GameUnderTales.ride_to(sb, who)
+		_family_done()
 	panel.set_meta("modal", true)
 	_add_pane(panel)
 
@@ -3186,6 +3190,10 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	FamilyArt.paint_names(c, app.dynasty, _bubble_pos, _bubbles, origin + v.project(heir_at.x, heir_at.y, v.stand_y(heir_at.x, heir_at.y)), cell)
 	_paint_bubbles(c)
 	_paint_signs(c, origin + v.project(heir_at.x, heir_at.y, v.stand_y(heir_at.x, heir_at.y)), cell)
+	if GameUnderworld.here(sb):
+		_paint_signs_below(c, origin + v.project(heir_at.x, heir_at.y, v.stand_y(heir_at.x, heir_at.y)), cell, func(pr: Dictionary) -> Vector2:
+			var at := Vector2(float(pr["x"]) + 0.5, float(pr["z"]) + 0.5)
+			return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + float(setting("figure_tiles")) * World3DView.figure_scale("person_scale") * GameVillagers.scale_of(str(pr["race"]))))
 	if GameDungeons.is_dungeon(sb.space):
 		_paint_trap_signs(c, cell, func(x: float, z: float) -> Vector2: return origin + v.project(x, z, v.stand_y(x, z)))
 	for t in drop_tags_3d():   # the drops' rarity words, the signposts' tags and the goal's arrow, as from above
@@ -3777,6 +3785,20 @@ func _paint_signs(c: Control, heir_at: Vector2, cell: float) -> void:
 	QuestSign.paint(c, signs, _bubble_pos, _bubble_top, heir_at, cell)
 
 
+## The same signs over the people of the underworld (GameUnderTales.sign_of); `head_of` says where the top of somebody's head is on the screen.
+func _paint_signs_below(c: Control, heir_at: Vector2, cell: float, head_of: Callable) -> void:
+	var signs := {}
+	var heads := {}
+	for pr in _people_below():
+		var mark := GameUnderTales.sign_of(app.dynasty, str(pr["id"]))
+		if mark != "":
+			signs[str(pr["id"])] = mark
+			heads[str(pr["id"])] = head_of.call(pr)
+	under_signs = signs
+	if not signs.is_empty():
+		QuestSign.paint(c, signs, heads, {}, heir_at, cell)
+
+
 ## One of the kept creatures or raised dead, as a wild one is drawn from above: on the open world and in any interior.
 func _stand_kept(c: Control, a: Dictionary, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary, dim: Color) -> void:
 	var key := _kept_key(a)
@@ -3799,6 +3821,10 @@ func _paint_under(c: Control, origin: Vector2, area: Vector2, centre: Vector2, c
 	var half := area / (2.0 * cell)
 	_paint_below(c, origin, area, centre, cell, colors, under_flat.standing(Rect2(centre - half - Vector2(3, 1), half * 2.0 + Vector2(6, 6))),
 		func(x: int, z: int) -> Color: return UnderArt.tint(d.seed_value, band, x, z, me, extra))
+	_paint_signs_below(c, origin + (me - centre) * cell + area * 0.5, cell, func(pr: Dictionary) -> Vector2:
+		var tex: Texture2D = SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+		var tall := _figure_size(tex, cell).y * GameVillagers.scale_of(str(pr["race"])) if tex != null else cell
+		return origin + (Vector2(float(pr["x"]) + 0.5, float(pr["z"]) + 0.5) - centre) * cell + area * 0.5 + Vector2(0, cell * 0.3 - tall))
 
 
 ## The figures below, a dungeon's or the underworld's: creatures, people, the party, those who follow and the heir, with what else stands there

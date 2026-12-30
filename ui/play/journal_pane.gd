@@ -13,6 +13,7 @@ var lines := 14
 var _text: RichTextLabel
 var _seen := -1
 var _seen_news := -1
+var _seen_errands := ""
 
 
 func _ready() -> void:
@@ -26,11 +27,20 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	if sb == null or (sb.log.size() == _seen and Toast.history.size() == _seen_news):
+	if sb == null:
 		return
+	var asked: Array = [] if sb.d.under.is_empty() else GameUnderTales.taken(sb.d).map(func(id): return GameUnderTales.line(sb.d, str(id)))   # the underworld's errands, each at its step
+	if sb.log.size() == _seen and Toast.history.size() == _seen_news and "\n".join(asked) == _seen_errands:
+		return
+	_seen_errands = "\n".join(asked)
 	_seen = sb.log.size()
 	_seen_news = Toast.history.size()
 	var out: Array = []
+	var below := GameUnderworld.here(sb)
+	if not asked.is_empty() and not below:
+		out.append("[b]%s[/b]" % GameUnderworld.text("journal"))
+		out.append_array(asked)
+		out.append("")
 	var told := {}
 	for e in sb.log.slice(maxi(0, sb.log.size() - lines)):
 		told[str(e["text"])] = true
@@ -39,6 +49,9 @@ func refresh() -> void:
 	var news: Array = Toast.history.filter(func(h): return not told.has(str(h["text"])))
 	for h in news.slice(maxi(0, news.size() - lines / 2)):
 		out.append(Kit.quiet_bb(str(h["text"]), UiSkin.in_skin(self)))
+	if below and not asked.is_empty():   # (down there they stand last, where the pane rests: the two taken last)
+		out.append("[b]%s[/b]" % GameUnderworld.text("journal"))
+		out.append_array(asked.slice(-2))
 	_text.text = "\n".join(out)
 
 

@@ -141,10 +141,11 @@ func _make(b: Vector2i) -> void:
 				pic = ("face_" if face else "rock_") + Land.land_of(kind)
 				shade = 1.0 if face else float(UnderArt.setting("rock_light"))
 			elif thing == "house":
-				pic = "house_roof"
+				pic = UnderArt.house_pic(kind, "roof")
 				if not _kind(t.x, t.y + 1).begins_with("ub_house"):
-					pic = "house_" + UnderArt.house_part((lay["houses"] as Array).filter(func(h): return (h as Rect2i).has_point(t)), t.x)
-					if pic != "house_wall":
+					var part := UnderArt.house_part((lay["houses"] as Array).filter(func(h): return (h as Rect2i).has_point(t)), t.x)
+					pic = UnderArt.house_pic(kind, part)
+					if part != "wall":
 						lit = [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]
 			else:
 				pic = UnderArt.ground_of(kind, t.x, t.y)

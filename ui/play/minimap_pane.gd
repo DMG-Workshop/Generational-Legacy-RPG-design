@@ -81,6 +81,11 @@ class Dots extends Control:
 		_view()
 		for m in UnderArt.map_marks(pane.dynasty, GameUnderworld.band(sb)):
 			_dot(Vector2(m["at"]) + Vector2(0.5, 0.5), centre, cell, n, UnderArt.MARK_COLORS[m["kind"]], 3.0)
+		for m in GameUnderTales.marks(pane.dynasty, GameUnderworld.band(sb)):   # where an errand leads: a white ring, at the edge when it is farther
+			var to := (Vector2(m["at"]) + Vector2(0.5, 0.5) - centre) * cell + size * 0.5
+			to = to.clamp(Vector2(7, 7), size - Vector2(7, 7))
+			draw_arc(to, 6.0, 0.0, TAU, 20, Color(0.05, 0.04, 0.08), 4.0)
+			draw_arc(to, 6.0, 0.0, TAU, 20, UnderArt.MARK_COLORS["errand"], 2.0)
 		for a in sb.denizens:
 			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["creature"]), 2.0)
 		for a in sb.companions + sb.followers():
