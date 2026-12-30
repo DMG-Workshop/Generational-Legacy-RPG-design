@@ -89,6 +89,7 @@ func _build() -> void:
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pic.px = float(GameUnderLand.setting("map_px"))
 	pic.custom_minimum_size = Vector2(GameUnderLand.size(band)) * pic.px
+	pic.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	pic.mouse_filter = Control.MOUSE_FILTER_PASS
 	pic.focus_mode = Control.FOCUS_NONE
 	_scroll.add_child(pic)
@@ -106,10 +107,10 @@ func _look() -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(_scroll) or not is_inside_tree():
 		return
-	var pic: Control = _scroll.get_node("Picture")   # as large as the window has room for, up to twice its least size
+	var pic: Control = _scroll.get_node("Picture")   # as wide as the window has room for, up to twice its least size: a tall band is scrolled
 	var least := float(GameUnderLand.setting("map_px"))
 	var tiles := Vector2(GameUnderLand.size(band))
-	pic.px = clampf(floorf(minf((_scroll.size.x - 12.0) / tiles.x, (_scroll.size.y - 12.0) / tiles.y) * 2.0) / 2.0, least, least * 2.0)
+	pic.px = clampf(floorf((_scroll.size.x - 12.0) / tiles.x * 2.0) / 2.0, least, least * 2.0)
 	pic.custom_minimum_size = tiles * pic.px
 	pic.queue_redraw()
 	await get_tree().process_frame

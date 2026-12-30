@@ -46,10 +46,12 @@ var faces := {"floor": 0, "wall": 0, "thing": 0}
 var blocks := {}                # Vector2i -> {mesh: MeshInstance3D, solids: [Vector2i], sig}
 var heir_at := Vector2.ZERO
 var light_extra := 0.0          # how much farther the lamp reaches (a spell's light, GameFieldSpells), in tiles
+var _again := {}                # blocks whose look has changed: made anew at the next frame, all of them, so none is missing for a moment
 var made_ms := 0.0              # the longest a block has taken to make (tests)
 var _mat: ShaderMaterial
 var _shown_once := false
 
+const SEAM := 0.015   # tiles: how far ore is drawn before the rock it is in
 const TIE := 0.002   # tiles (as World3DView.TIE)
 
 
@@ -92,6 +94,11 @@ func update(grid: Dictionary, tile: Vector2i, drawn_at: Vector2) -> void:
 	for b in blocks.keys():
 		if maxi(absi(b.x - mid.x), absi(b.y - mid.y)) > r:
 			_drop(b)
+	for b in _again:
+		if maxi(absi(b.x - mid.x), absi(b.y - mid.y)) <= r:
+			_drop(b)
+			_make(b)
+	_again = {}
 	var due: Array = []
 	for z in range(mid.y - r, mid.y + r + 1):
 		for x in range(mid.x - r, mid.x + r + 1):
@@ -112,9 +119,9 @@ func rebuild() -> void:
 	_shown_once = false
 
 
-## A tile's look has changed (something was gathered): its block is made again at the next frame.
+## A tile's look has changed (something was gathered or dug): its block is made again at the next frame.
 func redraw(t: Vector2i) -> void:
-	_drop(Land.block_at(t.x, t.y))
+	_again[Land.block_at(t.x, t.y)] = true
 
 
 func _drop(b: Vector2i) -> void:
@@ -130,7 +137,7 @@ func _kind(x: int, z: int) -> String:
 	var k := GameInterior.key(x, z)
 	if cells.has(k):
 		return str(cells[k])
-	return str(Land.block_cells(seed_value, band, Land.block_at(x, z)).get(k, ""))
+	return GameUnderDig.kind_at(view.d, band, x, z)
 
 
 ## Rock, or nothing (deeper in the rock, never seen).
@@ -146,7 +153,7 @@ func _cut(x: int, z: int, to: Vector2i) -> bool:
 func _make(b: Vector2i) -> void:
 	var t0 := Time.get_ticks_usec()
 	var n := int(Land.setting("block"))
-	var own := Land.block_cells(seed_value, band, b)
+	var own := GameUnderDig.cells(view.d, band, b)
 	var mesh := MeshInstance3D.new()
 	mesh.material_override = _mat
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -170,7 +177,7 @@ func _make(b: Vector2i) -> void:
 				_box(st, t, stub if _cut(t.x, t.y, to) else wall, "rock_" + Land.land_of(kind), "face_" + Land.land_of(kind), lit, func(x: int, z: int) -> float:
 					if not _is_rock(x, z):
 						return 0.0
-					return stub if _cut(x, z, to) else wall)
+					return stub if _cut(x, z, to) else wall, GameUnderDig.seam_at(seed_value, band, t.x, t.y))
 				solids[t] = [Vector3(0.0, stub if _cut(t.x, t.y, to) else wall, 0.0)]
 				held.append(t)
 				faces["wall"] += 1
@@ -204,20 +211,25 @@ func _quad(st: SurfaceTool, v: Array, r: Rect2, lit: Array, shade: float) -> voi
 		st.add_vertex(v[i])
 
 
-## A block of rock `h` tall: its top, and its sides where the next cell is lower (`tall` says how tall a cell is).
-func _box(st: SurfaceTool, t: Vector2i, h: float, top: String, side: String, lit: Array, tall: Callable) -> void:
+## A block of rock `h` tall: its top, and its sides where the next cell is lower (`tall` says how tall a cell is). `ore` shows on them all.
+func _box(st: SurfaceTool, t: Vector2i, h: float, top: String, side: String, lit: Array, tall: Callable, ore: String) -> void:
 	var x := float(t.x)
 	var z := float(t.y)
 	_quad(st, [Vector3(x, h, z), Vector3(x + 1, h, z), Vector3(x + 1, h, z + 1), Vector3(x, h, z + 1)], UnderArt.uv(top), lit, float(UnderArt.setting("rock_light")))
+	var o := UnderArt.uv("seam_" + ore) if ore != "" else Rect2()
+	if ore != "":
+		_quad(st, [Vector3(x, h + SEAM, z), Vector3(x + 1, h + SEAM, z), Vector3(x + 1, h + SEAM, z + 1), Vector3(x, h + SEAM, z + 1)], o, lit, float(UnderArt.setting("rock_light")))
 	var r := UnderArt.uv(side)
 	for s in SIDES:
 		var low: float = tall.call(t.x + s.x, t.y + s.y)
 		if low >= h - 0.001:
 			continue
 		_sides(st, t, s, low, h, r, lit)
+		if ore != "":
+			_sides(st, t, s, low, h, o, lit, SEAM)
 
 
-func _sides(st: SurfaceTool, t: Vector2i, s: Vector2i, low: float, h: float, r: Rect2, lit: Array) -> void:
+func _sides(st: SurfaceTool, t: Vector2i, s: Vector2i, low: float, h: float, r: Rect2, lit: Array, out: float = 0.0) -> void:
 	var a := Vector2(t)
 	var ends: Array   # the side's two lower corners, left and right as one looks at it, and which corners' light they have
 	match s:
@@ -229,6 +241,9 @@ func _sides(st: SurfaceTool, t: Vector2i, s: Vector2i, low: float, h: float, r: 
 			ends = [a + Vector2(1, 1), a + Vector2(1, 0), 2, 1]
 		_:
 			ends = [a, a + Vector2(0, 1), 0, 3]
+	if out > 0.0:   # (a hair before the rock itself)
+		ends[0] += Vector2(s) * out
+		ends[1] += Vector2(s) * out
 	var y0 := low
 	while y0 < h - 0.001:
 		var y1 := minf(h, floorf(y0) + 1.0)

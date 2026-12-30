@@ -653,8 +653,10 @@ func _gpos(key: String, kind: String, x: float, z: float) -> Vector2:
 
 ## How far (in pixels) `key` is lifted by its stride.
 ## The mount the heir rides here, as the screen draws it: {species, tex, w, h (tiles), seat, fly} or {} on foot (indoors and upstairs
-## the heir is drawn on foot).
+## the heir is drawn on foot; in the underworld, on a mount that comes along).
 func _riding() -> Dictionary:
+	if sb != null and GameUnderworld.here(sb):
+		return _ride_look(GameMount.riding(sb))
 	if sb == null or sb.space != "world" or sb.storey() > 0:
 		return {}
 	var boat := BoatArt.under_heir(app.dynasty)   # aboard the family's boat: she is drawn under the heir, as a mount is
@@ -688,8 +690,11 @@ func _crew() -> Array:
 	return out
 
 
-## The look of a companion's mount, or {} (none, or not on the open world's ground floor).
+## The look of a companion's mount, or {} (none, or not on the open world's ground floor nor one that comes into the underworld).
 func _riding_of(cid: String) -> Dictionary:
+	if sb != null and GameUnderworld.here(sb):
+		var e := GameMount.ridden_by(app.dynasty, cid)
+		return _ride_look(e) if GameUnderMount.comes(str(e.get("species", ""))) else {}
 	if sb == null or sb.space != "world" or sb.storey() > 0:
 		return {}
 	return _ride_look(GameMount.ridden_by(app.dynasty, cid))
@@ -2702,15 +2707,29 @@ func _figures_3d_dungeon() -> Array:
 			continue
 		var key := "p%s" % a["id"]
 		var gp := _gpos(key, "companion", float(a["x"]), float(a["z"]))
+		var tint: Color = room.tint_at(floori(float(a["x"])), floori(float(a["z"])))
+		var pup := _mount_below(out, "m" + key, _riding_of(str(a["id"])), gp, _faces_right_3d(key, float(a["x"]), float(a["z"])), tint, _lift(key, 1.0))
 		out.append({"key": key, "tex": _shown(_party_frames(str(a["id"])), ptex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": room.tint_at(floori(float(a["x"])), floori(float(a["z"]))), "lift": _lift(key, 1.0), "xray": true})
+			"h": fig_h * _party_scale(str(a["id"])), "flip": not _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint, "lift": _lift(key, 1.0) + pup, "xray": true})
 	out.append_array(_kept_figures(func(t: Vector2i) -> Color: return room.tint_at(t.x, t.y), true))
 	var tex: Texture2D = SpriteArt.figure(d.heir)
 	if tex != null:
 		var hp := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+		var up := _mount_below(out, "mount", _riding(), hp, _face_x() >= 0, room.tint_at(sb.heir.x, sb.heir.y), _lift("heir", 1.0))
 		out.append({"key": "heir", "tex": _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), "x": hp.x, "z": hp.y,
-			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": _face_x() < 0, "tint": room.tint_at(sb.heir.x, sb.heir.y), "lift": _lift("heir", 1.0), "xray": true})
+			"h": fig_h * GameVillagers.scale_of(d.heir.race_id), "flip": _face_x() < 0, "tint": room.tint_at(sb.heir.x, sb.heir.y), "lift": _lift("heir", 1.0) + up, "xray": true})
 	return out
+
+
+## Puts a mount (`ride`: `_ride_look`, {} for none) under its rider at `at`, a hair behind them, among the 2.5D figures below. How far it lifts
+## the rider (tiles).
+func _mount_below(out: Array, key: String, ride: Dictionary, at: Vector2, right: bool, tint: Color, lift: float) -> float:
+	if ride.is_empty():
+		return 0.0
+	var k := World3DView.figure_scale("creature_scale")
+	var near := view3d.camera_side()
+	out.append({"key": key, "tex": ride["tex"], "x": at.x - 0.02 * near.x, "z": at.y - 0.02 * near.y, "h": float(ride["h"]) * k, "flip": right, "tint": tint, "lift": lift, "xray": true})
+	return float(ride["seat"]) * k
 
 
 ## A festival's feast fires as light sources (WorldLook.glow_sources' shape), for the 2.5D view's night.
@@ -3840,10 +3859,15 @@ func _paint_below(c: Control, origin: Vector2, area: Vector2, centre: Vector2, c
 			var a: Dictionary = it[2]
 			var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
 			var tex: Texture2D = _party_figure(str(a["id"]))
+			var pride := _riding_of(str(a["id"]))
+			var pup := 0.0
+			if not pride.is_empty():   # a companion's mount under them, as the heir's
+				pup = float(pride["seat"]) * cell
+				_stand(c, pride["tex"], p + Vector2(0, cell * 0.3), Vector2(float(pride["w"]), float(pride["h"])) * cell, _faces_right("p%s" % a["id"], float(a["x"])), tint_at.call(floori(float(a["x"])), floori(float(a["z"]))), cell, _lift("p%s" % a["id"], cell))
 			if tex == null:
 				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
 			else:
-				_stand(c, _shown(_party_frames(str(a["id"])), tex, "p%s" % a["id"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * _party_scale(str(a["id"])), not _faces_right("p%s" % a["id"], float(a["x"])), tint_at.call(floori(float(a["x"])), floori(float(a["z"]))), cell, _lift("p%s" % a["id"], cell))
+				_stand(c, _shown(_party_frames(str(a["id"])), tex, "p%s" % a["id"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * _party_scale(str(a["id"])), not _faces_right("p%s" % a["id"], float(a["x"])), tint_at.call(floori(float(a["x"])), floori(float(a["z"]))), cell, _lift("p%s" % a["id"], cell) + pup)
 		elif str(it[1]) == "foe":
 			var a: Dictionary = it[2]
 			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
@@ -3858,10 +3882,15 @@ func _paint_below(c: Control, origin: Vector2, area: Vector2, centre: Vector2, c
 		else:
 			var p := origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
 			var tex: Texture2D = SpriteArt.figure(d.heir)
+			var ride := _riding()
+			var up := 0.0
+			if not ride.is_empty():   # the mount under the rider (its art faces left)
+				up = float(ride["seat"]) * cell
+				_stand(c, ride["tex"], p + Vector2(0, cell * 0.3), Vector2(float(ride["w"]), float(ride["h"])) * cell, facing_dir.x >= 0, tint_at.call(sb.heir.x, sb.heir.y), cell, _lift("heir", cell))
 			if tex == null:
 				c.draw_circle(p, maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
 			else:
-				_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, tint_at.call(sb.heir.x, sb.heir.y), cell, _lift("heir", cell))
+				_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, tint_at.call(sb.heir.x, sb.heir.y), cell, _lift("heir", cell) + up)
 
 
 ## A dungeon's floor seen by the heir: its creatures and the heir as sprites (a circle where there is none), then the dark over

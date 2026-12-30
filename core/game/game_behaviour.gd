@@ -515,7 +515,7 @@ static func validate() -> Array:
 			bad.append("behaviour.json: '%s' has a flee_hp or idle_chance outside 0 to 1" % id)
 		if float(p["leash"]) > 0.0 and float(p["guard_radius"]) > float(p["leash"]):
 			bad.append("behaviour.json: '%s' guards further out than its leash lets it go" % id)
-		if not bool(p["hostile"]) and not (ids[id].get("farm", false)):
+		if not bool(p["hostile"]) and not (ids[id].get("farm", false)) and not (GameMount.data().get("herds", {}) as Dictionary).has(id):   # (a herd of the underworld is there to be tamed)
 			bad.append("behaviour.json: the wild creature '%s' is never hostile" % id)
 	for t in dat["tags"]:
 		if not used.has(t):

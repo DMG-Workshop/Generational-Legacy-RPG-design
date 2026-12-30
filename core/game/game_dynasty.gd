@@ -1520,10 +1520,10 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	GameTrials.clean_with(g)   # a companion who has left the party is not in the trial under way
 	g.roster = GameRoster.load_list(d.get("roster", []))
 	g.undead = GameRaiseDead.load_list(d.get("undead", []))
-	GameMount.sync(g)
 	g.stores = GameCraft.load_stores(d.get("stores", {}))
 	g.mine = GameMine.load_state(d.get("mine", {}))
 	g.under = GameUnderworld.load_state(d.get("under", {}))
+	GameMount.sync(g)   # (after `under`: some mounts carry only below)
 	g.built = GameBuild.load_state(d.get("built", {}))
 	g.timber = GameWoods.load_timber(d.get("timber", {}), g.built)
 	g.damage = GameRepair.load_state(d.get("damage", {}), g.built, g.timber)

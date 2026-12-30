@@ -382,6 +382,7 @@
     "spore_shambler": ["aggressive", "slow", "territorial"],
     "blind_crab": ["guardian", "slow"],
     "deep_hound": ["predator", "territorial"],
+    "stoneback": ["docile", "slow"],
     "ember_salamander": ["aggressive", "lumbering", "territorial"],
     "blind_wyrm": ["guardian", "slow", "berserk"]
   }

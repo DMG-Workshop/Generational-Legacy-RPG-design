@@ -115,7 +115,9 @@
     "bee": "hive",
     "thornhound": "medium",
     "moss_stag": "large",
-    "glimmer_moth": "small"
+    "glimmer_moth": "small",
+    "deep_hound": "medium",
+    "stoneback": "large"
   },
   "text": {
     "hatches": "{name} hatches: a {young} of the {species}.",

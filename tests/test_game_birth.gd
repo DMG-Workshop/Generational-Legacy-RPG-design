@@ -62,7 +62,10 @@ func test_data() -> void:
 			ok(str(c["born"]) == "none", "%s, of the deep, is not born" % c["id"])
 			continue
 		if bool(c.get("under", false)):
-			ok(str(c["born"]) == "none", "%s, of the underworld, is not born" % c["id"])
+			if GameMount.tameable(str(c["id"])):   # (but for the two that can be tamed there and kept: those breed at the ranch)
+				ok(GameBirth.can_breed(str(c["id"])) and str(c.get("young", "")) != "", "%s, tamed in the underworld, is born and its young have a name" % c["id"])
+			else:
+				ok(str(c["born"]) == "none", "%s, of the underworld, is not born" % c["id"])
 			continue
 		count[str(c["born"])] += 1
 	ok(count["egg"] == 11 and count["live"] == 15 and count["none"] == 20, "46 creatures of the land: 11 lay eggs (9 wild, the chicken and the goose), 15 bear live young (9 wild, sheep, cattle, pig, goat, horse, and the beehive's swarm) and 20 are not born (%s)" % str(count))

@@ -55,6 +55,7 @@ static func refresh(sb: GameSandbox, first: bool = false) -> void:
 			kept.append(a)
 			there[str(a["key"])] = true
 	sb.denizens = kept
+	GameUnderMount.refresh(sb, there, first)   # (the beasts that graze there, and harm nobody)
 	if GameCreative.peaceful(d):
 		return
 	var lay := GameUnderLand.layout(d.seed_value, band)

@@ -1,5 +1,5 @@
 {
-  "note": "Mounts (roadmap item 24; core/game/game_mount.gd, checked by tools/check_data.gd). A grown creature the family keeps can be ridden when its species is listed here: the heir needs a saddle in the pack, and it must be adult or elder and content (mood at least ranch work.min_mood). A mount carries `carry` more weight and, after `warmup_steps` steps in a row on the open world (a pause of `gap_seconds` starts the count again), the heir walks at `pace` times the usual time a step takes; an elder gives only `elder_share`. Riding trains it: each step ridden adds `train_per_step` (times the heir's `train_mult`) to its `trained` (0 to 1), which moves carry and pace toward `trained_carry` and `trained_pace`. A `fly` mount crosses water, trees and rocks (never a building, a town wall or a shut gate). Wild creatures with a `tame` row can be tamed in the open world: within `tame_reach` of it, one `bait` from the stores a try, a chance of `chance` times the heir's level over the creature's (clamped to `level_clamp`) times the heir's `tame_mult`, on dice keyed on the seed, the creature and the try (never the dynasty's); after `tame_tries` failed tries it will not be tempted again. A mount can be given to a companion of the party instead (`rider` on its entry; one saddle in the pack for each rider, the heir included): in the open world they move `1 / pace` times as fast, carry `companion_load_share` of its carry more units of what they gather, fly on a flier, and train it a `train_per_step` a tile. A mount with a `sold` price is sold grown and half-trained (`sold_trained`) by the shops whose stock has a `mounts` row naming it. Nothing here touches a battle or the autopilot, which has no mount.",
+  "note": "Mounts (roadmap item 24; core/game/game_mount.gd, checked by tools/check_data.gd). A grown creature the family keeps can be ridden when its species is listed here: the heir needs a saddle in the pack, and it must be adult or elder and content (mood at least ranch work.min_mood). A mount carries `carry` more weight and, after `warmup_steps` steps in a row on the open world (a pause of `gap_seconds` starts the count again), the heir walks at `pace` times the usual time a step takes; an elder gives only `elder_share`. Riding trains it: each step ridden adds `train_per_step` (times the heir's `train_mult`) to its `trained` (0 to 1), which moves carry and pace toward `trained_carry` and `trained_pace`. A `fly` mount crosses water, trees and rocks (never a building, a town wall or a shut gate). Wild creatures with a `tame` row can be tamed in the open world: within `tame_reach` of it, one `bait` from the stores a try, a chance of `chance` times the heir's level over the creature's (clamped to `level_clamp`) times the heir's `tame_mult`, on dice keyed on the seed, the creature and the try (never the dynasty's); after `tame_tries` failed tries it will not be tempted again. A mount can be given to a companion of the party instead (`rider` on its entry; one saddle in the pack for each rider, the heir included): in the open world they move `1 / pace` times as fast, carry `companion_load_share` of its carry more units of what they gather, fly on a flier, and train it a `train_per_step` a tile. A mount with a `sold` price is sold grown and half-trained (`sold_trained`) by the shops whose stock has a `mounts` row naming it. Nothing here touches a battle or the autopilot, which has no mount. THE UNDERWORLD (core/game/game_under_mount.gd): a mount with `below` comes down with the heir and is ridden there by the same rules (and lent, trained and carrying); one without it waits above, for the reason of the text it names in `waits`. A mount with `only_below` cannot bear daylight: above ground it waits below, still the house's, and gives nothing until the heir is back. `herds` are the tameable beasts that graze below at places of their own (`count` caverns of the `lands` of a `band`), besides those among the underworld's own creatures (deep_hound); one tamed is not there again until `foe_years` of underworld.json have passed.",
   "settings": {
     "tack": "saddle",
     "stages": [
@@ -28,7 +28,8 @@
       "trained_carry": 40,
       "trained_pace": 0.6,
       "fly": false,
-      "sold": 260
+      "sold": 260,
+      "waits": "waits_steep"
     },
     "wolf": {
       "carry": 10,
@@ -39,7 +40,8 @@
       "tame": {
         "chance": 0.35
       },
-      "sold": 380
+      "sold": 380,
+      "below": true
     },
     "frost_wolf": {
       "carry": 12,
@@ -49,7 +51,8 @@
       "fly": false,
       "tame": {
         "chance": 0.3
-      }
+      },
+      "below": true
     },
     "moss_stag": {
       "carry": 22,
@@ -59,7 +62,8 @@
       "fly": false,
       "tame": {
         "chance": 0.4
-      }
+      },
+      "below": true
     },
     "drake": {
       "carry": 14,
@@ -69,6 +73,30 @@
       "fly": true,
       "tame": {
         "chance": 0.15
+      },
+      "waits": "waits_flier"
+    },
+    "stoneback": {
+      "carry": 34,
+      "pace": 0.76,
+      "trained_carry": 46,
+      "trained_pace": 0.64,
+      "fly": false,
+      "below": true,
+      "tame": {
+        "chance": 0.35
+      }
+    },
+    "deep_hound": {
+      "carry": 12,
+      "pace": 0.6,
+      "trained_carry": 18,
+      "trained_pace": 0.5,
+      "fly": false,
+      "below": true,
+      "only_below": true,
+      "tame": {
+        "chance": 0.22
       }
     }
   },
@@ -107,12 +135,31 @@
     "trained": "trained {pct}%",
     "flying": "Flying",
     "no_land": "Nowhere to land here.",
-    "landed": "{h} comes down on the nearest dry ground."
+    "landed": "{h} comes down on the nearest dry ground.",
+    "waits_steep": "{name} will not set a hoof on the way down, and waits above.",
+    "waits_flier": "{name} needs the open sky, and waits above.",
+    "comes_below": "{name} picks its way down with {h}.",
+    "met_below": "{name} waits in the dark at the foot of the way, saddle and all.",
+    "stays_below": "{name} cannot bear the daylight and stays below. {h} walks on.",
+    "comes_up": "{name} climbs up with {h}.",
+    "no_ride_below": "{name} will not go underground: it waits above.",
+    "no_ride_above": "{name} cannot bear the daylight: it can only be ridden in the underworld.",
+    "hint_tame": "A {species} is within reach. Use: tempt it with {bait}."
   },
   "look": {
     "note": "How a rider is drawn (the sandbox screen, from above and in 2.5D; rendering only): the mount at `scale` times a creature's size, the rider sat `seat` of the mount's height up it, and a flying mount and its rider `fly_lift` tiles over the ground (the shadow stays on it).",
     "scale": 1.4,
     "seat": 0.45,
     "fly_lift": 1.2
+  },
+  "herds": {
+    "stoneback": {
+      "band": "underground",
+      "lands": [
+        "halls",
+        "fungus"
+      ],
+      "count": 4
+    }
   }
 }

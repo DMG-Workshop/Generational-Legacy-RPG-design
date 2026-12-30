@@ -526,7 +526,7 @@ func step_pace() -> float:
 
 ## The part of `step_pace` the ground and the saddle make: the weather's and the mount's.
 func _ground_pace() -> float:
-	return GameWeatherFx.walk_mult(d) * GameMount.pace(self) if space == "world" else 1.0
+	return GameWeatherFx.walk_mult(d) * GameMount.pace(self) if space == "world" else GameMount.pace(self)   # (1 indoors; below, a mount that comes along)
 
 
 ## Real seconds of the clock still covered by the last step paid by distance (a tile walked by hand on the open world's ground costs
@@ -540,12 +540,13 @@ var _foot_lines: Array = []   # what the years a step paid brought (a birthday, 
 ## A tile walked on the open world's ground pays its days (GameTravelTime's `walk`, times the mount's pace) on the world clock, and the
 ## real time the step takes (sandbox.json `walk_seconds`, the road's and the weather's pace) is held from the real-time clock's years.
 ## Indoors, in a mine and upstairs the real-time clock goes on as ever; the underworld is ground to walk over, and pays as the open world's
-## does, on foot. Draws no dice (whole years pass through pass_time as ever).
+## does, on foot or in the saddle. Draws no dice (whole years pass through pass_time as ever).
 func _pay_step() -> void:
 	if GameUnderworld.here(self) and GameClock.running(d):
 		var burden := GameCarry.pace(d.heir) * GameSneak.pace(self)
-		GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(1.0) * burden), _foot_lines, false)
-		foot_hold = float(setting("walk_seconds")) * burden
+		var ride := GameMount.pace(self)
+		GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(ride) * burden), _foot_lines, false)
+		foot_hold = float(setting("walk_seconds")) * ride * burden
 		return
 	if space != "world" or storey() > 0 or not GameClock.running(d):
 		return
@@ -581,14 +582,14 @@ var _stride_at := -1000000.0
 
 
 func _stride_on() -> void:
-	if space != "world":
+	if space != "world" and not GameUnderworld.here(self):
 		stride = 0
 		return
 	if d.world_seconds - _stride_at > float(GameMount.setting("gap_seconds")):
 		stride = 0
 	stride += 1
 	_stride_at = d.world_seconds
-	if space == "world" and storey() == 0:
+	if not GameMount.riding(self).is_empty():
 		GameMount.train_step(d)   # each step ridden teaches the mount a little
 
 
@@ -1107,6 +1108,8 @@ func _sign_nearer(stall: Dictionary) -> bool:
 ## nearest of the heir, a creature, a companion, someone out of doors, a landmark of the wilds and a building of a town, within
 ## `name_reach` tiles (sandbox.json). Pure: nothing changes and no die is drawn.
 func name_at(fx: float, fz: float) -> Dictionary:
+	if GameUnderworld.here(self):
+		return GameUnderMount.name_at(self, fx, fz)
 	if space != "world":
 		return {}
 	var reach := float(setting("name_reach"))
@@ -1186,10 +1189,12 @@ func thing_actions(named: Dictionary) -> Array:
 	var kind := str(named.get("kind", ""))
 	for id in data()["thing_menu"].get(kind, []):
 		out.append({"id": str(id), "label": _text("act_" + str(id))})
-	if kind == "creature" and not named.has("site") and GameMount.tameable(str(named.get("id", ""))):
+	if kind in ["creature", "beast"] and not named.has("site") and GameMount.tameable(str(named.get("id", ""))):
 		out.push_front({"id": "tame", "label": GameMount.text("tame")})
 	if kind == "heir" and GameFieldSpells.any(d):
 		out.append({"id": "cast", "label": GameFieldSpells.text("act_cast")})
+	if bool(named.get("below", false)):
+		out = out.filter(func(o): return str(o["id"]) != "camp")   # (no camp is made below)
 	if kind == "heir" and not GameMount.mounted(d).is_empty():
 		out.append({"id": "dismount", "label": GameMount.text("dismount")})
 	if kind == "companion" and d.party.has_member(str(named.get("id", ""))):
@@ -1860,12 +1865,14 @@ func dig(depth: int) -> Dictionary:
 	return out
 
 
-## The Dig action of the screen. In a mine or cave: cuts the cell the heir faces (`dx`, `dz`; none is straight down). On the open
-## world's ground floor: goes down the family's mine or a cave mouth on the heir's tile, else opens a mine there (GameDelve's rule).
+## The Dig action of the screen. In a mine or cave: cuts the cell the heir faces (`dx`, `dz`; none is straight down).
+## In the underworld: cuts the rock wall the heir faces (GameUnderDig). On the open world's ground floor: goes down the family's mine or a cave mouth on the heir's tile, else opens a mine there (GameDelve's rule).
 ## {ok, text, wait}.
 func mine_action(dx: int, dz: int) -> Dictionary:
 	if GameDelve.in_mine(self):
 		return GameDelve.dig(self, dx, 0, dz)
+	if GameUnderworld.here(self):
+		return GameUnderDig.dig(self, dx, dz)
 	if space != "world":
 		return {"ok": false, "text": _text("indoors")}
 	if storey() > 0:
@@ -2446,7 +2453,7 @@ func _dungeon_companions() -> void:
 	var rooms := _heir_rooms()
 	var threats: Array = []
 	for a in denizens:
-		if not bool(a["boss"]) and (str(a["room"]) in rooms or (GameUnderworld.here(self) and Vector2(float(a["x"]), float(a["z"])).distance_to(heir_point()) <= float(setting("threat_near")))):
+		if not bool(a["boss"]) and not a.has("wild") and (str(a["room"]) in rooms or (GameUnderworld.here(self) and Vector2(float(a["x"]), float(a["z"])).distance_to(heir_point()) <= float(setting("threat_near")))):
 			threats.append({"x": float(a["x"]), "z": float(a["z"])})
 	var view := _floor_view(threats)
 	var out := GameCompanions.step_all(d, companions, view, tick)
@@ -2480,6 +2487,7 @@ func floor_ground() -> Dictionary:
 func _floor_view(threats: Array = []) -> Dictionary:
 	var view := GameCompanions.view(d, heir_point().x, heir_point().y, threats, null, floor_ground())
 	view["indoors"] = true
+	view["below"] = GameUnderworld.here(self)   # (a companion's sure-footed mount comes along there)
 	view["walkable"] = floor_ok
 	return view
 

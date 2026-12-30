@@ -33,6 +33,7 @@ static var _shader: Shader
 var sb: GameSandbox
 var space := ""
 var blocks := {}          # Vector2i -> {mesh: MeshInstance2D, things: [[row, picture, tile, own light]]}
+var _again := {}          # blocks whose look has changed: made anew at the next frame, all of them, so none is missing for a moment
 var made_ms := 0.0        # the longest a block has taken to make (tests)
 var _mat: ShaderMaterial
 var _sv := -1
@@ -69,6 +70,11 @@ func show_view(s: GameSandbox, area: Vector2, centre: Vector2, cell: float, me: 
 	for b in blocks.keys():
 		if maxi(absi(b.x - mid.x), absi(b.y - mid.y)) > r:
 			_drop(b)
+	for b in _again:
+		if maxi(absi(b.x - mid.x), absi(b.y - mid.y)) <= r:
+			_drop(b)
+			_make(b)
+	_again = {}
 	var due: Array = []
 	for z in range(mid.y - r, mid.y + r + 1):
 		for x in range(mid.x - r, mid.x + r + 1):
@@ -83,13 +89,14 @@ func show_view(s: GameSandbox, area: Vector2, centre: Vector2, cell: float, me: 
 func clear() -> void:
 	for b in blocks.keys():
 		_drop(b)
+	_again = {}
 	_shown_once = false
 	space = ""
 
 
-## A tile's look has changed (something was gathered): its block is made again at the next frame.
+## A tile's look has changed (something was gathered or dug): its block is made again at the next frame.
 func redraw(t: Vector2i) -> void:
-	_drop(Land.block_at(t.x, t.y))
+	_again[Land.block_at(t.x, t.y)] = true
 
 
 func _drop(b: Vector2i) -> void:
@@ -102,7 +109,7 @@ func _kind(x: int, z: int) -> String:
 	var k := GameInterior.key(x, z)
 	if sb.interior.has(k):
 		return str(sb.interior[k])
-	return str(Land.block_cells(_sv, Land.band_of(space), Land.block_at(x, z)).get(k, ""))
+	return GameUnderDig.kind_at(sb.d, Land.band_of(space), x, z)
 
 
 func _make(b: Vector2i) -> void:
@@ -110,7 +117,7 @@ func _make(b: Vector2i) -> void:
 	var band := Land.band_of(space)
 	var n := int(Land.setting("block"))
 	var lay := Land.layout(_sv, band)
-	var own := Land.block_cells(_sv, band, b)
+	var own := GameUnderDig.cells(sb.d, band, b)
 	var node := MeshInstance2D.new()
 	node.material = _mat
 	node.texture = UnderArt.texture()
@@ -147,17 +154,24 @@ func _make(b: Vector2i) -> void:
 				var on := UnderArt.thing_on(kind, t.x, t.y, lay["by_at"].get(t, {}))
 				if on != "":
 					things.append([float(t.y) + (0.05 if thing == "way" else 0.6), on, t, UnderArt.bright((lit[0] + lit[1] + lit[2] + lit[3]) * 0.25, on)])
-			var r := UnderArt.uv(pic)
-			var at := [Vector2(t), Vector2(t.x + 1, t.y), Vector2(t.x + 1, t.y + 1), Vector2(t.x, t.y + 1)]
-			var uv := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-			for q in [0, 1, 2, 0, 2, 3]:
-				var c: Color = lit[q]
-				st.set_color(Color(c.r, c.g, c.b, shade))
-				st.set_uv(uv[q])
-				st.add_vertex(Vector3(at[q].x, at[q].y, 0.0))
+			_tile(st, t, pic, lit, shade)
+			var ore := GameUnderDig.seam_at(_sv, band, t.x, t.y) if thing == "rock" else ""
+			if ore != "":   # ore shows in the rock
+				_tile(st, t, "seam_" + ore, lit, shade)
 		node.mesh = st.commit()
 	blocks[b] = {"mesh": node, "things": things}
 	made_ms = maxf(made_ms, float(Time.get_ticks_usec() - t0) / 1000.0)
+
+
+func _tile(st: SurfaceTool, t: Vector2i, pic: String, lit: Array, shade: float) -> void:
+	var r := UnderArt.uv(pic)
+	var at := [Vector2(t), Vector2(t.x + 1, t.y), Vector2(t.x + 1, t.y + 1), Vector2(t.x, t.y + 1)]
+	var uv := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for q in [0, 1, 2, 0, 2, 3]:
+		var c: Color = lit[q]
+		st.set_color(Color(c.r, c.g, c.b, shade))
+		st.set_uv(uv[q])
+		st.add_vertex(Vector3(at[q].x, at[q].y, 0.0))
 
 
 ## What stands on the ground in `box` (tiles): [[row, "thing", [row, picture, tile, own light]]] for the screen's list of figures.

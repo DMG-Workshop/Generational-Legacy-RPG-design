@@ -77,6 +77,12 @@
     ],
     "moth": [
       "glimmer_moth"
+    ],
+    "deep_canine": [
+      "deep_hound"
+    ],
+    "stoneback": [
+      "stoneback"
     ]
   },
   "traits": {
