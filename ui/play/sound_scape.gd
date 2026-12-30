@@ -58,23 +58,45 @@ static func ground_kind(d: GameDynasty, sb: GameSandbox) -> String:
 
 # ---------------------------------------------------------------- where the heir is
 
-## Where the heir is, for the music and the beds: {fight, indoors, dungeon, town, biome, water, night, precip, fog,
-## weather}. Without a sandbox (the text game's screens) the heir is in the open wilds of the plains.
+## Where the heir is, for the music and the beds: {fight, foes (the ids of those fought), indoors, dungeon, under (the land of the
+## cavern in the underworld, "" elsewhere), town, biome, water, night, precip, fog, weather}. Without a sandbox (the text game's screens) the heir is in the open wilds of the plains.
 static func context(d: GameDynasty, sb: GameSandbox) -> Dictionary:
 	var look := GameDay.look(d)
-	var ctx := {"fight": d.battle != null, "indoors": false, "dungeon": false, "town": false, "biome": "plains", "water": false,
+	var ctx := {"fight": d.battle != null, "foes": foes(d), "indoors": false, "dungeon": false, "under": "", "town": false, "biome": "plains", "water": false,
 		"night": bool(look["night"]), "precip": str(look["precip"]), "fog": float(look["fog"]), "weather": str(look["weather"])}
 	if sb == null:
 		return ctx
 	if sb.space != "world":
 		ctx["indoors"] = true
-		ctx["dungeon"] = GameDungeons.is_dungeon(sb.space) or GameUnderworld.here(sb)
+		if GameUnderworld.here(sb):
+			ctx["dungeon"] = true
+			ctx["under"] = str(GameUnderworld.cavern(sb)["land"])
+		else:
+			ctx["dungeon"] = GameDungeons.is_dungeon(sb.space)
 		return ctx
 	var t := GameWorldGen.tile(d, sb.heir.x, sb.heir.y)
 	ctx["biome"] = str(t["biome"])
 	ctx["water"] = bool(t["water"])
 	ctx["town"] = _in_town(sb.heir.x, sb.heir.y)
 	return ctx
+
+
+## The ids of the foes of the fight going on; [] without one.
+static func foes(d: GameDynasty) -> Array:
+	return [] if d == null or d.battle == null else d.battle.enemies.map(func(e): return str(e.get("id", "")))
+
+
+## The track of a fight: that of a foe with music of its own, else `usual`.
+static func fight_track(d: GameDynasty, usual: String) -> String:
+	return _fight(foes(d), usual)
+
+
+static func _fight(ids: Array, usual: String) -> String:
+	var own: Dictionary = data()["scape"]["foes"]
+	for id in ids:
+		if own.has(str(id)):
+			return str(own[str(id)])
+	return usual
 
 
 ## Whether a tile is in a town: the ground of a place that is a town, or a town's cleared ground.
@@ -89,11 +111,13 @@ static func _in_town(x: int, z: int) -> bool:
 
 # ---------------------------------------------------------------- music and beds
 
-## The track for a place (a context): the fight's, a dungeon's, a room's, a town's, the night's in the wilds, else the biome's.
+## The track for a place (a context): the fight's, a cavern's in the underworld, a dungeon's, a room's, a town's, the night's in the wilds, else the biome's.
 static func track(ctx: Dictionary) -> String:
 	var s: Dictionary = data()["scape"]
 	if bool(ctx["fight"]):
-		return str(s["fight"])
+		return _fight(ctx.get("foes", []), str(s["fight"]))
+	if str(ctx.get("under", "")) != "":
+		return str(s["under"].get(str(ctx["under"]), s["dungeon"]))
 	if bool(ctx["dungeon"]):
 		return str(s["dungeon"])
 	if bool(ctx["indoors"]):
@@ -115,7 +139,7 @@ static func beds(ctx: Dictionary) -> Dictionary:
 	var a: Dictionary = data()["ambience"]
 	var out := {}
 	if bool(ctx["dungeon"]):
-		for b in a["dungeon"]:
+		for b in a["under"].get(str(ctx.get("under", "")), a["dungeon"]):
 			_put(out, str(b[0]), float(b[1]))
 		return out
 	var weather := {}
@@ -214,11 +238,14 @@ static func used_names() -> Array:
 	for k in ["fight", "dungeon", "indoors", "town", "night", "default"]:
 		out.append(str(s[k]))
 	out.append_array((s["biomes"] as Dictionary).values())
+	out.append_array((s["under"] as Dictionary).values())
+	out.append_array((s["foes"] as Dictionary).values())
 	var a: Dictionary = dat["ambience"]
 	var lists: Array = [a["dungeon"], a["town"], a["indoors"], a["fog"]["beds"], a["night"]["default"]]
 	lists.append_array((a["precip"] as Dictionary).values())
 	lists.append_array((a["weather"] as Dictionary).values())
 	lists.append_array((a["night"]["biomes"] as Dictionary).values())
+	lists.append_array((a["under"] as Dictionary).values())
 	for l in lists:
 		for b in l:
 			out.append(str(b[0]))
@@ -287,17 +314,36 @@ static func validate(snd: Dictionary) -> Array:
 	if typeof(dat["world"].get("bell_far_db")) not in [TYPE_INT, TYPE_FLOAT] or float(dat["world"]["bell_far_db"]) > 0.0:
 		bad.append("soundscape.json: world.bell_far_db must be a number of decibels, 0 or less")
 	var s: Dictionary = dat["scape"]
+	for k in ["under", "foes"]:
+		if typeof(s.get(k)) != TYPE_DICTIONARY or (k == "under" and typeof(dat["ambience"].get(k)) != TYPE_DICTIONARY):
+			return bad + ["soundscape.json: scape and ambience need the underworld's part (under) and scape the foes'"]
 	for k in ["fight", "dungeon", "indoors", "town", "night", "default"]:
 		if not tracks.has(str(s.get(k, ""))):
 			bad.append("soundscape.json: scape.%s is not a track" % k)
 	for b in s["biomes"]:
 		if not tracks.has(str(s["biomes"][b])):
 			bad.append("soundscape.json: scape biome '%s' plays '%s', which is not a track" % [b, s["biomes"][b]])
+	for group in ["under", "foes"]:
+		for k in s[group]:
+			if not tracks.has(str(s[group][k])):
+				bad.append("soundscape.json: scape.%s '%s' plays '%s', which is not a track" % [group, k, s[group][k]])
+	var lands: Dictionary = GameUnderLand.data()["lands"]
+	for group in ["scape", "ambience"]:
+		for k in lands:
+			if not dat[group]["under"].has(k):
+				bad.append("soundscape.json: %s.under has nothing for the land '%s' of the underworld" % [group, k])
+		for k in dat[group]["under"]:
+			if not lands.has(k):
+				bad.append("soundscape.json: %s.under lists '%s', which is no land of the underworld" % [group, k])
+	for k in s["foes"]:
+		if not GameData.creatures.any(func(c): return str(c["id"]) == str(k)):
+			bad.append("soundscape.json: scape.foes lists '%s', which is not a creature" % k)
 	var a: Dictionary = dat["ambience"]
 	var lists: Array = [a["dungeon"], a["town"], a["indoors"], a["fog"]["beds"], a["night"]["default"]]
 	lists.append_array((a["precip"] as Dictionary).values())
 	lists.append_array((a["weather"] as Dictionary).values())
 	lists.append_array((a["night"]["biomes"] as Dictionary).values())
+	lists.append_array((a["under"] as Dictionary).values())
 	for l in lists:
 		for b in l:
 			if typeof(b) != TYPE_ARRAY or (b as Array).size() != 2 or not bed_defs.has(str(b[0])) or float(b[1]) <= 0.0 or float(b[1]) > 1.0:
