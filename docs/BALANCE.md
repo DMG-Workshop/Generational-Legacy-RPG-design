@@ -386,3 +386,17 @@ The authored Rift in the same way (50 fights on its five floors, one line of hei
 At level 10 (first numbers) the upper band is won 97 to 100% but for two shore creatures at once (69%), and nothing of the Deep but a lone darkrock beast is. So the Upper Dark (halls, fungus, shore) is fair from level 10 on and easy to a grown heir when met one at a time; the Deep asks for level 24 and care, and two of its strongest at once are better fled. The autopilot fights every fight to the end and drinks little; a player can lead one away from the rest, and leave.
 
 Tuned from the first measure: the Worldroot's danger 1.45 to 1.32 and the older hall's 1.35 to 1.25 (pairs were won 8 to 17% at level 32), and the wyrm's 1.3 to 1.6, because a level 32 heir won 99% against it; now 71%, with six tenths of their health gone.
+
+## Digging in the underworld
+
+`tools/under_dig_balance.gd` has a greedy digger go for the best ore they can see, tunnelling where that is shorter, for 60 cuts from each cavern of four worlds; the same digger in a mine from above at a fixed depth; and a heir who takes everything that grows in a band, nearest first. Gold the goods sell for, by the second of play (steps and cuts at the sandbox's speed, no fights):
+
+| | Upper Dark, level 12 | The Deep, level 30 |
+|---|---|---|
+| digging below | halls 2.3, fungus 2.6, shore 2.8 | darkrock 4.6, ruin 4.6, ember 4.8, crystal 5.8 |
+| a mine from above | 4.0 at depth 30, 2.6 at 80 | 1.8 at depth 170, 4.1 at 300 |
+| gathering below | 2.4 | 5.6 |
+
+So digging pays about what gathering does, and lasts longer, but every tile is dug once and a band has 1,500. Tuned from the first measure: a cut gave a block of stone every time, worth 2 to 2.4 gold a second by itself; now 35% of the cuts without ore do, and crystal seams went from 55% to 40% of their blocks (7.1 to 5.8).
+
+A step below takes as long as before: 0.66 ms against 0.65 without these changes (4,320 steps, three worlds, one companion).
