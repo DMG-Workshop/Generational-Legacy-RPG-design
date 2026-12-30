@@ -411,6 +411,18 @@ Blame pays more for less work, but shuts the haul road and leaves the holds wors
 
 Harder than before: two shard crawlers (won 32% to 16%) and Vaerthax (91% to 81%). Easier: frost wolves by twos (12% to 32%) and the ash wyrm (19% to 36%), which spend a turn on their move. Tuned from the first measure: a round of the party takes about a fifth of a wild creature's health, so the share that stops a move went from 10 to 15% up to 32% (5 to 6% for a legend); a move waits for the foe's next free turn instead of one round in four, or a companion's stun hid it (seen in 42% alone before). The Blind Wyrm's danger went from 1.6 to 1.5 for its three moves: a level 32 heir wins about 75% (71% before).
 
+## How foes think
+
+`MIND=1` with `tools/signature_balance.gd` (47 autopilot heirs of level 10 to 32 with their companions, the same dice, own moves on both times; without and with `GameFoeMind`):
+
+| | won | health lost |
+|---|---|---|
+| one of the wild | 85%, 84% | 26%, 25% |
+| two of the wild | 65%, 64% | 51%, 51% |
+| a legend | 82%, 81% | 31%, 33% |
+
+Harder: a time wraith (47% to 32%), two frost wolves (34% to 23%), two deep hounds (92% to 81%). Easier: beasts that turn on whoever hurt them last, as that is often a companion. A foe that always went for the heir made an ogre 17 points harder, so no rule is sure and a brute's is 0.3.
+
 ## Digging in the underworld
 
 `tools/under_dig_balance.gd` has a greedy digger go for the best ore they can see, tunnelling where that is shorter, for 60 cuts from each cavern of four worlds; the same digger in a mine from above at a fixed depth; and a heir who takes everything that grows in a band, nearest first. Gold the goods sell for, by the second of play (steps and cuts at the sandbox's speed, no fights):
