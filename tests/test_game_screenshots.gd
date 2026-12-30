@@ -179,7 +179,11 @@ func test_aims() -> void:
 		var parts := str(s[3]).split(":")
 		if parts.size() > 1 and parts[1] == "far":
 			parts[1] = far_dun
-		if parts[0] in ["dungeon", "world25d_dungeon"] and parts[2] == "stairs":   # beside the stairs of a lower floor (GameDungeonFloors)
+		if parts.size() > 2 and parts[1] in ["far_captive", "far_lock"]:   # beside what GameFarFinds put there
+			var id := str(Tool.far_with(d, parts[1].trim_prefix("far_")))
+			var on := GameDungeonFloors.space_of(id, int(GameFarFinds.spec(id)[parts[2]]["floor"])) if id != "" else ""
+			ok(on != "" and not (GameDungeons.layout(on)["people" if parts[2] == "captive" else "locks"] as Array).is_empty(), "'%s' stands by a %s (%s)" % [s[0], parts[2], on])
+		elif parts[0] in ["dungeon", "world25d_dungeon"] and parts[2] == "stairs":   # beside the stairs of a lower floor (GameDungeonFloors)
 			var n := int(str(parts[3]).get_slice(",", 0).trim_prefix("floor"))
 			var st := GameDungeonFloors.stairs(GameDungeonFloors.space_of(parts[1], n))
 			ok(n >= 2 and n <= GameDungeonFloors.count(parts[1]) and (st["down"] != GameDungeonFloors.NOWHERE or st["out"] != GameDungeonFloors.NOWHERE), "'%s' stands by the stairs of floor %d of %s" % [s[0], n, parts[1]])

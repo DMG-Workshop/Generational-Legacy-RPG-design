@@ -2221,7 +2221,7 @@ func _dungeon(what: String) -> void:
 	GameDungeonPlan.use_world(d)
 	var place := parts[1] if parts[1] != "far" else str(aim_far(d, "dungeon")["place"]["id"])
 	if parts[1] in ["far_captive", "far_lock"]:   # (a dungeon of the far world with a captive, or a locked room: GameFarFinds; the cell is then beside them, on their floor)
-		place = _far_with(parts[1].trim_prefix("far_"))
+		place = far_with(d, parts[1].trim_prefix("far_"))
 	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
 	d.gen = 60
 	d.world.visit("hearthmere")
@@ -2312,7 +2312,7 @@ func _dungeon(what: String) -> void:
 
 
 ## The first dungeon of the far world, from 12 blocks out, that has a `captive` or a `lock` (GameFarFinds).
-func _far_with(what: String) -> String:
+static func far_with(d: GameDynasty, what: String) -> String:
 	for i in 200:
 		for p in GameFarPlaces.places_of(d.seed_value, Vector2i(12, i - 100)):
 			var id := str(p["id"])
