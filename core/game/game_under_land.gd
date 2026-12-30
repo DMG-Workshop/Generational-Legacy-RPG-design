@@ -567,7 +567,7 @@ static func spot_near(seed_value: int, band: String, x: int, z: int, kinds: Arra
 # ---------------------------------------------------------------- the data
 
 static func validate() -> Array:
-	var bad: Array = GameUnderAnnex.validate()
+	var bad: Array = []
 	var dat := data()
 	for k in ["settings", "bands", "caverns", "lands"]:
 		if typeof(dat.get(k)) != TYPE_DICTIONARY:

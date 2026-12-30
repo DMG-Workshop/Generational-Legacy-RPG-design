@@ -30,6 +30,7 @@ func _init() -> void:
 func _run() -> void:
 	GameData.load_all()
 	ok(T.validate().is_empty(), "the data holds: %s" % str(T.validate()))
+	ok(GameUnderAnnex.validate().is_empty(), "and that of the added ground: %s" % str(GameUnderAnnex.validate()))
 	test_old_ground()
 	test_new_hall()
 	test_every_ending()
