@@ -32,6 +32,9 @@ func _run() -> void:
 	test_gives_up()
 	test_use()
 	test_peaceful()
+	test_below()
+	test_board()
+	test_wyrm()
 	test_gate()
 	test_dwellers()
 	test_raider()
@@ -158,12 +161,134 @@ func test_peaceful() -> void:
 		sb.creatures[0]["z"] = float(sb.heir.y) + 0.5
 		sb.step(1)
 	ok(d.battle == null, "in a peaceful house nothing sets on the heir")
-	sb.use()
-	ok(d.battle == null, "nor does Use set on anything")
-	sb.creatures[0]["x"] = float(sb.heir.x) + 1.5
-	sb.creatures[0]["z"] = float(sb.heir.y) + 0.5
 	sb.attack({"kind": "creature", "name": "Goblin", "id": "goblin", "uid": a["uid"]})
 	ok(d.battle != null, "but the heir may choose to attack")
+	var d2 := _fresh()
+	d2.creative = {"peaceful": true, "god_tools": true}
+	var s2 := _start(d2)
+	_put(s2, "goblin", Vector2i(1, 0))
+	s2.use()
+	ok(d2.battle != null, "and Use beside one attacks it too")
+	ok(bool(GameCreative.run_command(d2, "peaceful off")["ok"]) and not GameCreative.peaceful(d2), "the god tools end the peace")
+	ok(bool(GameCreative.run_command(d2, "peaceful on")["ok"]) and GameCreative.peaceful(d2), "and make it again")
+
+
+## The heir somewhere below with one creature beside them: "dungeon", "cave", "realm" or "under".
+func _place(where: String, calm: bool) -> GameSandbox:
+	var d := _fresh()
+	if calm:
+		d.creative = {"peaceful": true}
+	var sb := GameSandbox.start(d)
+	sb.creatures = []
+	match where:
+		"dungeon":
+			var door: Dictionary = GameSpaces.space("world/" + str(GameSpaces.space(GameUnderworld.stair_dungeon()).get("place", GameUnderworld.stair_dungeon())))["door"]
+			sb.heir = Vector2i(int(door["x"]), int(door["z"]))
+			sb.use()
+		"realm":
+			var realm := str(GameRealmLife.data()["realms"].keys()[0])
+			var gate := GameGates.gate_of_realm(realm)
+			var f: Dictionary = d.gates.get("fixed", {})
+			for i in GameGates.slot_count(gate):
+				f["%s:%d" % [gate, i]] = 0
+			d.gates["fixed"] = f
+			sb.heir = GameGates.front_of(d, gate)
+			sb.step_through(gate, "realm:" + realm)
+		"under":
+			sb.space = GameUnderLand.space_of("underground")
+			for s in GameUnderLand.layout(d.seed_value, "underground")["spots"]:   # (where one that hunts and cannot be tamed lives)
+				if str(s["kind"]) == "post":
+					GameUnderworld.set_down(sb, "underground", (s["at"] as Vector2i) + Vector2i(1, 0))
+					GameUnderLife.refresh(sb, true)
+					if sb.denizens.any(func(a): return bool(GameBehaviour.params(str(a["id"]))["hostile"]) and not GameMount.tameable(str(a["id"]))):
+						break
+	ok(sb.space != "world", "%s: the heir is there" % where)
+	return sb
+
+
+## One of those who live there set at `off` from the heir, standing still.
+func _bring(sb: GameSandbox, off: Vector2) -> Dictionary:
+	var hostile := sb.denizens.filter(func(a): return bool(GameBehaviour.params(str(a["id"]))["hostile"]) and not bool(a.get("boss", false)) and not (GameUnderworld.here(sb) and GameMount.tameable(str(a["id"]))))
+	if hostile.is_empty():
+		return {}
+	for n in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:   # (off the way in, where Use goes out)
+		if not GameUnderworld.here(sb) and GameInterior.passable(sb.interior, sb.heir.x + n.x, sb.heir.y + n.y):
+			sb.heir += n
+			break
+	var a: Dictionary = hostile[0]
+	a["x"] = sb.heir_point().x + off.x
+	a["z"] = sb.heir_point().y + off.y
+	a["mode"] = "idle"
+	sb.denizens = [a]
+	return a
+
+
+## In a dungeon, a realm and the underworld a creature can be attacked by a click or by Use, in any house.
+func test_below() -> void:
+	for where in ["dungeon", "realm", "under"]:
+		for calm in [false, true]:
+			var tag := "%s%s" % [where, " in a peaceful house" if calm else ""]
+			var sb := _place(where, calm)
+			ok(not sb.denizens.is_empty(), "%s: something lives there" % tag)
+			var a := _bring(sb, Vector2(1.0, 0.0))
+			if a.is_empty():
+				ok(false, "%s: nothing hostile there" % tag)
+				continue
+			var named := _named(sb, a)
+			ok(GameAttack.can(named) and str(named["id"]) == str(a["id"]), "%s: a click names it and it can be attacked (%s)" % [tag, str(named)])
+			ok(sb.thing_actions(named).any(func(o): return str(o["id"]) == "attack"), "%s: the menu offers it" % tag)
+			sb.use()
+			ok(sb.d.battle != null and sb.fight_foes.has(a), "%s: Use beside it begins the fight" % tag)
+			sb = _place(where, calm)
+			a = _bring(sb, Vector2(1.0, 0.0))
+			sb.attack(_named(sb, a))
+			ok(sb.d.battle != null, "%s: so does attacking it" % tag)
+			sb = _place(where, calm)
+			a = _bring(sb, Vector2(3.0, 0.0))
+			var r := sb.attack(_named(sb, a))
+			ok(sb.d.battle == null and (bool(r["ok"]) if where == "under" else str(r["text"]).contains("step up")), "%s: one out of reach is gone after, or the heir is told to step up (%s)" % [tag, r["text"]])
+
+
+## Use at a notice board's door opens the board; the next Use, at the door, goes out again.
+func test_board() -> void:
+	var d := _fresh()
+	var sb := GameSandbox.start(d)
+	sb.creatures = []
+	sb.heir = GameGoal.service_tile(TOWN, "board")
+	var r := sb.use()
+	ok(bool(r["ok"]) and str(r.get("open", "")) == "board" and sb.space != "world", "Use at the notice board opens it (%s)" % str(r))
+	sb.use()
+	ok(sb.space == "world", "and Use again goes out")
+
+
+## The Blind Wyrm is in its lair and can be fought, in a peaceful house too, and there it does not begin.
+func test_wyrm() -> void:
+	for calm in [false, true]:
+		var tag := "the wyrm%s" % (" in a peaceful house" if calm else "")
+		var sb := _place("under", calm)
+		var lair := {}
+		for s in GameUnderLand.layout(sb.d.seed_value, "deep")["spots"]:
+			if str(s["kind"]) == "boss":
+				lair = s
+		GameUnderworld.set_down(sb, "deep", (lair["at"] as Vector2i) + Vector2i(1, 0))
+		GameUnderLife.refresh(sb, true)
+		var boss := sb.denizens.filter(func(a): return bool(a.get("boss", false)))
+		ok(boss.size() == 1, "%s is there" % tag)
+		if boss.is_empty():
+			continue
+		boss[0]["x"] = sb.heir_point().x + 1.0
+		boss[0]["z"] = sb.heir_point().y
+		if calm:
+			for i in 20:
+				sb.step(1)
+			ok(sb.d.battle == null, "%s waits to be woken" % tag)
+			boss = sb.denizens.filter(func(a): return bool(a.get("boss", false)))
+			boss[0]["x"] = sb.heir_point().x + 1.0
+			boss[0]["z"] = sb.heir_point().y
+		sb.denizens = boss
+		ok(str(_named(sb, boss[0])["name"]) == str(GameUnderLand.data()["boss"]["name"]), "%s is named" % tag)
+		sb.use()
+		ok(sb.d.battle != null and str(sb.d.battle.enemies[0]["id"]) == "blind_wyrm", "%s: Use begins the fight" % tag)
 
 
 func test_gate() -> void:
