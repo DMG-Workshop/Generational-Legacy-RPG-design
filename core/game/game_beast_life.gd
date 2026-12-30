@@ -236,7 +236,7 @@ static func _sees_heir(c: Dictionary, a: Dictionary) -> bool:
 static func _noises(c: Dictionary) -> Array:
 	var sb: GameSandbox = c["sb"]
 	var out: Array = []
-	if sb.beasts.get("from", sb.heir) != sb.heir and not GameBoat.aboard(sb.d):
+	if sb.beasts.get("from", sb.heir) != sb.heir and not sb.aboard():
 		if not GameMount.mounted(sb.d).is_empty():
 			out.append([sb.heir_point(), _s("ride")])
 		elif sb.hurry:
