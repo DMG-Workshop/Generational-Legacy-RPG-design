@@ -1016,6 +1016,132 @@
      "potency": 0.2
     }
    ]
+  },
+  {
+   "id": "cave_bat",
+   "name": "Cave Bat",
+   "biomes": [
+    "cave"
+   ],
+   "deep": true,
+   "min_gen": 1,
+   "max_gen": 300,
+   "hp": 36,
+   "atk": 14,
+   "defense": 1,
+   "agi": 9,
+   "xp": 9,
+   "gold": 4,
+   "color": "#77626e",
+   "born": "none",
+   "element": "",
+   "row": "back",
+   "swarm": true
+  },
+  {
+   "id": "cave_spider",
+   "name": "Cellar Spider",
+   "biomes": [
+    "cave",
+    "forest",
+    "swamp"
+   ],
+   "deep": true,
+   "min_gen": 1,
+   "max_gen": 320,
+   "hp": 48,
+   "atk": 15,
+   "defense": 3,
+   "agi": 6,
+   "xp": 11,
+   "gold": 7,
+   "color": "#5f5a6c",
+   "born": "none",
+   "element": "nature",
+   "swarm": true,
+   "inflicts": [
+    {
+     "id": "poison",
+     "chance": 0.18,
+     "turns": 3,
+     "potency": 0.02
+    }
+   ]
+  },
+  {
+   "id": "gallery_beetle",
+   "name": "Gallery Beetle",
+   "biomes": [
+    "cave",
+    "hills",
+    "mountains"
+   ],
+   "deep": true,
+   "min_gen": 1,
+   "max_gen": 340,
+   "hp": 66,
+   "atk": 13,
+   "defense": 7,
+   "agi": 2,
+   "xp": 12,
+   "gold": 9,
+   "color": "#8a8172",
+   "born": "none",
+   "element": "earth"
+  },
+  {
+   "id": "cinder_newt",
+   "name": "Cinder Newt",
+   "biomes": [
+    "volcanic"
+   ],
+   "deep": true,
+   "min_gen": 1,
+   "max_gen": 340,
+   "hp": 52,
+   "atk": 17,
+   "defense": 3,
+   "agi": 5,
+   "xp": 12,
+   "gold": 9,
+   "color": "#c9593a",
+   "born": "none",
+   "element": "fire",
+   "inflicts": [
+    {
+     "id": "burn",
+     "chance": 0.18,
+     "turns": 2,
+     "potency": 0.15
+    }
+   ]
+  },
+  {
+   "id": "rime_newt",
+   "name": "Rime Newt",
+   "biomes": [
+    "tundra"
+   ],
+   "deep": true,
+   "min_gen": 1,
+   "max_gen": 340,
+   "hp": 56,
+   "atk": 16,
+   "defense": 4,
+   "agi": 4,
+   "xp": 12,
+   "gold": 9,
+   "color": "#93bfd6",
+   "born": "none",
+   "element": "frost",
+   "inflicts": [
+    {
+     "id": "slow",
+     "chance": 0.15,
+     "turns": 1,
+     "potency": 0.15
+    }
+   ]
   }
  ]
 }

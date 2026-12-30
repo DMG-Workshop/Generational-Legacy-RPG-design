@@ -657,6 +657,11 @@
         {"material": "silk", "chance": 0.35, "min": 1, "max": 1}
       ]
     },
+    "cave_bat": {"materials": [{"material": "leather", "chance": 0.3, "min": 1, "max": 1}, {"material": "bone", "chance": 0.3, "min": 1, "max": 1}]},
+    "cave_spider": {"materials": [{"material": "venom", "chance": 0.5, "min": 1, "max": 1}, {"material": "silk", "chance": 0.1, "min": 1, "max": 1}]},
+    "gallery_beetle": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 1}, {"material": "iron", "chance": 0.25, "min": 1, "max": 1}]},
+    "cinder_newt": {"materials": [{"material": "leather", "chance": 0.4, "min": 1, "max": 1}, {"material": "glass", "chance": 0.3, "min": 1, "max": 1}]},
+    "rime_newt": {"materials": [{"material": "leather", "chance": 0.4, "min": 1, "max": 1}, {"material": "crystal", "chance": 0.08, "min": 1, "max": 1}]},
     "reef_crab": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 1}, {"material": "copper", "chance": 0.1, "min": 1, "max": 1}]},
     "drowned_sailor": {"materials": [{"material": "bone", "chance": 0.5, "min": 1, "max": 1}, {"material": "iron", "chance": 0.3, "min": 1, "max": 1}, {"material": "linen", "chance": 0.3, "min": 1, "max": 1}]},
     "siren": {"materials": [{"material": "glass", "chance": 0.3, "min": 1, "max": 1}, {"material": "silver", "chance": 0.2, "min": 1, "max": 1}, {"material": "linen", "chance": 0.2, "min": 1, "max": 1}]},

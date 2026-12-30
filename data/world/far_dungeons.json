@@ -1,5 +1,5 @@
 {
- "note": "The dungeons of the far world (core/game/game_far_dungeons.gd, checked by tools/check_data.gd). Every dungeon GameFarPlaces puts in a block is a real one: `likes` says which of the six authored dungeons it takes its look, rooms, contents and loot from (a weight for each word its name can end in, times those of its land in `lands` and of the word its name starts with in `firsts`; 1 where nothing is said); `floors` how many floors, by weight. `danger` is what the level of its creatures is multiplied by on its first floor: from `near` at the edge of the home map to `far` at `reach` tiles from it (rising fast at first: `curve`), a keyed `spread` either way, held between `least` and `most`; each floor down adds `level_per_floor`, and no floor goes past `bottom_most`. `ranks` turns the danger of the last floor into words, easiest first: `up_to` that much, the chests' `lift` in floors (dungeon_floors.json tier_every), the best chest tier (`tier_most`), what the guardian leaves (`guardian`), and how much likelier the rare is (`rarity`). `beasts` is the share of a floor's creatures that come from the land round it. `titles`, `lairs` and `features` are what a far dungeon says instead of its model's own. The legends, keys, locks, captives and unique things of the six stay theirs alone; a far dungeon has its own. Each rank's `fight` is its guardian's: `hp`, `atk` and `def` times those of an ordinary creature of its lair in this Age, `guards` lesser creatures beside it at `guard_level` times its level, `pay` times the reward, and the `patterns` and `phases` of elites.json; `captive` is the loot tier a freed captive gives there and `treasure` how likely its guardian holds a one-of-a-kind treasure (data/items/relics.json). `captives`: the `share` of dungeons that hold one, the `rooms` (roles) they are kept in, best first, who they can be in each land, and how many blocks round the dungeon their home town is looked for in. `locks`: the `share` with a locked room (always a dead end added to a floor, so nothing the heir must reach is ever behind it), how many floors `apart` the key may lie, how likely a `treasure` is in it, and what each model calls its rooms, doors and keys. `deep` opens the dungeons of a land to creatures its open ground does not have in that part of the Age. `kept_max` bounds the captives freed and the treasures taken that a family remembers, of each; past it no more are met.",
+ "note": "The dungeons of the far world (core/game/game_far_dungeons.gd, checked by tools/check_data.gd). Every dungeon GameFarPlaces puts in a block is a real one: `likes` says which of the six authored dungeons it takes its look, rooms, contents and loot from (a weight for each word its name can end in, times those of its land in `lands` and of the word its name starts with in `firsts`; 1 where nothing is said); `floors` how many floors, by weight. `danger` is what the level of its creatures is multiplied by on its first floor: from `near` at the edge of the home map to `far` at `reach` tiles from it (rising fast at first: `curve`), a keyed `spread` either way, held between `least` and `most`; each floor down adds `level_per_floor`, and no floor goes past `bottom_most`. `ranks` turns the danger of the last floor into words, easiest first: `up_to` that much, the chests' `lift` in floors (dungeon_floors.json tier_every), the best chest tier (`tier_most`), what the guardian leaves (`guardian`), and how much likelier the rare is (`rarity`). `beasts` is the share of a floor's creatures that come from the land round it. `titles`, `lairs` and `features` are what a far dungeon says instead of its model's own. The legends, keys, locks, captives and unique things of the six stay theirs alone; a far dungeon has its own. Each rank's `fight` is its guardian's: `hp`, `atk` and `def` times those of an ordinary creature of its lair in this Age, `guards` lesser creatures beside it at `guard_level` times its level, `pay` times the reward, and the `patterns` and `phases` of elites.json; `captive` is the loot tier a freed captive gives there and `treasure` how likely its guardian holds a one-of-a-kind treasure (data/items/relics.json). `captives`: the `share` of dungeons that hold one, the `rooms` (roles) they are kept in, best first, who they can be in each land, and how many blocks round the dungeon their home town is looked for in. `locks`: the `share` with a locked room (always a dead end added to a floor, so nothing the heir must reach is ever behind it), how many floors `apart` the key may lie, how likely a `treasure` is in it, and what each model calls its rooms, doors and keys. `deep` says what else lives in the dungeons of a land, and in those `like` one of the six, `from` a generation of an Age on (1 when not said) until its own kind dies out: creatures the open ground there does not have, or not yet, and those that live only under the ground (creatures.json `deep`, which no hunt, event or spawn table draws). `kept_max` bounds the captives freed and the treasures taken that a family remembers, of each; past it no more are met.",
  "settings": {
   "reach": 40000,
   "curve": 0.5,
@@ -10,7 +10,7 @@
   "most": 1.45,
   "level_per_floor": 0.06,
   "bottom_most": 1.9,
-  "beasts": 0.35,
+  "beasts": 0.45,
   "sight": 9,
   "hint": 3,
   "marks_max": 800,
@@ -678,6 +678,271 @@
      "Key that hums"
     ]
    }
+  }
+ },
+ "deep": {
+  "lands": {
+   "plains": [
+    {
+     "id": "cave_bat",
+     "weight": 2
+    },
+    {
+     "id": "gallery_beetle",
+     "weight": 2
+    },
+    {
+     "id": "cave_spider",
+     "weight": 1
+    },
+    {
+     "id": "plague_rat",
+     "weight": 1
+    }
+   ],
+   "forest": [
+    {
+     "id": "cave_spider",
+     "weight": 3
+    },
+    {
+     "id": "cave_bat",
+     "weight": 1
+    },
+    {
+     "id": "thornhound",
+     "weight": 2
+    },
+    {
+     "id": "glimmer_moth",
+     "weight": 1
+    },
+    {
+     "id": "slime",
+     "weight": 1
+    }
+   ],
+   "hills": [
+    {
+     "id": "gallery_beetle",
+     "weight": 3
+    },
+    {
+     "id": "cave_bat",
+     "weight": 2
+    },
+    {
+     "id": "cave_spider",
+     "weight": 1
+    },
+    {
+     "id": "harpy",
+     "weight": 0.5
+    },
+    {
+     "id": "wolf",
+     "weight": 1
+    }
+   ],
+   "mountains": [
+    {
+     "id": "gallery_beetle",
+     "weight": 2
+    },
+    {
+     "id": "cave_bat",
+     "weight": 3
+    },
+    {
+     "id": "harpy",
+     "weight": 1.5
+    },
+    {
+     "id": "rime_newt",
+     "weight": 1
+    },
+    {
+     "id": "goblin",
+     "weight": 1
+    },
+    {
+     "id": "bandit",
+     "weight": 1
+    },
+    {
+     "id": "wolf",
+     "weight": 1
+    }
+   ],
+   "swamp": [
+    {
+     "id": "cave_spider",
+     "weight": 3
+    },
+    {
+     "id": "cave_bat",
+     "weight": 1
+    },
+    {
+     "id": "ghoul",
+     "weight": 0.4,
+     "from": 8
+    },
+    {
+     "id": "bog_troll",
+     "weight": 0.4,
+     "from": 8
+    },
+    {
+     "id": "goblin",
+     "weight": 1
+    }
+   ],
+   "coast": [
+    {
+     "id": "cave_bat",
+     "weight": 2
+    },
+    {
+     "id": "harpy",
+     "weight": 1
+    },
+    {
+     "id": "slime",
+     "weight": 2
+    },
+    {
+     "id": "gallery_beetle",
+     "weight": 1
+    },
+    {
+     "id": "cave_spider",
+     "weight": 1
+    }
+   ],
+   "tundra": [
+    {
+     "id": "rime_newt",
+     "weight": 3
+    },
+    {
+     "id": "cave_bat",
+     "weight": 1
+    },
+    {
+     "id": "skeleton",
+     "weight": 1
+    },
+    {
+     "id": "harpy",
+     "weight": 0.5
+    },
+    {
+     "id": "bandit",
+     "weight": 1
+    }
+   ],
+   "volcanic": [
+    {
+     "id": "cinder_newt",
+     "weight": 3
+    },
+    {
+     "id": "fire_imp",
+     "weight": 1.5
+    },
+    {
+     "id": "gallery_beetle",
+     "weight": 2
+    },
+    {
+     "id": "cave_bat",
+     "weight": 1
+    },
+    {
+     "id": "goblin",
+     "weight": 1
+    },
+    {
+     "id": "bandit",
+     "weight": 1
+    }
+   ]
+  },
+  "likes": {
+   "goblin_warrens": [
+    {
+     "id": "cave_bat",
+     "weight": 1
+    },
+    {
+     "id": "cave_spider",
+     "weight": 1
+    }
+   ],
+   "hollow_barrow": [
+    {
+     "id": "skeleton",
+     "weight": 3
+    },
+    {
+     "id": "cave_spider",
+     "weight": 1
+    },
+    {
+     "id": "ghoul",
+     "weight": 0.5,
+     "from": 8
+    }
+   ],
+   "emberpeak": [
+    {
+     "id": "cinder_newt",
+     "weight": 3
+    },
+    {
+     "id": "fire_imp",
+     "weight": 1
+    }
+   ],
+   "sunken_temple": [
+    {
+     "id": "skeleton",
+     "weight": 1.5
+    },
+    {
+     "id": "cave_spider",
+     "weight": 1
+    }
+   ],
+   "deepstone_halls": [
+    {
+     "id": "gallery_beetle",
+     "weight": 2
+    },
+    {
+     "id": "skeleton",
+     "weight": 1
+    },
+    {
+     "id": "cave_bat",
+     "weight": 1
+    }
+   ],
+   "the_rift": [
+    {
+     "id": "glimmer_moth",
+     "weight": 2
+    },
+    {
+     "id": "skeleton",
+     "weight": 1
+    },
+    {
+     "id": "cave_bat",
+     "weight": 1
+    }
+   ]
   }
  }
 }

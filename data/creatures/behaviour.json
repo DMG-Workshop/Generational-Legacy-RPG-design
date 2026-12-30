@@ -366,6 +366,11 @@
       "aggressive",
       "coward"
     ],
+    "cave_bat": ["flier", "aggressive", "coward"],
+    "cave_spider": ["ambusher", "aggressive"],
+    "gallery_beetle": ["slow", "aggressive"],
+    "cinder_newt": ["aggressive"],
+    "rime_newt": ["slow", "ambusher"],
     "reef_crab": ["swimmer", "slow", "ambusher"],
     "drowned_sailor": ["swimmer", "aggressive", "lumbering"],
     "siren": ["swimmer", "ambusher", "coward"],

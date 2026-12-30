@@ -26,7 +26,7 @@ static func setting(key: String) -> Variant:
 
 ## Every creature that can be met in a hunt or a spawn: not a legend, not a farm animal, not one of the sea (GameSeaLife).
 static func wild() -> Array:
-	return GameData.creatures.filter(func(c): return not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false))
+	return GameData.creatures.filter(func(c): return not c.get("boss", false) and not c.get("farm", false) and not c.get("sea", false) and not c.get("deep", false))
 
 
 # ---------------------------------------------------------------- the hunt's pool

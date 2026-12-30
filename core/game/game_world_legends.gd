@@ -695,7 +695,7 @@ static func problems(dat: Dictionary) -> Array:
 
 static func _ordinary(id: String) -> bool:
 	var c := GameCombat.creature_def(id)
-	return not c.is_empty() and not bool(c.get("boss", false)) and not bool(c.get("farm", false)) and not bool(c.get("sea", false))
+	return not c.is_empty() and not bool(c.get("boss", false)) and not bool(c.get("farm", false)) and not bool(c.get("sea", false)) and not bool(c.get("deep", false))
 
 
 static func _pattern_problems(w: String, v: Variant) -> Array:

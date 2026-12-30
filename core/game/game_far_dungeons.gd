@@ -248,23 +248,50 @@ static func beasts(biome: String, era: int) -> Array:
 	return _beasts[ck]
 
 
-## Who may stand in a room of this pool in this Age, with their weights: those of its model's pool, and a share of them from the land round it (all
-## of them where no creature of the pool lives in this Age).
+## What lives in the dungeons of this one's land and kind in an Age, with weights: the land's own creatures (`beasts`, when any there are its own) and
+## what `deep` adds. Never none.
+static func dwellers(place: String, era: int) -> Array:
+	var s := of(place)
+	var biome := str(s.get("biome", "plains"))
+	var ck := "deep|%s|%s|%d" % [biome, s.get("like", ""), era]
+	if _beasts.has(ck):
+		return _beasts[ck]
+	var got := {}
+	for c in beasts(biome, era):
+		if biome in c.get("biomes", []):
+			got[str(c["id"])] = 2.0
+	for row in (data()["deep"]["lands"].get(biome, []) as Array) + (data()["deep"]["likes"].get(str(s.get("like", "")), []) as Array):
+		if era >= int(row.get("from", 1)) and era <= int(GameBehaviour._def(str(row["id"]))["max_gen"]):
+			got[str(row["id"])] = float(got.get(str(row["id"]), 0.0)) + float(row["weight"])
+	if got.is_empty():   # (nothing lives on that land in this Age: what lives anywhere comes)
+		for c in beasts(biome, era):
+			got[str(c["id"])] = 1.0
+	var out: Array = []
+	for id in got:
+		out.append({"id": id, "weight": got[id]})
+	_beasts[ck] = out
+	return out
+
+
+## Who may stand in a room of this pool in this Age, with their weights: those of its model's pool, and a share of them from the land round it and
+## the deep (all of them where no creature of the pool lives in this Age).
 static func _here(place: String, pool: Array, era: int) -> Array:
 	var rows := GameDungeons._era_rows(pool, era)
-	var land := beasts(str(of(place).get("biome", "plains")), era)
+	var more := dwellers(place, era)
 	var sum := 0.0
 	for row in rows:
 		sum += float(row["weight"])
 	var share := setting("beasts")
-	var each := (sum * share / (1.0 - share) if sum > 0.0 else 1.0) / float(land.size())
-	for c in land:
-		rows.append({"id": str(c["id"]), "weight": each})
+	var all := 0.0
+	for row in more:
+		all += float(row["weight"])
+	for row in more:
+		rows.append({"id": row["id"], "weight": float(row["weight"]) / all * (sum * share / (1.0 - share) if sum > 0.0 else 1.0)})
 	return rows
 
 
-## Who stands at `key`: of the room's pool in this Age (its model's), a share of them from the land round it, or all of them where no creature
-## of the pool lives in this Age. The guardian is of its own pool, else the strongest of the land. Keyed as GameDungeons' own.
+## Who stands at `key`: of the room's pool in this Age (its model's), a share of them from the land round it and
+## the deep, or all of them where no creature of the pool lives in this Age (`_here`). The guardian is of its own pool, else the strongest of the land. Keyed as GameDungeons' own.
 static func creature(d: GameDynasty, place: String, key: String, pool: Array, era: int, guardian: bool = false) -> String:
 	var rows := GameDungeons._era_rows(pool, era)
 	if guardian and rows.is_empty():
@@ -501,7 +528,7 @@ static func validate() -> Array:
 static func problems(dat: Dictionary) -> Array:
 	var bad: Array = []
 	var w := "far_dungeons.json: "
-	for k in ["settings", "floors", "ranks", "likes", "lands", "firsts", "titles", "lairs", "features", "captives", "locks", "text"]:
+	for k in ["settings", "floors", "ranks", "likes", "lands", "firsts", "titles", "lairs", "features", "captives", "locks", "deep", "text"]:
 		if not dat.has(k):
 			bad.append(w + k + " is missing")
 	if not bad.is_empty():
@@ -534,6 +561,18 @@ static func problems(dat: Dictionary) -> Array:
 			bad.append("%srank %d needs an id, a word, up_to, lift, rarity and the tiers tier_most and guardian" % [w, i])
 		elif i > 0 and (float(r["up_to"]) <= float(ranks[i - 1].get("up_to", 0)) or float(r["rarity"]) < float(ranks[i - 1].get("rarity", 0)) or tiers.find(str(r["guardian"])) < tiers.find(str(ranks[i - 1].get("guardian", "")))):
 			bad.append("%srank '%s' must be harder and no poorer than the one before it" % [w, r["id"]])
+		var f: Dictionary = r.get("fight", {})
+		if not GameDungeonFloors._num(f.get("hp"), 1.0, 10.0) or not GameDungeonFloors._num(f.get("atk"), 0.5, 5.0) or not GameDungeonFloors._num(f.get("def"), 0.5, 5.0) or not GameDungeonFloors._num(f.get("guards"), 0, int(GameVariety.setting("max_foes")) - 1) \
+				or not GameDungeonFloors._num(f.get("guard_level"), 0.2, 1.5) or not GameDungeonFloors._num(f.get("pay"), 1.0, 10.0) or str(f.get("epithet", "")) == "" or (f.get("patterns", []) as Array).is_empty() or (f.get("phases", []) as Array).is_empty():
+			bad.append("%srank %d needs a fight: hp, atk, def, guards, guard_level, pay, patterns, phases and an epithet" % [w, i])
+			continue
+		var phase_pats: Array = (f["phases"] as Array).filter(func(p): return p.has("pattern")).map(func(p): return str(p["pattern"]))
+		if ((f["patterns"] as Array) + phase_pats).any(func(p): return not GameVariety.data()["patterns"].has(str(p))) or (f["phases"] as Array).any(func(p): return not GameDungeonFloors._num(p.get("at"), 0.05, 0.95)):
+			bad.append("%sthe fight of rank '%s' has an unknown pattern or a phase out of range" % [w, r["id"]])
+		if i > 0 and (float(f["pay"]) < float(ranks[i - 1]["fight"].get("pay", 0)) or int(f["guards"]) < int(ranks[i - 1]["fight"].get("guards", 0))):
+			bad.append("%sthe guardian of rank '%s' must bring no less than the one before it" % [w, r["id"]])
+		if str(r.get("captive", "")) not in tiers or not GameDungeonFloors._num(r.get("treasure"), 0.0, 1.0):
+			bad.append("%srank '%s' needs the tier a captive gives and how likely a treasure is" % [w, r["id"]])
 	if ranks.size() > 0 and float(ranks.back().get("up_to", 0)) < float(s.get("bottom_most", 0)):
 		bad.append(w + "the last rank must reach bottom_most")
 	var six: Array = GameDungeonFloors.data()["dungeons"].keys()
@@ -574,6 +613,26 @@ static func problems(dat: Dictionary) -> Array:
 	if 2.0 * float(s.get("kept_max", 0)) > 0.6 * float(s.get("marks_max", 0)):
 		bad.append(w + "kept_max of each of the two kept marks must leave marks_max room for the rest")
 	bad.append_array(GameFarFinds.problems(dat))
+	for part in [["lands", dat["lands"].keys()], ["likes", six]]:
+		for k in part[1]:
+			var rows: Array = dat["deep"].get(part[0], {}).get(k, [])
+			if rows.is_empty():
+				bad.append("%sdeep.%s says nothing of '%s'" % [w, part[0], k])
+			var seen := {}
+			for row in rows:
+				var c := GameBehaviour._def(str(row.get("id", "")))
+				if c.is_empty() or seen.has(str(row["id"])) or bool(c.get("boss", false)) or bool(c.get("farm", false)) or bool(c.get("sea", false)) or not GameDungeonFloors._num(row.get("weight"), 0.01, 100.0) \
+						or int(row.get("from", 1)) < 1 or int(row.get("from", 1)) > int(c["max_gen"]):
+					bad.append("%sdeep.%s.%s has a bad row %s" % [w, part[0], k, row])
+				seen[str(row.get("id", ""))] = true
+	var used := {}
+	for part in ["lands", "likes"]:
+		for k in dat["deep"].get(part, {}):
+			for row in dat["deep"][part][k]:
+				used[str(row.get("id", ""))] = true
+	for c in GameData.creatures:
+		if bool(c.get("deep", false)) and not used.has(str(c["id"])):
+			bad.append("%snothing says where the deep creature '%s' lives" % [w, c["id"]])
 	for k in TEXTS:
 		if str(dat["text"].get(k, "")) == "":
 			bad.append("%sthe text '%s' is missing" % [w, k])
