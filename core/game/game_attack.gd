@@ -178,7 +178,7 @@ static func beside(sb: GameSandbox) -> Dictionary:
 	if sb.d.battle != null or sb.d.state != "life":
 		return {}
 	if sb.space != "world":
-		if _on_a_way(sb):
+		if _something_to_use(sb):
 			return {}
 		for a in sb.denizens:
 			if str(a["mode"]) != "dead" and bool(GameBehaviour.params(str(a["id"]))["hostile"]) and _reached(sb, a) and not (GameUnderworld.here(sb) and GameMount.tameable(str(a["id"]))):
@@ -198,13 +198,17 @@ static func beside(sb: GameSandbox) -> Dictionary:
 	return {}
 
 
-## Whether the heir stands on a way out of where they are (a stair, the way in, a way of the underworld): Use takes it, whoever is near.
-static func _on_a_way(sb: GameSandbox) -> bool:
+## Whether Use has something else to do below, which it does whoever is near: a way out the heir stands on (a stair, the way in, a way of
+## the underworld), a chest, a captive, a trap to disarm, somebody to speak to.
+static func _something_to_use(sb: GameSandbox) -> bool:
 	if GameUnderworld.here(sb):
-		return not GameUnderLand.spot_near(sb.d.seed_value, GameUnderworld.band(sb), sb.heir.x, sb.heir.y, ["way"], 0.5).is_empty()
+		return not GameUnderworld.usable(sb).is_empty()
 	if GameDelve.in_mine(sb):
-		return sb.delve_y == 0 and sb.heir == sb.delve_at
-	return sb.heir == GameInterior.entry() or (GameDungeons.is_dungeon(sb.space) and GameDungeonFloors.hint(sb.space, sb.heir) != "")
+		return (sb.delve_y == 0 and sb.heir == sb.delve_at) or not GameDelve.chest_near(sb).is_empty()
+	if sb.heir == GameInterior.entry():
+		return true
+	return GameDungeons.is_dungeon(sb.space) and (GameDungeonFloors.hint(sb.space, sb.heir) != "" or not GameDungeons.thing_near(sb.space, sb.heir.x, sb.heir.y, sb.d).is_empty() \
+		or not GameDungeons.disarm_target(sb.d, sb.space, sb.heir.x, sb.heir.y).is_empty())
 
 
 ## A tick of going after something (GameSandbox.step). Whether the fight began.
