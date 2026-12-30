@@ -216,6 +216,11 @@ static func house_part(houses: Array, x: int) -> String:
 	return "wall"
 
 
+## A part of a building ("wall", "door", "window", "roof") as a land builds: the dwarves' stone, or what the land's `house` names.
+static func house_pic(kind: String, part: String) -> String:
+	return "%s_%s" % [str(Land.land(Land.land_of(kind)).get("house", "house")), part]
+
+
 # ---------------------------------------------------------------- the light
 
 ## The light of what glows and of the land itself at the corners of a block's tiles: (block + 1) x (block + 1) colours, row by row.
@@ -275,7 +280,7 @@ static func _light(sv: int, band: String, b: Vector2i) -> PackedColorArray:
 					continue
 				var g: Array
 				if kind.begins_with("ub_house"):
-					g = glow_of("house_door") if house_part(lay["houses"].filter(func(h): return (h as Rect2i).has_point(t) and (h as Rect2i).end.y - 1 == t.y), t.x) == "door" else []
+					g = glow_of(house_pic(kind, "door")) if house_part(lay["houses"].filter(func(h): return (h as Rect2i).has_point(t) and (h as Rect2i).end.y - 1 == t.y), t.x) == "door" else []
 				elif liquids.has(Land.thing_of(kind)):
 					g = liquids[Land.thing_of(kind)].get("glow", [])
 				else:
@@ -397,7 +402,7 @@ static func map_marks(d: GameDynasty, band: String) -> Array:
 	return out
 
 
-const MARK_COLORS := {"way": Color(0.82, 0.56, 1.0), "folk": Color(1.0, 0.82, 0.36), "mark": Color(0.45, 0.8, 1.0)}
+const MARK_COLORS := {"errand": Color(1.0, 1.0, 1.0), "way": Color(0.82, 0.56, 1.0), "folk": Color(1.0, 0.82, 0.36), "mark": Color(0.45, 0.8, 1.0)}
 
 
 static func validate() -> Array:
@@ -421,6 +426,9 @@ static func validate() -> Array:
 		return bad
 	var need: Array = ["house_wall", "house_door", "house_window", "house_roof"]
 	var world := Land.data()
+	for l in world["lands"]:
+		if world["lands"][l].has("house"):
+			need.append_array(["wall", "door", "window", "roof"].map(func(p): return "%s_%s" % [world["lands"][l]["house"], p]))
 	for w in world["ways"]:
 		need.append("way_" + str(w))
 	for group in ["finds", "landmarks", "things"]:

@@ -9,6 +9,7 @@ const SpriteArt := preload("res://ui/play/sprite_art.gd")
 var dynasty: GameDynasty
 var folk := ""                          # who it is (data/world/underworld.json `folk`)
 var on_change: Callable = Callable()    # called when something was done
+var on_ride: Callable = Callable()      # called with whom the haul road leads to, once it is paid
 var _body: VBoxContainer
 var _told: Array = []                   # what the last thing done came to
 
@@ -47,6 +48,9 @@ func _build() -> void:
 		_line(standing, 14, Kit.dim(), "Standing")
 	for t in _told:
 		_line(str(t), 15, Kit.good(), "Told")
+	for id in GameUnderTales.taken(dynasty):   # the errands under way that have to do with them, each with the step it is at
+		if id in who.get("errands", []) or GameUnderTales.who_now(dynasty, str(id)) == folk:
+			_line(GameUnderTales.line(dynasty, str(id)), 14, Kit.TEXT, "Errand_" + str(id))
 	for o in GameUnderFolk.options(dynasty, folk):
 		var id := str(o["id"])
 		var b := Kit.button(str(o["label"]), func(): _act(id), Vector2(0, 44))
@@ -75,3 +79,6 @@ func _act(id: String) -> void:
 		_build()
 	if bool(r["ok"]) and on_change.is_valid():
 		on_change.call()
+	if bool(r["ok"]) and r.has("go") and on_ride.is_valid():   # (away on the haul road)
+		queue_free()
+		on_ride.call(str(r["go"]))

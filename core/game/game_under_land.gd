@@ -14,6 +14,7 @@ class_name GameUnderLand
 extends RefCounted
 
 const PATH := "res://data/world/underworld.json"
+const MORE := "res://data/world/under_hold.json"   # the second hold and the errands of several steps, laid over the first file
 const ROOT := "world/underworld/"
 const FLOOR := "uw_"
 const SOLID := "ub_"
@@ -28,7 +29,23 @@ static var _blocks: Dictionary = {}    # "seed|band" -> {Vector2i: cells}
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)
+		_lay_over(_cache, GameData.load_json(MORE))
 	return _cache
+
+
+## Lays the second file over the first: its entries join those of the first group by group, and one that is there already gains what it says.
+static func _lay_over(base: Dictionary, more: Dictionary) -> void:
+	for group in more:
+		if typeof(more[group]) != TYPE_DICTIONARY:
+			continue
+		if not base.has(group):
+			base[group] = more[group]
+			continue
+		for id in more[group]:
+			if typeof(base[group].get(id)) == TYPE_DICTIONARY and typeof(more[group][id]) == TYPE_DICTIONARY:
+				base[group][id].merge(more[group][id], true)
+			else:
+				base[group][id] = more[group][id]
 
 
 static func setting(key: String) -> Variant:
@@ -63,7 +80,13 @@ static func land(id: String) -> Dictionary:
 	return data()["lands"].get(id, {})
 
 
+## How large a band is, with the ground added to its south (GameUnderAnnex).
 static func size(band: String) -> Vector2i:
+	return core_size(band) + Vector2i(0, int(data().get("annex", {}).get(band, {}).get("tall", 0)))
+
+
+## The band as its templates lay it out.
+static func core_size(band: String) -> Vector2i:
 	var b: Dictionary = data()["bands"][band]
 	return Vector2i(int(b["cols"]) * int(b["cell"]) + 2 * int(b["border"]), int(b["rows"]) * int(b["cell"]) + 2 * int(b["border"]))
 
@@ -98,7 +121,8 @@ static func layout(seed_value: int, band: String) -> Dictionary:
 	return _layouts[k]
 
 
-static func _make(sv: int, band: String) -> Dictionary:
+## `plain`: without the ground added since (GameUnderAnnex), as the first houses found it.
+static func _make(sv: int, band: String, plain: bool = false) -> Dictionary:
 	var bd: Dictionary = data()["bands"][band]
 	var cols := int(bd["cols"])
 	var rows := int(bd["rows"])
@@ -138,7 +162,8 @@ static func _make(sv: int, band: String) -> Dictionary:
 	for c in caverns:
 		if land(str(c["land"])).has("water"):
 			c["sea"] = _sea_way(key, c, caverns, passages)
-	var out := {"band": band, "size": size(band), "caverns": caverns, "passages": passages, "spots": [], "by_at": {}, "houses": []}
+	var core := core_size(band)
+	var out := {"band": band, "size": core if plain else size(band), "core": core, "caverns": caverns, "passages": passages, "spots": [], "by_at": {}, "houses": []}
 	for c in caverns:
 		_place_spots(key, out, c)
 	for p in passages:   # some passages have something waiting halfway
@@ -149,6 +174,8 @@ static func _make(sv: int, band: String) -> Dictionary:
 	for c in caverns:
 		if c["settled"] != "":
 			_houses(key, out, c)
+	if not plain:
+		GameUnderAnnex.add(sv, band, out)
 	return out
 
 
@@ -296,6 +323,17 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 
 
+## Whether a point is in one of the passages `wide` ([[a, b]]), whose edges are a little rough.
+static func _in_passage(sv: int, p: Vector2, x: int, z: int, wide: Array) -> bool:
+	if wide.is_empty():
+		return false
+	var reach := float(setting("passage_open")) + (_h(sv, 5, x, z) - 0.5) * 0.9
+	for s in wide:
+		if _seg_dist(p, s[0], s[1]) <= reach:
+			return true
+	return false
+
+
 ## The cleared lines that come near a rectangle: {wide: [[a, b]] (passages), thin: [[a, b]] (from a cavern's middle to its spots)}.
 static func _ways(lay: Dictionary, r: Rect2) -> Dictionary:
 	var wide: Array = []
@@ -350,6 +388,8 @@ static func cavern_at(lay: Dictionary, x: int, z: int) -> int:
 	var best_d := INF
 	var p := Vector2(float(x) + 0.5, float(z) + 0.5)
 	for c in lay["caverns"]:
+		if c.has("added") and z < int(lay["core"].y):   # (the old ground is what it was)
+			continue
 		var dd := p.distance_to(c["c"]) / float(c["r"])
 		if dd < best_d:
 			best_d = dd
@@ -371,28 +411,33 @@ static func block_cells(seed_value: int, band: String, b: Vector2i) -> Dictionar
 		_blocks = {k: {}}
 	var kept: Dictionary = _blocks[k]
 	if not kept.has(b):
-		kept[b] = _make_block(seed_value, band, b)
+		kept[b] = _make_block(seed_value, layout(seed_value, band), b)
 	return kept[b]
 
 
-static func _make_block(sv: int, band: String, b: Vector2i) -> Dictionary:
-	var lay := layout(sv, band)
+static func _make_block(sv: int, lay: Dictionary, b: Vector2i) -> Dictionary:
 	var n := int(setting("block"))
 	var x0 := b.x * n
 	var z0 := b.y * n
 	var out := {}
 	var sz: Vector2i = lay["size"]
+	var core: Vector2i = lay["core"]
 	if x0 >= sz.x or z0 >= sz.y or x0 + n <= 0 or z0 + n <= 0:
 		return out
 	var box := Rect2(Vector2(x0 - 1, z0 - 1), Vector2(n + 2, n + 2))
 	var near: Array = []
 	for c in lay["caverns"]:
-		if box.grow(float(c["r"]) * 1.25).has_point(c["c"]):
+		if not c.has("added") and box.grow(float(c["r"]) * 1.25).has_point(c["c"]):
 			near.append(c)
 	var ways := _ways(lay, box)
+	var more := ways   # the ways the added ground keeps clear: its own passage too
+	var join: bool = lay.has("join") and box.end.y >= float(lay["join"]["pts"][0].y) - 4.0
+	if join:
+		more = {"wide": ways["wide"] + GameUnderAnnex._segs(lay["join"]["pts"]), "thin": ways["thin"]}
 	var open := PackedInt32Array()   # the cavern a tile is in (its number and 1), 0 for rock
 	open.resize((n + 2) * (n + 2))
-	var wide := float(setting("passage_open"))
+	var fresh := PackedByteArray()   # 1 for open ground that was added
+	fresh.resize((n + 2) * (n + 2))
 	for z in n + 2:
 		for x in n + 2:
 			var wx := x0 - 1 + x
@@ -401,17 +446,18 @@ static func _make_block(sv: int, band: String, b: Vector2i) -> Dictionary:
 				continue
 			var p := Vector2(float(wx) + 0.5, float(wz) + 0.5)
 			var at := 0
-			for c in near:
-				var off: Vector2 = p - (c["c"] as Vector2)
-				var dist := off.length()
-				if dist < float(c["r"]) * 0.76 or (dist < float(c["r"]) * 1.24 and dist <= _edge(c, off.angle())):
-					at = int(c["i"]) + 1
-					break
-			if at == 0:
-				for s in ways["wide"]:
-					if _seg_dist(p, s[0], s[1]) <= wide + (_h(sv, 5, wx, wz) - 0.5) * 0.9:
-						at = cavern_at(lay, wx, wz) + 1
+			if wz < core.y - 1:
+				for c in near:
+					var off: Vector2 = p - (c["c"] as Vector2)
+					var dist := off.length()
+					if dist < float(c["r"]) * 0.76 or (dist < float(c["r"]) * 1.24 and dist <= _edge(c, off.angle())):
+						at = int(c["i"]) + 1
 						break
+				if at == 0 and _in_passage(sv, p, wx, wz, ways["wide"]):
+					at = cavern_at(lay, wx, wz) + 1
+			if at == 0 and join:
+				at = GameUnderAnnex.open_at(sv, lay, wx, wz)
+				fresh[z * (n + 2) + x] = 1 if at > 0 else 0
 			open[z * (n + 2) + x] = at
 	var clear_wide := float(setting("passage_clear"))
 	var clear_thin := float(setting("spoke_clear"))
@@ -422,13 +468,18 @@ static func _make_block(sv: int, band: String, b: Vector2i) -> Dictionary:
 			var wz := z0 - 1 + z
 			if open[i] == 0:
 				var beside := 0
+				var newer := 0
 				for dz in [-1, 0, 1]:
 					for dx in [-1, 0, 1]:
-						beside = maxi(beside, open[i + dz * (n + 2) + dx])
-				if beside > 0:
-					out[GameInterior.key(wx, wz)] = "ub_rock:" + str(lay["caverns"][beside - 1]["land"])
+						var j: int = i + dz * (n + 2) + dx
+						if fresh[j] == 1:
+							newer = maxi(newer, open[j])
+						else:
+							beside = maxi(beside, open[j])
+				if beside + newer > 0:
+					out[GameInterior.key(wx, wz)] = "ub_rock:" + str(lay["caverns"][(beside if beside > 0 else newer) - 1]["land"])
 				continue
-			out[GameInterior.key(wx, wz)] = _open_cell(sv, lay, lay["caverns"][open[i] - 1], ways, wx, wz, clear_wide, clear_thin)
+			out[GameInterior.key(wx, wz)] = _open_cell(sv, lay, lay["caverns"][open[i] - 1], more if fresh[i] == 1 else ways, wx, wz, clear_wide, clear_thin)
 	return out
 
 
@@ -516,7 +567,7 @@ static func spot_near(seed_value: int, band: String, x: int, z: int, kinds: Arra
 # ---------------------------------------------------------------- the data
 
 static func validate() -> Array:
-	var bad: Array = []
+	var bad: Array = GameUnderAnnex.validate()
 	var dat := data()
 	for k in ["settings", "bands", "caverns", "lands"]:
 		if typeof(dat.get(k)) != TYPE_DICTIONARY:

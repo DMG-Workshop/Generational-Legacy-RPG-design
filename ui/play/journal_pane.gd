@@ -13,6 +13,7 @@ var lines := 14
 var _text: RichTextLabel
 var _seen := -1
 var _seen_news := -1
+var _seen_errands := ""
 
 
 func _ready() -> void:
@@ -26,11 +27,19 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	if sb == null or (sb.log.size() == _seen and Toast.history.size() == _seen_news):
+	if sb == null:
 		return
+	var asked: Array = [] if sb.d.under.is_empty() else GameUnderTales.taken(sb.d).map(func(id): return GameUnderTales.line(sb.d, str(id)))   # the underworld's errands, each at its step
+	if sb.log.size() == _seen and Toast.history.size() == _seen_news and "\n".join(asked) == _seen_errands:
+		return
+	_seen_errands = "\n".join(asked)
 	_seen = sb.log.size()
 	_seen_news = Toast.history.size()
 	var out: Array = []
+	if not asked.is_empty():
+		out.append("[b]%s[/b]" % GameUnderworld.text("journal"))
+		out.append_array(asked)
+		out.append("")
 	var told := {}
 	for e in sb.log.slice(maxi(0, sb.log.size() - lines)):
 		told[str(e["text"])] = true
