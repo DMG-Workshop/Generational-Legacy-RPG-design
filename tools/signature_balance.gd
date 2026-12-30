@@ -3,6 +3,8 @@
 ## its own, with the moves and without them, on the same dice. The autopilot answers no warning, so a player who does loses less.
 ## Run: godot --headless --path . -s res://tools/signature_balance.gd -- [classes=warrior,ranger,mage,cleric] [levels=10,16,24,32] [seeds=1-3]
 ##        [trials=1] [houses=<a directory to keep the played houses in>]
+## With MIND=1 in the environment it is their minds (GameFoeMind) that are there or not, the moves being there both times; the last column is
+## then in how many fights a mind said something.
 ## It prints for each creature: fights, won % without and with its move, the heir's health lost % without and with it, rounds a fight, and in how many its move was seen (announced or done).
 extends "res://tools/ally_balance.gd"
 
@@ -75,13 +77,18 @@ func _one(text: String, id: String, n: int, dice: int, own: bool, great: bool) -
 		b = d.start_encounter(ids, "", 1.0, levels, ids.map(func(_x): return ["balance", dice]))
 	if not own:
 		for e in b.enemies:
-			e.get("v", {}).erase("sig")
+			e.get("v", {}).erase("mind" if OS.get_environment("MIND") == "1" else "sig")
 	var hp0 := float(d.heir.hp)
 	var guard := 0
 	var seen := 0
 	while not b.is_over() and guard < 200:
 		guard += 1
 		GameTactics.auto_turn(b)
-		if b.events.any(func(ev): return str(ev["type"]) == "signature"):
+		if OS.get_environment("MIND") == "1":
+			for e in b.enemies:
+				var m: Dictionary = e.get("v", {}).get("mind", {})
+				if not m.is_empty() and (int(m["stage"]) > 0 or int(m["held"]) > 0 or not m["used"].is_empty() or not m["told"].is_empty()):
+					seen = 1
+		elif b.events.any(func(ev): return str(ev["type"]) == "signature"):
 			seen = 1
 	return [1 if b.result == "victory" else 0, clampf((hp0 - float(maxi(0, d.heir.hp))) / hp0, 0.0, 1.0), float(guard), seen]

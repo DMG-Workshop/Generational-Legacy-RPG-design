@@ -65,6 +65,7 @@ static func dress_hunt(d: GameDynasty, b: GameBattle) -> void:
 		if not bool(foe.get("boss", false)):
 			GameVariety._pattern_for(d, foe, GameVariety.keyed(d.seed_value, "pattern", [key, n, str(foe["id"])]))
 		teach(d, foe, [key, n])
+		GameFoeMind.give(foe)
 	b.variety = true
 
 
@@ -140,6 +141,13 @@ static func begin(b: GameBattle, i: int) -> bool:
 	return false
 
 
+## The move announced is kept back a round (GameFoeMind.holds): it comes the next time, and what the party has taken off it still counts.
+static func keep(b: GameBattle, i: int) -> void:
+	var v := GameVariety._v(b.enemies[i])
+	v["sig"]["wind_t"] = b.turn
+	_tell(b, i, move(_now(v["sig"])), "wind")
+
+
 static func _now(s: Dictionary) -> String:
 	var ids: Array = s["moves"]
 	return str(ids[int(s["n"]) % ids.size()])
@@ -182,9 +190,9 @@ static func _share(b: GameBattle, who: int) -> float:
 
 
 ## Whom a move for one is meant for. A taunt draws it as it draws any blow.
-static func _aim(b: GameBattle, aim: String) -> int:
+static func _aim(b: GameBattle, i: int, aim: String) -> int:
 	if b._taunting() > -2 or aim == "any":
-		return b._enemy_target()
+		return b._enemy_target(i)
 	var up := _party(b)
 	if aim == "heir" or up.size() <= 1:
 		return -1
@@ -212,7 +220,7 @@ static func _strike(b: GameBattle, i: int, m: Dictionary) -> void:
 	elif bool(m.get("all", false)):
 		victims = _party(b)
 	elif m.has("mult") or m.has("status") or m.has("mp") or m.has("strip"):
-		victims = [b._cover_for(i, _aim(b, str(m.get("aim", "any"))))]
+		victims = [b._cover_for(i, _aim(b, i, str(m.get("aim", "any"))))]
 	var charmed := -1
 	if m.has("charm") and not b.conscious_allies().is_empty():   # one of the party turns on the heir: the blow is dealt as the foe's
 		charmed = int(b.conscious_allies()[b.rng.randi() % b.conscious_allies().size()])

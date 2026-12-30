@@ -84,6 +84,7 @@ static func dress(d: GameDynasty, foes: Array, keys: Array) -> void:
 		if not bool(foe.get("fearful", false)):
 			_pattern_for(d, foe, keyed(seed_value, "pattern", [key, str(foe["id"])]))
 			GameSignature.teach(d, foe, key)
+			GameFoeMind.give(foe)
 
 
 static func _pick_mod(r: RandomNumberGenerator) -> String:
@@ -167,6 +168,7 @@ static func dress_boss(d: GameDynasty, foe: Dictionary) -> void:
 	for p in boss(str(foe["id"])).get("patterns", []) if bool(foe.get("boss", false)) or own_row(foe) else []:   # those it fights with from the first blow
 		add_pattern(d, foe, str(p), keyed(d.seed_value, "boss", [str(foe["id"]), str(p)]))
 	GameSignature.teach(d, foe, "great")
+	GameFoeMind.give(foe)
 	var phases := phases_of(foe)
 	if phases.is_empty():
 		return
@@ -293,7 +295,17 @@ static func _spawn(b: GameBattle, foe: Dictionary, by: int) -> void:
 ## A move of its own (GameSignature) that was announced comes first; a new one is begun only when no pattern is under way.
 static func act(b: GameBattle, i: int) -> bool:
 	if GameSignature.due(b, i):
+		if GameFoeMind.holds(b, i):
+			GameSignature.keep(b, i)
+			return false
 		return GameSignature.resolve(b, i)
+	var v := _v(b.enemies[i])
+	if float(v.get("guard", 1.0)) != 1.0 and int(v.get("guard_t", -1)) < b.turn:
+		v["guard"] = 1.0
+	if GameFoeMind.turn(b, i):
+		return true
+	if float(v.get("now", 1.0)) != 1.0:   # its next blow is already meant for something
+		return false
 	if _patterns(b, i):
 		return true
 	for st in (_v(b.enemies[i]).get("pt", {}) as Dictionary).values():
@@ -307,8 +319,6 @@ static func act(b: GameBattle, i: int) -> bool:
 static func _patterns(b: GameBattle, i: int) -> bool:
 	var e: Dictionary = b.enemies[i]
 	var v := _v(e)
-	if float(v.get("guard", 1.0)) != 1.0 and int(v.get("guard_t", -1)) < b.turn:
-		v["guard"] = 1.0
 	var pts: Dictionary = v.get("pt", {})
 	if pts.is_empty():
 		return false
