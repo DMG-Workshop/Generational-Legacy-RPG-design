@@ -386,3 +386,15 @@ The authored Rift in the same way (50 fights on its five floors, one line of hei
 At level 10 (first numbers) the upper band is won 97 to 100% but for two shore creatures at once (69%), and nothing of the Deep but a lone darkrock beast is. So the Upper Dark (halls, fungus, shore) is fair from level 10 on and easy to a grown heir when met one at a time; the Deep asks for level 24 and care, and two of its strongest at once are better fled. The autopilot fights every fight to the end and drinks little; a player can lead one away from the rest, and leave.
 
 Tuned from the first measure: the Worldroot's danger 1.45 to 1.32 and the older hall's 1.35 to 1.25 (pairs were won 8 to 17% at level 32), and the wyrm's 1.3 to 1.6, because a level 32 heir won 99% against it; now 71%, with six tenths of their health gone.
+
+**Errands of several steps** (`data/world/under_hold.json`; gold and experience at level 1 in the first generation, printed by `tests/test_game_under_tales.gd`). The six errands of one step pay 285 gold and 175 xp on average (90 to 900); a step of a long one must not pay more than that on average, which the suite holds.
+
+| Errand | Ending | Steps | Gold, xp | A step |
+|---|---|---|---|---|
+| A Letter Home | either | 3 | 240, 200 | 80, 67 |
+| Glass for the Lamps | | 3 | 300, 230 | 100, 77 |
+| The Lamp That Went Out | truth / the sun | 3 | 240, 240 / 300, 190 | 80, 80 / 100, 63 |
+| Ears in the Deep | | 4 | 460, 400 | 115, 100 |
+| The Long Quarrel | peace / blame | 6 / 4 | 850, 650 / 1,000, 500 | 142, 108 / 250, 125 |
+
+Blame pays more for less work, but shuts the haul road and leaves the holds worse friends. Stillglass pays about what the shops above ask for what it buys (at most 1.2 times, to a trusted house), and nothing bought there sells for more above.

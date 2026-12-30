@@ -160,3 +160,5 @@ detail (`fine_split`) by the workers, a few pieces a frame, and kept for the nex
 
 Headless, seed 21, walking 617 tiles from the miners' stair through several caverns: coming down 27 ms of rules and about 100 ms for the first two frames (25 blocks of ground), a step's rules 0.3 ms (worst 5.9, a new row of blocks), the screen's own work a frame
 1.6 ms in 2.5D and 1.5 ms from above (99 of 100 under 12 ms, worst 23). At most 25 blocks are drawn and kept. The open world is the same as before within the noise of four runs each: opening 2.4 s before and after, a walking frame 28 to 42 ms before and 29 to 34 ms after.
+
+With the second hold (12 seeds, two runs each, headless, on a busy machine): coming down into the upper band 33 to 34 ms before and 34 ms after, into the Deep 30 to 35 before and 38 to 47 after (the longer plan, once a visit); a step's rules with the status line 0.25 to 0.30 ms before and 0.25 to 0.28 after (the median), 0.43 to 0.46 with three errands under way.
