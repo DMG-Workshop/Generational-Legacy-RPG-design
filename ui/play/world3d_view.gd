@@ -27,6 +27,7 @@ const Art := preload("res://ui/play/world3d_art.gd")
 const SkyNode := preload("res://ui/play/world3d_sky.gd")
 const Rooms := preload("res://ui/play/world3d_rooms.gd")
 const Dungeon := preload("res://ui/play/world3d_dungeon.gd")
+const Under := preload("res://ui/play/world3d_under.gd")
 const Mine := preload("res://ui/play/world3d_mine.gd")
 const Walls := preload("res://ui/play/world3d_walls.gd")
 const DropArt := preload("res://ui/play/drop_art.gd")
@@ -930,7 +931,7 @@ func set_room(id: String, cells: Dictionary) -> void:
 		room.queue_free()
 		room = null
 	_room_solids = {}
-	room_cells = (cells if id.begins_with(GameDelve.SPACE) else cells.duplicate()) if id != "" else {}   # a mine's cells are kept as they are: a dig changes them in place
+	room_cells = (cells if id.begins_with(GameDelve.SPACE) or GameUnderworld.is_under(id) else cells.duplicate()) if id != "" else {}   # a mine's cells are kept as they are: a dig changes them in place
 	terrain.visible = id == ""
 	family_whole.get_parent().visible = id == ""
 	markers.visible = id == ""
@@ -947,6 +948,8 @@ func _make_room(cells: Dictionary = room_cells) -> void:
 	var r: Dictionary
 	if indoor.begins_with(GameDelve.SPACE):
 		r = Mine.build(self, indoor, cells)   # a mine or cave: rock blocks, floors, the lamp's dark (world3d_mine.gd)
+	elif GameUnderworld.is_under(indoor):
+		r = Under.build(self, indoor, cells)   # the underworld: its lands a block at a time, what glows, the lamp (world3d_under.gd)
 	elif GameDungeons.is_dungeon(indoor):
 		r = Dungeon.build(self, indoor, cells)   # a dungeon: its theme, things and dark (world3d_dungeon.gd)
 	else:

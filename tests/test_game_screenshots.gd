@@ -29,6 +29,7 @@ func _init() -> void:
 func _run() -> void:
 	test_compare()
 	test_stored_images()
+	test_parts()
 	test_old_save_screens()
 	test_aims()
 	print("%d checks, %d failures" % [checks, fails])
@@ -120,6 +121,25 @@ func test_stored_images() -> void:
 		ok(colors.size() > 12, "'%s' is a real screen, not a blank one (%d colours sampled)" % [n, colors.size()])
 
 
+## CI draws the screens in parts side by side: every part the workflow asks for is one of all there are, so no screen is left undrawn.
+func test_parts() -> void:
+	var flow := FileAccess.get_file_as_string("res://.github/workflows/screenshots.yml")
+	var found := RegEx.create_from_string("part: \\[([0-9, ]+)\\]").search(flow)
+	var parts: Array = Array(found.get_string(1).split(",")).map(func(p): return int(p)) if found != null else []
+	ok(parts.size() > 0 and parts == range(1, parts.size() + 1) and flow.contains("part=${{ matrix.part }}/%d " % parts.size()), "the workflow draws part 1 to the last of them: %s" % str(parts))
+	var starts: Array = (Tool as Script).get_script_constant_map()["PART_STARTS"]
+	var shots: Array = (Tool as Script).get_script_constant_map()["SHOTS"]
+	var sizes := {}
+	for s in shots:
+		var k: int = Tool.part_with(s[0])
+		sizes[k] = int(sizes.get(k, 0)) + 1
+	ok(parts.size() == starts.size() and sizes.keys() == parts and starts[0] == shots[0][0], "every screen is in one of the parts, in order: %s" % str(sizes))
+	ok(sizes.values().max() <= shots.size() / 2, "and no part has more than half of them (move a name of PART_STARTS): %s" % str(sizes))
+	ok(Tool.part_of("2/3") == Vector2i(2, 3) and Tool.part_of("1/1") == Vector2i(1, 1), "a part is which of how many")
+	for bad in ["", "3", "0/3", "4/3", "1/0", "a/b", "1/2/3"]:
+		ok(Tool.part_of(bad) == Vector2i.ZERO, "'%s' is no part" % bad)
+
+
 ## The screens of the stored set that are an old save's are named so (and only they are): a new game's world is what the rest show.
 func test_old_save_screens() -> void:
 	var script: Script = Tool
@@ -179,7 +199,11 @@ func test_aims() -> void:
 		var parts := str(s[3]).split(":")
 		if parts.size() > 1 and parts[1] == "far":
 			parts[1] = far_dun
-		if parts[0] in ["dungeon", "world25d_dungeon"] and parts[2] == "stairs":   # beside the stairs of a lower floor (GameDungeonFloors)
+		if parts.size() > 2 and parts[1] in ["far_captive", "far_lock"]:   # beside what GameFarFinds put there
+			var id := str(Tool.far_with(d, parts[1].trim_prefix("far_")))
+			var on := GameDungeonFloors.space_of(id, int(GameFarFinds.spec(id)[parts[2]]["floor"])) if id != "" else ""
+			ok(on != "" and not (GameDungeons.layout(on)["people" if parts[2] == "captive" else "locks"] as Array).is_empty(), "'%s' stands by a %s (%s)" % [s[0], parts[2], on])
+		elif parts[0] in ["dungeon", "world25d_dungeon"] and parts[2] == "stairs":   # beside the stairs of a lower floor (GameDungeonFloors)
 			var n := int(str(parts[3]).get_slice(",", 0).trim_prefix("floor"))
 			var st := GameDungeonFloors.stairs(GameDungeonFloors.space_of(parts[1], n))
 			ok(n >= 2 and n <= GameDungeonFloors.count(parts[1]) and (st["down"] != GameDungeonFloors.NOWHERE or st["out"] != GameDungeonFloors.NOWHERE), "'%s' stands by the stairs of floor %d of %s" % [s[0], n, parts[1]])

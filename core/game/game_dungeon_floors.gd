@@ -133,6 +133,22 @@ static func plan(place: String, n: int) -> Dictionary:
 		return _plans[ck]
 	if _plans.size() > 600:
 		_plans = {}
+	if not GameFarDungeons.is_far(place):
+		return _lay_out(place, n, ck)
+	# a far dungeon's: where its stairs stand is kept with the plan, found before anything of its own (GameFarFinds) is on the floor
+	var space := space_of(place, n)
+	GameFarFinds.begin()
+	var p := _lay_out(place, n, ck)
+	GameDungeonArt.forget(space)
+	p["stairs"] = _find_stairs(space, place)
+	p = GameFarFinds.hang(place, n, p, func(q: Dictionary) -> void: _plans[ck] = q)
+	_plans[ck] = p
+	GameFarFinds.done(space)
+	return p
+
+
+static func _lay_out(place: String, n: int, ck: String) -> Dictionary:
+	var seed_value := GameDungeonPlan.deep_seed()
 	var space := space_of(place, n)
 	for attempt in int(setting("attempts")):
 		var r := RandomNumberGenerator.new()
@@ -205,6 +221,8 @@ static func stairs(space: String) -> Dictionary:
 	var place := GameDungeons.place_of(space)
 	if place == "" or (count(place) < 2 and not GameFarDungeons.is_far(place)):
 		return {"down": NOWHERE, "out": NOWHERE}
+	if GameFarDungeons.is_far(place):
+		return plan(place, floor_of(space))["stairs"]
 	var ck := GameDungeonPlan.context_of(space)
 	if not _stairs.has(ck):
 		if _stairs.size() > 200:
@@ -215,12 +233,19 @@ static func stairs(space: String) -> Dictionary:
 
 static func _find_stairs(space: String, place: String) -> Dictionary:
 	var at := _free_cell(space, place)
-	return {"down": NOWHERE, "out": at} if is_last(space, place) else {"down": at, "out": NOWHERE}
+	if not is_last(space, place):
+		return {"down": at, "out": NOWHERE}
+	return {"down": NOWHERE, "out": at, "under": _free_cell(space, place, at) if place == GameUnderworld.stair_dungeon() else NOWHERE}
+
+
+## The cell of a dungeon's last floor from which a stair goes on to the underworld (GameUnderworld), NOWHERE in every other dungeon.
+static func deep_stair(space: String) -> Vector2i:
+	return stairs(space).get("under", NOWHERE)
 
 
 ## A cell with nothing on it in the floor's lair, else in the room most doors from the way in: away from doors, and if there is one
 ## with nothing the heir could use from it.
-static func _free_cell(space: String, place: String) -> Vector2i:
+static func _free_cell(space: String, place: String, skip: Vector2i = NOWHERE) -> Vector2i:
 	var rooms := GameSpaces.rooms(space)
 	var ent := GameSpaces.entrance_room(space)
 	var rank := {}
@@ -251,7 +276,7 @@ static func _free_cell(space: String, place: String) -> Vector2i:
 					var q: Vector2i = c + a
 					by_door = by_door or str(cells.get(GameInterior.key(q.x, q.y), "")) in ["door", "exit"]
 					by_thing = by_thing or used.has(q)
-				if by_door:
+				if by_door or (skip != NOWHERE and maxi(absi(c.x - skip.x), absi(c.y - skip.y)) < 3):
 					continue
 				free.append(c)
 				if not by_thing:
@@ -271,7 +296,7 @@ static func _h(tags: Array) -> int:
 ## Puts the stairs and the way out into a floor's cells (GameDungeons.walk_cells).
 static func onto(space: String, cells: Dictionary) -> void:
 	var st := stairs(space)
-	for row in [[st["down"], DOWN], [st["out"], OUT]]:
+	for row in [[st["down"], DOWN], [st["out"], OUT], [st.get("under", NOWHERE), DOWN]]:
 		var c: Vector2i = row[0]
 		if c != NOWHERE:
 			cells[GameInterior.key(c.x, c.y)] = row[1]
@@ -349,7 +374,12 @@ static func guardian(d: GameDynasty, place: String, key: String) -> Dictionary:
 	var names: Array = data()["names"]
 	var name := str(g["title"]).format({"name": str(names[h % names.size()]), "place": str(GameSpaces.space("world/" + place).get("name", ""))})
 	var level := maxi(1, int(round(float(d.heir.level) * float(GameWorld.place(place).get("danger", 1.0)) * level_mult(last(place)))))
-	return {"creature": id, "name": name, "level": level, "lair": {"rank": "lesser", "legend": "", "name": name, "key": "dungeon:%s:%d" % [place, span], "roll": h / 97}}
+	var lair := {"rank": "lesser", "legend": "", "name": name, "key": "dungeon:%s:%d" % [place, span], "roll": h / 97}
+	if far:   # (how hard its fight is, by the dungeon's rank, and who stands with it: GameFarDungeons.arm)
+		lair["far"] = str(GameFarDungeons.rank(place)["id"])
+		lair["guards"] = GameFarDungeons.guards(d, place, key, h)
+		lair["kin"] = GameFarDungeons.kin(place, d.era_gen())
+	return {"creature": id, "name": name, "level": level, "lair": lair}
 
 
 # ---------------------------------------------------------------- Use, and what the heir is told
@@ -361,6 +391,8 @@ static func hint(space: String, at: Vector2i) -> String:
 		return text("hint_down", {"n": floor_of(space) + 1})
 	if at == st["out"]:
 		return text("hint_out")
+	if at == st.get("under", NOWHERE):
+		return GameUnderworld.text("stair_hint")
 	if at == GameInterior.entry() and floor_of(space) > 1:
 		return text("hint_up", {"n": floor_of(space) - 1})
 	return ""
@@ -378,6 +410,8 @@ static func use(sb: GameSandbox) -> Dictionary:
 		if n + 1 == count(place):
 			line += " " + text("bottom")
 		return sb.change_floor(space_of(place, n + 1), GameInterior.entry(), line)
+	if sb.heir == st.get("under", NOWHERE):
+		return GameUnderworld.enter(sb, "stair")
 	if sb.heir == st["out"]:
 		return sb.go_out(text("out", {"h": sb.d.heir.name}))
 	if n > 1 and sb.heir == GameInterior.entry():

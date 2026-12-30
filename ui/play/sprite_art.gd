@@ -297,9 +297,8 @@ static func _look(class_id: String, gear: Dictionary) -> Dictionary:
 	var note = _gear.get("classes", {}).get(class_id, {})
 	if typeof(note) != TYPE_DICTIONARY or gear.is_empty():
 		return {}
-	var items: Dictionary = _gear.get("items", {})
-	var weapon = items.get(str(gear.get("weapon", "")), {})
-	var armor = items.get(str(gear.get("armor", "")), {})
+	var weapon = _gear_look(str(gear.get("weapon", "")))
+	var armor = _gear_look(str(gear.get("armor", "")))
 	var out := {"inside": {}, "outside": {}}
 	var w: Array = note.get("weapon", [])
 	if w.size() == 4:
@@ -357,9 +356,14 @@ static func gear_of(u: GameHeir) -> Dictionary:
 	var items: Dictionary = _gear.get("items", {})
 	for slot in ["weapon", "armor"]:
 		var id := str(u.equipment.get(slot, "")) if typeof(u.equipment) == TYPE_DICTIONARY else ""
-		if items.has(id):
+		if items.has(id) or not GameRelics.look(id).is_empty():
 			out[slot] = id
 	return out
+
+
+## What gear.json says a piece looks like on a figure, or for a one-of-a-kind treasure what GameRelics makes of it.
+static func _gear_look(id: String) -> Dictionary:
+	return GameRelics.look(id) if GameRelics.is_relic(id) else _gear.get("items", {}).get(id, {})
 
 
 ## The shirts a figure can wear, as data/art/shirts.json lists them: [{id, name, color}].
@@ -676,7 +680,7 @@ static func style_problems() -> Array:
 		out.append_array(check_sprite("class " + id, _paint(_classes[id], fill), "figure"))
 	var bosses := {}
 	for c in GameData.creatures:
-		bosses[str(c["id"])] = bool(c.get("boss", false))
+		bosses[str(c["id"])] = bool(c.get("boss", false)) or bool(c.get("giant", false))   # (a giant is drawn as big as a legend)
 	for id in _creatures:
 		out.append_array(check_sprite("creature " + id, _paint(_creatures[id], {}), "boss" if bosses.get(id, false) else "creature"))
 	for id in _masters:

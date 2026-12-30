@@ -116,6 +116,8 @@ static func weapon_kind(item_id: String) -> String:
 	_index()
 	if GameLoot.is_generated(item_id):
 		return GameLoot.weapon_kind(item_id)
+	if GameRelics.is_relic(item_id):
+		return GameRelics.weapon_kind(item_id)
 	return str(_item_kind.get(item_id, ""))
 
 

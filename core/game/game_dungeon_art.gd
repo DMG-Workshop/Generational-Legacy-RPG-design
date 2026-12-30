@@ -75,6 +75,11 @@ static func _rate(dungeon: String, x: int, z: int, rule: int) -> float:
 	return float(absi(hash([dungeon, "prop", x, z, rule])) % 10007) / 10007.0
 
 
+## Lets the props of a floor go (its plan changed: GameFarFinds).
+static func forget(space_id: String) -> void:
+	_props.erase(GameDungeonPlan.context_of(space_id))
+
+
 ## The ambient props of a dungeon: {"x,z": prop id}, floor props and props hung on walls (`on_wall`), placed by the theme's
 ## rules and the rooms' roles. Solid ones never cut the floor in two. Cached; a pure function of the id.
 static func props(space_id: String) -> Dictionary:

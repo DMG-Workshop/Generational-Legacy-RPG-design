@@ -336,14 +336,53 @@ godot --headless --path . -s res://tools/ally_balance.gd -- [classes=all] [level
 
 ## Dungeons of the far world, and the Rift with a grown heir
 
-`GameFarDungeons` gives each far dungeon a danger that multiplies the level of its creatures. Measured with the autopilot's heirs, alone and with full health at the start of each fight, against the pairs that stand on every floor of four dungeons of each rank (fights won; health left on average):
+`GameFarDungeons` gives each far dungeon a danger that multiplies the level of its creatures. Measured with three of the autopilot's heirs, alone and with full health at the start of each fight, played by auto-battle: 40 dungeons of each rank, 4 fights with the guardian and 4 with a pair that stands on a floor of the same dungeon, so 160 fights a cell for each heir and 480 for the average (two such runs can differ by four or five points).
 
-| Heir | easy | fair | hard | very hard | deadly | guardians, all ranks |
-|---|---|---|---|---|---|---|
-| level 17, generation 3 | 100%, 91% | 100%, 91% | 100%, 85% | 100%, 87% | 100%, 68% | 100% |
-| level 15, generation 25 | 100%, 83% | 100%, 76% | 97%, 65% | 96%, 57% | 83%, 50% | 100% |
-| level 17, generation 60 | 100%, 99% | 100%, 95% | 97%, 85% | 94%, 82% | 90%, 77% | 100% |
+Fights won, guardian / pair:
 
-So the word at the door holds. The guardian stands alone, so it is milder than a pair of its creatures. These are single heirs and small samples (about 20 to 70 fights a cell): good for the order of the ranks, not for a point or two.
+| Heir | easy | fair | hard | very hard | deadly |
+|---|---|---|---|---|---|
+| duelist, level 17, generation 3 | 100 / 100% | 99 / 100% | 97 / 99% | 96 / 99% | 84 / 93% |
+| rogue, level 15, generation 25 | 98 / 100% | 91 / 98% | 68 / 91% | 71 / 86% | 54 / 71% |
+| warlock, level 17, generation 60 | 94 / 89% | 81 / 79% | 81 / 69% | 62 / 65% | 63 / 56% |
+| **average** | **97 / 96%** | **90 / 93%** | **82 / 87%** | **76 / 83%** | **67 / 73%** |
+| health left on average | 69 / 73% | 60 / 64% | 46 / 57% | 38 / 48% | 33 / 39% |
+| turns on average | 5.8 / 4.0 | 6.8 / 4.8 | 8.2 / 5.2 | 8.5 / 6.0 | 8.5 / 6.3 |
+| guardian, with two hirelings (180 fights) | 100% | 100% | 100% | 96% | 83% |
+
+So the word at the door holds, and the guardian is now the longest and dearest fight of its dungeon (before, every one was won, and it was milder than a pair). Two things to know. On an easy one the guardian is won as often as a pair: both are near the top, and it only takes longer and costs a little more health. And it depends on the heir: a warlock, who suffers most from two foes striking at once, does better against most guardians than against a pair, where the rogue does far worse. More strength in the guardian would put the rogue under half at deadly, so it was left there.
+
+What makes a guardian (`fight` of each rank in far_dungeons.json): its health and blows are measured from the average creature of its own lair in that Age, times the rank's numbers (so a rat's guardian is no milder than an ogre's), a heavy blow it winds up, one or two changes as it weakens, and one creature beside it at hard and very hard, two at deadly. The authored six's champions are as they were.
+
+**Kinds of creatures in the first Age**, all far dungeons of a land taken together, and on average in one dungeon, before and after the `deep` tables: swamp 4 to 11 (2.6 to 6.4), forest 5 to 13 (3.8 to 9.2), plains 5 to 12 (4.4 to 8.4), hills 4 to 12 (3.6 to 9.4), mountains 6 to 14 (6.0 to 9.9), volcanic 6 to 11 (6.0 to 8.7), tundra 5 to 12 (3.1 to 8.9). Mountains and volcanic land had none of their own and borrowed from every land.
 
 The authored Rift in the same way (50 fights on its five floors, one line of heirs): 16% won at level 17 in generation 60, 54% at level 24 in generation 100, 96% (half the health left) at level 28 in generation 161. It is hard for a young heir and right for a grown one; nothing was changed.
+
+## The underworld
+
+`tools/under_balance.gd` plays real lives of a warrior, a ranger, a mage and a cleric up to a level (three seeds each, 35 houses in all), and each fights what lives in each land (`GameUnderLife`'s creatures and levels), one and two at a time, and the Blind Wyrm: rested before each fight, with the companions the house has, six fights each. Fights won, health lost on average:
+
+| Land | Foes | level 16 | level 24 | level 32 |
+|---|---|---|---|---|
+| won | %, |  |
+| halls | 1 | 100%, 4% | 100%, 6% | 100%, 4% |
+| halls | 2 | 100%, 18% | 100%, 16% | 100%, 9% |
+| fungus | 1 | 100%, 8% | 100%, 8% | 100%, 4% |
+| fungus | 2 | 97%, 24% | 100%, 21% | 100%, 17% |
+| shore | 1 | 100%, 9% | 100%, 10% | 99%, 11% |
+| shore | 2 | 99%, 34% | 94%, 33% | 90%, 38% |
+| darkrock | 1 | 93%, 35% | 97%, 20% | 100%, 21% |
+| darkrock | 2 | 51%, 72% | 71%, 57% | 78%, 52% |
+| ember | 1 | 53%, 67% | 97%, 30% | 79%, 38% |
+| ember | 2 | 0%, 100% | 30%, 85% | 42%, 74% |
+| crystal | 1 | 29%, 80% | 80%, 42% | 62%, 51% |
+| crystal | 2 | 0%, 100% | 36%, 77% | 39%, 73% |
+| ruin | 1 | 44%, 67% | 82%, 38% | 61%, 52% |
+| ruin | 2 | 0%, 100% | 20%, 88% | 21%, 86% |
+| root | 1 | 15%, 91% | 74%, 47% | 60%, 54% |
+| root | 2 | 0%, 100% | 8%, 95% | 17%, 92% |
+| wyrm | 1 | 3%, 99% | 56%, 71% | 71%, 61% |
+
+At level 10 (first numbers) the upper band is won 97 to 100% but for two shore creatures at once (69%), and nothing of the Deep but a lone darkrock beast is. So the Upper Dark (halls, fungus, shore) is fair from level 10 on and easy to a grown heir when met one at a time; the Deep asks for level 24 and care, and two of its strongest at once are better fled. The autopilot fights every fight to the end and drinks little; a player can lead one away from the rest, and leave.
+
+Tuned from the first measure: the Worldroot's danger 1.45 to 1.32 and the older hall's 1.35 to 1.25 (pairs were won 8 to 17% at level 32), and the wyrm's 1.3 to 1.6, because a level 32 heir won 99% against it; now 71%, with six tenths of their health gone.

@@ -81,13 +81,9 @@ static func layout(space_id: String) -> Dictionary:
 		return _layouts[ck]
 	var cells := GameInterior.cells(space_id)
 	var out := {"containers": [], "traps": [], "foes": [], "boss": {}, "features": [], "locks": [], "people": [], "solid": {}, "reserved": {}}
-	var near_door := {}
-	for k in cells:
-		if str(cells[k]) in ["door", "exit"]:
-			var p := GameInterior._parse(k)
-			for dz in range(-1, 2):
-				for dx in range(-1, 2):
-					near_door[_key(p.x + dx, p.y + dz)] = true
+	if _layouts.has(ck):   # (made as its floor was laid out: GameFarFinds.done)
+		return _layouts[ck]
+	var near_door := near_doors(cells)
 	var on_floor := GameDungeonFloors.floor_of(space_id)
 	for room in GameSpaces.rooms(space_id):
 		var rid := str(room["id"])
@@ -190,9 +186,23 @@ static func layout(space_id: String) -> Dictionary:
 		var at := _door_between(space_id, str(lk["door"][0]), str(lk["door"][1]))
 		if at != Vector2i(-9999, -9999):
 			out["locks"].append({"id": str(lk["id"]), "x": at.x, "z": at.y, "key": str(lk["key"]), "name": str(lk["name"]), "rooms": [str(lk["door"][0]), str(lk["door"][1])]})
+	if GameFarDungeons.is_far(place):   # (its key, locked room, captive and treasure)
+		GameFarFinds.furnish(space_id, out, cells, near_door)
 	if _layouts.size() > 200:
 		_layouts = {}
 	_layouts[ck] = out
+	return out
+
+
+## The cells at and round the doors of a floor's cells, which nothing may stand on: {"x,z": true}.
+static func near_doors(cells: Dictionary) -> Dictionary:
+	var out := {}
+	for k in cells:
+		if str(cells[k]) in ["door", "exit"]:
+			var p := GameInterior._parse(k)
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					out[_key(p.x + dx, p.y + dz)] = true
 	return out
 
 
@@ -279,6 +289,8 @@ static func walk_cells(space_id: String, d: GameDynasty = null) -> Dictionary:
 	for k in layout(space_id)["solid"]:
 		cells[k] = "prop"
 	for p in layout(space_id)["people"]:
+		cells[_key(int(p["x"]), int(p["z"]))] = "floor"
+	for p in people(d, space_id):
 		cells[_key(int(p["x"]), int(p["z"]))] = "person"
 	for k in GameDungeonArt.solid_props(space_id):
 		cells[k] = "prop"
@@ -356,14 +368,14 @@ static func mark_key(kind: String, place: String, key: String) -> String:
 
 
 static func _span(kind: String) -> float:
-	if kind in ["y", "d"]:   # a key held and a door opened do not come back
+	if kind in ["y", "d"] or kind in GameFarFinds.KEPT:   # a key held and a door opened do not come back, nor a far captive freed or a treasure taken
 		return INF
 	if kind == "p":   # a captive freed or a blessing given: another comes in time
 		return float(setting("people_years"))
 	return float(setting("foe_years")) if kind == "k" else float(setting("refill_years"))
 
 
-## Whether a thing was marked (o opened, t sprung, f used, k killed, y a key held, d a door opened, s a trap sensed by a spell) and has not yet come back.
+## Whether a thing was marked (o opened, t sprung, f used, k killed, y a key held, d a door opened, s a trap sensed by a spell, c a far dungeon's captive freed, x its treasure taken) and has not yet come back.
 static func is_marked(d: GameDynasty, kind: String, place: String, key: String) -> bool:
 	var k := mark_key(kind, place, key)
 	return d.dungeon_marks.has(k) and float(d.world.year) - float(d.dungeon_marks[k]) < _span(kind)
@@ -392,7 +404,7 @@ static func load_marks(v: Variant) -> Dictionary:
 		if typeof(k) != TYPE_STRING or typeof(v[k]) not in [TYPE_INT, TYPE_FLOAT] or is_nan(float(v[k])) or is_inf(float(v[k])):
 			continue
 		var parts := str(k).split(":")
-		if (parts[0] == "u" and parts.size() == 2) or (parts[0] in ["o", "t", "f", "k", "y", "d", "p", "s"] and parts.size() == 3):
+		if (parts[0] == "u" and parts.size() == 2) or (parts[0] in ["o", "t", "f", "k", "y", "d", "p", "s", "c", "x"] and parts.size() == 3):
 			out[str(k)] = float(v[k])
 	GameFarDungeons.tidy(out, -INF)   # (a file with more than the far dungeons may have)
 	return out
@@ -419,7 +431,7 @@ static func thing_near(space_id: String, x: int, z: int, d: GameDynasty = null) 
 		if maxi(absi(int(f["x"]) - x), absi(int(f["z"]) - z)) <= reach and dist < best_d:
 			best_d = dist
 			best = {"type": "feature", "thing": f}
-	for p in lay["people"]:
+	for p in people(d, space_id):
 		var dist := Vector2(float(int(p["x"]) - x), float(int(p["z"]) - z)).length()
 		if maxi(absi(int(p["x"]) - x), absi(int(p["z"]) - z)) <= reach and dist < best_d:
 			best_d = dist
@@ -435,12 +447,22 @@ static func thing_near(space_id: String, x: int, z: int, d: GameDynasty = null) 
 
 # ---------------------------------------------------------------- people
 
+## Who stands on a dungeon's floor now: the layout's people, but for a far dungeon's captive the family has freed (GameFarFinds). Given no dynasty, all.
+static func people(d: GameDynasty, space_id: String) -> Array:
+	var all: Array = layout(space_id).get("people", [])
+	if d == null or all.is_empty() or not GameFarDungeons.is_far(place_of(space_id)):
+		return all
+	return all.filter(func(p): return str(p["kind"]) != "captive" or not GameFarFinds.gone(d, place_of(space_id), GameFarFinds.FREED))
+
+
 ## Talking to a person of a dungeon (Use beside them): {ok, text, dirty, lines}. A `prisoner` is freed (once, until `people_years`
 ## pass) and rewards the heir with a loot roll of their tier (GameDungeonLoot, keyed on the seed); a `healer` eases the heir by a
 ## share of their health once in the same span; a `hint` names the room of the next key the heir has not found, or what to do with
 ## the key held, or says its piece when every door is open. Draws no die of the dynasty's.
 static func talk(d: GameDynasty, space_id: String, p: Dictionary) -> Dictionary:
 	var place := place_of(space_id)
+	if str(p["kind"]) == "captive":
+		return GameFarFinds.release(d, space_id, p)
 	var vals := {"h": d.heir.name, "who": str(p["name"])}
 	var lines: Array = [str(p["greet"]).format(vals)]
 	var cell := Vector2i(int(p["x"]), int(p["z"]))
@@ -509,6 +531,8 @@ static func lock_closed(d: GameDynasty, space_id: String, x: int, z: int) -> boo
 
 
 static func key_name(space_id: String, key: String) -> String:
+	if GameFarDungeons.is_far(place_of(space_id)):
+		return GameFarFinds.key_name(place_of(space_id))
 	for k in row(place_of(space_id)).get("keys", []):
 		if str(k["id"]) == key:
 			return str(k["name"])
@@ -516,6 +540,8 @@ static func key_name(space_id: String, key: String) -> String:
 
 
 static func _key_spent(d: GameDynasty, space_id: String, key: String) -> bool:
+	if GameFarDungeons.is_far(place_of(space_id)):   # (its door may be on another floor)
+		return lock_open(d, space_id, GameFarFinds.LOCK)
 	for lk in layout(space_id)["locks"]:
 		if str(lk["key"]) == key and lock_open(d, space_id, str(lk["id"])):
 			return true
@@ -529,10 +555,10 @@ static func use_lock(d: GameDynasty, space_id: String, lk: Dictionary) -> Dictio
 	var cell := Vector2i(int(lk["x"]), int(lk["z"]))
 	var kname := key_name(space_id, str(lk["key"]))
 	if not has_key(d, space_id, str(lk["key"])):
-		var t := text("locked", {"door": str(lk["name"]), "key": kname.to_lower()})
+		var t := text("locked", {"door": str(lk["name"]), "key": kname.to_lower()}) if not GameFarDungeons.is_far(place) else GameFarFinds.locked_text(space_id, str(lk["name"]))
 		return {"ok": false, "text": t, "dirty": [], "lines": [t]}
 	d.dungeon_marks.erase(mark_key("y", place, str(lk["key"])))
-	d.dungeon_marks[mark_key("d", place, str(lk["id"]))] = float(d.world.year)
+	mark(d, "d", place, str(lk["id"]))
 	var t2 := text("unlocked", {"h": d.heir.name, "door": str(lk["name"]), "key": kname.to_lower()})
 	return {"ok": true, "text": t2, "dirty": [cell], "lines": [t2], "opened": cell}
 
@@ -543,7 +569,7 @@ static func solvable(space_id: String) -> bool:
 	var lay := layout(space_id)
 	var cells := GameInterior.cells(space_id)
 	var solid: Dictionary = lay["solid"]
-	var held := {}
+	var held := GameFarFinds.keys_elsewhere(space_id)
 	var opened := {}
 	var total := 0
 	var reach := int(setting("reach"))
@@ -614,17 +640,27 @@ static func use_thing(d: GameDynasty, space_id: String, found: Dictionary) -> Di
 		return talk(d, space_id, t)
 	if str(found["type"]) == "container":
 		var kname := str(data()["kinds"][str(t["kind"])]["name"])
+		var key_line := ""
+		if t.has("key") and not has_key(d, space_id, str(t["key"])) and not _key_spent(d, space_id, str(t["key"])):
+			key_line = text("found_key", {"h": d.heir.name, "key": key_name(space_id, str(t["key"])).to_lower()})
 		if is_marked(d, "o", place, str(t["id"])):
+			if key_line != "":   # (opened before there was a key in it: a far dungeon in an older save)
+				mark(d, "y", place, str(t["key"]))
+				return {"ok": true, "text": key_line, "dirty": [cell], "lines": [key_line]}
 			return {"ok": false, "text": text("empty", {"kind": kname}), "dirty": [], "lines": []}
 		var got := GameDungeonLoot.roll(d, place, str(t["id"]), str(t["tier"]), str(t["kind"]))
 		mark(d, "o", place, str(t["id"]))
 		var lines: Array = [text("opened", {"h": d.heir.name, "kind": kname})]
 		var given := GameDungeonLoot.give(d, got)
 		lines.append_array(given)
-		if t.has("key") and not has_key(d, space_id, str(t["key"])) and not _key_spent(d, space_id, str(t["key"])):
-			d.dungeon_marks[mark_key("y", place, str(t["key"]))] = float(d.world.year)
-			given.append(text("found_key", {"h": d.heir.name, "key": key_name(space_id, str(t["key"])).to_lower()}))
-			lines.append(str(given[-1]))
+		if t.has("relic"):   # (a far dungeon's one-of-a-kind treasure)
+			var got_it := GameFarFinds.take(d, place, GameFarFinds.LOCK)
+			given.append_array(got_it)
+			lines.append_array(got_it)
+		if key_line != "":
+			mark(d, "y", place, str(t["key"]))
+			given.append(key_line)
+			lines.append(key_line)
 		if given.is_empty():
 			lines.append(text("found_nothing"))
 		return {"ok": true, "text": " ".join(lines), "dirty": [cell], "lines": lines}

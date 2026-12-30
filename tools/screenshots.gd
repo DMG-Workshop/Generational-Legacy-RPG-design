@@ -2,10 +2,11 @@
 ## ones kept in tests/screenshots so a change to a screen or to the art is seen in review.
 ##
 ## Needs a window, so under a virtual display (software rendering is enough):
-##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy -s res://tools/screenshots.gd -- [mode=check|update|render] [dir=tests/screenshots] [out=/tmp/shots] [only=name,name]
+##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy -s res://tools/screenshots.gd -- [mode=check|update|render] [dir=tests/screenshots] [out=/tmp/shots] [part=1/3] [only=name,name]
 ##   mode=render  just draw the screens into `out`
 ##   mode=check   draw them into `out`, compare each with `dir`/<name>.png and exit 1 on any that differ, any
 ##                with no stored image and any stored image no screen draws (differences go to out/diff)
+##   part=1/3     only the first stretch of the screens (2/3 and 3/3 are the rest: PART_STARTS): CI draws them side by side
 ##   mode=update  draw them into `dir`: the new stored images (commit them with the change that moved them)
 ##   mode=store   draw the store's pictures (STORE_SHOTS: a few screens at 1920x1080, and the phone layout at
 ##                2532x1170) into `out` (default build/store). The virtual display must be at least that big:
@@ -109,6 +110,10 @@ const SHOTS := [
 	["dungeon_floor_25d", DESKTOP, false, "world25d_dungeon:hollow_barrow:stairs:floor3,all"],
 	["far_dungeon_door", DESKTOP, false, "world25d_entrance:far"],
 	["far_dungeon_floor", DESKTOP, false, "dungeon:far:stairs:floor2"],
+	["far_dungeon_captive", DESKTOP, false, "dungeon:far_captive:captive"],
+	["far_dungeon_lock_25d", DESKTOP, false, "world25d_dungeon:far_lock:lock:all"],
+	["far_dungeon_deep", DESKTOP, false, "dungeon:far_lock:lock:deep"],
+	["battle_guardian", DESKTOP, false, "guardian:deadly"],
 	["dungeon_ember", DESKTOP, false, "dungeon:emberpeak:smelter"],
 	["dungeon_warren", DESKTOP, false, "dungeon:goblin_warrens:barracks"],
 	["old_save_dungeon_barrow", DESKTOP, false, "oldsave:dungeon:hollow_barrow:0,3"],
@@ -158,11 +163,21 @@ const SHOTS := [
 	["asker", DESKTOP, false, "asker:town"],
 	["asker_25d", DESKTOP, false, "asker:world25d"],
 	["asker_panel", DESKTOP, false, "asker_panel:town"],
+	["under_fungus_25d", DESKTOP, false, "world25d_under:fungus"],
+	["under_hold", DESKTOP, false, "under:hold_warden"],
+	["under_root_25d", DESKTOP, false, "world25d_under:wyrm_hoard"],
+	["under_map", DESKTOP, false, "under:hold_trader:map"],
 ]
+
+## The screens CI draws side by side (`part=`): each part is one stretch of SHOTS from the screen named here to the next part's. Named, and not dealt out by
+## count: a few pictures show what the one before left behind (what a town or the ground keeps between two worlds), so a screen must keep its neighbour when others are added.
+const PART_STARTS := ["title", "settlement_25d", "world_map_crown_25d"]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["far_dungeon_captive_25d", DESKTOP, false, "world25d_dungeon:far_captive:captive:all"],
+	["far_dungeon_deep_25d", DESKTOP, false, "world25d_dungeon:far_lock:lock:deep,all"],
 	["sneak_phone", PHONE, true, "world25d_sneak"],
 	["family_roof", DESKTOP, false, "family:roof"],
 	["family_roof_25d", DESKTOP, false, "world25d_family:roof"],
@@ -325,6 +340,21 @@ const LOOK_SHOTS := [
 	["world_25d_dungeon_halls", DESKTOP, false, "oldsave:world25d_dungeon:deepstone_halls:11,-1:all,open"],
 	["world_25d_mine", DESKTOP, false, "world25d_mine:0"],
 	["world_25d_mine_deep", DESKTOP, false, "world25d_mine:2"],
+	["under_camp_25d", DESKTOP, false, "world25d_under:camp_keeper"],
+	["under_camp", DESKTOP, false, "under:camp_keeper"],
+	["under_hold_25d", DESKTOP, false, "world25d_under:hold_warden"],
+	["under_shore_25d", DESKTOP, false, "world25d_under:shore"],
+	["under_ember_25d", DESKTOP, false, "world25d_under:ember"],
+	["under_crystal_25d", DESKTOP, false, "world25d_under:crystal"],
+	["under_halls_25d", DESKTOP, false, "world25d_under:shaft"],
+	["under_ruin_25d", DESKTOP, false, "world25d_under:ruin"],
+	["under_root", DESKTOP, false, "under:wyrm_hoard"],
+	["under_fungus", DESKTOP, false, "under:fungus"],
+	["under_folk", DESKTOP, false, "world25d_under:hold_trader:folk"],
+	["under_fight_25d", DESKTOP, false, "world25d_under:shore:fight"],
+	["under_fight_wyrm_25d", DESKTOP, false, "world25d_under:wyrm_hoard:fight"],
+	["under_fight_ember", DESKTOP, false, "under:ember:fight"],
+	["under_fight_fungus_25d", DESKTOP, false, "world25d_under:fungus:fight"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -401,6 +431,11 @@ func _run() -> void:
 	var out := _arg("out", "build/store" if mode == "store" else "/tmp/shots")
 	var only := _arg("only", "")
 	var names: Array = Array(only.split(",", false))
+	var part := part_of(_arg("part", "1/1"))
+	if part == Vector2i.ZERO or part.y not in [1, PART_STARTS.size()]:
+		print("part= must be like 1/%d: which of the parts of PART_STARTS." % PART_STARTS.size())
+		quit(2)
+		return
 	if DisplayServer.get_name() == "headless":
 		print("This needs a window: run it under a virtual display (see the top of tools/screenshots.gd).")
 		quit(2)
@@ -427,6 +462,8 @@ func _run() -> void:
 			return
 		if not names.is_empty() and shot[0] not in names:
 			continue
+		if part.y > 1 and part_with(shot[0]) != part.x:
+			continue
 		var img := await _shoot(shot)
 		if img == null:
 			print("FAILED to draw %s" % shot[0])
@@ -441,6 +478,25 @@ func _run() -> void:
 		quit(0)
 		return
 	quit(_check(dir, out, made, not names.is_empty()))
+
+
+## "2/3" as (2, 3); (0, 0) for anything that is not one of so many parts.
+static func part_of(words: String) -> Vector2i:
+	var p := words.split("/")
+	if p.size() != 2 or not p[0].is_valid_int() or not p[1].is_valid_int() or int(p[1]) < 1 or int(p[0]) < 1 or int(p[0]) > int(p[1]):
+		return Vector2i.ZERO
+	return Vector2i(int(p[0]), int(p[1]))
+
+
+## The part a screen of SHOTS is in, from 1; 0 for any other.
+static func part_with(name: String) -> int:
+	var at := 0
+	for s in SHOTS:
+		if s[0] in PART_STARTS:
+			at += 1
+		if s[0] == name:
+			return at
+	return 0
 
 
 ## Compares what was drawn in `out` with `dir`. Returns the exit code.
@@ -477,6 +533,7 @@ func _check(dir: String, out: String, made: Array, partial: bool) -> int:
 func _shoot(shot: Array) -> Image:
 	UiSettings.force_mobile = 1 if shot[2] else 0
 	UiSettings.force_touch = 1 if shot[2] else 0
+	UiSettings.store("round_hint", shot[0] != "battle_town")   # (a party battle's tip is told once on a device: in this one picture, whatever is drawn before it)
 	root.size = shot[1]
 	if app != null:
 		app.queue_free()
@@ -876,6 +933,9 @@ func _screen(what: String) -> void:
 		return
 	if what.begins_with("cave:") or what.begins_with("world25d_cave:"):   # (look-only) a cave behind a mouth, from above or in 2.5D
 		await _cave(int(what.get_slice(":", 1)))
+		return
+	if what.begins_with("under:") or what.begins_with("world25d_under:"):   # the underworld: `under:<a land's id, or a way's, a landmark's or somebody's>[:map or folk]`
+		await _under(what.trim_prefix("world25d_"))
 		return
 	if what.begins_with("world25d_mine:"):   # (look-only) a mine in 2.5D: `world25d_mine:<levels down>`, tunnels cut east from the way down
 		await _mine(int(what.get_slice(":", 1)))
@@ -1324,6 +1384,12 @@ func _screen(what: String) -> void:
 				var lg := d._begin_battle([d._make_enemy(c, 1.0, 1.0, 25)], "legend")
 				GameVariety.dress_boss(d, lg.enemies[0])
 				lg.variety = true
+				d.auto_battle = false
+				app.show_state()
+			elif what.begins_with("guardian:"):   # the guardian of a far dungeon of a rank, with those who stand by it (GameFarDungeons.arm)
+				d.heir.level = 30
+				d.heir.hp = d.heir.max_hp()
+				d.start_champion("ghoul", 30, {"rank": "lesser", "legend": "", "name": "Old Marrow of the Drowned Vault", "key": "shot", "roll": 0, "far": what.get_slice(":", 1), "guards": ["cave_spider", "gallery_beetle"], "kin": {"hp": 80.0, "atk": 20.0, "defense": 4.0}})
 				d.auto_battle = false
 				app.show_state()
 			elif what.begins_with("elite:"):   # (look-only) a pack with an elite and a heavy blow winding up
@@ -2208,6 +2274,8 @@ func _dungeon(what: String) -> void:
 	var parts := what.split(":")
 	GameDungeonPlan.use_world(d)
 	var place := parts[1] if parts[1] != "far" else str(aim_far(d, "dungeon")["place"]["id"])
+	if parts[1] in ["far_captive", "far_lock"]:   # (a dungeon of the far world with a captive, or a locked room: GameFarFinds; the cell is then beside them, on their floor)
+		place = far_with(d, parts[1].trim_prefix("far_"))
 	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
 	d.gen = 60
 	d.world.visit("hearthmere")
@@ -2236,8 +2304,29 @@ func _dungeon(what: String) -> void:
 				on = GameDungeonFloors.space_of(place, int(str(o).trim_prefix("floor")))
 				scr.sb.change_floor(on, GameInterior.entry(), "")
 				scr.sb.companions = []
+		if parts[1] in ["far_captive", "far_lock"]:
+			on = GameDungeonFloors.space_of(place, int(GameFarFinds.spec(place)[parts[2]]["floor"]))
+			scr.sb.change_floor(on, GameInterior.entry(), "")
+			scr.sb.companions = []
 		var xz := parts[2].split(",")
-		if parts[2] == "stairs":
+		if parts[2] in ["captive", "lock"]:
+			var by: Dictionary = GameDungeons.layout(on)["people" if parts[2] == "captive" else "locks"][0]
+			for a in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if str(scr.sb.interior.get(GameInterior.key(int(by["x"]) + a.x, int(by["z"]) + a.y), "")) == "floor":
+					scr.sb.heir = Vector2i(int(by["x"]), int(by["z"])) + a
+					break
+			if "deep" in opts:   # (the creatures that live only under the ground, round the heir)
+				scr.sb.denizens = []
+				var ids: Array = GameData.creatures.filter(func(c): return c.get("deep", false)).map(func(c): return str(c["id"]))
+				var spots: Array = scr.sb.interior.keys().filter(func(k): return str(scr.sb.interior[k]) == "floor").map(func(k): return GameInterior._parse(k))
+				spots.sort_custom(func(m, n): return (m - scr.sb.heir).length() < (n - scr.sb.heir).length())
+				var apart: Array = [Vector2(scr.sb.heir)]
+				for i in ids.size():
+					var clear: Array = spots.filter(func(s): return apart.all(func(q): return (Vector2(s) - q).length() >= 3.0))
+					var c: Vector2i = clear[0]
+					apart.append(Vector2(c))
+					scr.sb.denizens.append(GameBehaviour.new_agent(7000 + i, ids[i], c.x + 0.5, c.y + 0.5))
+		elif parts[2] == "stairs":
 			var st := GameDungeonFloors.stairs(on)
 			var to: Vector2i = st["down"] if st["down"] != GameDungeonFloors.NOWHERE else st["out"]
 			for a in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -2274,6 +2363,16 @@ func _dungeon(what: String) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+
+
+## The first dungeon of the far world, from 12 blocks out, that has a `captive` or a `lock` (GameFarFinds).
+static func far_with(d: GameDynasty, what: String) -> String:
+	for i in 200:
+		for p in GameFarPlaces.places_of(d.seed_value, Vector2i(12, i - 100)):
+			var id := str(p["id"])
+			if str(p["type"]) == "dungeon" and not (GameFarFinds.lock_of(id) if what == "lock" else GameFarFinds.spec(id)["captive"] as Dictionary).is_empty():
+				return id
+	return ""
 
 
 ## The floor cell nearest the middle of a dungeon's room (`boss`: its lair) that the heir can stand on.
@@ -2324,6 +2423,74 @@ func _cave(n: int) -> void:
 	scr._refresh_panes()   # (they follow a timer, stopped here)
 	scr.queue_redraw()
 	await _frames(2)
+	scr.overlay.queue_redraw()
+	await _frames(2)
+
+
+## The underworld (`under:<id>[:map | folk | walk]`): the heir in the middle of the first cavern of a land, or a step south of a way, a landmark or
+## somebody; with the map open, or what is said there, the ground of the band walked over before (`map`).
+func _under(what: String) -> void:
+	d.gen = 60
+	d.world.visit("hearthmere")
+	d.heir.gold = 900
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	d.world_seconds = 0.0
+	d.clock_carry = 0.0
+	scr.sb.creatures.clear()
+	var id := what.get_slice(":", 1)
+	for band in GameUnderLand.bands():
+		var lay := GameUnderLand.layout(d.seed_value, str(band))
+		var at := GameWorldGen.NOWHERE
+		for sp in lay["spots"]:
+			if str(sp["id"]) == id:
+				at = sp["at"] + Vector2i(1, 2)
+		for c in lay["caverns"]:
+			if at == GameWorldGen.NOWHERE and str(c["land"]) == id:
+				at = Vector2i(c["c"])
+		if at == GameWorldGen.NOWHERE:
+			continue
+		if what.ends_with(":map"):
+			for c in lay["caverns"]:
+				if int(c["i"]) % 5 != 4:
+					GameUnderworld.set_down(scr.sb, str(band), Vector2i(c["c"]))
+			for sp in lay["spots"]:
+				if str(sp["kind"]) == "mark" and GameUnderworld.found(d, "c:%s:%d" % [band, int(sp["cavern"])]):
+					GameUnderworld.find(d, "m:" + str(sp["id"]))
+		GameUnderworld.set_down(scr.sb, str(band), at)
+		for r in range(0, 8):   # (the nearest ground to stand on)
+			var stand := GameWorldGen.NOWHERE
+			for dz in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					if stand == GameWorldGen.NOWHERE and GameUnderLand.walkable(str(scr.sb.interior.get(GameInterior.key(at.x + dx, at.y + dz), ""))) and GameInterior.passable(scr.sb.interior, at.x + dx, at.y + dz):
+						stand = at + Vector2i(dx, dz)
+			if stand != GameWorldGen.NOWHERE:
+				GameUnderworld.set_down(scr.sb, str(band), stand)
+				break
+		break
+	scr._warm_figures()
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	scr._refresh_panes()
+	if what.ends_with(":map"):
+		scr._open_world_map()
+	elif what.ends_with(":folk"):
+		scr._open_under(id)
+	elif what.ends_with(":fight"):   # the nearest creature, or the wyrm, and all of its kind close by
+		var near: Array = scr.sb.denizens.duplicate()
+		near.sort_custom(func(a, b): return bool(a["boss"]) or (not bool(b["boss"]) and Vector2(float(a["x"]), float(a["z"])).distance_to(scr.sb.heir_point()) < Vector2(float(b["x"]), float(b["z"])).distance_to(scr.sb.heir_point())))
+		for a in near.slice(0, 3):
+			a["mode"] = "chase"
+			a["x"] = scr.sb.heir_point().x
+			a["z"] = scr.sb.heir_point().y
+		GameUnderLife.begin(scr.sb, near[0])
+		scr._open_fight()
+		await _frames(20)
+	scr._refresh_status()
+	scr.queue_redraw()
+	await _frames(4)
 	scr.overlay.queue_redraw()
 	await _frames(2)
 

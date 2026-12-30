@@ -33,7 +33,7 @@
 		"bandit": ["brace", "call"],
 		"skeleton": ["brace"],
 		"harpy": ["call"],
-		"plague_rat": ["call"],
+		"cave_bat": ["call"], "gallery_beetle": ["brace"], "plague_rat": ["call"],
 		"bog_troll": ["heavy"],
 		"ogre": ["heavy"],
 		"stone_golem": ["heavy", "brace"],

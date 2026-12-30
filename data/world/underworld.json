@@ -1,0 +1,236 @@
+{
+ "note": "The underworld walked on foot (core/game/game_under_land.gd its ground, game_underworld.gd the ways in and out and what is saved, game_under_life.gd its creatures, game_under_folk.gd its people; checked by tools/check_data.gd). `bands` are the two depth bands of spaces.json, each a map of `cols` by `rows` caverns of `cell` tiles: a template of letters (turned and mirrored by the seed) says which cavern of `caverns` stands where, passages join neighbours into one piece and more by `extra_passages`, and everything else is worked out from the dynasty's seed. A cavern has a `land` (its ground, what grows and the light it gives), `spots` that must stand in it, and draws its landmark, things to gather and creatures from its land. Every spot has a cleared way from the middle of its cavern and every passage runs from middle to middle, so any place can be walked to from any other. Levels: a creature stands at the heir's level times a ratio and the land's `danger`, and never under the land's `floor` level.",
+ "settings": {
+  "block": 16, "radius_blocks": 2, "sway": 6, "radius": [15.0, 19.5], "wobble": [0.11, 0.07, 0.05], "passage_open": 2.4, "passage_clear": 1.5, "spoke_clear": 1.0, "spot_ring": [0.36, 0.7], "extra_passages": 0.45,
+  "lamp": 7.5, "dark": 0.86, "glow_most": 12, "reach": 1.6, "map_px": 2,
+  "spawn_in": 26.0, "spawn_out": 40.0, "foe_years": 2.0, "contact_range": 1.4, "contact_join": 5.0, "contact_max": 3, "ratio": [0.8, 1.12], "drop_chance": 0.3,
+  "gather_years": 1.0, "rest_years": 0.02, "marks_max": 400, "boss_years": 60.0
+ },
+ "bands": {
+  "underground": {
+   "name": "The Upper Dark", "cols": 4, "rows": 3, "cell": 48, "border": 4,
+   "templates": [["AFFS", "HPFS", "TKHD"], ["TFSS", "HFPD", "AKFF"], ["ASSD", "HFKF", "TFPF"]],
+   "joined_only": {}
+  },
+  "deep": {
+   "name": "The Deep Dark", "cols": 4, "rows": 3, "cell": 48, "border": 4,
+   "templates": [["LEEC", "ONEC", "OORB"], ["LOCC", "EENC", "EERB"], ["LOOE", "CCNE", "CERB"]],
+   "joined_only": {"B": "R"}
+  }
+ },
+ "caverns": {
+  "A": {"land": "halls", "name": "The Shaft's Foot", "spots": [{"kind": "way", "id": "shaft"}], "quiet": true},
+  "T": {"land": "halls", "name": "The Miners' Stair", "spots": [{"kind": "way", "id": "stair"}], "quiet": true},
+  "H": {"land": "halls"},
+  "F": {"land": "fungus"},
+  "S": {"land": "shore"},
+  "P": {"land": "fungus", "name": "The Last Lamp", "spots": [{"kind": "folk", "id": "camp_keeper"}, {"kind": "folk", "id": "camp_digger"}, {"kind": "folk", "id": "camp_guard"}, {"kind": "thing", "id": "camp_fire"}], "settled": "camp"},
+  "K": {"land": "hold", "name": "Karak Ostrum", "spots": [{"kind": "folk", "id": "hold_warden"}, {"kind": "folk", "id": "hold_trader"}, {"kind": "folk", "id": "hold_keeper"}, {"kind": "folk", "id": "hold_carver"}, {"kind": "folk", "id": "hold_smith"}, {"kind": "folk", "id": "hold_elder"}, {"kind": "way", "id": "lift"}], "settled": "hold"},
+  "D": {"land": "halls", "name": "The Long Drop", "spots": [{"kind": "way", "id": "down"}]},
+  "L": {"land": "darkrock", "name": "The Foot of the Drop", "spots": [{"kind": "way", "id": "up"}], "quiet": true},
+  "O": {"land": "darkrock"},
+  "E": {"land": "ember"},
+  "C": {"land": "crystal"},
+  "N": {"land": "ruin", "name": "The Older Hall"},
+  "R": {"land": "root"},
+  "B": {"land": "root", "name": "The World's Root", "spots": [{"kind": "boss", "id": "blind_wyrm"}, {"kind": "thing", "id": "wyrm_hoard"}], "lair": true}
+ },
+ "lands": {
+  "halls": {
+   "name": "Stone halls", "about": "Bare, dry caverns, worn smooth by water that has long gone.", "danger": 1.0, "floor": 10, "glow": 0.0,
+   "ground": [0.36, 0.34, 0.38], "rock": [0.22, 0.20, 0.25], "names": ["The Dry Halls", "The Echo Rooms", "The Grey Floor", "The Dripping Hall"],
+   "scatter": [{"thing": "stalagmite", "rate": 0.1, "clump": 0.55}, {"thing": "boulder", "rate": 0.05, "clump": 0.45}],
+   "posts": [2, 4], "foes": [{"id": "cave_lurker", "weight": 4}, {"id": "gloom_bat", "weight": 4}, {"id": "goblin", "weight": 2}, {"id": "plague_rat", "weight": 2}],
+   "nodes": [3, 5], "finds": [{"id": "iron_vein", "weight": 3}, {"id": "silver_vein", "weight": 2}, {"id": "coal_seam", "weight": 3}, {"id": "salt_crust", "weight": 2}]
+  },
+  "fungus": {
+   "name": "Fungus woods", "about": "Mushrooms as tall as trees stand close together and shed a pale blue light.", "danger": 1.05, "floor": 12, "glow": 0.32, "glow_color": [0.45, 0.85, 1.0],
+   "ground": [0.22, 0.30, 0.28], "rock": [0.16, 0.19, 0.23], "names": ["The Pale Wood", "The Dripping Caps", "The Soft Wood", "The Blue Wood", "The Spore Wood", "The Hush"],
+   "scatter": [{"thing": "tall_cap", "rate": 0.12, "clump": 0.42}, {"thing": "small_caps", "rate": 0.1, "clump": 0.4}],
+   "posts": [3, 5], "foes": [{"id": "spore_shambler", "weight": 5}, {"id": "cave_lurker", "weight": 2}, {"id": "slime", "weight": 2}, {"id": "gloom_bat", "weight": 2}],
+   "nodes": [4, 6], "finds": [{"id": "fungwood_stand", "weight": 5}, {"id": "lamp_herb", "weight": 5}, {"id": "amber_drip", "weight": 1}]
+  },
+  "shore": {
+   "name": "The sunless shore", "about": "Black sand runs down to a sea that has never had a tide or a sky.", "danger": 1.1, "floor": 13, "glow": 0.28, "glow_color": [0.35, 0.65, 0.85],
+   "ground": [0.27, 0.27, 0.31], "rock": [0.15, 0.17, 0.23], "names": ["The Black Strand", "The Still Water", "The Long Beach", "The Drowned Steps", "The Quiet Bay"], "water": "water",
+   "scatter": [{"thing": "boulder", "rate": 0.06, "clump": 0.45}, {"thing": "glow_reed", "rate": 0.1, "clump": 0.5}],
+   "posts": [3, 4], "foes": [{"id": "blind_crab", "weight": 5}, {"id": "cave_lurker", "weight": 2}, {"id": "ghoul", "weight": 2}],
+   "nodes": [3, 5], "finds": [{"id": "blind_fish", "weight": 4}, {"id": "salt_crust", "weight": 3}, {"id": "drowned_chest", "weight": 1}, {"id": "lamp_herb", "weight": 2}]
+  },
+  "hold": {
+   "name": "The dwarves' hold", "about": "Swept stone, lamps on every pillar and the sound of hammers.", "danger": 1.0, "floor": 1, "glow": 0.75, "glow_color": [1.0, 0.82, 0.5],
+   "ground": [0.52, 0.46, 0.40], "rock": [0.30, 0.27, 0.27], "names": ["Karak Ostrum"], "scatter": [{"thing": "hold_lamp", "rate": 0.025, "clump": 0.0}], "posts": [0, 0], "foes": [], "nodes": [0, 0], "finds": []
+  },
+  "darkrock": {
+   "name": "Darkrock", "about": "Rock so black that the lamp shows only its edges.", "danger": 1.2, "floor": 24, "glow": 0.0,
+   "ground": [0.24, 0.22, 0.29], "rock": [0.12, 0.10, 0.16], "names": ["The Lightless Floor", "The Black Halls", "The Narrow Dark", "The Swallowed Hall"],
+   "scatter": [{"thing": "stalagmite", "rate": 0.12, "clump": 0.5}, {"thing": "boulder", "rate": 0.08, "clump": 0.45}],
+   "posts": [3, 5], "foes": [{"id": "deep_hound", "weight": 5}, {"id": "cave_lurker", "weight": 3}, {"id": "wraith", "weight": 2}],
+   "nodes": [3, 5], "finds": [{"id": "gold_vein", "weight": 3}, {"id": "silver_vein", "weight": 2}, {"id": "gem_pocket", "weight": 2}, {"id": "mithril_vein", "weight": 1}]
+  },
+  "ember": {
+   "name": "Ember rock", "about": "The floor is warm, and cracks in it show the fire below.", "danger": 1.3, "floor": 28, "glow": 0.34, "glow_color": [1.0, 0.45, 0.2],
+   "ground": [0.34, 0.20, 0.17], "rock": [0.21, 0.10, 0.10], "names": ["The Ember Floor", "The Hot Halls", "The Red Cracks", "The Forge of No One"], "pools": {"kind": "lava", "over": 0.72},
+   "scatter": [{"thing": "ember_rock", "rate": 0.12, "clump": 0.45}, {"thing": "boulder", "rate": 0.05, "clump": 0.45}],
+   "posts": [3, 5], "foes": [{"id": "ember_salamander", "weight": 5}, {"id": "fire_imp", "weight": 3}, {"id": "stone_golem", "weight": 1}],
+   "nodes": [3, 5], "finds": [{"id": "coal_seam", "weight": 2}, {"id": "gold_vein", "weight": 3}, {"id": "fire_gem", "weight": 3}, {"id": "mithril_vein", "weight": 2}]
+  },
+  "crystal": {
+   "name": "Crystal fields", "about": "Blades of crystal grow from the floor and the roof, and every step rings.", "danger": 1.3, "floor": 28, "glow": 0.42, "glow_color": [0.75, 0.6, 1.0],
+   "ground": [0.29, 0.27, 0.40], "rock": [0.18, 0.15, 0.28], "names": ["The Ringing Field", "The Glass Teeth", "The Bright Hall", "The Cold Stars"],
+   "scatter": [{"thing": "crystal_spire", "rate": 0.16, "clump": 0.45}, {"thing": "small_crystals", "rate": 0.08, "clump": 0.4}],
+   "posts": [3, 5], "foes": [{"id": "shard_crawler", "weight": 4}, {"id": "stone_golem", "weight": 2}, {"id": "gloom_bat", "weight": 2}],
+   "nodes": [4, 6], "finds": [{"id": "crystal_cluster", "weight": 5}, {"id": "gem_pocket", "weight": 3}, {"id": "starmetal_shard", "weight": 1}]
+  },
+  "ruin": {
+   "name": "A hall of an older Age", "about": "Squared stone and fallen pillars. Whoever built it dug from below.", "danger": 1.25, "floor": 30, "glow": 0.24, "glow_color": [0.6, 0.8, 0.7],
+   "ground": [0.36, 0.36, 0.34], "rock": [0.20, 0.20, 0.21], "names": ["The Older Hall"],
+   "scatter": [{"thing": "pillar", "rate": 0.07, "clump": 0.3}, {"thing": "boulder", "rate": 0.06, "clump": 0.5}],
+   "posts": [4, 5], "foes": [{"id": "skeleton", "weight": 3}, {"id": "wraith", "weight": 3}, {"id": "stone_golem", "weight": 3}],
+   "nodes": [2, 3], "finds": [{"id": "old_cache", "weight": 3}, {"id": "gem_pocket", "weight": 2}]
+  },
+  "root": {
+   "name": "Worldroot stone", "about": "Pale stone twisted like the roots of a tree, harder than any pick.", "danger": 1.32, "floor": 34, "glow": 0.3, "glow_color": [0.7, 1.0, 0.75],
+   "ground": [0.38, 0.36, 0.30], "rock": [0.24, 0.23, 0.18], "names": ["The Knotted Halls", "The Root Floor"],
+   "scatter": [{"thing": "root_knot", "rate": 0.08, "clump": 0.45}, {"thing": "boulder", "rate": 0.05, "clump": 0.45}],
+   "posts": [4, 5], "foes": [{"id": "deep_hound", "weight": 3}, {"id": "ember_salamander", "weight": 2}, {"id": "stone_golem", "weight": 3}],
+   "nodes": [3, 4], "finds": [{"id": "starmetal_shard", "weight": 3}, {"id": "mithril_vein", "weight": 3}, {"id": "gem_pocket", "weight": 2}]
+  }
+ },
+ "finds": {
+  "iron_vein": {"name": "Iron vein", "verb": "breaks", "yields": [{"material": "iron_ore", "min": 3, "max": 6}], "look": "vein", "color": [0.72, 0.42, 0.30]},
+  "silver_vein": {"name": "Silver vein", "verb": "breaks", "yields": [{"material": "silver_ore", "min": 2, "max": 4}], "look": "vein", "color": [0.86, 0.89, 0.95]},
+  "gold_vein": {"name": "Gold vein", "verb": "breaks", "yields": [{"material": "gold", "min": 1, "max": 3}], "look": "vein", "color": [0.98, 0.80, 0.28]},
+  "mithril_vein": {"name": "Mithril vein", "verb": "breaks", "yields": [{"material": "mithril", "min": 1, "max": 2}], "look": "vein", "color": [0.62, 0.86, 0.98]},
+  "coal_seam": {"name": "Coal seam", "verb": "breaks", "yields": [{"material": "coal", "min": 4, "max": 8}], "look": "vein", "color": [0.08, 0.07, 0.10]},
+  "salt_crust": {"name": "Salt crust", "verb": "breaks", "yields": [{"material": "salt", "min": 3, "max": 6}], "look": "vein", "color": [0.94, 0.92, 0.88]},
+  "fungwood_stand": {"name": "Fallen fungus trunk", "verb": "cuts", "yields": [{"material": "fungwood", "min": 4, "max": 8}], "look": "log", "color": [0.62, 0.52, 0.66]},
+  "lamp_herb": {"name": "Lamp herb", "verb": "picks", "yields": [{"material": "herb", "min": 2, "max": 5}], "look": "herb", "color": [0.55, 1.0, 0.70]},
+  "amber_drip": {"name": "Amber drip", "verb": "breaks", "yields": [{"material": "amber", "min": 1, "max": 3}], "look": "vein", "color": [0.96, 0.62, 0.20]},
+  "blind_fish": {"name": "Pool of blind fish", "verb": "scoops", "yields": [{"material": "fish", "min": 3, "max": 7}], "look": "pool", "color": [0.80, 0.92, 0.98]},
+  "drowned_chest": {"name": "Drowned chest", "verb": "opens", "yields": [], "gold": [60, 140], "item_boost": 1.4, "look": "chest", "color": [0.52, 0.38, 0.24]},
+  "gem_pocket": {"name": "Gem pocket", "verb": "breaks", "yields": [{"material": "garnet", "min": 1, "max": 2}, {"material": "sapphire", "min": 1, "max": 1}, {"material": "emerald", "min": 1, "max": 1}], "one_of": true, "look": "vein", "color": [0.40, 0.95, 0.62]},
+  "fire_gem": {"name": "Fire gem", "verb": "breaks", "yields": [{"material": "ruby", "min": 1, "max": 2}], "look": "vein", "color": [1.0, 0.28, 0.24]},
+  "crystal_cluster": {"name": "Crystal cluster", "verb": "breaks", "yields": [{"material": "crystal", "min": 2, "max": 4}], "look": "vein", "color": [0.80, 0.66, 1.0]},
+  "starmetal_shard": {"name": "Starmetal shard", "verb": "breaks", "yields": [{"material": "starmetal", "min": 1, "max": 2}], "look": "vein", "color": [0.70, 0.78, 1.0]},
+  "old_cache": {"name": "Cache of an older Age", "verb": "opens", "yields": [{"material": "relic", "min": 1, "max": 1}], "gold": [120, 260], "item_boost": 1.8, "look": "chest", "color": [0.55, 0.60, 0.52]}
+ },
+ "landmarks": {
+  "grandfather_cap": {"cavern": "F", "name": "the Grandfather Cap", "look": "cap", "color": [0.55, 0.92, 1.0], "text": "One mushroom, wide as a barn. Rings in its stem count more years than the house has names.", "xp": 90, "gold": 0, "materials": {"herb": 6}},
+  "miners_wall": {"cavern": "H", "name": "the Miners' Wall", "look": "stele", "color": [0.80, 0.76, 0.70], "text": "Hundreds of dwarf names, cut deep. Beside each is a small lamp, and someone still fills them.", "xp": 80, "gold": 0, "materials": {}},
+  "stranded_boat": {"cavern": "S", "name": "the Stranded Boat", "look": "boat", "color": [0.55, 0.42, 0.30], "text": "A long boat lies far up the sand, though this sea has no tide. Its oars are shipped and dry.", "xp": 90, "gold": 80, "materials": {}},
+  "black_mirror": {"cavern": "O", "name": "the Black Mirror", "look": "stele", "color": [0.22, 0.20, 0.34], "text": "A wall of darkrock polished smooth. The lamp in the glass is a moment behind the lamp in your hand.", "xp": 160, "gold": 0, "materials": {"crystal": 2}},
+  "cold_forge": {"cavern": "E", "name": "the Cold Forge", "look": "forge", "color": [0.62, 0.34, 0.26], "text": "An anvil stands over the fire, stone cold. The last piece is still on it.", "xp": 160, "gold": 0, "materials": {}, "item_boost": 2.0},
+  "singing_spire": {"cavern": "C", "name": "the Singing Spire", "look": "spire", "color": [0.86, 0.74, 1.0], "text": "Touch it and it answers with one low note, and then every crystal in the field answers it.", "xp": 160, "gold": 0, "materials": {"crystal": 3}},
+  "older_door": {"cavern": "N", "name": "the Older Door", "look": "door", "color": [0.62, 0.72, 0.62], "text": "A door twice the height of a man, barred on this side. The dust before it has not been stepped in for an Age.", "xp": 220, "gold": 0, "materials": {"relic": 1}},
+  "heart_knot": {"cavern": "R", "name": "the Heart Knot", "look": "knot", "color": [0.72, 1.0, 0.76], "text": "The stone roots all lead into one knot. Lay a hand on it and it is warm, like the flank of a sleeping animal.", "xp": 240, "gold": 0, "materials": {"starmetal": 1}}
+ },
+ "things": {
+  "camp_fire": {"name": "the camp fire", "look": "fire", "color": [1.0, 0.70, 0.32]},
+  "wyrm_hoard": {"name": "the wyrm's hoard", "look": "hoard", "color": [1.0, 0.84, 0.36], "gold": [500, 900], "item_boost": 2.6, "items": 2, "materials": {"starmetal": 3, "mithril": 4, "diamond": 2}}
+ },
+ "ways": {
+  "shaft": {"name": "the shaft", "to": "surface"},
+  "stair": {"name": "the miners' stair", "to": "dungeon", "dungeon": "deepstone_halls"},
+  "lift": {"name": "the wardens' lift", "to": "town", "town": "ironford"},
+  "down": {"name": "the long drop", "to": "band", "band": "deep", "way": "up"},
+  "up": {"name": "the climb out of the Deep", "to": "band", "band": "underground", "way": "down"}
+ },
+ "boss": {"creature": "blind_wyrm", "name": "The Blind Wyrm", "danger": 1.6, "floor": 44},
+ "folk": {
+  "hold_warden": {"name": "Warden Brokka", "race": "dwarf", "class": "warrior", "color": "#8a5a3a", "line": "Walk in and welcome. Keep your blade sheathed and your lamp lit.", "errands": ["hold_beasts", "hold_wyrm"]},
+  "hold_trader": {"name": "Dagni the Scale", "race": "dwarf", "class": "rogue", "color": "#3f7a6a", "line": "Rare ore for good food. That has always been the bargain.", "does": "trade"},
+  "hold_keeper": {"name": "Old Hodd", "race": "dwarf", "class": "cleric", "color": "#a8803a", "line": "A bed, a bowl and a door that shuts. What more is there?", "does": "rest"},
+  "hold_smith": {"name": "Svala Hammerhand", "race": "dwarf", "class": "warrior", "color": "#a04a34", "line": "The fire below does half my work, and never asks for wages.", "errands": ["hold_crystal"]},
+  "hold_elder": {"name": "Elder Thrain", "race": "dwarf", "class": "mage", "color": "#6a6aa8", "line": "We did not dig the deepest halls. We found them.", "errands": ["hold_older"]},
+  "hold_carver": {"name": "Marn the Carver", "race": "dwarf", "class": "ranger", "color": "#6f8a4a", "line": "", "does": "hints"},
+  "camp_keeper": {"name": "Wenna Lampwright", "race": "human", "class": "ranger", "color": "#c08a3a", "line": "This is the Last Lamp. Past it, you bring your own light.", "does": "rest", "errands": ["camp_herb"]},
+  "camp_digger": {"name": "Pip Underbough", "race": "halfling", "class": "rogue", "color": "#5a8a5a", "line": "I dig for amber. Mostly I find mushrooms.", "errands": ["camp_boat"]},
+  "camp_guard": {"name": "Corporal Aldis", "race": "human", "class": "warrior", "color": "#6a7a9a", "line": "", "does": "hints"}
+ },
+ "errands": {
+  "hold_beasts": {"name": "Quiet Roads", "kind": "kill", "targets": ["cave_lurker", "spore_shambler", "blind_crab"], "count": 4, "gold": 140, "xp": 100, "standing": 10, "ask": "Something has been taking our lamp-lighters on the roads. Kill four of the beasts out there.", "thanks": "The roads are quieter. The lamp-lighters drink to your house."},
+  "hold_wyrm": {"name": "The Worm at the Root", "kind": "kill", "targets": ["blind_wyrm"], "count": 1, "gold": 900, "xp": 500, "standing": 30, "ask": "At the very bottom lies the Blind Wyrm. Nobody has asked us to kill it, and nobody we sent came back. Go only if you are ready.", "thanks": "We heard it fall from here. Your house's name goes on the wall."},
+  "hold_crystal": {"name": "Clear Eyes", "kind": "bring", "material": "crystal", "count": 6, "gold": 220, "xp": 120, "standing": 10, "ask": "Bring me six crystals for the hold's lamps. The fields in the Deep are full of them.", "thanks": "Look how the light runs in them. Well chosen."},
+  "hold_older": {"name": "Who Dug First", "kind": "find", "mark": "older_door", "gold": 260, "xp": 180, "standing": 15, "ask": "In the Deep there is a hall we never built. Find the door in it, and tell me which side the bar is on.", "thanks": "Barred on our side. Then somebody down here was afraid of what is behind it."},
+  "camp_herb": {"name": "Something Green", "kind": "bring", "material": "herb", "count": 6, "gold": 90, "xp": 70, "standing": 0, "ask": "Half the camp coughs from the spores. Six bundles of herb would see us right.", "thanks": "That will do for a season. Sit by the fire as long as you like."},
+  "camp_boat": {"name": "The Boat with No Tide", "kind": "find", "mark": "stranded_boat", "gold": 100, "xp": 80, "standing": 0, "ask": "They say a boat lies far up the sand on the shore. Go and see it, and tell me I am not mad.", "thanks": "Dry oars! I knew it. Somebody meant to come back."}
+ },
+ "text": {
+  "in": "{h} comes out into the underworld: {place}.",
+  "in_shaft": "{h} goes down the long shaft, past the last ladder, and out into the underworld.",
+  "in_stair": "The stair goes on under the last floor of the hall, and comes out in the underworld.",
+  "mount_waits": "{mount} will not go underground, and waits above.",
+  "out_shaft": "{h} climbs the shaft and comes out under the open sky.",
+  "out_lift": "The wardens wind the lift, and {h} steps out near the gate of {town}.",
+  "out_stair": "{h} climbs the miners' stair, back to the last floor of {place}.",
+  "down": "{h} climbs down the long drop into the Deep. The air grows warm.",
+  "up": "{h} climbs out of the Deep.",
+  "first_cavern": "{h} finds {place}. {about}",
+  "place": "{place}, {band}.",
+  "hint_shaft": "Use: climb the shaft to the open sky.",
+  "hint_shaft_blind": "A shaft of old rock goes up into the dark. No mine of the house has broken through to it yet.",
+  "hint_stair": "Use: climb the miners' stair to {place}.",
+  "hint_lift": "Use: ride the wardens' lift up to {town}.",
+  "hint_lift_shut": "The lift is the wardens'. They will wind it for a house that has spoken with them.",
+  "hint_down": "Use: climb down into the Deep. The beasts below are much stronger ({ask}).",
+  "hint_up": "Use: climb back up out of the Deep.",
+  "hint_folk": "{name} is here. Use: speak with them.",
+  "hint_node": "{name} is within reach. Use: gather it.",
+  "hint_mark": "You stand before {name}. Use: look closer.",
+  "hint_fire": "The camp fire burns low and warm. Use: rest a while.",
+  "hint_hoard": "The wyrm's hoard lies open. Use: take it.",
+  "hint_hoard_guarded": "Gold shines under the coils of the wyrm.",
+  "hint_mine": "The shaft breaks through here. Use: go down into the underworld.",
+  "hint_mine_head": "Use: go down to the underworld by the shaft. Dig: go into the mine.",
+  "stair_hint": "The stair goes on down, much farther than it should, and a warm wind comes up it. Use: go down.",
+  "nothing": "There is nothing here to use.",
+  "gathered": "{h} {verb} {name}: {list}.",
+  "gather_list": "{n} {material}",
+  "gather_gold": "{n} gold",
+  "gone": "There is nothing left of it for now.",
+  "mark_first": "{h} finds {name}. {text}",
+  "mark_again": "{name}. {text}",
+  "mark_got": "{h} gains {list}.",
+  "mark_xp": "{n} experience",
+  "hoard_first": "{h} takes the wyrm's hoard: {list}.",
+  "hoard_empty": "The floor where the hoard lay is bare.",
+  "boss_wakes": "The ground moves. {name} has felt {h}'s steps.",
+  "boss_dead": "{name} is dead, and the root is quiet.",
+  "boss_say": "{h} has slain {name} at the root of the world.",
+  "escaped": "{h} gets away into the dark.",
+  "rests": "{h} rests in safety.",
+  "far": "That is too far away.",
+  "busy": "Not now.",
+  "blocked": "There is no way there.",
+  "map_title": "The underworld",
+  "map_none": "Nothing of it is known yet.",
+  "map_band": "{band}",
+  "map_you": "You are here: {place}.",
+  "map_known": "Places found: {n} of {of}.",
+  "map_key": "White: you. Purple: a way up or down. Gold: people. Blue: a landmark.",
+  "leave": "Leave",
+  "folk_title": "{name}",
+  "take": "Take the errand: {name}",
+  "take_note": "{what}. Pays {gold} gold and {xp} experience.",
+  "taken": "{h} takes up the errand \"{name}\".",
+  "hand_in": "Hand in: {name}",
+  "hand_in_note": "{what}. {n} of {of}.",
+  "not_yet": "Not done yet.",
+  "paid": "{thanks} {h} is paid {gold} gold and {xp} experience.",
+  "do_kill": "Kill {of} of these: {list}",
+  "do_bring": "Bring {of} {material} from the family's stores",
+  "do_find": "Find {name}",
+  "errand_done": "The errand \"{name}\" is done. Go back to {who}.",
+  "errand_count": "{name}: {n} of {of}.",
+  "rest": "Rest here",
+  "rest_note": "Heals {h} and the party. Takes about a week.",
+  "bed_gold": "Heals {h} and the party. Takes about a week and costs {gold} gold.",
+  "poor": "Not enough gold.",
+  "standing": "Standing with the hold: {n} ({tier}).",
+  "buy_note": "From the dwarves' own veins.",
+  "sell_note": "The stores hold {n}.",
+  "hold_met": "The wardens of {name} open their gates to the house.",
+  "hints": ["The Deep has one way in, the long drop. Climb back up if your lamp hand shakes.", "The hounds of the Deep hunt by sound. Fight them in a passage, where few can reach you.", "Lamp herb grows best in the fungus woods, and it grows back.", "The sea down here has no tide. The crabs do not know that you are not food.", "The wardens' lift comes up near Ironford. They wind it for friends.", "Nobody has seen the Blind Wyrm and it has seen nobody. It hears you all the same.", "Crystal rings when you break it. Look round before you do."]
+ }
+}

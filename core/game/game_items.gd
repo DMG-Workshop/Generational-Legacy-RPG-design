@@ -21,6 +21,8 @@ static func item_def(id: String) -> Dictionary:
 		return GameLoot.build(id)
 	if id.begins_with(GameGems.PREFIX):
 		return GameGems.build(id)
+	if GameRelics.is_relic(id):
+		return GameRelics.build(id)
 	return GameData.items.get(id, {})
 
 

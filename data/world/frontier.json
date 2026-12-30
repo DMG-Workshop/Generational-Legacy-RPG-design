@@ -164,7 +164,7 @@
     "hold_seek": "Seek out {name}",
     "hold_opened": "Past the deepest shaft {heir} meets the wardens of {name}, who open their gates to the house.",
     "hold_line": "{name}: standing {n} ({tier}).",
-    "hold_where": "The hold's gates are reached from Ironford, the Goblin Warrens or Deepstone Halls.",
+    "hold_where": "The hold's gates are reached from Ironford, the Goblin Warrens or Deepstone Halls. The hall itself lies in the underworld: a stair goes down to it from the last floor of Deepstone Halls.",
     "hold_buy": "Buy {qty} {material} ({gold} gold)",
     "hold_bought": "{heir} buys {qty} {material} from the dwarves for {gold} gold.",
     "hold_sell": "Sell {qty} {material} ({gold} gold)",
