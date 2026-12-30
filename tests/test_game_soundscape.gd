@@ -106,6 +106,12 @@ func test_data() -> void:
 	_scape_broken(func(d): d["footsteps"]["aliases"]["grass"] = "water", "an alias that is a kind already is found")
 	_scape_broken(func(d): d["footsteps"]["biomes"].erase("coast"), "a biome with no ground is found")
 	_scape_broken(func(d): d["scape"]["biomes"].erase("swamp"), "a biome with no track is found")
+	_scape_broken(func(d): d["scape"]["under"].erase("shore"), "a land of the underworld with no track is found")
+	_scape_broken(func(d): d["ambience"]["under"].erase("ember"), "a land of the underworld with no beds is found")
+	_scape_broken(func(d): d["scape"]["under"]["attic"] = "town", "a land the underworld lacks is found")
+	_scape_broken(func(d): d["scape"]["foes"]["no_such_beast"] = "battle", "music for a creature that is not one is found")
+	_scape_broken(func(d): d["scape"]["foes"]["blind_wyrm"] = "no_such_track", "a foe's music that is no track is found")
+	_scape_broken(func(d): d["scape"].erase("under"), "a scape without the underworld is found")
 	_scape_broken(func(d): d["scape"]["night"] = "no_such_track", "a night track that is no track is found")
 	_scape_broken(func(d): d["ui"]["click"] = "no_such_cue", "a click that is no cue is found")
 	_scape_broken(func(d): d["world"].erase("pickup"), "a missing world cue is found")
@@ -284,6 +290,7 @@ func test_plan() -> void:
 	for c in [_ctx({"precip": "rain", "weather": "storm", "night": true, "town": true}), _ctx({"night": true, "biome": "swamp", "fog": 0.9})]:
 		for k in SoundScape.beds(c):
 			ok(Sound.is_bed(k) and float(SoundScape.beds(c)[k]) > 0.0 and float(SoundScape.beds(c)[k]) <= 1.0, "bed %s has a level of 0 to 1" % k)
+	_under_plan(s)
 	# the context, from a real dynasty
 	var d := _house()
 	var sb := GameSandbox.start(d)
@@ -300,6 +307,32 @@ func test_plan() -> void:
 		SoundScape.context(d, sb)
 		SoundScape.snapshot(d, sb)
 	ok(d.rng.state == dice_before, "reading the world draws none of the dynasty's dice")
+
+
+## The underworld's own music: every cavern of a real world plays its land's, the hold's is not the wilds', and the Blind Wyrm has a fight of its own.
+func _under_plan(s: Dictionary) -> void:
+	var d := _house()
+	var sb := GameSandbox.start(d)
+	var heard := {}
+	for b in GameUnderLand.bands():
+		for c in GameUnderLand.layout(d.seed_value, b)["caverns"]:
+			sb.space = GameUnderLand.space_of(b)
+			sb.heir = Vector2i(c["c"])
+			var ctx := SoundScape.context(d, sb)
+			var land := str(c["land"])
+			ok(str(ctx["under"]) == land and SoundScape.track(ctx) == str(s["under"][land]) and SoundScape.track(ctx) != str(s["dungeon"]), "%s plays %s" % [c["name"], SoundScape.track(ctx)])
+			var beds := SoundScape.beds(ctx)
+			ok(not beds.is_empty() and not beds.has("rain") and not beds.has("night_crickets"), "and has a bed that is no weather: %s" % str(beds))
+			heard[SoundScape.track(ctx)] = true
+	ok(heard.size() >= 4, "at least four tunes in one world below (%d)" % heard.size())
+	sb.space = "world"
+	ok(str(SoundScape.context(d, sb)["under"]) == "", "above it is no land of the underworld")
+	ok(SoundScape.fight_track(d, "battle") == "battle", "no fight, no foe's music")
+	d.start_encounter(["cave_lurker"])
+	ok(SoundScape.track(SoundScape.context(d, sb)) == "battle" and Sound.track_for(d) == "battle", "a lurker is fought to the usual music")
+	d.battle = null
+	d.start_champion("blind_wyrm", 30, {"rank": "lesser", "legend": "", "name": "The Blind Wyrm", "key": "under:blind_wyrm", "roll": 1})
+	ok(SoundScape.track(SoundScape.context(d, sb)) == "under_wyrm" and Sound.track_for(d) == "under_wyrm", "the Blind Wyrm to its own, on the map and in the fight's screen")
 
 
 # ---------------------------------------------------------------- what happened

@@ -274,7 +274,7 @@ static func track_for(d: GameDynasty) -> String:
 	if d == null:
 		return str(screens["title"])
 	if d.battle != null:
-		return str(screens["battle"])
+		return SoundScape.fight_track(d, str(screens["battle"]))
 	if d.state == "ended":
 		return str(screens["ended"])
 	return age_track(d.age_number())
