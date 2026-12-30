@@ -152,11 +152,15 @@ static func _ground_why(sv: int, band: String, t: Vector2i) -> String:
 	if bool(c["lair"]) or not data()["lands"].has(str(c["land"])) or (kind != "" and not data()["lands"].has(Land.land_of(kind))):
 		return "root"
 	for s in Land.SIDES:
-		var by := Land.thing_of(str(Land.block_cells(sv, band, Land.block_at(t.x + s.x, t.y + s.y)).get(GameInterior.key(t.x + s.x, t.y + s.y), "")))
+		var at_side := str(Land.block_cells(sv, band, Land.block_at(t.x + s.x, t.y + s.y)).get(GameInterior.key(t.x + s.x, t.y + s.y), ""))
+		var by := Land.thing_of(at_side)
 		if by in ["water", "lava"]:
 			return "wet" if by == "water" else "hot"
 		if by == "house":
 			return "settled"
+		var o: Dictionary = lay["caverns"][Land.cavern_at(lay, t.x + s.x, t.y + s.y)]
+		if Land.walkable(at_side) and (bool(o["lair"]) or not data()["lands"].has(Land.land_of(at_side))):
+			return "root"   # (no way round into the lair's own passage)
 	return ""
 
 
@@ -255,8 +259,8 @@ static func cut(d: GameDynasty, band: String, t: Vector2i) -> Dictionary:
 	var hollow := pocket_at(sv, band, t)
 	var ore := seam_at(sv, band, t.x, t.y)
 	var qty := 0
-	var stone: Array = setting("stone")
-	GameCraft.add_material(d, "stone", int(stone[0]) + int(Land.u(key + ["stone"]) * float(int(stone[1]) - int(stone[0]) + 1)))
+	if ore == "" and Land.u(key + ["stone"]) < float(setting("stone_chance")):   # a block worth carrying home, the rest is rubble
+		GameCraft.add_material(d, "stone", 1)
 	if ore != "":
 		var lo := int(GameMine.setting("yield_min"))
 		qty = lo + int(Land.u(key + ["qty"]) * float(int(GameMine.setting("yield_max")) - lo + 1)) + GameMine.tool_bonus(d)
@@ -410,15 +414,16 @@ static func validate() -> Array:
 		if typeof(dat.get(k)) != TYPE_DICTIONARY:
 			return ["under_dig.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
-	for k in ["cap", "edge", "seam_block", "seam_radius", "pocket_block", "pocket_chance", "stone", "roof"]:
+	for k in ["cap", "edge", "seam_block", "seam_radius", "pocket_block", "pocket_chance", "stone_chance", "roof"]:
 		if not s.has(k):
 			return ["under_dig.json: settings.%s is missing" % k]
 	if int(s["cap"]) < 1 or int(s["cap"]) > 5000 or int(s["edge"]) < 2:
 		bad.append("under_dig.json: cap is 1 to 5000 and edge at least 2")
 	if float(s["seam_radius"][1]) >= float(s["seam_block"]) or float(s["seam_radius"][0]) <= 0.0 or int(s["pocket_block"]) < 5:
 		bad.append("under_dig.json: a seam must be smaller than its block and a pocket's block at least 5")
-	if int(s["stone"][0]) < 0 or int(s["stone"][1]) < int(s["stone"][0]):
-		bad.append("under_dig.json: stone is a span of 0 or more")
+	for k in ["stone_chance", "pocket_chance"]:
+		if float(s[k]) < 0.0 or float(s[k]) > 1.0:
+			bad.append("under_dig.json: %s is 0 to 1" % k)
 	for band in Land.bands():
 		if float(s["roof"].get(band, -1.0)) < 0.0 or float(s["roof"].get(band, -1.0)) > 0.2:
 			bad.append("under_dig.json: the roof of %s falls with a chance of 0 to 0.2" % band)
