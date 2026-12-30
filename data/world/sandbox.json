@@ -196,7 +196,7 @@
     "creature": ["attack", "walk"],
     "raider": ["attack", "stand", "walk"],
     "companion": ["walk"],
-    "animal": ["walk"],
+    "animal": ["walk"], "beast": ["walk"],
     "festival": ["use", "walk"], "farmer": ["use", "walk"],
     "person": ["talk", "walk"],
     "captive": ["use", "walk"],

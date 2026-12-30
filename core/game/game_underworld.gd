@@ -8,7 +8,7 @@
 ##
 ## Saved in `GameDynasty.under`, written only once the heir has been below: {at: {band, x, z, gen, place, ox, oz} (where they stand; only while
 ## below), seen: {band: [blocks]}, found: [caverns "c:band:n", landmarks "m:id", "hold"], marks: {"k:"/"g:" + band + ":" + key: year} (the killed
-## and the gathered, let go once they are back), errands: {id: {state, progress}}}. Every list is bounded by the plan of the two bands.
+## and the gathered, let go once they are back), errands: {id: {state, progress}}, dug: {band: [tiles]} (GameUnderDig)}. Every list is bounded by the plan of the two bands.
 ## Walking pays its days by distance as on the open world's ground (GameSandbox._pay_step). All dice are hashes of the seed, never the
 ## dynasty's; the autopilot never comes here.
 class_name GameUnderworld
@@ -139,6 +139,9 @@ static func load_state(v: Variant) -> Dictionary:
 					marks[str(k)] = float(mv[k])
 	if not marks.is_empty():
 		out["marks"] = marks
+	var dug := GameUnderDig.load_dug(v.get("dug"))
+	if not dug.is_empty():
+		out["dug"] = dug
 	var errands := GameUnderFolk.load_errands(v.get("errands"))
 	if not errands.is_empty():
 		out["errands"] = errands
@@ -227,9 +230,9 @@ static func enter(sb: GameSandbox, way: String) -> Dictionary:
 			sb.delve_at = GameWorldGen.NOWHERE
 			sb.delve_y = 0
 	lines.append(text("in_" + way, {"h": d.heir.name}))
-	var ride := GameMount.mounted(d)
-	if not ride.is_empty() and sb.space == "world":
-		lines.append(text("mount_waits", {"mount": str(ride.get("name", ""))}))
+	var ride := GameUnderMount.going_down(d)   # (a sure-footed mount comes down, the others wait above)
+	if ride != "":
+		lines.append(ride)
 	var from_dungeon := GameDungeons.is_dungeon(sb.space)
 	if not from_dungeon and sb.space == "world":
 		sb.walk_goal = GameTravel.NONE
@@ -258,6 +261,7 @@ static func set_down(sb: GameSandbox, band_id: String, at: Vector2i) -> void:
 	sb.companions = sb._seat_companions()
 	sb.walkers_in()
 	note(sb)
+	GameMount.sync(sb.d)   # (a mount of the deep carries again)
 
 
 ## The line for where they have come out, after the first sight of it is told.
@@ -298,7 +302,11 @@ static func leave(sb: GameSandbox, way: String) -> Dictionary:
 
 
 static func _forget(sb: GameSandbox) -> void:
+	var line := GameUnderMount.going_up(sb.d)
+	if line != "":
+		sb.log.append({"kind": "mount", "text": line})
 	sb.d.under.erase("at")
+	GameMount.sync(sb.d)
 	GameUnderLand.forget_blocks()
 
 
@@ -319,11 +327,12 @@ static func resume(sb: GameSandbox, clear: bool = false) -> void:
 	if at.is_empty():
 		return
 	if int(at["gen"]) != sb.d.gen or str(at["place"]) != str(sb.d.world.location) or sb.aboard():
-		sb.d.under.erase("at")   # (an heir after them, or gone elsewhere by the map: above ground)
+		sb.d.under.erase("at")
+		GameMount.sync(sb.d)   # (an heir after them, or gone elsewhere by the map: above ground)
 		return
 	var t := Vector2i(int(at["x"]), int(at["z"]))
 	var b := str(at["band"])
-	if not GameUnderLand.walkable(str(GameUnderLand.block_cells(sb.d.seed_value, b, GameUnderLand.block_at(t.x, t.y)).get(GameInterior.key(t.x, t.y), ""))):
+	if not GameUnderLand.walkable(GameUnderDig.kind_at(sb.d, b, t.x, t.y)):
 		t = Vector2i(GameUnderLand.layout(sb.d.seed_value, b)["caverns"][GameUnderLand.cavern_at(GameUnderLand.layout(sb.d.seed_value, b), t.x, t.y)]["c"])
 	sb.outside = Vector2i(int(at["ox"]), int(at["oz"]))
 	set_down(sb, b, t)
@@ -350,7 +359,7 @@ static func window(sb: GameSandbox) -> bool:
 		for x in range(at.x - r, at.x + r + 1):
 			var q := Vector2i(x, z)
 			if fresh or maxi(absi(q.x - sb.under_block.x), absi(q.y - sb.under_block.y)) > r:
-				sb.interior.merge(GameUnderLand.block_cells(sb.d.seed_value, b, q))
+				sb.interior.merge(GameUnderDig.cells(sb.d, b, q))
 	sb.under_block = at
 	for s in GameUnderLand.layout(sb.d.seed_value, b)["spots"]:   # what has been gathered is gone until it is back
 		if str(s["kind"]) == "node" and sb.interior.has(GameInterior.key(s["at"].x, s["at"].y)):
@@ -465,7 +474,8 @@ static func status_line(sb: GameSandbox) -> String:
 static func hint(sb: GameSandbox) -> String:
 	var s := usable(sb)
 	if s.is_empty():
-		return ""
+		var beast := GameUnderMount.hint(sb)
+		return beast if beast != "" else GameUnderDig.hint(sb)
 	var d := sb.d
 	var id := str(s["id"])
 	match str(s["kind"]):
@@ -499,7 +509,8 @@ static func hoard_open(d: GameDynasty) -> bool:
 static func use(sb: GameSandbox) -> Dictionary:
 	var s := usable(sb)
 	if s.is_empty():
-		return {"ok": false, "text": text("nothing")}
+		var beast := GameUnderMount.near(sb)
+		return {"ok": false, "text": text("nothing")} if beast.is_empty() else sb.tame(str(beast["id"]))
 	var id := str(s["id"])
 	if str(s["kind"]) == "way":
 		return leave(sb, id)
@@ -517,7 +528,7 @@ static func use(sb: GameSandbox) -> Dictionary:
 
 
 ## Everything below that changes the family, in one place (GameReplay's `under` op): {do: "take", band, key} gathers a thing, looks at a
-## landmark, rests at the fire or takes the hoard; {do: "folk", who, id} is an answer to one of the people (GameUnderFolk.act). Where the
+## landmark, rests at the fire or takes the hoard; {do: "dig", band, key: "x,z"} cuts a tile of rock (GameUnderDig.cut); {do: "folk", who, id} is an answer to one of the people (GameUnderFolk.act). Where the
 ## heir stands is not checked here (nor replayed). {ok, lines}.
 static func command(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 	if d.battle != null or d.state != "life" or not d.pending_event.is_empty():
@@ -525,6 +536,10 @@ static func command(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 	match str(cmd.get("do", "")):
 		"folk":
 			return GameUnderFolk.act(d, str(cmd.get("who", "")), str(cmd.get("id", "")))
+		"dig":   # (`key` is the tile, "x,z": GameUnderDig says whether it can be cut)
+			var at := str(cmd.get("key", "")).split(",")
+			if str(cmd.get("band", "")) in GameUnderLand.bands() and at.size() == 2 and at[0].is_valid_int() and at[1].is_valid_int() and at[0].length() < 6 and at[1].length() < 6:
+				return GameUnderDig.cut(d, str(cmd["band"]), Vector2i(int(at[0]), int(at[1])))
 		"take":
 			var b := str(cmd.get("band", ""))
 			if b in GameUnderLand.bands():

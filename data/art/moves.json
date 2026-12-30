@@ -211,6 +211,7 @@
     "spore_shambler": "foe_slam",
     "blind_crab": "foe_claw",
     "deep_hound": "foe_bite",
+    "stoneback": "foe_slam",
     "ember_salamander": "foe_spit",
     "blind_wyrm": "foe_bite"
   },

@@ -160,7 +160,6 @@
   "in": "{h} comes out into the underworld: {place}.",
   "in_shaft": "{h} goes down the long shaft, past the last ladder, and out into the underworld.",
   "in_stair": "The stair goes on under the last floor of the hall, and comes out in the underworld.",
-  "mount_waits": "{mount} will not go underground, and waits above.",
   "out_shaft": "{h} climbs the shaft and comes out under the open sky.",
   "out_lift": "The wardens wind the lift, and {h} steps out near the gate of {town}.",
   "out_stair": "{h} climbs the miners' stair, back to the last floor of {place}.",

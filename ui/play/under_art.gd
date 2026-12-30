@@ -85,6 +85,8 @@ static func _make() -> void:
 					list.append(["%s_%s" % [id, f], _paint(s, rgb(Land.data()["finds"][f]["color"]))])
 		else:
 			list.append([str(id), _paint(s, Color.WHITE)])
+	for ore in GameUnderDig.data()["ore_colors"]:
+		list.append(["seam_" + str(ore), _seam(rgb(GameUnderDig.data()["ore_colors"][ore]), hash([ore, "seam"]))])
 	list.sort_custom(func(a, b): return a[1].get_height() > b[1].get_height() if a[1].get_height() != b[1].get_height() else str(a[0]) < str(b[0]))
 	var at := Vector2i.ZERO
 	var row := 0
@@ -161,6 +163,20 @@ static func _rock_face(col: Color, sv: int) -> Image:
 			elif y % 4 == 3:
 				c = col.darkened(0.18)
 			img.set_pixel(x, y, c)
+	return img
+
+
+## Ore showing in rock: a few lumps with a light and a dark side, and nothing between them.
+static func _seam(col: Color, sv: int) -> Image:
+	var img := Image.create(PX, PX, false, Image.FORMAT_RGBA8)
+	for n in 7:
+		var at := Vector2(1.0 + _n(sv, n, 1) * 14.0, 1.0 + (float(n) + _n(sv, n, 2)) * 2.0)
+		var r := Vector2(1.3 + _n(sv, n, 3) * 1.3, 1.1 + _n(sv, n, 4) * 0.8)
+		for y in PX:
+			for x in PX:
+				var off := (Vector2(x + 0.5, y + 0.5) - at) / r
+				if off.length() <= 1.0:
+					img.set_pixel(x, y, col.lightened(0.35) if off.y < -0.35 and off.x < 0.4 else (col.darkened(0.35) if off.y > 0.35 else col))
 	return img
 
 
@@ -347,22 +363,32 @@ static func bright(col: Color, pic: String) -> Color:
 ## A band as the house knows it: a pixel a tile, only the blocks it has walked near. Made as they are found, and kept.
 static func map_image(d: GameDynasty, band: String) -> Image:
 	var of := "%d|%s" % [d.seed_value, d.dynasty_name]
+	var dug := GameUnderDig.list(d, band)
 	var sz := Land.size(band)
 	var seen: Array = d.under.get("seen", {}).get(band, [])
 	var m: Dictionary = _maps.get(band, {})
-	if m.is_empty() or str(m["of"]) != of or (m["done"] as Dictionary).size() > seen.size():
-		m = {"of": of, "image": Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8), "done": {}}
+	if m.is_empty() or str(m["of"]) != of or (m["done"] as Dictionary).size() > seen.size() or int(m["dug"]) > dug.size() or (int(m["dug"]) > 0 and int(dug[int(m["dug"]) - 1]) != int(m["dug_last"])):
+		m = {"of": of, "image": Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8), "done": {}, "dug": dug.size(), "dug_last": -1 if dug.is_empty() else int(dug.back())}
 		_maps[band] = m
 	var across := GameUnderworld._across(band)
 	for n in seen:
 		if m["done"].has(n):
 			continue
 		m["done"][n] = true
-		var cells := Land.block_cells(d.seed_value, band, Vector2i(int(n) % across, int(n) / across))
+		var cells := GameUnderDig.cells(d, band, Vector2i(int(n) % across, int(n) / across))
 		for k in cells:
 			var t := GameInterior._parse(k)
 			if t.x >= 0 and t.y >= 0 and t.x < sz.x and t.y < sz.y:
 				m["image"].set_pixel(t.x, t.y, map_color(str(cells[k])))
+	for i in range(int(m["dug"]), dug.size()):   # what has been dug since: the tile, and the rock it laid bare
+		var t := GameUnderDig._tile(band, int(dug[i]))
+		for z in range(t.y - 1, t.y + 2):
+			for x in range(t.x - 1, t.x + 2):
+				var kind := GameUnderDig.kind_at(d, band, x, z)
+				if kind != "":
+					m["image"].set_pixel(x, z, map_color(kind))
+		m["dug"] = i + 1
+		m["dug_last"] = int(dug[i])
 	return m["image"]
 
 

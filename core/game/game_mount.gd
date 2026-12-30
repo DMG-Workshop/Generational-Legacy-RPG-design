@@ -44,12 +44,27 @@ static func why_not(e: Dictionary) -> String:
 	return ""
 
 
-## The kept creature the heir rides, or {}.
-static func mounted(d: GameDynasty) -> Dictionary:
+## The kept creature the heir has saddled, whether or not it can be ridden where they are, or {}.
+static func saddled(d: GameDynasty) -> Dictionary:
 	for e in d.roster:
 		if bool(e.get("mounted", false)) and why_not(e) == "":
 			return e
 	return {}
+
+
+## The kept creature the heir rides, or {}. A beast of the deep is ridden only while the heir is below (GameUnderMount); any other stays the
+## heir's mount while it waits outside a door or above the underworld (`riding` says whether it is under them).
+static func mounted(d: GameDynasty) -> Dictionary:
+	var e := saddled(d)
+	return {} if not e.is_empty() and GameUnderMount.only_below(str(e["species"])) and not GameUnderMount.heir_below(d) else e
+
+
+## The mount under the heir on the ground they walk now: on the open world's ground floor, or one that comes below in the underworld; else {}.
+static func riding(sb: GameSandbox) -> Dictionary:
+	if GameUnderworld.here(sb):
+		var e := mounted(sb.d)
+		return e if not e.is_empty() and GameUnderMount.comes(str(e["species"])) else {}
+	return mounted(sb.d) if sb.space == "world" and sb.storey() == 0 else {}
 
 
 ## The share of a mount's gifts this creature gives (an elder less).
@@ -128,6 +143,8 @@ static func ride_why(d: GameDynasty, id: int) -> String:
 	if e.is_empty() or d.state != "life" or d.heir == null:
 		return text("not_in_life")
 	var why := why_not(e)
+	if why == "":
+		why = GameUnderMount.ride_why(d, e)
 	if why != "":
 		return why
 	if saddles(d) < 1 + _lent_other(d, e):   # a saddle for the heir besides one for each companion riding another mount
@@ -152,7 +169,7 @@ static func ride(d: GameDynasty, id: int) -> String:
 
 ## Climbs down. Returns the line told, or "" when no one was riding.
 static func dismount(d: GameDynasty) -> String:
-	var e := mounted(d)
+	var e := saddled(d)
 	for o in d.roster:
 		o.erase("mounted")
 	sync(d)
@@ -165,9 +182,9 @@ static func dismount(d: GameDynasty) -> String:
 
 ## The times the usual step takes with the heir mounted: 1 on foot, indoors, upstairs, in a dungeon or before the walk has warmed up.
 static func pace(sb: GameSandbox) -> float:
-	if sb.space != "world" or sb.storey() > 0 or sb.stride < int(setting("warmup_steps")):
+	if sb.stride < int(setting("warmup_steps")):
 		return 1.0
-	var e := mounted(sb.d)
+	var e := riding(sb)
 	if e.is_empty():
 		return 1.0
 	return lerpf(1.0, _by_training(e, "pace"), share(e))
@@ -189,8 +206,14 @@ static func saddles(d: GameDynasty) -> int:
 
 
 ## The kept creature companion `cid` rides (its entry's `rider`), or {}: a companion who has left the party rides nothing, and a
-## mount the heir has taken back is the heir's.
+## mount the heir has taken back is the heir's. A beast of the deep counts only while the heir is below.
 static func ridden_by(d: GameDynasty, cid: String) -> Dictionary:
+	var e := _lent_to(d, cid)
+	return {} if not e.is_empty() and GameUnderMount.only_below(str(e["species"])) and not GameUnderMount.heir_below(d) else e
+
+
+## The mount companion `cid` was given, wherever it waits, or {}.
+static func _lent_to(d: GameDynasty, cid: String) -> Dictionary:
 	if cid == "" or not d.party.has_member(cid):
 		return {}
 	for e in d.roster:
@@ -203,7 +226,7 @@ static func ridden_by(d: GameDynasty, cid: String) -> Dictionary:
 static func _lent_other(d: GameDynasty, but: Dictionary) -> int:
 	var n := 0
 	for m in d.party.members:
-		var e := ridden_by(d, str(m["id"]))
+		var e := _lent_to(d, str(m["id"]))
 		if not e.is_empty() and e != but:
 			n += 1
 	return n
@@ -212,7 +235,8 @@ static func _lent_other(d: GameDynasty, but: Dictionary) -> int:
 ## The companion who rides this creature, or "".
 static func rider_of(d: GameDynasty, e: Dictionary) -> String:
 	var cid := str(e.get("rider", ""))
-	return cid if not ridden_by(d, cid).is_empty() and ridden_by(d, cid) == e else ""
+	var own := _lent_to(d, cid)
+	return cid if not own.is_empty() and own == e else ""
 
 
 ## "" when companion `cid` can ride kept creature `id` now, else why not. A companion takes one mount; giving them another
@@ -226,10 +250,13 @@ static func lend_why(d: GameDynasty, id: int, cid: String) -> String:
 	var why := why_not(e)
 	if why != "":
 		return why
+	why = GameUnderMount.ride_why(d, e)
+	if why != "":
+		return why
 	if bool(e.get("mounted", false)):
 		return text("heir_rides", {"h": d.heir.name, "name": str(e.get("name", ""))})
-	var now := ridden_by(d, cid)
-	var need := (0 if mounted(d).is_empty() else 1) + _lent_other(d, now) + 1
+	var now := _lent_to(d, cid)
+	var need := (0 if saddled(d).is_empty() else 1) + _lent_other(d, now) + 1
 	var other := rider_of(d, e)
 	if other != "" and other != cid:
 		need -= 1   # the one riding it now gives up their saddle
@@ -254,7 +281,7 @@ static func lend(d: GameDynasty, id: int, cid: String) -> String:
 
 ## Companion `cid` climbs down. Returns the line told, or "" when they rode nothing.
 static func unlend(d: GameDynasty, cid: String) -> String:
-	var e := ridden_by(d, cid)
+	var e := _lent_to(d, cid)
 	for o in d.roster:
 		if str(o.get("rider", "")) == cid:
 			o.erase("rider")
@@ -265,11 +292,11 @@ static func unlend(d: GameDynasty, cid: String) -> String:
 	return line
 
 
-## What riding gives companion `cid` in the open world: {speed (times their walking speed), load (more units they carry), fly},
-## or {} on foot. An elder gives `elder_share` of it, as to the heir.
+## What riding gives companion `cid` in the open world, or in the underworld on a mount that comes below: {speed (times their walking speed),
+## load (more units they carry), fly}, or {} on foot. An elder gives `elder_share` of it, as to the heir.
 static func steed_of(d: GameDynasty, cid: String) -> Dictionary:
 	var e := ridden_by(d, cid)
-	if e.is_empty():
+	if e.is_empty() or (GameUnderMount.heir_below(d) and not GameUnderMount.comes(str(e["species"]))):
 		return {}
 	return {"speed": 1.0 / lerpf(1.0, _by_training(e, "pace"), share(e)), "load": int(round(float(carry_of(e)) * float(setting("companion_load_share")))),
 		"fly": flies(str(e["species"]))}
@@ -290,11 +317,11 @@ static func tameable(species: String) -> bool:
 	return is_mount(species) and data()["mounts"][species].has("tame")
 
 
-## The wild creature of `species` nearest the heir in the open world, or {}.
+## The wild creature of `species` nearest the heir in the open world or the underworld, or {}.
 static func _nearest(sb: GameSandbox, species: String) -> Dictionary:
 	var best := {}
 	var bd := INF
-	for a in sb.creatures:
+	for a in sb.denizens if GameUnderworld.here(sb) else sb.creatures:
 		if str(a["id"]) != species:
 			continue
 		var dist := Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(sb.heir) + Vector2(0.5, 0.5))
@@ -319,7 +346,7 @@ static func tame_why(sb: GameSandbox, species: String) -> String:
 	var sp := _species_name(species)
 	if not tameable(species):
 		return text("cannot_tame", {"species": sp})
-	if sb.space != "world" or sb.storey() > 0 or d.battle != null or d.state != "life":
+	if (sb.space != "world" and not GameUnderworld.here(sb)) or sb.storey() > 0 or d.battle != null or d.state != "life":
 		return text("tame_not_here")
 	var a := _nearest(sb, species)
 	if a.is_empty() or Vector2(float(a["x"]), float(a["z"])).distance_to(Vector2(sb.heir) + Vector2(0.5, 0.5)) > float(setting("tame_reach")):
@@ -345,7 +372,8 @@ static func tame(sb: GameSandbox, species: String) -> Dictionary:
 	GameCraft.add_material(d, bait, -1)
 	var tries := int(a.get("tame_tries", 0))
 	var r := RandomNumberGenerator.new()
-	r.seed = hash([d.seed_value, "tame", int(a.get("uid", 0)), tries])
+	var below := GameUnderworld.here(sb)
+	r.seed = GameUnderMount.tame_dice(sb, a, tries) if below else hash([d.seed_value, "tame", int(a.get("uid", 0)), tries])
 	var sp := _species_name(species)
 	var bait_name := GameMaterials.name_of(bait).to_lower()
 	if r.randf() < tame_chance(d, a):
@@ -355,7 +383,10 @@ static func tame(sb: GameSandbox, species: String) -> Dictionary:
 		e["age"] = GameRanch.egg_years(e) + float(GameRanch.size_of(species)["young"])
 		e["stage"] = GameRanch.stage_at(e, float(e["age"]))
 		e["tamed"] = true
-		sb.creatures.erase(a)
+		if below:
+			GameUnderMount.taken(sb, a)
+		else:
+			sb.creatures.erase(a)
 		var line := text("tamed", {"h": d.heir.name, "species": sp, "bait": bait_name, "name": str(e["name"])})
 		d._say(line)
 		return {"ok": true, "tamed": true, "text": line}

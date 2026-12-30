@@ -2548,6 +2548,40 @@
    "...............k.........kk............."
   ]
  },
+ "stoneback": {
+  "size": [41, 28],
+  "palette": {"L": "#b9b48f", "M": "#8d8a6c", "D": "#625f50", "d": "#45423c", "b": "#cfc6a2", "B": "#a69d7c", "W": "#a9b0b8", "P": "#7f868f", "Q": "#5b616b", "q": "#454a54", "m": "#7fb06a", "n": "#3a3630", "e": "#ffe27a", "k": "#1b1626"},
+  "rows": [
+   ".........................................",
+   ".........................................",
+   ".........................................",
+   "..................kkkkk..kk..............",
+   ".................kWWWWPkkWWkk............",
+   "................kWWWmmPPkWmPPk...........",
+   "..........kkkkkkWWPmPPPPQkPmPPkkk........",
+   ".........kWWkWWmPPPPPPQQQmPPPQkWPk.......",
+   ".....kkkkPPPQkPkPPPPQQQQkPPQQQkPPPk......",
+   "....kLLLkPQQkPPPkPQQQQmqkQQQQqmPPQQk.....",
+   "...kLLLLLkqkkPPQQkQQqqqkQQQqqkPQQQk......",
+   "..kLLLekMMkMMkQQqqkkkkkkkkkkkQQQqqk......",
+   "..kLLLkkMMMDDkkkkkLMMMMMMMMMkkkkkkkkk....",
+   ".kLLMMMMMDDDDkLLMMMMMMMMMMMMMMMMDDkMMk...",
+   ".kMkMMDDDDDDdkMMMMMMMMMMMMMMDDDDDDDkMMk..",
+   ".kMMDDdDDDddkMMMMMMMMMMMMDDDDDDDDDkDDDk..",
+   "..kkkkkkddkkkkkkMMMMMMDDDDkkkkDDddkDDDDk.",
+   "......kkkk.kMMMDkbbbbbbbbkMMMDkbbkddDDdk.",
+   "...........kMMMDkbbbbbbbbkMMMDkkkkkkkddk.",
+   "...........kMMMDkBBBBBBBBkMMMDkBBk...kk..",
+   "...........kMMMDkkkkkkkkkkMMMDkDdk.......",
+   "...........kMMMDkDdk.....kMMMDkDdk.......",
+   "...........kMMMDkDdk.....kMMMDkDdk.......",
+   "...........kMMMDkDdk.....kMMMDkDdk.......",
+   "..........kMMMMMkDDk....kMMMMMkDDk.......",
+   "..........knMnMnkDnk....knMnMnkDnk.......",
+   "...........kkkkkkkk......kkkkkkkk........",
+   "........................................."
+  ]
+ },
  "ember_salamander": {
   "size": [40, 26],
   "palette": {"L": "#7a4348", "M": "#4e2a38", "D": "#331b2c", "d": "#241424", "y": "#ffe27a", "o": "#ff7a2a", "k": "#1b1626"},

@@ -15,7 +15,9 @@
       "star_eater": 0.15,
       "elder_dragon": 0.1,
       "void_stalker": 0.3,
-      "glimmer_moth": 0.5
+      "glimmer_moth": 0.5,
+      "deep_hound": 0.0,
+      "stoneback": 0.0
     },
     "class_bonus": {
       "ranger": 1.5,

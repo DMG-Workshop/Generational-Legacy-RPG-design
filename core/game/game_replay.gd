@@ -46,7 +46,7 @@ const MAX_COMMANDS := 200000
 ##   gem {work, shop, gem?, item?}                                    gem work (GameGems): set or take a gem and a piece, cut a raw stone (gem: its material), join three gems
 ##   kin {do, who?, what?}                                            who inherits (GameHeirship.command): `who` a child's id or a branch's place in the list
 ##   fest {place, act, choice?}                                       a turn at a town's festival (GameFestival.act): one of its acts or "family", and the move, dish, tale or ware chosen (where the heir stands is not replayed)
-##   under {do, band?, key?, who?, id?}                               in the underworld (GameUnderworld.command): `do` "take" (gather a thing, look at a landmark, rest at the fire, take the hoard: `band` and its `key`) or "folk" (an answer `id` to one of its people, `who`); where the heir stands is not replayed
+##   under {do, band?, key?, who?, id?}                               in the underworld (GameUnderworld.command): `do` "take" (gather a thing, look at a landmark, rest at the fire, take the hoard: `band` and its `key`), "dig" (cut a tile of rock: `band` and `key` "x,z") or "folk" (an answer `id` to one of its people, `who`); where the heir stands is not replayed
 const OPS := ["rest", "work", "explore", "buy_potion", "found_family", "retire", "train", "travel", "hunt", "legend",
 	"resolve", "clock", "turn", "act", "finish", "choose_heir", "bot_step", "bot_fight", "choose_best", "raise", "release", "undead_toll", "undead_wait", "pair", "name_line", "disarm", "mend", "cast", "gem", "kin", "fest", "under"]
 const ACTS := ["attack", "defend", "potion", "flee", "ability"]

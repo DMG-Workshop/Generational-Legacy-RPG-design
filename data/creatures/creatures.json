@@ -1244,7 +1244,8 @@
    "xp": 24,
    "gold": 18,
    "color": "#4c4f72",
-   "born": "none",
+   "born": "live",
+   "young": "whelp",
    "element": "shadow",
    "swarm": true
   },
@@ -1294,6 +1295,26 @@
    "born": "none",
    "element": "earth",
    "giant": true
+  },
+  {
+   "id": "stoneback",
+   "name": "Stoneback",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 1,
+   "max_gen": 900,
+   "hp": 96,
+   "atk": 14,
+   "defense": 9,
+   "agi": 3,
+   "xp": 12,
+   "gold": 6,
+   "color": "#8d8a6c",
+   "born": "egg",
+   "young": "hatchling",
+   "element": "earth"
   }
  ]
 }

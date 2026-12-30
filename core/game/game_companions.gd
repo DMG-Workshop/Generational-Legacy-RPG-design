@@ -421,9 +421,9 @@ static func step_to(a: Dictionary, tile: Vector2i, view: Dictionary) -> void:
 
 ## Sets what a companion's mount gives them this tick on the agent (`steed`, only while they ride: GameMount.steed_of) and returns the
 ## view they move by: a flier's crosses water and trees (GameMount.fly_ok) with no router. One who was flying and is on foot again
-## over ground they cannot stand on is set down beside the heir (a `regrouped` event). Indoors no one rides.
+## over ground they cannot stand on is set down beside the heir (a `regrouped` event). Indoors no one rides; in the underworld those whose mount comes below do.
 static func _ride(d: GameDynasty, a: Dictionary, view: Dictionary, index: int, events: Array) -> Dictionary:
-	var steed: Dictionary = {} if bool(view.get("indoors", false)) else GameMount.steed_of(d, str(a["id"]))
+	var steed: Dictionary = {} if bool(view.get("indoors", false)) and not bool(view.get("below", false)) else GameMount.steed_of(d, str(a["id"]))
 	var flew := bool((a.get("steed", {}) as Dictionary).get("fly", false))
 	if steed.is_empty():
 		a.erase("steed")
