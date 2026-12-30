@@ -572,12 +572,12 @@ func _has_open(panel_script: Script) -> bool:
 
 func _hunt(kind: String) -> void:
 	app.hunt_stopped = false   # a hunt begun by hand starts a fresh run
-	d.start_hunt(kind)
+	d.start_hunt(kind, true)
 	app.show_state()
 
 
 func _legend() -> void:
-	if d.start_legend() != null:
+	if d.start_legend(true) != null:
 		app.show_state()
 
 

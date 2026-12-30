@@ -75,11 +75,22 @@ static func heavy(v, ev: Dictionary) -> void:
 	HitFx.shake(v.arena, HitFx.num("shake", "crit_px"), "heavy%d" % int(ev.get("index", 0)))
 
 
-## An event of the open world's variety: wind_up, guard_up, summon, phase.
+## An event of the open world's variety: wind_up, guard_up, summon, phase, signature.
 static func play(v, ev: Dictionary) -> void:
 	var i := int(ev.get("index", -1))
 	match str(ev["type"]):
+		"signature":   # a creature's own move: its name as it is announced and as it comes, and what became of it
+			if i >= 0 and i < v.enemy_nodes.size():
+				var step := str(ev["step"])
+				var words: String = {"lost": "loses the thread", "broken": "stopped!"}.get(step, str(ev["name"]))
+				v._float_text(v.enemy_nodes[i]["root"].position + Vector2(0, -30), words, Kit.good() if step in ["lost", "broken"] else Kit.ACCENT, 22)
+				if step == "strike":
+					HitFx.shake(v.arena, HitFx.num("shake", "crit_px"), "own%d" % i)
 		"wind_up":
+			if str(ev["pattern"]) == "signature":   # (its name says it)
+				if i >= 0 and i < v.enemy_nodes.size():
+					v._pulse(v.enemy_nodes[i]["mark"])
+				return
 			if i < 0 or i >= v.enemy_nodes.size():
 				return
 			var en: Dictionary = v.enemy_nodes[i]

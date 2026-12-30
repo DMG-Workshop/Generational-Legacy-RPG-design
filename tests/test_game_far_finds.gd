@@ -546,7 +546,7 @@ func test_guardians() -> void:
 		var tries := 0
 		while not b.is_over() and tries < 200:
 			tries += 1
-			d.heir.hp = d.heir.max_hp()
+			d.heir.hp = 100000   # (a level 20 heir in nothing may fall to one round of the hardest: this asks only whether running works)
 			b.flee()
 		ok(b.result == "fled", "and one can always run (%s after %d)" % [b.result, tries])
 		d.battle = null
