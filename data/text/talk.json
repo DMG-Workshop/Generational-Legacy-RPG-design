@@ -149,6 +149,8 @@
     "town.brinehaven.2": "The tide brings everything to Brinehaven. Some of it should be thrown back.",
     "town.ironford.1": "Ironford rings all day with hammers. You stop noticing.",
     "town.ironford.2": "Dwarves founded Ironford and have never let us forget.",
+    "town.ironford.3": "There is a lift outside the gate that only the dwarves wind. It goes down for longer than you would like.",
+    "town.ironford.4": "The last floor of Deepstone Halls is not the last. A miners' stair goes on down, into a whole world.",
     "gate.call.1": "Halt a moment, {heir}. This is the {gate} of {town}; the road beyond leads to {dest}.",
     "gate.call.2": "Welcome to {town}, traveller. You stand at the {gate}. The road runs on to {dest}.",
     "gate.call_plain.1": "Halt a moment, {heir}. This is the {gate} of {town}. Keep your blade sheathed.",

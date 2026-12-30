@@ -591,6 +591,12 @@ func _travel_windows() -> void:
 	await _open("airship_panel.gd", {"sandbox": sb, "town": "kingshold"})
 	await _open("boat_panel.gd", {"sandbox": sb})
 	await _open("farm_panel.gd", {"farm": GameFarmland.make_id("hearthmere", "crops")}, "a farm")
+	for who in ["hold_warden", "hold_trader", "camp_keeper"]:
+		await _open("under_panel.gd", {"folk": who}, "somebody of the underworld: " + who)
+	var below := GameSandbox.start(d)
+	GameUnderworld.set_down(below, "underground", GameUnderLand.spot(d.seed_value, "underground", "way", "stair")["at"])
+	await _open("under_map_panel.gd", {"sb": below}, "the map of the underworld")
+	d.under = {}
 	for i in 16:   # (Harvest Home comes round)
 		if GameTownLife.festival_on(d, "hearthmere").is_empty():
 			d.world_seconds = float(GameDay.setting("day_seconds")) * (float(i) + fposmod(0.7 - float(GameDay.setting("start_phase")), 1.0))
