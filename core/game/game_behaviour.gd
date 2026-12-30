@@ -14,7 +14,7 @@ class_name GameBehaviour
 extends RefCounted
 
 const PATH := "res://data/creatures/behaviour.json"
-const MODES := ["idle", "wander", "chase", "flee", "return", "herd", "dead", "alert", "search"]   # (the last two only with `notice` in the view: GameSneak)
+const MODES := ["idle", "wander", "chase", "flee", "return", "herd", "dead", "alert", "search", "sleep", "brawl"]   # (alert and search only with `notice` in the view: GameSneak; the last two are GameBeastLife's, never set here)
 const HUNTS := ["chase", "alert"]   # it knows where the heir is: hunting them, or standing a moment before it does
 
 static var _cache: Dictionary = {}
@@ -104,7 +104,8 @@ static func sight_now(id: String, night: bool) -> float:
 
 
 ## One tick for every creature in `agents`, returning the new agents (the old ones are not changed).
-## `view`: {targets: [{x, z}] (what they hunt or fear), night: bool, walkable: Callable(x, z) -> bool (optional), sight_mult: float (optional, 1), router: Callable (optional), notice: Dictionary (optional, GameSneak.view)}.
+## `view`: {targets: [{x, z}] (what they hunt or fear), night: bool, walkable: Callable(x, z) -> bool (optional), sight_mult: float (optional, 1), router: Callable (optional), notice: Dictionary (optional, GameSneak.view),
+## lead: {uid: {x, z, keep, hunt}} (optional, GameBeastLife: those who keep within `keep` of their pack's leader, and what it hunts)}.
 static func step_all(agents: Array, view: Dictionary, seed_value: int, tick: int) -> Array:
 	var targets: Array = view.get("targets", [])
 	var night := bool(view.get("night", false))
@@ -149,6 +150,10 @@ static func step_all(agents: Array, view: Dictionary, seed_value: int, tick: int
 			if d <= best_d:
 				best_d = d
 				told[i] = seen[j]
+	var lead: Dictionary = view.get("lead", {})
+	for i in n if not lead.is_empty() else 0:   # and hunts what its leader hunts, however far off it stands
+		if told[i].is_empty():
+			told[i] = (lead.get(int(agents[i]["uid"]), {}) as Dictionary).get("hunt", {})
 	# herds: the centre of each kind that keeps together
 	var centres := {}
 	var counts := {}
@@ -200,6 +205,11 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 	var leash := float(p["leash"])
 	var burst := int(a["burst"])
 	var chasing := false
+	var herd_radius := float(p["herd_radius"])
+	var leader: Dictionary = (view.get("lead", {}) as Dictionary).get(uid, {})
+	if not leader.is_empty():   # one of a pack: it is the leader it keeps by
+		herd_centre = Vector2(float(leader["x"]), float(leader["z"]))
+		herd_radius = float(leader["keep"])
 	if not threat.is_empty() and scared:
 		mode = "flee"
 	elif not threat.is_empty() and hostile:
@@ -220,7 +230,7 @@ static func _act(a: Dictionary, p: Dictionary, threat: Dictionary, herd_centre: 
 			mode = "return"
 		elif prev == "return" and home_d > 1.5:
 			mode = "return"
-		elif herd_centre != null and float(p["herd_radius"]) > 0.0 and pos.distance_to(Vector2(herd_centre)) > float(p["herd_radius"]):
+		elif herd_centre != null and herd_radius > 0.0 and pos.distance_to(Vector2(herd_centre)) > herd_radius:
 			mode = "herd"
 		elif home_d > float(p["wander_radius"]) * 1.5:
 			mode = "return"

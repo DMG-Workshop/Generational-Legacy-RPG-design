@@ -191,6 +191,8 @@ func test_creatures() -> void:
 		sb.heir = Vector2i(int(other["x"]), int(other["z"]))
 		d.creative[GameCreative.PEACEFUL] = true
 		ok(not GameDelve.tick(sb) and d.battle == null, "in a peaceful house the cave's creatures start no fight")
+		sb.use()
+		ok(d.battle != null, "but the heir can attack one with Use")
 		d.creative.erase(GameCreative.PEACEFUL)
 
 

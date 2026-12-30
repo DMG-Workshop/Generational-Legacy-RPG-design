@@ -88,6 +88,9 @@ func _build() -> void:
 	_button(GameCreative.text("mana_button"), func(): _act(GameCreative.full_mana(d)), "", "Mana")
 	var deathless := GameCreative.unkillable(d)
 	_button(GameCreative.text("unkillable_button_off" if deathless else "unkillable_button_on"), func(): _act(GameCreative.set_unkillable(d, not deathless)), "", "Unkillable")
+	var calm := GameCreative.peaceful(d)
+	_line(GameCreative.text("peaceful_now_on" if calm else "peaceful_now_off"))
+	_button(GameCreative.text("peaceful_button_off" if calm else "peaceful_button_on"), func(): _act(GameCreative.set_peaceful(d, not calm)), "", "Peaceful")
 	# experience
 	_heading(GameCreative.text("xp_heading"))
 	_line(GameCreative.text("level_now", {"heir": h.name, "level": GameText.num(h.level)}))

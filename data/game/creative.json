@@ -74,7 +74,7 @@
     },
     "peaceful": {
       "name": "Peaceful wilds",
-      "about": "Creatures in the open world never start a fight. Hunts can still be started by choice.",
+      "about": "Creatures never start a fight in the open world, caves, realms or the underworld. You can still attack them and go hunting. The God Tools can turn this on or off later.",
       "active": "Peaceful wilds: no creature starts a fight in the open world."
     },
     "god_tools": {
@@ -225,6 +225,12 @@
     "life_plus": "+{n} years",
     "life_minus": "-{n} years",
     "mana_button": "Full mana",
+    "peaceful_on": "The wilds are peaceful: no creature sets on {heir}.",
+    "peaceful_off": "The wilds are wild again: creatures set on {heir}.",
+    "peaceful_now_on": "Peaceful wilds is on: creatures never start a fight. You can still attack them.",
+    "peaceful_now_off": "Creatures attack when they see you.",
+    "peaceful_button_on": "Make creatures peaceful",
+    "peaceful_button_off": "Let creatures attack",
     "unkillable_button_on": "Make unkillable",
     "unkillable_button_off": "Make mortal again",
     "xp_heading": "Experience",
@@ -299,6 +305,11 @@
       "args": 0,
       "optional": 1,
       "usage": "unkillable [on|off]"
+    },
+    "peaceful": {
+      "args": 0,
+      "optional": 1,
+      "usage": "peaceful [on|off]"
     },
     "xp": {
       "args": 1,

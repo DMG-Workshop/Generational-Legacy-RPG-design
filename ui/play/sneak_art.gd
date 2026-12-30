@@ -34,6 +34,7 @@ static func paint(c: Control, sb: GameSandbox, cell: float, spot: Callable, draw
 		_state(c, spot.call(heir_at.x, heir_at.y, float(GameSandbox.data()["view"]["figure_tiles"]) * GameVillagers.scale_of(sb.d.heir.race_id), false), GameSneak.state(sb), word, font_size)
 
 
+## How tall a kind of creature is drawn, in tiles.
 static func _tall(id: String) -> float:
 	var view: Dictionary = GameSandbox.data()["view"]
 	var tex: Texture2D = SpriteArt.creature(id)

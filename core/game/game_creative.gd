@@ -183,6 +183,11 @@ const FROZEN_XP := "frozen_xp"
 const TOGGLES := [UNKILLABLE, FROZEN_XP]
 
 
+## The peaceful wilds, on or off while the house lives: the one founding switch the god tools can turn.
+static func set_peaceful(d: GameDynasty, on: bool) -> Dictionary:
+	return _toggle(d, PEACEFUL, on)
+
+
 ## Lays the god tools' switches on the living heir (GameHeir.unkillable, xp_frozen; runtime). Called on load, at a succession,
 ## as a fight begins and when a switch is flipped. Writes false for every other house.
 static func sync(d: GameDynasty) -> void:
@@ -805,6 +810,7 @@ static func _fill(sb: GameSandbox, cap: int) -> void:
 		var t: Vector2i = s[1]
 		var agent := GameBehaviour.new_agent(sb.next_uid, str(s[2]), float(t.x) + 0.5, float(t.y) + 0.5)
 		agent["level"] = GameLevels.level_for(d, t.x, t.y)
+		GameBeastLife.born(sb, agent)
 		sb.creatures.append(agent)
 		sb.next_uid += 1
 
@@ -940,7 +946,7 @@ static func _whole(word: String) -> bool:
 
 
 ## The console's commands, in the order `help` lists them (each with its line in creative.json `commands`).
-const COMMANDS := ["help", "gold", "item", "potions", "material", "essence", "life", "age", "heal", "mana", "unkillable", "xp",
+const COMMANDS := ["help", "gold", "item", "potions", "material", "essence", "life", "age", "heal", "mana", "unkillable", "peaceful", "xp",
 	"levelup", "level", "freeze_xp", "feat", "featpoints", "spell", "skill", "skillpoints", "trait", "kill_all", "respawn", "spawn",
 	"boss", "win", "time", "weather", "reveal", "tp", "house", "torch"]
 
@@ -1000,12 +1006,14 @@ static func run_command(d: GameDynasty, line: String, sb: GameSandbox = null) ->
 			return extend_life(d, y) if a0.begins_with("+") else reduce_life(d, y)
 		"heal": return heal_all(d)
 		"mana": return full_mana(d)
-		"unkillable", "freeze_xp":
-			var on := not (unkillable(d) if cmd == "unkillable" else frozen_xp(d))   # no word flips it
+		"unkillable", "freeze_xp", "peaceful":
+			var on := not (unkillable(d) if cmd == "unkillable" else (peaceful(d) if cmd == "peaceful" else frozen_xp(d)))   # no word flips it
 			if a0 != "":
 				if a0.to_lower() not in ["on", "off"]:
 					return _no(text("cmd_on_off"))
 				on = a0.to_lower() == "on"
+			if cmd == "peaceful":
+				return set_peaceful(d, on)
 			return set_unkillable(d, on) if cmd == "unkillable" else set_frozen_xp(d, on)
 		"feat": return learn_feat(d, a0)
 		"spell": return learn_spell(d, a0)

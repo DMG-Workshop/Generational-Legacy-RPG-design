@@ -86,6 +86,7 @@ var delve_gen: int = 0          # how this world's dungeon floors and caves are 
 var dungeon_marks: Dictionary = {}   # what the heir has opened, sprung, used or killed in the dungeons, {"kind:place:key": world year} (see GameDungeons); saved only when not empty
 var noticed_traps: Dictionary = {}   # the traps seen on this dungeon visit, {"place:id": true} (GameDungeons.notice); runtime, never saved
 var raid_end: Dictionary = {}      # runtime only: how the last raid left to the home's defence came out ({kind, held}; GameRaids.defend), for the open world to show
+var beast_finds: Dictionary = {}   # runtime only: what creatures that fell to each other have left today {day, n} (GameBeastLife)
 var town_alarm: Dictionary = {}    # runtime only: the guards and people of a town whom a hostile creature has stirred, and what they will say of it (GameTownAlarm)
 var wicket: Dictionary = {}    # the town whose watch lets the family through its shut gates tonight: {place, at} (GameWalls.note_wicket)
 var town_memory: Dictionary = {}   # what the people of the towns remember of the family's deeds, {town: [deed]} (GameTownMemory); saved only when not empty

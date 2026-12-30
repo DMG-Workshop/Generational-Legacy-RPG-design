@@ -155,6 +155,9 @@ static func _way(sb: GameSandbox, a: Dictionary) -> Vector2:
 static func reach_of(sb: GameSandbox, a: Dictionary, m: float, way: Vector2) -> float:
 	var id := str(a["id"])
 	var reach := GameBehaviour.sight_now(id, GameDay.is_night(sb.d)) * GameDay.sight_mult(sb.d)
+	if GameBeastLife.asleep(a):
+		return GameBeastLife.hears(sb)   # (it sees nothing: what it hears close by wakes it)
+	reach *= GameBeastLife.eye(a)   # (one in a brawl has little eye for them)
 	var lies := float(GameBehaviour.params(id)["ambush_range"])
 	return near(a, minf(reach, lies) if lies > 0.0 else reach, m, way)
 
@@ -171,7 +174,7 @@ static func view(sb: GameSandbox) -> Dictionary:
 
 ## Whether a hostile creature has no idea the heir is there.
 static func unaware(sb: GameSandbox, a: Dictionary) -> bool:
-	if str(a["mode"]) not in ["idle", "wander", "return", "herd"] or not bool(GameBehaviour.params(str(a["id"]))["hostile"]):
+	if a.has("shaken") or str(a["mode"]) not in ["idle", "wander", "return", "herd", "sleep", "brawl"] or not bool(GameBehaviour.params(str(a["id"]))["hostile"]):
 		return false
 	var me := sb.heir_point()
 	if GameSmoke.covers(sb.d, me.x, me.y):
@@ -308,7 +311,7 @@ static func rings(sb: GameSandbox) -> Array:
 		return out
 	var m := mult(sb)
 	for a in sb.creatures:
-		if str(a["mode"]) in ["dead", "flee"] + GameBehaviour.HUNTS or not bool(GameBehaviour.params(str(a["id"]))["hostile"]):
+		if a.has("shaken") or str(a["mode"]) in ["dead", "flee"] + GameBehaviour.HUNTS or not bool(GameBehaviour.params(str(a["id"]))["hostile"]):
 			continue
 		var way := facing(a)
 		out.append({"uid": a["uid"], "x": float(a["x"]), "z": float(a["z"]), "way": way.angle(), "front": reach_of(sb, a, m, way), "back": reach_of(sb, a, m, -way), "half": deg_to_rad(_s("front_degrees")) * 0.5})
