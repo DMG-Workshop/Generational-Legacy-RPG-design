@@ -25,6 +25,8 @@ var sneaking := false              # the heir keeps low (GameSneak); runtime onl
 var sight_memo: Dictionary = {}    # a creature's uid -> its last look at the heir (GameSneak.sees); runtime only
 var sight_land: Dictionary = {}    # a tile -> what of it can hide somebody (GameSneak._land); runtime only
 var sight_looks := 0               # how many looks have been worked out (tests: the work of a step)
+var beasts: Dictionary = {}        # what the creatures' own life keeps between ticks (GameBeastLife); runtime only
+var hurry := false                 # the heir runs (the screen says so): it is heard; runtime only
 var tick := 0
 var next_uid := 1
 var log: Array = []                # {kind, text} lines for the screen, oldest first
@@ -513,6 +515,7 @@ func refresh() -> void:
 		var f: Array = found[i]
 		var agent := GameBehaviour.new_agent(next_uid, str(f[3]), float(f[1]) + 0.5, float(f[2]) + 0.5)
 		agent["level"] = GameLevels.level_for(d, int(f[1]), int(f[2]))   # its own level, a pure function of the seed, the tile and the heir's level (GameLevels)
+		GameBeastLife.born(self, agent)
 		creatures.append(agent)
 		next_uid += 1
 		_occupied[_key(int(f[1]), int(f[2]))] = true
@@ -1157,7 +1160,7 @@ func name_at(fx: float, fz: float) -> Dictionary:
 		for c in GameData.creatures:
 			if str(c["id"]) == str(a["id"]):
 				def = c
-		consider.call("creature", str(def.get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a), {"uid": a["uid"]})
+		consider.call("creature", str(def.get("name", a["id"])), float(a["x"]), float(a["z"]), 0.0, str(a["id"]), level_of(a), {"uid": a["uid"]} if GameBeastLife.word(a) == "" else {"uid": a["uid"], "doing": GameBeastLife.word(a)})
 	if storey() == 0:
 		for lm in GameWildsSites.within(d, fx, fz, reach + 6.0):   # those who live at a ruin or a camp
 			for a in GameWildsFights.dwellers(d, lm, GameDay.hour(d)):
@@ -1462,7 +1465,7 @@ func step(ticks: int = 1) -> void:
 		var cview := GameWeatherFx.apply(d, GameBehaviour.world_view(d, [] if hidden else [{"x": heir_point().x, "z": heir_point().y}], night))   # with the weather's sight, speeds and shelter
 		if not creatures.is_empty():
 			cview["notice"] = GameSneak.view(self)   # they must see the heir, and stand a moment under a ! before they charge
-			creatures = GameBehaviour.step_all(creatures, cview, d.seed_value, tick)
+			creatures = GameBeastLife.step(self, cview)   # (GameBehaviour.step_all, and those who sleep, brawl or have lost their leader)
 			GameSneak.tell(self)
 		creatures = _smoke_drives(creatures, cview)
 		if GameFieldSpells.active(d, "repel"):
@@ -1556,7 +1559,9 @@ func _guard_fights(e: Dictionary) -> void:
 	if bool(r["refused"]):
 		log.append({"kind": "guard", "text": GameCompanions.text("guard_too_hurt", {"name": name, "foe": foe})})
 	elif bool(r["won"]):
+		var led: Array = [creatures[hit]["uid"]]
 		creatures.remove_at(hit)
+		GameBeastLife.scatter(self, led, at)   # (a pack whose leader it was loses heart)
 		var key := "guard_won_gold" if int(r["gold"]) > 0 else "guard_won"
 		log.append({"kind": "guard", "text": GameCompanions.text(key, {"name": name, "foe": foe, "gold": int(r["gold"])})})
 	else:
@@ -2087,6 +2092,7 @@ func begin_fight(first: int, line: String = "") -> bool:
 	d.sandbox_escape = {"x": away.x, "z": away.y}
 	fight_spots = gone.map(func(a): return Vector2(float(a["x"]), float(a["z"])))
 	GameTownAlarm.taken(self, gone)   # (a town's guards were after it: the heir has it now)
+	GameBeastLife.meet(self, fight, gone)   # (what another creature has done to one, and the leader of a pack)
 	for a in gone:
 		creatures.erase(a)
 	var names: Array = fight.enemies.map(func(e): return str(e["name"]))
@@ -2118,6 +2124,7 @@ func after_fight() -> void:
 	if d.battle != null:
 		return
 	rest_until = d.world_seconds + float(setting("spawn_rest_seconds"))   # a breather: nothing new spawns for a while after any fight
+	GameBeastLife.after_fight(self)
 	if fight_foes.is_empty():
 		_leave_loot()   # the open ground's dead leave their spoils where they fell (a dungeon's keep the search choice)
 	if d.last_xp_line != "":

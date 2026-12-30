@@ -810,6 +810,7 @@ static func _fill(sb: GameSandbox, cap: int) -> void:
 		var t: Vector2i = s[1]
 		var agent := GameBehaviour.new_agent(sb.next_uid, str(s[2]), float(t.x) + 0.5, float(t.y) + 0.5)
 		agent["level"] = GameLevels.level_for(d, t.x, t.y)
+		GameBeastLife.born(sb, agent)
 		sb.creatures.append(agent)
 		sb.next_uid += 1
 

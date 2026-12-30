@@ -157,6 +157,8 @@ const SHOTS := [
 	["ward", DESKTOP, false, "field_ward"],
 	["sneak", DESKTOP, false, "sneak"],
 	["sneak_25d", DESKTOP, false, "world25d_sneak"],
+	["wild_life", DESKTOP, false, "wild_life"],
+	["wild_life_25d", DESKTOP, false, "world25d_wild_life"],
 	["board", DESKTOP, false, "board"],
 	["errand_road", DESKTOP, false, "errand:gate"],
 	["errand_captive", DESKTOP, false, "captive:gate"],
@@ -1116,7 +1118,7 @@ func _screen(what: String) -> void:
 			scr._process(0.0)
 			scr.overlay.queue_redraw()
 			await _frames(3)
-		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "sneak", "world25d_sneak", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_town_festival", "far_town_festival25d", "far_wilds":
+		"ring", "worldmap", "worldmap25d", "worldpin", "walkask", "walkarrived", "airship", "boat", "drops", "town", "river", "lake", "homestead", "dollhouse", "trial_site", "turned", "gate", "smoke", "sneak", "world25d_sneak", "wild_life", "world25d_wild_life", "fishing", "fishbook", "gearworn", "gearmend", "gearmendhome", "roadside", "roadside_night", "world25d_drops", "world25d_roadside", "wilds_forest", "wilds_swamp", "wilds_fae", "wilds_tundra", "wilds_farm", "far_town", "far_town25d", "far_town_market", "far_town_market25d", "far_town_festival", "far_town_festival25d", "far_wilds":
 			await _open_world(what)
 		"rooms", "world25d_rooms", "rooms:kitchen", "rooms:guide", "rooms:build":   # a house of one room of each kind (GameRooms), its kitchen in use, the guide of the build bar, or (look-only) that bar
 			many_rooms = true
@@ -1995,6 +1997,30 @@ func _open_world(what: String) -> void:
 			one["heading"] = 2.4
 			one["level"] = 12
 			scr.sb.creatures.append(one)
+		scr.set_process(false)
+		scr._warm_figures()
+		scr._sync_tiles()
+		scr._refresh_panes()
+		scr._refresh_status()
+	if what in ["wild_life", "world25d_wild_life"]:   # the creatures' own life on the family's open plot: a pack asleep by its leader, two in a brawl, one that has lost heart
+		scr.sb.heir = Vector2i(int(GameBuild.base()["x"]), int(GameBuild.base()["z"])) + Vector2i(2, 2)
+		scr.sb.landed += 1
+		scr.sb.companions = []
+		scr.zoom = 1.8
+		scr._warm_figures()
+		scr.cam = Vector2.ZERO
+		scr._process(0.0)
+		scr.sb.creatures.clear()
+		var me: Vector2 = scr.sb.heir_point()
+		var rows := [["wolf", -4.5, -1.5, {"mode": "sleep", "leader": true}], ["wolf", -3.0, 0.8, {"mode": "sleep"}], ["wolf", -5.6, 1.6, {"mode": "sleep"}], ["ogre", 3.2, -1.6, {"mode": "brawl", "hit": scr.sb.tick, "heading": 0.0}],
+			["harpy", 4.8, -1.6, {"mode": "brawl", "hit": -9, "struck": scr.sb.tick, "heading": PI}], ["wolf", 0.6, -3.0, {"leader": true}], ["goblin", 3.6, 2.2, {"mode": "flee", "shaken": 1 << 30}]]
+		for k in rows:
+			var one := GameBehaviour.new_agent(930 + scr.sb.creatures.size(), str(k[0]), me.x + float(k[1]), me.y + float(k[2]))
+			one["level"] = 12
+			one["life"] = true
+			one.merge(k[3], true)
+			scr.sb.creatures.append(one)
+		scr.sb.beasts["fallen"] = [{"id": "goblin", "x": me.x + 1.8, "z": me.y + 1.0, "at": scr.sb.tick - 3}]
 		scr.set_process(false)
 		scr._warm_figures()
 		scr._sync_tiles()

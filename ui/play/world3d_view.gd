@@ -3135,14 +3135,14 @@ func set_figures(list: Array) -> void:
 		else:
 			s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 			s.offset = Vector2(0.0, region.size.y * 0.5)   # standing on its position
-			s.basis = Basis()
+			s.basis = Basis.from_scale(Vector3(1.0, float(f.get("low", 1.0)), 1.0))   # (a creature asleep lies low)
 		s.flip_h = bool(f.get("flip", false))
 		s.modulate = f.get("tint", Color.WHITE)
 		var x := float(f["x"])
 		var z := float(f["z"])
 		var fl := lv(x, z)
 		s.position = Vector3(fl.x, stand_y(x, z) + float(f.get("lift", 0.0)), fl.y)
-		s.set_meta("h", h)
+		s.set_meta("h", h * float(f.get("low", 1.0)))
 		s.set_meta("w", h * region.size.x / maxf(1.0, region.size.y))
 		s.visible = true
 		s.set_meta("xray", bool(f.get("xray", false)))

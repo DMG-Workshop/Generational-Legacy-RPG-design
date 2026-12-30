@@ -66,6 +66,7 @@ const DropArt := preload("res://ui/play/drop_art.gd")
 const WatchArt := preload("res://ui/play/watch_art.gd")
 const RaidArt := preload("res://ui/play/raid_art.gd")
 const SneakArt := preload("res://ui/play/sneak_art.gd")
+const BeastArt := preload("res://ui/play/beast_art.gd")
 const SpriteMotion := preload("res://ui/play/sprite_motion.gd")
 const Glide := preload("res://ui/play/glide.gd")
 const SkyLife := preload("res://ui/play/sky_life.gd")
@@ -477,6 +478,7 @@ func _process(delta: float) -> void:
 	if int(inp["zoom"]) != 0:
 		camera.zoom_by(zoom, int(inp["zoom"]))   # eased in _update_camera
 	running = bool(inp.get("run", false))
+	sb.hurry = running
 	var look: Vector2 = inp["look"]
 	if look.length() > 0.0:
 		if in_3d():
@@ -552,6 +554,7 @@ func _process(delta: float) -> void:
 	for s in GameTownAlarm.take_shouts(app.dynasty):
 		_say(str(s["id"]), str(s["text"]))   # a guard calls the others, or somebody cries out
 	_hear_bell(GameTownAlarm.take_bell(app.dynasty))
+	_hear_beast(GameBeastLife.take_cry(sb))
 	_drop_news()
 	if RaidArt.ask(self, sb, _raid_answered):
 		return   # the raiders and the guards have met: the raid's event opens over the map
@@ -605,6 +608,14 @@ func _hear_bell(b: Dictionary) -> void:
 	var w: Dictionary = SoundScape.data()["world"]
 	var far := Vector2(float(b["x"]), float(b["z"])).distance_to(sb.heir_point()) / float(GameTownAlarm.data()["view_tiles"])
 	app.sound.fx(str(w["bell"]), 1.0, float(w["bell_far_db"]) * clampf(far, 0.0, 1.0))
+
+
+## A creature struck by another in a brawl of their own (GameBeastLife), fainter the further off.
+func _hear_beast(b: Dictionary) -> void:
+	if b.is_empty() or not "sound" in app or app.sound == null or not app.sound.has_method("fx"):
+		return
+	var far := Vector2(float(b["x"]), float(b["z"])).distance_to(sb.heir_point()) / float(GameSandbox.setting("radius"))
+	app.sound.fx(app.sound.creature_cue(str(b["id"])), 0.7 if bool(b["dying"]) else 1.0, float(SoundScape.data()["world"]["bell_far_db"]) * clampf(far, 0.0, 1.0))
 
 
 ## What the ground's loot just told (GameDrops via the sandbox): each line is a toast, and a pickup the soundscape does not hear
@@ -2962,10 +2973,15 @@ func _figures_3d(look: Dictionary) -> Array:
 		if ctex == null:
 			continue
 		var key := "c%s" % a["uid"]
-		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
-		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale") * float(a.get("scale", 1.0))
+		var stands := GameBeastLife.stance(sb, a)
+		var gp := _gpos(key, "creature", stands.x, stands.y)
+		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale") * float(a.get("scale", 1.0)) * GameBeastLife.size_of(a)
+		var flip := _faces_right_3d(key, float(a["x"]), float(a["z"]))
+		if _brawls(key, a):
+			_east[key] = view3d.unturned(Vector2.from_angle(float(a["heading"]))).x > 0.0
+			flip = _east[key]
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
-			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": tint, "lift": _lift(key, 1.0), "creature": a})
+			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "low": GameBeastLife.low(a), "flip": flip, "tint": tint, "lift": _lift(key, 1.0), "creature": a})
 	var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
 	var wr := view3d.view_radius()
 	if not opening:   # (`open_step` sees to them)
@@ -2995,6 +3011,14 @@ static func _by_row(items: Array) -> void:
 ## How tall the heir is drawn: a little less while they sneak.
 func _crouch() -> float:
 	return float(GameSneak.data()["look"]["crouch"]) if sb.sneaking else 1.0
+
+
+## Whether a creature brawls with another (GameBeastLife): it faces its foe (the caller turns it) and is never still.
+func _brawls(key: String, a: Dictionary) -> bool:
+	if str(a.get("mode", "")) != "brawl":
+		return false
+	_moved_at[key] = float(Time.get_ticks_msec()) / 1000.0
+	return true
 
 
 ## Where a creature is drawn just now, in tiles (SneakArt).
@@ -3178,12 +3202,14 @@ func _paint_3d(c: Control, origin: Vector2, colors: Dictionary) -> void:
 	var tags: Array = []
 	for f in _last_figures:
 		if f.has("creature") and GameSandbox.level_of(f["creature"]) > 0:
-			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]))
+			var head: Vector2 = origin + v.project(float(f["x"]), float(f["z"]), v.stand_y(float(f["x"]), float(f["z"])) + float(f["h"]) * float(f.get("low", 1.0)))
 			tags.append([head + Vector2(0, cell * 0.75 - 2.0), f["creature"]])
 	_paint_level_tags(c, tags, cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2:
 		var at := _gpos(key, kind, x, z)
 		return origin + v.project(at.x, at.y, v.stand_y(at.x, at.y) + tall * World3DView.figure_scale("creature_scale" if kind == "creature" else "person_scale")), _tag_font().y + 4.0)
+	BeastArt.paint(c, sb, cell, func(x: float, z: float, tall: float, _creature: bool) -> Vector2:
+		return origin + v.project(x, z, v.stand_y(x, z) + tall * World3DView.figure_scale("creature_scale")), _creature_at, SneakArt._tall, _tag_font().y + 4.0)
 	SneakArt.paint(c, sb, cell, func(x: float, z: float, tall: float, creature: bool) -> Vector2:
 		return origin + v.project(x, z, v.stand_y(x, z) + tall * World3DView.figure_scale("creature_scale" if creature else "person_scale")), _creature_at, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), _tag_font().y + 4.0, _tag_font().x + 1)
 	var heir_at := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
@@ -3522,14 +3548,18 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				var a: Dictionary = it[2]
 				if tile_view.covered(floori(float(a["x"])), floori(float(a["z"]))) or not GameWeatherFx.seen_by_heir(d, sb.heir_point(), float(a["x"]), float(a["z"])):
 					continue   # under a whole roof, or out in the fog past the heir's sight: not seen
-				var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+				var stands := GameBeastLife.stance(sb, a)
+				var p := origin + (_gpos("c%s" % a["uid"], "creature", stands.x, stands.y) - centre) * cell + area * 0.5
 				var tex: Texture2D = SpriteArt.creature(str(a["id"]))
 				if tex == null:
 					c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["creature"]))
 				else:
 					var s := cell / 16.0 * float(setting("creature_pixel"))
-					var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles"))) * float(a.get("scale", 1.0))   # (a farm's hens are small)
-					var h := w * float(tex.get_height()) / float(tex.get_width())
+					var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles"))) * float(a.get("scale", 1.0)) * GameBeastLife.size_of(a)   # (a farm's hens are small)
+					var h := w * float(tex.get_height()) / float(tex.get_width()) * GameBeastLife.low(a)
+					if _brawls("c%s" % a["uid"], a):
+						_east["c%s" % a["uid"]] = cos(float(a["heading"])) > 0.0
+						_last_x["c%s" % a["uid"]] = float(a["x"])
 					_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), dim, cell, _lift("c%s" % a["uid"], cell))   # the art faces left
 				if GameSandbox.level_of(a) > 0:
 					tags.append([p, a])
@@ -3581,6 +3611,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 					c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_paint_level_tags(c, tags, cell)
 	RaidArt.paint(c, sb, cell, func(key: String, kind: String, x: float, z: float, tall: float) -> Vector2: return origin + (_gpos(key, kind, x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell))
+	BeastArt.paint(c, sb, cell, func(x: float, z: float, tall: float, _creature: bool) -> Vector2: return origin + (Vector2(x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell), _creature_at, SneakArt._tall, 0.0)
 	SneakArt.paint(c, sb, cell, func(x: float, z: float, tall: float, _creature: bool) -> Vector2: return origin + (Vector2(x, z) - centre) * cell + area * 0.5 - Vector2(0, (tall - 0.3) * cell), _creature_at, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), 0.0, _tag_font().x + 1)
 	FamilyArt.paint_names(c, d, _bubble_pos, _bubbles, origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell)
 	_paint_bubbles(c)
@@ -3594,7 +3625,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 ## The text a click's name tag shows: a creature's name carries its level and band mark ("Wolf  Lv 12 =").
 func _named_text(named: Dictionary) -> String:
 	if int(named.get("level", 0)) > 0:
-		return "%s  Lv %s %s" % [str(named["name"]), GameText.num(int(named["level"])), GameLevels.mark(str(named["con"]))]
+		return "%s  Lv %s %s%s" % [str(named["name"]), GameText.num(int(named["level"])), GameLevels.mark(str(named["con"])), "  (%s)" % named["doing"] if named.has("doing") else ""]
 	return str(named["name"])
 
 
