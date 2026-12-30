@@ -5,7 +5,7 @@
 Every open note in this file and the other docs was checked against the code on 15 December 2026 (main at b1b5e66). This is what is left, by area, with a rough size: S small, M medium, L large. Notes further down that still listed work since built are corrected in place. Being built now: walls, gates, guards and a layout per seed for every town; the home map's rivers, lakes, coast and place positions per seed. Built but with no item of its own here: the far world, airships and coaches, woodcutting, fishing, and mounts beyond the horse (see CLAUDE.md).
 
 **World and exploration**
-- The underworld is built as a first playable whole (see the end of this file). Left: more bands than two, a second hold, digging down there, a language of its own signss own, the autopilot. M
+- The underworld is built as a first playable whole (see the end of this file). Left: more bands than two, a second hold, digging down there, a language of its own signs, the autopilot. M
 - More dramatic peaks and valleys (46). M
 - Realms as land: a floor larger than the clearing, more than one quest, realm weather (46, 69). L
 - Packs for companions, weight of moved creatures and goods (43). M
