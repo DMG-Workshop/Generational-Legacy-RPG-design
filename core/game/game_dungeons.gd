@@ -540,6 +540,8 @@ static func key_name(space_id: String, key: String) -> String:
 
 
 static func _key_spent(d: GameDynasty, space_id: String, key: String) -> bool:
+	if GameFarDungeons.is_far(place_of(space_id)):   # (its door may be on another floor)
+		return lock_open(d, space_id, GameFarFinds.LOCK)
 	for lk in layout(space_id)["locks"]:
 		if str(lk["key"]) == key and lock_open(d, space_id, str(lk["id"])):
 			return true

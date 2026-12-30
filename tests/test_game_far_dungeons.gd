@@ -1,7 +1,7 @@
 ## The dungeons of the far world (GameFarDungeons, data/world/far_dungeons.json): the data and ways to break it; every dungeon of the far blocks a
 ## real one, purely from (seed, place): its model, floors and danger, how they spread and rise with the distance; every floor whole; its door,
 ## the entrance's body and pictures; what the door's hint, the journal and the map's card say; going down to the guardian and out by the
-## bottom with the party; creatures of its land; chests by how hard it is; no legend, key, lock, captive or unique thing of the six; marks
+## bottom with the party; creatures of its land; chests by how hard it is; no legend, key, lock, captive or unique thing of the six (its own: test_game_far_finds.gd); marks
 ## saved, bounded and read back; saves made inside or from before (a cave there, ore in its cart, a heir on the entrance's ground); replays;
 ## nothing worked out until the heir is near; no die of the dynasty's; and the six as they were.
 ## Run: godot --headless --path . -s res://tests/test_game_far_dungeons.gd
@@ -187,7 +187,8 @@ func test_floors() -> void:
 			ok(int(plan["attempt"]) >= 0 and GameDungeons.solvable(sp), "%s: a plan that can be walked" % sp)
 			ok((plan["rooms"] as Array).all(func(rm): return GameDungeonFloors.floor_of_key(str(rm["id"])) == f) and GameSpaces.entrance_room(sp) == "f%d_landing" % f, "%s: its rooms are this floor's" % sp)
 			ok((lay["boss"] as Dictionary).is_empty() == (f < count), "%s: a lair on the last floor alone" % sp)
-			ok(lay["people"].is_empty() and lay["locks"].is_empty() and not lay["containers"].any(func(c): return c.has("key")), "%s: no captive, lock or key of its model's" % sp)
+			ok(lay["people"].all(func(q): return q["id"] == GameFarFinds.CAPTIVE) and lay["locks"].all(func(l): return l["id"] == GameFarFinds.LOCK and l["key"] == GameFarFinds.KEY)
+				and lay["containers"].all(func(c): return str(c.get("key", GameFarFinds.KEY)) == GameFarFinds.KEY), "%s: no captive, lock or key of its model's (its own are GameFarFinds')" % sp)
 			var st := GameDungeonFloors.stairs(sp)
 			ok((st["down"] == GameDungeonFloors.NOWHERE) == (f == count) and (st["out"] == GameDungeonFloors.NOWHERE) == (f < count), "%s: stairs down, or at the bottom the way out" % sp)
 			var cells := GameDungeons.walk_cells(sp, d)
@@ -359,7 +360,7 @@ func test_creatures() -> void:
 					var c := GameCombat.creature_def(str(h["creature"]))
 					all += 1
 					land += 1 if str(p["biome"]) in c.get("biomes", []) else 0
-					if int(c["min_gen"]) > d.era_gen() or int(c["max_gen"]) < d.era_gen():
+					if int(c["max_gen"]) < d.era_gen() or (int(c["min_gen"]) > d.era_gen() and not FD.dwellers(str(p["id"]), d.era_gen()).any(func(q): return q["id"] == c["id"])):   # (the deep has some before their time above)
 						ok(false, "gen %d: %s is not of this Age" % [gen, h["creature"]])
 		ok(all > 30 and land > all / 8, "gen %d: %d of %d are of the land round them" % [gen, land, all])
 	var easy := _that(func(q): return int(q["rank"]) == 0)

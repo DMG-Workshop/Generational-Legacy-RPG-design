@@ -36,8 +36,8 @@
    "guardian": "fine",
    "rarity": 0.9,
    "fight": {
-    "hp": 2.4,
-    "atk": 1.18,
+    "hp": 3.0,
+    "atk": 1.17,
     "def": 1.0,
     "guards": 0,
     "guard_level": 1.0,
@@ -65,8 +65,8 @@
    "guardian": "rich",
    "rarity": 1.0,
    "fight": {
-    "hp": 2.3,
-    "atk": 1.18,
+    "hp": 3.0,
+    "atk": 1.17,
     "def": 1.0,
     "guards": 0,
     "guard_level": 1.0,
@@ -94,8 +94,8 @@
    "guardian": "rich",
    "rarity": 1.2,
    "fight": {
-    "hp": 2.0,
-    "atk": 0.95,
+    "hp": 2.5,
+    "atk": 1.08,
     "def": 1.0,
     "guards": 1,
     "guard_level": 1.0,
@@ -116,7 +116,7 @@
     "epithet": "Dread keeper of the last floor"
    },
    "captive": "rich",
-   "treasure": 0.12
+   "treasure": 0.04
   },
   {
    "id": "grim",
@@ -127,8 +127,8 @@
    "guardian": "hoard",
    "rarity": 1.4,
    "fight": {
-    "hp": 2.1,
-    "atk": 1.0,
+    "hp": 2.4,
+    "atk": 1.02,
     "def": 1.0,
     "guards": 1,
     "guard_level": 1.0,
@@ -149,7 +149,7 @@
     "epithet": "Dread keeper of the last floor"
    },
    "captive": "rich",
-   "treasure": 0.18
+   "treasure": 0.06
   },
   {
    "id": "deadly",
@@ -183,7 +183,7 @@
     "epithet": "Terror of the last floor"
    },
    "captive": "hoard",
-   "treasure": 0.3
+   "treasure": 0.1
   }
  ],
  "likes": {
@@ -587,7 +587,7 @@
  "locks": {
   "share": 0.35,
   "apart": 2,
-  "treasure": 0.25,
+  "treasure": 0.15,
   "size": [
    4,
    4

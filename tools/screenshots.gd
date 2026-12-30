@@ -109,6 +109,10 @@ const SHOTS := [
 	["dungeon_floor_25d", DESKTOP, false, "world25d_dungeon:hollow_barrow:stairs:floor3,all"],
 	["far_dungeon_door", DESKTOP, false, "world25d_entrance:far"],
 	["far_dungeon_floor", DESKTOP, false, "dungeon:far:stairs:floor2"],
+	["far_dungeon_captive", DESKTOP, false, "dungeon:far_captive:captive"],
+	["far_dungeon_lock_25d", DESKTOP, false, "world25d_dungeon:far_lock:lock:all"],
+	["far_dungeon_deep", DESKTOP, false, "dungeon:far_lock:lock:deep"],
+	["battle_guardian", DESKTOP, false, "guardian:deadly"],
 	["dungeon_ember", DESKTOP, false, "dungeon:emberpeak:smelter"],
 	["dungeon_warren", DESKTOP, false, "dungeon:goblin_warrens:barracks"],
 	["old_save_dungeon_barrow", DESKTOP, false, "oldsave:dungeon:hollow_barrow:0,3"],
@@ -163,6 +167,8 @@ const SHOTS := [
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
 const LOOK_SHOTS := [
+	["far_dungeon_captive_25d", DESKTOP, false, "world25d_dungeon:far_captive:captive:all"],
+	["far_dungeon_deep_25d", DESKTOP, false, "world25d_dungeon:far_lock:lock:deep,all"],
 	["sneak_phone", PHONE, true, "world25d_sneak"],
 	["family_roof", DESKTOP, false, "family:roof"],
 	["family_roof_25d", DESKTOP, false, "world25d_family:roof"],
@@ -1326,6 +1332,12 @@ func _screen(what: String) -> void:
 				lg.variety = true
 				d.auto_battle = false
 				app.show_state()
+			elif what.begins_with("guardian:"):   # the guardian of a far dungeon of a rank, with those who stand by it (GameFarDungeons.arm)
+				d.heir.level = 30
+				d.heir.hp = d.heir.max_hp()
+				d.start_champion("ghoul", 30, {"rank": "lesser", "legend": "", "name": "Old Marrow of the Drowned Vault", "key": "shot", "roll": 0, "far": what.get_slice(":", 1), "guards": ["cave_spider", "gallery_beetle"], "kin": {"hp": 80.0, "atk": 20.0, "defense": 4.0}})
+				d.auto_battle = false
+				app.show_state()
 			elif what.begins_with("elite:"):   # (look-only) a pack with an elite and a heavy blow winding up
 				d.heir.level = 20
 				d.heir.hp = d.heir.max_hp()
@@ -2208,6 +2220,8 @@ func _dungeon(what: String) -> void:
 	var parts := what.split(":")
 	GameDungeonPlan.use_world(d)
 	var place := parts[1] if parts[1] != "far" else str(aim_far(d, "dungeon")["place"]["id"])
+	if parts[1] in ["far_captive", "far_lock"]:   # (a dungeon of the far world with a captive, or a locked room: GameFarFinds; the cell is then beside them, on their floor)
+		place = _far_with(parts[1].trim_prefix("far_"))
 	var opts: Array = Array(parts[3].split(",")) if parts.size() > 3 else []
 	d.gen = 60
 	d.world.visit("hearthmere")
@@ -2236,8 +2250,29 @@ func _dungeon(what: String) -> void:
 				on = GameDungeonFloors.space_of(place, int(str(o).trim_prefix("floor")))
 				scr.sb.change_floor(on, GameInterior.entry(), "")
 				scr.sb.companions = []
+		if parts[1] in ["far_captive", "far_lock"]:
+			on = GameDungeonFloors.space_of(place, int(GameFarFinds.spec(place)[parts[2]]["floor"]))
+			scr.sb.change_floor(on, GameInterior.entry(), "")
+			scr.sb.companions = []
 		var xz := parts[2].split(",")
-		if parts[2] == "stairs":
+		if parts[2] in ["captive", "lock"]:
+			var by: Dictionary = GameDungeons.layout(on)["people" if parts[2] == "captive" else "locks"][0]
+			for a in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if str(scr.sb.interior.get(GameInterior.key(int(by["x"]) + a.x, int(by["z"]) + a.y), "")) == "floor":
+					scr.sb.heir = Vector2i(int(by["x"]), int(by["z"])) + a
+					break
+			if "deep" in opts:   # (the creatures that live only under the ground, round the heir)
+				scr.sb.denizens = []
+				var ids: Array = GameData.creatures.filter(func(c): return c.get("deep", false)).map(func(c): return str(c["id"]))
+				var spots: Array = scr.sb.interior.keys().filter(func(k): return str(scr.sb.interior[k]) == "floor").map(func(k): return GameInterior._parse(k))
+				spots.sort_custom(func(m, n): return (m - scr.sb.heir).length() < (n - scr.sb.heir).length())
+				var apart: Array = [Vector2(scr.sb.heir)]
+				for i in ids.size():
+					var clear: Array = spots.filter(func(s): return apart.all(func(q): return (Vector2(s) - q).length() >= 3.0))
+					var c: Vector2i = clear[0]
+					apart.append(Vector2(c))
+					scr.sb.denizens.append(GameBehaviour.new_agent(7000 + i, ids[i], c.x + 0.5, c.y + 0.5))
+		elif parts[2] == "stairs":
 			var st := GameDungeonFloors.stairs(on)
 			var to: Vector2i = st["down"] if st["down"] != GameDungeonFloors.NOWHERE else st["out"]
 			for a in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -2274,6 +2309,16 @@ func _dungeon(what: String) -> void:
 	await _frames(2)
 	scr.overlay.queue_redraw()
 	await _frames(2)
+
+
+## The first dungeon of the far world, from 12 blocks out, that has a `captive` or a `lock` (GameFarFinds).
+func _far_with(what: String) -> String:
+	for i in 200:
+		for p in GameFarPlaces.places_of(d.seed_value, Vector2i(12, i - 100)):
+			var id := str(p["id"])
+			if str(p["type"]) == "dungeon" and not (GameFarFinds.lock_of(id) if what == "lock" else GameFarFinds.spec(id)["captive"] as Dictionary).is_empty():
+				return id
+	return ""
 
 
 ## The floor cell nearest the middle of a dungeon's room (`boss`: its lair) that the heir can stand on.

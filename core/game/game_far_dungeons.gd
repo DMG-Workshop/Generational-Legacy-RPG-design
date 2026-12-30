@@ -569,7 +569,7 @@ static func problems(dat: Dictionary) -> Array:
 		var phase_pats: Array = (f["phases"] as Array).filter(func(p): return p.has("pattern")).map(func(p): return str(p["pattern"]))
 		if ((f["patterns"] as Array) + phase_pats).any(func(p): return not GameVariety.data()["patterns"].has(str(p))) or (f["phases"] as Array).any(func(p): return not GameDungeonFloors._num(p.get("at"), 0.05, 0.95)):
 			bad.append("%sthe fight of rank '%s' has an unknown pattern or a phase out of range" % [w, r["id"]])
-		if i > 0 and (float(f["pay"]) < float(ranks[i - 1]["fight"].get("pay", 0)) or int(f["guards"]) < int(ranks[i - 1]["fight"].get("guards", 0))):
+		if i > 0 and (float(f["pay"]) < float((ranks[i - 1].get("fight", {}) as Dictionary).get("pay", 0)) or int(f["guards"]) < int((ranks[i - 1].get("fight", {}) as Dictionary).get("guards", 0))):
 			bad.append("%sthe guardian of rank '%s' must bring no less than the one before it" % [w, r["id"]])
 		if str(r.get("captive", "")) not in tiers or not GameDungeonFloors._num(r.get("treasure"), 0.0, 1.0):
 			bad.append("%srank '%s' needs the tier a captive gives and how likely a treasure is" % [w, r["id"]])

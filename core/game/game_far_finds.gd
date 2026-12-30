@@ -231,17 +231,26 @@ static func furnish(space: String, out: Dictionary, cells: Dictionary, near_door
 	if not lk.is_empty():
 		if int(lk["key_floor"]) == n:
 			var boxes := key_boxes(out)
-			boxes[_h([place, "key"]) % boxes.size()]["key"] = KEY
+			var box: Dictionary = boxes[_h([place, "key"]) % boxes.size()]
+			box["key"] = KEY
+			_clear_round(out, box)
 		if int(lk["floor"]) == n:
 			out["locks"].append({"id": LOCK, "x": int(p["vault"]["at"][0]), "z": int(p["vault"]["at"][1]), "key": KEY, "name": str(lk["door"]), "rooms": [str(p["vault"]["from"]), vault_id(n)]})
 			if str(sp["treasure"]) == LOCK:
 				for c in out["containers"]:
 					if str(c["room"]) == vault_id(n):
 						c["relic"] = true
+						_clear_round(out, c)
 						break
 	var who: Dictionary = sp["captive"]
 	if not who.is_empty() and int(who["floor"]) == n:
 		_seat(space, out, cells, near_door, who)
+
+
+## No prop is stood round a chest that must be had (GameDungeonArt.props keeps off what is reserved).
+static func _clear_round(out: Dictionary, box: Dictionary) -> void:
+	for a in GameInterior.AROUND:
+		out["reserved"][GameInterior.key(int(box["x"]) + a.x, int(box["z"]) + a.y)] = true
 
 
 static func _seat(space: String, out: Dictionary, cells: Dictionary, near_door: Dictionary, who: Dictionary) -> void:
