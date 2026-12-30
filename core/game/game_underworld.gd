@@ -400,9 +400,6 @@ static func note(sb: GameSandbox) -> void:
 			GameUnderFolk.meet_hold(sb)
 		elif str(c["settled"]) == "still":
 			GameUnderTales.meet(sb)
-	if d.under.has("errands") and Vector2(sb.heir).distance_to(c["c"]) <= float(c["r"]):
-		for l in GameUnderTales.on_cavern(d, b, str(c["code"])):
-			sb.log.append({"kind": "quest", "text": str(l)})
 
 
 ## The window of the ground as one GamePath can search, and a walk to a tile of it (GameSandbox.set_route).

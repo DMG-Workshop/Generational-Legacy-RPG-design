@@ -1,7 +1,7 @@
 ## The underworld's errands of several steps, where every errand leads now, and what the two holds are to each other (data/world/under_hold.json;
 ## the people and the errands of one step: GameUnderFolk, which asks here for any errand with `steps`).
 ##   Steps are done in order: some with a person (speak, carry, bring: an option in that person's panel, `options` and `act`), some out there
-## (kill, go: counted by `on_kill`, `on_look` and `on_cavern`, and the next step begins at once). A step with a person may offer a choice, kept as `pick`:
+## (kill, go: counted by `on_kill` and `on_look`, and the next step begins at once). A step with a person may offer a choice, kept as `pick`:
 ## later steps may be for that choice alone, and the ending is named after it. The last step is always with a person, who pays.
 ##   Saved in `GameDynasty.under["errands"]` as every errand: {state, progress} and, only when they say something, `step` (its place in the list) and
 ## `pick`. An errand is the family's: an heir who comes after carries on at the same step, with what was being carried.
@@ -64,7 +64,7 @@ static func count(d: GameDynasty, id: String) -> Array:
 
 ## What a step needs before it is done.
 static func need(s: Dictionary) -> int:
-	return 2 if s.has("from") else maxi(1, int(s.get("count", 1)))
+	return maxi(1, int(s.get("count", 1)))
 
 
 static func progress(d: GameDynasty, id: String) -> int:
@@ -81,7 +81,7 @@ static func who_now(d: GameDynasty, id: String) -> String:
 	var s := step(d, id)
 	if s.is_empty() or str(s["kind"]) not in WITH:
 		return ""
-	return str(s["from"]) if s.has("from") and int(_row(d, id).get("progress", 0)) == 0 else str(s["who"])
+	return str(s["who"])
 
 
 static func _name(who: String) -> String:
@@ -93,31 +93,27 @@ static func words(d: GameDynasty, id: String) -> String:
 	var s := step(d, id)
 	if s.is_empty():
 		return ""
-	var line := _words(s, who_now(d, id))
+	var line := _words(s)
 	return _t("step_count", {"what": line, "n": GameText.num(progress(d, id)), "of": GameText.num(need(s))}) if str(s["kind"]) in ["bring", "kill"] else line
 
 
-static func _words(s: Dictionary, who: String) -> String:
+static func _words(s: Dictionary) -> String:
+	var who := str(s.get("who", ""))
 	match str(s["kind"]):
 		"speak":
 			return _t("do_speak", {"who": _name(who)})
 		"carry":
-			return _t("do_fetch" if s.has("from") and who == str(s["from"]) else "do_carry", {"item": str(s["item"]), "who": _name(who)})
+			return _t("do_carry", {"item": str(s["item"]), "who": _name(who)})
 		"bring":
 			return _t("do_step_bring", {"of": GameText.num(need(s)), "material": GameMaterials.name_of(str(s["material"])).to_lower(), "who": _name(who)})
 		"kill":
 			return _t("do_step_kill", {"of": GameText.num(need(s))})
-	return _t("do_go", {"name": _place(s)})
-
-
-static func _place(s: Dictionary) -> String:
-	return str(_dat()["landmarks"][str(s["mark"])]["name"]) if s.has("mark") else str(_dat()["caverns"][str(s["cavern"])]["name"])
+	return _t("do_go", {"name": str(_dat()["landmarks"][str(s["mark"])]["name"])})
 
 
 ## The first step of an errand not yet taken, in words.
 static func first_words(id: String) -> String:
-	var s: Dictionary = GameUnderFolk.errand(id)["steps"][0]
-	return _words(s, str(s.get("from", s.get("who", ""))))
+	return _words(GameUnderFolk.errand(id)["steps"][0])
 
 
 ## A taken errand in one line, of one step or of several: "Glass for the Lamps (step 2 of 3): Bring 5 crystal to Orlo (3 of 5)."
@@ -219,19 +215,10 @@ static func on_kill(d: GameDynasty, creature: String) -> Array:
 
 ## The heir looks at a landmark: what the errands that led there have to say.
 static func on_look(d: GameDynasty, mark: String) -> Array:
-	return _gone(d, func(s): return str(s.get("mark", "")) == mark)
-
-
-## The heir is in a cavern (each step below).
-static func on_cavern(d: GameDynasty, band: String, code: String) -> Array:
-	return [] if d.under.get("errands", {}).is_empty() else _gone(d, func(s): return str(s.get("cavern", "")) == code and str(s.get("band", "")) == band)
-
-
-static func _gone(d: GameDynasty, here: Callable) -> Array:
 	var out: Array = []
 	for id in taken(d):
 		var s := step(d, id)
-		if str(s.get("kind", "")) == "go" and here.call(s):
+		if str(s.get("kind", "")) == "go" and str(s["mark"]) == mark:
 			out.append(_done_out_there(d, id, s))
 	return out
 
@@ -261,8 +248,7 @@ static func options(d: GameDynasty, who: String) -> Array:
 			for c in s["choices"]:
 				out.append({"id": "step:%s:%s" % [id, c["id"]], "label": str(c["label"]), "note": "%s %s" % [note, c["note"]], "why": why})
 			continue
-		var key := "act_fetch" if s.has("from") and who == str(s["from"]) and int(_row(d, id).get("progress", 0)) == 0 else "act_" + str(s["kind"])
-		out.append({"id": "step:" + id, "label": _t(key, vals), "note": note, "why": why})
+		out.append({"id": "step:" + id, "label": _t("act_" + str(s["kind"]), vals), "note": note, "why": why})
 	for r in _dat().get("roads", {}):
 		if road_open(d, str(r)) and who in _dat()["roads"][r]["ends"]:
 			var fee := _road_gold(d, str(r))
@@ -289,9 +275,6 @@ static func act(d: GameDynasty, who: String, id: String) -> Dictionary:
 
 static func _with(d: GameDynasty, who: String, id: String, choice: String) -> Array:
 	var s := step(d, id)
-	if s.has("from") and int(_row(d, id).get("progress", 0)) == 0:
-		_write(d, id, int(_row(d, id).get("step", 0)), 1, pick(d, id))
-		return [_t("step_next", {"what": words(d, id)})]
 	if str(s["kind"]) == "bring":
 		GameCraft.add_material(d, str(s["material"]), -need(s))
 	var say := str(s.get("say", ""))
@@ -329,12 +312,8 @@ static func target(d: GameDynasty, id: String) -> Dictionary:
 		if str(s["kind"]) == "bring" and progress(d, id) < need(s):
 			return {}
 		if str(s["kind"]) == "go":
-			if s.has("cavern"):
-				for c in GameUnderLand.layout(d.seed_value, str(s["band"]))["caverns"]:
-					if str(c["code"]) == str(s["cavern"]):
-						return {"band": str(s["band"]), "at": Vector2i(c["c"]), "kind": "cavern", "id": str(s["cavern"])}
 			kind = "mark"
-			to = str(s.get("mark", ""))
+			to = str(s["mark"])
 	elif GameUnderFolk.progress(d, id) >= GameUnderFolk.goal(id):
 		for who in _dat()["folk"]:
 			if id in GameUnderFolk.def(who).get("errands", []):
@@ -624,15 +603,15 @@ static func validate() -> Array:
 			if kind not in KINDS:
 				bad.append("%s has a step of an unknown kind" % tag)
 				continue
-			if kind in WITH and (not folk.has(str(s.get("who", ""))) or not folk.has(str(s.get("from", s["who"])))):
+			if kind in WITH and not folk.has(str(s.get("who", ""))):
 				bad.append("%s has a step with nobody there is" % tag)
 			if kind == "bring" and not GameMaterials.has(str(s.get("material", ""))):
 				bad.append("%s asks for an unknown material" % tag)
 			if kind == "carry" and str(s.get("item", "")) == "":
 				bad.append("%s has nothing to carry" % tag)
-			if kind == "carry" and not s.has("from") and i > 0 and str(steps[i - 1]["kind"]) == "go" and not steps[i - 1].has("say"):
+			if kind == "carry" and i > 0 and str(steps[i - 1]["kind"]) == "go" and not steps[i - 1].has("say"):
 				bad.append("%s does not say where what is carried came from" % tag)
-			if kind == "go" and not dat["landmarks"].has(str(s.get("mark", ""))) and not (dat["caverns"].has(str(s.get("cavern", ""))) and dat["bands"].has(str(s.get("band", "")))):
+			if kind == "go" and not dat["landmarks"].has(str(s.get("mark", ""))):
 				bad.append("%s leads to no place there is" % tag)
 			if kind == "kill":
 				var there: Array = []

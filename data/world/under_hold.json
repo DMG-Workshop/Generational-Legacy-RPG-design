@@ -1,5 +1,5 @@
 {
- "note": "The second hold of the underworld, Stillglass, and the errands of several steps (core/game/game_under_annex.gd its ground, game_under_tales.gd the errands, the two holds' bond, the trade and the haul road; checked by tools/check_data.gd). GameUnderLand.data() lays this file over underworld.json group by group: a new entry joins, one that is there already gains what is said here. `annex`: a cavern (`code` in `caverns`) added south of a band, `tall` tiles, never joined to those of `not_from`. An errand with `steps` is done step by step. Kinds of step: `speak` (with `who`), `carry` (`item` to `who`; with `from`, it is fetched from them first), `bring` (`count` of `material` from the stores to `who`), `kill` (`count` of `targets`), `go` (to the landmark `mark`, or into the cavern of the letter `cavern` of a `band`). `do` is what the house is asked, `say` what is said or seen when it is done. One step with a person may have `choices`; `endings` are named after them (one ending: \"end\"), each with its `thanks` and what it changes: gold, xp, `standing` with Karak Ostrum, `still` with Stillglass, `bond` between the two. A step with `if` is only for that choice. `after_any`: one of these errands must be done first.",
+ "note": "The second hold of the underworld, Stillglass, and the errands of several steps (core/game/game_under_annex.gd its ground, game_under_tales.gd the errands, the two holds' bond, the trade and the haul road; checked by tools/check_data.gd). GameUnderLand.data() lays this file over underworld.json group by group: a new entry joins, one that is there already gains what is said here. `annex`: a cavern (`code` in `caverns`) added south of a band, `tall` tiles, never joined to those of `not_from`. An errand with `steps` is done step by step. Kinds of step: `speak` (with `who`), `carry` (`item` to `who`), `bring` (`count` of `material` from the stores to `who`), `kill` (`count` of `targets`), `go` (to the landmark `mark`). `say` what is said or seen when it is done. One step with a person may have `choices`; `endings` are named after them (one ending: \"end\"), each with its `thanks` and what it changes: gold, xp, `standing` with Karak Ostrum, `still` with Stillglass, `bond` between the two. A step with `if` is only for that choice. `after_any`: one of these errands must be done first.",
  "annex": {
   "deep": {"code": "G", "tall": 48, "radius": [16.5, 18.5], "not_from": ["B", "R", "L"]}
  },
@@ -92,7 +92,7 @@
     {"kind": "speak", "who": "still_speaker"}],
    "endings": {
     "peace": {"thanks": "I can hear the chain running. They are singing on the cart, very quietly. Nobody has done that for us in a hundred years.", "standing": 20, "still": 30, "bond": 50},
-    "blame": {"thanks": "So they own it at last. We will build the fallen houses again with their gold, and this part of it is yours.", "gold": 1200, "standing": 0, "still": 45, "bond": -30}}
+    "blame": {"thanks": "So they own it at last. We will build the fallen houses again with their gold, and this part of it is yours.", "gold": 1000, "xp": 500, "standing": 0, "still": 45, "bond": -30}}
   }
  },
  "roads": {
@@ -101,7 +101,7 @@
  "trade": {
   "hold": {"name": "Stillglass", "lot": 5,
    "wares": [{"item": "still_lamp", "bond": 30}, {"item": "clapperless_bell", "bond": 30}, {"item": "ley_water"}, {"item": "ley_glass_pendant"}, {"material": "glass", "qty": 5, "gold": 28}, {"material": "crystal", "qty": 2, "gold": 28}],
-   "buys": {"iron_ore": 3, "coal": 3, "oak": 5, "linen": 5, "herb": 5, "honey": 7, "silk": 13},
+   "buys": {"iron_ore": 3, "coal": 2.5, "oak": 5, "linen": 5, "herb": 5, "honey": 7, "silk": 13},
    "tiers": [{"at": 0, "name": "Stranger", "buy": 1.0, "sell": 1.0}, {"at": 15, "name": "Soft Foot", "buy": 0.95, "sell": 1.05}, {"at": 45, "name": "Friend of the Glass", "buy": 0.88, "sell": 1.1}, {"at": 80, "name": "Trusted Voice", "buy": 0.8, "sell": 1.15}]},
   "bonds": [{"at": -1000, "name": "there is bad blood"}, {"at": 0, "name": "they do not speak"}, {"at": 5, "name": "they send word"}, {"at": 30, "name": "they trade"}, {"at": 60, "name": "they are friends"}]
  },
@@ -123,13 +123,11 @@
   "step_next": "Next: {what}.",
   "do_speak": "Speak with {who}",
   "do_carry": "Carry {item} to {who}",
-  "do_fetch": "Fetch {item} from {who}",
   "do_step_bring": "Bring {of} {material} to {who}",
   "do_step_kill": "Kill {of} of the beasts below",
   "do_go": "Go to {name}",
   "act_speak": "Speak of it: {name}",
   "act_carry": "Hand over {item}",
-  "act_fetch": "Take {item}",
   "act_bring": "Hand over {of} {material}",
   "act_note": "For the errand \"{name}\".",
   "act_count": "For the errand \"{name}\". The stores hold {n} of {of}.",

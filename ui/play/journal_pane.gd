@@ -36,7 +36,8 @@ func refresh() -> void:
 	_seen = sb.log.size()
 	_seen_news = Toast.history.size()
 	var out: Array = []
-	if not asked.is_empty():
+	var below := GameUnderworld.here(sb)
+	if not asked.is_empty() and not below:
 		out.append("[b]%s[/b]" % GameUnderworld.text("journal"))
 		out.append_array(asked)
 		out.append("")
@@ -48,6 +49,9 @@ func refresh() -> void:
 	var news: Array = Toast.history.filter(func(h): return not told.has(str(h["text"])))
 	for h in news.slice(maxi(0, news.size() - lines / 2)):
 		out.append(Kit.quiet_bb(str(h["text"]), UiSkin.in_skin(self)))
+	if below and not asked.is_empty():   # (down there they stand last, where the pane rests: the two taken last)
+		out.append("[b]%s[/b]" % GameUnderworld.text("journal"))
+		out.append_array(asked.slice(-2))
 	_text.text = "\n".join(out)
 
 
