@@ -5,7 +5,7 @@
 Every open note in this file and the other docs was checked against the code on 15 December 2026 (main at b1b5e66). This is what is left, by area, with a rough size: S small, M medium, L large. Notes further down that still listed work since built are corrected in place. Being built now: walls, gates, guards and a layout per seed for every town; the home map's rivers, lakes, coast and place positions per seed. Built but with no item of its own here: the far world, airships and coaches, woodcutting, fishing, and mounts beyond the horse (see CLAUDE.md).
 
 **World and exploration**
-- The underworld as ground of its own behind the mining gateway, with life down there, and the dwarves' hold walked rather than a panel (items 41, 45, 121). L
+- The underworld is built as a first playable whole (see the end of this file). Left: more bands than two, a second hold, digging down there, a language of its own signs, music of its own, the autopilot. M
 - More dramatic peaks and valleys (46). M
 - Realms as land: a floor larger than the clearing, more than one quest, realm weather (46, 69). L
 - Packs for companions, weight of moved creatures and goods (43). M
@@ -390,3 +390,6 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
 - More legends and bosses, in three ranks (`GameWorldLegends`, `data/world/world_legends.json`, `tests/test_game_world_legends.gd`): six major ones far out in the wide world, twelve named minor ones nearer home (five on the home map) and a
   lesser one or two in every stretch of land, each asleep in a lair until the heir wakes it. New ways of fighting (a blow at the whole party, a ward to break, wounds that close unless burned, bled or poisoned), heirlooms, titles and milestones.
   Guards and tavern-keepers tell where one lairs and what it fears. Left: the fight's music is the same as any legend's, and the autopilot does not seek them out.
+- The underworld (41, 45, 121; `GameUnderworld`, `GameUnderLand`, `GameUnderLife`, `GameUnderFolk`, `data/world/underworld.json`, `tests/test_game_underworld.gd`, `tests/test_game_underworld_screen.gd`): two bands of caverns from the seed, walked in both views,
+  with nine lands and their own light; in by a mine that breaks through or by the miners' stair under Deepstone Halls, out by those, or by the wardens' lift. Seven creatures of its own, sixteen things to gather, eight landmarks, the hold of Karak Ostrum and the camp
+  of the Last Lamp with nine people and six errands, a map, and the Blind Wyrm at the bottom. Left: digging below, mounts that will go down, more settlements, music of its own, errands told over several steps; the autopilot never goes there.

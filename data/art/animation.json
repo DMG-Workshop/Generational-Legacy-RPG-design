@@ -34,6 +34,8 @@
     "siren": {"shape": "blob"},
     "sea_serpent": {"shape": "blob"},
     "kraken_spawn": {"shape": "blob"},
+    "gloom_bat": {"shape": "flyer"},
+    "blind_wyrm": {"shape": "blob"},
     "ash_wyrm": {"shape": "blob"},
     "lich_acolyte": {"shape": "blob"},
     "vaerthax": {"shape": "blob"},

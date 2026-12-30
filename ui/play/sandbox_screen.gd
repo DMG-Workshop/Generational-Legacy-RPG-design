@@ -32,6 +32,9 @@ const BoatPanel := preload("res://ui/play/boat_panel.gd")
 const RoomPanel := preload("res://ui/play/room_panel.gd")
 const FarmPanel := preload("res://ui/play/farm_panel.gd")
 const FestivalPanel := preload("res://ui/play/festival_panel.gd")
+const UnderPanel := preload("res://ui/play/under_panel.gd")
+const UnderMapPanel := preload("res://ui/play/under_map_panel.gd")
+const UnderFlat := preload("res://ui/play/under_flat.gd")
 const SpellPanel := preload("res://ui/play/spell_panel.gd")
 const BoatArt := preload("res://ui/play/boat_art.gd")
 const FishingPanel := preload("res://ui/play/fishing_panel.gd")
@@ -125,6 +128,7 @@ var status: Label
 var skinned := false        # the header, the action bar and the ring wear the skin (on every device)
 var header_plate: Control   # the heir's name and gold in the header (skinned only)
 var map: Control          # clips the tile view to the map area, under the bar and the overlay
+var under_flat: Node2D = null   # the underworld's ground from above (under_flat.gd)
 var tile_view: TileView   # the ground, as tile chunks
 var _landed_seen := 0     # sb.landed when the tile view was last synced (a set-down since fills the view whole)
 ## The 2.5D view of the open world (World3DView), made when the Graphics setting "World view" is 2.5D and shown in place of the tile
@@ -234,6 +238,9 @@ func _ready() -> void:
 	tile_view = TileView.new()
 	tile_view.setup(app.dynasty)
 	map.add_child(tile_view)
+	under_flat = UnderFlat.new()
+	under_flat.visible = false
+	map.add_child(under_flat)
 	overlay = Overlay.new()
 	overlay.screen = self
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -630,7 +637,7 @@ func _on_footstep(key: String, kind: String, foot: int, tile: Vector2i, speed: f
 
 ## The kind of ground under a tile: the open world's own kind, or "floor" indoors and "dungeon" below.
 func _ground_at(t: Vector2i) -> String:
-	if GameDungeons.is_dungeon(sb.space):
+	if GameDungeons.is_dungeon(sb.space) or GameUnderworld.here(sb):
 		return "dungeon"
 	if sb.space != "world" or sb.storey() > 0:
 		return "floor"
@@ -1066,6 +1073,11 @@ func wants_3d() -> bool:
 
 ## Redraws a tile whose look changed, in whichever view is kept.
 func _refresh_cell(x: int, z: int) -> void:
+	if GameUnderworld.here(sb):
+		under_flat.redraw(Vector2i(x, z))
+		if view3d != null and view3d.room != null and view3d.room.has_method("redraw"):
+			view3d.room.redraw(Vector2i(x, z))
+		return
 	tile_view.refresh_cell(x, z)
 	if view3d != null:
 		view3d.refresh_cell(x, z)
@@ -1661,6 +1673,16 @@ func _open_farm(id: String) -> void:
 	_add_pane(panel)
 
 
+## Somebody of the underworld (GameUnderFolk): what they say and what the heir can do with them.
+func _open_under(folk: String) -> void:
+	var panel: Control = UnderPanel.new()
+	panel.dynasty = app.dynasty
+	panel.folk = folk
+	panel.on_change = _family_done
+	panel.set_meta("modal", true)
+	_add_pane(panel)
+
+
 ## A town's festival (GameFestival): what there is to do, or with `act` one stand of it; `told` is what using the feast fire came to.
 func _open_festival(place: String, act: String, told: Array = []) -> void:
 	var panel: Control = FestivalPanel.new()
@@ -1696,6 +1718,13 @@ func _open_merchant(lm: Dictionary) -> void:
 
 ## The world map over the open world (GameWorldMap): the world waits while it is open.
 func _open_world_map() -> void:
+	if GameUnderworld.here(sb):   # below, the map of the underworld
+		var below: Control = UnderMapPanel.new()
+		below.dynasty = app.dynasty
+		below.sb = sb
+		below.set_meta("modal", true)
+		_add_pane(below)
+		return
 	var panel: Control = WorldMapPanel.new()
 	panel.dynasty = app.dynasty
 	panel.sb = sb
@@ -2023,6 +2052,8 @@ func _open_used(r: Dictionary) -> void:
 		_open_boat()
 	elif str(r.get("open", "")) == "farm":
 		_open_farm(str(r["farm"]))
+	elif str(r.get("open", "")) == "under":
+		_open_under(str(r["folk"]))
 	elif str(r.get("open", "")) == "festival":
 		_open_festival(str(r["place"]), str(r["act"]), [str(r["text"])] if str(r["act"]) == "" else [])
 	elif str(r.get("open", "")) == "room":
@@ -2470,6 +2501,14 @@ func _sync_tiles() -> void:
 	var light := clampf(float(GameDay.look(d)["light"]), float(setting("dim_floor")), 1.0)
 	map.size = area
 	var indoors := sb.space != "world"
+	var below := GameUnderworld.here(sb)
+	under_flat.visible = below
+	tile_view.visible = not below
+	if below:   # the underworld has a ground of its own
+		under_flat.show_view(sb, area, centre, cell, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), GameFieldSpells.light_tiles(d))
+		return
+	if not under_flat.blocks.is_empty():
+		under_flat.clear()
 	tile_view.set_interior(sb.space if indoors else "", sb.interior)
 	if indoors:
 		light = 1.0   # indoors it is always light
@@ -2507,6 +2546,7 @@ func _sync_3d(area: Vector2) -> bool:
 	view3d.visible = true
 	view3d.turn_to(camera.turns)
 	tile_view.visible = false
+	under_flat.visible = false
 	map.size = area
 	var indoors := sb.space != "world"
 	view3d.set_room(sb.space if indoors else "", sb.interior)   # indoors (batch 3): the interior as a room, in full light
@@ -2531,6 +2571,14 @@ func _sync_3d(area: Vector2) -> bool:
 	_turn_figures(view3d.quarter)
 	if dungeon and view3d.room != null:   # the dark and what is seen follow the heir's tile, the lamp where the heir is drawn
 		view3d.room.update(sb.heir, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5))
+		_last_figures = _figures_3d_dungeon()
+		view3d.set_figures(_last_figures)
+		view3d.set_markers([])
+		sky.set_props([])
+		return true
+	if GameUnderworld.here(sb) and view3d.room != null:
+		view3d.room.light_extra = GameFieldSpells.light_tiles(d)
+		view3d.room.update(sb.interior, sb.heir, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5))
 		_last_figures = _figures_3d_dungeon()
 		view3d.set_figures(_last_figures)
 		view3d.set_markers([])
@@ -2600,6 +2648,17 @@ func _figures_3d_mine() -> Array:
 	return out
 
 
+## The people who stand in the dungeon the heir is in, or near them in the underworld: [{id, race, class, color, x, z}].
+func _people_below() -> Array:
+	if not GameUnderworld.here(sb):
+		return GameDungeons.people(sb.d, sb.space)
+	var out: Array = []
+	for s in GameUnderLand.layout(app.dynasty.seed_value, GameUnderworld.band(sb))["spots"]:
+		if str(s["kind"]) == "folk" and Vector2(s["at"]).distance_to(Vector2(sb.heir)) < 40.0:
+			out.append((GameUnderFolk.def(str(s["id"])) as Dictionary).merged({"id": str(s["id"]), "x": s["at"].x, "z": s["at"].y}))
+	return out
+
+
 ## The figures of a dungeon in 2.5D: its creatures, its people, the party and the heir, as `_paint_dungeon` draws them from above,
 ## each tinted by the dark of its cell (world3d_dungeon.gd's `tint_at`) and none on a cell not drawn (a room not yet seen: `shows`).
 func _figures_3d_dungeon() -> Array:
@@ -2618,10 +2677,10 @@ func _figures_3d_dungeon() -> Array:
 			continue
 		var key := "c%s" % a["uid"]
 		var gp := _gpos(key, "creature", float(a["x"]), float(a["z"]))
-		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale")
+		var w := minf(ctex.get_width() * float(setting("creature_pixel")) / 16.0, float(setting("creature_max_tiles"))) * World3DView.figure_scale("creature_scale") * _giant(str(a["id"]))
 		out.append({"key": key, "tex": _shown(SpriteArt.creature_frames(str(a["id"])), ctex, key, Vector2(float(a["x"]), float(a["z"]))), "x": gp.x, "z": gp.y,
 			"h": w * float(ctex.get_height()) / float(ctex.get_width()), "flip": _faces_right_3d(key, float(a["x"]), float(a["z"])), "tint": room.tint_at(cx, cz), "lift": _lift(key, 1.0), "creature": a})
-	for pr in GameDungeons.people(sb.d, sb.space):
+	for pr in _people_below():
 		var px := int(pr["x"])
 		var pz := int(pr["z"])
 		if not room.shows(px, pz):
@@ -3169,17 +3228,20 @@ func _paint(c: Control) -> void:
 	if sb.space == "world":
 		WorldLook.paint_grade(c, Rect2(origin, area), look)   # the sun's warmth by day, the night's tint as the light fails (indoors: no night, and none of the open world's route, creatures or companions to draw)
 	var outdoors := sb.space == "world"   # indoors none of the open world's route, creatures or companions is on this floor
-	for i in range(sb.route.size() if outdoors else 0):
+	var roams := outdoors or GameUnderworld.here(sb)   # where a click walks a long way
+	for i in range(sb.route.size() if roams else 0):
 		var rp := origin + (Vector2(sb.route[i]) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
 		if not Rect2(origin, area).grow(cell).has_point(rp):
 			continue
 		c.draw_circle(rp, maxf(2.0, cell * 0.12), _rgb(colors["route"]))
-	if outdoors and move_marker.active:
+	if roams and move_marker.active:
 		move_marker.paint(c, origin + (Vector2(move_marker.tile) + Vector2(0.5, 0.5) - centre) * cell + area * 0.5, cell, _rgb(colors["route"]))   # where a click walks to
 	if outdoors:
 		SkyLife.paint_prints(c, d, sb.prints, origin, area, centre, cell)   # footprints in the snow (the look only)
 		_paint_standing(c, origin, area, centre, cell, colors, float(look["light"]))
 		GoalView.paint_world(c, d, origin, area, centre, cell, goal_area())   # the goal arrow (a map pin wins over it)
+	elif GameUnderworld.here(sb):
+		_paint_under(c, origin, area, centre, cell, colors)
 	elif GameDelve.in_mine(sb):
 		_paint_mine(c, origin, area, centre, cell, colors)
 	elif GameDungeons.is_dungeon(sb.space):
@@ -3709,6 +3771,73 @@ func _stand_kept(c: Control, a: Dictionary, origin: Vector2, area: Vector2, cent
 	_stand(c, _shown(_kept_frames(a), tex, key, Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right(key, float(a["x"])), dim, cell, _lift(key, cell))   # the art faces left
 
 
+## The underworld from above: what stands on its ground (under_flat.gd draws that) and the figures, back to front, each in the light of its tile.
+func _paint_under(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary) -> void:
+	var d: GameDynasty = app.dynasty
+	var me := Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5)
+	var extra := GameFieldSpells.light_tiles(d)
+	var band := GameUnderworld.band(sb)
+	var half := area / (2.0 * cell)
+	_paint_below(c, origin, area, centre, cell, colors, under_flat.standing(Rect2(centre - half - Vector2(3, 1), half * 2.0 + Vector2(6, 6))),
+		func(x: int, z: int) -> Color: return UnderArt.tint(d.seed_value, band, x, z, me, extra))
+
+
+## The figures below, a dungeon's or the underworld's: creatures, people, the party, those who follow and the heir, with what else stands there
+## (`more`: [row, "thing", a thing of under_flat.gd]), back to front, each in the colour `tint_at` gives for its tile.
+func _paint_below(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary, more: Array, tint_at: Callable) -> void:
+	var d: GameDynasty = app.dynasty
+	var items: Array = more
+	for a in sb.denizens:
+		items.append([float(a["z"]) + 0.5, "foe", a])
+	for pr in _people_below():
+		items.append([float(pr["z"]) + 0.5, "person", pr])
+	for a in sb.companions:
+		items.append([float(a["z"]) + 0.5, "companion", a])
+	for a in sb.followers():
+		items.append([float(a["z"]) + 0.5, "kept", a])
+	items.append([float(sb.heir.y) + 1.0, "heir", null])
+	_by_row(items)
+	for it in items:
+		if str(it[1]) == "thing":
+			UnderFlat.paint_thing(c, it[2], origin, area, centre, cell, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5), GameFieldSpells.light_tiles(d))
+		elif str(it[1]) == "person":
+			var pr: Dictionary = it[2]
+			var p := origin + (Vector2(float(pr["x"]) + 0.5, float(pr["z"]) + 0.5) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+			if tex == null:
+				c.draw_circle(p, maxf(3.0, cell * 0.35), Color.html(str(pr["color"])))
+			else:
+				_stand(c, _shown(SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"]))), tex, "d%s" % pr.get("id", "%s,%s" % [pr["x"], pr["z"]]), Vector2(float(pr["x"]), float(pr["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(pr["race"])), false, tint_at.call(int(pr["x"]), int(pr["z"])), cell)
+		elif str(it[1]) == "kept":
+			_stand_kept(c, it[2], origin, area, centre, cell, colors, tint_at.call(floori(float(it[2]["x"])), floori(float(it[2]["z"]))))
+		elif str(it[1]) == "companion":
+			var a: Dictionary = it[2]
+			var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+			var tex: Texture2D = _party_figure(str(a["id"]))
+			if tex == null:
+				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
+			else:
+				_stand(c, _shown(_party_frames(str(a["id"])), tex, "p%s" % a["id"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * _party_scale(str(a["id"])), not _faces_right("p%s" % a["id"], float(a["x"])), tint_at.call(floori(float(a["x"])), floori(float(a["z"]))), cell, _lift("p%s" % a["id"], cell))
+		elif str(it[1]) == "foe":
+			var a: Dictionary = it[2]
+			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.creature(str(a["id"]))
+			if tex == null:
+				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["creature"]))
+			else:
+				var s := cell / 16.0 * float(setting("creature_pixel"))
+				var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles"))) * _giant(str(a["id"]))
+				var h := w * float(tex.get_height()) / float(tex.get_width())
+				_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), tint_at.call(floori(float(a["x"])), floori(float(a["z"]))), cell, _lift("c%s" % a["uid"], cell))
+		else:
+			var p := origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
+			var tex: Texture2D = SpriteArt.figure(d.heir)
+			if tex == null:
+				c.draw_circle(p, maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
+			else:
+				_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, tint_at.call(sb.heir.x, sb.heir.y), cell, _lift("heir", cell))
+
+
 ## A dungeon's floor seen by the heir: its creatures and the heir as sprites (a circle where there is none), then the dark over
 ## it all: each tile as dark as GameDungeonArt.darkness says (the heir's own light, torches, braziers and lava lighten it).
 ## A warning sign over each noticed trap still set, at the screen points `at` gives for its tile's middle.
@@ -3728,54 +3857,7 @@ func _paint_trap_signs(c: Control, cell: float, at: Callable) -> void:
 
 func _paint_dungeon(c: Control, origin: Vector2, area: Vector2, centre: Vector2, cell: float, colors: Dictionary) -> void:
 	var d: GameDynasty = app.dynasty
-	var items: Array = []
-	for a in sb.denizens:
-		items.append([float(a["z"]) + 0.5, "foe", a])
-	for pr in GameDungeons.people(sb.d, sb.space):
-		items.append([float(pr["z"]) + 0.5, "person", pr])
-	for a in sb.companions:
-		items.append([float(a["z"]) + 0.5, "companion", a])
-	for a in sb.followers():
-		items.append([float(a["z"]) + 0.5, "kept", a])
-	items.append([float(sb.heir.y) + 1.0, "heir", null])
-	_by_row(items)
-	for it in items:
-		if str(it[1]) == "person":
-			var pr: Dictionary = it[2]
-			var p := origin + (Vector2(float(pr["x"]) + 0.5, float(pr["z"]) + 0.5) - centre) * cell + area * 0.5
-			var tex: Texture2D = SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
-			if tex == null:
-				c.draw_circle(p, maxf(3.0, cell * 0.35), Color.html(str(pr["color"])))
-			else:
-				_stand(c, _shown(SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"]))), tex, "d%s" % pr.get("id", "%s,%s" % [pr["x"], pr["z"]]), Vector2(float(pr["x"]), float(pr["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(pr["race"])), false, Color.WHITE, cell)
-		elif str(it[1]) == "kept":
-			_stand_kept(c, it[2], origin, area, centre, cell, colors, Color.WHITE)
-		elif str(it[1]) == "companion":
-			var a: Dictionary = it[2]
-			var p := origin + (_gpos("p%s" % a["id"], "companion", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
-			var tex: Texture2D = _party_figure(str(a["id"]))
-			if tex == null:
-				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["companion"]))
-			else:
-				_stand(c, _shown(_party_frames(str(a["id"])), tex, "p%s" % a["id"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * _party_scale(str(a["id"])), not _faces_right("p%s" % a["id"], float(a["x"])), Color.WHITE, cell, _lift("p%s" % a["id"], cell))
-		elif str(it[1]) == "foe":
-			var a: Dictionary = it[2]
-			var p := origin + (_gpos("c%s" % a["uid"], "creature", float(a["x"]), float(a["z"])) - centre) * cell + area * 0.5
-			var tex: Texture2D = SpriteArt.creature(str(a["id"]))
-			if tex == null:
-				c.draw_circle(p, maxf(2.0, cell * 0.3), _rgb(colors["creature"]))
-			else:
-				var s := cell / 16.0 * float(setting("creature_pixel"))
-				var w := minf(tex.get_width() * s, cell * float(setting("creature_max_tiles")))
-				var h := w * float(tex.get_height()) / float(tex.get_width())
-				_stand(c, _shown(SpriteArt.creature_frames(str(a["id"])), tex, "c%s" % a["uid"], Vector2(float(a["x"]), float(a["z"]))), p + Vector2(0, cell * 0.3), Vector2(w, h), _faces_right("c%s" % a["uid"], float(a["x"])), Color.WHITE, cell, _lift("c%s" % a["uid"], cell))
-		else:
-			var p := origin + (Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5) - centre) * cell + area * 0.5
-			var tex: Texture2D = SpriteArt.figure(d.heir)
-			if tex == null:
-				c.draw_circle(p, maxf(3.0, cell * 0.4), _rgb(colors["heir"]))
-			else:
-				_stand(c, _shown(SpriteArt.figure_frames(d.heir), tex, "heir", Vector2(sb.heir)), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(d.heir.race_id), facing_dir.x < 0, Color.WHITE, cell, _lift("heir", cell))
+	_paint_below(c, origin, area, centre, cell, colors, [], func(_x: int, _z: int) -> Color: return Color.WHITE)
 	var th := GameDungeonArt.theme(sb.space)
 	if th.is_empty():
 		return
@@ -3945,7 +4027,7 @@ func _warm_figures() -> void:
 	SpriteArt.begin_batch()
 	var d: GameDynasty = app.dynasty
 	SpriteArt.figure(d.heir)
-	for pr in GameDungeons.people(sb.d, sb.space):
+	for pr in _people_below():
 		SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
 	if sb.realm_here() != "":
 		var w := GameRealmLife.warden(sb.realm_here())
@@ -3976,7 +4058,7 @@ func _warm_frames() -> void:
 	FamilyArt.warm(d, sb.heir, sb.space)
 	for m in d.party.members:
 		_party_frames(str(m["id"]))
-	for pr in GameDungeons.people(sb.d, sb.space):
+	for pr in _people_below():
 		SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
 	for a in sb.creatures:
 		SpriteArt.creature_frames(str(a["id"]))
@@ -4132,6 +4214,11 @@ func _faces_right(key: String, x: float) -> bool:
 	if before != null and absf(x - float(before)) > 0.001:
 		_east[key] = x > float(before)
 	return bool(_east.get(key, false))
+
+
+## How much larger than its kind a creature is drawn: the master of the underworld (GameUnderLand's `boss`) stands far above the rest.
+func _giant(id: String) -> float:
+	return float(setting("giant_scale")) if id == str(GameUnderLand.data()["boss"]["creature"]) else 1.0
 
 
 ## A figure `figure_tiles` tall, whatever its pixels.

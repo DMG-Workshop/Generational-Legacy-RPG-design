@@ -55,6 +55,7 @@ var camp: Dictionary = {}          # the camp pitched on the open world (GameCam
 var camp_left: Dictionary = {}     # what a tent struck half spent has left (GameCamp.strike): {since (its first fire), rests, cooks}; runtime only
 var delve_at := GameWorldGen.NOWHERE   # the entrance of the mine or cave the heir is down (GameDelve), NOWHERE for none; runtime only
 var delve_y := 0                   # the depth the heir stands at down there (GameDelve); runtime only
+var under_block := GameWorldGen.NOWHERE   # the block of the underworld the window in `interior` is round (GameUnderworld.window); runtime only
 
 
 ## A sandbox for a dynasty, with the heir where the text game has them and the world kept round them.
@@ -83,6 +84,7 @@ static func start(dyn: GameDynasty) -> GameSandbox:
 	GameFieldSpells.light_fire(s)   # a fire the heir's spell lit still burns
 	if got_away:
 		s.log.append({"kind": "fight", "text": s._text("escaped", {"heir": dyn.heir.name})})
+	GameUnderworld.resume(s, got_away)   # a heir left in the underworld is there still
 	return s
 
 
@@ -163,7 +165,9 @@ func storey() -> int:
 ## "Upstairs, storey 1." while above the ground, else the room the heir is in (or "").
 func place_line() -> String:
 	if GameDelve.in_mine(self):
-		return GameDelve.status_line(self)
+		return GameDelve.status_line(self) + (" " + GameUnderworld.text("hint_mine") if GameUnderworld.at_gateway(self) else "")
+	if GameUnderworld.here(self):
+		return GameUnderworld.status_line(self)
 	if space != "world":
 		if realm_here() != "":
 			var rh := GameRealmLife.hint(d, realm_here(), heir.x, heir.y)
@@ -193,6 +197,8 @@ func place_line() -> String:
 	var line := GameBuild.room_line(d, heir.x, heir.y, heir_y)
 	if storey() > 0:
 		line = _text("upstairs_at", {"n": storey()}) if line == "" else "%s %s" % [_text("upstairs_at", {"n": storey()}), line]
+	if GameUnderworld.at_head(self):
+		return GameUnderworld.text("hint_mine_head")
 	var u := GameBuild.room_use(d, heir.x, heir.y, heir_y)
 	if u.is_empty() and storey() == 0:
 		var stall_hint := GameNightLife.stall_hint(d, heir.x, heir.y)
@@ -320,6 +326,8 @@ func move(dx: int, dz: int) -> Dictionary:
 	refresh()
 	if GameDelve.in_mine(self):
 		GameDelve.arrive(self)
+	elif GameUnderworld.here(self):
+		GameUnderworld.arrive(self)
 	elif space != "world":
 		_dungeon_arrive()
 		_notice_traps()
@@ -531,8 +539,14 @@ var _foot_lines: Array = []   # what the years a step paid brought (a birthday, 
 
 ## A tile walked on the open world's ground pays its days (GameTravelTime's `walk`, times the mount's pace) on the world clock, and the
 ## real time the step takes (sandbox.json `walk_seconds`, the road's and the weather's pace) is held from the real-time clock's years.
-## Indoors, underground and upstairs the real-time clock goes on as ever. Draws no dice (whole years pass through pass_time as ever).
+## Indoors, in a mine and upstairs the real-time clock goes on as ever; the underworld is ground to walk over, and pays as the open world's
+## does, on foot. Draws no dice (whole years pass through pass_time as ever).
 func _pay_step() -> void:
+	if GameUnderworld.here(self) and GameClock.running(d):
+		var burden := GameCarry.pace(d.heir) * GameSneak.pace(self)
+		GameClock.feed(d, GameTravelTime.seconds_of(GameTravelTime.ride_days_per_tile(1.0) * burden), _foot_lines, false)
+		foot_hold = float(setting("walk_seconds")) * burden
+		return
 	if space != "world" or storey() > 0 or not GameClock.running(d):
 		return
 	if GameBoat.aboard(d):   # under sail: the boat's days a tile, at the hull's pace
@@ -638,6 +652,9 @@ func leave() -> Dictionary:
 		return GameDelve.leave(self)
 	if space == "world":
 		return {"ok": false, "text": _text("no_door")}
+	if GameUnderworld.here(self):
+		var by := GameUnderworld.usable(self)
+		return GameUnderworld.leave(self, str(by["id"])) if str(by.get("kind", "")) == "way" else {"ok": false, "text": _text("no_exit")}
 	if heir != GameInterior.entry():
 		return {"ok": false, "text": _text("no_exit")}
 	if GameDungeonFloors.floor_of(space) > 1:   # the way in of a lower floor is the stairs up
@@ -647,7 +664,7 @@ func leave() -> Dictionary:
 
 ## Out of the interior the heir is in, from wherever on it they stand, back to the door on the open world; `line` is told. {ok, text}.
 func go_out(line: String) -> Dictionary:
-	var from_dungeon := GameDungeons.is_dungeon(space)
+	var from_dungeon := GameDungeons.is_dungeon(space) or GameUnderworld.here(self)
 	space = "world"
 	interior = {}
 	denizens = []
@@ -927,6 +944,10 @@ func _cross_ice(to: Vector2i, tiles: int) -> void:
 ## The Use action: out by the entrance of an interior; on the open world, in by a door, else what the room the heir stands in
 ## lets them do (a bedroom the family built: rest). {ok, text}.
 func use() -> Dictionary:
+	if GameUnderworld.here(self):
+		return GameUnderworld.use(self)
+	if GameUnderworld.at_gateway(self):   # the cell where the mine broke through
+		return GameUnderworld.enter(self, "shaft")
 	if GameDelve.in_mine(self):
 		return GameDelve.use(self)
 	if space != "world":
@@ -975,6 +996,8 @@ func use() -> Dictionary:
 		return attack(foe)
 	if door_here() != "":
 		return enter()
+	if GameUnderworld.at_head(self):
+		return GameUnderworld.enter(self, "shaft")   # a mine that has broken through: all the way down (Dig goes into the mine)
 	if storey() == 0 and not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
 		return GameDelve.enter(self)   # down the family's mine, or into a cave mouth
 	var held := GameQuestRoad.use(self)   # a captive a notice asks to be freed: the fight with those who hold them
@@ -1371,6 +1394,8 @@ func step(ticks: int = 1) -> void:
 				_realm_tick()
 			elif GameDelve.in_mine(self):
 				GameDelve.tick(self)
+			elif GameUnderworld.here(self):
+				GameUnderLife.tick(self)
 			else:
 				_dungeon_tick()
 			_walk_floor()
@@ -1514,6 +1539,8 @@ func set_route(target: Vector2i) -> Dictionary:
 	route = []
 	prey = {}   # (nor is anything hunted: GameAttack sets it again when the way is to its quarry)
 	walk_goal = GameTravel.NONE   # a route of its own ends a walk in legs
+	if GameUnderworld.here(self):
+		return GameUnderworld.set_route(self, target)
 	if space != "world":
 		return {"ok": false, "why": _text("indoors"), "steps": 0}
 	if storey() > 0:
@@ -2358,6 +2385,9 @@ func _after_dungeon_fight() -> void:
 	if realm_here() != "":
 		_after_realm_fight(foes)
 		return
+	if GameUnderworld.here(self):
+		GameUnderLife.after_fight(self, foes)
+		return
 	if space == "world" or not GameDungeons.is_dungeon(space):
 		return
 	var place := GameDungeons.place_of(space)
@@ -2416,7 +2446,7 @@ func _dungeon_companions() -> void:
 	var rooms := _heir_rooms()
 	var threats: Array = []
 	for a in denizens:
-		if not bool(a["boss"]) and str(a["room"]) in rooms:
+		if not bool(a["boss"]) and (str(a["room"]) in rooms or (GameUnderworld.here(self) and Vector2(float(a["x"]), float(a["z"])).distance_to(heir_point()) <= float(setting("threat_near")))):
 			threats.append({"x": float(a["x"]), "z": float(a["z"])})
 	var view := _floor_view(threats)
 	var out := GameCompanions.step_all(d, companions, view, tick)
@@ -2456,7 +2486,7 @@ func _floor_view(threats: Array = []) -> Dictionary:
 
 ## Whether the heir is in a town building or the family's house (not a dungeon, a mine or a realm): where a big creature does not fit.
 func in_building() -> bool:
-	return space != "world" and not GameDungeons.is_dungeon(space) and not GameDelve.in_mine(self) and realm_here() == ""
+	return space != "world" and not GameDungeons.is_dungeon(space) and not GameDelve.in_mine(self) and realm_here() == "" and not GameUnderworld.here(self)
 
 
 ## The kinds of cell no creature comes to rest on, and those it does not rest beside (the heir uses them from there).
@@ -2465,6 +2495,8 @@ const KEEP_CLEAR_BESIDE := ["person", "prop", "chest", "locked"]
 
 
 func _keep_clear(t: Vector2i) -> bool:
+	if GameUnderworld.here(self):
+		return GameUnderworld.keep_clear(self, t)
 	if str(interior.get(GameInterior.key(t.x, t.y), "")) in KEEP_CLEAR:
 		return true
 	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -2482,7 +2514,7 @@ func _walk_floor() -> void:
 		dead_inside = []
 		return
 	var others: Array = []
-	if GameDungeons.is_dungeon(space) or realm_here() != "":   # (the companions are on this floor only there)
+	if GameDungeons.is_dungeon(space) or realm_here() != "" or GameUnderworld.here(self):   # (the companions are on this floor only there)
 		others = _tiles_of(companions)
 	var view := _floor_view()
 	var room := {"heir": heir, "from": _heir_from, "others": others + _tiles_of(dead_inside), "keep_clear": _keep_clear, "building": in_building()}
@@ -2552,7 +2584,8 @@ func _dungeon_guard_fights(e: Dictionary) -> void:
 		return
 	var id := str(e["id"])
 	var foe_a: Dictionary = denizens[hit]
-	var r := GameCompanions.duel(d, id, str(foe_a["id"]), tick, GameDungeonFloors.level_mult(space))
+	var below := GameUnderworld.here(self)
+	var r := GameCompanions.duel(d, id, str(foe_a["id"]), tick, GameDungeonFloors.level_mult(space) if not below else GameUnderLife.duel_mult(d, id, foe_a))
 	if r.is_empty():
 		return
 	var name := str(d.party.member(id).get("name", id))
@@ -2565,10 +2598,13 @@ func _dungeon_guard_fights(e: Dictionary) -> void:
 	elif bool(r["won"]):
 		denizens.remove_at(hit)
 		var place := GameDungeons.place_of(space)
-		GameDungeons.mark(d, "k", place, str(foe_a["key"]))
+		if below:
+			GameUnderworld.mark(d, "k", GameUnderworld.band(self), str(foe_a["key"]))
+		else:
+			GameDungeons.mark(d, "k", place, str(foe_a["key"]))
 		var key := "guard_won_gold" if int(r["gold"]) > 0 else "guard_won"
 		log.append({"kind": "guard", "text": GameCompanions.text(key, {"name": name, "foe": foe, "gold": int(r["gold"])})})
-		for line in GameDungeonLoot.give(d, GameDungeonLoot.roll_drop(d, place, str(foe_a["key"]), str(foe_a["id"]), false)):
+		for line in GameUnderFolk.on_kill(d, str(foe_a["id"])) if below else GameDungeonLoot.give(d, GameDungeonLoot.roll_drop(d, place, str(foe_a["key"]), str(foe_a["id"]), false)):
 			log.append({"kind": "dungeon", "text": str(line)})
 	else:
 		log.append({"kind": "guard", "text": GameCompanions.text("guard_hurt", {"name": name, "foe": foe})})

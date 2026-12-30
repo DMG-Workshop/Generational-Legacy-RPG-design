@@ -357,3 +357,32 @@ What makes a guardian (`fight` of each rank in far_dungeons.json): its health an
 **Kinds of creatures in the first Age**, all far dungeons of a land taken together, and on average in one dungeon, before and after the `deep` tables: swamp 4 to 11 (2.6 to 6.4), forest 5 to 13 (3.8 to 9.2), plains 5 to 12 (4.4 to 8.4), hills 4 to 12 (3.6 to 9.4), mountains 6 to 14 (6.0 to 9.9), volcanic 6 to 11 (6.0 to 8.7), tundra 5 to 12 (3.1 to 8.9). Mountains and volcanic land had none of their own and borrowed from every land.
 
 The authored Rift in the same way (50 fights on its five floors, one line of heirs): 16% won at level 17 in generation 60, 54% at level 24 in generation 100, 96% (half the health left) at level 28 in generation 161. It is hard for a young heir and right for a grown one; nothing was changed.
+
+## The underworld
+
+`tools/under_balance.gd` plays real lives of a warrior, a ranger, a mage and a cleric up to a level (three seeds each, 35 houses in all), and each fights what lives in each land (`GameUnderLife`'s creatures and levels), one and two at a time, and the Blind Wyrm: rested before each fight, with the companions the house has, six fights each. Fights won, health lost on average:
+
+| Land | Foes | level 16 | level 24 | level 32 |
+|---|---|---|---|---|
+| won | %, |  |
+| halls | 1 | 100%, 4% | 100%, 6% | 100%, 4% |
+| halls | 2 | 100%, 18% | 100%, 16% | 100%, 9% |
+| fungus | 1 | 100%, 8% | 100%, 8% | 100%, 4% |
+| fungus | 2 | 97%, 24% | 100%, 21% | 100%, 17% |
+| shore | 1 | 100%, 9% | 100%, 10% | 99%, 11% |
+| shore | 2 | 99%, 34% | 94%, 33% | 90%, 38% |
+| darkrock | 1 | 93%, 35% | 97%, 20% | 100%, 21% |
+| darkrock | 2 | 51%, 72% | 71%, 57% | 78%, 52% |
+| ember | 1 | 53%, 67% | 97%, 30% | 79%, 38% |
+| ember | 2 | 0%, 100% | 30%, 85% | 42%, 74% |
+| crystal | 1 | 29%, 80% | 80%, 42% | 62%, 51% |
+| crystal | 2 | 0%, 100% | 36%, 77% | 39%, 73% |
+| ruin | 1 | 44%, 67% | 82%, 38% | 61%, 52% |
+| ruin | 2 | 0%, 100% | 20%, 88% | 21%, 86% |
+| root | 1 | 15%, 91% | 74%, 47% | 60%, 54% |
+| root | 2 | 0%, 100% | 8%, 95% | 17%, 92% |
+| wyrm | 1 | 3%, 99% | 56%, 71% | 71%, 61% |
+
+At level 10 (first numbers) the upper band is won 97 to 100% but for two shore creatures at once (69%), and nothing of the Deep but a lone darkrock beast is. So the Upper Dark (halls, fungus, shore) is fair from level 10 on and easy to a grown heir when met one at a time; the Deep asks for level 24 and care, and two of its strongest at once are better fled. The autopilot fights every fight to the end and drinks little; a player can lead one away from the rest, and leave.
+
+Tuned from the first measure: the Worldroot's danger 1.45 to 1.32 and the older hall's 1.35 to 1.25 (pairs were won 8 to 17% at level 32), and the wyrm's 1.3 to 1.6, because a level 32 heir won 99% against it; now 71%, with six tenths of their health gone.

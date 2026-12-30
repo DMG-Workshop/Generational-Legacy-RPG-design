@@ -107,6 +107,8 @@ static func place_of(dyn: GameDynasty, battle: GameBattle, land: String = "") ->
 ## its archetype's skyline; anywhere else the far biome of the tile (GameFarLand.biome_at). Pure: the seed, the tile and the far
 ## places loaded round it.
 static func land_at(dyn: GameDynasty, x: int, z: int, space: String) -> String:
+	if GameUnderworld.is_under(space):
+		return SceneryArt.far_key("cave")
 	if dyn == null or GameWorldGen.in_home(x, z):
 		return ""
 	if space.begins_with(GameDelve.SPACE):

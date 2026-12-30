@@ -112,7 +112,7 @@ func test_plans() -> void:
 					var why := ""
 					if GameInterior.reachable(walk).size() != whole:
 						why = "not one piece"
-					if downs != (1 if n < F.count(str(p)) else 0) or outs != (0 if n < F.count(str(p)) else 1):
+					if downs != (1 if n < F.count(str(p)) or F.deep_stair(space) != F.NOWHERE else 0) or outs != (0 if n < F.count(str(p)) else 1):
 						why = "%d stairs down, %d ways out" % [downs, outs]
 					if n > 1:
 						made += 1

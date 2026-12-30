@@ -62,7 +62,8 @@ static func _parse(k: String) -> Vector2i:
 
 ## Whether a cell can be stood on.
 static func passable(grid: Dictionary, x: int, z: int) -> bool:
-	return str(grid.get(key(x, z), "")) in WALKABLE
+	var kind := str(grid.get(key(x, z), ""))
+	return kind in WALKABLE or kind.begins_with("uw_")   # (the open ground of the underworld: GameUnderLand)
 
 
 ## The room a cell is in ("" for a door, a wall or nowhere): GameSpaces' rooms.

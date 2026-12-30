@@ -26,6 +26,9 @@ class Dots extends Control:
 
 	func _draw() -> void:
 		var sb: GameSandbox = pane.sb
+		if sb != null and GameUnderworld.here(sb):
+			_below(sb)
+			return
 		if sb == null or sb.space != "world":
 			return
 		var n := float(pane.radius * 2 + 1)
@@ -68,6 +71,21 @@ class Dots extends Control:
 		_dot(centre, centre, cell, n, _rgb(c["heir"]), 3.0)
 		_pin(sb)
 		GoalView.paint_minimap(self, size, pane.radius, GoalView.bearing(pane.dynasty, sb.heir, pane.radius))   # the goal (a map pin wins over it)
+
+	## In the underworld: the ways, the people and the landmarks found, the creatures, those with the heir, and the heir.
+	func _below(sb: GameSandbox) -> void:
+		var n := float(pane.radius * 2 + 1)
+		var cell := size / n
+		var c: Dictionary = GameSandbox.data()["colors"]
+		var centre := Vector2(sb.heir) + Vector2(0.5, 0.5)
+		_view()
+		for m in UnderArt.map_marks(pane.dynasty, GameUnderworld.band(sb)):
+			_dot(Vector2(m["at"]) + Vector2(0.5, 0.5), centre, cell, n, UnderArt.MARK_COLORS[m["kind"]], 3.0)
+		for a in sb.denizens:
+			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["creature"]), 2.0)
+		for a in sb.companions + sb.followers():
+			_dot(Vector2(float(a["x"]), float(a["z"])), centre, cell, n, _rgb(c["companion"]), 2.0)
+		_dot(centre, centre, cell, n, _rgb(c["heir"]), 3.0)
 
 	## The towns' walls along the line they are drawn by in the world (WallLine), their towers and, in the gates' colour, the ways through.
 	func _walls(centre: Vector2, cell: Vector2) -> void:
@@ -248,6 +266,16 @@ func _process(_delta: float) -> void:
 
 func refresh() -> void:
 	if sb == null:
+		return
+	if GameUnderworld.here(sb):   # the ground of the underworld the house has walked near
+		_at = GameWorldGen.NOWHERE
+		_note.text = str(GameUnderworld.cavern(sb)["name"])
+		_pin_note.visible = false
+		var part := Image.create(radius * 2 + 1, radius * 2 + 1, false, Image.FORMAT_RGBA8)
+		part.fill(Color(0.04, 0.035, 0.06))
+		part.blend_rect(UnderArt.map_image(dynasty, GameUnderworld.band(sb)), Rect2i(sb.heir - Vector2i(radius, radius), part.get_size()), Vector2i.ZERO)
+		_image.texture = ImageTexture.create_from_image(part)
+		_dots.queue_redraw()
 		return
 	if sb.space != "world":
 		_image.texture = null

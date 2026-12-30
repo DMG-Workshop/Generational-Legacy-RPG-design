@@ -680,7 +680,7 @@ static func style_problems() -> Array:
 		out.append_array(check_sprite("class " + id, _paint(_classes[id], fill), "figure"))
 	var bosses := {}
 	for c in GameData.creatures:
-		bosses[str(c["id"])] = bool(c.get("boss", false))
+		bosses[str(c["id"])] = bool(c.get("boss", false)) or bool(c.get("giant", false))   # (a giant is drawn as big as a legend)
 	for id in _creatures:
 		out.append_array(check_sprite("creature " + id, _paint(_creatures[id], {}), "boss" if bosses.get(id, false) else "creature"))
 	for id in _masters:

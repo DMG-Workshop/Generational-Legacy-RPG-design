@@ -28,7 +28,10 @@
     "siren": "sunk",
     "storm_ray": "sunk",
     "sea_serpent": "sunk",
-    "kraken_spawn": "sunk"
+    "kraken_spawn": "sunk",
+    "spore_shambler": "fungus",
+    "ember_salamander": "elemental",
+    "blind_wyrm": "giant"
   },
   "look": {"grey": 0.6, "tint": "#a8c4a0"},
   "text": {
@@ -53,6 +56,8 @@
     "no_body_spirit": "The {foe} was a spirit: there is no body to raise.",
     "no_body_elemental": "The {foe} was an elemental: nothing is left to raise.",
     "no_body_construct": "The {foe} was a made thing: it never lived to be raised.",
+    "no_body_fungus": "The {foe} is all spores: there is nothing to raise.",
+    "no_body_giant": "The {foe} is far too big to be raised.",
     "no_body_sunk": "The {foe} sank out of reach: there is no body to raise.",
     "no_body_ooze": "The {foe} has no bones to raise.",
     "legend": "A legend's remains will not answer.",

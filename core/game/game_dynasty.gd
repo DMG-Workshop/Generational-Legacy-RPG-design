@@ -70,6 +70,7 @@ var undead: Array = []          # the dead a necromancer raised to serve the hou
 var undead_along: bool = false  # the heir is on the open world off the ground of the town that turned the dead away, so they are with the heir (runtime only; see GameDeadWalk.note)
 var raise_offer: Array = []     # the slain foes of the last won fight a necromancer heir may raise (runtime only; see GameRaiseDead.offer)
 var mine: Dictionary = {}       # the ground dug at each site, its strain and its gateways (see GameMine); saved only when not empty
+var under: Dictionary = {}      # the underworld: where the heir stands in it, what of it is seen, found, killed and gathered, its errands (see GameUnderworld); saved only when not empty
 var damage: Dictionary = {}     # damaged built pieces, {"x,y,z": level} (see GameRepair); saved only when not empty
 var built: Dictionary = {}      # the pieces the family has built, {"x,y,z": kind} (see GameBuild); saved only when not empty
 var shop_sold: Dictionary = {}  # what the family has bought off the shelves this season, {"place|shop": {period: "year|season", keys: [..]}} (see GameShops.sold_out); saved only when set
@@ -1336,6 +1337,8 @@ func to_dict() -> Dictionary:
 		out["mine"] = mine
 	if not built.is_empty():   # and only once something is built
 		out["built"] = built
+	if not under.is_empty():   # and only once the heir has been in the underworld
+		out["under"] = under
 	if not damage.is_empty():   # and only once something is damaged
 		out["damage"] = damage
 	if not felled.is_empty():   # and only once a tree is cut down
@@ -1520,6 +1523,7 @@ static func from_dict(d: Dictionary) -> GameDynasty:
 	GameMount.sync(g)
 	g.stores = GameCraft.load_stores(d.get("stores", {}))
 	g.mine = GameMine.load_state(d.get("mine", {}))
+	g.under = GameUnderworld.load_state(d.get("under", {}))
 	g.built = GameBuild.load_state(d.get("built", {}))
 	g.timber = GameWoods.load_timber(d.get("timber", {}), g.built)
 	g.damage = GameRepair.load_state(d.get("damage", {}), g.built, g.timber)

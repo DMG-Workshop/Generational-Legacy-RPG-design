@@ -376,6 +376,13 @@
     "siren": ["swimmer", "ambusher", "coward"],
     "storm_ray": ["swimmer", "aggressive"],
     "sea_serpent": ["swimmer", "predator"],
-    "kraken_spawn": ["swimmer", "territorial", "berserk"]
+    "kraken_spawn": ["swimmer", "territorial", "berserk"],
+    "cave_lurker": ["ambusher", "territorial"],
+    "gloom_bat": ["flier", "aggressive", "territorial"],
+    "spore_shambler": ["aggressive", "slow", "territorial"],
+    "blind_crab": ["guardian", "slow"],
+    "deep_hound": ["predator", "territorial"],
+    "ember_salamander": ["aggressive", "lumbering", "territorial"],
+    "blind_wyrm": ["guardian", "slow", "berserk"]
   }
 }

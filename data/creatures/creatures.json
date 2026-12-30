@@ -1142,6 +1142,158 @@
      "potency": 0.15
     }
    ]
+  },
+  {
+   "id": "cave_lurker",
+   "name": "Cave Lurker",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 1,
+   "max_gen": 400,
+   "hp": 62,
+   "atk": 20,
+   "defense": 4,
+   "agi": 5,
+   "xp": 16,
+   "gold": 10,
+   "color": "#b0a598",
+   "born": "none",
+   "element": ""
+  },
+  {
+   "id": "gloom_bat",
+   "name": "Gloom Bat",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 1,
+   "max_gen": 300,
+   "hp": 38,
+   "atk": 16,
+   "defense": 1,
+   "agi": 9,
+   "xp": 11,
+   "gold": 5,
+   "color": "#6d5a92",
+   "born": "none",
+   "element": "shadow",
+   "swarm": true
+  },
+  {
+   "id": "spore_shambler",
+   "name": "Spore Shambler",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 1,
+   "max_gen": 400,
+   "hp": 78,
+   "atk": 17,
+   "defense": 5,
+   "agi": 2,
+   "xp": 17,
+   "gold": 10,
+   "color": "#8f6cc0",
+   "born": "none",
+   "element": "nature",
+   "inflicts": [
+    {
+     "id": "poison",
+     "chance": 0.2,
+     "turns": 3,
+     "potency": 0.02
+    }
+   ]
+  },
+  {
+   "id": "blind_crab",
+   "name": "Blind Crab",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 1,
+   "max_gen": 400,
+   "hp": 60,
+   "atk": 16,
+   "defense": 8,
+   "agi": 2,
+   "xp": 16,
+   "gold": 12,
+   "color": "#c9c6d2",
+   "born": "none",
+   "element": "earth"
+  },
+  {
+   "id": "deep_hound",
+   "name": "Deep Hound",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 60,
+   "max_gen": 900,
+   "hp": 74,
+   "atk": 27,
+   "defense": 4,
+   "agi": 9,
+   "xp": 24,
+   "gold": 18,
+   "color": "#4c4f72",
+   "born": "none",
+   "element": "shadow",
+   "swarm": true
+  },
+  {
+   "id": "ember_salamander",
+   "name": "Ember Salamander",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 60,
+   "max_gen": 900,
+   "hp": 86,
+   "atk": 28,
+   "defense": 6,
+   "agi": 5,
+   "xp": 25,
+   "gold": 22,
+   "color": "#ff7a2a",
+   "born": "none",
+   "element": "fire",
+   "inflicts": [
+    {
+     "id": "burn",
+     "chance": 0.25,
+     "turns": 2,
+     "potency": 0.2
+    }
+   ]
+  },
+  {
+   "id": "blind_wyrm",
+   "name": "Blind Wyrm",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 100,
+   "max_gen": 1100,
+   "hp": 240,
+   "atk": 34,
+   "defense": 10,
+   "agi": 3,
+   "xp": 60,
+   "gold": 80,
+   "color": "#c2ae9f",
+   "born": "none",
+   "element": "earth",
+   "giant": true
   }
  ]
 }
