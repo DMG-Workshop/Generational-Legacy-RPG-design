@@ -1161,16 +1161,22 @@ static func tick(sb: GameSandbox) -> bool:
 	var reach := float(cfg("mines")["contact_range"])
 	for a in sb.denizens:
 		if Vector2(float(a["x"]), float(a["z"])).distance_to(me) <= reach:
-			var fight := d.start_encounter([str(a["id"])], "", 1.0, [int(a["level"])])
-			if fight == null:
-				return false
-			d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
-			sb.denizens.erase(a)
-			sb.fight_foes = [a]
-			var names: Array = fight.enemies.map(func(e): return str(e["name"]))
-			sb.log.append({"kind": "fight", "text": text("fight", {"foes": GameMessages.text("life", "list_comma").join(names), "h": d.heir.name})})
-			return true
+			return begin(sb, a)
 	return false
+
+
+## Begins the fight with a cave creature.
+static func begin(sb: GameSandbox, a: Dictionary) -> bool:
+	var d := sb.d
+	var fight := d.start_encounter([str(a["id"])], "", 1.0, [int(a["level"])])
+	if fight == null:
+		return false
+	d.mark_map_fight()   # a fight on the map: its own years (GameDynasty.map_fight)
+	sb.denizens.erase(a)
+	sb.fight_foes = [a]
+	var names: Array = fight.enemies.map(func(e): return str(e["name"]))
+	sb.log.append({"kind": "fight", "text": text("fight", {"foes": GameMessages.text("life", "list_comma").join(names), "h": d.heir.name})})
+	return true
 
 
 ## After a fight in the mine: a win kills the creature for good (`k:<key>`); a flight or loss puts it back.

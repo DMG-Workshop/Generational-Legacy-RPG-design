@@ -824,7 +824,6 @@ func _realm_tick() -> void:
 func _realm_contact() -> bool:
 	if GameCreative.peaceful(d):
 		return false   # a creative house founded peaceful is never set on
-	var realm := realm_here()
 	var me := heir_point()
 	var first := -1
 	for i in denizens.size():
@@ -832,8 +831,15 @@ func _realm_contact() -> bool:
 		if str(a["mode"]) == "chase" and Vector2(float(a["x"]), float(a["z"])).distance_to(me) <= float(GameRealmLife.setting("contact_range")):
 			first = i
 			break
-	if first < 0:
+	return first >= 0 and begin_realm_fight(first)
+
+
+## Begins the fight with one of the realm floor's creatures, whatever it was doing.
+func begin_realm_fight(first: int) -> bool:
+	if first < 0 or first >= denizens.size():
 		return false
+	var realm := realm_here()
+	var me := heir_point()
 	var ids: Array = []
 	var gone: Array = []
 	var levels: Array = []
@@ -942,9 +948,24 @@ func _cross_ice(to: Vector2i, tiles: int) -> void:
 	refresh()
 
 
+## Coming in to a notice board is reading it: the clerk is spoken to at once, and the screen opens the board.
+func _read_board(r: Dictionary) -> Dictionary:
+	if not bool(r["ok"]) or space == "world":
+		return r
+	for p in GamePeople.in_space(space):
+		if str(p["open"]) == "board":
+			var t := GamePeople.talk(d, space, p)
+			log.append({"kind": "talk", "text": str(t["text"])})
+			return t
+	return r
+
+
 ## The Use action: out by the entrance of an interior; on the open world, in by a door, else what the room the heir stands in
 ## lets them do (a bedroom the family built: rest). {ok, text}.
 func use() -> Dictionary:
+	var by := GameAttack.beside(self) if space != "world" else {}
+	if not by.is_empty():   # a hostile creature at arm's length, in a dungeon, a cave, a realm or the underworld
+		return attack(by)
 	if GameUnderworld.here(self):
 		return GameUnderworld.use(self)
 	if GameUnderworld.at_gateway(self):   # the cell where the mine broke through
@@ -996,7 +1017,7 @@ func use() -> Dictionary:
 	if not foe.is_empty():   # a hostile creature at arm's length comes before any door
 		return attack(foe)
 	if door_here() != "":
-		return enter()
+		return _read_board(enter())
 	if GameUnderworld.at_head(self):
 		return GameUnderworld.enter(self, "shaft")   # a mine that has broken through: all the way down (Dig goes into the mine)
 	if storey() == 0 and not GameDelve.entrance_at(d, heir.x, heir.y).is_empty():
@@ -1109,9 +1130,10 @@ func _sign_nearer(stall: Dictionary) -> bool:
 ## `name_reach` tiles (sandbox.json). Pure: nothing changes and no die is drawn.
 func name_at(fx: float, fz: float) -> Dictionary:
 	if GameUnderworld.here(self):
-		return GameUnderMount.name_at(self, fx, fz)
+		var mount := GameUnderMount.name_at(self, fx, fz)
+		return mount if str(mount.get("kind", "")) == "heir" else GameAttack.name_below(self, fx, fz)
 	if space != "world":
-		return {}
+		return GameAttack.name_below(self, fx, fz)
 	var reach := float(setting("name_reach"))
 	var here := Vector2(fx, fz)
 	var found := {"best": {}, "dist": reach + 1.0}   # (a lambda changes what it is handed, not the variables around it)
@@ -1191,6 +1213,8 @@ func thing_actions(named: Dictionary) -> Array:
 		out.append({"id": str(id), "label": _text("act_" + str(id))})
 	if kind in ["creature", "beast"] and not named.has("site") and GameMount.tameable(str(named.get("id", ""))):
 		out.push_front({"id": "tame", "label": GameMount.text("tame")})
+	if kind == "beast" and GameAttack.can(named):   # (one of the underworld's that hunts can be fought as well)
+		out.push_front({"id": "attack", "label": _text("act_attack")})
 	if kind == "heir" and GameFieldSpells.any(d):
 		out.append({"id": "cast", "label": GameFieldSpells.text("act_cast")})
 	if bool(named.get("below", false)):
@@ -1403,6 +1427,7 @@ func step(ticks: int = 1) -> void:
 				GameUnderLife.tick(self)
 			else:
 				_dungeon_tick()
+			GameAttack.tick(self)   # (what the heir is going after, below)
 			_walk_floor()
 			continue   # the open world is outside: its creatures and companions wait
 		check_footing()
@@ -2344,8 +2369,14 @@ func _dungeon_contact() -> bool:
 		if str(a["mode"]) == "chase" and Vector2(float(a["x"]), float(a["z"])).distance_to(me) <= float(setting("contact_range")):
 			first = i
 			break
-	if first < 0:
+	return first >= 0 and begin_dungeon_fight(first)
+
+
+## Begins the fight with one of the dungeon's creatures, whatever it was doing.
+func begin_dungeon_fight(first: int) -> bool:
+	if first < 0 or first >= denizens.size():
 		return false
+	var me := heir_point()
 	var place := GameDungeons.place_of(space)
 	var lead: Dictionary = denizens[first]
 	var gone: Array = []
