@@ -68,7 +68,7 @@ static func context(d: GameDynasty, sb: GameSandbox) -> Dictionary:
 		return ctx
 	if sb.space != "world":
 		ctx["indoors"] = true
-		ctx["dungeon"] = GameDungeons.is_dungeon(sb.space)
+		ctx["dungeon"] = GameDungeons.is_dungeon(sb.space) or GameUnderworld.here(sb)
 		return ctx
 	var t := GameWorldGen.tile(d, sb.heir.x, sb.heir.y)
 	ctx["biome"] = str(t["biome"])

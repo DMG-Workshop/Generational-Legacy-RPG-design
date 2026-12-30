@@ -325,6 +325,21 @@ const LOOK_SHOTS := [
 	["world_25d_dungeon_halls", DESKTOP, false, "oldsave:world25d_dungeon:deepstone_halls:11,-1:all,open"],
 	["world_25d_mine", DESKTOP, false, "world25d_mine:0"],
 	["world_25d_mine_deep", DESKTOP, false, "world25d_mine:2"],
+	["under_camp_25d", DESKTOP, false, "world25d_under:camp_keeper"],
+	["under_camp", DESKTOP, false, "under:camp_keeper"],
+	["under_hold_25d", DESKTOP, false, "world25d_under:hold_warden"],
+	["under_hold", DESKTOP, false, "under:hold_warden"],
+	["under_fungus_25d", DESKTOP, false, "world25d_under:fungus"],
+	["under_shore_25d", DESKTOP, false, "world25d_under:shore"],
+	["under_ember_25d", DESKTOP, false, "world25d_under:ember"],
+	["under_crystal_25d", DESKTOP, false, "world25d_under:crystal"],
+	["under_halls_25d", DESKTOP, false, "world25d_under:shaft"],
+	["under_ruin_25d", DESKTOP, false, "world25d_under:ruin"],
+	["under_root_25d", DESKTOP, false, "world25d_under:wyrm_hoard"],
+	["under_root", DESKTOP, false, "under:wyrm_hoard"],
+	["under_fungus", DESKTOP, false, "under:fungus"],
+	["under_map", DESKTOP, false, "under:hold_trader:map"],
+	["under_folk", DESKTOP, false, "world25d_under:hold_trader:folk"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -876,6 +891,9 @@ func _screen(what: String) -> void:
 		return
 	if what.begins_with("cave:") or what.begins_with("world25d_cave:"):   # (look-only) a cave behind a mouth, from above or in 2.5D
 		await _cave(int(what.get_slice(":", 1)))
+		return
+	if what.begins_with("under:") or what.begins_with("world25d_under:"):   # the underworld: `under:<a land's id, or a way's, a landmark's or somebody's>[:map or folk]`
+		await _under(what.trim_prefix("world25d_"))
 		return
 	if what.begins_with("world25d_mine:"):   # (look-only) a mine in 2.5D: `world25d_mine:<levels down>`, tunnels cut east from the way down
 		await _mine(int(what.get_slice(":", 1)))
@@ -2324,6 +2342,64 @@ func _cave(n: int) -> void:
 	scr._refresh_panes()   # (they follow a timer, stopped here)
 	scr.queue_redraw()
 	await _frames(2)
+	scr.overlay.queue_redraw()
+	await _frames(2)
+
+
+## The underworld (`under:<id>[:map | folk | walk]`): the heir in the middle of the first cavern of a land, or a step south of a way, a landmark or
+## somebody; with the map open, or what is said there, the ground of the band walked over before (`map`).
+func _under(what: String) -> void:
+	d.gen = 60
+	d.world.visit("hearthmere")
+	d.heir.gold = 900
+	app.show_sandbox()
+	await _frames(3)
+	var scr: Control = app.current
+	scr.set_process(false)
+	d.world_seconds = 0.0
+	d.clock_carry = 0.0
+	scr.sb.creatures.clear()
+	var id := what.get_slice(":", 1)
+	for band in GameUnderLand.bands():
+		var lay := GameUnderLand.layout(d.seed_value, str(band))
+		var at := GameWorldGen.NOWHERE
+		for sp in lay["spots"]:
+			if str(sp["id"]) == id:
+				at = sp["at"] + Vector2i(1, 2)
+		for c in lay["caverns"]:
+			if at == GameWorldGen.NOWHERE and str(c["land"]) == id:
+				at = Vector2i(c["c"])
+		if at == GameWorldGen.NOWHERE:
+			continue
+		if what.ends_with(":map"):
+			for c in lay["caverns"]:
+				if int(c["i"]) % 5 != 4:
+					GameUnderworld.set_down(scr.sb, str(band), Vector2i(c["c"]))
+			for sp in lay["spots"]:
+				if str(sp["kind"]) == "mark" and GameUnderworld.found(d, "c:%s:%d" % [band, int(sp["cavern"])]):
+					GameUnderworld.find(d, "m:" + str(sp["id"]))
+		GameUnderworld.set_down(scr.sb, str(band), at)
+		for r in range(0, 8):   # (the nearest ground to stand on)
+			var stand := GameWorldGen.NOWHERE
+			for dz in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					if stand == GameWorldGen.NOWHERE and GameUnderLand.walkable(str(scr.sb.interior.get(GameInterior.key(at.x + dx, at.y + dz), ""))) and GameInterior.passable(scr.sb.interior, at.x + dx, at.y + dz):
+						stand = at + Vector2i(dx, dz)
+			if stand != GameWorldGen.NOWHERE:
+				GameUnderworld.set_down(scr.sb, str(band), stand)
+				break
+		break
+	scr._warm_figures()
+	scr.cam = Vector2.ZERO
+	scr._process(0.0)
+	scr._refresh_panes()
+	if what.ends_with(":map"):
+		scr._open_world_map()
+	elif what.ends_with(":folk"):
+		scr._open_under(id)
+	scr._refresh_status()
+	scr.queue_redraw()
+	await _frames(4)
 	scr.overlay.queue_redraw()
 	await _frames(2)
 

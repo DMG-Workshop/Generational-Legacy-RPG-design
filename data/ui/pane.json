@@ -12,6 +12,14 @@
     "padding": 10
   },
   "sizes": {
+    "under_map_panel": [
+      780,
+      600
+    ],
+    "under_panel": [
+      560,
+      560
+    ],
     "lesson_panel": [860, 440],
     "spell_panel": [680, 540],
     "room_panel": [720, 480],
@@ -88,6 +96,18 @@
     "close_text": "#e8e4f0"
   },
   "places": {
+    "under_map_panel": [
+      "left",
+      "top",
+      250,
+      64
+    ],
+    "under_panel": [
+      "left",
+      "top",
+      360,
+      64
+    ],
     "status_pane": [
       "left",
       "top",

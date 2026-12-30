@@ -92,6 +92,9 @@ func bounds_for(key: String, cells: Dictionary) -> Rect2:
 	if key == "world":
 		_bounds = Rect2(GameWorldGen.bounds())
 		return _bounds
+	if GameUnderworld.is_under(key):   # (its cells are only the ground round the heir)
+		_bounds = Rect2(Vector2.ZERO, Vector2(GameUnderLand.size(GameUnderLand.band_of(key))))
+		return _bounds
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for k in cells:
