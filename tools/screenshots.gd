@@ -2,10 +2,11 @@
 ## ones kept in tests/screenshots so a change to a screen or to the art is seen in review.
 ##
 ## Needs a window, so under a virtual display (software rendering is enough):
-##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy -s res://tools/screenshots.gd -- [mode=check|update|render] [dir=tests/screenshots] [out=/tmp/shots] [only=name,name]
+##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy -s res://tools/screenshots.gd -- [mode=check|update|render] [dir=tests/screenshots] [out=/tmp/shots] [part=1/3] [only=name,name]
 ##   mode=render  just draw the screens into `out`
 ##   mode=check   draw them into `out`, compare each with `dir`/<name>.png and exit 1 on any that differ, any
 ##                with no stored image and any stored image no screen draws (differences go to out/diff)
+##   part=1/3     only the first stretch of the screens (2/3 and 3/3 are the rest: PART_STARTS): CI draws them side by side
 ##   mode=update  draw them into `dir`: the new stored images (commit them with the change that moved them)
 ##   mode=store   draw the store's pictures (STORE_SHOTS: a few screens at 1920x1080, and the phone layout at
 ##                2532x1170) into `out` (default build/store). The virtual display must be at least that big:
@@ -167,6 +168,10 @@ const SHOTS := [
 	["under_root_25d", DESKTOP, false, "world25d_under:wyrm_hoard"],
 	["under_map", DESKTOP, false, "under:hold_trader:map"],
 ]
+
+## The screens CI draws side by side (`part=`): each part is one stretch of SHOTS from the screen named here to the next part's. Named, and not dealt out by
+## count: a few pictures show what the one before left behind (what a town or the ground keeps between two worlds), so a screen must keep its neighbour when others are added.
+const PART_STARTS := ["title", "settlement_25d", "world_map_crown_25d"]
 
 ## Look-only extras (never compared, never stored): the world map with a town's card up, and the town with a map pin set, whose minimap
 ## shows the arrow. Made only when named in `only=`.
@@ -426,6 +431,11 @@ func _run() -> void:
 	var out := _arg("out", "build/store" if mode == "store" else "/tmp/shots")
 	var only := _arg("only", "")
 	var names: Array = Array(only.split(",", false))
+	var part := part_of(_arg("part", "1/1"))
+	if part == Vector2i.ZERO or part.y not in [1, PART_STARTS.size()]:
+		print("part= must be like 1/%d: which of the parts of PART_STARTS." % PART_STARTS.size())
+		quit(2)
+		return
 	if DisplayServer.get_name() == "headless":
 		print("This needs a window: run it under a virtual display (see the top of tools/screenshots.gd).")
 		quit(2)
@@ -452,6 +462,8 @@ func _run() -> void:
 			return
 		if not names.is_empty() and shot[0] not in names:
 			continue
+		if part.y > 1 and part_with(shot[0]) != part.x:
+			continue
 		var img := await _shoot(shot)
 		if img == null:
 			print("FAILED to draw %s" % shot[0])
@@ -466,6 +478,25 @@ func _run() -> void:
 		quit(0)
 		return
 	quit(_check(dir, out, made, not names.is_empty()))
+
+
+## "2/3" as (2, 3); (0, 0) for anything that is not one of so many parts.
+static func part_of(words: String) -> Vector2i:
+	var p := words.split("/")
+	if p.size() != 2 or not p[0].is_valid_int() or not p[1].is_valid_int() or int(p[1]) < 1 or int(p[0]) < 1 or int(p[0]) > int(p[1]):
+		return Vector2i.ZERO
+	return Vector2i(int(p[0]), int(p[1]))
+
+
+## The part a screen of SHOTS is in, from 1; 0 for any other.
+static func part_with(name: String) -> int:
+	var at := 0
+	for s in SHOTS:
+		if s[0] in PART_STARTS:
+			at += 1
+		if s[0] == name:
+			return at
+	return 0
 
 
 ## Compares what was drawn in `out` with `dir`. Returns the exit code.
@@ -502,6 +533,7 @@ func _check(dir: String, out: String, made: Array, partial: bool) -> int:
 func _shoot(shot: Array) -> Image:
 	UiSettings.force_mobile = 1 if shot[2] else 0
 	UiSettings.force_touch = 1 if shot[2] else 0
+	UiSettings.store("round_hint", shot[0] != "battle_town")   # (a party battle's tip is told once on a device: in this one picture, whatever is drawn before it)
 	root.size = shot[1]
 	if app != null:
 		app.queue_free()

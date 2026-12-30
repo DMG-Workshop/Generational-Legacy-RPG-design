@@ -50,6 +50,8 @@ var made_ms := 0.0              # the longest a block has taken to make (tests)
 var _mat: ShaderMaterial
 var _shown_once := false
 
+const TIE := 0.002   # tiles (as World3DView.TIE)
+
 
 ## World3DView.set_room's builder: {node (this), solids, faces}.
 static func build(v, id: String, grid: Dictionary) -> Dictionary:
@@ -272,6 +274,9 @@ func _card(st: SurfaceTool, t: Vector2i, pic: String, own: Color, to: Vector2i, 
 	var right := Vector3(toward.z, 0.0, -toward.x) * size.x * 0.5
 	if back:
 		mid -= toward * 0.62
+	# Things side by side across the view stand in one plane: a hair apart along the camera's sight (so none moves on the screen), and the same one is over the
+	# other every time, whatever was made first.
+	mid += (view.camera as Camera3D).basis.z * TIE * float(posmod(t.x, 8))
 	var up := Vector3(0.0, size.y, 0.0)
 	_quad(st, [mid - right + up, mid + right + up, mid + right, mid - right], UnderArt.uv(pic), all, 1.0)
 

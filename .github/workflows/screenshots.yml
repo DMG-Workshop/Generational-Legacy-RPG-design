@@ -28,9 +28,15 @@ concurrency:
 
 jobs:
   check:
-    name: Screens as stored
+    name: Screens as stored (${{ matrix.part }} of 3)
     if: ${{ !inputs.update }}
     runs-on: ubuntu-latest
+    # Drawn in three parts side by side: together they came to take up to twenty minutes on a slow machine. The parts
+    # are the tool's (PART_STARTS in tools/screenshots.gd), so a new screen is always in one of them.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     timeout-minutes: 20
     permissions:
       contents: read
@@ -45,7 +51,7 @@ jobs:
         run: |
           set -o pipefail
           xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy \
-            -s res://tools/screenshots.gd -- mode=check dir=tests/screenshots out=shots 2>&1 | tee screenshots.log
+            -s res://tools/screenshots.gd -- mode=check part=${{ matrix.part }}/3 dir=tests/screenshots out=shots 2>&1 | tee screenshots.log
           if grep -q 'SCRIPT ERROR' screenshots.log; then
             echo "::error::The screenshot tool printed a script error."
             exit 1
@@ -54,7 +60,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: |
             shots
             screenshots.log
@@ -64,7 +70,7 @@ jobs:
     name: Make the stored screens again
     if: ${{ inputs.update }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:

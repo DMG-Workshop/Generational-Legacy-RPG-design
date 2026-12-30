@@ -29,6 +29,7 @@ func _init() -> void:
 func _run() -> void:
 	test_compare()
 	test_stored_images()
+	test_parts()
 	test_old_save_screens()
 	test_aims()
 	print("%d checks, %d failures" % [checks, fails])
@@ -118,6 +119,25 @@ func test_stored_images() -> void:
 			for x in range(0, img.get_width(), 7):
 				colors[img.get_pixel(x, y).to_html()] = true
 		ok(colors.size() > 12, "'%s' is a real screen, not a blank one (%d colours sampled)" % [n, colors.size()])
+
+
+## CI draws the screens in parts side by side: every part the workflow asks for is one of all there are, so no screen is left undrawn.
+func test_parts() -> void:
+	var flow := FileAccess.get_file_as_string("res://.github/workflows/screenshots.yml")
+	var found := RegEx.create_from_string("part: \\[([0-9, ]+)\\]").search(flow)
+	var parts: Array = Array(found.get_string(1).split(",")).map(func(p): return int(p)) if found != null else []
+	ok(parts.size() > 0 and parts == range(1, parts.size() + 1) and flow.contains("part=${{ matrix.part }}/%d " % parts.size()), "the workflow draws part 1 to the last of them: %s" % str(parts))
+	var starts: Array = (Tool as Script).get_script_constant_map()["PART_STARTS"]
+	var shots: Array = (Tool as Script).get_script_constant_map()["SHOTS"]
+	var sizes := {}
+	for s in shots:
+		var k: int = Tool.part_with(s[0])
+		sizes[k] = int(sizes.get(k, 0)) + 1
+	ok(parts.size() == starts.size() and sizes.keys() == parts and starts[0] == shots[0][0], "every screen is in one of the parts, in order: %s" % str(sizes))
+	ok(sizes.values().max() <= shots.size() / 2, "and no part has more than half of them (move a name of PART_STARTS): %s" % str(sizes))
+	ok(Tool.part_of("2/3") == Vector2i(2, 3) and Tool.part_of("1/1") == Vector2i(1, 1), "a part is which of how many")
+	for bad in ["", "3", "0/3", "4/3", "1/0", "a/b", "1/2/3"]:
+		ok(Tool.part_of(bad) == Vector2i.ZERO, "'%s' is no part" % bad)
 
 
 ## The screens of the stored set that are an old save's are named so (and only they are): a new game's world is what the rest show.
