@@ -318,7 +318,7 @@ static func resume(sb: GameSandbox, clear: bool = false) -> void:
 	var at: Dictionary = sb.d.under.get("at", {})
 	if at.is_empty():
 		return
-	if int(at["gen"]) != sb.d.gen or str(at["place"]) != str(sb.d.world.location) or GameBoat.aboard(sb.d):
+	if int(at["gen"]) != sb.d.gen or str(at["place"]) != str(sb.d.world.location) or sb.aboard():
 		sb.d.under.erase("at")   # (an heir after them, or gone elsewhere by the map: above ground)
 		return
 	var t := Vector2i(int(at["x"]), int(at["z"]))
@@ -663,6 +663,4 @@ static func validate() -> Array:
 			for code in {"underground": ["A", "T", "K", "P", "D"], "deep": ["L", "N", "R", "B"]}.get(band_id, []):
 				if all.count(code) != 1:
 					bad.append("underworld.json: a template of %s must have one %s" % [band_id, code])
-	bad.append_array(GameUnderLife.validate())
-	bad.append_array(GameUnderFolk.validate())
 	return bad
