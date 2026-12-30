@@ -111,6 +111,9 @@ func _test_every_item_obtainable() -> void:
 	found[str(fair["settings"]["prize_item"])] = "festival prize"   # the garland of who comes first (festival.json)
 	for id in fair["settings"]["wares"]:
 		found[str(id)] = "festival stall"
+	for w in GameUnderLand.data()["trade"]["hold"]["wares"]:
+		if w.has("item"):
+			found[str(w["item"])] = "Stillglass"   # what the glassblowers of the second hold sell (under_hold.json)
 	for id in GameData.items:
 		_check(found.has(id) or GameSubclass.calling_of(str(id)) != "" or GameDungeonLoot.is_unique_found_somewhere(str(id)), "%s can be obtained (shop, quest, event, a calling's work or a dungeon)" % id)
 	# The Crown of Whispers comes from Lady Orsenne's table; a second one is sold on, not stacked.
