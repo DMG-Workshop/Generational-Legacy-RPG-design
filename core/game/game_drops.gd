@@ -86,6 +86,21 @@ static func scatter(d: GameDynasty, spots: Array, walkable: Callable = Callable(
 	return made
 
 
+## Leaves one thing (`drop`: its kind and what it is) on the ground by `at`, for as long as any loot lies. Whether it was left.
+static func leave(d: GameDynasty, drop: Dictionary, at: Vector2, walkable: Callable = Callable()) -> bool:
+	if d.state != "life" or d.drops.size() >= int(setting("max_drops")):
+		return false
+	var taken := {}
+	for p in d.drops:
+		taken[_tile_key(Vector2i(floori(float(p["x"])), floori(float(p["z"]))))] = true
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([d.seed_value, "left", floori(at.x), floori(at.y)])
+	var t := _spot(r, [at], 0, taken, walkable)
+	var uid := _next_uid(d)
+	d.drops.append(drop.merged({"uid": uid, "gid": uid, "x": float(t.x) + 0.5, "z": float(t.y) + 0.5, "until": d.world_seconds + float(setting("ttl_seconds")), "sick": []}))
+	return true
+
+
 ## The search of the bodies played on a copy of the dynasty (every die as the real search draws it, the pack's weight left to the
 ## pickup): what it gained as {gold, potions, items, mats, ess, eggs, sick, rng_state, foe_names}.
 static func _search_copy(d: GameDynasty) -> Dictionary:
