@@ -164,8 +164,9 @@ static func clear_ground(d: GameDynasty, place: String, rmin: int, rmax: int) ->
 					break
 			if not near_door and not (t in mast) and not no.has(t) and _tile_ok(d, t.x, t.y):
 				cands.append(t)
-	cands.sort_custom(func(p, q): return _h([d.seed_value, "town_life", place, p.x, p.y]) < _h([d.seed_value, "town_life", place, q.x, q.y]))
-	return cands
+	var keyed: Array = cands.map(func(t: Vector2i) -> Array: return [_h([d.seed_value, "town_life", place, t.x, t.y]), t])   # (each hashed once, not at every comparison)
+	keyed.sort_custom(func(p, q): return p[0] < q[0])
+	return keyed.map(func(p: Array) -> Vector2i: return p[1])
 
 
 ## Where a town keeps its feast fire and its market stalls: {fire: Vector2i, stalls: [Vector2i]}, ordinary ground in the ring `ring_min` to `ring_max` tiles

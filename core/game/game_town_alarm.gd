@@ -115,10 +115,11 @@ static func gives_way(sb: GameSandbox) -> bool:
 static func tick(sb: GameSandbox) -> void:
 	var d := sb.d
 	var on := stirred(d)
-	if sb.creatures.is_empty() and not on:
+	var raid := raided_feast(sb)
+	if sb.creatures.is_empty() and not on and raid == "":
 		return
 	var wild := sb.creatures.filter(minds)
-	if wild.is_empty() and not on:
+	if wild.is_empty() and not on and raid == "":
 		return
 	var town := town_near(sb)
 	if town.is_empty():
@@ -126,13 +127,18 @@ static func tick(sb: GameSandbox) -> void:
 			return
 		town = d.town_alarm["town"]
 	var aside := gives_way(sb)
-	if aside and not on:
+	if aside and not on and raid == "":
 		return
-	var c := {"sb": sb, "d": d, "town": town, "wild": {}, "shut": GameWalls.shut_now(d), "cells": int(_g("search_cells")), "at": d.world_seconds, "aside": aside}
+	var c := {"raid": raid, "sb": sb, "d": d, "town": town, "wild": {}, "shut": GameWalls.shut_now(d), "cells": int(_g("search_cells")), "at": d.world_seconds, "aside": aside}
 	for a in wild:
 		c["wild"][int(a["uid"])] = a
 	if sb.tick % int(data()["look_ticks"]) == 0 and not aside and not wild.is_empty():
 		_look(c)
+	if raid != "" and sb.tick % int(data()["look_ticks"]) == 0 and str(town["id"]) == raid:   # (a host at the gate: the festival is over until it has gone)
+		var foe := {"id": GameWatch.band(d, str(GameWatch.threat(d).get("foe", "bandits")), 1)[0], "uid": -1}
+		for w in _roster(c):
+			if w.has("home") and w.has("feast") and not w.has("alarm"):
+				_frighten(c, w, foe)
 	if not stirred(d):
 		return
 	c["al"] = d.town_alarm
@@ -146,6 +152,14 @@ static func tick(sb: GameSandbox) -> void:
 			_guard(c, w)
 		else:
 			_folk(c, w)
+
+
+## The town keeping its festival before whose gate a host of the house's enemies now stands (GameTownGuard), or "".
+static func raided_feast(sb: GameSandbox) -> String:
+	if not sb.standoff.has("town") or str(sb.standoff["phase"]) == "posts":
+		return ""
+	var town := str(sb.standoff["town"])
+	return town if GameFestivalWalk.today(sb.d, town) else ""
 
 
 static func _at(w: Dictionary) -> Vector2:
@@ -621,7 +635,14 @@ static func _frighten(c: Dictionary, w: Dictionary, a: Dictionary) -> void:
 
 ## Whether the far end of somebody's way is a door they can use: where they work, not a field or a street.
 static func _works_in(r: Dictionary) -> bool:
+	if _looped(r):   # (a festival day ends at their own door too)
+		return true
 	return str(r["trip"]["work"]) not in ["", "field", "patrol"]
+
+
+## Whether their way is a festival day's: from their own door round to it again (GameFestivalWalk).
+static func _looped(r: Dictionary) -> bool:
+	return str(r["trip"]["work"]) == GameFestivalWalk.WORK
 
 
 ## Which way they run: -1 home, 1 to the door they work behind. The nearer, unless the creature is that way.
@@ -658,6 +679,8 @@ static func _put(r: Dictionary, s: float) -> void:
 
 ## Whether a creature is still about: not yet done with by the guards, or near where somebody is or where the hour would have them go.
 static func _danger(c: Dictionary, r: Dictionary) -> bool:
+	if str(c["raid"]) != "" and str(r["w"].get("place", "")) == str(c["raid"]):
+		return true
 	if (c["wild"] as Dictionary).is_empty():
 		return false
 	var e := GameVillagers._at(r["trip"]["path"], float(GameVillagers.along(r["trip"], GameDay.hour(c["d"]))["s"]), true)
@@ -698,7 +721,10 @@ static func _folk(c: Dictionary, r: Dictionary) -> void:
 
 ## On along their own way to where the hour has them, out of doors or in at either end; then they are the hour's again.
 static func _rejoin(c: Dictionary, r: Dictionary, step: float) -> void:
-	var goal := float(GameVillagers.along(r["trip"], GameDay.hour(c["d"]))["s"])
+	var on := GameVillagers.along(r["trip"], GameDay.hour(c["d"]))
+	var goal := float(on["s"])
+	if _looped(r) and not bool(on["out"]) and (goal <= 0.0 or goal >= float(r["trip"]["length"])):   # (home by the nearer end, whichever the day left them at)
+		goal = 0.0 if float(r["s"]) < float(r["trip"]["length"]) * 0.5 else float(r["trip"]["length"])
 	var to := move_toward(float(r["s"]), goal, step)
 	if to == goal:
 		c["al"]["who"].erase(r["id"])
@@ -817,6 +843,7 @@ static func _drawn(w: Dictionary, r: Dictionary) -> Dictionary:
 	w["z"] = r["z"]
 	w["dx"] = r["dx"]
 	w["alarm"] = r["state"]
+	w.erase("act")
 	return w
 
 
@@ -837,7 +864,7 @@ static func at_home(d: GameDynasty, b: Dictionary, i: int) -> int:
 		return -1
 	var all := GameVillagers.residents(b)
 	var r: Dictionary = who.get(str(all[i]["id"]), {}) if i < all.size() else {}
-	return -1 if r.is_empty() else (1 if r["state"] == "in" and float(r["s"]) <= 0.0 else 0)
+	return -1 if r.is_empty() else (1 if r["state"] == "in" and (float(r["s"]) <= 0.0 or (_looped(r) and float(r["s"]) >= float(r["trip"]["length"]))) else 0)
 
 
 static func busy(d: GameDynasty, id: String) -> bool:
