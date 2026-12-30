@@ -445,6 +445,8 @@ static func dress(d: GameDynasty, foe: Dictionary, one: Dictionary) -> void:
 	foe["champion"] = str(one["legend"]) if rank == "minor" else rank
 	var all: Array = data()["lesser"]["patterns"]
 	var pats: Array = minor(str(one["legend"]))["patterns"] if rank == "minor" else [all[int(one["roll"]) % all.size()]]
+	if GameVariety.own_row(foe):
+		pats = []
 	for i in pats.size():
 		GameVariety.add_pattern(d, foe, str(pats[i]), GameVariety.keyed(d.seed_value, "champion", [str(one["key"]), i]))
 	GameVariety.dress_boss(d, foe)

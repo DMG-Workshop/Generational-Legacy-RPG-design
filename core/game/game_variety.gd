@@ -83,6 +83,7 @@ static func dress(d: GameDynasty, foes: Array, keys: Array) -> void:
 				elite_given = true
 		if not bool(foe.get("fearful", false)):
 			_pattern_for(d, foe, keyed(seed_value, "pattern", [key, str(foe["id"])]))
+			GameSignature.teach(d, foe, key)
 
 
 static func _pick_mod(r: RandomNumberGenerator) -> String:
@@ -163,8 +164,9 @@ static func kin(d: GameDynasty, creature_id: String, level: int) -> Dictionary:
 
 ## A legend's phases: its servants are made now (the dynasty's numbers are at hand), kept until the phase comes.
 static func dress_boss(d: GameDynasty, foe: Dictionary) -> void:
-	for p in boss(str(foe["id"])).get("patterns", []) if bool(foe.get("boss", false)) else []:   # those it fights with from the first blow
+	for p in boss(str(foe["id"])).get("patterns", []) if bool(foe.get("boss", false)) or own_row(foe) else []:   # those it fights with from the first blow
 		add_pattern(d, foe, str(p), keyed(d.seed_value, "boss", [str(foe["id"]), str(p)]))
+	GameSignature.teach(d, foe, "great")
 	var phases := phases_of(foe)
 	if phases.is_empty():
 		return
@@ -185,7 +187,12 @@ static func dress_boss(d: GameDynasty, foe: Dictionary) -> void:
 
 ## The phases of a foe: a legend's, or a champion's of the open world (GameWorldLegends).
 static func phases_of(foe: Dictionary) -> Array:
-	return GameWorldLegends.phases(str(foe["champion"])) if foe.has("champion") else boss(str(foe["id"])).get("phases", [])
+	return GameWorldLegends.phases(str(foe["champion"])) if foe.has("champion") and not own_row(foe) else boss(str(foe["id"])).get("phases", [])
+
+
+## A champion that is one of a kind and has a row among the legends (the Blind Wyrm): its patterns, phases and epithet are its own, not its rank's.
+static func own_row(foe: Dictionary) -> bool:
+	return foe.has("champion") and bool(boss(str(foe["id"])).get("champion", false))
 
 
 ## Whether a foe has a title card, phases and a fall of its own: a legend, or a champion.
@@ -221,7 +228,8 @@ static func taken_mult(b: GameBattle, i: int) -> float:
 static func landed(b: GameBattle, i: int, dealt: int) -> void:
 	var e: Dictionary = b.enemies[i]
 	var v := _v(e)
-	if float(v.get("now", 1.0)) > 1.0 and not b.events.is_empty() and str(b.events.back().get("type", "")) == "damage":
+	v["dealt"] = dealt
+	if float(v.get("now", 1.0)) > 1.0 and not v.has("own") and not b.events.is_empty() and str(b.events.back().get("type", "")) == "damage":
 		b.events.back()["heavy"] = true
 	var drain := float(v.get("drain", 0.0))
 	if drain > 0.0 and dealt > 0 and int(e["hp"]) > 0:
@@ -234,8 +242,10 @@ static func landed(b: GameBattle, i: int, dealt: int) -> void:
 ## The foe's blow is done: the heavy multiplier is spent.
 static func end_blow(b: GameBattle, i: int) -> void:
 	var e: Dictionary = b.enemies[i]
-	if e.has("v") and _v(e).has("now"):
+	if e.has("v"):
 		_v(e).erase("now")
+		if not _v(e).has("own"):
+			_v(e).erase("dealt")
 
 
 ## The start of a foe's turn: a legend that has fallen below a phase's share takes it up.
@@ -280,14 +290,28 @@ static func _spawn(b: GameBattle, foe: Dictionary, by: int) -> void:
 
 ## The foe's action is about to be taken. True when this turn was spent on something else (a brace, an answered call); false
 ## when it strikes as usual, and then this blow may be a heavy one (`now`), announced the round before.
+## A move of its own (GameSignature) that was announced comes first; a new one is begun only when no pattern is under way.
 static func act(b: GameBattle, i: int) -> bool:
+	if GameSignature.due(b, i):
+		return GameSignature.resolve(b, i)
+	if _patterns(b, i):
+		return true
+	for st in (_v(b.enemies[i]).get("pt", {}) as Dictionary).values():
+		if int(st["wind_t"]) == b.turn:
+			return false
+	if float(_v(b.enemies[i]).get("now", 1.0)) != 1.0:
+		return false
+	return GameSignature.begin(b, i)
+
+
+static func _patterns(b: GameBattle, i: int) -> bool:
 	var e: Dictionary = b.enemies[i]
 	var v := _v(e)
+	if float(v.get("guard", 1.0)) != 1.0 and int(v.get("guard_t", -1)) < b.turn:
+		v["guard"] = 1.0
 	var pts: Dictionary = v.get("pt", {})
 	if pts.is_empty():
 		return false
-	if float(v.get("guard", 1.0)) != 1.0 and int(v.get("guard_t", -1)) < b.turn:
-		v["guard"] = 1.0
 	var t := b.turn
 	if pts.has("call") and not bool(pts["call"]["done"]):
 		var st: Dictionary = pts["call"]
@@ -406,6 +430,8 @@ static func intro(b: GameBattle) -> Dictionary:
 		return {}
 	var id := str(b.enemies[i]["id"])
 	if b.enemies[i].has("champion"):
+		if own_row(b.enemies[i]):
+			return {"name": str(b.enemies[i]["name"]), "epithet": str(boss(id)["epithet"])}
 		return {"name": str(b.enemies[i]["name"]), "epithet": GameWorldLegends.epithet(str(b.enemies[i]["champion"]))}
 	var name := str(GameCombat.creature_def(id).get("short", b.enemies[i]["name"]))
 	return {"name": name, "epithet": str(boss(id).get("epithet", ""))}
@@ -524,7 +550,7 @@ static func validate() -> Array:
 			if not (dat["patterns"] as Dictionary).has(str(p)):
 				bad.append("elites: assign.%s names the pattern '%s', which is not defined" % [id, p])
 	for id in dat["bosses"]:
-		if not known.has(id) or not bool(known[id].get("boss", false)):
+		if not known.has(id) or not (bool(known[id].get("boss", false)) or bool(dat["bosses"][id].get("champion", false))):
 			bad.append("elites: bosses names '%s', which is no legend" % id)
 			continue
 		var row: Dictionary = dat["bosses"][id]

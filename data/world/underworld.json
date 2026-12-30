@@ -136,7 +136,7 @@
   "down": {"name": "the long drop", "to": "band", "band": "deep", "way": "up"},
   "up": {"name": "the climb out of the Deep", "to": "band", "band": "underground", "way": "down"}
  },
- "boss": {"creature": "blind_wyrm", "name": "The Blind Wyrm", "danger": 1.6, "floor": 44},
+ "boss": {"creature": "blind_wyrm", "name": "The Blind Wyrm", "danger": 1.5, "floor": 44},
  "folk": {
   "hold_warden": {"name": "Warden Brokka", "race": "dwarf", "class": "warrior", "color": "#8a5a3a", "line": "Walk in and welcome. Keep your blade sheathed and your lamp lit.", "errands": ["hold_beasts", "hold_wyrm"]},
   "hold_trader": {"name": "Dagni the Scale", "race": "dwarf", "class": "rogue", "color": "#3f7a6a", "line": "Rare ore for good food. That has always been the bargain.", "does": "trade"},

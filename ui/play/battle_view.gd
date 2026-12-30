@@ -2611,7 +2611,7 @@ func _play_one(ev: Dictionary) -> void:
 		"foes":
 			if strip != null:
 				strip.mark_acting(-2)
-		"wind_up", "guard_up", "summon", "phase":   # the open world's telegraphs, a foe that joins, a legend's phases
+		"wind_up", "guard_up", "summon", "phase", "signature":   # the open world's telegraphs, a foe that joins, a legend's phases
 			BossCard.play(self, ev)
 		"coat":
 			_float_text(hero_node.position + Vector2(30, 70), "blade coated", GamePlague.toxin_color(), 18)
@@ -3285,5 +3285,5 @@ func _stop_hunting() -> void:
 func _next_hunt(kind: String) -> void:
 	if not is_inside_tree() or app.current != self or app.hunt_stopped or GameTactics.auto_hunt_stop(d) != "":
 		return
-	d.start_hunt(kind)
+	d.start_hunt(kind, true)
 	app.show_state()

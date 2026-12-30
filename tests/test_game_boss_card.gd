@@ -48,7 +48,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):
 			only = a.substr(5).split(",")
-	for name in ["legend", "hunt", "join", "victory"]:
+	for name in ["legend", "hunt", "join", "own", "victory"]:
 		if only.is_empty() or name in only:
 			await call("test_" + name)
 	print("boss card tests: %d checks, %d failures" % [checks, fails])
@@ -131,6 +131,43 @@ func test_hunt() -> void:
 	await _start("legend", ["grimfang"], false)
 	ok(_cards(bv.arena).size() == 1, "a hunt-board legend has the card (it only shows, it changes nothing)")
 	ok(not bv.b.variety, "and no phases")
+
+
+## A creature's own move (GameSignature): its name is floated as it is announced and as it comes, and a hunt begun on the life screen has them.
+func test_own() -> void:
+	await _start("hunt", ["wraith"])
+	var b: GameBattle = bv.b
+	b.enemies = [b.enemies[0]]
+	var e: Dictionary = b.enemies[0]
+	e["v"] = {}
+	e["fearful"] = false   # (far below the heir's level: such a one has no move of its own)
+	GameSignature.teach(d, e, "t")
+	e["hp"] = 100000
+	e["max_hp"] = 100000
+	d.heir.hp = 100000
+	var shown := 0
+	for r in 6:
+		bv._do(func(): b.attack(0))
+		for k in 60:
+			await create_timer(0.05).timeout
+			if "Drink the Warmth" in _labels(bv):
+				shown += 1
+				if OS.has_environment("SHOT") and shown == 6:
+					root.get_texture().get_image().save_png(OS.get_environment("SHOT"))
+			if not bv.busy:
+				break
+		if shown > 0 and b.log.any(func(l): return str(l).contains("drinks the warmth")):
+			break
+	ok(shown > 0, "the name of the move is on the screen")
+	ok(b.log.any(func(l): return str(l).contains("Hit it hard to stop it")), "and what answers it in the log")
+	d.battle = null
+	app.show_state()
+	await _frames(3)
+	app.current._hunt("hunt")
+	await _frames(3)
+	ok(d.battle != null and d.battle.variety and d.battle.enemies.any(func(x): return x["v"].has("sig")), "a hunt begun on the screen has the creatures' own moves")
+	bv = app.current
+	await _idle()
 
 
 ## A foe that calls for help: its figure and its taps appear when the event plays.

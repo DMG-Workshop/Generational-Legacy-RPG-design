@@ -684,7 +684,8 @@ func battle_round() -> GameRound:
 
 
 ## Starts a hunt battle. kind: "hunt" or "hunt_hard".
-func start_hunt(kind: String) -> GameBattle:
+## `tricks` (a hunt the player starts on a screen, never the autopilot or a replay): the foes have their own moves (GameSignature).
+func start_hunt(kind: String, tricks: bool = false) -> GameBattle:
 	var cfg: Dictionary = GameData.bal("hunt_rewards")[kind]
 	# Each place breeds its own monsters; if none of them roam in this era, anything in the era will do (GameSpawn.hunt_pool).
 	var pool := GameSpawn.hunt_pool(era_gen(), world.here().get("biomes", []))
@@ -705,7 +706,10 @@ func start_hunt(kind: String) -> GameBattle:
 		if elite:
 			foe["name"] = GameMessages.text("life", "elite_name", {"name": foe["name"]})
 		foes.append(foe)
-	return _begin_battle(foes, kind)
+	var fight := _begin_battle(foes, kind)
+	if tricks:
+		GameSignature.dress_hunt(self, fight)
+	return fight
 
 
 ## Starts a fight with particular wild creatures that have caught the heir in the open world (GameSandbox): the hunt's
@@ -782,13 +786,17 @@ func start_champion(creature_id: String, level: int, lair: Dictionary) -> GameBa
 	return fight
 
 
-func start_legend() -> GameBattle:
+## `tricks`: as in start_hunt. The legend has the move that is its own; its phases stay the cunning legends' of the saga.
+func start_legend(tricks: bool = false) -> GameBattle:
 	var boss := available_boss()
 	if boss.is_empty():
 		return null
 	if typeof(saga.get("cunning")) == TYPE_BOOL and saga["cunning"]:   # cunning legends: phases and tells (GameMartial, GameVariety)
 		return start_legend_at(str(boss["id"]), true)
-	return _begin_battle([_make_enemy(boss, 1.0, 1.0, int(boss.get("min_level", 1)))], "legend")
+	var fight := _begin_battle([_make_enemy(boss, 1.0, 1.0, int(boss.get("min_level", 1)))], "legend")
+	if tricks:
+		GameSignature.dress_hunt(self, fight)
+	return fight
 
 
 var battle_kind: String = ""

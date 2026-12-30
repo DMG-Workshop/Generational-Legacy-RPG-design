@@ -24,9 +24,10 @@
 		"coat_end": {"about": "The coating is spent.", "fields": {"item": "string"}},
 		"field": {"about": "An area is fouled (caltrops, a mire).", "fields": {"name": "string", "x": "number", "y": "number", "radius": "number"}},
 		"field_end": {"about": "A fouled area clears.", "fields": {"name": "string"}},
-		"wind_up": {"about": "A foe of the open world telegraphs what it will do on its next turn (variety fights only): pattern is heavy (a heavy blow) or call (it calls for help). The party can answer by defending or covering.", "fields": {"index": "int", "pattern": "string"}},
+		"wind_up": {"about": "A foe of the open world telegraphs what it will do on its next turn (variety fights only): pattern is heavy (a heavy blow) or call (it calls for help), sweep, ward, or signature (a move of its own, named by the signature event). The party can answer by defending or covering.", "fields": {"index": "int", "pattern": "string"}},
 		"guard_up": {"about": "A foe braces: it spends its turn on guard and takes less damage until its next turn (variety fights only).", "fields": {"index": "int"}},
 		"summon": {"about": "A foe joins the fight, last in the line (a call for help answered, a legend's servants); index is its place in the foes (variety fights only).", "fields": {"index": "int", "by": "int", "name": "string"}},
-		"phase": {"about": "A legend takes up its next phase (variety fights only): step counts them from 1.", "fields": {"index": "int", "step": "int"}}
+		"phase": {"about": "A legend takes up its next phase (variety fights only): step counts them from 1.", "fields": {"index": "int", "step": "int"}},
+		"signature": {"about": "A foe's own move (variety fights only): step is wind (announced), strike (it comes), broken (the party stopped it) or lost (the foe could not act when it was due).", "fields": {"index": "int", "name": "string", "step": "string"}}
 	}
 }

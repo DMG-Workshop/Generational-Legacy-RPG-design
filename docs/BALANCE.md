@@ -399,6 +399,18 @@ Tuned from the first measure: the Worldroot's danger 1.45 to 1.32 and the older 
 
 Blame pays more for less work, but shuts the haul road and leaves the holds worse friends. Stillglass pays about what the shops above ask for what it buys (at most 1.2 times, to a trusted house), and nothing bought there sells for more above.
 
+## Creatures' own moves
+
+`tools/signature_balance.gd` has 31 heirs the autopilot played up to levels 10 to 32 fight every creature of the wild at their own level, and each legend six levels below, with the moves and without, on the same dice (the autopilot answers no warning):
+
+| | won, without and with | health lost | rounds | the move is seen in |
+|---|---|---|---|---|
+| one of the wild | 84%, 84% | 28%, 27% | 5.0, 5.2 | 72% |
+| two of the wild | 64%, 65% | 53%, 52% | 6.5, 6.9 | 90% |
+| a legend | 80%, 80% | 32%, 33% | 5.5, 5.4 | 85% |
+
+Harder than before: two shard crawlers (won 32% to 16%) and Vaerthax (91% to 81%). Easier: frost wolves by twos (12% to 32%) and the ash wyrm (19% to 36%), which spend a turn on their move. Tuned from the first measure: a round of the party takes about a fifth of a wild creature's health, so the share that stops a move went from 10 to 15% up to 32% (5 to 6% for a legend); a move waits for the foe's next free turn instead of one round in four, or a companion's stun hid it (seen in 42% alone before). The Blind Wyrm's danger went from 1.6 to 1.5 for its three moves: a level 32 heir wins about 75% (71% before).
+
 ## Digging in the underworld
 
 `tools/under_dig_balance.gd` has a greedy digger go for the best ore they can see, tunnelling where that is shorter, for 60 cuts from each cavern of four worlds; the same digger in a mine from above at a fixed depth; and a heir who takes everything that grows in a band, nearest first. Gold the goods sell for, by the second of play (steps and cuts at the sandbox's speed, no fights):
