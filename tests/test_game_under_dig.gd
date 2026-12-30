@@ -153,7 +153,6 @@ func test_dig_walk_and_route() -> void:
 		var d := _fresh(33)
 		var face := _face(d, band, _open_cavern(d, band), 5)
 		var s := _at(d, band, face[0])
-		var stone := GameCraft.have(d, "stone")
 		var to: Vector2i = face[1]
 		var start: Vector2i = face[0]
 		ok(not bool(s.move(to.x, to.y)["ok"]), "%s: the wall stops the heir" % band)
@@ -167,7 +166,6 @@ func test_dig_walk_and_route() -> void:
 			ok(bool(s.move(to.x, to.y)["ok"]), "and the heir walks in")
 			s.denizens = []
 		ok(s.heir == start + to * 5, "%s: five tiles into the rock" % band)
-		ok(GameCraft.have(d, "stone") >= stone + 5, "with stone for every one")
 		var kept: Dictionary = s.interior.duplicate()
 		s.interior = {}
 		U.window(s)
@@ -256,6 +254,11 @@ func test_cap() -> void:
 					queue.append(q + s)
 	print("  dug %d tiles in %.0f ms" % [G.list(d, band).size(), float(Time.get_ticks_usec() - t) / 1000.0])
 	ok(G.list(d, band).size() == cap, "a house can dig its %d tiles (%d)" % [cap, G.list(d, band).size()])
+	var ores := 0
+	for m in G.data()["ore_colors"]:
+		ores += GameCraft.have(d, m)
+	var stone := GameCraft.have(d, "stone")
+	ok(stone > cap / 6 and stone < cap / 2 and ores > cap / 12, "they gave stone and ore (%d and %d)" % [stone, ores])
 	var more: Vector2i = Vector2i.ZERO
 	for q in queue:
 		if not L.walkable(G.kind_at(d, band, q.x, q.y)) and G._beside_open(G._laid(d, band), 38, band, q):
