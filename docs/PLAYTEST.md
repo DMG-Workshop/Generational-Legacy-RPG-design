@@ -11,13 +11,13 @@ Play each build for fifteen minutes before it goes out, with fresh eyes, and wri
 
 | Minutes | Do | Look for |
 |---|---|---|
-| 0-1 | Start the game. Read the title. Open Options and About. | The name and tagline are right; the splash is not stuck; text is readable at the size you use. |
-| 1-3 | Found a dynasty: pick a class and race, name the hero. | Every choice explains itself; Back works; nothing is cut off on a phone. |
+| 0-1 | Start the game. It opens on the title: with a saved game, a card of it with Continue; without one, New game first. Open Options and About. | The card tells your house, heir, year and when you last played; the name and tagline are right; the splash is not stuck; text is readable at the size you use. |
+| 1-3 | New game: found a dynasty: pick a class and race, name the hero. | Every choice explains itself; Back works; nothing is cut off on a phone. |
 | 3-6 | Follow the first-heir tips: hunt, train, rest when hurt. Fight a battle by hand, then try auto-battle. | The next step is clear; buttons answer at once; numbers float where you look; the log reads well. |
 | 6-8 | Open the shop, the map, the pack and the chronicle. Buy or equip something. | You always know how to get back; a disabled button says why; prices and gold agree. |
 | 8-11 | Walk the open world: move, zoom, talk to someone, forage or dig, open the pause menu and save. | Controls feel right (keys, mouse, touch); nothing sticks on walls; the pause menu is complete. |
 | 11-14 | Grow old: retire the heir, read the death panel, choose the next heir. | The death is told clearly; what passes to the child is obvious; the family tree updates. |
-| 14-15 | Quit and load the save. Check the Continue button and the slot you used. | The same house, place and gold come back. |
+| 14-15 | Quit and start again. Press Enter (or tap Continue). Back on the title, delete the game, then Undo. | The same house, place and gold come back; Delete asks first and names the house; Undo brings it back. |
 
 ## Also check on every build
 
