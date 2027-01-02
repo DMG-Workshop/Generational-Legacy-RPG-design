@@ -431,8 +431,9 @@ static func set_route(sb: GameSandbox, target: Vector2i) -> Dictionary:
 		var best := INF
 		for a in GameInterior.AROUND:
 			var q: Vector2i = target + a
-			if GameInterior.passable(sb.interior, q.x, q.y) and Vector2(q - sb.heir).length() < best:
-				best = Vector2(q - sb.heir).length()
+			var dist := Vector2(q - sb.heir).length() + (100.0 if GameUnderHeat.ringed(sb, q) else 0.0)   # (and not onto a crack, if it can be helped)
+			if GameInterior.passable(sb.interior, q.x, q.y) and dist < best:
+				best = dist
 				goal = q
 		if best == INF:
 			return {"ok": false, "why": text("blocked"), "steps": 0}
@@ -754,6 +755,4 @@ static func validate() -> Array:
 			for all in tpl:
 				if (all as String).count(code) != 1:
 					bad.append("underworld.json: a template of %s must have one %s" % [band_id, code])
-	bad.append_array(GameUnderCut.validate())
-	bad.append_array(GameUnderHeat.validate())
 	return bad

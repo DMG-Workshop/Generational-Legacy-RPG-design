@@ -115,15 +115,15 @@
   "ash_fire": {"cavern": "j", "name": "the Ash Fire", "look": "watchfire", "color": [1.0, 0.6, 0.3], "ring": [1.7, 2.9], "text": "The second bowl stands to its rim in ash. Under the ash something was still warm, and now it burns.", "xp": 240, "gold": 0, "materials": {"first_iron": 1}},
   "deep_fire": {"cavern": "i", "name": "the Deep Fire", "look": "watchfire", "color": [1.0, 0.6, 0.3], "ring": [1.7, 2.9], "text": "The third bowl stands among the cracks, and every crack bows toward it when it catches.", "xp": 240, "gold": 0, "materials": {"first_iron": 1}},
   "far_door": {"cavern": "m", "name": "the far side of the Older Door", "look": "far_door", "color": [0.62, 0.72, 0.62], "text": "A stair as wide as a street climbs to a door, and there is no handle on this side. Hands have worn a hollow in the stone, at every height, down to a child's.", "xp": 280, "gold": 0, "materials": {"relic": 1}},
-  "first_house": {"cavern": "s", "name": "the First House", "look": "first_house", "color": [0.9, 0.88, 1.0], "text": "Four walls of stone and a hearth, and a bed made up for somebody small. It is the oldest house there is. The door is open.", "xp": 340, "gold": 0, "materials": {"relic": 2}},
-  "frozen_hunt": {"cavern": "r", "name": "the Frozen Hunt", "look": "frozen_hunt", "color": [0.7, 0.92, 1.0], "text": "In the ice five hunters stand round a beast as big as a barn. One of them looks a little like the family.", "xp": 340, "gold": 0, "materials": {"crystal": 4}},
-  "first_boat": {"cavern": "l", "name": "the boat of white wood", "look": "boat", "color": [0.9, 0.9, 1.0], "text": "A small boat of white wood, tied to nothing. In the water under it a lamp is lit, and in the boat there is none.", "xp": 320, "gold": 200, "materials": {}},
-  "root_end": {"cavern": "p", "name": "the End of the Root", "look": "root_end", "color": [0.8, 1.0, 0.84], "text": "The Worldroot ends in one thread, no thicker than a hair. It is wound round nothing at all, and it is pulled tight.", "xp": 340, "gold": 0, "materials": {"starmetal": 2}}
+  "first_house": {"cavern": "s", "name": "the First House", "look": "first_house", "color": [0.9, 0.88, 1.0], "text": "Hides over great curved bones, a fire that is still warm, and a bed made up for somebody small. It is the oldest house there is. The door is open.", "xp": 340, "gold": 0, "materials": {"relic": 2}},
+  "frozen_hunt": {"cavern": "r", "name": "the Frozen Hunt", "look": "frozen_hunt", "color": [0.7, 0.92, 1.0], "text": "In the ice three hunters stand round a beast as big as a barn. One of them looks a little like the family.", "xp": 340, "gold": 0, "materials": {"crystal": 4}},
+  "first_boat": {"cavern": "l", "name": "the First Boat", "look": "boat", "color": [0.9, 0.9, 1.0], "text": "A small boat, tied to nothing. In the water under it a lamp is lit, and in the boat there is none.", "xp": 320, "gold": 200, "materials": {}},
+  "root_end": {"cavern": "p", "name": "the End of the Root", "look": "root_end", "color": [0.8, 1.0, 0.84], "text": "The Worldroot ends in one thread, no thicker than a hair. A drop of light hangs from it, and has been about to fall for as long as there has been a world.", "xp": 340, "gold": 0, "materials": {"starmetal": 2}}
  },
  "things": {
   "wyrm_hoard": {"of": "blind_wyrm"},
   "sleeper_hoard": {"name": "what the Ages left", "of": "first_sleeper", "look": "sleeper_hoard", "color": [1.0, 0.84, 0.5], "gold": [900, 1500], "item_boost": 3.2, "items": 2, "gift": "first_ember", "materials": {"first_iron": 6, "starmetal": 4, "diamond": 3},
-   "shut": "Gold of every Age lies between the paws of the sleeper.", "open": "What the Ages left lies open. Use: take it.", "took": "{h} takes what the Ages left: {list}."}
+   "shut": "Gold of every Age lies at the feet of the sleeper.", "open": "What the Ages left lies open. Use: take it.", "took": "{h} takes what the Ages left: {list}."}
  },
  "ways": {
   "gap": {"name": "the gap behind the wyrm", "to": "band", "band": "kindled", "way": "gap_up", "needs": ["boss"]},
@@ -156,7 +156,7 @@
    "steps": [
     {"kind": "go", "mark": "far_door", "say": "No handle. They went up through it, and somebody barred it behind them on purpose, and it was not to keep them out."},
     {"kind": "speak", "who": "watch_keeper", "say": "We are those who stayed below, so that the door could be shut. What we guard against is asleep. Go and see where it all began, if you must. And walk softly."},
-    {"kind": "go", "mark": "first_house", "say": "There is soot over the hearth, and a small hand has drawn in it: a hill with one eye, asleep."},
+    {"kind": "go", "mark": "first_house", "say": "There is soot on the hide over the fire, and a small hand has drawn in it: a hill with one eye, asleep."},
     {"kind": "speak", "who": "first_voice", "say": "I drew that. We sang to it, so that it would not wake. Then there was nobody left who knew the song. Tell them it was a kind song."},
     {"kind": "carry", "item": "the words of the song", "who": "hold_elder"}],
    "endings": {
@@ -179,7 +179,7 @@
    "name": "Someone to Remember", "gold": 300, "xp": 460,
    "ask": "I have forgotten their faces. There were hunters who went out into the snow, and a boat. Would you look at them for me, and tell me?",
    "steps": [
-    {"kind": "go", "mark": "frozen_hunt", "say": "Five of them. The tallest is laughing."},
+    {"kind": "go", "mark": "frozen_hunt", "say": "Three of them. The tallest is laughing."},
     {"kind": "go", "mark": "first_boat", "say": "A name is cut in the stern, in letters nobody uses. You can still tell that it is a child's."},
     {"kind": "speak", "who": "first_voice"}],
    "endings": {

@@ -406,7 +406,7 @@ const LOOK_SHOTS := [
 	["under_fight_slag_25d", DESKTOP, false, "world25d_under:slag:fight"],
 	["under_fight_rime", DESKTOP, false, "under:rime:fight"],
 	["under_fight_sleeper_25d", DESKTOP, false, "world25d_under:sleeper_hoard:fight"],
-	["under_fight_memory_25d", DESKTOP, false, "world25d_under:memory:fight"],
+	["under_fight_memory_25d", DESKTOP, false, "world25d_under:first_house:fight"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],

@@ -72,6 +72,26 @@ static func near(sb: GameSandbox) -> Vector2i:
 	return best
 
 
+## Whether a tile is a crack, or has so many round it that nobody comes there but over one (looked for no farther than a few dozen tiles).
+static func ringed(sb: GameSandbox, t: Vector2i) -> bool:
+	if not in_band(GameUnderworld.band(sb)):
+		return false
+	if is_vent(_kind(sb, t)):
+		return true
+	var seen := {t: true}
+	var queue: Array = [t]
+	while not queue.is_empty() and seen.size() < 80:
+		var at: Vector2i = queue.pop_back()
+		if at == sb.heir:
+			return false
+		for s in L.SIDES:
+			var q: Vector2i = at + s
+			if not seen.has(q) and GameInterior.passable(sb.interior, q.x, q.y) and not is_vent(_kind(sb, q)):
+				seen[q] = true
+				queue.append(q)
+	return queue.is_empty()
+
+
 static func hint(sb: GameSandbox) -> String:
 	return GameUnderworld.text("heat_hint") if near(sb) != GameUnderworld.NOWHERE else ""
 
