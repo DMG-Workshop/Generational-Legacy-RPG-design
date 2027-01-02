@@ -34,7 +34,7 @@
  },
  "lands": {
   "slag": {
-   "name": "Glass slag", "about": "Rock ran here like water once. Then it stopped, all at once, and turned to black glass.", "danger": 1.36, "floor": 38, "glow": 0.16, "glow_color": [1.0, 0.42, 0.26],
+   "name": "Glass slag", "about": "Rock ran here like water once. Then it stopped, all at once, and turned to black glass.", "danger": 1.36, "floor": 38, "glow": 0.6, "glow_color": [1.0, 0.42, 0.26],
    "ground": [0.25, 0.20, 0.25], "rock": [0.14, 0.09, 0.14], "names": ["The Stopped River", "The Black Glass", "The Poured Hall", "The Frozen Wave"],
    "scatter": [{"thing": "slag_spike", "rate": 0.12, "clump": 0.45}, {"thing": "slag_bubble", "rate": 0.08, "clump": 0.45}],
    "posts": [3, 5], "foes": [{"id": "slag_hulk", "weight": 5}, {"id": "ember_salamander", "weight": 2}, {"id": "cinder_moth", "weight": 2}],
@@ -48,14 +48,14 @@
    "nodes": [3, 5], "finds": [{"id": "fire_gem", "weight": 4}, {"id": "gold_vein", "weight": 2}, {"id": "first_iron_vein", "weight": 3}, {"id": "coal_seam", "weight": 1}]
   },
   "ash": {
-   "name": "The ash drifts", "about": "Ash lies deep and grey, and keeps every footprint. Not all of them are yours.", "danger": 1.38, "floor": 40, "glow": 0.0,
+   "name": "The ash drifts", "about": "Ash lies deep and grey, and keeps every footprint. Not all of them are yours.", "danger": 1.38, "floor": 40, "glow": 0.34, "glow_color": [0.86, 0.8, 0.84],
    "ground": [0.38, 0.35, 0.36], "rock": [0.20, 0.17, 0.19], "names": ["The Grey Drifts", "The Soft Grave", "The Long Fall", "The Hush of Ash"],
    "scatter": [{"thing": "ash_heap", "rate": 0.12, "clump": 0.42}, {"thing": "burnt_post", "rate": 0.07, "clump": 0.45}],
    "posts": [3, 5], "foes": [{"id": "ash_stalker", "weight": 5}, {"id": "cinder_moth", "weight": 2}, {"id": "ghoul", "weight": 2}],
    "nodes": [3, 5], "finds": [{"id": "buried_chest", "weight": 2}, {"id": "coal_seam", "weight": 3}, {"id": "gem_pocket", "weight": 3}, {"id": "first_iron_vein", "weight": 1}]
   },
   "forge": {
-   "name": "The forges of the builders", "about": "Squared halls, cold hearths and long rows of anvils. The hammering has never quite stopped.", "danger": 1.44, "floor": 42, "glow": 0.22, "glow_color": [1.0, 0.66, 0.36],
+   "name": "The forges of the builders", "about": "Squared halls, cold hearths and long rows of anvils. The hammering has never quite stopped.", "danger": 1.44, "floor": 42, "glow": 0.55, "glow_color": [1.0, 0.66, 0.36],
    "ground": [0.37, 0.32, 0.31], "rock": [0.22, 0.17, 0.18], "names": ["The Ninety Anvils", "The Builders' Hall", "The Cold Hearths"],
    "scatter": [{"thing": "old_anvil", "rate": 0.07, "clump": 0.3}, {"thing": "pillar", "rate": 0.06, "clump": 0.4}],
    "posts": [4, 5], "foes": [{"id": "hollow_smith", "weight": 5}, {"id": "stone_golem", "weight": 2}, {"id": "slag_hulk", "weight": 2}],
@@ -66,35 +66,35 @@
    "ground": [0.44, 0.34, 0.30], "rock": [0.25, 0.17, 0.17], "names": ["The Last Watch"], "scatter": [{"thing": "coal_pan", "rate": 0.025, "clump": 0.0}], "posts": [0, 0], "foes": [], "nodes": [0, 0], "finds": []
   },
   "memory": {
-   "name": "The standing past", "about": "People of pale stone stand about, in the middle of a word. The ground remembers them, and nothing else does.", "danger": 1.52, "floor": 50, "glow": 0.26, "glow_color": [0.86, 0.84, 1.0],
+   "name": "The standing past", "about": "People of pale stone stand about, in the middle of a word. The ground remembers them, and nothing else does.", "danger": 1.52, "floor": 50, "glow": 0.45, "glow_color": [0.86, 0.84, 1.0],
    "ground": [0.44, 0.42, 0.50], "rock": [0.27, 0.25, 0.34], "names": ["The Crowd", "The Old Square", "The Day Before", "The Unfinished Word"],
    "scatter": [{"thing": "stone_folk", "rate": 0.09, "clump": 0.42}, {"thing": "old_arch", "rate": 0.03, "clump": 0.4}],
    "posts": [3, 5], "foes": [{"id": "age_echo", "weight": 6}, {"id": "time_wraith", "weight": 2}, {"id": "stone_golem", "weight": 1}],
    "nodes": [3, 4], "finds": [{"id": "older_cache", "weight": 4}, {"id": "moment_amber", "weight": 3}, {"id": "starmetal_shard", "weight": 2}]
   },
   "paleroot": {
-   "name": "The pale root", "about": "The Worldroot is soft here, and white, and drinks from the dark. So does whatever has taken root in it.", "danger": 1.55, "floor": 52, "glow": 0.34, "glow_color": [0.78, 1.0, 0.82],
+   "name": "The pale root", "about": "The Worldroot is soft here, and white, and drinks from the dark. So does whatever has taken root in it.", "danger": 1.55, "floor": 52, "glow": 0.5, "glow_color": [0.78, 1.0, 0.82],
    "ground": [0.36, 0.38, 0.33], "rock": [0.33, 0.34, 0.28], "names": ["The White Thicket", "The Drinking Root", "Under Everything"],
    "scatter": [{"thing": "pale_root", "rate": 0.12, "clump": 0.42}, {"thing": "root_knot", "rate": 0.05, "clump": 0.45}],
    "posts": [3, 5], "foes": [{"id": "root_maw", "weight": 5}, {"id": "age_echo", "weight": 2}, {"id": "deep_hound", "weight": 2}],
    "nodes": [3, 5], "finds": [{"id": "root_sap", "weight": 4}, {"id": "starmetal_shard", "weight": 3}, {"id": "moment_amber", "weight": 2}]
   },
   "mere": {
-   "name": "The first water", "about": "Water that has never been rained. It shows a sky with stars in it, and there is no sky.", "danger": 1.52, "floor": 50, "glow": 0.34, "glow_color": [0.55, 0.72, 1.0],
+   "name": "The first water", "about": "Water that has never been rained. It shows a sky with stars in it, and there is no sky.", "danger": 1.52, "floor": 50, "glow": 0.5, "glow_color": [0.55, 0.72, 1.0],
    "ground": [0.30, 0.32, 0.42], "rock": [0.18, 0.20, 0.31], "names": ["The Starred Water", "The Mere With No Rain", "The First Shore"], "water": "water",
    "scatter": [{"thing": "star_reed", "rate": 0.1, "clump": 0.45}, {"thing": "stone_folk", "rate": 0.03, "clump": 0.5}],
    "posts": [3, 4], "foes": [{"id": "age_echo", "weight": 3}, {"id": "root_maw", "weight": 2}, {"id": "blind_crab", "weight": 2}],
    "nodes": [3, 5], "finds": [{"id": "star_pearls", "weight": 3}, {"id": "blind_fish", "weight": 2}, {"id": "older_cache", "weight": 2}]
   },
   "rime": {
-   "name": "The old winter", "about": "An Age of ice lay over the world before there were people to be cold. Down here it has not ended.", "danger": 1.56, "floor": 52, "glow": 0.3, "glow_color": [0.66, 0.9, 1.0],
+   "name": "The old winter", "about": "An Age of ice lay over the world before there were people to be cold. Down here it has not ended.", "danger": 1.56, "floor": 52, "glow": 0.46, "glow_color": [0.66, 0.9, 1.0],
    "ground": [0.52, 0.60, 0.68], "rock": [0.32, 0.41, 0.52], "names": ["The Winter That Stayed", "The White Hall", "The Long Cold"],
    "scatter": [{"thing": "ice_spire", "rate": 0.13, "clump": 0.45}, {"thing": "snow_heap", "rate": 0.1, "clump": 0.42}],
    "posts": [3, 5], "foes": [{"id": "rime_tusker", "weight": 5}, {"id": "frost_wolf", "weight": 2}, {"id": "age_echo", "weight": 2}],
    "nodes": [3, 5], "finds": [{"id": "ice_lens", "weight": 4}, {"id": "gem_pocket", "weight": 2}, {"id": "starmetal_shard", "weight": 2}]
   },
   "cradle": {
-   "name": "The cradle", "about": "Every root of the world ends here, wound round one sleeper. Its breath goes out as frost and comes back as smoke.", "danger": 1.6, "floor": 56, "glow": 0.4, "glow_color": [1.0, 0.86, 0.62],
+   "name": "The cradle", "about": "Every root of the world ends here, wound round one sleeper. Its breath goes out as frost and comes back as smoke.", "danger": 1.6, "floor": 56, "glow": 0.55, "glow_color": [1.0, 0.86, 0.62],
    "ground": [0.46, 0.40, 0.34], "rock": [0.30, 0.25, 0.24], "names": ["The Cradle of Ages"],
    "scatter": [{"thing": "pale_root", "rate": 0.07, "clump": 0.45}, {"thing": "ice_spire", "rate": 0.04, "clump": 0.5}, {"thing": "ember_rock", "rate": 0.04, "clump": 0.5}],
    "posts": [0, 0], "foes": [], "nodes": [3, 4], "finds": [{"id": "first_iron_vein", "weight": 3}, {"id": "starmetal_shard", "weight": 3}]
