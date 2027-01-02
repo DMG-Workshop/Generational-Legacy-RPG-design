@@ -654,7 +654,7 @@ func _build_menu() -> void:
 	undo_button = null
 	var room := UiSettings.room(self)
 	var card := _card()
-	var side := card != null and room.y < 600.0 and room.x >= 640.0
+	var side := card != null and room.y < 600.0 and room.x >= 700.0
 	menu_box.custom_minimum_size.x = minf(980.0 if side else 560.0, room.x - 48.0)
 	menu_box.add_theme_constant_override("separation", 8)
 	if app.just_deleted and deleted["exists"]:
