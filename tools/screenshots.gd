@@ -175,6 +175,10 @@ const SHOTS := [
 	["under_still_25d", DESKTOP, false, "world25d_under:still"],
 	["under_still", DESKTOP, false, "under:still_blower:tale"],
 	["under_tale", DESKTOP, false, "world25d_under:hold_elder:tale:folk"],
+	["under_kindled_25d", DESKTOP, false, "world25d_under:ash_fire:burst"],
+	["under_watch", DESKTOP, false, "under:watch_keeper"],
+	["under_cradle_25d", DESKTOP, false, "world25d_under:sleeper_hoard"],
+	["under_memory", DESKTOP, false, "under:memory"],
 ]
 
 ## The screens CI draws side by side (`part=`): each part is one stretch of SHOTS from the screen named here to the next part's. Named, and not dealt out by
@@ -368,6 +372,41 @@ const LOOK_SHOTS := [
 	["under_still_glass", DESKTOP, false, "world25d_under:listening_glass"],
 	["under_still_trade", DESKTOP, false, "under:still_trader:folk"],
 	["under_tale_map", DESKTOP, false, "under:still_speaker:tale:map"],
+	["under_gap_25d", DESKTOP, false, "world25d_under:gap"],
+	["under_gap", DESKTOP, false, "under:gap"],
+	["under_slag_25d", DESKTOP, false, "world25d_under:slag"],
+	["under_slag", DESKTOP, false, "under:slag"],
+	["under_kindle", DESKTOP, false, "under:kindle:burst"],
+	["under_kindle_25d", DESKTOP, false, "world25d_under:kindle:burst"],
+	["under_ash_25d", DESKTOP, false, "world25d_under:ash"],
+	["under_forge_25d", DESKTOP, false, "world25d_under:forge"],
+	["under_forge", DESKTOP, false, "under:forge"],
+	["under_watch_25d", DESKTOP, false, "world25d_under:watch_keeper"],
+	["under_hoist_25d", DESKTOP, false, "world25d_under:hoist"],
+	["under_fire_25d", DESKTOP, false, "world25d_under:glass_fire:burst"],
+	["under_banked", DESKTOP, false, "under:banked"],
+	["under_banked_up_25d", DESKTOP, false, "world25d_under:banked_up"],
+	["under_gap_up_25d", DESKTOP, false, "world25d_under:gap_up"],
+	["under_memory_25d", DESKTOP, false, "world25d_under:memory"],
+	["under_voice", DESKTOP, false, "under:first_voice"],
+	["under_voice_25d", DESKTOP, false, "world25d_under:first_voice:folk"],
+	["under_paleroot_25d", DESKTOP, false, "world25d_under:paleroot"],
+	["under_mere_25d", DESKTOP, false, "world25d_under:mere"],
+	["under_mere", DESKTOP, false, "under:mere"],
+	["under_rime_25d", DESKTOP, false, "world25d_under:rime"],
+	["under_rime", DESKTOP, false, "under:rime"],
+	["under_far_door_25d", DESKTOP, false, "world25d_under:far_door"],
+	["under_first_house_25d", DESKTOP, false, "world25d_under:first_house"],
+	["under_hunt_25d", DESKTOP, false, "world25d_under:frozen_hunt"],
+	["under_boat_25d", DESKTOP, false, "world25d_under:first_boat"],
+	["under_root_end_25d", DESKTOP, false, "world25d_under:root_end"],
+	["under_cradle", DESKTOP, false, "under:sleeper_hoard"],
+	["under_kindled_map", DESKTOP, false, "under:hoist:map"],
+	["under_first_map", DESKTOP, false, "under:memory:map"],
+	["under_fight_slag_25d", DESKTOP, false, "world25d_under:slag:fight"],
+	["under_fight_rime", DESKTOP, false, "under:rime:fight"],
+	["under_fight_sleeper_25d", DESKTOP, false, "world25d_under:sleeper_hoard:fight"],
+	["under_fight_memory_25d", DESKTOP, false, "world25d_under:memory:fight"],
 	["battle_25d", DESKTOP, false, "battle25d:kingshold"],
 	["battle_25d_forest", DESKTOP, false, "battle25d:whisperwood"],
 	["battle_25d_night", DESKTOP, false, "battle25d:mirefen:night"],
@@ -2464,7 +2503,7 @@ func _cave(n: int) -> void:
 	await _frames(2)
 
 
-## The underworld (`under:<id>[:tale][:map | folk | walk]`; `tale`: with errands of several steps under way): the heir in the middle of the first cavern of a land, or a step south of a way, a landmark or
+## The underworld (`under:<id>[:tale][:map | folk | walk | burst]`; `tale`: with errands of several steps under way): the heir in the middle of the first cavern of a land, or a step south of a way, a landmark or
 ## somebody; with the map open, or what is said there, the ground of the band walked over before (`map`).
 func _under(what: String) -> void:
 	d.gen = 60
@@ -2510,6 +2549,16 @@ func _under(what: String) -> void:
 				GameUnderworld.set_down(scr.sb, str(band), stand)
 				break
 		break
+	if what.ends_with(":burst"):   # (the nearest of the cracks as it bursts)
+		var t := GameUnderworld.NOWHERE
+		for z in range(-9, 10):
+			for x in range(-9, 10):
+				var q: Vector2i = scr.sb.heir + Vector2i(x, z)
+				if GameUnderHeat.is_vent(str(scr.sb.interior.get(GameInterior.key(q.x, q.y), ""))) and Vector2(q).distance_to(Vector2(scr.sb.heir)) < Vector2(t).distance_to(Vector2(scr.sb.heir)):
+					t = q
+		for n in int(GameUnderHeat.cfg("beat")):
+			if t != GameUnderworld.NOWHERE and GameUnderHeat.state_at(scr.sb, t.x, t.y) != "burst":
+				scr.sb.tick += 1
 	if what.ends_with(":dug"):
 		_dig_under(scr)
 	scr._warm_figures()

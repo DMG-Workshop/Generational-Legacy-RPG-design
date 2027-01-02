@@ -15,7 +15,7 @@ uniform float low = 0.1;
 uniform float bend = 0.68;
 uniform vec3 lamp_color = vec3(1.0, 0.9, 0.7);
 varying vec2 at;
-varying vec4 own;
+varying vec4 own;""" + UnderArt.CRACKS + """
 void vertex() {
 	at = VERTEX;
 	own = COLOR;
@@ -24,7 +24,11 @@ void fragment() {
 	vec4 t = texture(TEXTURE, UV);
 	float l = 1.0 - smoothstep(reach * lamp_from, reach, distance(at, lamp));
 	vec3 light = clamp(max(own.rgb, vec3(low)) + lamp_color * l, vec3(0.0), vec3(1.0));
-	COLOR = vec4(t.rgb * pow(light, vec3(bend)) * own.a, t.a);
+	if (is_crack(own.a)) {
+		COLOR = vec4(crack(t.rgb, t.rgb * pow(light, vec3(bend)), t.a < 0.9, heat_of(own.a / 0.38)), 1.0);
+	} else {
+		COLOR = vec4(t.rgb * pow(light, vec3(bend)) * own.a, t.a);
+	}
 }
 """
 
@@ -63,6 +67,7 @@ func show_view(s: GameSandbox, area: Vector2, centre: Vector2, cell: float, me: 
 		_mat.set_shader_parameter("bend", float(UnderArt.setting("gamma")) / 2.2)
 	_mat.set_shader_parameter("lamp", me)
 	_mat.set_shader_parameter("reach", UnderArt.lamp_reach(extra))
+	UnderArt.set_cracks(_mat, float(sb.tick))
 	scale = Vector2(cell, cell)
 	position = area * 0.5 - centre * cell
 	var mid := Land.block_at(sb.heir.x, sb.heir.y)
@@ -151,6 +156,10 @@ func _make(b: Vector2i) -> void:
 				pic = UnderArt.ground_of(kind, t.x, t.y)
 				if thing == "lava":
 					lit = [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]
+				if GameUnderHeat.is_vent(kind):
+					var phase := GameUnderHeat.phase(_sv, band, t.x, t.y)
+					shade = UnderArt.crack_alpha(phase, false)
+					things.append([float(t.y) + 0.6, "vent_flame", t, Color.WHITE, phase])
 				var on := UnderArt.thing_on(kind, t.x, t.y, lay["by_at"].get(t, {}))
 				if on != "":
 					things.append([float(t.y) + (0.05 if thing == "way" else 0.6), on, t, UnderArt.bright((lit[0] + lit[1] + lit[2] + lit[3]) * 0.25, on)])
@@ -179,7 +188,7 @@ func standing(box: Rect2) -> Array:
 	var out: Array = []
 	for b in blocks:
 		for it in blocks[b]["things"]:
-			if box.has_point(Vector2(it[2])):
+			if box.has_point(Vector2(it[2])) and (it.size() < 5 or GameUnderHeat.state(GameUnderHeat.turn(float(sb.tick), float(it[4]))) == "burst"):   # (a flame is there while its crack bursts)
 				out.append([it[0], "thing", it])
 	return out
 

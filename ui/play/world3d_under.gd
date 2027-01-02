@@ -19,18 +19,23 @@ uniform float lamp_from = 0.25;
 uniform float low = 0.1;
 uniform float bend = 1.5;
 uniform vec3 lamp_color = vec3(1.0, 0.9, 0.7);
-varying vec3 at;
+varying vec3 at;""" + UnderArt.CRACKS + """
 void vertex() {
 	at = VERTEX;
 }
 void fragment() {
 	vec4 t = texture(pictures, UV);
-	if (t.a < 0.5) {
+	if (t.a < 0.5 || (is_flame(COLOR.a) && heat_of((COLOR.a - 0.4) / 0.38) < 1.5)) {
 		discard;
 	}
 	float l = 1.0 - smoothstep(reach * lamp_from, reach, distance(at.xz, lamp));
 	vec3 light = clamp(max(COLOR.rgb, vec3(low)) + lamp_color * l, vec3(0.0), vec3(1.0));
 	ALBEDO = t.rgb * pow(light, vec3(bend)) * COLOR.a;
+	if (is_crack(COLOR.a)) {
+		ALBEDO = crack(t.rgb, t.rgb * pow(light, vec3(bend)), t.a < 0.9, heat_of(COLOR.a / 0.38));
+	} else if (is_flame(COLOR.a)) {
+		ALBEDO = t.rgb;
+	}
 }
 """
 
@@ -45,6 +50,7 @@ var solids := {}                # what a click's ray meets: {Vector2i: [Vector3(
 var faces := {"floor": 0, "wall": 0, "thing": 0}
 var blocks := {}                # Vector2i -> {mesh: MeshInstance3D, solids: [Vector2i], sig}
 var heir_at := Vector2.ZERO
+var beat := 0.0                 # the sandbox's tick, which the cracks that burst go by
 var light_extra := 0.0          # how much farther the lamp reaches (a spell's light, GameFieldSpells), in tiles
 var _again := {}                # blocks whose look has changed: made anew at the next frame, all of them, so none is missing for a moment
 var made_ms := 0.0              # the longest a block has taken to make (tests)
@@ -89,6 +95,7 @@ func update(grid: Dictionary, tile: Vector2i, drawn_at: Vector2) -> void:
 	heir_at = drawn_at
 	_mat.set_shader_parameter("lamp", drawn_at)
 	_mat.set_shader_parameter("reach", UnderArt.lamp_reach(light_extra))
+	UnderArt.set_cracks(_mat, beat)
 	var mid := Land.block_at(tile.x, tile.y)
 	var r := int(Land.setting("radius_blocks"))
 	for b in blocks.keys():
@@ -186,12 +193,16 @@ func _make(b: Vector2i) -> void:
 				held.append(t)
 			else:
 				var flat := UnderArt.uv(UnderArt.ground_of(kind, t.x, t.y))
+				var crack := GameUnderHeat.phase(seed_value, band, t.x, t.y) if GameUnderHeat.is_vent(kind) else -1.0
 				var y := -0.08 if thing in ["water", "lava"] else 0.0
-				_quad(st, [Vector3(t.x, y, t.y), Vector3(t.x + 1, y, t.y), Vector3(t.x + 1, y, t.y + 1), Vector3(t.x, y, t.y + 1)], flat, lit if thing != "lava" else [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE], 1.0)
+				_quad(st, [Vector3(t.x, y, t.y), Vector3(t.x + 1, y, t.y), Vector3(t.x + 1, y, t.y + 1), Vector3(t.x, y, t.y + 1)], flat, lit if thing != "lava" else [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE], UnderArt.crack_alpha(crack, false) if crack >= 0.0 else 1.0)
+				if crack >= 0.0:
+					_card(st, t, "vent_flame", Color.WHITE, to, 0.0, UnderArt.crack_alpha(crack, true))
 				faces["floor"] += 1
-				var pic := UnderArt.thing_on(kind, t.x, t.y, lay["by_at"].get(t, {}))
+				var spot: Dictionary = lay["by_at"].get(t, {})
+				var pic := UnderArt.thing_on(kind, t.x, t.y, spot)
 				if pic != "":
-					_card(st, t, pic, (lit[0] + lit[1] + lit[2] + lit[3]) * 0.25, to, thing == "way")
+					_card(st, t, pic, (lit[0] + lit[1] + lit[2] + lit[3]) * 0.25, to, 0.0 if thing != "way" else (0.47 if spot.has("cut") else 0.62))
 					if thing != "way":
 						solids[t] = [Vector3(0.0, 0.8, 0.0)]
 						held.append(t)
@@ -272,8 +283,9 @@ func _house(st: SurfaceTool, t: Vector2i, lay: Dictionary, lit: Array, kind: Str
 	faces["wall"] += 1
 
 
-## A standing thing: its picture upright across the camera's sight (a flat one lies on the ground); a way stands behind whoever is on it.
-func _card(st: SurfaceTool, t: Vector2i, pic: String, own: Color, to: Vector2i, back: bool) -> void:
+## A standing thing: its picture upright across the camera's sight (a flat one lies on the ground); a way stands `back` tiles behind whoever is on it
+## (one cut in the rock no further than the rock).
+func _card(st: SurfaceTool, t: Vector2i, pic: String, own: Color, to: Vector2i, back: float, shade: float = 1.0) -> void:
 	var spec: Dictionary = UnderArt.data()["sprites"].get(pic, {})
 	var size := UnderArt.rect(pic).size / float(UnderArt.PX)
 	var lit := UnderArt.bright(own, pic)
@@ -287,13 +299,12 @@ func _card(st: SurfaceTool, t: Vector2i, pic: String, own: Color, to: Vector2i, 
 	size *= float(UnderArt.setting("card_scale"))
 	var toward := Vector3(float(to.x), 0.0, float(to.y)).normalized()
 	var right := Vector3(toward.z, 0.0, -toward.x) * size.x * 0.5
-	if back:
-		mid -= toward * 0.62
+	mid -= toward * back
 	# Things side by side across the view stand in one plane: a hair apart along the camera's sight (so none moves on the screen), and the same one is over the
 	# other every time, whatever was made first.
 	mid += (view.camera as Camera3D).basis.z * TIE * float(posmod(t.x, 8))
 	var up := Vector3(0.0, size.y, 0.0)
-	_quad(st, [mid - right + up, mid + right + up, mid + right, mid - right], UnderArt.uv(pic), all, 1.0)
+	_quad(st, [mid - right + up, mid + right + up, mid + right, mid - right], UnderArt.uv(pic), all, shade)
 
 
 ## How a figure standing on a cell is tinted: the ground's own light and the lamp's.

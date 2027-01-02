@@ -35,7 +35,7 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	var face := TextureRect.new()
-	face.texture = SpriteArt.hero(str(who["race"]), str(who["class"]), Color.html(str(who["color"])))
+	face.texture = UnderArt.figure(str(who["look"])) if who.has("look") else SpriteArt.hero(str(who["race"]), str(who["class"]), Color.html(str(who["color"])))
 	face.custom_minimum_size = Vector2(56, 72)
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

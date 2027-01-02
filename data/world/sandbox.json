@@ -98,7 +98,7 @@
     "dim_floor": 0.35,
     "action_button_px": 84.0,
     "action_button_small_px": 68.0,
-    "figure_tiles": 2.0,
+    "figure_tiles": 2.0, "figure_look": 1.5,
     "creature_pixel": 0.42,
     "creature_max_tiles": 3.0,
     "giant_scale": 2.2,

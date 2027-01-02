@@ -17,6 +17,7 @@ static var _texture: ImageTexture = null
 static var _rects: Dictionary = {}     # picture -> Rect2 in the texture (pixels)
 static var _corners: Dictionary = {}   # Vector2i block -> the light at its tiles' corners
 static var _corners_of := ""
+static var _figures: Dictionary = {}
 static var _maps: Dictionary = {}      # band -> {of, image, done: [the blocks drawn, in the order they were seen]}
 
 
@@ -34,6 +35,7 @@ static func reset() -> void:
 	_cache = {}
 	_texture = null
 	_rects = {}
+	_figures = {}
 	_corners = {}
 	_maps = {}
 
@@ -64,14 +66,37 @@ static func uv(id: String) -> Rect2:
 	return Rect2((r.position + Vector2(0.02, 0.02)) / s, (r.size - Vector2(0.04, 0.04)) / s)
 
 
+## A picture by itself, for one of the people who is drawn by it (`look`).
+static func figure(id: String) -> Texture2D:
+	if not _figures.has(id):
+		var t := AtlasTexture.new()
+		t.atlas = texture()
+		t.region = rect(id)
+		_figures[id] = t
+	return _figures[id]
+
+
+## The lands whose ground has cracks that burst: those with `vents`, and where a landmark with a `ring` stands.
+static func _cracked() -> Array:
+	var world := Land.data()
+	var out: Array = world["lands"].keys().filter(func(l): return world["lands"][l].has("vents"))
+	for m in world["landmarks"].values():
+		if m.has("ring") and not out.has(str(world["caverns"][str(m["cavern"])]["land"])):
+			out.append(str(world["caverns"][str(m["cavern"])]["land"]))
+	return out
+
+
 static func _make() -> void:
 	var list: Array = []   # [id, Image]
 	var lands: Dictionary = Land.data()["lands"]
+	var cracked := _cracked()
 	for id in lands:
 		var ground := rgb(lands[id]["ground"])
 		var rock := rgb(lands[id]["rock"])
 		for n in GROUNDS:
 			list.append(["ground_%s_%d" % [id, n], _ground(ground, hash([id, n]))])
+		if id in cracked:
+			list.append(["vent_" + str(id), _vent(ground, hash([id, "vent"]))])
 		list.append(["rock_%s" % id, _rock_top(rock, hash([id, "top"]))])
 		list.append(["face_%s" % id, _rock_face(rock, hash([id, "face"]))])
 	for k in data()["liquids"]:
@@ -142,6 +167,18 @@ static func _ground(col: Color, sv: int) -> Image:
 	return img
 
 
+## Ground with cracks in it. The cracks are a little see-through: by that the shaders of both views know what to let glow.
+static func _vent(col: Color, sv: int) -> Image:
+	var img := _ground(col.darkened(0.12), sv)
+	for arm in [[Vector2(8, 8), Vector2(0, 3)], [Vector2(8, 8), Vector2(15, 5)], [Vector2(8, 8), Vector2(5, 15)], [Vector2(8, 8), Vector2(13, 15)], [Vector2(4, 5), Vector2(7, 0)], [Vector2(11, 7), Vector2(11, 0)]]:
+		for n in 17:
+			var p: Vector2 = (arm[0] as Vector2).lerp(arm[1], float(n) / 16.0) + Vector2(_n(sv, n, int(arm[1].x)) - 0.5, _n(sv + 1, n, int(arm[1].y)) - 0.5) * 1.6
+			for off in ([Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1)] if n < 9 else [Vector2i.ZERO]):
+				var q: Vector2i = (Vector2i(p) + off).clamp(Vector2i.ZERO, Vector2i(PX - 1, PX - 1))
+				img.set_pixel(q.x, q.y, Color(0.12, 0.05, 0.07, 0.75))
+	return img
+
+
 static func _rock_top(col: Color, sv: int) -> Image:
 	var img := Image.create(PX, PX, false, Image.FORMAT_RGBA8)
 	for y in PX:
@@ -195,6 +232,8 @@ static func ground_of(kind: String, x: int, z: int) -> String:
 	var thing := Land.thing_of(kind)
 	if data()["liquids"].has(thing):
 		return "%s_%d" % [thing, int(Land._h(1, 9, x, z) * 2.0)]
+	if GameUnderHeat.is_vent(kind):
+		return "vent_" + Land.land_of(kind)
 	return "ground_%s_%d" % [Land.land_of(kind), int(Land._h(1, 8, x, z) * GROUNDS)]
 
 
@@ -333,6 +372,41 @@ static func glow_at(sv: int, band: String, x: int, z: int) -> Color:
 	return (c[i] + c[i + 1] + c[i + n + 1] + c[i + n + 2]) * 0.25
 
 
+## What a vertex of a crack's ground, or of the flame over it, has for its alpha: where in its turn the crack begins (GameUnderHeat.phase), told
+## from the shade everything else has there, which is never under 0.79. The shaders (CRACKS) take it apart again.
+static func crack_alpha(phase: float, flame: bool) -> float:
+	return 0.4 + phase * 0.38 if flame else phase * 0.38
+
+
+## The uniforms of CRACKS, for a shader of the underworld: `beat` is the sandbox's tick.
+static func set_cracks(mat: ShaderMaterial, beat: float) -> void:
+	var whole := GameUnderHeat.cfg("beat")
+	mat.set_shader_parameter("turn", fposmod(beat / whole, 1.0))
+	mat.set_shader_parameter("glow_from", 1.0 - (GameUnderHeat.cfg("glow") + GameUnderHeat.cfg("burst")) / whole)
+	mat.set_shader_parameter("burst_from", 1.0 - GameUnderHeat.cfg("burst") / whole)
+
+
+## The cracks of the Kindled Deep for both views' shaders. They are drawn once with the rest of the ground; how hot one is, is worked out here
+## from the one number that changes (`turn`), so a burst makes nothing anew. `heat_of`: 0 dark, up to 1 as it glows, 2 as it bursts.
+const CRACKS := """
+uniform float turn = 0.0;
+uniform float glow_from = 0.5;
+uniform float burst_from = 0.8;
+float heat_of(float phase) {
+	float t = fract(turn + floor(phase * 8.0 + 0.5) / 8.0 + 0.0001);
+	return t >= burst_from ? 2.0 : (t >= glow_from ? 0.3 + 0.7 * (t - glow_from) / (burst_from - glow_from) : 0.0);
+}
+bool is_crack(float a) { return a < 0.39; }
+bool is_flame(float a) { return a >= 0.39 && a < 0.785; }
+vec3 crack(vec3 ground, vec3 lit, bool seam, float heat) {
+	if (heat > 1.5) {
+		return seam ? vec3(1.0, 0.95, 0.65) : mix(lit, vec3(1.0, 0.45, 0.12), 0.55);
+	}
+	return seam ? mix(lit, vec3(1.0, 0.25 + 0.5 * heat, 0.08 + 0.2 * heat), max(0.12, heat)) : mix(lit, vec3(0.9, 0.3, 0.08), heat * 0.22);
+}
+"""
+
+
 static func lamp_reach(extra: float) -> float:
 	return float(Land.setting("lamp")) + extra
 
@@ -408,6 +482,8 @@ static func map_color(kind: String) -> Color:
 	var c := rgb(ld["ground"]).lightened(0.22)
 	if float(ld["glow"]) > 0.0:
 		c = c.lerp(rgb(ld["glow_color"]), 0.3)
+	if GameUnderHeat.is_vent(kind):
+		return c.lerp(Color(1.0, 0.5, 0.2), 0.45)
 	return c if thing in ["", "way", "folk", "node", "mark"] else c.darkened(0.25)
 
 
@@ -450,13 +526,16 @@ static func validate() -> Array:
 			bad.append("art/underworld.json: the glow of %s is three colours and a strength" % id)
 	if not bad.is_empty():
 		return bad
-	var need: Array = ["house_wall", "house_door", "house_window", "house_roof"]
+	var need: Array = ["vent_flame", "house_wall", "house_door", "house_window", "house_roof"]
 	var world := Land.data()
 	for l in world["lands"]:
 		if world["lands"][l].has("house"):
 			need.append_array(["wall", "door", "window", "roof"].map(func(p): return "%s_%s" % [world["lands"][l]["house"], p]))
 	for w in world["ways"]:
 		need.append("way_" + str(w))
+	for who in world["folk"].values():
+		if who.has("look"):
+			need.append(str(who["look"]))
 	for group in ["finds", "landmarks", "things"]:
 		for id in world[group]:
 			need.append(str(world[group][id]["look"]))

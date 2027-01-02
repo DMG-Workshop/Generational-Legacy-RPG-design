@@ -2598,6 +2598,8 @@ func _sync_3d(area: Vector2) -> bool:
 		return true
 	if GameUnderworld.here(sb) and view3d.room != null:
 		view3d.room.light_extra = GameFieldSpells.light_tiles(d)
+		if "beat" in view3d.room:
+			view3d.room.beat = float(sb.tick)
 		view3d.room.update(sb.interior, sb.heir, Vector2(sb.heir) + heir_off + Vector2(0.5, 0.5))
 		_last_figures = _figures_3d_dungeon()
 		view3d.set_figures(_last_figures)
@@ -2679,6 +2681,19 @@ func _people_below() -> Array:
 	return out
 
 
+## The picture of one of those people, their frames and how tall they are: a hero of their race and class, or the picture their `look` names.
+func _below_tex(pr: Dictionary) -> Texture2D:
+	return UnderArt.figure(str(pr["look"])) if pr.has("look") else SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+
+
+func _below_frames(pr: Dictionary) -> Dictionary:
+	return {} if pr.has("look") else SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+
+
+func _below_scale(pr: Dictionary) -> float:
+	return float(setting("figure_look")) if pr.has("look") else GameVillagers.scale_of(str(pr["race"]))
+
+
 ## The figures of a dungeon in 2.5D: its creatures, its people, the party and the heir, as `_paint_dungeon` draws them from above,
 ## each tinted by the dark of its cell (world3d_dungeon.gd's `tint_at`) and none on a cell not drawn (a room not yet seen: `shows`).
 func _figures_3d_dungeon() -> Array:
@@ -2705,13 +2720,12 @@ func _figures_3d_dungeon() -> Array:
 		var pz := int(pr["z"])
 		if not room.shows(px, pz):
 			continue
-		var col := Color.html(str(pr["color"]))
-		var ptex: Texture2D = SpriteArt.hero(str(pr["race"]), str(pr["class"]), col)
+		var ptex := _below_tex(pr)
 		if ptex == null:
 			continue
 		var key := "d%s" % pr.get("id", "%s,%s" % [px, pz])
-		out.append({"key": key, "tex": _shown(SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), col), ptex, key, Vector2(px, pz)), "x": float(px) + 0.5, "z": float(pz) + 0.5,
-			"h": fig_h * GameVillagers.scale_of(str(pr["race"])), "flip": false, "tint": room.tint_at(px, pz)})
+		out.append({"key": key, "tex": _shown(_below_frames(pr), ptex, key, Vector2(px, pz)), "x": float(px) + 0.5, "z": float(pz) + 0.5,
+			"h": fig_h * _below_scale(pr), "flip": false, "tint": room.tint_at(px, pz)})
 	for a in sb.companions:
 		var ptex: Texture2D = _party_figure(str(a["id"]))
 		if ptex == null:
@@ -3860,8 +3874,8 @@ func _paint_under(c: Control, origin: Vector2, area: Vector2, centre: Vector2, c
 	_paint_below(c, origin, area, centre, cell, colors, under_flat.standing(Rect2(centre - half - Vector2(3, 1), half * 2.0 + Vector2(6, 6))),
 		func(x: int, z: int) -> Color: return UnderArt.tint(d.seed_value, band, x, z, me, extra))
 	_paint_signs_below(c, origin + (me - centre) * cell + area * 0.5, cell, func(pr: Dictionary) -> Vector2:
-		var tex: Texture2D = SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
-		var tall := _figure_size(tex, cell).y * GameVillagers.scale_of(str(pr["race"])) if tex != null else cell
+		var tex: Texture2D = _below_tex(pr)
+		var tall := _figure_size(tex, cell).y * _below_scale(pr) if tex != null else cell
 		return origin + (Vector2(float(pr["x"]) + 0.5, float(pr["z"]) + 0.5) - centre) * cell + area * 0.5 + Vector2(0, cell * 0.3 - tall))
 
 
@@ -3886,11 +3900,11 @@ func _paint_below(c: Control, origin: Vector2, area: Vector2, centre: Vector2, c
 		elif str(it[1]) == "person":
 			var pr: Dictionary = it[2]
 			var p := origin + (Vector2(float(pr["x"]) + 0.5, float(pr["z"]) + 0.5) - centre) * cell + area * 0.5
-			var tex: Texture2D = SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+			var tex: Texture2D = _below_tex(pr)
 			if tex == null:
 				c.draw_circle(p, maxf(3.0, cell * 0.35), Color.html(str(pr["color"])))
 			else:
-				_stand(c, _shown(SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"]))), tex, "d%s" % pr.get("id", "%s,%s" % [pr["x"], pr["z"]]), Vector2(float(pr["x"]), float(pr["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * GameVillagers.scale_of(str(pr["race"])), false, tint_at.call(int(pr["x"]), int(pr["z"])), cell)
+				_stand(c, _shown(_below_frames(pr), tex, "d%s" % pr.get("id", "%s,%s" % [pr["x"], pr["z"]]), Vector2(float(pr["x"]), float(pr["z"]))), p + Vector2(0, cell * 0.3), _figure_size(tex, cell) * _below_scale(pr), false, tint_at.call(int(pr["x"]), int(pr["z"])), cell)
 		elif str(it[1]) == "kept":
 			_stand_kept(c, it[2], origin, area, centre, cell, colors, tint_at.call(floori(float(it[2]["x"])), floori(float(it[2]["z"]))))
 		elif str(it[1]) == "companion":
@@ -4121,7 +4135,7 @@ func _warm_figures() -> void:
 	var d: GameDynasty = app.dynasty
 	SpriteArt.figure(d.heir)
 	for pr in _people_below():
-		SpriteArt.hero(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+		_below_tex(pr)
 	if sb.realm_here() != "":
 		var w := GameRealmLife.warden(sb.realm_here())
 		SpriteArt.hero(str(w["race"]), str(w["class"]), Color.html(str(w["color"])))
@@ -4152,7 +4166,7 @@ func _warm_frames() -> void:
 	for m in d.party.members:
 		_party_frames(str(m["id"]))
 	for pr in _people_below():
-		SpriteArt.hero_frames(str(pr["race"]), str(pr["class"]), Color.html(str(pr["color"])))
+		_below_frames(pr)
 	for a in sb.creatures:
 		SpriteArt.creature_frames(str(a["id"]))
 	for a in sb.followers():
