@@ -90,6 +90,7 @@
 		"sir_caul": {"epithet": "The Drowned Knight", "arena": "stormcoast", "patterns": ["heavy"], "phases": [
 			{"at": 0.7, "pattern": "brace"}, {"at": 0.45, "summon": ["skeleton", "ghoul"]}, {"at": 0.2, "atk": 1.25}]},
 		"blind_wyrm": {"epithet": "Under the Roots of the World", "champion": true, "phases": [{"at": 0.6, "pattern": "brace"}, {"at": 0.3, "atk": 1.2}]},
+		"first_sleeper": {"epithet": "Under All the Ages", "champion": true, "phases": [{"at": 0.66, "def": 0.9, "atk": 1.1}, {"at": 0.33, "pattern": "brace", "atk": 1.1}]},
     "ashmaw": {"epithet": "The Furnace Below", "arena": "emberpeak", "patterns": ["sweep"], "phases": [
 			{"at": 0.6, "pattern": "ward"}, {"at": 0.3, "atk": 1.2, "def": 1.1}]}
 	}

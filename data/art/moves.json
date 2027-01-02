@@ -213,7 +213,15 @@
     "deep_hound": "foe_bite",
     "stoneback": "foe_slam",
     "ember_salamander": "foe_spit",
-    "blind_wyrm": "foe_bite"
+    "blind_wyrm": "foe_bite",
+    "slag_hulk": "foe_slam",
+    "cinder_moth": "foe_spit",
+    "ash_stalker": "foe_claw",
+    "hollow_smith": "foe_slam",
+    "age_echo": "foe_shade",
+    "rime_tusker": "foe_gore",
+    "root_maw": "foe_bite",
+    "first_sleeper": "foe_slam"
   },
   "abilities": {
     "acid_rain": "acid_rain",

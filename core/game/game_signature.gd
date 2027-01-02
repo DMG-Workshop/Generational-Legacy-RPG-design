@@ -14,7 +14,7 @@ extends RefCounted
 const PATH := "res://data/combat/signatures.json"
 ## What makes a move do something, and what makes two moves different.
 const EFFECTS := ["mult", "hits", "random", "all", "aim", "drain", "prey", "mp", "status", "self", "pack", "heal", "grow", "strip", "summon", "charm", "spend", "hide", "pack_hits", "necks", "still"]
-const RULES := ["name", "wind", "strike", "every", "below", "uses", "opening", "breaks"]
+const RULES := ["name", "wind", "strike", "every", "below", "uses", "opening", "breaks", "from", "until"]
 const AIMS := ["any", "hurt", "hale", "heir", "ally"]
 
 static var _cache: Dictionary = {}
@@ -114,7 +114,7 @@ static func begin(b: GameBattle, i: int) -> bool:
 	for _n in (s["moves"] as Array).size():
 		if _can(b, e, s, move(_now(s)), _now(s)):
 			break
-		if not _spent(s, move(_now(s)), _now(s)):
+		if not _spent(s, move(_now(s)), _now(s)) and _its_part(e, move(_now(s))):
 			return false   # its time will come; the others wait for it
 		s["n"] = int(s["n"]) + 1
 	var id := _now(s)
@@ -162,8 +162,14 @@ static func _spent(s: Dictionary, m: Dictionary, id: String) -> bool:
 	return m.is_empty() or (m.has("uses") and int(s["used"].get(id, 0)) >= int(m["uses"]))
 
 
+## Whether a move belongs to the part of the fight the foe's health has come to (`from` and `until`; any move without them does).
+static func _its_part(e: Dictionary, m: Dictionary) -> bool:
+	var share := float(e["hp"]) / maxf(1.0, float(e["max_hp"]))
+	return share <= float(m.get("from", 1.0)) and share > float(m.get("until", 0.0))
+
+
 static func _can(b: GameBattle, e: Dictionary, s: Dictionary, m: Dictionary, id: String) -> bool:
-	if _spent(s, m, id):
+	if _spent(s, m, id) or not _its_part(e, m):
 		return false
 	if bool(m.get("opening", false)):
 		return true
@@ -375,6 +381,8 @@ static func validate() -> Array:
 				bad.append("%s: %s must be between 0 and 1" % [who, k])
 		if float(m.get("mult", 0.0)) * float(m.get("hits", 1)) * float(m.get("prey", 1.0)) > (setting("most_warned") if m.has("wind") else setting("most_sudden")):
 			bad.append("%s hits too hard for %s" % [who, "a move that is announced" if m.has("wind") else "one that is not announced"])
+		if float(m.get("from", 1.0)) > 1.0 or float(m.get("until", 0.0)) < 0.0 or float(m.get("from", 1.0)) <= float(m.get("until", 0.0)):
+			bad.append("%s has no part of the fight (from, until)" % who)
 		if m.has("heal") and float(m["heal"]) > 0.4:
 			bad.append("%s heals more than 0.4 of its health" % who)
 		if str(m.get("aim", "any")) not in AIMS:
@@ -405,6 +413,10 @@ static func validate() -> Array:
 				bad.append("signatures: '%s' is the move of %s and of %s" % [id, used[id], c["id"]])
 			used[id] = c["id"]
 	for id in dat["of"]:
+		if (dat["of"][id] as Array).size() > 1:   # (one that fights by parts has a move in every one of them, whatever its `uses`)
+			for n in 20:
+				if not (dat["of"][id] as Array).any(func(x): return not move(str(x)).has("uses") and _its_part({"hp": 20 - n, "max_hp": 20}, move(str(x)))):
+					bad.append("signatures: %s has no move left at %d%% of its health" % [id, 100 - n * 5])
 		if GameCombat.creature_def(str(id)).is_empty():
 			bad.append("signatures: of names '%s', which is no creature" % id)
 	for id in dat["moves"]:

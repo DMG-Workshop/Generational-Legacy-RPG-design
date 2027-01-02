@@ -30,8 +30,8 @@
     "town": "town",
     "night": "night",
     "default": "wild_meadow",
-    "under": {"halls": "under_halls", "darkrock": "under_halls", "fungus": "under_glow", "crystal": "under_glow", "shore": "under_shore", "hold": "under_hold", "still": "under_glow", "ember": "under_deep", "ruin": "under_older", "root": "under_deep"},
-    "foes": {"blind_wyrm": "under_wyrm"},
+    "under": {"halls": "under_halls", "darkrock": "under_halls", "fungus": "under_glow", "crystal": "under_glow", "shore": "under_shore", "hold": "under_hold", "still": "under_glow", "ember": "under_deep", "ruin": "under_older", "root": "under_deep", "slag": "under_deep", "kindle": "under_deep", "ash": "under_halls", "forge": "under_older", "watch": "under_hold", "memory": "under_first", "paleroot": "under_glow", "mere": "under_shore", "rime": "under_first", "cradle": "under_first"},
+    "foes": {"blind_wyrm": "under_wyrm", "first_sleeper": "under_sleeper"},
     "festival": {
       "near": 6.0, "beyond": 12.0, "faint": 0.12,
       "own": {"harvest_home": "feast_harvest", "forgefire": "feast_forge", "crown_night": "feast_crown", "tide_blessing": "feast_tide"},
@@ -50,7 +50,7 @@
     "dungeon": [["dungeon_drone", 1.0], ["dungeon_drip", 1.0]],
     "under": {
       "halls": [["dungeon_drip", 1.0], ["dungeon_drone", 0.6]], "darkrock": [["under_hum", 1.0], ["dungeon_drip", 0.5]], "fungus": [["dungeon_drip", 0.7]], "crystal": [["under_hum", 0.5]],
-      "shore": [["under_lap", 1.0], ["dungeon_drip", 0.6]], "hold": [["town_murmur", 0.7]], "still": [["under_hum", 0.4]], "ember": [["under_embers", 1.0], ["under_hum", 0.8]], "ruin": [["under_hum", 0.8]], "root": [["under_hum", 1.0]]
+      "shore": [["under_lap", 1.0], ["dungeon_drip", 0.6]], "hold": [["town_murmur", 0.7]], "still": [["under_hum", 0.4]], "ember": [["under_embers", 1.0], ["under_hum", 0.8]], "ruin": [["under_hum", 0.8]], "root": [["under_hum", 1.0]], "slag": [["under_embers", 0.5], ["under_hum", 0.8]], "kindle": [["under_embers", 1.0], ["under_hum", 0.5]], "ash": [["under_hum", 0.5]], "forge": [["under_embers", 0.5], ["dungeon_drone", 0.5]], "watch": [["under_embers", 0.5], ["town_murmur", 0.4]], "memory": [["under_hum", 0.4], ["town_murmur", 0.15]], "paleroot": [["under_hum", 0.7], ["dungeon_drip", 0.6]], "mere": [["under_lap", 0.8]], "rime": [["under_hum", 0.9]], "cradle": [["under_hum", 1.0], ["dungeon_drone", 0.5]]
     },
     "indoors_muffle": 0.3,
     "town_night": 0.5

@@ -134,6 +134,8 @@ static func _single(d: GameDynasty, id: String) -> String:
 ## Whether an errand may be asked for yet.
 static func ready(d: GameDynasty, id: String) -> bool:
 	var after: Array = GameUnderFolk.errand(id).get("after_any", [])
+	if not (GameUnderFolk.errand(id).get("needs", []) as Array).all(func(n): return GameUnderworld.found(d, str(n))):
+		return false   # (something the house must have found or done below first)
 	return after.is_empty() or after.any(func(e): return GameUnderFolk.state(d, str(e)) == "done")
 
 
@@ -330,20 +332,21 @@ static func target(d: GameDynasty, id: String) -> Dictionary:
 	return {}
 
 
-## What the map rings in a band for the errands under way: [{errand, at}]; one that leads to the other band is ringed at the way there.
+## What the map rings in a band for the errands under way: [{errand, at}]; one that leads to another band is ringed at the way there.
 static func marks(d: GameDynasty, band: String) -> Array:
 	var out: Array = []
 	for id in taken(d):
 		var t := target(d, id)
 		if t.is_empty():
 			continue
-		var at: Vector2i = t["at"] if str(t["band"]) == band else _way_to(d, band)
+		var at: Vector2i = t["at"] if str(t["band"]) == band else _way_to(d, band, str(t["band"]))
 		out.append({"errand": id, "at": at})
 	return out
 
 
-static func _way_to(d: GameDynasty, band: String) -> Vector2i:
-	return GameUnderLand.spot(d.seed_value, band, "way", "down" if band == str(GameUnderLand.bands()[0]) else "up")["at"]
+## Where the way out of a band toward another one is.
+static func _way_to(d: GameDynasty, band: String, to: String) -> Vector2i:
+	return GameUnderLand.spot(d.seed_value, band, "way", GameUnderLand.way_toward(band, to))["at"]
 
 
 ## The status line's word on the errand under way that is nearest at hand, "" with none.
@@ -360,14 +363,14 @@ static func hint(sb: GameSandbox) -> String:
 				best = _t("where_none", {"what": what})
 			continue
 		var same: bool = str(t["band"]) == band
-		var at: Vector2i = t["at"] if same else _way_to(d, band)
+		var at: Vector2i = t["at"] if same else _way_to(d, band, str(t["band"]))
 		var far := Vector2(at - sb.heir).length() + (0.0 if same else 1000.0)
 		if far >= best_d:
 			continue
 		best_d = far
 		var way := GameTravel.distance(GameTravel.tiles(sb.heir, at), GameTravel.compass(sb.heir, at))
 		if not same:
-			way = _t("way_down" if band == str(GameUnderLand.bands()[0]) else "way_up", {"way": way})
+			way = _t("way_" + GameUnderLand.way_toward(band, str(t["band"])), {"way": way})
 		best = _t("where", {"what": what, "way": way})
 	return best
 
@@ -634,6 +637,9 @@ static func validate() -> Array:
 		for w in e["endings"]:
 			if str(e["endings"][w].get("thanks", "")) == "":
 				bad.append("%s ends without a word" % tag)
+		for n in e.get("needs", []):
+			if not GameUnderworld._known_id(str(n)):
+				bad.append("%s needs what nobody can find" % tag)
 		for a in e.get("after_any", []):
 			if not dat["errands"].has(str(a)):
 				bad.append("%s waits for an errand there is not" % tag)

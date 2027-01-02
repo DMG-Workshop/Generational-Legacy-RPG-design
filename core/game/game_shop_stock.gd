@@ -120,7 +120,7 @@ static func _materials(pool: Dictionary, r: RandomNumberGenerator, cap: int) -> 
 	var ids: Array = []
 	for m in GameMaterials.ids():
 		var listed: bool = str(m) in pool["ids"] or pool["tags"].any(func(t): return t in GameMaterials.tags_of(str(m)))
-		if listed and GameMaterials.tier_of(str(m)) <= cap + 1:
+		if listed and GameMaterials.tier_of(str(m)) <= cap + 1 and not bool(GameMaterials.get_material(str(m)).get("found_only", false)):
 			ids.append(m)
 	return _draw(ids, _count(pool, r, ids.size()), r).map(func(m): return {"key": "mat:%s" % m, "kind": "material", "id": str(m), "n": int(pool["bundle"])})
 

@@ -150,7 +150,7 @@ static func road_walk(from_place: String, to_place: String) -> Dictionary:
 
 
 ## The depth a mining zone covers, as {name, from, to}: from its first cell down to the cell above the next zone (or the
-## mine's deepest cell). {} when the mine has no such zone.
+## mine's deepest cell). A band under the deepest mine has its span in `underworld.below` of spaces.json. {} when there is no such zone.
 static func band_span(zone: String) -> Dictionary:
 	var zones: Array = GameMine.data()["zones"]
 	var deepest := int(GameMine.setting("max_depth"))
@@ -160,7 +160,8 @@ static func band_span(zone: String) -> Dictionary:
 			if i + 1 < zones.size():
 				to = int(zones[i + 1]["from"]) - 1
 			return {"name": str(zones[i]["name"]), "from": int(zones[i]["from"]), "to": to}
-	return {}
+	var below: Dictionary = data()["underworld"].get("below", {}).get(zone, {})
+	return {} if below.is_empty() else {"name": str(below["name"]), "from": int(below["from"]), "to": int(below["to"])}
 
 
 # ---------------------------------------------------------------- spaces
@@ -757,8 +758,17 @@ static func _validate_underworld(dat: Dictionary) -> Array:
 	if bands.is_empty():
 		bad.append("spaces.json: the underworld needs at least one band (a mining zone)")
 	var last := -1
+	var below: Dictionary = uw.get("below", {})
+	var deepest := int(GameMine.setting("max_depth"))   # (a band of `below` begins where the one above it ends)
 	for b in bands:
 		var i := zone_ids.find(str(b))
+		if i < 0 and below.has(str(b)):
+			var span: Dictionary = below[str(b)]
+			if str(span.get("name", "")) == "" or int(span.get("from", 0)) != deepest + 1 or int(span.get("to", 0)) < int(span.get("from", 0)):
+				bad.append("spaces.json: underworld band '%s' needs a name and a depth that begins at %d" % [b, deepest + 1])
+			deepest = int(span.get("to", deepest))
+			last = zone_ids.size()
+			continue
 		if i < 0:
 			bad.append("spaces.json: underworld band '%s' is not a zone of mining.json" % b)
 			continue

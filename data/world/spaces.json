@@ -93,13 +93,19 @@
 	},
 	"underworld": {
 		"id": "underworld",
+		"below": {
+			"kindled": {"name": "The Kindled Deep", "from": 401, "to": 560},
+			"first": {"name": "The First Dark", "from": 561, "to": 720}
+		},
 		"shaft": [
 			316,
 			316
 		],
 		"bands": [
 			"underground",
-			"deep"
+			"deep",
+			"kindled",
+			"first"
 		]
 	},
 	"realm_gates": {

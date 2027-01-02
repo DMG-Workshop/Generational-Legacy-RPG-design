@@ -1297,6 +1297,177 @@
    "giant": true
   },
   {
+   "id": "slag_hulk",
+   "name": "Slag Hulk",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 100,
+   "max_gen": 1000,
+   "hp": 128,
+   "atk": 29,
+   "defense": 10,
+   "agi": 2,
+   "xp": 32,
+   "gold": 20,
+   "color": "#a0402c",
+   "born": "none",
+   "element": "fire",
+   "inflicts": [
+    {
+     "id": "burn",
+     "chance": 0.15,
+     "turns": 2,
+     "potency": 0.2
+    }
+   ]
+  },
+  {
+   "id": "cinder_moth",
+   "name": "Cinder Moth",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 80,
+   "max_gen": 900,
+   "hp": 58,
+   "atk": 25,
+   "defense": 3,
+   "agi": 10,
+   "xp": 23,
+   "gold": 12,
+   "color": "#ff9a3c",
+   "born": "none",
+   "element": "fire",
+   "swarm": true
+  },
+  {
+   "id": "ash_stalker",
+   "name": "Ash Stalker",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 100,
+   "max_gen": 1000,
+   "hp": 90,
+   "atk": 31,
+   "defense": 5,
+   "agi": 9,
+   "xp": 30,
+   "gold": 18,
+   "color": "#8f8a90",
+   "born": "none",
+   "element": "shadow"
+  },
+  {
+   "id": "hollow_smith",
+   "name": "Hollow Smith",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 120,
+   "max_gen": 1000,
+   "hp": 112,
+   "atk": 32,
+   "defense": 9,
+   "agi": 4,
+   "xp": 34,
+   "gold": 34,
+   "color": "#8a90a8",
+   "born": "none",
+   "element": "earth"
+  },
+  {
+   "id": "age_echo",
+   "name": "Echo of an Age",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 150,
+   "max_gen": 1100,
+   "hp": 92,
+   "atk": 33,
+   "defense": 5,
+   "agi": 8,
+   "xp": 34,
+   "gold": 26,
+   "color": "#d8d4f0",
+   "born": "none",
+   "element": "shadow",
+   "row": "back"
+  },
+  {
+   "id": "rime_tusker",
+   "name": "Rime Tusker",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 150,
+   "max_gen": 1100,
+   "hp": 150,
+   "atk": 33,
+   "defense": 8,
+   "agi": 4,
+   "xp": 38,
+   "gold": 22,
+   "color": "#a8c8e0",
+   "born": "none",
+   "element": "frost",
+   "inflicts": [
+    {
+     "id": "slow",
+     "chance": 0.15,
+     "turns": 1,
+     "potency": 0.15
+    }
+   ]
+  },
+  {
+   "id": "root_maw",
+   "name": "Root Maw",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 150,
+   "max_gen": 1100,
+   "hp": 118,
+   "atk": 34,
+   "defense": 6,
+   "agi": 3,
+   "xp": 35,
+   "gold": 18,
+   "color": "#d8e0c0",
+   "born": "none",
+   "element": "nature"
+  },
+  {
+   "id": "first_sleeper",
+   "name": "First Sleeper",
+   "biomes": [
+    "underworld"
+   ],
+   "under": true,
+   "min_gen": 200,
+   "max_gen": 1100,
+   "hp": 290,
+   "atk": 35,
+   "defense": 10,
+   "agi": 4,
+   "xp": 75,
+   "gold": 120,
+   "color": "#c8b090",
+   "born": "none",
+   "element": "earth",
+   "giant": true
+  },
+  {
    "id": "stoneback",
    "name": "Stoneback",
    "biomes": [

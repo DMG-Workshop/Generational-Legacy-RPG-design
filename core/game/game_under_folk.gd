@@ -168,7 +168,7 @@ static func line(d: GameDynasty, who: String) -> String:
 	if e == "" and f.has("wait") and (f["errands"] as Array).any(func(x): return state(d, str(x)) == ""):   # (something of theirs waits for another errand)
 		return str(f["wait"])
 	if str(f.get("does", "")) == "hints":
-		var hints: Array = GameUnderLand.data()["text"]["hints"]
+		var hints: Array = f.get("hints", GameUnderLand.data()["text"]["hints"])
 		return str(hints[absi(hash([d.seed_value, who, floori(d.world.year * 6.0)])) % hints.size()])
 	return str(f["line"])
 
@@ -313,7 +313,7 @@ static func validate() -> Array:
 			bad.append("underworld.json: nobody asks for the errand %s" % id)
 		match str(e.get("kind", "")):
 			"kill":
-				var there: Array = [str(dat["boss"]["creature"])]
+				var there: Array = GameUnderLand.bosses()
 				for l in dat["lands"]:
 					there.append_array((dat["lands"][l]["foes"] as Array).map(func(x): return str(x["id"])))
 				for t in e["targets"]:

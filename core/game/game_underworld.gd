@@ -1,14 +1,14 @@
 ## The underworld as a place the heir walks (roadmap items 41 and 45; data/world/underworld.json; ground: GameUnderLand; creatures:
 ## GameUnderLife; people and errands: GameUnderFolk). The sandbox's `space` is `world/underworld/<band>`, the spaces GameSpaces has for
-## the two depth bands, and its `interior` is a window of the band's blocks round the heir (`window`), so nothing far off is made or kept.
+## the depth bands, and its `interior` is a window of the band's blocks round the heir (`window`), so nothing far off is made or kept.
 ##
 ## Ways (`ways` in the data): the family's own mine once it has broken through (GameMine's gateway: from the gateway cell down there, or by
 ## Use at the mine's head), and the miners' stair under the last floor of a dungeon, there in every world. The stair leads up again at all
 ## times, the shaft once it is dug, and the wardens' lift for a house that has met the hold: a heir can always leave the way they came.
 ##
 ## Saved in `GameDynasty.under`, written only once the heir has been below: {at: {band, x, z, gen, place, ox, oz} (where they stand; only while
-## below), seen: {band: [blocks]}, found: [caverns "c:band:n", landmarks "m:id", "hold"], marks: {"k:"/"g:" + band + ":" + key: year} (the killed
-## and the gathered, let go once they are back), errands: {id: {state, progress, step?, pick?}}, dug: {band: [tiles]} (GameUnderDig)}. Every list is bounded by the plan of the two bands.
+## below), seen: {band: [blocks]}, found: [caverns "c:band:n", landmarks "m:id", "hold", "boss" and the like], marks: {"k:"/"g:" + band + ":" + key: year} (the killed
+## and the gathered, let go once they are back), errands: {id: {state, progress, step?, pick?}}, dug: {band: [tiles]} (GameUnderDig)}. Every list is bounded by the plan of the bands.
 ## Walking pays its days by distance as on the open world's ground (GameSandbox._pay_step). All dice are hashes of the seed, never the
 ## dynasty's; the autopilot never comes here.
 class_name GameUnderworld
@@ -73,7 +73,7 @@ static func mark_key(kind: String, band_id: String, key: String) -> String:
 ## hoard after `boss_years`.
 static func _span(id: String) -> float:
 	var key := id.get_slice(":", 2)
-	if key in [str(data()["boss"]["creature"]), "wyrm_hoard"]:
+	if not GameUnderLand.boss(key).is_empty() or data()["things"].get(key, {}).has("of"):
 		return float(setting("boss_years"))
 	return float(setting("foe_years" if id.begins_with("k") else "gather_years"))
 
@@ -154,7 +154,7 @@ static func _whole(v: Variant) -> bool:
 
 static func _known_id(id: String) -> bool:
 	var p := id.split(":")
-	if id in ["hold", "still", "boss"]:
+	if id in ["hold", "still", "boss"] or data().get("bosses", {}).values().any(func(b): return str(b["found"]) == id):
 		return true
 	if p.size() == 2 and p[0] == "m":
 		return data()["landmarks"].has(p[1])
@@ -269,10 +269,23 @@ static func _welcome(sb: GameSandbox) -> String:
 	return text("in", {"h": sb.d.heir.name, "place": str(cavern(sb)["name"])})
 
 
+## Whether a way is open to the house: it has found all that the way `needs`. No way up needs anything but the wardens' lift.
+static func way_open(d: GameDynasty, way: String) -> bool:
+	return (data()["ways"][way].get("needs", []) as Array).all(func(id): return found(d, str(id)))
+
+
+## Why a way is shut, in words.
+static func _shut(d: GameDynasty, way: String) -> String:
+	var needs: Array = data()["ways"][way].get("needs", [])
+	return text(str(data()["ways"][way].get("shut", "shut_" + way)), {"n": GameText.num(needs.filter(func(id): return found(d, str(id))).size()), "of": GameText.num(needs.size())})
+
+
 ## Leaves by the way the heir stands on. {ok, text}.
 static func leave(sb: GameSandbox, way: String) -> Dictionary:
 	var d := sb.d
 	var w: Dictionary = data()["ways"][way]
+	if not way_open(d, way):
+		return {"ok": false, "text": _shut(d, way)}
 	match str(w["to"]):
 		"band":
 			var line := text(way, {"h": d.heir.name})
@@ -293,11 +306,9 @@ static func leave(sb: GameSandbox, way: String) -> Dictionary:
 			d.noticed_traps = {}
 			return sb.change_floor(floor_id, GameDungeonFloors.deep_stair(floor_id), text("out_stair", {"h": d.heir.name, "place": str(GameSpaces.space("world/" + place)["name"])}))
 		"town":
-			if not found(d, "hold"):
-				return {"ok": false, "text": text("hint_lift_shut")}
 			var town := str(w["town"])
 			var a := GameTravel.arrival_tile(sb.outside, town)
-			return _up(sb, a, text("out_lift", {"h": d.heir.name, "town": str(GameWorld.place(town)["name"])}))
+			return _up(sb, a, text("out_" + way, {"h": d.heir.name, "town": str(GameWorld.place(town)["name"])}))
 	return {"ok": false, "text": text("nothing")}
 
 
@@ -427,7 +438,15 @@ static func set_route(sb: GameSandbox, target: Vector2i) -> Dictionary:
 			return {"ok": false, "why": text("blocked"), "steps": 0}
 	if goal == sb.heir:
 		return {"ok": true, "why": "", "steps": 0}
-	var res := GamePath.find(sb.floor_ground(), Vector3i(sb.heir.x, -1, sb.heir.y), Vector3i(goal.x, -1, goal.y), "walker", int(GameSandbox.setting("route_nodes")))
+	var from := Vector3i(sb.heir.x, -1, sb.heir.y)
+	var nodes := int(GameSandbox.setting("route_nodes"))
+	var res := {"found": false}
+	if GameUnderHeat.in_band(band(sb)) and not GameUnderHeat.is_vent(str(sb.interior.get(GameInterior.key(goal.x, goal.y), ""))):   # (round the bursting cracks, when there is a way)
+		var ground := sb.floor_ground()
+		ground["surface"] = func(x: int, z: int) -> Dictionary: return {"h": 0, "water": false, "biome": "plains", "block": not sb.floor_ok(float(x), float(z)) or GameUnderHeat.is_vent(str(sb.interior.get(GameInterior.key(x, z), "")))}
+		res = GamePath.find(ground, from, Vector3i(goal.x, -1, goal.y), "walker", nodes)
+	if not res["found"]:
+		res = GamePath.find(sb.floor_ground(), from, Vector3i(goal.x, -1, goal.y), "walker", nodes)
 	if not res["found"]:
 		return {"ok": false, "why": text("blocked"), "steps": 0}
 	for i in range(1, (res["path"] as Array).size()):
@@ -479,6 +498,8 @@ static func hint(sb: GameSandbox) -> String:
 	var s := usable(sb)
 	if s.is_empty():
 		var beast := GameUnderMount.hint(sb)
+		if beast == "":
+			beast = GameUnderHeat.hint(sb)
 		return beast if beast != "" else GameUnderDig.hint(sb)
 	var d := sb.d
 	var id := str(s["id"])
@@ -489,11 +510,13 @@ static func hint(sb: GameSandbox) -> String:
 					return text("hint_shaft" if shaft_head(d) != NOWHERE else "hint_shaft_blind")
 				"stair":
 					return text("hint_stair", {"place": str(GameSpaces.space("world/" + stair_dungeon())["name"])})
-				"lift":
-					return text("hint_lift", {"town": str(GameWorld.place(str(data()["ways"]["lift"]["town"]))["name"])}) if found(d, "hold") else text("hint_lift_shut")
-				"down":
-					return text("hint_down", {"ask": GameUnderLife.ask_line(d, "deep")})
-			return text("hint_" + id)
+			if not way_open(d, id):
+				return _shut(d, id)
+			var w: Dictionary = data()["ways"][id]
+			if str(w["to"]) == "town":
+				return text("hint_" + id, {"town": str(GameWorld.place(str(w["town"]))["name"])})
+			var b := str(w["band"])
+			return text("hint_" + id, {"ask": GameUnderLife.ask_line(d, b)} if GameUnderLand.bands().find(b) > GameUnderLand.bands().find(band(sb)) else {})
 		"folk":
 			return text("hint_folk", {"name": str(GameUnderFolk.def(id)["name"])})
 		"node":
@@ -504,11 +527,19 @@ static func hint(sb: GameSandbox) -> String:
 		return text("hint_fire")
 	if id == "listening_glass":
 		return text("hint_glass")
-	return text("hint_hoard" if hoard_open(d) else ("hoard_empty" if marked(d, "g", "deep", id) else "hint_hoard_guarded"))
+	return _hoard_line(d, band(sb), id)
 
 
-static func hoard_open(d: GameDynasty) -> bool:
-	return marked(d, "k", "deep", str(data()["boss"]["creature"])) and not marked(d, "g", "deep", "wyrm_hoard")
+## What is said of the hoard `id` of a great beast: free to take, taken, or guarded.
+static func _hoard_line(d: GameDynasty, b: String, id: String) -> String:
+	var t: Dictionary = data()["things"][id]
+	if hoard_open(d, b, id):
+		return str(t.get("open", text("hint_hoard")))
+	return text("hoard_empty") if marked(d, "g", b, id) else str(t.get("shut", text("hint_hoard_guarded")))
+
+
+static func hoard_open(d: GameDynasty, b: String, id: String) -> bool:
+	return marked(d, "k", b, str(data()["things"][id]["of"])) and not marked(d, "g", b, id)
 
 
 ## The Use action below. {ok, text, open?}.
@@ -534,7 +565,7 @@ static func use(sb: GameSandbox) -> Dictionary:
 
 
 ## Everything below that changes the family, in one place (GameReplay's `under` op): {do: "take", band, key} gathers a thing, looks at a
-## landmark, rests at the fire or takes the hoard; {do: "dig", band, key: "x,z"} cuts a tile of rock (GameUnderDig.cut); {do: "folk", who, id} is an answer to one of the people (GameUnderFolk.act). Where the
+## landmark, rests at the fire or takes the hoard; {do: "dig", band, key: "x,z"} cuts a tile of rock (GameUnderDig.cut); {do: "heat"} is the burst of a crack under the heir (GameUnderHeat.burn); {do: "folk", who, id} is an answer to one of the people (GameUnderFolk.act). Where the
 ## heir stands is not checked here (nor replayed). {ok, lines}.
 static func command(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 	if d.battle != null or d.state != "life" or not d.pending_event.is_empty():
@@ -542,6 +573,8 @@ static func command(d: GameDynasty, cmd: Dictionary) -> Dictionary:
 	match str(cmd.get("do", "")):
 		"folk":
 			return GameUnderFolk.act(d, str(cmd.get("who", "")), str(cmd.get("id", "")))
+		"heat":
+			return GameUnderHeat.burn(d)
 		"dig":   # (`key` is the tile, "x,z": GameUnderDig says whether it can be cut)
 			var at := str(cmd.get("key", "")).split(",")
 			if str(cmd.get("band", "")) in GameUnderLand.bands() and at.size() == 2 and at[0].is_valid_int() and at[1].is_valid_int() and at[0].length() < 6 and at[1].length() < 6:
@@ -574,9 +607,9 @@ static func _take(d: GameDynasty, b: String, s: Dictionary) -> Dictionary:
 		return {"ok": true, "lines": d.rest_for(float(setting("rest_years"))).map(func(m): return str(m))}
 	if str(s["kind"]) == "mark":
 		return _look(d, id)
-	var hoard := id == "wyrm_hoard"
-	if hoard and not hoard_open(d):
-		return {"ok": false, "lines": [text("hoard_empty" if marked(d, "g", b, id) else "hint_hoard_guarded")]}
+	var hoard: bool = data()["things"].get(id, {}).has("of")
+	if hoard and not hoard_open(d, b, id):
+		return {"ok": false, "lines": [_hoard_line(d, b, id)]}
 	if marked(d, "g", b, str(s["key"])):
 		return {"ok": false, "lines": [text("gone")]}
 	var f: Dictionary = data()["things"][id] if hoard else data()["finds"][id]
@@ -598,7 +631,10 @@ static func _take(d: GameDynasty, b: String, s: Dictionary) -> Dictionary:
 		var gold := gold_of(d, float(r.randi_range(int(f["gold"][0]), int(f["gold"][1]))))
 		d.heir.gold += gold
 		parts.push_front(text("gather_gold", {"n": GameText.num(gold)}))
-	var lines: Array = [text("hoard_first" if hoard else "gathered", {"h": d.heir.name, "verb": str(f.get("verb", "")), "name": GameText.a_an(str(f["name"]).to_lower()), "list": GameMessages.text("life", "list_comma").join(parts)})]
+	if f.has("gift"):
+		d.give_item(str(f["gift"]))
+		parts.append(GameItems.item_name(str(f["gift"])))
+	var lines: Array = [GameText.fill(str(f.get("took", data()["text"]["hoard_first" if hoard else "gathered"])), {"h": d.heir.name, "verb": str(f.get("verb", "")), "name": GameText.a_an(str(f["name"]).to_lower()), "list": GameMessages.text("life", "list_comma").join(parts)})]
 	if hoard:
 		d._say(lines[0])
 	for i in int(f.get("items", 1)) if f.has("item_boost") else 0:
@@ -669,22 +705,55 @@ static func validate() -> Array:
 			var from: Dictionary = {"way": dat["ways"], "folk": dat["folk"], "thing": dat["things"]}.get(str(s["kind"]), {str(s["id"]): true})
 			if not from.has(str(s["id"])):
 				bad.append("underworld.json: the cavern %s has the unknown %s %s" % [code, s["kind"], s["id"]])
+	for id in dat["things"]:
+		var t: Dictionary = dat["things"][id]
+		if t.has("of") and GameUnderLand.boss(str(t["of"])).is_empty():
+			bad.append("underworld.json: nobody guards %s" % id)
+		if t.has("gift") and GameItems.item_def(str(t["gift"])).is_empty():
+			bad.append("underworld.json: %s holds an unknown gift" % id)
 	for id in dat["ways"]:
 		var w: Dictionary = dat["ways"][id]
+		for n in w.get("needs", []):
+			if not _known_id(str(n)):
+				bad.append("underworld.json: the way %s needs what nobody can find" % id)
+		if w.has("needs") and not dat["text"].has(str(w.get("shut", "shut_" + str(id)))):
+			bad.append("underworld.json: the way %s is shut and does not say why" % id)
+		if not dat["text"].has("hint_" + str(id)):
+			bad.append("underworld.json: the way %s has no hint" % id)
 		match str(w["to"]):
 			"band":
 				if not dat["ways"].has(str(w["way"])) or not dat["bands"].has(str(w["band"])):
 					bad.append("underworld.json: the way %s leads nowhere" % id)
+				elif str(dat["ways"][str(w["way"])].get("way", "")) != str(id) or GameUnderLand.band_of_way(str(w["way"])) != str(w["band"]):
+					bad.append("underworld.json: the way %s has no way back" % id)
+				elif dat["bands"].keys().find(str(w["band"])) < dat["bands"].keys().find(GameUnderLand.band_of_way(str(id))) and w.has("needs"):
+					bad.append("underworld.json: the way %s leads up and must always be open" % id)
+				for k in [str(id), "way_" + str(id)]:
+					if not dat["text"].has(k):
+						bad.append("underworld.json: the way %s has no text %s" % [id, k])
 			"dungeon":
 				if str(w["dungeon"]) not in GameDungeons.dungeon_ids() or GameDungeonFloors.count(str(w["dungeon"])) < 2:
 					bad.append("underworld.json: the way %s needs a dungeon of several floors" % id)
 			"town":
 				if str(GameWorld.place(str(w["town"])).get("type", "")) != "town":
 					bad.append("underworld.json: the way %s needs a town" % id)
-	for band_id in dat["bands"]:   # every way in and the people are in every template
-		for t in dat["bands"][band_id]["templates"]:
-			var all := "".join(PackedStringArray(t))
-			for code in {"underground": ["A", "T", "K", "P", "D"], "deep": ["L", "N", "R", "B"]}.get(band_id, []):
-				if all.count(code) != 1:
+	for band_id in dat["bands"]:   # every way in, the people, the great beasts, and what an errand or a way asks for are in every template
+		var tpl: Array = dat["bands"][band_id]["templates"].map(func(t): return "".join(PackedStringArray(t)))
+		var once := {}
+		for code in "".join(PackedStringArray(tpl)):
+			if dat["caverns"][code].has("spots") or dat["caverns"][code].has("name"):
+				once[code] = true
+			elif dat["landmarks"].values().any(func(m): return str(m["cavern"]) == code):
+				for all in tpl:
+					if not (all as String).contains(code):
+						bad.append("underworld.json: a template of %s has no %s, where a landmark stands" % [band_id, code])
+		for only in dat["bands"][band_id]["joined_only"]:
+			once[str(only)] = true
+			once[str(dat["bands"][band_id]["joined_only"][only])] = true
+		for code in once:
+			for all in tpl:
+				if (all as String).count(code) != 1:
 					bad.append("underworld.json: a template of %s must have one %s" % [band_id, code])
+	bad.append_array(GameUnderCut.validate())
+	bad.append_array(GameUnderHeat.validate())
 	return bad

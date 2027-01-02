@@ -1,6 +1,6 @@
 {
  "note": "Digging the rock of the underworld (core/game/game_under_dig.gd; checked by tools/check_data.gd). Only the caverns' rock walls are dug, a tile at a time, beside open ground; a dug tile is floor from then on, for the whole house. What cannot be dug: rock within `edge` tiles of the band's end, rock of a land with no row in `lands` (Worldroot, which is what keeps the wyrm's lair shut on every side but its own passage), rock round a settled cavern, and rock with open water or fire behind it. A house can dig `cap` tiles in a band and no more: what is dug has to stay (a tunnel that closed again could wall somebody in, and give its ore twice), so digging is refused at the cap, with a line, and nothing is forgotten. Effort, the picks of the Smithy, how much ore a strike gives and what a fall of rock costs are mining.json's own: a land names the `layer` whose hardness it has. ORE stands in seams, seen in the rock: each `seam_block` by `seam_block` tiles may hold one (`chance` of the land), a patch of `seam_radius` tiles of one of its `ores` by weight. POCKETS: each `pocket_block` by `pocket_block` tiles may hide a hollow of three by three tiles inside the solid rock (`pocket_chance`), which a cut into it opens whole, with what lies there (`pockets`, by band). `roof` is the chance that the roof falls at a cut (a prop takes the weight, as in a mine). `stone_chance` is the chance that a cut with no ore in it gives a block of stone fit to carry home. All of it is a hash of the seed, the band and the tile.",
- "settings": {"cap": 1500, "edge": 3, "seam_block": 6, "seam_radius": [1.0, 1.9], "pocket_block": 13, "pocket_chance": 0.4, "stone_chance": 0.35, "roof": {"underground": 0.015, "deep": 0.03}},
+ "settings": {"cap": 1500, "edge": 3, "seam_block": 6, "seam_radius": [1.0, 1.9], "pocket_block": 13, "pocket_chance": 0.4, "stone_chance": 0.35, "roof": {"underground": 0.015, "deep": 0.03, "kindled": 0.04, "first": 0.04}},
  "lands": {
   "halls": {"layer": "deep_stone", "chance": 0.5, "ores": [{"id": "iron_ore", "weight": 5}, {"id": "coal", "weight": 4}, {"id": "copper_ore", "weight": 3}, {"id": "silver_ore", "weight": 2}, {"id": "salt", "weight": 1}]},
   "fungus": {"layer": "deep_stone", "chance": 0.45, "ores": [{"id": "copper_ore", "weight": 4}, {"id": "iron_ore", "weight": 3}, {"id": "quartz", "weight": 2}, {"id": "amber", "weight": 1}]},
@@ -8,12 +8,19 @@
   "darkrock": {"layer": "darkrock", "chance": 0.5, "ores": [{"id": "silver_ore", "weight": 4}, {"id": "gold", "weight": 3}, {"id": "garnet", "weight": 2}, {"id": "amethyst", "weight": 2}, {"id": "mithril", "weight": 1}]},
   "ember": {"layer": "ember_rock", "chance": 0.5, "ores": [{"id": "coal", "weight": 3}, {"id": "gold", "weight": 4}, {"id": "ruby", "weight": 1.5}, {"id": "mithril", "weight": 1.5}]},
   "crystal": {"layer": "darkrock", "chance": 0.4, "ores": [{"id": "crystal", "weight": 5}, {"id": "quartz", "weight": 3}, {"id": "sapphire", "weight": 1}, {"id": "emerald", "weight": 1}]},
-  "ruin": {"layer": "ember_rock", "chance": 0.45, "ores": [{"id": "marble", "weight": 4}, {"id": "gold", "weight": 2}, {"id": "topaz", "weight": 1}, {"id": "starmetal", "weight": 0.3}]}
+  "ruin": {"layer": "ember_rock", "chance": 0.45, "ores": [{"id": "marble", "weight": 4}, {"id": "gold", "weight": 2}, {"id": "topaz", "weight": 1}, {"id": "starmetal", "weight": 0.3}]},
+  "slag": {"layer": "ember_rock", "chance": 0.5, "ores": [{"id": "first_iron", "weight": 1}, {"id": "mithril", "weight": 2}, {"id": "gold", "weight": 3}, {"id": "ruby", "weight": 1}]},
+  "kindle": {"layer": "ember_rock", "chance": 0.5, "ores": [{"id": "first_iron", "weight": 1.5}, {"id": "ruby", "weight": 3}, {"id": "gold", "weight": 3}, {"id": "coal", "weight": 2}]},
+  "ash": {"layer": "darkrock", "chance": 0.45, "ores": [{"id": "coal", "weight": 3}, {"id": "gold", "weight": 3}, {"id": "amethyst", "weight": 2}, {"id": "first_iron", "weight": 0.6}]},
+  "forge": {"layer": "ember_rock", "chance": 0.5, "ores": [{"id": "first_iron", "weight": 2}, {"id": "gold", "weight": 2}, {"id": "marble", "weight": 3}, {"id": "topaz", "weight": 1}]},
+  "memory": {"layer": "ember_rock", "chance": 0.45, "ores": [{"id": "marble", "weight": 3}, {"id": "starmetal", "weight": 1}, {"id": "amber", "weight": 2}, {"id": "first_iron", "weight": 1}]},
+  "mere": {"layer": "ember_rock", "chance": 0.5, "ores": [{"id": "sapphire", "weight": 2}, {"id": "salt", "weight": 2}, {"id": "mithril", "weight": 2}, {"id": "starmetal", "weight": 0.7}]},
+  "rime": {"layer": "ember_rock", "chance": 0.5, "ores": [{"id": "crystal", "weight": 4}, {"id": "sapphire", "weight": 2}, {"id": "mithril", "weight": 2}, {"id": "starmetal", "weight": 0.7}]}
  },
  "ore_colors": {
   "iron_ore": [0.80, 0.46, 0.32], "copper_ore": [0.95, 0.58, 0.32], "silver_ore": [0.86, 0.89, 0.95], "coal": [0.05, 0.05, 0.07], "salt": [0.94, 0.92, 0.88], "quartz": [0.92, 0.84, 0.90],
   "amber": [0.96, 0.62, 0.20], "gold": [0.98, 0.80, 0.28], "garnet": [0.80, 0.18, 0.30], "amethyst": [0.70, 0.42, 0.92], "mithril": [0.55, 0.88, 1.0], "ruby": [1.0, 0.24, 0.24], "crystal": [0.80, 0.66, 1.0],
-  "sapphire": [0.32, 0.50, 1.0], "emerald": [0.26, 0.92, 0.48], "marble": [0.88, 0.90, 0.88], "topaz": [1.0, 0.84, 0.42], "starmetal": [0.70, 0.78, 1.0]
+  "first_iron": [1.0, 0.58, 0.30], "sapphire": [0.32, 0.50, 1.0], "emerald": [0.26, 0.92, 0.48], "marble": [0.88, 0.90, 0.88], "topaz": [1.0, 0.84, 0.42], "starmetal": [0.70, 0.78, 1.0]
  },
  "pockets": {
   "underground": [
@@ -25,6 +32,16 @@
    {"text": "Gems wink from every side of it.", "weight": 3, "materials": {"garnet": 1, "sapphire": 1, "emerald": 1}},
    {"text": "Old coins of no king you know lie in a heap.", "weight": 3, "gold": [80, 160]},
    {"text": "A chest of squared black stone stands in the middle.", "weight": 1, "gold": [90, 180], "item_boost": 1.7}
+  ],
+  "kindled": [
+   {"text": "A smith's tools lie in a row, each in its place.", "weight": 3, "materials": {"first_iron": 2}},
+   {"text": "The hollow is full of warm ash, and in the ash are coins.", "weight": 3, "gold": [120, 240]},
+   {"text": "Somebody walled in a chest, and wrote on the wall in soot: NOT YET.", "weight": 1, "gold": [120, 240], "item_boost": 2.0}
+  ],
+  "first": [
+   {"text": "A drop of starmetal hangs from the roof, as if it were still falling.", "weight": 3, "materials": {"starmetal": 1, "diamond": 1}},
+   {"text": "Rings and beads lie here, sorted by colour, by somebody very young.", "weight": 3, "gold": [160, 320]},
+   {"text": "A chest stands here with its lid open, waiting for the rest.", "weight": 1, "gold": [160, 320], "item_boost": 2.4}
   ]
  },
  "text": {

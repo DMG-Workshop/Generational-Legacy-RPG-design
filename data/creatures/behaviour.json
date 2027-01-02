@@ -384,6 +384,14 @@
     "deep_hound": ["predator", "territorial"],
     "stoneback": ["docile", "slow"],
     "ember_salamander": ["aggressive", "lumbering", "territorial"],
-    "blind_wyrm": ["guardian", "slow", "berserk"]
+    "blind_wyrm": ["guardian", "slow", "berserk"],
+    "slag_hulk": ["aggressive", "slow", "territorial"],
+    "cinder_moth": ["aggressive", "flier", "herd"],
+    "ash_stalker": ["ambusher"],
+    "hollow_smith": ["aggressive", "guardian"],
+    "age_echo": ["aggressive", "territorial"],
+    "rime_tusker": ["aggressive", "lumbering", "berserk"],
+    "root_maw": ["ambusher", "slow"],
+    "first_sleeper": ["guardian", "slow", "berserk"]
   }
 }

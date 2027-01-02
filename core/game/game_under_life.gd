@@ -4,7 +4,7 @@
 ## post is a hash of the seed, the post and the `foe_years` it is in; a killed one stays away until those are past (GameUnderworld.mark).
 ## Levels: the heir's level times a ratio and the land's danger, and never under the land's `floor`: the top band is fair for a heir in the
 ## middle of their life and stays a danger to a young one, the Deep is a real fight for anybody.
-## At the bottom lies the boss, a champion (GameDynasty.start_champion) that comes back after `boss_years`. Fights are the open world's.
+## At the bottom of the Deep lies the boss, and under it others (`bosses`), champions (GameDynasty.start_champion) that come back after `boss_years`. Fights are the open world's.
 class_name GameUnderLife
 extends RefCounted
 
@@ -26,8 +26,8 @@ static func level_of(land: Dictionary, heir_level: int, roll: float) -> int:
 	return maxi(int(land["floor"]), roundi(float(heir_level) * float(land["danger"]) * lerpf(float(ratio[0]), float(ratio[1]), roll)))
 
 
-static func boss_level(d: GameDynasty) -> int:
-	return level_of(GameUnderLand.data()["boss"], d.heir.level, 1.0)
+static func boss_level(d: GameDynasty, creature: String = "blind_wyrm") -> int:
+	return level_of(GameUnderLand.boss(creature), d.heir.level, 1.0)
 
 
 ## How strong a band's creatures are for the heir now, in words of the open world's level bands.
@@ -67,13 +67,13 @@ static func refresh(sb: GameSandbox, first: bool = false) -> void:
 			continue
 		if not GameInterior.passable(sb.interior, s["at"].x, s["at"].y):
 			continue
-		var id := str(GameUnderLand.data()["boss"]["creature"]) if boss else creature_at(d, band, s)
+		var id := str(s["id"]) if boss else creature_at(d, band, s)
 		var a := GameBehaviour.new_agent(sb.next_uid, id, at.x, at.y)
 		sb.next_uid += 1
 		a["key"] = str(s["key"])
 		a["room"] = "floor"
 		a["boss"] = boss
-		a["level"] = boss_level(d) if boss else level_of(GameUnderLand.land(str(lay["caverns"][int(s["cavern"])]["land"])), d.heir.level, GameUnderLand.u([d.seed_value, "under_level", band, s["key"]]))
+		a["level"] = boss_level(d, id) if boss else level_of(GameUnderLand.land(str(lay["caverns"][int(s["cavern"])]["land"])), d.heir.level, GameUnderLand.u([d.seed_value, "under_level", band, s["key"]]))
 		sb.denizens.append(a)
 
 
@@ -93,10 +93,17 @@ static func tick(sb: GameSandbox) -> void:
 				moved[i]["x"] = sb.denizens[i]["x"]   # (a flier does not go through a wall)
 				moved[i]["z"] = sb.denizens[i]["z"]
 			if bool(moved[i]["boss"]) and str(moved[i]["mode"]) == "chase" and str(sb.denizens[i]["mode"]) != "chase":
-				sb.log.append({"kind": "fight", "text": GameUnderworld.text("boss_wakes", {"name": str(GameUnderLand.data()["boss"]["name"]), "h": d.heir.name})})
+				sb.log.append({"kind": "fight", "text": _word(d, str(moved[i]["id"]), "wakes")})
 		sb.denizens = moved
+	GameUnderHeat.tick(sb)
 	sb._dungeon_companions()
 	contact(sb)
+
+
+## A great beast's own words ("wakes", "dead", "say"), or those of the Blind Wyrm.
+static func _word(d: GameDynasty, creature: String, key: String) -> String:
+	var b := GameUnderLand.boss(creature)
+	return GameText.fill(str(b.get(key, GameUnderLand.data()["text"]["boss_" + key])), {"h": d.heir.name, "name": str(b["name"])})
 
 
 ## A creature hunting the heir that has reached them fights them, with the others hunting close by; the boss fights alone.
@@ -121,8 +128,8 @@ static func begin(sb: GameSandbox, first: Dictionary) -> bool:
 	var gone: Array = [first]
 	var fight: GameBattle = null
 	if bool(first["boss"]):
-		var b: Dictionary = GameUnderLand.data()["boss"]
-		fight = d.start_champion(str(b["creature"]), int(first["level"]), {"rank": "lesser", "legend": "", "name": str(b["name"]), "key": "under:%s" % b["creature"], "roll": absi(hash([d.seed_value, "under_boss"]))})
+		var b: Dictionary = GameUnderLand.boss(str(first["id"]))
+		fight = d.start_champion(str(b["creature"]), int(first["level"]), {"rank": "lesser", "legend": "", "name": str(b["name"]), "key": "under:%s" % b["creature"], "roll": absi(hash([d.seed_value, "under_boss"] if b == GameUnderLand.data()["boss"] else [d.seed_value, "under_boss", str(b["creature"])]))})
 	else:
 		for a in sb.denizens:
 			if gone.size() < int(_setting("contact_max")) and a != first and not bool(a["boss"]) and str(a["mode"]) == "chase" and Vector2(float(a["x"]), float(a["z"])).distance_to(me) <= _setting("contact_join"):
@@ -149,10 +156,9 @@ static func after_fight(sb: GameSandbox, foes: Array) -> void:
 		for a in foes:
 			GameUnderworld.mark(d, "k", band, str(a["key"]))
 			if bool(a["boss"]):
-				var nm := str(GameUnderLand.data()["boss"]["name"])
-				sb.log.append({"kind": "quest", "text": GameUnderworld.text("boss_dead", {"name": nm})})
-				if GameUnderworld.find(d, "boss"):
-					d._say(GameUnderworld.text("boss_say", {"h": d.heir.name, "name": nm}))
+				sb.log.append({"kind": "quest", "text": _word(d, str(a["id"]), "dead")})
+				if GameUnderworld.find(d, str(GameUnderLand.boss(str(a["id"])).get("found", "boss"))):
+					d._say(_word(d, str(a["id"]), "say"))
 			for l in GameUnderFolk.on_kill(d, str(a["id"])):
 				sb.log.append({"kind": "quest", "text": str(l)})
 		return
@@ -203,7 +209,13 @@ static func validate() -> Array:
 			var c := GameCombat.creature_def(str(f["id"]))
 			if c.is_empty() or bool(c.get("boss", false)) or bool(c.get("farm", false)):
 				bad.append("underworld.json: %s of the land %s is no wild creature" % [f["id"], id])
-	var b := GameCombat.creature_def(str(dat["boss"]["creature"]))
-	if b.is_empty():
-		bad.append("underworld.json: the boss is no creature")
+	for id in GameUnderLand.bosses():
+		var b := GameUnderLand.boss(str(id))
+		if GameCombat.creature_def(str(id)).is_empty() or str(b.get("creature", "")) != str(id):
+			bad.append("underworld.json: the boss %s is no creature" % id)
+		for k in ["name", "danger", "floor"] + ([] if b == dat["boss"] else ["found", "wakes", "dead", "say"]):
+			if not b.has(k):
+				bad.append("under_below.json: the boss %s has no %s" % [id, k])
+		if not dat["caverns"].values().any(func(c): return c.get("spots", []).any(func(s): return str(s["kind"]) == "boss" and str(s["id"]) == str(id))):
+			bad.append("underworld.json: the boss %s lies nowhere" % id)
 	return bad

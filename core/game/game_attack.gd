@@ -138,7 +138,7 @@ static func _named_below(sb: GameSandbox, a: Dictionary) -> Dictionary:
 	var out := {"kind": "creature", "name": str(GameCombat.creature_def(id).get("name", id)), "id": id, "below": true}
 	if GameUnderworld.here(sb):
 		if bool(a.get("boss", false)):
-			out["name"] = str(GameUnderLand.data()["boss"]["name"])
+			out["name"] = str(GameUnderLand.boss(id)["name"])
 		elif GameMount.tameable(id):
 			out["kind"] = "beast"
 	if a.has("level"):

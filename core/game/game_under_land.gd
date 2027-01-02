@@ -8,13 +8,13 @@
 ## water; and the passages join all the caverns of a band into one piece.
 ##
 ## Cells are kinds by "x,z", as GameInterior's: `uw_<land>` can be walked on, `uw_way` too; `ub_<thing>:<land>` cannot (`ub_rock` the cavern
-## wall, `ub_water`, `ub_lava`, `ub_house`, `ub_folk`, `ub_node`, `ub_mark` and the plants and stones of the lands). Pure: no dice of the
+## wall, `uw_vent` a crack that bursts (GameUnderHeat), `ub_water`, `ub_lava`, `ub_house`, `ub_folk`, `ub_node`, `ub_mark` and the plants and stones of the lands). Pure: no dice of the
 ## dynasty's are drawn and nothing here is saved.
 class_name GameUnderLand
 extends RefCounted
 
 const PATH := "res://data/world/underworld.json"
-const MORE := "res://data/world/under_hold.json"   # the second hold and the errands of several steps, laid over the first file
+const MORE := ["res://data/world/under_hold.json", "res://data/world/under_below.json"]   # the second hold and the errands of several steps, then the bands under the Deep, laid over the first file
 const ROOT := "world/underworld/"
 const FLOOR := "uw_"
 const SOLID := "ub_"
@@ -23,13 +23,15 @@ const HOUSES := 9          # how many places round a settled cavern are tried fo
 
 static var _cache: Dictionary = {}
 static var _layouts: Dictionary = {}   # "seed|band" -> layout
+static var _way_bands: Dictionary = {}   # way -> the band it stands in
 static var _blocks: Dictionary = {}    # "seed|band" -> {Vector2i: cells}
 
 
 static func data() -> Dictionary:
 	if _cache.is_empty():
 		_cache = GameData.load_json(PATH)
-		_lay_over(_cache, GameData.load_json(MORE))
+		for more in MORE:
+			_lay_over(_cache, GameData.load_json(more))
 	return _cache
 
 
@@ -54,6 +56,7 @@ static func setting(key: String) -> Variant:
 
 static func reset() -> void:
 	_cache = {}
+	_way_bands = {}
 	_layouts = {}
 	_blocks = {}
 
@@ -108,10 +111,50 @@ static func _pick(rows: Array, at: float) -> String:
 	return "" if rows.is_empty() else str(rows.back()["id"])
 
 
+## The great beast of a creature id: `boss` or one of `bosses`, {} for none.
+static func boss(creature: String) -> Dictionary:
+	return data()["boss"] if str(data()["boss"]["creature"]) == creature else data().get("bosses", {}).get(creature, {})
+
+
+## Every great beast down there, by creature.
+static func bosses() -> Array:
+	return [str(data()["boss"]["creature"])] + data().get("bosses", {}).keys()
+
+
+## The band a way stands in, "" for none.
+static func band_of_way(id: String) -> String:
+	if not _way_bands.has(id):
+		_way_bands[id] = _find_band_of_way(id)
+	return _way_bands[id]
+
+
+static func _find_band_of_way(id: String) -> String:
+	for band in bands():
+		if str(data().get("cuts", {}).get(band, {}).get("way", "")) == id:
+			return band
+		for t in data()["bands"][band]["templates"]:
+			for ch in "".join(PackedStringArray(t)):
+				if (data()["caverns"][ch] as Dictionary).get("spots", []).any(func(s): return str(s["kind"]) == "way" and str(s["id"]) == id):
+					return band
+	return ""
+
+
+## The way out of a band that leads toward another one, "" for none (the bands lie one under the other).
+static func way_toward(band: String, to: String) -> String:
+	var at := bands().find(band)
+	var want := at + signi(bands().find(to) - at)
+	for id in data()["ways"]:
+		var w: Dictionary = data()["ways"][id]
+		if want != at and str(w["to"]) == "band" and str(w["band"]) == str(bands()[want]) and band_of_way(str(id)) == band:
+			return str(id)
+	return ""
+
+
 # ---------------------------------------------------------------- the plan
 
 ## The plan of a band: {band, size, caverns: [{i, code, land, name, c (Vector2), r, p (its three phases), sea (direction, or null), quiet,
-## settled, lair}], passages: [{a, b, pts}], spots: [{kind, id, key, cavern, at (Vector2i)}], by_at: {Vector2i: spot}, houses: [Rect2i]}.
+## settled, lair}], passages: [{a, b, pts}], spots: [{kind, id, key, cavern, at (Vector2i)}], by_at: {Vector2i: spot}, houses: [Rect2i], rings: [spots with a
+## `ring` of cracks], cuts: [spots put into the rock since (GameUnderCut)]}.
 static func layout(seed_value: int, band: String) -> Dictionary:
 	var k := "%d|%s" % [seed_value, band]
 	if not _layouts.has(k):
@@ -121,7 +164,7 @@ static func layout(seed_value: int, band: String) -> Dictionary:
 	return _layouts[k]
 
 
-## `plain`: without the ground added since (GameUnderAnnex), as the first houses found it.
+## `plain`: without the ground added since (GameUnderAnnex, GameUnderCut), as the first houses found it.
 static func _make(sv: int, band: String, plain: bool = false) -> Dictionary:
 	var bd: Dictionary = data()["bands"][band]
 	var cols := int(bd["cols"])
@@ -163,7 +206,7 @@ static func _make(sv: int, band: String, plain: bool = false) -> Dictionary:
 		if land(str(c["land"])).has("water"):
 			c["sea"] = _sea_way(key, c, caverns, passages)
 	var core := core_size(band)
-	var out := {"band": band, "size": core if plain else size(band), "core": core, "caverns": caverns, "passages": passages, "spots": [], "by_at": {}, "houses": []}
+	var out := {"band": band, "size": core if plain else size(band), "core": core, "caverns": caverns, "passages": passages, "spots": [], "by_at": {}, "houses": [], "rings": [], "cuts": []}
 	for c in caverns:
 		_place_spots(key, out, c)
 	for p in passages:   # some passages have something waiting halfway
@@ -176,6 +219,13 @@ static func _make(sv: int, band: String, plain: bool = false) -> Dictionary:
 			_houses(key, out, c)
 	if not plain:
 		GameUnderAnnex.add(sv, band, out)
+		GameUnderCut.add(sv, band, out)
+	for s in out["spots"]:
+		if str(s["kind"]) == "mark" and (data()["landmarks"][str(s["id"])] as Dictionary).has("ring"):
+			s["ring"] = data()["landmarks"][str(s["id"])]["ring"]
+			out["rings"].append(s)
+		if s.has("cut"):
+			out["cuts"].append(s)
 	return out
 
 
@@ -344,6 +394,8 @@ static func _ways(lay: Dictionary, r: Rect2) -> Dictionary:
 			if r.grow(4.0).intersects(Rect2(pts[n], Vector2.ZERO).expand(pts[n + 1]).grow(0.1)):
 				wide.append([pts[n], pts[n + 1]])
 	for s in lay["spots"]:
+		if s.has("cut"):
+			continue
 		var a: Vector2 = lay["caverns"][int(s["cavern"])]["c"]
 		var b := Vector2(s["at"]) + Vector2(0.5, 0.5)
 		if r.grow(2.0).intersects(Rect2(a, Vector2.ZERO).expand(b).grow(0.1)) and a.distance_to(b) < 24.0:
@@ -480,6 +532,8 @@ static func _make_block(sv: int, lay: Dictionary, b: Vector2i) -> Dictionary:
 					out[GameInterior.key(wx, wz)] = "ub_rock:" + str(lay["caverns"][(beside if beside > 0 else newer) - 1]["land"])
 				continue
 			out[GameInterior.key(wx, wz)] = _open_cell(sv, lay, lay["caverns"][open[i] - 1], more if fresh[i] == 1 else ways, wx, wz, clear_wide, clear_thin)
+	if not (lay["cuts"] as Array).is_empty():
+		GameUnderCut.lay_over(lay, out, x0, z0, n)
 	return out
 
 
@@ -504,6 +558,10 @@ static func _open_cell(sv: int, lay: Dictionary, c: Dictionary, ways: Dictionary
 			return "ub_house:" + lid
 	var ld := land(lid)
 	var p := Vector2(float(x) + 0.5, float(z) + 0.5)
+	for s in lay["rings"]:   # the cracks round a fire, all the way round it, and nothing else within them
+		var away := Vector2(s["at"] - at).length()
+		if away <= float(s["ring"][1]):
+			return (GameUnderHeat.VENT + ":" + lid) if away >= float(s["ring"][0]) else FLOOR + lid
 	var wet := false
 	if c["sea"] != null:
 		var off: Vector2 = p - (c["c"] as Vector2)
@@ -520,6 +578,8 @@ static func _open_cell(sv: int, lay: Dictionary, c: Dictionary, ways: Dictionary
 			if _field(sv, 20 + n, x, z, 4.0) > float(s["clump"]) and _h(sv, 40 + n, x, z) < float(s["rate"]) * 1.8:
 				thing = str(s["thing"])
 				break
+	if thing == "" and ld.has("vents") and _field(sv, 13, x, z, 3.0) > float(ld["vents"]["over"]) and not _near_way(p, ways, wide, thin):
+		return GameUnderHeat.VENT + ":" + lid
 	if thing == "" or _near_way(p, ways, wide, thin):
 		return FLOOR + lid
 	return "ub_%s:%s" % [thing, lid]

@@ -33,6 +33,7 @@
     {"id": "gold", "name": "Gold", "tier": 3, "tags": ["metal", "precious", "conductive"], "weight_mult": 1.6, "price_mult": 3.0},
     {"id": "mithril", "name": "Mithril", "tier": 3, "tags": ["metal", "precious", "light", "magic"], "weight_mult": 0.5, "price_mult": 4.0},
     {"id": "starmetal", "name": "Starmetal", "tier": 4, "tags": ["metal", "precious", "magic"], "weight_mult": 0.9, "price_mult": 8.0},
+    {"id": "first_iron", "name": "First iron", "tier": 4, "tags": ["metal", "heavy"], "weight_mult": 1.3, "price_mult": 7.0, "trade": true, "found_only": true},
     {"id": "leather", "name": "Leather", "tier": 1, "tags": ["leather", "light"], "weight_mult": 0.8, "price_mult": 1.0},
     {"id": "linen", "name": "Linen", "tier": 1, "tags": ["cloth", "light"], "weight_mult": 0.4, "price_mult": 0.8},
     {"id": "silk", "name": "Silk", "tier": 2, "tags": ["cloth", "precious", "light"], "weight_mult": 0.3, "price_mult": 2.5},

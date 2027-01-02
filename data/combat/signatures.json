@@ -1,5 +1,5 @@
 {
- "note": "The move that is a creature's own (core/game/game_signature.gd). `of`: creature -> its moves, taken in turn. A move: name; `wind`, the line that announces it a round ahead and says what answers it (without it, it comes unannounced); `strike`; when it comes: `every` rounds, `below` a share of health, or as the `opening`, at most `uses` times. What it does: `mult` of an ordinary blow, `hits` of them, at one (`aim`: any, hurt, hale, heir, ally), at `all` or each at `random`; `prey` times that on someone below half health; `pack_hits` one blow for each foe standing, at most that many; `necks` more blows as its health falls; `drain` the share of the damage it heals; `mp` the share of their mana it takes; `strip` takes their blessings and heals that share of its health for each; `status` on them, `self` on itself, `pack` on every foe; `heal`; `grow` its blows for good; `summon` a lesser creature; `charm` a companion strikes the heir (without companions the move's status is all it has); `spend` it dies of it; `hide` the share of damage it takes until it comes; `still` only those who did not Defend are found; `breaks` the share of its health that stops it. settings: `open` how much more a foe left open takes; `most_warned` and `most_sudden`, the hardest a move may hit one person.",
+ "note": "The move that is a creature's own (core/game/game_signature.gd). `of`: creature -> its moves, taken in turn. A move: name; `wind`, the line that announces it a round ahead and says what answers it (without it, it comes unannounced); `strike`; when it comes: `every` rounds, `below` a share of health, or as the `opening`, at most `uses` times; `from` and `until` shares of health, a move that belongs to one part of the fight. What it does: `mult` of an ordinary blow, `hits` of them, at one (`aim`: any, hurt, hale, heir, ally), at `all` or each at `random`; `prey` times that on someone below half health; `pack_hits` one blow for each foe standing, at most that many; `necks` more blows as its health falls; `drain` the share of the damage it heals; `mp` the share of their mana it takes; `strip` takes their blessings and heals that share of its health for each; `status` on them, `self` on itself, `pack` on every foe; `heal`; `grow` its blows for good; `summon` a lesser creature; `charm` a companion strikes the heir (without companions the move's status is all it has); `spend` it dies of it; `hide` the share of damage it takes until it comes; `still` only those who did not Defend are found; `breaks` the share of its health that stops it. settings: `open` how much more a foe left open takes; `most_warned` and `most_sudden`, the hardest a move may hit one person.",
  "settings": {"open": 0.3, "most_warned": 2.7, "most_sudden": 1.45},
  "text": {"lost": "{name} loses the thread: no {move}.", "broken": "{name} is stopped in the middle of it, and stands open!", "unfound": "{name} hears nobody, and stands open.", "charmed": "{who}, eyes empty, turns on the heir at the word of {name}.", "mana": "{who} loses {n} MP."},
  "of": {
@@ -59,7 +59,15 @@
   "hraga": ["deep_winter"],
   "sir_caul": ["drag_under"],
   "ashmaw": ["swallow_whole"],
-  "blind_wyrm": ["it_listens", "burrow", "shake_the_cavern"]
+  "blind_wyrm": ["it_listens", "burrow", "shake_the_cavern"],
+  "slag_hulk": ["let_it_crust"],
+  "cinder_moth": ["catch_light"],
+  "ash_stalker": ["under_the_ash"],
+  "hollow_smith": ["nine_strokes"],
+  "age_echo": ["say_it_again"],
+  "rime_tusker": ["white_charge"],
+  "root_maw": ["drink_deep"],
+  "first_sleeper": ["age_of_ice", "age_of_fire", "before_anybody", "the_crowd_remembers"]
  },
  "moves": {
   "split_in_two": {"name": "Split in Two", "strike": "{name} splits in two!", "summon": "slime", "below": 0.5, "uses": 1},
@@ -120,6 +128,17 @@
   "swallow_whole": {"name": "Swallow Whole", "wind": "{name} opens, and opens further. Defend!", "strike": "{name} swallows {who} and spits them out again.", "aim": "ally", "mult": 1.4, "heal": 0.04, "status": [{"id": "stun", "chance": 0.8, "turns": 1}, {"id": "burn", "chance": 1, "turns": 2}], "every": 5},
   "it_listens": {"name": "It Listens", "wind": "{name} stops and listens. Do not move: Defend, and it may not find you!", "strike": "{name} finds whoever is making a sound.", "still": true, "mult": 1.3, "every": 4},
   "burrow": {"name": "Burrow", "wind": "{name} goes into the rock like water, and the floor begins to hum. Defend!", "strike": "{name} comes up under everyone.", "hide": 0.15, "all": true, "mult": 0.9, "every": 4},
-  "shake_the_cavern": {"name": "Shake the Cavern", "wind": "{name} coils against the wall. Hit it hard to stop it!", "strike": "{name} throws itself at the wall, and the roof comes down.", "random": true, "hits": 5, "mult": 0.45, "status": [{"id": "slow", "chance": 0.3, "turns": 2}], "breaks": 0.06, "every": 4}
+  "shake_the_cavern": {"name": "Shake the Cavern", "wind": "{name} coils against the wall. Hit it hard to stop it!", "strike": "{name} throws itself at the wall, and the roof comes down.", "random": true, "hits": 5, "mult": 0.45, "status": [{"id": "slow", "chance": 0.3, "turns": 2}], "breaks": 0.06, "every": 4},
+  "let_it_crust": {"name": "Let It Crust", "strike": "{name} lets its skin cool thick and black, and hits the harder for the weight.", "grow": 0.08, "self": [{"id": "guarded", "chance": 1, "turns": 2, "potency": 0.3}], "every": 5},
+  "catch_light": {"name": "Catch Light", "strike": "{name} beats its wings until the sparks catch on {who}, and the others see by it.", "mult": 0.5, "status": [{"id": "burn", "chance": 0.9, "turns": 2}], "pack": [{"id": "haste", "chance": 1, "turns": 2, "potency": 0.2}], "every": 4},
+  "under_the_ash": {"name": "Under the Ash", "wind": "{name} sinks into the ash without a sound. Defend!", "strike": "{name} comes up under {who}, and the ash comes with it.", "hide": 0.25, "aim": "heir", "mult": 1.5, "status": [{"id": "vulnerable", "chance": 0.6, "turns": 2, "potency": 0.2}], "every": 5},
+  "nine_strokes": {"name": "Nine Strokes", "wind": "{name} lifts its hammer, and somewhere an anvil rings. Hit it hard to stop it!", "strike": "{name} strikes {who} as if there were iron under the hammer.", "aim": "hale", "hits": 3, "mult": 0.7, "status": [{"id": "stun", "chance": 0.2, "turns": 1}], "breaks": 0.32, "every": 4},
+  "say_it_again": {"name": "Say It Again", "strike": "{name} does what it did an Age ago, and then does it again.", "hits": 2, "mult": 0.5, "mp": 0.06, "every": 4},
+  "white_charge": {"name": "White Charge", "wind": "{name} lowers its tusks, and the floor freezes ahead of it. Hit it hard to stop it!", "strike": "{name} comes down the ice and cannot stop, and does not try.", "random": true, "hits": 2, "mult": 0.9, "status": [{"id": "freeze", "chance": 0.3, "turns": 1}], "breaks": 0.32, "every": 4},
+  "drink_deep": {"name": "Drink Deep", "strike": "{name} closes round {who} and drinks, and its root swells.", "mult": 0.9, "drain": 0.5, "self": [{"id": "regen", "chance": 1, "turns": 3, "potency": 0.03}], "every": 4},
+  "age_of_ice": {"name": "The Age of Ice", "until": 0.66, "wind": "{name} breathes out, and the breath does not stop. Hit it hard to stop it!", "strike": "Winter comes out of {name}, and it is the first one.", "all": true, "mult": 0.55, "mp": 0.1, "status": [{"id": "freeze", "chance": 0.35, "turns": 1}, {"id": "slow", "chance": 0.5, "turns": 2}], "breaks": 0.05, "every": 4},
+  "age_of_fire": {"name": "The Age of Fire", "from": 0.66, "until": 0.33, "wind": "The stone of {name} glows at every seam. Defend!", "strike": "{name} shakes, and mountains that are long gone burst again.", "random": true, "hits": 6, "mult": 0.42, "status": [{"id": "burn", "chance": 0.4, "turns": 2}, {"id": "vulnerable", "chance": 0.15, "turns": 1, "potency": 0.15}], "every": 4},
+  "before_anybody": {"name": "Before Anybody", "from": 0.33, "wind": "{name} listens for whoever should not be here yet. Do not move: Defend, and there was never anyone!", "strike": "{name} finds a footprint where there should be none.", "still": true, "mult": 1.4, "strip": 0.01, "every": 4},
+  "the_crowd_remembers": {"name": "The Crowd Remembers", "from": 0.33, "strike": "{name} dreams of them, and one of them stands there.", "summon": "age_echo", "uses": 2, "every": 5}
  }
 }

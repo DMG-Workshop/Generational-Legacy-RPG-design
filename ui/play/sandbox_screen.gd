@@ -506,7 +506,7 @@ func _process(delta: float) -> void:
 			sb.move(facing_dir.x, facing_dir.y)
 			_walk_wait = Glide.step_seconds(running) * GameRoads.pace_for(sb) * sb.step_pace()   # snow slows the walk a little
 			stepped = true
-	elif mode == "walk" and not sb.route.is_empty() and _walk_wait <= 0.0:
+	elif mode == "walk" and not sb.route.is_empty() and _walk_wait <= 0.0 and not GameUnderHeat.holds(sb):
 		sb.walk_one()
 		_walk_wait = Glide.step_seconds(running) * GameRoads.pace_for(sb) * sb.step_pace()
 		stepped = true
@@ -4309,9 +4309,9 @@ func _faces_right(key: String, x: float) -> bool:
 	return bool(_east.get(key, false))
 
 
-## How much larger than its kind a creature is drawn: the master of the underworld (GameUnderLand's `boss`) stands far above the rest.
+## How much larger than its kind a creature is drawn: the masters of the underworld (GameUnderLand.boss) stand far above the rest.
 func _giant(id: String) -> float:
-	return float(setting("giant_scale")) if id == str(GameUnderLand.data()["boss"]["creature"]) else 1.0
+	return float(setting("giant_scale")) if not GameUnderLand.boss(id).is_empty() else 1.0
 
 
 ## A figure `figure_tiles` tall, whatever its pixels.

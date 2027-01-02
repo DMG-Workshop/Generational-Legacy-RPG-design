@@ -58,6 +58,8 @@ var camp_left: Dictionary = {}     # what a tent struck half spent has left (Gam
 var delve_at := GameWorldGen.NOWHERE   # the entrance of the mine or cave the heir is down (GameDelve), NOWHERE for none; runtime only
 var delve_y := 0                   # the depth the heir stands at down there (GameDelve); runtime only
 var under_block := GameWorldGen.NOWHERE   # the block of the underworld the window in `interior` is round (GameUnderworld.window); runtime only
+var heat_told := -1                # the tick the heir was told of the bursting cracks (GameUnderHeat), -1 for not yet; runtime only
+var heat_hurt := -1000             # the tick one last burned them; runtime only
 
 
 ## A sandbox for a dynasty, with the heir where the text game has them and the world kept round them.

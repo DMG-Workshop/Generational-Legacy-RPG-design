@@ -31,7 +31,15 @@
     "kraken_spawn": "sunk",
     "spore_shambler": "fungus",
     "ember_salamander": "elemental",
-    "blind_wyrm": "giant"
+    "blind_wyrm": "giant",
+    "slag_hulk": "construct",
+    "cinder_moth": "elemental",
+    "ash_stalker": "spirit",
+    "hollow_smith": "construct",
+    "age_echo": "spirit",
+    "rime_tusker": "elemental",
+    "root_maw": "fungus",
+    "first_sleeper": "giant"
   },
   "look": {"grey": 0.6, "tint": "#a8c4a0"},
   "text": {
