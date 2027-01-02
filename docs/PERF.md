@@ -162,3 +162,5 @@ Headless, seed 21, walking 617 tiles from the miners' stair through several cave
 1.6 ms in 2.5D and 1.5 ms from above (99 of 100 under 12 ms, worst 23). At most 25 blocks are drawn and kept. The open world is the same as before within the noise of four runs each: opening 2.4 s before and after, a walking frame 28 to 42 ms before and 29 to 34 ms after.
 
 With the second hold (12 seeds, two runs each, headless, on a busy machine): coming down into the upper band 33 to 34 ms before and 34 ms after, into the Deep 30 to 35 before and 38 to 47 after (the longer plan, once a visit); a step's rules with the status line 0.25 to 0.30 ms before and 0.25 to 0.28 after (the median), 0.43 to 0.46 with three errands under way.
+
+The two bands below the Deep (headless; four seeds three times for the rules, seed 21 for the frames; Deep, Kindled Deep, First Dark): coming down 36, 35 and 35 ms of rules; a step with its tick 0.51, 0.47 and 0.43 ms; the screen's work a frame, walking, 1.62, 1.50 and 1.38 ms in 2.5D (99 of 100 under 13.4, 13.5 and 9.9) and 1.38, 1.46 and 1.39 from above. The gap adds about 2.4 ms to the Deep's plan, made once a visit.

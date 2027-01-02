@@ -387,6 +387,30 @@ At level 10 (first numbers) the upper band is won 97 to 100% but for two shore c
 
 Tuned from the first measure: the Worldroot's danger 1.45 to 1.32 and the older hall's 1.35 to 1.25 (pairs were won 8 to 17% at level 32), and the wyrm's 1.3 to 1.6, because a level 32 heir won 99% against it; now 71%, with six tenths of their health gone.
 
+**The two bands below the Deep** (a warrior and a mage, two seeds, ten fights each, the autopilot; won, health lost):
+
+| Land | Foes | level 32 | level 40 |
+|---|---|---|---|
+| slag | 1 | 75%, 43% | 60%, 57% |
+| slag | 2 | 30%, 83% | 10%, 94% |
+| kindle | 1 | 92%, 31% | 85%, 39% |
+| kindle | 2 | 35%, 83% | 40%, 77% |
+| ash | 1 | 75%, 48% | 72%, 53% |
+| ash | 2 | 5%, 98% | 18%, 88% |
+| forge | 1 | 45%, 70% | 42%, 70% |
+| forge | 2 | 2%, 98% | 0%, 100% |
+| memory | 1 | 18%, 84% | 42%, 69% |
+| memory | 2 | 2%, 99% | 2%, 98% |
+| paleroot | 1 | 42%, 71% | 48%, 70% |
+| paleroot | 2 | 2%, 99% | 0%, 100% |
+| mere | 1 | 55%, 57% | 70%, 43% |
+| mere | 2 | 25%, 87% | 20%, 87% |
+| rime | 1 | 30%, 79% | 42%, 69% |
+| rime | 2 | 8%, 94% | 5%, 96% |
+| the First Sleeper | 1 | 32%, 84% | 42%, 74% |
+
+Here one foe at a time is a hard fight and two are to be fled. Tuned from the first measure: the forge, the stone people and the rime were eased, and the Sleeper from danger 1.7 to 1.58 (won 15 to 25% before). The autopilot does not answer the warnings of the Sleeper's moves.
+
 **Errands of several steps** (`data/world/under_hold.json`; gold and experience at level 1 in the first generation, printed by `tests/test_game_under_tales.gd`). The six errands of one step pay 285 gold and 175 xp on average (90 to 900); a step of a long one must not pay more than that on average, which the suite holds.
 
 | Errand | Ending | Steps | Gold, xp | A step |
