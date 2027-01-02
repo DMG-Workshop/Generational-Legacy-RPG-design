@@ -141,7 +141,7 @@
  },
  "heat": {"beat": 28, "glow": 8, "burst": 4, "group": 4, "hurt": 0.14, "leave": 0.1, "near": 2.6},
  "folk": {
-  "hold_elder": {"errands": ["hold_older", "elder_below"]},
+  "hold_elder": {"errands": ["hold_older", "older_song"]},
   "watch_keeper": {"name": "Keeper Varrash", "race": "dragonborn", "class": "paladin", "color": "#a8452e", "line": "We keep three fires and one door. My grandmother kept them, and hers.", "errands": ["watch_fires", "watch_sleeper"]},
   "watch_tender": {"name": "Osk of the Coals", "race": "dragonborn", "class": "cleric", "color": "#c07a3a", "line": "The floor is warm, the soup is hot, and the door is watched. You may sleep.", "does": "rest"},
   "watch_smith": {"name": "Tavi Ninth-Anvil", "race": "dragonborn", "class": "warrior", "color": "#7a5a6a", "line": "First iron does not rust. It waits to be asked again.", "errands": ["watch_iron"]},
@@ -150,7 +150,7 @@
   "first_voice": {"name": "The Voice in the Stone", "race": "human", "class": "mage", "color": "#d8d4f0", "look": "first_voice", "line": "You are warm. I had forgotten warm. Stay a moment. A moment is a long time here.", "errands": ["voice_names"]}
  },
  "errands": {
-  "elder_below": {
+  "older_song": {
    "name": "What They Were Afraid Of", "gold": 640, "xp": 560, "after_any": ["hold_older"], "needs": ["boss"],
    "ask": "The wyrm is dead, and there is a gap where it lay. So the door was never the only way. Go down for me. Find the other side of it, and learn who was so afraid.",
    "steps": [

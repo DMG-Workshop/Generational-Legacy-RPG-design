@@ -246,6 +246,9 @@ func test_every_ending() -> void:
 						break
 					F._put(d, str(before), "done", 1)
 				var who := _asker(id)
+				for need in F.errand(id).get("needs", []):   # (the wyrm must be dead first)
+					ok(T.sign_of(d, who) != GameNpcQuests.OFFER, "%s waits for %s" % [id, need])
+					U.find(d, str(need))
 				ok(T.sign_of(d, who) == GameNpcQuests.OFFER and F.line(d, who).contains(str(F.errand(id)["ask"])), "%s asks for %s" % [who, id])
 				ok(bool(_do(d, who, "take:" + id)["ok"]) and not bool(_do(d, who, "take:" + id)["ok"]), "%s is taken once" % id)
 				var n := 0
