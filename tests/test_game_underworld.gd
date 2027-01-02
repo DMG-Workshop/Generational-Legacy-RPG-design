@@ -118,8 +118,13 @@ func _flood(cells: Dictionary, from: Vector2i) -> Dictionary:
 	return seen
 
 
+## The band somebody lives in: the people of the second hold in the Deep, those of the watch and the voice below it.
+func _folk_band(who: String) -> String:
+	return "deep" if who.begins_with("still") else "kindled" if who.begins_with("watch") else "first" if who.begins_with("first") else "underground"
+
+
 func test_every_place_reached() -> void:
-	var lands := {"underground": {}, "deep": {}}
+	var lands := {"underground": {}, "deep": {}, "kindled": {}, "first": {}}
 	var missed: Array = []
 	var small := 1000000
 	var worst := 0.0
@@ -129,7 +134,7 @@ func test_every_place_reached() -> void:
 			var lay := L.layout(sv, band)
 			worst = maxf(worst, float(Time.get_ticks_usec() - t) / 1000.0)
 			var cells := _all_cells(sv, band)
-			var first := "stair" if band == "underground" else "up"
+			var first: String = {"underground": "stair", "deep": "up", "kindled": "gap_up", "first": "banked_up"}[band]
 			var got := _flood(cells, L.spot(sv, band, "way", first)["at"])
 			small = mini(small, got.size())
 			for s in lay["spots"]:
@@ -143,9 +148,13 @@ func test_every_place_reached() -> void:
 				lands[band][str(c["land"])] = true
 				if not got.has(Vector2i(c["c"])):
 					missed.append([sv, band, "cavern", c["name"]])
-			var need: Array = [["way", "shaft"], ["way", "stair"], ["way", "lift"], ["way", "down"], ["thing", "camp_fire"]] if band == "underground" else [["way", "up"], ["boss", "blind_wyrm"], ["thing", "wyrm_hoard"], ["thing", "listening_glass"]]
+			var need: Array = {
+				"underground": [["way", "shaft"], ["way", "stair"], ["way", "lift"], ["way", "down"], ["thing", "camp_fire"]],
+				"deep": [["way", "up"], ["way", "gap"], ["boss", "blind_wyrm"], ["thing", "wyrm_hoard"], ["thing", "listening_glass"]],
+				"kindled": [["way", "gap_up"], ["way", "banked"], ["way", "hoist"], ["mark", "glass_fire"], ["mark", "ash_fire"], ["mark", "deep_fire"]],
+				"first": [["way", "banked_up"], ["boss", "first_sleeper"], ["thing", "sleeper_hoard"]]}[band]
 			for w in U.data()["folk"]:
-				if band == ("deep" if str(w).begins_with("still") else "underground"):   # (the people of the second hold live in the Deep)
+				if band == _folk_band(str(w)):
 					need.append(["folk", w])
 			for m in U.data()["landmarks"]:
 				var codes: Array = (lay["caverns"] as Array).map(func(c): return str(c["code"]))
@@ -161,8 +170,8 @@ func test_every_place_reached() -> void:
 			if apart.size() != names.size():
 				missed.append([sv, band, "two caverns of one name", names])
 		L.forget_blocks()
-	ok(missed.is_empty(), "over %d seeds every place of both bands is there and can be walked to (%d missed: %s)" % [SEEDS, missed.size(), str(missed.slice(0, 6))])
-	ok(lands["underground"].size() >= 3 and lands["deep"].size() >= 3, "each band has three lands or more: %s" % str(lands))
+	ok(missed.is_empty(), "over %d seeds every place of the four bands is there and can be walked to (%d missed: %s)" % [SEEDS, missed.size(), str(missed.slice(0, 6))])
+	ok(lands.values().all(func(x): return x.size() >= 3), "each band has three lands or more: %s" % str(lands))
 	ok(small > 4000, "and there is room to walk: %d tiles at the least" % small)
 	print("  smallest walkable band %d tiles, slowest plan %.1f ms" % [small, worst])
 
@@ -495,8 +504,9 @@ func test_errands() -> void:
 	var d := _fresh(25)
 	var s := _below(d)
 	for who in U.data()["folk"]:
-		if str(who).begins_with("still") and U.band(s) != "deep":
-			U.arrive_by(s, "deep", "up")
+		var lives := _folk_band(str(who))
+		if U.band(s) != lives:
+			U.arrive_by(s, lives, {"deep": "up", "kindled": "gap_up", "first": "banked_up"}[lives])
 		_put(s, "folk", who)
 		var r := s.use()
 		ok(bool(r["ok"]) and str(r.get("folk", "")) == who and str(r["text"]).length() > 12, "%s speaks: %s" % [who, r["text"]])
@@ -576,7 +586,7 @@ func test_save_is_clean() -> void:
 	ok(U.load_state(full)["marks"].size() == full["marks"].size(), "every mark there can be is kept")
 	ok(U.load_state(full)["found"].size() == full["found"].size() and U.load_state(full)["seen"]["deep"].size() == full["seen"]["deep"].size(), "and every cavern and block, those of the added ground too")
 	var size := JSON.stringify(full).length()
-	ok(size < 9000, "with everything seen, found, killed and done the record is %d letters" % size)
+	ok(size < 12000, "with everything seen, found, killed and done the record is %d letters" % size)
 	print("  the largest record: %d letters of a save" % size)
 
 

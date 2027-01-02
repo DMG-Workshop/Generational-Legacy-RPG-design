@@ -103,8 +103,9 @@ func test_every_move() -> void:
 			var seen := {}
 			var wound := {}
 			var bad := ""
-			for r in 44:
-				b.enemies[0]["hp"] = 1000000 if r < 20 else 300000   # low enough, later, for a move that comes late
+			var parts: bool = GameSignature.of(str(id)).any(func(mv): return GameSignature.move(str(mv)).has("from"))   # (a foe that fights by parts is seen half way down too)
+			for r in (64 if parts else 44):
+				b.enemies[0]["hp"] = 1000000 if r < 20 else (500000 if parts and r < 40 else 300000)   # low enough, later, for a move that comes late
 				if b.enemies[0]["v"].has("sig") and r == 20:
 					b.enemies[0]["v"]["sig"]["hp"] = 300000
 				b.immune["enemy:0"] = 9

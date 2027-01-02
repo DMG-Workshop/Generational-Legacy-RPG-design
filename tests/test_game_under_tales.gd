@@ -111,7 +111,7 @@ func test_old_ground() -> void:
 	var other: Array = []
 	var lost: Array = []
 	for sv in range(1, SEEDS + 1):
-		for band in L.bands():
+		for band in ["underground", "deep"]:   # (the two there were)
 			var plain := L._make(sv, band, true)
 			var rows := _cells(sv, plain)
 			var now := JSON.stringify(rows).sha256_text().left(8) + JSON.stringify([plain["caverns"], plain["passages"], plain["spots"], plain["houses"]].map(func(x): return str(x))).sha256_text().left(8)
@@ -239,7 +239,8 @@ func test_every_ending() -> void:
 				var d := _fresh(31)
 				for before in F.errand(id).get("after_any", []).slice(0, 1):
 					F._put(d, str(before), "done", 1)
-					d.under["errands"][before]["pick"] = F.errand(str(before))["endings"].keys()[0]
+					if F.errand(str(before)).has("steps"):
+						d.under["errands"][before]["pick"] = F.errand(str(before))["endings"].keys()[0]
 				for before in F.def(_asker(id))["errands"]:
 					if before == id:
 						break

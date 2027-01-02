@@ -66,7 +66,35 @@ static func _place(sv: int, band: String, lay: Dictionary, c: Dictionary, from: 
 					best = t
 				break
 			last = t
+	if best_d < 0.0:   # (no bearing ends in a wall that will do, which is rare: a tile of the wall that can be walked to some other way)
+		var tiles := _reached(sv, lay, ways, Vector2i(middle), reach)
+		for row in tiles:
+			var t: Vector2i = row
+			var dist := Vector2(t).distance_to(away)
+			if dist > best_d and _walled(sv, lay, ways, t):
+				best_d = dist
+				best = t
 	return best
+
+
+## Every tile of rock beside the floor that can be walked to from a tile, no further than `reach` from it.
+static func _reached(sv: int, lay: Dictionary, ways: Dictionary, from: Vector2i, reach: int) -> Array:
+	var seen := {from: true}
+	var queue: Array = [from]
+	var rock: Array = []
+	while not queue.is_empty():
+		var t: Vector2i = queue.pop_back()
+		for s in L.SIDES:
+			var q: Vector2i = t + s
+			if seen.has(q) or maxi(absi(q.x - from.x), absi(q.y - from.y)) > reach:
+				continue
+			seen[q] = true
+			var kind := _at(sv, lay, ways, q)
+			if kind == 2:
+				queue.append(q)
+			elif kind == 0:
+				rock.append(q)
+	return rock
 
 
 ## Whether a tile of rock has rock on three sides, and is well inside the band.

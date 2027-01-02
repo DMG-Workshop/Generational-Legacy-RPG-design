@@ -88,8 +88,8 @@ func _open_cavern(d: GameDynasty, band: String, land: String = "") -> int:
 # ---------------------------------------------------------------- the rock
 
 func test_nothing_guarded_opens() -> void:
-	var worth := {"underground": 0.0, "deep": 0.0}
-	var tiles := {"underground": 0, "deep": 0}
+	var worth := {"underground": 0.0, "deep": 0.0, "kindled": 0.0, "first": 0.0}
+	var tiles := {"underground": 0, "deep": 0, "kindled": 0, "first": 0}
 	for sv in range(1, SEEDS + 1):
 		for band in L.bands():
 			var sz := L.size(band)
@@ -126,6 +126,9 @@ func test_nothing_guarded_opens() -> void:
 	var up: float = worth["underground"] / tiles["underground"]
 	var low: float = worth["deep"] / tiles["deep"]
 	ok(up > 0.0 and low > up * 1.5, "the rock of the deep holds more (%.3f a tile against %.3f)" % [low, up])
+	for band in ["kindled", "first"]:
+		var there: float = worth[band] / tiles[band]
+		ok(there > low, "and that of %s more again (%.3f)" % [band, there])
 
 
 func test_plan_is_never_changed() -> void:
