@@ -22,6 +22,7 @@ static func reset_layout() -> void:
 	_trips = {}
 	_ahead = {}
 	_households = {}
+	GameFestivalWalk.reset()
 	GameNpcQuests.reset_layout()
 
 
@@ -152,7 +153,7 @@ static func spot(b: Dictionary, i: int, hour: float, night: bool) -> Dictionary:
 ## their houses the rest of the time; a service person is always in. Needs the dynasty for the way (the land's trees and water).
 static func present(d: GameDynasty, b: Dictionary, i: int, hour: float) -> bool:
 	if str(b["kind"]) != "house":
-		return GameShops.open_at(str(b["kind"]), hour)   # a shop's keeper is in by its opening hours, gone when it is shut
+		return GameShops.open_at(str(b["kind"]), hour)   # (off to the festival only once it has shut) a shop's keeper is in by its opening hours, gone when it is shut
 	if not d.town_alarm.is_empty():   # (run home from danger, or still out for it: GameTownAlarm)
 		var now := GameTownAlarm.at_home(d, b, i)
 		if now >= 0:
@@ -204,11 +205,19 @@ static func job_of(b: Dictionary, i: int) -> Dictionary:
 ## go to, a service person, or no way there). A service shift is spent inside the building, a field's standing in the field, and a
 ## patrol on foot along the streets.
 ## The way is looked for on foot, up to some hundreds of milliseconds of it: `trip_ahead` works it out a little a frame before it is needed.
+## On the day of the town's festival those who go have that day's (GameFestivalWalk), a shop's keeper too.
 static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
-	if str(b["kind"]) != "house":
-		return {}
 	if b.has("trips"):
 		return b["trips"][i]
+	if GameFestivalWalk.goes(d, b, i):
+		var feast := GameFestivalWalk.trip(d, b, i)
+		if not feast.is_empty() or _put_off:
+			return feast
+	return _usual(d, b, i) if str(b["kind"]) == "house" else {}
+
+
+## The same on a day like any other.
+static func _usual(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 	var key := "%d|%s|%d" % [d.seed_value, b["id"], i]
 	if _trips.has(key):
 		return _trips[key]
@@ -275,14 +284,23 @@ static func trip_of(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
 
 ## Where resident `i` of `b` is out of doors now, when that is already known: {} indoors, or for a trip nobody has worked out yet (this never does).
 static func seen_outside(d: GameDynasty, b: Dictionary, i: int) -> Dictionary:
-	return outside(d, b, i, GameDay.hour(d)) if _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i]) else {}
+	return outside(d, b, i, GameDay.hour(d)) if known(d, b, i) else {}
+
+
+## Whether today's trip of somebody is worked out.
+static func known(d: GameDynasty, b: Dictionary, i: int) -> bool:
+	return GameFestivalWalk.known(d, b, i) if GameFestivalWalk.goes(d, b, i) else _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i])
 
 
 ## Whether the day of resident `i` of a far town's house is still to be worked out by `trip_ahead`, and they are taken to be indoors until it
 ## is: a flight sets the heir down in a town nobody could get ready, and all of its ways at once are seconds. Only where the far world itself is
 ## made ahead of need (a window: GameFarPlaces.threaded); headless every day is known when it is asked for.
 static func not_yet(d: GameDynasty, b: Dictionary, i: int) -> bool:
-	return bool(b.get("far", false)) and GameFarPlaces.threaded() and str(b["kind"]) == "house" and not _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i])
+	if not GameFarPlaces.threaded():
+		return false
+	if GameFestivalWalk.goes(d, b, i):   # (a festival day's ways are longer: at home too nobody waits for them)
+		return not GameFestivalWalk.known(d, b, i)
+	return bool(b.get("far", false)) and str(b["kind"]) == "house" and not _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i])
 
 
 static var forgets := 0   # how often a far town was let go (a screen that keeps count of the days it has had worked out begins again)
@@ -291,6 +309,7 @@ static var forgets := 0   # how often a far town was let go (a screen that keeps
 ## Lets go of what is kept of a far town's people (GameTown.remove_far): who walks the far world for years passes many towns.
 static func forget(place: String) -> void:
 	forgets += 1
+	GameFestivalWalk.forget(place)
 	for k in _households.keys():
 		if (k as String).begins_with(place + "/"):
 			_households.erase(k)
@@ -362,6 +381,8 @@ static func outside(d: GameDynasty, b: Dictionary, i: int, hour: float) -> Dicti
 	var trip := trip_of(d, b, i)
 	if trip.is_empty():
 		return {}
+	if str(trip["work"]) == GameFestivalWalk.WORK:
+		return GameFestivalWalk.outside(d, b, i, trip, hour)
 	var on := along(trip, hour)
 	if not bool(on["out"]):
 		return {}
@@ -374,6 +395,8 @@ static func outside(d: GameDynasty, b: Dictionary, i: int, hour: float) -> Dicti
 ## How far along the way of a `trip` its walker is at `hour`: {s (tiles from the home door), out (out of doors; else in at the end they
 ## are at: home at 0, the place they work at the way's end), forward (walking from home), still (standing in a field)}.
 static func along(trip: Dictionary, hour: float) -> Dictionary:
+	if str(trip["work"]) == GameFestivalWalk.WORK:
+		return GameFestivalWalk.along(trip, hour)
 	if hour < float(trip["leave"]) or hour >= float(trip["back"]):
 		return {"s": 0.0, "out": false, "forward": true, "still": false}
 	var walk_h := float(trip["walk"])
@@ -494,13 +517,21 @@ static func walkers_near(d: GameDynasty, x: float, z: float, radius: float, hour
 	for place in GameTown.far_ids():   # (the towns of the far world that stand near)
 		if Vector2(GameTown.middle(place)).distance_to(Vector2(x, z)) <= radius + about:
 			list = list + GameTown.far_buildings(place)
+	var feasts := {}   # the towns that keep their festival: those who go are asked for together
 	for b in list:
 		if str(b["kind"]) != "house":
 			continue
 		if Vector2(GameTown.middle(str(b["place"]))).distance_to(Vector2(x, z)) > radius + about:
 			continue
+		if not feasts.has(b["place"]):
+			feasts[b["place"]] = GameFestivalWalk.going(d, str(b["place"]))
+			if not (feasts[b["place"]] as Dictionary).is_empty():
+				cells = GameFestivalWalk.walkers(d, str(b["place"]), hour, cells, out)
+		var gone: Dictionary = feasts[b["place"]]
 		var who := _household(b)
 		for i in who.size():
+			if not gone.is_empty() and gone.has("%s|%d" % [b["id"], i]):
+				continue
 			if cells >= 0 and not _trips.has("%d|%s|%d" % [d.seed_value, b["id"], i]):
 				var known := cells > 0 and trip_ahead(d, b, i, cells)
 				cells = 0   # (one of them at a time)

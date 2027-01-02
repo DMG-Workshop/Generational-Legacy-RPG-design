@@ -169,6 +169,22 @@ static func props(d: GameDynasty, view: Rect2i, tint: Color) -> Array:
 	return out
 
 
+## How somebody at the festival (`act` of GameFestivalWalk) moves on their spot at a time of the world's clock: {lift (tiles), turn (they face the other way)}.
+## A dancer hops from foot to foot and turns about, one who cheers jumps twice and waits, those who chat nod. Everybody keeps their own time; `live` false
+## (reduced motion) is everyone still.
+static func mirth(act: String, id: String, seconds: float, live: bool = true) -> Dictionary:
+	if act in ["", "watch"] or not live:
+		return {"lift": 0.0, "turn": false}
+	var t := seconds + float(absi(hash(id)) % 1000) * 0.01
+	match act:
+		"dance":
+			return {"lift": absf(sin(t * TAU / 1.1)) * 0.16, "turn": fposmod(t, 3.3) >= 1.65}
+		"cheer":
+			var at := fposmod(t, 3.6)
+			return {"lift": absf(sin(at * TAU / 1.0)) * 0.24 if at < 1.0 else 0.0, "turn": false}
+	return {"lift": maxf(0.0, sin(t * TAU / 1.9)) * 0.05, "turn": false}
+
+
 ## The colours of a square's bunting: its land's for a town, the old five for a settlement of the family's on market day.
 static func flags_of(d: GameDynasty, sq: Dictionary) -> Array:
 	var place := str(sq["place"])

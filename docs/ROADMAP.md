@@ -19,7 +19,6 @@ Every open note in this file and the other docs was checked against the code on 
 **Towns and people**
 - Raids: renown and infamy, hired guards; a town that uses the same defence sum (`GameDefence`) (52, 61). M
 - Market prices per kind of goods, moved by events (62, 68, 114). M
-- Festivals: villagers walking to the square, games (68). M
 - Rivals: one that takes a legend, rival heirs fought in the open world, more goals (68). M
 - Family life: siblings who join the party, injuries that open feats (71, 81). S to M each
 - A child stage before an heir plays (80). L
@@ -385,8 +384,9 @@ Starts only once the text game is complete. The text game's systems (lineage, Fa
   granted one. The board says when both are, and the people speak of them. Left: longer stories told over several quests.
 - Festivals to take part in (`GameFestival`, `data/world/festival.json`, `tests/test_game_festival.gd`): five stands round the feast fire of every town on its day, by the festival: wrestling, the stone lift, archery,
   a foot race or a dance in three rounds with a choice in each, a dish for the judges, a tale of the family's own, and a stall with things sold only that day. Prizes, a garland, a blessing for two wins in a day,
-  two titles, a deed the town remembers, the family along, and the wins kept in the Chronicle. The square is dressed in the land's colours in both views, and word of the next one comes in time. Left: music of its own,
-  the townspeople leaving their work for it, and rivals who come back from year to year.
+  two titles, a deed the town remembers, the family along, and the wins kept in the Chronicle. The square is dressed in the land's colours in both views, and word of the next one comes in time. Left: rivals who come back from year to year.
+- The town comes to its festival (`GameFestivalWalk`, `tests/test_game_festival_walk.gd`, `tests/test_game_festival_music.gd`): most of a town's people walk to the square, stand round the fire and the stands, dance, cheer and talk, change places, and walk home at night;
+  shopkeepers come once they have shut. Each home festival and each far land has a tune, louder the nearer the fire. Left: the music indoors, words of their own for the people there, and the two festivals of a land share a tune.
 - More legends and bosses, in three ranks (`GameWorldLegends`, `data/world/world_legends.json`, `tests/test_game_world_legends.gd`): six major ones far out in the wide world, twelve named minor ones nearer home (five on the home map) and a
   lesser one or two in every stretch of land, each asleep in a lair until the heir wakes it. New ways of fighting (a blow at the whole party, a ward to break, wounds that close unless burned, bled or poisoned), heirlooms, titles and milestones.
   Guards and tavern-keepers tell where one lairs and what it fears. Left: the fight's music is the same as any legend's, and the autopilot does not seek them out.

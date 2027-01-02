@@ -2986,6 +2986,7 @@ func _figures_3d(look: Dictionary) -> Array:
 	var wr := view3d.view_radius()
 	if not opening:   # (`open_step` sees to them)
 		_warm_trips(centre, wr)
+	var live := DropArt.motion_on()
 	for w in GameVillagers.walkers_near(d, centre.x, centre.y, wr, GameDay.hour(d)) + GameTownGuard.walkers(sb, centre.x, centre.y, wr) + GameQuestRoad.people(sb, centre.x, centre.y, wr):
 		var vtex := _villager_tex(w)
 		if vtex == null:
@@ -2993,8 +2994,9 @@ func _figures_3d(look: Dictionary) -> Array:
 		var key := "v%s" % w["id"]
 		var gp := _gpos(key, "villager", float(w["x"]), float(w["z"]))
 		var vh := fig_h * float(w["scale"])
+		var joy := FestivalArt.mirth(str(w.get("act", "")), str(w["id"]), d.world_seconds, live)
 		out.append({"key": key, "tex": _shown(_villager_frames(w), vtex, key, Vector2(float(w["x"]), float(w["z"]))), "x": gp.x, "z": gp.y,
-			"h": vh, "flip": _villager_flip(w, view3d.goes_left(Vector2(int(w["dx"]), 0))), "tint": tint, "lift": _lift(key, 1.0)})
+			"h": vh, "flip": _villager_flip(w, view3d.goes_left(Vector2(int(w["dx"]), 0))) != bool(joy["turn"]), "tint": tint, "lift": _lift(key, 1.0) + float(joy["lift"])})
 		_bubble_pos[str(w["id"])] = Vector2(0, BAR) + view3d.project(gp.x, gp.y, view3d.stand_y(gp.x, gp.y) + vh)
 	out.append_array(_residents_3d(tint, fig_h))
 	return out
@@ -3079,17 +3081,20 @@ func _warm_trips(centre: Vector2, radius: float, cells: int = 0) -> bool:
 	var reach := radius + float(GameTown.setting("max_reach")) + float(setting("trip_warm_tiles"))
 	for place in GameTown.towns() + GameTown.far_ids():
 		var far := GameFarTravel.is_far_town(str(place))   # (a town of the far world may be come to with no warning, so its ways are looked for faster)
-		var tk := "%d|%s" % [d.seed_value, place] + ("|%d" % GameVillagers.forgets if far else "")   # (a far town let go is worked out again)
-		if _trips_warm.has(tk):
-			continue
 		if Vector2(GameTown.middle(str(place))).distance_to(centre) > reach:
 			continue
+		var feast := GameFestivalWalk.today(d, str(place))   # (a festival's day is another day out: GameFestivalWalk)
+		var tk := "%d|%s" % [d.seed_value, place] + ("|%d" % GameVillagers.forgets if far else "") + ("|feast%d|%d" % [GameDay.day_number(d), GameFestivalWalk.resets] if feast else "")   # (a far town let go is worked out again)
+		if _trips_warm.has(tk):
+			continue
+		if feast and GameFestivalWalk.prepare(d, str(place)):
+			return true
 		var homes := GameTown.buildings(str(place))
 		if far:   # (those who live by the heir first)
 			homes = homes.duplicate()
 			homes.sort_custom(func(p, q): return Vector2(p["door"]).distance_squared_to(centre) < Vector2(q["door"]).distance_squared_to(centre))
 		for b in homes:
-			if str(b["kind"]) != "house":
+			if str(b["kind"]) in ["family", "board"] or not GameFestivalWalk.out_of(d, b):
 				continue
 			for i in GameVillagers.residents(b).size():
 				var key := "%s|%s|%d" % [tk, b["id"], i]
@@ -3381,6 +3386,7 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 	var view := Rect2i(floori(centre.x - half.x), floori(centre.y - half.y), ceili(half.x * 2.0), ceili(half.y * 2.0))
 	var items: Array = []   # [depth, kind, thing]
 	var tags: Array = []    # [screen point, creature agent]: the level tags, drawn over everything standing
+	var live := DropArt.motion_on()
 	_bubble_pos.clear()
 	var walls := WallPaint.pieces_in(view)   # the towns' walls, a stretch, tower or lintel at a time
 	_cast = SeasonLook.cast(GameDay.look(app.dynasty))
@@ -3521,7 +3527,8 @@ func _paint_standing(c: Control, origin: Vector2, area: Vector2, centre: Vector2
 				var tex := _villager_tex(w)
 				if tex != null:
 					var fs := _figure_size(tex, cell) * float(w["scale"])
-					_stand(c, _shown(_villager_frames(w), tex, "v%s" % w["id"], Vector2(float(w["x"]), float(w["z"]))), p + Vector2(0, cell * 0.3), fs, _villager_flip(w, int(w["dx"]) < 0), dim, cell, _lift("v%s" % w["id"], cell))
+					var joy := FestivalArt.mirth(str(w.get("act", "")), str(w["id"]), d.world_seconds, live)
+					_stand(c, _shown(_villager_frames(w), tex, "v%s" % w["id"], Vector2(float(w["x"]), float(w["z"]))), p + Vector2(0, cell * 0.3), fs, _villager_flip(w, int(w["dx"]) < 0) != bool(joy["turn"]), dim, cell, _lift("v%s" % w["id"], cell) + float(joy["lift"]) * cell)
 					_bubble_pos[str(w["id"])] = p + Vector2(0, cell * 0.3 - fs.y)
 			"site":
 				var t: Dictionary = it[2]

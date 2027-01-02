@@ -508,17 +508,18 @@ static func _bring(d: GameDynasty, place: String, f: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- where things stand
 
-## Where a town puts its festival, whichever it is: {stands: [tiles], tables, lanterns, crowd}. Open ground round its middle, off its doors, its feast fire and
+## Where a town puts its festival, whichever it is: {stands: [tiles], tables, lanterns, crowd, ground (all of it that is open)}. Open ground round its middle, off its doors, its feast fire and
 ## where its market stalls go; a stand has open ground before it and beside it for who keeps it.
 static func _layout(d: GameDynasty, place: String) -> Dictionary:
 	var key := GameTownLife._key(d, place)
 	if _spots.has(key):
 		return _spots[key]
-	var out := {"stands": [], "tables": [], "lanterns": [], "crowd": []}
+	var out := {"stands": [], "tables": [], "lanterns": [], "crowd": [], "ground": []}
 	var lay := GameTownLife.layout(d, place)
 	var fire: Vector2i = lay["fire"]
 	if not GameWorldGen.is_nowhere(fire):
 		var ground := GameTownLife.clear_ground(d, place, 2, int(_s("ring_max")))
+		out["ground"] = ground
 		var open := {}
 		for t in ground:
 			open[t] = true
@@ -841,7 +842,7 @@ static func _check_lines(bad: Array, where: String, lines: Variant, least: int) 
 static func validate() -> Array:
 	var bad: Array = []
 	var dat := data()
-	for k in ["settings", "acts", "festivals", "lands", "rivals", "family", "tales", "text"]:
+	for k in ["settings", "walk", "acts", "festivals", "lands", "rivals", "family", "tales", "text"]:
 		if not dat.has(k):
 			return ["festival.json: %s is missing" % k]
 	var s: Dictionary = dat["settings"]
@@ -854,6 +855,7 @@ static func validate() -> Array:
 			bad.append("festival.json: settings.%s is three numbers, the first place's the most" % k)
 	if not bad.is_empty():
 		return bad
+	bad.append_array(GameFestivalWalk.validate(dat))
 	if int(s["rounds"]) != 3:
 		bad.append("festival.json: a turn is three rounds (three places)")
 	if float(s["least"]) >= float(s["most"]) or float(s["most"]) >= 1.0:

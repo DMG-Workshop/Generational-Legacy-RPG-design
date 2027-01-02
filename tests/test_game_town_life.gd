@@ -381,10 +381,10 @@ func test_save_and_rules() -> void:
 	var old := d.to_dict()
 	old["flags"] = {}
 	ok(GameDynasty.from_dict(old).flags.is_empty(), "an old save has none and can feast again")
-	# nothing in the rules of a life asks for any of it (the airship validator only reads the stalls' places, GameFarLife is the far towns' part of it, and GameFestival what there is to do on the day)
+	# nothing in the rules of a life asks for any of it (the airship validator only reads the stalls' places, GameFarLife is the far towns' part of it, GameFestival what there is to do on the day, and GameFestivalWalk who comes)
 	var offenders: Array = []
 	for f in DirAccess.get_files_at("res://core/game/"):
-		if f.get_extension() != "gd" or f in ["game_town_life.gd", "game_sandbox.gd", "game_talk.gd", "game_wilds_trade.gd", "game_airship.gd", "game_far_life.gd", "game_festival.gd"]:
+		if f.get_extension() != "gd" or f in ["game_town_life.gd", "game_sandbox.gd", "game_talk.gd", "game_wilds_trade.gd", "game_airship.gd", "game_far_life.gd", "game_festival.gd", "game_festival_walk.gd"]:
 			continue
 		var src := FileAccess.get_file_as_string("res://core/game/" + f)
 		if f == "game_works_yard.gd":   # (where a granary is drawn: it keeps off the stalls' places, and may ask for nothing else)

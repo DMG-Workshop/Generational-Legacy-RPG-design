@@ -1,5 +1,5 @@
 {
- "note": "What there is to do at a town's festival (core/game/game_festival.gd, checked by tools/check_data.gd; the days and names of the festivals are in town_life.json and far_life.json). `acts`: the kinds of thing. A `bout` is three rounds: each shows a tell (`tells`, `say` and the move it `fits`) and offers three `moves`, each on one of the heir's stats. A `cook` takes one food out of the pack before three judges; a `tale` is one of the family's own told to three listeners; a `stall` sells what is sold only that day. Two of three won is second, all three first, one third. The chance of a round is `base`, plus `lean` for a stat the heir's own calling is strong (or weak) in, `fit` for the move the tell asks for, `calling` for a class of the act's own, `gear` for the right weapon in hand, `level` as the heir nears `level_full`, `cheer` with the family there and `guest` for one the town invited, never outside `least` and `most`. `classes` are those callings, `host` is who stands by it. `festivals`: what each has, in order, and a line of its own (the stall is at every one). `lands`: the colours of its flags and awnings, the tags its judges like, and the wares besides `settings.wares`. Words: {heir}, {house}, {town}, {festival}, {act}, {rival}, {n}, {gold}, {item}, {who}, {foe}, {gen}, {age}, {deed}, {when}, {place}, {word}.",
+ "note": "What there is to do at a town's festival (core/game/game_festival.gd, checked by tools/check_data.gd; the days and names of the festivals are in town_life.json and far_life.json). `acts`: the kinds of thing. A `bout` is three rounds: each shows a tell (`tells`, `say` and the move it `fits`) and offers three `moves`, each on one of the heir's stats. A `cook` takes one food out of the pack before three judges; a `tale` is one of the family's own told to three listeners; a `stall` sells what is sold only that day. Two of three won is second, all three first, one third. The chance of a round is `base`, plus `lean` for a stat the heir's own calling is strong (or weak) in, `fit` for the move the tell asks for, `calling` for a class of the act's own, `gear` for the right weapon in hand, `level` as the heir nears `level_full`, `cheer` with the family there and `guest` for one the town invited, never outside `least` and `most`. `classes` are those callings, `host` is who stands by it. `festivals`: what each has, in order, and a line of its own (the stall is at every one). `lands`: the colours of its flags and awnings, the tags its judges like, and the wares besides `settings.wares`. `walk`: how the people of the town come to it (core/game/game_festival_walk.gd). On the day, `stay_percent` of them and `duty_percent` of the town guards keep to their usual day; the rest leave home from `leave_from` over `leave_span` hours, or (`work_percent` of those with a place of work) go to work first and leave it from `off_from` over `off_span`; a shop's keeper comes `keeper_wait` to `keeper_span` hours after shutting, when that is by `keeper_by`. In the square they change to another of their three spots every `slot_hours` (each up to `stir` later), and go home from `home_from` over `home_span`, always in by `back_by`; one who would be there for less than `least_hours` does not go. The spots: within `fire_far` of the fire facing it, within `stand_far` before a stand facing that, else in pairs who chat; there are `spare` times as many as people. `dance_percent` of those at the fire dance and `cheer_percent` cheer. `max_nodes`: how far a way is looked for. Words: {heir}, {house}, {town}, {festival}, {act}, {rival}, {n}, {gold}, {item}, {who}, {foe}, {gen}, {age}, {deed}, {when}, {place}, {word}.",
  "settings": {
   "rounds": 3,
   "base": 0.3,
@@ -63,7 +63,7 @@
   "stand_apart": 4,
   "tables": 3,
   "lanterns": 5,
-  "revellers": 7,
+  "revellers": 4,
   "ring_max": 11,
   "soon_days": 2,
   "soon_tiles": 420,
@@ -71,6 +71,16 @@
   "invite_mind": 1.5,
   "annals": 24,
   "places": 6
+ },
+ "walk": {
+  "stay_percent": 10, "duty_percent": 50, "work_percent": 50,
+  "leave_from": 8.0, "leave_span": 2.0, "off_from": 10.5, "off_span": 3.0,
+  "home_from": 21.0, "home_span": 1.4, "back_by": 23.8, "least_hours": 1.0,
+  "slot_hours": 2.6, "stir": 0.15,
+  "fire_far": 4.5, "stand_far": 5.0, "spare": 1.25,
+  "keeper_wait": 0.1, "keeper_span": 0.7, "keeper_by": 20.0,
+  "dance_percent": 45, "cheer_percent": 35,
+  "max_nodes": 3000
  },
  "acts": {
   "wrestle": {

@@ -48,6 +48,7 @@ var _mi := 0                # which of them is the newest
 var _mname: Array = ["", ""]
 var _mgain: Array = [0.0, 0.0]
 var _mtarget: Array = [0.0, 0.0]
+var _loud := 1.0            # how loud the track wanted is to be, under the player's own volume
 var _music: AudioStreamPlayer   # the newest music player
 var _beds: Array = []       # the bed channels: {p, name, gain, target, started}
 var _dice: RandomNumberGenerator
@@ -523,9 +524,11 @@ func _poll() -> void:
 # ---------------------------------------------------------------- music
 
 ## Asks for a looping track ("" for silence). The one already sounding plays on; with music off it is only
-## remembered, and starts if music is switched on. A new track swells in as the old one fades out.
-func music(track: String) -> void:
+## remembered, and starts if music is switched on. A new track swells in as the old one fades out. `loud` (0 to 1) is how loud it
+## is to be, under the player's own volume (a festival's tune dies away with the distance); the track sounding swells or sinks to it.
+func music(track: String, loud: float = 1.0) -> void:
 	wanted = track
+	_loud = clampf(loud, 0.001, 1.0)
 	if not on("music") or not data()["tracks"].has(track):
 		stop_music()
 		return
@@ -545,7 +548,6 @@ func _apply_music() -> void:
 		_mi = 1 - _mi
 		_music = _mp[_mi]
 		_mtarget[old] = 0.0
-		_mtarget[_mi] = 1.0
 		if _mname[_mi] != playing:
 			_mname[_mi] = playing
 			_mgain[_mi] = 0.0
@@ -553,8 +555,11 @@ func _apply_music() -> void:
 			if has_output():
 				_music.play()
 		if instant_fades:
-			_mgain[_mi] = 1.0
 			_mgain[old] = 0.0
+	if playing != "" and _mname[_mi] == playing:
+		_mtarget[_mi] = _loud
+		if instant_fades:
+			_mgain[_mi] = _loud
 	_set_music_volumes()
 
 
@@ -586,7 +591,7 @@ func stop_music() -> void:
 
 ## After a setting changed: the music and the beds follow it at once (started, stopped or at their new volume).
 func refresh() -> void:
-	music(wanted)
+	music(wanted, _loud)
 	ambience(_bed_wish)
 
 
@@ -914,6 +919,16 @@ func track_here(d: GameDynasty) -> String:
 	return track_for(d)
 
 
+## Plays the track of where the dynasty is, as loud as it is there.
+func music_here(d: GameDynasty) -> void:
+	var sb := _sandbox()
+	if sb != null and d != null:
+		var ctx := SoundScape.context(d, sb)
+		music(SoundScape.track(ctx), SoundScape.track_level(ctx))
+	else:
+		music(track_for(d))
+
+
 ## What to do each frame in the open world: a footstep when the heir's tile changes; and every `watch_seconds`
 ## the sounds of what happened (a door, a pickup, coins, gear, a level, a quest, a creature's alert), the music
 ## of the place and the beds of the weather. Reads the dynasty and the sandbox, never writes them.
@@ -948,7 +963,7 @@ func _watch(delta: float) -> void:
 		ambience({})
 		return
 	var ctx := SoundScape.context(d, sb)
-	music(SoundScape.track(ctx))
+	music(SoundScape.track(ctx), SoundScape.track_level(ctx))
 	ambience(SoundScape.beds(ctx))
 
 
@@ -994,6 +1009,11 @@ static func _def_problems(kind: String, name: String, def: Variant, max_seconds:
 		bad.append("%s floor must be 0 to 0.95" % what)
 	if def.has("edge") and (float(def["edge"]) <= 0.0 or float(def["edge"]) * 2.0 > seconds(def)):
 		bad.append("%s edge must be above 0 and within half its length" % what)
+	if def.has("scale"):   # (the notes of the octave a tune keeps to, 0 for C: a slip of the pen is found)
+		for n in def["notes"]:
+			for v in (n if typeof(n) == TYPE_ARRAY else [n]):
+				if float(v) != 0.0 and not (def["scale"] as Array).any(func(s): return int(s) == int(v) % 12):
+					bad.append("%s has the note %d, which is not of its scale" % [what, int(v)])
 	if kind == "bed" and (not def.has("edge") or typeof(def["notes"]) != TYPE_ARRAY):
 		bad.append("%s is a loop that never falls silent, so it needs an edge to join without a click" % what)
 	if seconds(def) > max_seconds:
