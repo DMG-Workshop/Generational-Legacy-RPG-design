@@ -1,6 +1,6 @@
 ## The underworld's balance run: the autopilot plays heirs of some classes up to some levels (real lives, tools/ally_balance.gd's houses), and each
 ## then fights what lives in each land of the underworld (GameUnderLife: its creatures by their weights, at the levels they have for that heir),
-## alone and by twos, and the Blind Wyrm, rested before each fight and with the companions the house has. Nothing of the game is changed.
+## alone and by twos, and the great beasts, rested before each fight and with the companions the house has. Nothing of the game is changed.
 ## Run: godot --headless --path . -s res://tools/under_balance.gd -- [classes=warrior,ranger,mage,cleric] [levels=10,16,24,32] [seeds=1-3]
 ##        [trials=6] [houses=<a directory to keep the played houses in>]
 ## It prints for each land and heir's level the share of fights won and of the heir's health lost in them.
@@ -37,16 +37,17 @@ func _run() -> void:
 					for foes in [1, 2]:
 						for t in _trials:
 							_add(rows, "%s|%d|%d" % [land, foes, level], _fight_there(text, lands[land], foes, 1000003 * int(sv) + 7919 * t + int(level)))
-				for t in _trials:
-					_add(rows, "wyrm|1|%d" % level, _fight_there(text, {}, 1, 1000003 * int(sv) + 7919 * t + int(level)))
+				for boss in GameUnderLand.bosses():
+					for t in _trials:
+						_add(rows, "%s|1|%d" % [boss, level], _fight_there(text, {"boss": str(boss)}, 1, 1000003 * int(sv) + 7919 * t + int(level)))
 	print("houses at each level: ", many)
 	print("won %, health lost %")
-	print("%-10s foes %s" % ["land", "".join(_levels.map(func(l): return "%16s" % ("level %d" % l)))])
-	for land in lands.keys() + ["wyrm"]:
+	print("%-14s foes %s" % ["land", "".join(_levels.map(func(l): return "%16s" % ("level %d" % l)))])
+	for land in lands.keys() + GameUnderLand.bosses():
 		for foes in [1, 2]:
 			if not _levels.any(func(l): return rows.has("%s|%d|%d" % [land, foes, l])):
 				continue
-			var line := "%-10s %4d " % [land, foes]
+			var line := "%-14s %4d " % [land, foes]
 			for l in _levels:
 				var r: Array = rows.get("%s|%d|%d" % [land, foes, l], [0, 0, 0.0])
 				line += "%16s" % ("-" if int(r[0]) == 0 else "%.0f%%, %.0f%%" % [100.0 * r[1] / r[0], 100.0 * r[2] / r[0]])
@@ -64,9 +65,9 @@ func _fight_there(text: String, land: Dictionary, n: int, dice: int) -> Array:
 	d.party.rest(d)
 	d.rng.seed = dice
 	var b: GameBattle
-	if land.is_empty():
-		var boss: Dictionary = GameUnderLand.data()["boss"]
-		b = d.start_champion(str(boss["creature"]), GameUnderLife.boss_level(d), {"rank": "lesser", "legend": "", "name": str(boss["name"]), "key": "under:wyrm", "roll": dice})
+	if land.has("boss"):
+		var boss: Dictionary = GameUnderLand.boss(str(land["boss"]))
+		b = d.start_champion(str(boss["creature"]), GameUnderLife.boss_level(d, str(boss["creature"])), {"rank": "lesser", "legend": "", "name": str(boss["name"]), "key": "under:%s" % ("wyrm" if boss == GameUnderLand.data()["boss"] else str(boss["creature"])), "roll": dice})
 	else:
 		var ids: Array = []
 		var levels: Array = []

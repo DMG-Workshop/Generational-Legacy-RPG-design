@@ -55,7 +55,7 @@
    "nodes": [3, 5], "finds": [{"id": "buried_chest", "weight": 2}, {"id": "coal_seam", "weight": 3}, {"id": "gem_pocket", "weight": 3}, {"id": "first_iron_vein", "weight": 1}]
   },
   "forge": {
-   "name": "The forges of the builders", "about": "Squared halls, cold hearths and long rows of anvils. The hammering has never quite stopped.", "danger": 1.44, "floor": 42, "glow": 0.55, "glow_color": [1.0, 0.66, 0.36],
+   "name": "The forges of the builders", "about": "Squared halls, cold hearths and long rows of anvils. The hammering has never quite stopped.", "danger": 1.38, "floor": 42, "glow": 0.55, "glow_color": [1.0, 0.66, 0.36],
    "ground": [0.37, 0.32, 0.31], "rock": [0.22, 0.17, 0.18], "names": ["The Ninety Anvils", "The Builders' Hall", "The Cold Hearths"],
    "scatter": [{"thing": "old_anvil", "rate": 0.07, "clump": 0.3}, {"thing": "pillar", "rate": 0.06, "clump": 0.4}],
    "posts": [4, 5], "foes": [{"id": "hollow_smith", "weight": 5}, {"id": "stone_golem", "weight": 2}, {"id": "slag_hulk", "weight": 2}],
@@ -66,7 +66,7 @@
    "ground": [0.44, 0.34, 0.30], "rock": [0.25, 0.17, 0.17], "names": ["The Last Watch"], "scatter": [{"thing": "coal_pan", "rate": 0.025, "clump": 0.0}], "posts": [0, 0], "foes": [], "nodes": [0, 0], "finds": []
   },
   "memory": {
-   "name": "The standing past", "about": "People of pale stone stand about, in the middle of a word. The ground remembers them, and nothing else does.", "danger": 1.52, "floor": 50, "glow": 0.45, "glow_color": [0.86, 0.84, 1.0],
+   "name": "The standing past", "about": "People of pale stone stand about, in the middle of a word. The ground remembers them, and nothing else does.", "danger": 1.48, "floor": 50, "glow": 0.45, "glow_color": [0.86, 0.84, 1.0],
    "ground": [0.44, 0.42, 0.50], "rock": [0.27, 0.25, 0.34], "names": ["The Crowd", "The Old Square", "The Day Before", "The Unfinished Word"],
    "scatter": [{"thing": "stone_folk", "rate": 0.09, "clump": 0.42}, {"thing": "old_arch", "rate": 0.03, "clump": 0.4}],
    "posts": [3, 5], "foes": [{"id": "age_echo", "weight": 6}, {"id": "time_wraith", "weight": 2}, {"id": "stone_golem", "weight": 1}],
@@ -87,7 +87,7 @@
    "nodes": [3, 5], "finds": [{"id": "star_pearls", "weight": 3}, {"id": "blind_fish", "weight": 2}, {"id": "older_cache", "weight": 2}]
   },
   "rime": {
-   "name": "The old winter", "about": "An Age of ice lay over the world before there were people to be cold. Down here it has not ended.", "danger": 1.56, "floor": 52, "glow": 0.46, "glow_color": [0.66, 0.9, 1.0],
+   "name": "The old winter", "about": "An Age of ice lay over the world before there were people to be cold. Down here it has not ended.", "danger": 1.48, "floor": 52, "glow": 0.46, "glow_color": [0.66, 0.9, 1.0],
    "ground": [0.52, 0.60, 0.68], "rock": [0.32, 0.41, 0.52], "names": ["The Winter That Stayed", "The White Hall", "The Long Cold"],
    "scatter": [{"thing": "ice_spire", "rate": 0.13, "clump": 0.45}, {"thing": "snow_heap", "rate": 0.1, "clump": 0.42}],
    "posts": [3, 5], "foes": [{"id": "rime_tusker", "weight": 5}, {"id": "frost_wolf", "weight": 2}, {"id": "age_echo", "weight": 2}],
@@ -134,7 +134,7 @@
   "lift": {"needs": ["hold"], "shut": "hint_lift_shut"}
  },
  "bosses": {
-  "first_sleeper": {"creature": "first_sleeper", "name": "Ur, the First Sleeper", "danger": 1.7, "floor": 64, "found": "sleeper",
+  "first_sleeper": {"creature": "first_sleeper", "name": "Ur, the First Sleeper", "danger": 1.58, "floor": 60, "found": "sleeper",
    "wakes": "The roots go slack. {name} has opened one eye, and {h} is in it.",
    "dead": "{name} lies down, slowly, as a hill does. Somewhere far above, it is an ordinary day.",
    "say": "{h} has laid {name} to rest, under all the Ages of the world."}

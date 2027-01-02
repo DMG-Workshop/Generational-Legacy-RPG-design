@@ -1,14 +1,13 @@
 ## A way put into a cavern of the underworld that is older than the way (data/world/under_below.json `cuts`: by band, the cavern's `code`, the
 ## `way`, and the spot it keeps far `from`): the gap in the Blind Wyrm's lair that leads under the Deep. Houses have walked those bands already,
-## so nothing that was there may change. The way is one tile of what was solid rock, beside a tile that can be walked to in a straight line from
-## the cavern's middle, and it is added when all the rest of the plan (GameUnderLand._make, GameUnderAnnex) is done: every cavern, passage and
+## so nothing that was there may change. The way is one tile of what was solid rock, beside a tile that can be walked to from the
+## cavern's middle, and it is added when all the rest of the plan (GameUnderLand._make, GameUnderAnnex) is done: every cavern, passage and
 ## spot, and every tile that was not rock, stays what it was. Its spot has `cut`, so that GameUnderLand._ways clears no line to it.
 ## The rock of a lair cannot be dug (GameUnderDig), so no house has a tunnel there. Pure, as GameUnderLand.
 class_name GameUnderCut
 extends RefCounted
 
 const L := preload("res://core/game/game_under_land.gd")
-const RAYS := 72   # how many bearings from the cavern's middle are tried
 
 
 static func of(band: String) -> Dictionary:
@@ -29,72 +28,38 @@ static func add(sv: int, band: String, lay: Dictionary) -> void:
 		return
 
 
-## The tile of rock for it: of those at the end of a clear line from the middle, the one farthest from the spot it keeps away from (ties by the seed).
+## The tile of rock for it: from the cavern's middle the floor is followed from tile to tile, always on from the one that lies farthest away from
+## the spot it keeps away from (a little to one side, by the seed), and the first good wall come to is it. So it can be walked to in every world.
 static func _place(sv: int, band: String, lay: Dictionary, c: Dictionary, from: String) -> Vector2i:
-	var away: Vector2 = c["c"]
-	for s in lay["spots"]:
-		if str(s["id"]) == from:
-			away = Vector2(s["at"])
 	var middle: Vector2 = c["c"]
+	var away := Vector2.RIGHT
+	for s in lay["spots"]:
+		if str(s["id"]) == from and Vector2(s["at"]) != middle.floor():
+			away = (middle - Vector2(s["at"])).normalized()
+	away = away.rotated((L.u([sv, "under", band, "cut"]) - 0.5) * 0.8)
 	var reach := ceili(float(c["r"]) * 1.3)
 	var ways := L._ways(lay, Rect2(middle, Vector2.ZERO).grow(float(reach)))
-	var best := Vector2i(middle)
-	var best_d := -1.0
-	for n in RAYS:
-		var way := Vector2.from_angle(TAU * float(n) / float(RAYS))
-		var last := Vector2i(middle)
-		for step in range(1, reach * 2):
-			var t := Vector2i((middle + way * float(step) * 0.5).floor())
-			if t == last:
-				continue
-			var side := t - last
-			if absi(side.x) + absi(side.y) > 1:   # (across a corner: by way of the tile beside it)
-				var by := last + Vector2i(side.x, 0)
-				var what := _at(sv, lay, ways, by)
-				if what != 2:
-					if what == 0:
-						t = by
-					else:
-						break
-			var kind := _at(sv, lay, ways, t)
-			if kind == 1:
-				break
-			if kind == 0:
-				var dist := Vector2(t).distance_to(away) + L.u([sv, "under", band, "cut", n]) * 2.0
-				if dist > best_d and _walled(sv, lay, ways, t):
-					best_d = dist
-					best = t
-				break
-			last = t
-	if best_d < 0.0:   # (no bearing ends in a wall that will do, which is rare: a tile of the wall that can be walked to some other way)
-		var tiles := _reached(sv, lay, ways, Vector2i(middle), reach)
-		for row in tiles:
-			var t: Vector2i = row
-			var dist := Vector2(t).distance_to(away)
-			if dist > best_d and _walled(sv, lay, ways, t):
-				best_d = dist
-				best = t
-	return best
-
-
-## Every tile of rock beside the floor that can be walked to from a tile, no further than `reach` from it.
-static func _reached(sv: int, lay: Dictionary, ways: Dictionary, from: Vector2i, reach: int) -> Array:
-	var seen := {from: true}
-	var queue: Array = [from]
-	var rock: Array = []
-	while not queue.is_empty():
-		var t: Vector2i = queue.pop_back()
+	var start := Vector2i(middle)
+	var seen := {start: true}
+	var next: Array = [start]
+	while not next.is_empty():
+		var n := 0
+		for i in range(1, next.size()):
+			if Vector2(next[i]).dot(away) > Vector2(next[n]).dot(away):
+				n = i
+		var t: Vector2i = next[n]
+		next.remove_at(n)
 		for s in L.SIDES:
 			var q: Vector2i = t + s
-			if seen.has(q) or maxi(absi(q.x - from.x), absi(q.y - from.y)) > reach:
+			if seen.has(q) or maxi(absi(q.x - start.x), absi(q.y - start.y)) > reach:
 				continue
 			seen[q] = true
 			var kind := _at(sv, lay, ways, q)
 			if kind == 2:
-				queue.append(q)
-			elif kind == 0:
-				rock.append(q)
-	return rock
+				next.append(q)
+			elif kind == 0 and _walled(sv, lay, ways, q):
+				return q
+	return start
 
 
 ## Whether a tile of rock has rock on three sides, and is well inside the band.
