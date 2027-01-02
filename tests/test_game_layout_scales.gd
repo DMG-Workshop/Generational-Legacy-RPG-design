@@ -96,6 +96,14 @@ func _game() -> void:
 	app.show_state()
 
 
+## The question open over the title.
+func _ask_open() -> Control:
+	for c in app.current.get_children():
+		if c.get_script() == load("res://ui/play/title_ask.gd") and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
 func _pass(wsize: Vector2i, phone: bool, s: float) -> void:
 	app.safe_override = Rect2i()
 	app.set_ui_scale(s)
@@ -146,18 +154,24 @@ func _pass(wsize: Vector2i, phone: bool, s: float) -> void:
 	for case in ["new", "slots"]:
 		app.current._show_page(case)
 		await _frames(3)
-		app.current.confirm_row.visible = false
 		if case == "new":
+			for n in range(1, GameSaves.slots() + 1):   # (with room to spare a new house just goes into an empty slot)
+				if not GameSaves.peek(n)["exists"]:
+					GameSaves.write_atomic(GameSaves.path_for(n), JSON.stringify(app.dynasty.to_save()))
 			app.current._start()
+			await _frames(3)
+			_fits(app.frame, room, "which game makes room " + tag)
+			_ask_open()._chosen(2)
 		else:
-			app.current._ask_if_full(app.current._delete_slot, "Erase this slot's house for good?")
+			app.current._ask_delete(app.slot)
 		await _frames(4)
-		var row: Control = app.current.confirm_row
-		ok(row.visible and row.get_child_count() >= 3, "%s %s: a full slot asks" % [case, tag])
-		var view: Rect2 = app.current.scroll.get_global_rect().intersection(room)
-		ok(view.grow(1.0).encloses(row.get_global_rect()), "%s %s: the question is on screen (%s in %s)" % [case, tag, str(row.get_global_rect()), str(view)])
-		var buttons := row.find_children("*", "Button", false, false)
-		ok(buttons.size() == 2 and view.grow(1.0).encloses((buttons[0] as Control).get_global_rect()) and view.grow(1.0).encloses((buttons[1] as Control).get_global_rect()), "%s %s: Yes and No are on screen" % [case, tag])
+		var ask := _ask_open()
+		ok(ask != null and ask.yes_button != null, "%s %s: a full slot asks" % [case, tag])
+		_fits(app.frame, room, "%s question %s" % [case, tag])
+		var view: Rect2 = room
+		ok(view.grow(1.0).encloses(ask.keep_button.get_global_rect()) and view.grow(1.0).encloses(ask.yes_button.get_global_rect()), "%s %s: both answers are on screen" % [case, tag])
+		ask.close()
+		await _frames(2)
 	app.show_title()
 	await _frames(2)
 	# The open world's bar and panes.

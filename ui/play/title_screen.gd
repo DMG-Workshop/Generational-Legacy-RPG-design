@@ -320,7 +320,8 @@ func _saves_changed() -> void:
 ## backup and the files for the picked slot. A slot with a house in it asks before it is written over.
 func _build_slots() -> void:
 	Kit.clear(slot_box)
-	var head := Kit.label(SavedWords.text("slots_about"), 14, Kit.dim())
+	var any: bool = deleted["exists"] or infos.any(func(i): return i["exists"])
+	var head := Kit.label(SavedWords.text("slots_about" if any else "slots_none"), 14, Kit.dim())
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slot_box.add_child(head)
 	for info in infos:
@@ -725,6 +726,9 @@ func _card() -> Control:
 	for i in broken:
 		v.add_child(_card_line(SavedWords.text("damaged_too", SavedWords.vals(i)), Kit.bad()))
 	if not info.is_empty():
+		var gap := Control.new()   # (room for the ring round Continue)
+		gap.custom_minimum_size.y = 4.0
+		v.add_child(gap)
 		cont = Kit.button(MenuKit.label_of("main", "continue"), func(): _main_do("continue"), Vector2(0, 56))
 		cont.name = "Main_continue"
 		cont.tooltip_text = MenuKit.hint_of("main", "continue")

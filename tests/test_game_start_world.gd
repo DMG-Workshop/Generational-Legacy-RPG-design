@@ -187,10 +187,11 @@ const TitleScreen := preload("res://ui/play/title_screen.gd")
 const GraphicsSettings := preload("res://ui/play/graphics_settings.gd")
 
 
-## The real game launches into the open world when a house is saved: main.gd sets boot_in_world; the tests and tools that make an app
-## themselves do not, so they open the title as ever.
+## The real game opens on the title, a house saved or not; with the options' "Open straight into my last game" on it goes straight on with
+## the last one: main.gd sets boot_in_world; the tests and tools that make an app themselves do not, so they open the title as ever.
 func test_boot() -> void:
-	ok(FileAccess.get_file_as_string("res://main.gd").contains("boot_in_world = true"), "the game's entry point (main.gd) asks the app to boot into the world")
+	ok(FileAccess.get_file_as_string("res://main.gd").contains("boot_in_world = true"), "the game's entry point (main.gd) lets the app go straight into the last game")
+	ok(not UiSettings.open_last_game(), "which is off for a new player")
 	DirAccess.remove_absolute(GameDynasty.save_path)
 	DirAccess.remove_absolute(GameDynasty.save_path + ".bak")
 	UiSettings.set_open_world_first(true)
@@ -211,11 +212,20 @@ func test_boot() -> void:
 	ok(plain.current is TitleScreen, "an app made without boot_in_world (the tests, the tools) opens the title even with a house saved")
 	plain.queue_free()
 	await _frames(2)
+	var first: Node = GameApp.new()
+	first.boot_in_world = true
+	root.add_child(first)
+	await _frames(3)
+	ok(first.current is TitleScreen and first.dynasty == null and first.current.cont != null, "the real game with a house saved opens on the title, with its Continue")
+	first.queue_free()
+	await _frames(2)
+	UiSettings.set_open_last_game(true)
+	ok(UiSettings.open_last_game(), "a player may ask to go straight on")
 	var boot: Node = GameApp.new()
 	boot.boot_in_world = true
 	root.add_child(boot)
 	await _frames(3)
-	ok(boot.current is SandboxScreen and boot.dynasty != null, "the real game with a house saved opens the 2D open world at once")
+	ok(boot.current is SandboxScreen and boot.dynasty != null, "then the real game with a house saved opens the 2D open world at once")
 	boot.queue_free()
 	await _frames(2)
 	# a house saved in the middle of a fight does not launch into that fight: the title, whose Continue resumes it
@@ -244,7 +254,7 @@ func test_boot() -> void:
 	life.boot_in_world = true
 	root.add_child(life)
 	await _frames(3)
-	ok(life.current is TitleScreen, "and the title when the player chose the life screen")
+	ok(life.current is LifeScreen, "and the life screen when the player chose to start there")
 	life.queue_free()
 	await _frames(2)
 	UiSettings.set_open_world_first(true)
@@ -273,6 +283,7 @@ func test_boot() -> void:
 	ok(broken.current is TitleScreen, "a saved house that cannot be read falls back to the title")
 	broken.queue_free()
 	await _frames(2)
+	UiSettings.set_open_last_game(false)
 
 
 ## Back and Escape in the open world open a menu of popups over the map; the player is not sent to the text game unless they pick it.

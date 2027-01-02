@@ -712,7 +712,7 @@ func test_quit_button() -> void:
 	app.show_title()
 	await _frames(2)
 	ok(_find(app.current, "Quit") == null, "a phone's title has no Quit")
-	ok(_find(app.current, "Options") != null and _find(app.current, "New dynasty") != null, "and keeps its other buttons")
+	ok(_find(app.current, "Options") != null and _find(app.current, "New game") != null, "and keeps its other buttons")
 	for mode in ["title", "game"]:
 		if mode == "game":
 			_game()

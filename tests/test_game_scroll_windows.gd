@@ -699,6 +699,8 @@ func _menus() -> void:
 	await _open("loading_cover.gd", {"_until": func(): return false}, "the loading screen over a far jump")   # (waiting, so it stays)
 	await _open_plain("report_panel.gd", {"app": app})
 	await _open_plain("slots_panel.gd", {"app": app, "screen": app.current})
+	await _open_plain("title_ask.gd", {"title": "Delete a saved game", "question": "Delete House Ashford, generation 7?", "keep": "Keep it", "yes": "Delete it"})
+	await _open_plain("title_ask.gd", {"title": "Which game makes room?", "question": "Every slot holds a game.", "keep": "Back", "yes": "Replace", "choices": [[1, "Slot 1: House Ashford, gen 7.", "Last played yesterday."], [2, "Slot 2: damaged, cannot be read", ""]]})
 	await _open_plain("pause_panel.gd", {"app": app, "screen": app.current})
 
 

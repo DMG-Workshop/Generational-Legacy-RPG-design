@@ -5,7 +5,7 @@ extends RefCounted
 const PATH := "res://data/ui/menus.json"
 const AGO := ["now", "minutes", "hour", "hours", "yesterday", "days", "weeks", "months", "year", "years", "unknown"]
 const WORDS := ["house", "heir", "year", "first_year", "place", "under", "fight", "succession", "ended", "creative", "hard", "played", "from_backup",
-	"damaged_title", "damaged", "newer", "damaged_too", "not_opened", "slot_empty", "slot_damaged", "slot_newer", "slot", "slots_about", "continue",
+	"damaged_title", "damaged", "newer", "damaged_too", "not_opened", "slot_empty", "slot_damaged", "slot_newer", "slot", "slots_about", "slots_none", "continue",
 	"delete", "delete_title", "delete_ask", "delete_damaged", "delete_last", "delete_last_damaged", "delete_yes", "keep", "deleted",
 	"deleted_damaged", "undo", "not_deleted", "kept_about", "kept_damaged", "restore", "restored", "restored_damaged", "not_restored",
 	"swap_title", "swap_ask", "swap_yes", "swap_no", "a_house", "a_damaged", "new_goes", "new_full", "replace_title", "replace_about",

@@ -107,7 +107,7 @@ func test_data() -> void:
 	var ids: Array = MenuKit.rows("options").map(func(r): return r["id"])
 	ok(ids.has("sound") and ids.has("graphics") and ids.has("access") and ids.has("controls") and ids.has("text") and ids.has("touch") and ids.has("autopilot"), "the options group Sound, Graphics, Access, Controls, Text size, Touch and Autopilot")
 	var main_ids: Array = MenuKit.rows("main").map(func(r): return r["id"])
-	ok(main_ids == ["continue", "new", "slots", "options", "controls", "lessons", "mods", "about", "quit"], "the main menu lists Continue, New dynasty, slots, Options, Controls, How to play, Mods, About and Quit")
+	ok(main_ids == ["continue", "new", "slots", "options", "controls", "lessons", "mods", "about", "quit"], "the main menu lists Continue, New game, Saved games, Options, Controls, How to play, Mods, About and Quit")
 
 
 # ---------------------------------------------------------------- toasts
@@ -189,14 +189,15 @@ func test_title() -> void:
 	ok(t is TitleScreen and t.page == "menu", "the title opens on the main menu")
 	ok(t.title_label.text == "GENERATIONS" and t.menu_box.visible and not t.new_box.visible, "its title is the game's and only the menu shows")
 	for r in MenuKit.rows("main"):
-		ok(_button(t, str(r["label"])) != null, "the main menu has %s" % r["label"])
-	ok(_button(t, "Continue").disabled, "Continue is shut with no saved house")
+		if str(r["id"]) != "continue":
+			ok(_button(t, str(r["label"])) != null, "the main menu has %s" % r["label"])
+	ok(_button(t, "Continue") == null and t.cont == null, "and no Continue with no saved house")
 	ok(not t.form_panel.visible, "the founding form is out of the way")
-	_button(t, "New dynasty").pressed.emit()
-	ok(t.page == "new" and t.title_label.text == "New dynasty" and t.form_panel.visible and not t.menu_box.visible, "New dynasty shows the form, and the screen's title says so")
+	_button(t, "New game").pressed.emit()
+	ok(t.page == "new" and t.title_label.text == "New dynasty" and t.form_panel.visible and not t.menu_box.visible, "New game shows the form, and the screen's title says so")
 	ok(app.go_back() == "screen" and t.page == "menu" and t.title_label.text == "GENERATIONS", "Escape (the app's back) steps back to the main menu")
-	_button(t, "Load / Save slots").pressed.emit()
-	ok(t.page == "slots" and t.title_label.text == "Save slots" and not t.form_panel.visible and t.slot_box.is_visible_in_tree(), "Load / Save slots shows the slots alone, titled so")
+	_button(t, "Saved games").pressed.emit()
+	ok(t.page == "slots" and t.title_label.text == "Saved games" and not t.form_panel.visible and t.slot_box.is_visible_in_tree(), "Saved games shows the slots alone, titled so")
 	ok(_button(t, "Back") != null, "with a Back button")
 	_button(t, "Back").pressed.emit()
 	ok(t.page == "menu", "that goes back to the menu")
@@ -221,7 +222,7 @@ func test_title() -> void:
 	app.new_game("Tess", "warrior", "faetouched", 5)
 	app.show_title()
 	await _frames(3)
-	ok(not _button(app.current, "Continue").disabled, "Continue opens once a house is saved")
+	ok(_button(app.current, "Continue") != null and not _button(app.current, "Continue").disabled, "Continue is there once a house is saved")
 	# a phone has no Quit
 	UiSettings.force_mobile = 1
 	app.show_title()

@@ -97,34 +97,49 @@ func _note() -> String:
 func _title() -> void:
 	app.show_title()
 	await _frames(3)
-	app.current._show_page("new")   # the founding form with the slots under it
+	app.current._show_page("slots")
 	await _frames(1)
+
+
+## Begins a new house from the founding form.
+func _begin_new(name: String = "", seed_text: String = "") -> bool:
+	app.current._show_page("new")
+	await _frames(1)
+	app.current.name_edit.text = name
+	app.current.seed_edit.text = seed_text
+	return _press("Begin Dynasty")
+
+
+## The question open over the title, or null.
+func _asked() -> Control:
+	for c in app.current.get_children():
+		if c.get_script() == load("res://ui/play/title_ask.gd") and not c.is_queued_for_deletion():
+			return c
+	return null
 
 
 func test_empty_title() -> void:
 	await _title()
 	ok(_btn("Slot 1") != null and _btn("Slot 2") != null and _btn("Slot 3") != null and _btn("Slot 4") == null, "the title lists three slots")
 	ok(_btn("Slot 1").text.contains("empty"), "all empty to begin with")
-	ok(_btn("Continue").disabled, "Continue waits for a house")
-	ok(_btn("Copy backup").disabled and _btn("Delete").disabled, "nothing to copy or delete in an empty slot")
+	ok(_btn("Continue") == null, "no Continue without a house")
+	ok(_btn("Copy backup").disabled and _btn("Delete") == null, "nothing to copy or delete in an empty slot")
 	ok(app.slot == 1, "slot 1 is picked")
 
 
 func test_start_and_continue_in_slots() -> void:
-	ok(_press("Begin Dynasty"), "Begin in the empty slot 1 starts at once, without asking")
+	ok(await _begin_new(), "Begin in the empty slot 1 starts at once, without asking")
 	await _frames(3)
 	var one: GameDynasty = app.dynasty
 	ok(FileAccess.file_exists(GameSaves.path_for(1)) and not FileAccess.file_exists(GameSaves.path_for(2)), "and saves to slot 1's file")
 	await _title()
 	ok(_btn("Slot 1").text.contains("House %s" % one.dynasty_name), "slot 1 now names its house")
-	ok(not _btn("Continue").disabled, "Continue is ready")
+	ok(_btn("Continue") != null and not _btn("Continue").disabled, "Continue is ready")
 	_press("Slot 2")
 	await _frames(2)
 	ok(app.slot == 2 and GameDynasty.save_path == GameSaves.path_for(2), "picking slot 2 points saving at its file")
-	ok(_btn("Continue").disabled, "slot 2 is empty: nothing to continue")
-	app.current.name_edit.text = "Mara"
-	app.current.seed_edit.text = "4242"
-	ok(_press("Begin Dynasty"), "begin in slot 2")
+	ok(app.current.slot_box.find_child("Continue_2", true, false) == null, "slot 2 is empty: nothing to continue")
+	ok(await _begin_new("Mara", "4242"), "begin in slot 2")
 	await _frames(3)
 	var two: GameDynasty = app.dynasty
 	ok(two.dynasty_name != one.dynasty_name or two.seed_value != one.seed_value, "a different house")
@@ -135,7 +150,7 @@ func test_start_and_continue_in_slots() -> void:
 	await _frames(2)
 	_press("Continue")
 	await _frames(3)
-	ok(app.dynasty.dynasty_name == one.dynasty_name and app.slot == 1, "Continue plays the picked slot")
+	ok(app.dynasty.dynasty_name == one.dynasty_name and app.slot == 1, "a slot's Continue plays it")
 	app.dynasty.heir.gold = 777
 	app.autosave()
 	ok(GameSaves.load_file(GameSaves.path_for(1)).heir.gold == 777 and GameSaves.load_file(GameSaves.path_for(2)).heir.gold != 777, "autosave goes to that slot only")
@@ -146,20 +161,23 @@ func test_confirmations() -> void:
 	_press("Slot 1")
 	await _frames(2)
 	var before := FileAccess.get_file_as_string(GameSaves.path_for(1))
-	_press("Begin Dynasty")
+	GameSaves.write_atomic(GameSaves.path_for(3), before)   # every slot holds a house
+	await _begin_new()
 	await _frames(2)
-	ok(app.current is Control and app.current.confirm_row.visible, "beginning over a house asks first")
+	ok(_asked() != null, "beginning over a house asks first")
 	ok(FileAccess.get_file_as_string(GameSaves.path_for(1)) == before, "and has changed nothing")
-	_press("No")
+	_asked().close()
 	await _frames(2)
-	ok(not app.current.confirm_row.visible and FileAccess.get_file_as_string(GameSaves.path_for(1)) == before, "No leaves the house alone")
+	ok(_asked() == null and FileAccess.get_file_as_string(GameSaves.path_for(1)) == before, "going back leaves the house alone")
+	GameSaves.delete(3)
+	await _title()
 	_press("Delete")
 	await _frames(2)
-	ok(app.current.confirm_row.visible, "Delete asks first")
-	_press("Yes")
+	ok(_asked() != null and GameSaves.peek(1)["exists"], "Delete asks first")
+	_press("Delete it")
 	await _frames(2)
-	ok(not GameSaves.peek(1)["exists"] and _btn("Slot 1").text.contains("empty"), "Yes erases the slot")
-	ok(_note().contains("empty"), "and says so")
+	ok(not GameSaves.peek(1)["exists"] and _btn("Slot 1").text.contains("empty"), "the answer empties the slot")
+	ok(_note().contains("was deleted from slot 1"), "and says so")
 	ok(GameSaves.peek(2)["exists"], "slot 2 is still there")
 
 
@@ -205,9 +223,7 @@ func test_backup_and_restore() -> void:
 
 func test_game_menu_backup() -> void:
 	await _title()
-	_press("Slot 2")
-	await _frames(2)
-	_press("Continue")
+	app.current.slot_box.find_child("Continue_2", true, false).pressed.emit()
 	await _frames(3)
 	var gm: Control = app.open_menu()
 	await _frames(3)

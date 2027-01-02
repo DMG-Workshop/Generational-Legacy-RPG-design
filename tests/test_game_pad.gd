@@ -1,4 +1,5 @@
-## Menus by gamepad and keyboard (ui/play/pad_focus.gd): no focus until a pad or an arrow key is used; the first
+## Menus by gamepad and keyboard (ui/play/pad_focus.gd): no focus until a pad or an arrow key is used, but on the title, whose first
+## button waits for Enter or A (test_game_opening_choice has the rest of that); elsewhere the first
 ## input shows the focus on the first button of the screen and the next ones move it; A presses it; an open panel
 ## keeps the focus inside it however far it is moved; B and Escape go back; Start opens and closes the menu; a rebuilt
 ## screen gets its focus back; a click drops the focus; a text box keeps its arrows; and every kit button has a ring.
@@ -113,11 +114,14 @@ func _inside(c: Control, top: Node) -> bool:
 func test_wakes_on_the_pad() -> void:
 	app.show_title()
 	await _frames(3)
-	ok(_focus() == null and not app.pad.on, "with a mouse or a finger nothing has the focus")
+	ok(_focus() == app.current.new_button and not app.pad.on, "the title waits with the focus on its first button, and nothing thinks a pad is in use")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	var f := _focus()
-	ok(app.pad.on and f != null and _inside(f, app.current), "the first press on the d-pad puts the focus on the screen (%s)" % (f.get_class() if f != null else "nothing"))
-	ok(f == app.pad.first_in(app.current), "on its first button or box")
+	ok(app.pad.on and f != null and _inside(f, app.current), "the first press on the d-pad moves it on the screen (%s)" % (f.get_class() if f != null else "nothing"))
+	ok(f is Button and (f as Button).text == "Saved games", "to the next button")
+	app.show_title()
+	await _frames(3)
+	ok(_focus() == app.current.focus_first(), "and a screen built anew while a pad is in use has the focus where it begins")
 
 
 func test_moves_and_presses() -> void:
