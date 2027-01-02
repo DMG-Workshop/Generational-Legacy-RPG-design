@@ -2,6 +2,7 @@
 ## rows and tabs, and the About lines. Rendering only: nothing here touches the dynasty.
 extends RefCounted
 
+const SavedWords := preload("res://ui/play/saved_words.gd")
 const PATH := "res://data/ui/menus.json"
 
 static var _cache: Dictionary = {}
@@ -45,7 +46,7 @@ static func hint_of(kind: String, id: String) -> String:
 static func validate() -> Array:
 	var bad: Array = []
 	var d := data()
-	for k in ["toast", "save_icon", "main", "pause", "options", "slots_panel", "opening", "about", "confirm"]:
+	for k in ["toast", "save_icon", "main", "pause", "options", "slots_panel", "opening", "about", "confirm", "saved_games"]:
 		if not d.has(k):
 			bad.append("menus.json: %s is missing" % k)
 	if not bad.is_empty():
@@ -59,6 +60,10 @@ static func validate() -> Array:
 		bad.append("menus.json: opening.land_chunks must be 1 to 5")
 	if (d["about"].get("credits", []) as Array).is_empty():
 		bad.append("menus.json: about.credits names nobody")
+	bad.append_array(SavedWords.validate(d["saved_games"]))
+	for k in ["label", "about"]:
+		if str(d["options"].get("open_last", {}).get(k, "")) == "":
+			bad.append("menus.json: options.open_last.%s has no words" % k)
 	var t: Dictionary = d["toast"]
 	for k in ["max_visible", "seconds", "fade_seconds", "slide_px", "width", "margin", "top", "bottom", "gap", "history_max", "font_size", "repeat_seconds"]:
 		if not t.has(k) or typeof(t[k]) not in [TYPE_INT, TYPE_FLOAT]:

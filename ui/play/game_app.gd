@@ -40,7 +40,8 @@ var opening_world: Control = null   # that loading screen while it is up (WorldO
 var ahead: Node = null   # works out the world that is likely to be opened next while the title is up (WorldAhead; only with `stage_opening`)
 var _look := ""   # which world is to be begun on: "save", "new" or none
 var _next_seed := -1   # the seed the next house founded without one gets, once its world is being worked out
-var boot_in_world := false   # set by main.gd for the real game: launch straight into the open world when a house is saved (see _ready)
+var boot_in_world := false   # set by main.gd for the real game: a launch may go straight into the last game, for a player who asked for it (see _ready)
+var just_deleted := false   # a game was deleted on the title that is up (or before it was laid out again): it offers Undo
 var closed_badly := false   # the last session ended without warning (GameSessionMark): the title offers a report
 var hunt_stopped := false   # the player pressed Stop: auto-battle's run of hunts ends after this fight
 var current: Control
@@ -100,9 +101,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(apply_safe_area)
 	get_viewport().size_changed.connect(_follow_screen)
 	apply_safe_area()
-	# The real game (main.gd) opens the 2D open world at once when the player wants it (the menu's Start in), a house is saved and the
-	# last session ended properly (after a bad close the title offers the error report first). Otherwise, and for a house that
-	# cannot be loaded, the title.
+	# A launch comes to the title: continue, begin a new game, or delete one. The real game (main.gd) goes straight on with the last game
+	# when the player asked for that (the options' Open straight into my last game), a house is saved and the last session ended properly
+	# (after a bad close the title offers the error report first). For a house that cannot be loaded, the title.
 	if bool(mods_check["restart"]):   # the set was turned off: every system has read its data, so start again without it
 		if GameMods.restart(get_tree()):
 			return
@@ -111,8 +112,8 @@ func _ready() -> void:
 		mp.must_restart = true
 		add_child(mp)
 		return
-	if boot_in_world and UiSettings.open_world_first() and not closed_badly and GameSaves.newest() > 0:
-		continue_game(true, true)
+	if boot_in_world and UiSettings.open_last_game() and not closed_badly and GameSaves.newest() > 0:
+		continue_game(UiSettings.open_world_first(), true)
 	if current == null:
 		show_title()
 
@@ -180,6 +181,16 @@ func use_slot(n: int) -> void:
 	GameDynasty.save_path = GameSaves.path_for(slot)
 
 
+## From a game to the title: the house is saved as it stands first, since nothing of it is written once the title is up.
+func leave_to_title() -> void:
+	if current != null and current.has_method("_save"):
+		current._save()   # (the open world: where the heir stands too)
+	else:
+		autosave()
+	just_deleted = false
+	show_title()
+
+
 func show_title() -> void:
 	Toast.history.clear()   # the news of the last house is not the next one's
 	var s := TitleScreen.new()
@@ -195,6 +206,7 @@ func new_game(p_name: String, class_id: String, bloodline: String, p_seed: int, 
 		LoadingCover.hold(frame, _shores_text(), new_game.bind(p_name, class_id, bloodline, p_seed, race_id, p_sex, p_subclass, p_hard, open_world, p_legacy, p_creative), func(): return not _land_busy())
 		return
 	_drop_ahead()
+	just_deleted = false
 	_next_seed = -1
 	dynasty = GameDynasty.new_game(p_seed, p_name, class_id, bloodline, race_id, p_sex, p_subclass, p_hard, p_creative if GameCreative.conflict(p_hard, p_legacy) == "" else {})
 	GameLegacyPlay.apply_founding(dynasty, p_legacy)   # a challenge or a New Game+ (GameLegacyPlay), nothing otherwise
@@ -219,6 +231,7 @@ func continue_game(open_world: bool = false, booting: bool = false) -> void:
 	var mods_line := GameMods.differs(d.mods)   # saved with other mods than are in play now: say so once, in the journal
 	if mods_line != "":
 		d._say(GameMods.text("save_differs", {"line": mods_line}))
+	just_deleted = false
 	save_icon.watch(dynasty)
 	show_state()
 	if open_world:
@@ -285,6 +298,11 @@ func set_open_world_first(on: bool) -> void:
 	UiSettings.set_open_world_first(on)
 
 
+## The menu's Open straight into my last game: whether a launch skips the title.
+func set_open_last_game(on: bool) -> void:
+	UiSettings.set_open_last_game(on)
+
+
 ## The open world (roadmap items 39 and 51): the sandbox screen over the life. Its Menu (Escape) opens the family's screens as popups over the map; "The text screen" returns to the state's screen.
 ## In the real game (`stage_opening`) a loading screen stands over it while its towns, land and first view are made (WorldOpening); `at_once`,
 ## and in every test, it is made whole before this returns.
@@ -345,8 +363,10 @@ func _sound_state() -> void:
 	_stung = key
 
 
+## Saves the house being played. Not on the title: the house last played is still in memory there, while the slot in use may by then be
+## another house's, or one whose game was just deleted.
 func autosave() -> void:
-	if dynasty != null:
+	if dynasty != null and not current is TitleScreen:
 		dynasty.save_to_disk()
 
 

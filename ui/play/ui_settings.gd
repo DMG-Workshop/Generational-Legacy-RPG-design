@@ -237,6 +237,16 @@ static func set_open_world_first(on: bool) -> void:
 	store("start_in", "world" if on else "life")
 
 
+## Whether the game opens straight into the house played last instead of on the title. Off unless the player switches it on; what it opens
+## (the map or the life screen) is `open_world_first`'s to say.
+static func open_last_game() -> bool:
+	return str(stored("open_last", "off")) == "on"
+
+
+static func set_open_last_game(on: bool) -> void:
+	store("open_last", "on" if on else "off")
+
+
 ## Whether the game keeps a log of its errors in memory for an error report (GameErrorLog). Off until the player
 ## switches it on in the menu: nothing about a session is remembered unless they ask.
 static func error_log_on() -> bool:

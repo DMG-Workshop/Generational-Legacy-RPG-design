@@ -101,12 +101,18 @@ static func shape_ok(d: Variant) -> bool:
 # ---------------------------------------------------------------- slots
 
 ## What a slot holds, for the list the player picks from: {slot, exists, valid, house, heir, class,
-## race, level, age, gen, saved (unix time), restorable, ironman}. `valid` is false for a file that cannot be
-## read (it is left alone); `restorable` says the ".bak" beside it can be.
+## race, level, age, gen, saved (unix time), restorable, ironman, year, place (the last stop's name), state, fight, under (in the
+## underworld), hard and creative (the options it was founded with), why, backup_saved}. `valid` is false for a file that cannot be
+## read (it is left alone), and `why` then says "damaged" or "newer" (a later version of the game wrote it); `restorable` says that only
+## the ".bak" beside it can be read, which is from `backup_saved`.
 static func peek(slot: int) -> Dictionary:
-	var path := path_for(slot)
+	return _peek(path_for(slot), slot)
+
+
+static func _peek(path: String, slot: int) -> Dictionary:
 	var out := {"slot": slot, "exists": false, "valid": false, "house": "", "heir": "", "class": "", "race": "",
-		"level": 0, "age": 0, "gen": 0, "saved": 0, "restorable": false, "ironman": false}
+		"level": 0, "age": 0, "gen": 0, "saved": 0, "restorable": false, "ironman": false, "year": 0, "place": "", "state": "",
+		"fight": false, "under": false, "hard": {}, "creative": {}, "why": "", "backup_saved": 0}
 	var has_main := FileAccess.file_exists(path)
 	var has_bak := FileAccess.file_exists(path + ".bak")
 	if not has_main and not has_bak:
@@ -114,10 +120,13 @@ static func peek(slot: int) -> Dictionary:
 	out["exists"] = true
 	var parsed: Variant = read_json(path)
 	if not _loadable(parsed):
+		var newer := _newer(parsed)
 		parsed = read_json(path + ".bak")   # a damaged main file with a good ".bak": the slot is still playable
 		out["restorable"] = _loadable(parsed)
 		if not _loadable(parsed):
+			out["why"] = "newer" if newer or _newer(parsed) else "damaged"
 			return out
+		out["backup_saved"] = FileAccess.get_modified_time(path + ".bak")
 	out["valid"] = true
 	var h: Dictionary = parsed["heir"]
 	out["house"] = str(parsed["dynasty_name"])
@@ -128,8 +137,23 @@ static func peek(slot: int) -> Dictionary:
 	out["age"] = GameLoad.whole(h["age"], 0, 0, 100000)
 	out["gen"] = GameLoad.whole(parsed["gen"], 1, 1, GameAges.max_generations())
 	out["ironman"] = GameHardMode.saved_ironman(parsed)
+	out["hard"] = GameHardMode.load_state(parsed.get("hard"))
+	out["creative"] = GameCreative.load_state(parsed.get("creative"))
+	out["state"] = str(parsed["state"])
+	out["fight"] = parsed.has("battle")
+	var w: Variant = parsed.get("world")
+	if typeof(w) == TYPE_DICTIONARY:
+		out["year"] = int(floor(GameLoad.num(w.get("year"), 0.0, 0.0, 1000000.0)))
+		out["place"] = str(GameWorld.place(GameLoad.text(w.get("location"))).get("name", ""))
+	var u: Variant = parsed.get("under")
+	out["under"] = typeof(u) == TYPE_DICTIONARY and typeof(u.get("at")) == TYPE_DICTIONARY and not (u["at"] as Dictionary).is_empty()
 	out["saved"] = FileAccess.get_modified_time(path if has_main else path + ".bak")
 	return out
+
+
+## A save shaped like one of this game's, from a later version of it.
+static func _newer(d: Variant) -> bool:
+	return shape_ok(d) and GameSaveVersion.of(d) > GameSaveVersion.CURRENT
 
 
 ## The slot saved most recently that can be read, or 0.
@@ -152,12 +176,99 @@ static func first_empty() -> int:
 	return 0
 
 
-## Erases a slot: its file, its ".bak" and any half-written leftover.
+## Erases a slot for good: its file, its ".bak" and any half-written leftover. (The menus' Delete is `set_aside`.)
 static func delete(slot: int) -> void:
-	var path := path_for(slot)
+	_erase(path_for(slot))
+
+
+# ---------------------------------------------------------------- the deleted game
+
+## Deleting a game in the menus moves its files aside instead of erasing them: one deleted game is kept in all, named after the slot it was
+## in, until another is deleted or it is brought back. It is moved, never copied, so there is one of it at any time and an iron-man house
+## gains nothing by it: what comes back is the house as it was when it went. Slot 0 is only where it waits while two games change places.
+static func deleted_path(slot: int) -> String:
+	return "%s_deleted_%d.%s" % [base.get_basename(), slot, base.get_extension()]
+
+
+## The slot the deleted game was in (0 when that is not known), or -1 when none is kept.
+static func deleted_from() -> int:
+	for s in range(slots(), -1, -1):
+		if _has(deleted_path(s)):
+			return s
+	return -1
+
+
+## The deleted game as `peek` tells a slot, {exists: false} and the rest empty when there is none.
+static func deleted() -> Dictionary:
+	var s := deleted_from()
+	return _peek(deleted_path(maxi(s, 0)), s)
+
+
+static func _has(path: String) -> bool:
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak")
+
+
+## Moves a game's file and its ".bak", whatever is at `to` giving way. False, with everything back where it was, when a file cannot be moved.
+static func _move(path: String, to: String) -> bool:
+	if not _has(path):
+		return false
+	_erase(to)
+	var main := FileAccess.file_exists(path)
+	if main and DirAccess.rename_absolute(path, to) != OK:
+		return false
+	if FileAccess.file_exists(path + ".bak") and DirAccess.rename_absolute(path + ".bak", to + ".bak") != OK:
+		if main:
+			DirAccess.rename_absolute(to, path)
+		return false
+	return true
+
+
+static func _erase(path: String) -> void:
 	for p in [path, path + ".bak", path + ".tmp"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
+
+
+## Deletes a slot's game so that it can be brought back: it becomes the deleted game and the one that was is gone for good. False when
+## the slot is empty or its files cannot be moved (then they are where they were).
+static func set_aside(slot: int) -> bool:
+	if not _move(path_for(slot), deleted_path(slot)):
+		return false
+	_erase(path_for(slot))   # (a half-written leftover)
+	for s in range(0, slots() + 1):
+		if s != slot:
+			_erase(deleted_path(s))
+	return true
+
+
+## The slot the deleted game would go back to: the one it was in, else the first empty one, else (all full) the one it was in, whose game
+## would take its place as the deleted one. 0 when there is none to bring back.
+static func back_to() -> int:
+	var from := deleted_from()
+	if from < 0:
+		return 0
+	if from > 0 and not peek(from)["exists"]:
+		return from
+	var free := first_empty()
+	return free if free > 0 else maxi(1, from)
+
+
+## Brings the deleted game back into a slot; a game already there becomes the deleted one in turn, so nothing is lost. False when there is
+## none, or a file cannot be moved.
+static func bring_back(slot: int) -> bool:
+	var from := deleted_from()
+	if from < 0:
+		return false
+	if not _has(path_for(slot)):
+		return _move(deleted_path(from), path_for(slot))
+	if from > 0 and not _move(deleted_path(from), deleted_path(0)):
+		return false
+	if not _move(path_for(slot), deleted_path(slot)):
+		return false
+	if _move(deleted_path(0), path_for(slot)):
+		return true
+	_move(deleted_path(slot), path_for(slot))   # (the slot keeps what it had, and the deleted game waits)
+	return false
 
 
 # ---------------------------------------------------------------- iron-man houses (see GameHardMode)

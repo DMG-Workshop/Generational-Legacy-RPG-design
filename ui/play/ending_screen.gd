@@ -71,7 +71,7 @@ func _ready() -> void:
 	var ng := Kit.button(GameLegacyPlay.text("ng_button"), open_ng_plus, Vector2(160, 40))   # roadmap 127
 	ng.name = "NewGamePlus"
 	foot.add_child(ng)
-	foot.add_child(Kit.button("Main menu", func(): app.show_title(), Vector2(160, 40)))
+	foot.add_child(Kit.button("Main menu", func(): app.leave_to_title(), Vector2(160, 40)))
 
 
 ## New Game+: one relic or one bloodline trait carried into a new house founded in this slot (GameLegacyPlay.ng_founding).

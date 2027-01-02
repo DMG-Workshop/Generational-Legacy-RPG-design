@@ -1,3 +1,6 @@
+## The title, the first screen of every launch: a card of the game played last with a big Continue, then New game, Saved games and the rest.
+## New game opens the founding form and Saved games the slots. A game is never covered or deleted without being named first (TitleAsk), a new
+## one goes into the first empty slot, and a deleted one can be brought back (GameSaves.set_aside). Rendering only: GameSaves moves the files.
 extends Control
 
 const Kit := preload("res://ui/play/ui_kit.gd")
@@ -14,6 +17,8 @@ const ModsPanel := preload("res://ui/play/mods_panel.gd")
 const AboutPanel := preload("res://ui/play/about_panel.gd")
 const ChallengePanel := preload("res://ui/play/challenge_panel.gd")
 const Backdrop3D := preload("res://ui/play/backdrop3d.gd")
+const SavedWords := preload("res://ui/play/saved_words.gd")
+const TitleAsk := preload("res://ui/play/title_ask.gd")
 
 var app: Node
 var name_edit: LineEdit
@@ -31,7 +36,7 @@ var bloodline_ids: Array = []
 var subclass_pick: OptionButton
 var subclass_desc: Label
 var subclass_ids: Array = [""]   # "" is none
-var cont: Button
+var cont: Button   # the card's Continue, null with no game to go on with
 var slot_box: VBoxContainer
 var slot_note: Label
 var confirm_row: HBoxContainer
@@ -47,8 +52,14 @@ var sub_label: Label
 var menu_box: VBoxContainer
 var new_box: VBoxContainer   # the form, the slots and their buttons
 var form_panel: Control
+var slots_panel: Control
 var begin_row: Control
-var main_continue: Button
+var new_button: Button
+var undo_button: Button     # beside "was deleted", null without it
+var where_label: Label      # on the founding form: the slot the house will go into
+var notice := ""            # something the menu has to say (a save that would not open)
+var infos: Array = []       # what each slot holds (GameSaves.peek), slot 1 first, and the deleted game: read once for the whole page
+var deleted: Dictionary = {}
 var scroll: ScrollContainer   # the page's scroll: a question asked below the fold is scrolled into view
 var backdrop: Control   # the 2.5D diorama behind the menu (Backdrop3D), null with the World view from above
 
@@ -95,8 +106,10 @@ func _ready() -> void:
 		crow.add_child(Kit.button("Dismiss", func():
 			app.closed_badly = false
 			crow.queue_free(), Vector2(100, 36)))
-	box.add_child(Control.new())
-	_build_main_menu(box)
+	_read_saves()
+	menu_box = VBoxContainer.new()
+	menu_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(menu_box)
 	new_box = VBoxContainer.new()
 	new_box.add_theme_constant_override("separation", 10)
 	box.add_child(new_box)
@@ -198,6 +211,7 @@ func _ready() -> void:
 	form2.add_child(seed_edit)
 
 	var sp := Kit.panel()
+	slots_panel = sp
 	new_box.add_child(sp)
 	slot_box = VBoxContainer.new()
 	slot_box.add_theme_constant_override("separation", 6)
@@ -207,23 +221,28 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 10)
 	begin_row = buttons
 	new_box.add_child(buttons)
-	new_box.move_child(buttons, 1)   # Begin sits right under the form, the slots (where it goes) under it
+	new_box.move_child(buttons, 1)   # Begin sits right under the form
 	var begin := Kit.button("Begin Dynasty", _start, Vector2(0, 48))
 	begin.set_meta("skin_on", UiSkin.screen_active(begin))   # the crimson plank: the one to press
 	begin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(begin)
-	cont = Kit.button("Continue" if narrow else "Continue Saved Dynasty", func(): app.continue_game(UiSettings.open_world_first()), Vector2(300 if not narrow else 160, 48))
-	buttons.add_child(cont)
+	where_label = Kit.label("", 14, Kit.dim())
+	where_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	where_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	new_box.add_child(where_label)
+	new_box.move_child(where_label, 2)
 	var back_row := HBoxContainer.new()
 	new_box.add_child(back_row)
 	var back_b := Kit.button("Back", func(): back(), Vector2(160, 44))
 	back_b.name = "Back"
 	back_row.add_child(back_b)
 	_refresh()
+	_build_menu()
 	_build_slots()
 	_show_page("menu")
 	if backdrop != null:   # the text that sits on the sky gets a dark strip under it, so it reads over the diorama
 		backdrop.add_strip(sub_label)
+		backdrop.add_strip(where_label)
 
 
 func _column(parent: Control) -> VBoxContainer:
@@ -258,32 +277,97 @@ func _refresh() -> void:
 	subclass_desc.text = "Anyone can take one later. One chosen now is stronger." if sid == "" else "%s  %s" % [str(GameSubclass.def(sid)["about"]), "  ".join(GameSubclass.perk_lines(null, sid, true))]
 
 
-## The save slots: one row per slot to pick from, then Copy backup, Restore backup and Delete for the
-## picked one. A slot with a house in it asks before it is overwritten or erased.
+## What the slots hold, read once for everything the page shows of them.
+func _read_saves() -> void:
+	infos = []
+	for n in range(1, GameSaves.slots() + 1):
+		infos.append(GameSaves.peek(n))
+	deleted = GameSaves.deleted()
+
+
+func _info(slot: int) -> Dictionary:
+	return infos[slot - 1]
+
+
+## The game the card shows and Continue goes on with: the one played last that can be read, the slot in use before another of the same
+## second; {} without one.
+func last_game() -> Dictionary:
+	var best := {}
+	for i in infos:
+		if i["valid"] and (best.is_empty() or int(i["saved"]) > int(best["saved"]) or (int(i["saved"]) == int(best["saved"]) and int(i["slot"]) == app.slot)):
+			best = i
+	return best
+
+
+func _first_empty() -> int:
+	for i in infos:
+		if not i["exists"]:
+			return int(i["slot"])
+	return 0
+
+
+## Everything the page says of the saved games, again after one of them changed.
+func _saves_changed() -> void:
+	_read_saves()
+	_build_menu()
+	_build_slots()
+	if app.has_method("look_ahead"):
+		app.look_ahead(page == "new")   # (the world that comes next may be another)
+	_take_focus()
+
+
+## Saved games: a row per slot to pick from, each with its Continue and Delete; the deleted game, if one is kept; then Copy backup, Restore
+## backup and the files for the picked slot. A slot with a house in it asks before it is written over.
 func _build_slots() -> void:
 	Kit.clear(slot_box)
-	var head := Kit.label("Save slot", 16, Kit.ACCENT)
+	var head := Kit.label(SavedWords.text("slots_about"), 14, Kit.dim())
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slot_box.add_child(head)
-	for n in range(1, GameSaves.slots() + 1):
-		var info := GameSaves.peek(n)
-		var text := "Slot %d: empty" % n
-		if info["exists"] and not info["valid"]:
-			text = "Slot %d: damaged, cannot be read" % n
-		elif info["valid"]:
-			text = "Slot %d: House %s, gen %d. %s %s %s, level %d" % [n, info["house"], info["gen"], info["heir"], info["race"], info["class"], info["level"]]
-			if info["ironman"]:
-				text += GameHardMode.text("slot_mark")
-		var b := Kit.button(("> " if n == app.slot else "") + text, _pick.bind(n), Vector2(0, 0))
+	for info in infos:
+		var n := int(info["slot"])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		slot_box.add_child(row)
+		var b := Kit.button(("> " if n == app.slot else "") + SavedWords.slot_line(info), _pick.bind(n), Vector2(0, 0))
+		b.name = "Slot_%d" % n
 		b.custom_minimum_size.y = UiSettings.tap_h(0)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = SavedWords.slot_line(info)
 		b.set_meta("skin_on", UiSkin.screen_active(b) and n == app.slot)
-		slot_box.add_child(b)
+		row.add_child(b)
+		if info["valid"]:
+			var go := Kit.button(SavedWords.text("continue"), _continue.bind(n), Vector2(110, 0))
+			go.name = "Continue_%d" % n
+			go.custom_minimum_size.y = UiSettings.tap_h(0)
+			row.add_child(go)
+		if info["exists"]:
+			var away := Control.new()   # (Delete stands off from the rest)
+			away.custom_minimum_size.x = 16.0
+			row.add_child(away)
+			row.add_child(_delete_button(n))
+		if info["valid"]:
+			var more := Kit.label("%s %s" % [SavedWords.state_line(info), SavedWords.played_line(info)], 13, Kit.dim())
+			more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			slot_box.add_child(more)
+	if deleted["exists"]:
+		var kept := HBoxContainer.new()
+		kept.add_theme_constant_override("separation", 8)
+		slot_box.add_child(kept)
+		var kl := Kit.label(SavedWords.text("kept_about" if deleted["valid"] else "kept_damaged", SavedWords.vals(deleted)), 14, Kit.TEXT)
+		kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		kept.add_child(kl)
+		var back_b := Kit.button(SavedWords.text("undo" if app.just_deleted else "restore"), _undo_delete, Vector2(0, 0))
+		back_b.name = "RestoreDeleted"
+		back_b.custom_minimum_size.y = UiSettings.tap_h(0)
+		kept.add_child(back_b)
+	slot_box.add_child(HSeparator.new())
 	var acts := HBoxContainer.new()
 	acts.add_theme_constant_override("separation", 8)
 	slot_box.add_child(acts)
-	var here := GameSaves.peek(app.slot)
+	var here := _info(app.slot)
 	var no_export := GameSaves.why_no_export(app.slot)     # an iron-man house: no backups out, nothing restored over it
 	var no_restore := GameSaves.why_no_restore(app.slot)
 	var copy := Kit.button("Copy backup", _copy_backup, Vector2(0, 0))
@@ -296,11 +380,6 @@ func _build_slots() -> void:
 	restore.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	restore.disabled = no_restore != ""
 	acts.add_child(restore)
-	var del := Kit.button("Delete", func(): _ask_if_full(_delete_slot, "Erase this slot's house for good?"), Vector2(0, 0))
-	del.custom_minimum_size.y = UiSettings.tap_h(0)
-	del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	del.disabled = not here["exists"]
-	acts.add_child(del)
 	var files := HBoxContainer.new()
 	files.add_theme_constant_override("separation", 8)
 	slot_box.add_child(files)
@@ -325,13 +404,12 @@ func _build_slots() -> void:
 		slot_note.text = SaveCopies.line()
 	if no_export != "":   # the reason the backup buttons are shut, as text
 		slot_note.text = "%s %s" % [no_export, no_restore]
-	cont.disabled = not here["valid"]
-	if main_continue != null:
-		main_continue.disabled = cont.disabled
+	where_label.text = SavedWords.text("new_goes", {"slot": _first_empty()}) if _first_empty() > 0 else SavedWords.text("new_full")
 
 
 func _pick(n: int) -> void:
 	app.use_slot(n)
+	_read_saves()
 	_build_slots()
 
 
@@ -417,18 +495,111 @@ func _restore(r: Dictionary) -> void:
 	if why != "":
 		_say(why)
 		return
-	_build_slots()
+	_saves_changed()
 	_say("Restored House %s, generation %d, into slot %d." % [r["house"], r["gen"], app.slot])
 
 
-func _delete_slot() -> void:
-	GameSaves.delete(app.slot)
-	_build_slots()
-	_say("Slot %d is empty." % app.slot)
+# ---------------------------------------------------------------- continue, delete, undo
 
+func _continue(slot: int) -> void:
+	app.use_slot(slot)
+	var busy: bool = app.ahead != null and app.ahead.busy()   # (then it goes on by itself once the shores are made)
+	app.continue_game(UiSettings.open_world_first())
+	if app.current == self and not busy:   # it looked whole and was not
+		notice = SavedWords.text("not_opened")
+		_saves_changed()
+		_say(notice)
+
+
+func _delete_button(slot: int) -> Button:
+	var b := Kit.button(SavedWords.text("delete"), func(): _ask_delete(slot), Vector2(90, 0))
+	b.name = "Delete_%d" % slot
+	b.custom_minimum_size.y = UiSettings.tap_h(0)
+	return b
+
+
+## Asks over the page. The focus goes back to what raised the question when the answer is the safe one.
+func _ask(title: String, question: String, keep: String, yes: String, on_yes: Callable, choices: Array = []) -> Control:
+	var from := get_viewport().gui_get_focus_owner()
+	var a := TitleAsk.new()
+	a.title = title
+	a.question = question
+	a.keep = keep
+	a.yes = yes
+	a.choices = choices
+	a.on_yes = on_yes
+	a.on_keep = func():
+		if is_instance_valid(from) and from.is_visible_in_tree():
+			from.grab_focus(UiSettings.touch())
+	add_child(a)
+	return a
+
+
+## Delete always asks, naming what would be lost.
+func _ask_delete(slot: int) -> Control:
+	return _ask(SavedWords.text("delete_title"), SavedWords.lost("delete_ask", "delete_damaged", _info(slot), deleted),
+		SavedWords.text("keep"), SavedWords.text("delete_yes"), _delete.bind(slot))
+
+
+func _delete(slot: int) -> void:
+	var was := _info(slot)
+	var done := GameSaves.set_aside(slot)
+	app.just_deleted = done
+	notice = "" if done else SavedWords.text("not_deleted")
+	_saves_changed()
+	_say(SavedWords.text("deleted" if was["valid"] else "deleted_damaged", SavedWords.vals(was)) if done else notice)
+
+
+## Brings the deleted game back: where it was, or into an empty slot; with every slot in use, asks whether the two change places.
+func _undo_delete() -> void:
+	var to := GameSaves.back_to()
+	if to < 1:
+		_saves_changed()
+		return
+	if not _info(to)["exists"]:
+		_bring_back(to)
+		return
+	_ask(SavedWords.text("swap_title"), SavedWords.text("swap_ask", {"slot": to, "there": SavedWords.name_of(_info(to)), "back": SavedWords.name_of(deleted)}),
+		SavedWords.text("swap_no"), SavedWords.text("swap_yes"), _bring_back.bind(to))
+
+
+func _bring_back(to: int) -> void:
+	var was := deleted
+	var done := GameSaves.bring_back(to)
+	app.just_deleted = false
+	notice = "" if done else SavedWords.text("not_restored")
+	if done:
+		app.use_slot(to)
+	_saves_changed()
+	var vals := SavedWords.vals(was)
+	vals["slot"] = to
+	_say(SavedWords.text("restored" if was["valid"] else "restored_damaged", vals) if done else notice)
+
+
+# ---------------------------------------------------------------- a new game
 
 func _start() -> void:
-	_ask_if_full(_begin, "Slot %d already has a house. Begin a new dynasty over it?" % app.slot)
+	_find_room(_begin)
+
+
+## A new house goes into the first empty slot; with every slot in use, asks which game makes room, then once more by name. The one that does
+## is moved aside like a deleted one.
+func _find_room(begin: Callable) -> void:
+	_read_saves()
+	var free := _first_empty()
+	if free > 0:
+		app.use_slot(free)
+		begin.call()
+		return
+	var rows: Array = infos.map(func(i): return [int(i["slot"]), SavedWords.slot_line(i), "%s %s" % [SavedWords.state_line(i), SavedWords.played_line(i)] if i["valid"] else ""])
+	_ask(SavedWords.text("replace_title"), SavedWords.text("replace_about"), "Back", SavedWords.text("replace"), func(slot: int):
+		_ask(SavedWords.text("replace_title"), SavedWords.lost("replace_ask", "replace_damaged", _info(slot), deleted),
+			SavedWords.text("keep"), SavedWords.text("replace_yes"), func():
+				if not GameSaves.set_aside(slot):
+					where_label.text = SavedWords.text("not_deleted")
+					return
+				app.use_slot(slot)
+				begin.call()), rows)
 
 
 func _begin() -> void:
@@ -438,10 +609,10 @@ func _begin() -> void:
 
 
 ## Today's and this week's challenges (GameLegacyPlay, roadmap 125): the panel's Begin founds a house with the form's founder and
-## the challenge's seed and rules, asking first if the slot holds a house.
+## the challenge's seed and rules, in a slot found as for any new game.
 func _open_challenges() -> ChallengePanel:
 	var p := ChallengePanel.new()
-	p.on_begin = func(c: Dictionary): _ask_if_full(func(): _begin_challenge(c), "Slot %d already has a house. Begin the challenge over it?" % app.slot)
+	p.on_begin = func(c: Dictionary): _find_room(func(): _begin_challenge(c))
 	add_child(p)
 	return p
 
@@ -474,30 +645,142 @@ func _open_creative() -> Control:
 
 # ---------------------------------------------------------------- the main menu
 
-## The main menu's buttons, one under the other: what each does is in data/ui/menus.json (its hint is the tooltip).
-func _build_main_menu(box: VBoxContainer) -> void:
-	menu_box = VBoxContainer.new()
-	menu_box.add_theme_constant_override("separation", 10)
-	menu_box.custom_minimum_size.x = minf(380.0, UiSettings.room(self).x - 60.0)
-	menu_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(menu_box)
+## The main menu: the card of the game played last with Continue, then New game, Saved games and the rest in two columns. What each row does
+## is in data/ui/menus.json (its hint is the tooltip). Side by side on a short, wide screen (a phone on its side), so all of it shows.
+func _build_menu() -> void:
+	Kit.clear(menu_box)
+	cont = null
+	undo_button = null
+	var room := UiSettings.room(self)
+	var card := _card()
+	var side := card != null and room.y < 600.0 and room.x >= 640.0
+	menu_box.custom_minimum_size.x = minf(980.0 if side else 560.0, room.x - 48.0)
+	menu_box.add_theme_constant_override("separation", 8)
+	if app.just_deleted and deleted["exists"]:
+		_strip(SavedWords.text("deleted" if deleted["valid"] else "deleted_damaged", SavedWords.vals(deleted)), true)
+	if notice != "":
+		_strip(notice, false)
+	var halves: BoxContainer = HBoxContainer.new() if side else VBoxContainer.new()
+	halves.add_theme_constant_override("separation", 12 if side else 8)
+	menu_box.add_child(halves)
+	if card != null:
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		halves.add_child(card)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	halves.add_child(list)
+	var rest := GridContainer.new()
+	rest.columns = 2
+	rest.add_theme_constant_override("h_separation", 8)
+	rest.add_theme_constant_override("v_separation", 8)
 	for r in MenuKit.rows("main"):
 		var id := str(r["id"])
 		if id == "quit" and UiSettings.is_mobile():
 			continue   # phones leave an app from the system, not from a button
-		var b := Kit.button(str(r["label"]), func(): _main_do(id), Vector2(0, 48))
+		if id == "continue":
+			continue   # (on the card)
+		var big := id in ["new", "slots"]
+		var b := Kit.button(str(r["label"]), func(): _main_do(id), Vector2(0, 46 if big else 40))
 		b.tooltip_text = str(r.get("hint", ""))
 		b.name = "Main_" + id
-		if id == "continue":
-			main_continue = b
-			b.set_meta("skin_on", UiSkin.screen_active(b))   # the crimson plank: the one to press
-		menu_box.add_child(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if id == "new":
+			new_button = b
+			b.set_meta("skin_on", cont == null and UiSkin.screen_active(b))   # the crimson plank: the one to press
+		(list if big else rest).add_child(b)
+	list.add_child(rest)
+	if cont != null:
+		cont.focus_neighbor_bottom = cont.get_path_to(new_button)   # (never Delete, which stands over it)
+
+
+## The card: the game played last and Continue, or why a saved game cannot be read; null with nothing saved.
+func _card() -> Control:
+	var info := last_game()
+	var broken: Array = infos.filter(func(i): return i["exists"] and not i["valid"])
+	if info.is_empty() and broken.is_empty():
+		return null
+	var p := Kit.panel()
+	p.name = "LastGame"
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	p.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	v.add_child(top)
+	var name_l := Kit.label(SavedWords.text("house", info) if not info.is_empty() else SavedWords.text("damaged_title"), 22, Kit.ACCENT)
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name_l)
+	var del := _delete_button(int((info if not info.is_empty() else broken[0])["slot"]))
+	del.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	top.add_child(del)
+	if info.is_empty():
+		v.add_child(_card_line(SavedWords.text("newer" if str(broken[0]["why"]) == "newer" else "damaged", SavedWords.vals(broken[0])), Kit.bad()))
+		broken.pop_front()
+	else:
+		v.add_child(_card_line(SavedWords.text("heir", SavedWords.vals(info)), Kit.TEXT))
+		v.add_child(_card_line(SavedWords.state_line(info), Kit.TEXT))
+		v.add_child(_card_line(SavedWords.played_line(info), Kit.bad() if info["restorable"] else Kit.dim()))
+	for i in broken:
+		v.add_child(_card_line(SavedWords.text("damaged_too", SavedWords.vals(i)), Kit.bad()))
+	if not info.is_empty():
+		cont = Kit.button(MenuKit.label_of("main", "continue"), func(): _main_do("continue"), Vector2(0, 56))
+		cont.name = "Main_continue"
+		cont.tooltip_text = MenuKit.hint_of("main", "continue")
+		cont.add_theme_font_size_override("font_size", 20)
+		cont.set_meta("skin_on", UiSkin.screen_active(cont))   # the crimson plank: the one to press
+		v.add_child(cont)
+	return p
+
+
+func _card_line(words: String, color: Color) -> Label:
+	var l := Kit.label(words, 15, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+## A line over the menu, with Undo beside it when it tells of a deleted game.
+func _strip(words: String, undo: bool) -> void:
+	var p := Kit.panel()
+	menu_box.add_child(p)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	p.add_child(row)
+	var l := _card_line(words, Kit.TEXT if undo else Kit.bad())
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(l)
+	if undo:
+		undo_button = Kit.button(SavedWords.text("undo"), _undo_delete, Vector2(110, 40))
+		undo_button.name = "Undo"
+		row.add_child(undo_button)
+
+
+## What Enter and the pad's A press on the main menu before anything is moved to: Undo while a game has just been deleted, else Continue,
+## else New game. null on the other pages (their first button).
+func focus_first() -> Control:
+	if page != "menu":
+		return null
+	if undo_button != null:
+		return undo_button
+	return cont if cont != null else new_button
+
+
+## Puts the focus there, unless something is open over the title. Its ring is not shown on a touch screen, where nothing but a pad or a
+## keyboard would use it.
+func _take_focus() -> void:
+	var b := focus_first()
+	if b == null or not is_inside_tree() or get_children().any(func(c): return c.has_meta("modal") and not c.is_queued_for_deletion()):
+		return
+	b.set_meta("focus_ready", true)   # (PadFocus: the first press uses it instead of only showing where it is)
+	b.grab_focus(UiSettings.touch())
 
 
 func _main_do(id: String) -> void:
 	match id:
 		"continue":
-			app.continue_game(UiSettings.open_world_first())
+			_continue(int(last_game()["slot"]))
 		"new":
 			_show_page("new")
 		"slots":
@@ -519,7 +802,7 @@ func _main_do(id: String) -> void:
 			get_tree().quit()
 
 
-## Shows one page of the title: the main menu, the founding form (with the slots) or the slots alone. The page is the screen's title.
+## Shows one page of the title: the main menu, the founding form or the saved games. The page is the screen's title.
 func _show_page(id: String) -> void:
 	page = id
 	var titles: Dictionary = MenuKit.data()["main"]["titles"]
@@ -529,15 +812,19 @@ func _show_page(id: String) -> void:
 	new_box.visible = id != "menu"
 	form_panel.visible = id == "new"
 	begin_row.visible = id == "new"
+	where_label.visible = id == "new"
+	slots_panel.visible = id == "slots"
 	if app != null and app.has_method("look_ahead"):
 		app.look_ahead(id == "new")   # (the world that comes next is worked out meanwhile)
 	if app != null and app.pad != null and app.pad.on:
 		app.pad.refocus.call_deferred()
+	elif id == "menu":
+		_take_focus()
 
 
 ## Back steps from the form or the slots to the main menu (Escape, the pad's B, Android's back); on the main menu it does nothing.
 func back() -> bool:
-	if page == "menu":
+	if page == "menu" or app._top_closable(self) != null:   # (what is open over the page closes first)
 		return false
 	_show_page("menu")
 	return true

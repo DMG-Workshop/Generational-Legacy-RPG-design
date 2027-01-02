@@ -228,6 +228,17 @@ func _ready() -> void:
 	_choice(wrow, "Open world", UiSettings.open_world_first(), func(): app.set_open_world_first(true))
 	_choice(wrow, "Life screen", not UiSettings.open_world_first(), func(): app.set_open_world_first(false))
 	pg_gen.add_child(_why("What New game and Continue open first: the 2D map, or the life screen with its buttons. Walk the world and Back go between them."))
+	var last_words: Dictionary = MenuKit.data()["options"]["open_last"]
+	var last_head := Kit.label(str(last_words["label"]), 17, Kit.ACCENT)
+	last_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pg_gen.add_child(last_head)
+	var lrow := HBoxContainer.new()
+	lrow.name = "OpenLast"
+	lrow.add_theme_constant_override("separation", 8)
+	pg_gen.add_child(lrow)
+	_choice(lrow, "On", UiSettings.open_last_game(), func(): app.set_open_last_game(true))
+	_choice(lrow, "Off", not UiSettings.open_last_game(), func(): app.set_open_last_game(false))
+	pg_gen.add_child(_why(str(last_words["about"])))
 	pg_gen.add_child(Kit.label("Problems", 17, Kit.ACCENT))
 	var erow := HBoxContainer.new()
 	erow.add_theme_constant_override("separation", 8)
@@ -297,7 +308,7 @@ func _ready() -> void:
 			pg_save.add_child(_why(SaveCopies.line()))
 		if no_export != "":   # an iron-man house: the reason the two buttons are shut
 			pg_save.add_child(_why(no_export))
-		pg_save.add_child(Kit.button("Title screen", func(): app.show_title(), Vector2(0, 40)))
+		pg_save.add_child(Kit.button("Title screen", func(): app.leave_to_title(), Vector2(0, 40)))
 	elif mode == "battle":
 		pages["general"].add_child(_why("The fight is saved as you go: closing the game now reopens it where you left off."))
 	v.add_child(note)

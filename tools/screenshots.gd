@@ -17,6 +17,7 @@ extends SceneTree
 const GameApp := preload("res://ui/play/game_app.gd")
 const LessonOffer := preload("res://ui/play/lesson_offer.gd")
 const World3DDungeon := preload("res://ui/play/world3d_dungeon.gd")
+const SavedWords := preload("res://ui/play/saved_words.gd")
 const UiSettings := preload("res://ui/play/ui_settings.gd")
 const TouchHint := preload("res://ui/play/touch_hint.gd")
 const SpriteArt := preload("res://ui/play/sprite_art.gd")
@@ -175,6 +176,8 @@ const SHOTS := [
 	["under_still_25d", DESKTOP, false, "world25d_under:still"],
 	["under_still", DESKTOP, false, "under:still_blower:tale"],
 	["under_tale", DESKTOP, false, "world25d_under:hold_elder:tale:folk"],
+	["title_saved", DESKTOP, false, "title_saved"],
+	["title_saved_phone", PHONE, true, "title_saved"],
 ]
 
 ## The screens CI draws side by side (`part=`): each part is one stretch of SHOTS from the screen named here to the next part's. Named, and not dealt out by
@@ -287,6 +290,18 @@ const LOOK_SHOTS := [
 	["menu_pause_phone", PHONE, true, "pause"],
 	["menu_toasts", DESKTOP, false, "toasts"],
 	["menu_title_new", DESKTOP, false, "title_new"],
+	["title_slots", DESKTOP, false, "title_saved:slots"],
+	["title_slots_phone", PHONE, true, "title_saved:slots"],
+	["title_ask", DESKTOP, false, "title_saved:ask"],
+	["title_ask_phone", PHONE, true, "title_saved:ask"],
+	["title_deleted", DESKTOP, false, "title_saved:deleted"],
+	["title_deleted_phone", PHONE, true, "title_saved:deleted"],
+	["title_replace", DESKTOP, false, "title_saved:replace"],
+	["title_replace_phone", PHONE, true, "title_saved:replace"],
+	["title_damaged", DESKTOP, false, "title_saved:damaged"],
+	["title_backup", DESKTOP, false, "title_saved:backup"],
+	["title_saved_25d", DESKTOP, false, "screens25d:title_saved"],
+	["title_saved_25d_phone", PHONE, true, "screens25d:title_saved"],
 	["menu_title_phone", PHONE, true, "title"],
 	["menu_options_access", DESKTOP, false, "options:access"],
 	["menu_options_graphics", DESKTOP, false, "options:graphics"],
@@ -589,6 +604,8 @@ func _shoot(shot: Array) -> Image:
 		app.show_title()
 		await _frames(2)
 		app.current._show_page("new")
+	elif what.begins_with("title_saved"):
+		await _title_saved(what.get_slice(":", 1))
 	elif what.begins_with("options:"):   # (look-only) the options on one tab
 		app.show_title()
 		await _frames(2)
@@ -772,9 +789,54 @@ func _turn_view(scr: Control, turn: int) -> void:
 	scr.set_process(false)
 
 
+## The title with saved games: the house of `_game`, played three days ago, and by `page` (look-only) the saved games ("slots"), the question
+## before one is deleted ("ask"), the title after it ("deleted"), the choice of which makes room ("replace", with every slot full), a save
+## that cannot be read ("damaged") and one that goes on from its backup ("backup"). The files go again once it is drawn.
+func _title_saved(page: String) -> void:
+	_game()
+	d.gen = 7
+	d.world.year = 143.0
+	if page in ["slots", "ask", "deleted", "replace", "backup"]:
+		GameSaves.write_atomic(GameSaves.path_for(2), JSON.stringify(GameDynasty.new_game(9, "Mara", "mage", "faetouched", "elf", GameSex.FEMALE, "", {"ironman": true}).to_save()))
+	if page == "replace":
+		GameSaves.write_atomic(GameSaves.path_for(3), JSON.stringify(GameDynasty.new_game(11, "Oda", "rogue", "faetouched", "human", GameSex.FEMALE, "", {}, GameCreative.preset()).to_save()))
+	app.use_slot(1)
+	d.save_to_disk()
+	d.save_to_disk()   # (and a backup beside it)
+	if page in ["damaged", "backup"]:
+		var f := FileAccess.open(GameSaves.path_for(1), FileAccess.WRITE)
+		f.store_string("not a save")
+		f.close()
+		if page == "damaged":
+			DirAccess.remove_absolute(GameSaves.path_for(1) + ".bak")
+		GameSaves.delete(2)
+	SavedWords.fake_now = int(Time.get_unix_time_from_system()) + 3 * 86400
+	app.show_title()
+	await _frames(2)
+	match page:
+		"slots":
+			app.current._show_page("slots")
+		"ask":
+			app.current._ask_delete(1)
+		"deleted":
+			app.current._delete(1)
+		"replace":
+			app.current._show_page("new")
+			app.current._start()
+	await _frames(2)
+	SavedWords.fake_now = 0
+	for n in range(1, GameSaves.slots() + 1):
+		GameSaves.delete(n)
+		for end in ["", ".bak"]:
+			DirAccess.remove_absolute(GameSaves.deleted_path(n) + end)
+
+
 ## (look-only) The title (its menu, or the founding page) or the life screen with the 2.5D backdrop: `title`, `title_new`, or
 ## `life[:place[:fog|night]]` (the house of _game moved to `place`, in a fog or at night).
 func _screens25d(what: String) -> void:
+	if what.begins_with("title_saved"):
+		await _title_saved("")
+		return
 	if what.begins_with("title"):
 		app.show_title()
 		await _frames(2)

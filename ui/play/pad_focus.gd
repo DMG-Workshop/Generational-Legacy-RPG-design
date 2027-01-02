@@ -107,7 +107,9 @@ func refocus() -> void:
 	var from: Control = fight.pad_start() if fight != null and top == fight.pad_layer() else top   # a fight starts on its commands or its list's rows, not the buttons over them
 	if from == null:
 		return   # a round is playing: the focus waits for the next commands
-	var first := first_in(from)
+	var first: Control = top.focus_first() if from == top and top.has_method("focus_first") else null   # (a screen may say where to begin: the title's Continue)
+	if first == null:
+		first = first_in(from)
 	if first == null and from != top:
 		if top == fight:
 			return
@@ -199,6 +201,13 @@ func hints_of() -> String:
 	return "ring_actions_turn" if c == "ring_actions" and app.current.has_method("in_3d") and app.current.in_3d() else c
 
 
+## Whether the focus already rests on a button that waits for it (the title's Continue, a question's safe answer: the meta `focus_ready`),
+## so the first press or move is not spent on waking it.
+func _ready_focus() -> bool:
+	var owner := get_viewport().gui_get_focus_owner()
+	return owner != null and owner.has_meta("focus_ready") and _inside(owner, layer())
+
+
 func _focus_changed(c: Control) -> void:
 	if not on:
 		return
@@ -251,7 +260,7 @@ func _input(ev: InputEvent) -> void:
 				_menu()
 				get_viewport().set_input_as_handled()
 			return   # the rest belong to the world (A uses, X digs, Select opens the ring)
-		var was := on
+		var was := on or _ready_focus()
 		set_on(true)
 		if (ev as InputEventJoypadButton).button_index == JOY_BUTTON_START:
 			_menu()
@@ -264,6 +273,9 @@ func _input(ev: InputEvent) -> void:
 			return   # arrows in a text box move its caret
 		if _world_free():
 			return   # the stick and the arrows walk the heir
+		if _ready_focus():
+			set_on(true)
+			return   # (the ring is there already: the first move moves it)
 		set_on(true)
 		get_viewport().set_input_as_handled()   # the first move shows where the focus is; the next one moves it
 

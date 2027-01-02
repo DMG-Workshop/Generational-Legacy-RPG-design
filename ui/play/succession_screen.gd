@@ -86,7 +86,7 @@ func _ready() -> void:
 		var hp := HallPanel.new()
 		hp.dynasty = d
 		add_child(hp), Vector2(160, 40)))
-	foot.add_child(Kit.button("Main menu", func(): app.show_title(), Vector2(160, 40)))
+	foot.add_child(Kit.button("Main menu", func(): app.leave_to_title(), Vector2(160, 40)))
 
 
 func _card(i: int, c: GameHeir, width: float) -> Control:
