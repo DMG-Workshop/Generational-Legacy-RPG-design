@@ -370,7 +370,7 @@ func _build_slots() -> void:
 	slot_box.add_child(acts)
 	var here := _info(app.slot)
 	var no_export := GameSaves.why_no_export(app.slot)     # an iron-man house: no backups out, nothing restored over it
-	var no_restore := GameSaves.why_no_restore(app.slot)
+	var no_restore := GameSaves.why_no_restore(app.slot) if no_export != "" else ""   # (the same houses: the files are not read again for a plain one)
 	var copy := Kit.button("Copy backup", _copy_backup, Vector2(0, 0))
 	copy.custom_minimum_size.y = UiSettings.tap_h(0)
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
